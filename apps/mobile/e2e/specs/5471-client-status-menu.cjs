@@ -1,5 +1,5 @@
 /**
- * e2e 5451 — #5381 PR 2: the client's status changes from a menu at its badge (DS §9 А10) instead of `StatusPicker`, every view.
+ * e2e 5471 — #5381 PR 2: the client's status changes from a menu at its badge (DS §9 А10) instead of `StatusPicker`, every view.
  * ДАНО клиент без долга. КОГДА нажат бейдж. ТОГДА меню-глаголы «Сделать неактивным», «Не обслуживать» — без текущего статуса.
  * КОГДА «Сделать неактивным». ТОГДА сначала объяснение и подтверждение, затем «Неактивный», тост с «Вернуть» возвращает «Активный».
  * КОГДА «Не обслуживать». ТОГДА шторка с причиной.

@@ -75,6 +75,11 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
   h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
   h.expect((await places()) === was, `the first digit moves no field (${was} → ${await places()})`);
+  // … nor does the save that follows it by itself: the header's state changes its words («сохранено вчера» → «на телефоне»), not its height
+  // (#5381; red before: the state took a second line at 390 and every field went 7 down)
+  if (h.layout.width < 820) await p.waitForFunction(() => /на телефоне/.test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), null, { timeout: 5000 });
+  else await p.waitForFunction(() => (localStorage.getItem("octo.drafts.v1.demo") || "").length > 2, null, { timeout: 5000 });
+  h.expect((await places()) === was, `the save by itself moves no field (${was} → ${await places()})`);
   await p.keyboard.press("Enter");
   await focused("cost", "none");
   await input("cost", "none").fill("0");

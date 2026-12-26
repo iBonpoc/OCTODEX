@@ -10,7 +10,7 @@
  */
 import { activeLines } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
-import { lineMarks, mainOption, sendIssues, zeroQty } from "../estimateDoc";
+import { lineMarks, lineOpen, mainOption, sendIssues, zeroQty } from "../estimateDoc";
 
 /**
  * What the total says — one rule for the estimate and a module's measurement card (#4143, #4134; the module re-exports it):
@@ -36,6 +36,11 @@ export type EstimateNoPrice = {
 /** the ids of the lines without a price (every option) — for a view of `clientDoc`, which drops the lines' marks */
 export function noPriceIds(doc: EstimateDoc): ReadonlySet<string> {
   return new Set(sendIssues(doc).noPrice.map((x) => x.lineId));
+}
+
+/** #5314: the lines whose price waits for a choice of the client (`source.open`, every option) */
+export function openIds(doc: EstimateDoc): ReadonlySet<string> {
+  return new Set(doc.options.flatMap((o) => activeLines(o.lines).filter((l) => !zeroQty(l) && lineOpen(l)).map((l) => l.id)));
 }
 
 export function estimateNoPrice(doc: EstimateDoc, optionId?: string): EstimateNoPrice {

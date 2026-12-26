@@ -18,7 +18,7 @@ import { clientChain } from "./estimateClient";
 import type { Op } from "@/cloud/ops";
 import type { DB } from "./types";
 import { readyToSend } from "@/cloud/outboxTiming";
-import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
+import { isRefused, mineOf, type Owner, type OwnedItem } from "./outboxOwner";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,7 +53,8 @@ function idsOf(op: unknown): { own: Set<string>; refs: Set<string> } {
     } else if (Array.isArray(v)) for (const x of v) walk(x, depth + 1, ref);
     else if (typeof v === "object") for (const [k, x] of Object.entries(v as Record<string, unknown>)) walk(x, depth + 1, ref || REF_KEYS.has(k));
   };
-  walk(op, 0, false);
+  // #5387: what a lead's edit was before is only for the card of its refusal — it ties the edit to nothing
+  walk((op as Op | null)?.k === "lead.update" ? { ...(op as object), was: undefined } : op, 0, false);
   return { own, refs };
 }
 /** the ids of the objects the op is about (lowercase), at any depth, without the REF_KEYS */
@@ -205,7 +206,7 @@ export function liveOf(items: readonly OwnedItem[], who: Owner | null, held: (o:
   const made = new Set<string>();
   let anyHeld = false;
   for (const o of items) {
-    if (!isMine(o, who)) continue;
+    if (!isMine(o, who) || isRefused(o)) continue;
     const ids = uuidsOf(o.op);
     // its own objects or what it refers to (a new source, category, type, catalog item) are held or waiting
     const shares = [...ids].some((x) => blocked.has(x)) || [...refsOf(o.op)].some((x) => made.has(x));

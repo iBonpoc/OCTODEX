@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const ME = "u-1";
-const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false };
+const db = { order: null as Row | null, lines: [] as Row[], costs: [] as Row[], headerWrites: 0, offline: false, old: false, cutAfterHeader: false };
 let caller = ME;
 
 const save = (row: Row, patch: Row) => Object.assign(row, patch);
@@ -33,6 +33,11 @@ const from = (table: string) => {
         const st = (body as Row).status;
         const keep = st === "received" || st === "partially_received" || (db.order.status === "partially_received" && st === "sent") || (db.order.status === "sent" && st === "draft");
         save(db.order, { ...(body as Row), ...(keep ? { status: db.order.status } : {}), row_version: Number(db.order.row_version) + 1, updated_by: caller });
+        // the network goes with the answer of the header
+        if (db.cutAfterHeader && db.order.status === "sent") {
+          db.offline = true;
+          return { data: null, error: { message: "Failed to fetch" }, status: 0 };
+        }
       }
       return ok([{ ...db.order }]);
     }
@@ -98,11 +103,29 @@ const refusal = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) =>
 const foreign = (patch: Row, by = "u-2") => save(db.order!, { ...patch, row_version: Number(db.order!.row_version) + 1, updated_by: by });
 
 beforeEach(() => {
-  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false });
+  Object.assign(db, { order: null, lines: [], costs: [], headerWrites: 0, offline: false, old: false, cutAfterHeader: false });
   caller = ME;
 });
 
 describe("unit:opsPurchaseOrderRepeat — #5257", () => {
+  it("#5318: cut off right after the header, received meanwhile, sent again: the prices were there before it, and the sending is not refused", async () => {
+    const op = { ...saveOp(sent), send: true } as Op;
+    for (const [got, status] of [["1", "partially_received"], ["3", "received"]] as const) {
+      Object.assign(db, { order: null, lines: [], costs: [], offline: false });
+      await send([saveOp(draft)]);
+      db.costs = [];
+      db.cutAfterHeader = true;
+      expect(await refusal(send([op]))).toBeDefined();
+      expect(db.order).toMatchObject({ status: "sent" });
+      // what po_receive writes into the cost history
+      expect(db.costs).toEqual([{ line_id: "l-1", company_id: "co-1", unit_cost_cents: 1850 }]);
+      Object.assign(db, { offline: false, cutAfterHeader: false });
+      await send([{ ...receive(0, got), rowVersion: undefined } as Op], TECH);
+      expect(await refusal(send([op]))).toBeUndefined();
+      expect(db.order).toMatchObject({ status });
+      expect(db.lines[0]).toMatchObject({ received_qty: Number(got) });
+    }
+  });
   it("С1: the save's answer was lost and it went again: the marking after it is written (red before)", async () => {
     await send([saveOp(sent)]); // a new order sent at once: rowVersion of a new one is 2
     expect(db.order!.row_version).toBe(2);

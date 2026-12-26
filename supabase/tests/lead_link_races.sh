@@ -146,7 +146,7 @@ SQL
     echo "insert into public.leads (id, company_id, source_id, contact_name, phone) values ('$(ml $k)', '$CO', '1a000000-0000-0000-0000-000000000001', 'T789 race $k', '+13235580$k${k:1}');
       update public.leads set customer_id = '$(mc 1$k)', property_id = '$(ma 1$k)' where id = '$(ml $k)';
       insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values ('$(me $k)', '$CO', '$(mc 1$k)', '$(ma 1$k)', '$(ml $k)', 'move$k');
-      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}');
+      insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule, created_by) values ('$(me $k)', '$CO', '$(me $k)', 1, '{\"kind\":\"none\"}', '$OWNER');  -- written last by who saves it below (#5249)
       update public.estimates set current_version_id = id where id = '$(me $k)';
       insert into public.visits (id, company_id, lead_id, property_id, kind, starts_at) values ('$(mv_id $k)', '$CO', '$(ml $k)', '$(ma 1$k)', 'inspection', now() + interval '1 day');"
   done
@@ -161,6 +161,13 @@ SQL
   echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
     select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
     select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
+  # T811 (#5384): an estimate sent to the client; the company card «A», its license «A», the client «A»
+  echo "select tst.co_fix('896', true, 200000); update public.companies set name = 'A', license_number = 'A' where id = tst.co_id('896', '01'); update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
+    insert into public.company_licenses (id, company_id, kind, number, on_documents) values (tst.co_id('896', '24'), tst.co_id('896', '01'), 'cslb', 'A', true);
+    update public.estimates set current_version_id = tst.co_id('896', '52') where id = tst.co_id('896', '51');
+    insert into public.estimate_line_items (company_id, option_id, line_group, name, quantity, unit_price_cents) values (tst.co_id('896', '01'), tst.co_id('896', '53'), 'labor', 'Work', 1, 40000);
+    select tst.co_as('896', '11'); set role authenticated; select public.send_estimate(tst.co_id('896', '51'), repeat('9', 44) || '0896');
+    select public.change_order_save(tst.co_id('896', 'a1'), tst.co_id('896', '31'), tst.co_doc(tst.co_line('a', '1', 100)), null, 100); reset role; reset request.jwt.claim.sub;"
 } | "${P[@]}" >/dev/null
 
 as() { echo "select set_config('request.jwt.claim.sub', '$1', false);"; }
@@ -316,8 +323,53 @@ race credit-then-pay-void "$(credit 809 "(tst.cn_of('809')).id" b3 50000) $(hold
 race auto-and-new-invoice "select 1 from public.credit_notes where job_id = tst.co_id('810', '31') for update; select tst.t800_inv('810', 'b4', '33', 'standalone', 20000); $(hold auto-and-new-invoice)" \
   "$(own 810 "select public.credit_note_auto((tst.cn_of('810')).id, true);")" ok ok \
   "tst.t799i(tst.co_id('810', 'b3')) = '(20000,20000,20000,0,paid,sent)' and tst.t799i(tst.co_id('810', 'b4')) = '(20000,0,0,20000,unpaid,sent)' and tst.t799n('810') = '(20000,30000,open)'" & pids+=($!)
+# T811 С6: the client signs while the office saves the company's card, its license and the client's name: it waits for nothing and sees nothing of what
+# is not saved yet; «never half» is the loop after the races
+card() { echo "update public.companies set name = '$1', license_number = '$1' where id = tst.co_id('896', '01'); update public.company_licenses set number = '$1' where id = tst.co_id('896', '24'); update public.customers set display_name = '$1' where id = tst.co_id('896', '21');"; }
+race sign-while-card-saved "$(card B) select tst.hold_through('sign-while-card-saved');" \
+  "set request.jwt.claim.sub = ''; set role anon; select public.portal_accept(repeat('9', 44) || '0896', tst.co_id('896', '53'), '{}', 'x', 'M1 1 L2 2', true);" ok ok \
+  "(select concat_ws('', c #>> '{company,name}', c #>> '{company,license}', c #>> '{company,licenses,0,number}', c ->> 'customer_name') = 'AAAA' from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signature_svg is not null) x)" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
 race sign-second "$(link 42 42) $(hold sign-second)" "$(sign 42)" ok ok "$(signed 42)"
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802 the races of a lead, its client, its visits, of a credit note and of a signed copy's link: no deadlock ok"
+# …and with no pause at all: the three cards change together again and again while an estimate and a change order are signed
+# (read by two statements, half of the copies were of two moments)
+"${P[@]}" >/dev/null <<'SQL'
+-- the race above left «B» on three of the cards: all four alike first — on a busy machine a signature comes before the first card is saved
+update public.companies set name = 'A' where id = tst.co_id('896', '01');
+update public.company_licenses set number = 'A' where id = tst.co_id('896', '24');
+update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
+update public.jobs set title = 'A' where id = tst.co_id('896', '31');
+create procedure tst.t811_cards() language plpgsql as $$
+declare i int := 0; n text; t0 timestamptz := clock_timestamp();
+begin
+  while clock_timestamp() - t0 < interval '2.5 s' loop
+    i := i + 1; n := case when i % 2 = 0 then 'A' else 'B' end;
+    update public.companies set name = n where id = tst.co_id('896', '01');
+    update public.company_licenses set number = n where id = tst.co_id('896', '24');
+    update public.customers set display_name = n where id = tst.co_id('896', '21');
+    update public.jobs set title = n where id = tst.co_id('896', '31');
+    commit;
+  end loop;
+end $$;
+create procedure tst.t811_signs() language plpgsql as $$
+declare t0 timestamptz := clock_timestamp();
+begin
+  while clock_timestamp() - t0 < interval '2 s' loop
+    insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel)
+    values (tst.co_id('896', '01'), tst.co_id('896', '51'), tst.co_id('896', '52'), tst.co_id('896', '53'), 'approved', 't811', 'M1', true, 'portal');
+    insert into public.change_order_approvals (company_id, change_order_id, decision, signer_name, signature_svg, esign_consent, channel, amount_cents)
+    values (tst.co_id('896', '01'), tst.co_id('896', 'a1'), 'approved', 't811', 'M1', true, 'portal', 100);
+    commit;
+  end loop;
+end $$;
+SQL
+"${P[@]}" -c "call tst.t811_cards()" & cards=$!
+"${P[@]}" -c "call tst.t811_signs()"; wait "$cards"
+got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = 'A') > 5 and count(*) filter (where c ->> 'customer_name' = 'B') > 5
+    and bool_and(c #>> '{company,name}' = c ->> 'customer_name' and c #>> '{company,licenses,0,number}' = c ->> 'customer_name')
+  from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
+        union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
+[[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"

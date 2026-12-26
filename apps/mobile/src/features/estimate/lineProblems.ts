@@ -8,12 +8,13 @@
  *    «Экран для клиента»; an add-on the client has not taken too (#5146: every line says its profit); not a discount row (a price below
  *    zero costs nothing, #5156 — the engine counts it as $0);
  *  - quantity 0 is NOT a problem: such a line never reaches the client and adds $0 (`zeroQty`) — no mark, not in the count.
+ *  - #5314: a line whose price waits for the client's choice is not «no price»: the way out is the choice, its own mark says it.
  * Pure: the document in, the ids out (test/lineProblems.test.ts).
  */
 import type { CustomLine } from "@octo/estimating-engine";
 import { activeLines, costUnknown } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
-import { zeroQty } from "../estimateDoc";
+import { lineOpen, zeroQty } from "../estimateDoc";
 import { noPrice } from "../estimateRows";
 
 export type LineProblem = "noPrice" | "noCost";
@@ -21,7 +22,7 @@ export const LINE_PROBLEMS: LineProblem[] = ["noPrice", "noCost"];
 export type ProblemOpts = { costsVisible: boolean; clientScreen?: boolean };
 
 export function lineProblems(l: CustomLine, o: ProblemOpts): LineProblem[] {
-  if (zeroQty(l)) return [];
+  if (zeroQty(l) || lineOpen(l)) return [];
   const out: LineProblem[] = [];
   if (noPrice(l)) out.push("noPrice");
   if (o.costsVisible && !o.clientScreen && costUnknown(l)) out.push("noCost");

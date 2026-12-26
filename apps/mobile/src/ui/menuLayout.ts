@@ -62,7 +62,7 @@ export function selectWay(
   o: { fontScale?: number; list?: boolean; maxItems?: number } = {},
 ): SelectWay {
   const max = o.maxItems ?? component.select.menuMaxItems;
-  const rich = !!o.list || items.some((i) => !!i.leading || !!i.subtitle);
+  const rich = !!o.list || items.some((i) => (!!i.leading && !(typeof i.leading === "object" && "mark" in i.leading)) || !!i.subtitle);
   if (!rich && items.length <= max && (o.fontScale ?? 1) < MENU_BIG_TEXT) return "menu";
   if (rich || items.length >= component.select.searchFrom || items.some((i) => !!i.top)) return "picker";
   return "sheet";

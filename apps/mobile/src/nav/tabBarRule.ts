@@ -32,7 +32,7 @@ export const NO_TAB_BAR = [
   "expense/[id]",
   // the request page of a company (docs/specs/34): a homeowner without the app — no app menu
   "f/[token]",
-  "job/new", "job/schedule",
+  "job/new", "job/schedule", "job/plan",
   "lead/new",
   // #4692 (SPEC 18.12, founder: «давай переделывать вот так»): the lead's, the client's and the job's cards have their own bottom bar (CardBar: Call · Text ·
   // Route and the one step) — the app's tab bar is hidden on them; the other cards follow one by one

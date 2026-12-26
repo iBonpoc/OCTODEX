@@ -6,6 +6,7 @@
  * for roles that see the contract (`showMoney`); the sums go through @octo/estimating-engine (rule 8).
  * Pure: no react-native, so the rule is tested on its own (test/jobLine.test.ts).
  */
+import { estimateCents } from "../estimate/sumText";
 import { invoicesOwe, sumCents } from "@octo/estimating-engine";
 import type { DB, ID, Invoice, Job } from "@/data/types";
 import { findJob } from "@/data/jobs";
@@ -56,7 +57,7 @@ export function jobLineOf(d: D, jobId: ID, showMoney: boolean): JobLine {
   const est = job?.estimateId ? d.estimates.find((e) => e.id === job.estimateId) : undefined;
   if (est) {
     step(
-      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.pricesHidden ? undefined : est.totalCents, href: `/estimate/${est.id}` },
+      { id: `estimate:${est.id}`, kind: "estimate", at: est.approvedAt ?? est.sentAt ?? est.savedAt ?? "", cents: est.pricesHidden ? undefined : estimateCents(est), href: `/estimate/${est.id}` },
       est.status === "approved",
     );
   }

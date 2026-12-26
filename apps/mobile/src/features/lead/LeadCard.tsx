@@ -9,7 +9,8 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
-import { cashOr, isForeign } from "@/features/foreignDeal";
+import { estimateSum } from "@/features/estimate/sumText";
+import { NO_MONEY, isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
@@ -390,7 +391,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(frame && open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, testID: "lead-act-close" }] : []),
+    ...(frame && open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -763,7 +764,7 @@ function LeadEstimatesList({ list, onNew }: { list: Estimate[]; onNew?: () => vo
             lead={{ icon: "invoice" }}
             title={e.title || e.number || t("est.detail")}
             subtitle={[e.title ? e.number : undefined, e.sentAt ? `${t("st.sent")} ${day(e.sentAt)}` : undefined, e.viewedAt ? t("ue.viewed", { date: day(e.viewedAt) }) : undefined].filter(Boolean).join(" · ") || undefined}
-            value={canSeeClientMoney(role) ? cashOr(isForeign(e), e.totalCents, money) : undefined}
+            value={canSeeClientMoney(role) ? (isForeign(e) ? NO_MONEY : estimateSum(e, money, t)) : undefined}
             status={canSeeClientMoney(role) ? undefined : { status: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
             onPress={() => router.push(`/estimate/${e.id}`)}
           />
