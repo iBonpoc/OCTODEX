@@ -175,7 +175,12 @@ function writtenQty(lines: readonly { source?: unknown }[], measurementId: strin
     const s = sourceOf(l);
     // #5457: the option's one removal is of every measurement that takes something off — by the measurement's own storey
     const job = s && !s.gone && !ofMeasurement(l, measurementId) && countsIn(l, measurementId) ? s.removal![measurementId]! : undefined;
-    if (job && typeof s?.key === "string") out.set(s.key.replace(/story=\d+/, `story=${job.s}`), String(s.qty));
+    if (job && typeof s?.key === "string") {
+      const key = s.key.replace(/story=\d+/, `story=${job.s}`);
+      out.set(key, String(s.qty));
+      // (its own one a person switched off is not a second)
+      plain.add(key);
+    }
     if (!ofMeasurement(l, measurementId) || !s || s.gone || typeof s.key !== "string") continue;
     // #5314: a part may stand in several lines (the gutters of a line that waited, the rest of the part): together they are what was written;
     // a second line of the same is a person's copy, never counted

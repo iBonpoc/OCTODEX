@@ -884,6 +884,12 @@ describe("the old system off: three works by the foot became one service (К1 se
       if (!rnd(3)) { onHaul(h, (l) => (rnd(2) ? { ...l, unitPriceCents: 7700 } : l)); log.push("typed"); }
       const aside = rnd(4);
       if (!rnd(3)) { options(h, (o) => [{ ...o, lines: [...o.lines, { id: "own", name: "Take it away", group: "labor", quantity: aside === 2 ? "0" : "1", unit: "ea", unitPriceCents: [0, 1234, 6600][rnd(3)], ...(aside === 1 ? { optional: true, selected: false } : {}), catalogItemId: haulItem(h).id } as unknown as CustomLine] }]); log.push(`own ${aside}`); }
+      // a line of the module a person switched off
+      let left = h.lines().filter((l) => work(l) === "haul").length;
+      if (!rnd(2)) onHaul(h, (l) => { if (left < 2 || rnd(2)) return l; left--; return (rnd(2) ? { ...l, quantity: "0" } : { ...l, optional: true, selected: false }) as ModuleLine; });
+      const paid = (ls: ModuleLine[]) => ls.filter((l) => l.unitPriceCents > 0 && Number(l.quantity) > 0 && !((l as unknown as CustomLine).optional && !(l as unknown as CustomLine).selected));
+      const offs = hauls(h).filter((l) => l.id !== "own" && !paid([l]).length && l.unitPriceCents > 0).map((l) => l.id);
+      if (offs.length) log.push(`off ${offs.length}`);
       const kind = rnd(4), out0 = (aside === 1 || aside === 2) && log.some((x) => x.startsWith("own"));
       if (kind === 0) haulPrice(h, { priceCents: 0, placeholder: true });
       if (kind === 1) haulPrice(h, { priceCents: 5000 });
@@ -894,9 +900,11 @@ describe("the old system off: three works by the foot became one service (К1 se
       expect(after.length, what).toBeLessThanOrEqual(before.length);
       expect(after.filter((l) => l.unitPriceCents === 7700).length, what).toBe(hand);
       if (before.some((l) => l.unitPriceCents > 0)) expect(Math.max(...after.map((l) => l.unitPriceCents)), what).toBeGreaterThan(0);
-      if (kind !== 0 && hand < 2 && !(hand && before.some((l) => l.id === "own"))) expect(after.length, what).toBe(out0 ? 2 : 1);
+      if (kind !== 0 && hand < 2 && !(hand && before.some((l) => l.id === "own"))) expect(after.length, what).toBe((out0 ? 2 : 1) + offs.length);
+      if (paid(before).length) expect(paid(after).length, what).toBeGreaterThan(0);
+      expect(after.filter((l) => offs.includes(l.id)).length, what).toBe(offs.length);
       // the paid one is not taken out for a line that is not in the sum
-      if (out0) expect(after.some((l) => work(l) === "haul" && l.id !== "own" && l.unitPriceCents > 0), what).toBe(true);
+      if (out0) expect(paid(after).some((l) => l.id !== "own"), what).toBe(true);
       if (h.est().totalCents !== was && out[0]?.cents) expect(out[0].cents, what).toEqual({ was, now: h.est().totalCents });
       if (h.est().totalCents !== was) expect(out, what).toHaveLength(1);
       quiet(h, what);

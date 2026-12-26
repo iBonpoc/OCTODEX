@@ -15,7 +15,7 @@ import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } fr
 import { costOfList, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
-import { isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
+import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
 import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view/estimateInput";
 
 /** not a draft, another person's deal, or it came without its prices (they would be written over with none) */
@@ -58,7 +58,8 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   const back = new Set<ModuleLine>(), drop = new Set<ModuleLine>();
   const putBack: Service[] = [];
   for (const v of SERVICES) {
-    const service = next.find((l) => isOf(v, l) && !l.source?.gone) ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
+    const ours = next.filter((l) => isOf(v, l) && !l.source?.gone);
+    const service = ours.find(counts) ?? ours[0] ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
     const was = service && before.get(service.id), taken = went.filter((l) => isOf(v, l) || (v === REMOVAL && isByFoot(l)));
     // (a line of the module that only moved to a storey with no price keeps its price by itself — `asPriced`)
     if (!service || !bare(service) || !(taken.some(billed) || (!!was && !isOurs(was) && billed(was)))) continue;

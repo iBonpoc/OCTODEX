@@ -136,9 +136,9 @@ const autoNames = (v: Service): Map<string, number> => {
   return out;
 };
 interface Own { line: Line; /** the item it was picked as, and the one that item is now */ picked?: CatalogItem; item?: CatalogItem; /** the storey it is of; an item of the service with no storey — of any */ s: number }
-/** the person's own line of the service, of the highest storey: whatever storey its item is of, it is the one service of the job */
-export function ownService(v: Service, lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
-  const own = lines.flatMap((line): Own[] => {
+/** the person's ordinary lines of the service */
+function ownLines(v: Service, lines: readonly Line[], catalog: readonly CatalogItem[]): Own[] {
+  return lines.flatMap((line): Own[] => {
     if (sourceOf(line)?.module) return [];
     const picked = line.catalogItemId ? catalog.find((c) => c.id === line.catalogItemId) : undefined;
     const to = picked ? mergedInto(picked) : undefined;
@@ -149,10 +149,14 @@ export function ownService(v: Service, lines: readonly Line[], catalog: readonly
     const s = Number(item.attributes.story);
     return [{ line, picked, item, s: v.storeys && Number.isInteger(s) && s > 0 ? s : Infinity }];
   });
-  return own.sort((a, b) => Number(counts(b.line)) - Number(counts(a.line)) || b.s - a.s || b.line.unitPriceCents - a.line.unitPriceCents)[0];
+}
+/** the person's own line of the service, of the highest storey: whatever storey its item is of, it is the one service of the job */
+export function ownService(v: Service, lines: readonly Line[], catalog: readonly CatalogItem[]): Own | undefined {
+  // (quantity 0: the client never sees it and can not take it)
+  return ownLines(v, lines, catalog).filter((x) => Number(x.line.quantity) > 0).sort((a, b) => Number(counts(b.line)) - Number(counts(a.line)) || b.s - a.s || b.line.unitPriceCents - a.line.unitPriceCents)[0];
 }
 /** the line is in the sum: not an add-on nobody chose, not quantity 0, not hidden from the client */
-const counts = (l: Line): boolean => !(l.optional && !l.selected) && Number(l.quantity) > 0 && !isHidden(l);
+export const counts = (l: Line | ModuleLine): boolean => !(l.optional && !l.selected) && Number(l.quantity) > 0 && !isHidden(l);
 /**
  * The person's own line that may stand for the service. Where the option has a paid line of the module for it (or works by the foot of an older draft),
  * only one that is in the sum: an add-on would take the paid service out of the total. With none there the add-on is the person's way to offer the service:
@@ -252,13 +256,15 @@ const deletedByHand = (v: Service, o: Option): boolean => !o.lines.some((l) => i
 /**
  * The module's lines of the service, one a measurement (an estimate counted before the one line had one for each): which stays and which go. One a person
  * changed stays; two of them changed — both are the person's decisions, none goes. A second line of the same measurement is the person's copy.
+ * One a person switched off (an add-on not chosen, quantity 0, hidden) stays as it is, but never stands for the service while another is in the sum.
  */
-function linesOf(v: Service, o: Option, measurementId: string, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[] = []): { live?: Ours; extra: Ours[] } {
+function linesOf(v: Service, o: Option, measurementId: string, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[] = []): { live?: Ours; extra: Ours[]; off: Ours[] } {
   const typed = (l: Ours) => typedIn(l, catalog, costs);
   const seen = new Set<unknown>();
-  const all = (o.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => !seen.has(l.source.measurementId) && !!seen.add(l.source.measurementId));
+  const lines = o.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[], paid = lines.filter(counts);
+  const all = (paid.length ? paid : lines).filter((l) => !seen.has(l.source.measurementId) && !!seen.add(l.source.measurementId));
   const live = all.find((l) => typed(l) && l.source.measurementId === measurementId) ?? all.find(typed) ?? all.find((l) => l.source.was) ?? all.find((l) => l.source.measurementId === measurementId) ?? all[0];
-  return { ...(live ? { live } : {}), extra: all.filter((l) => l !== live && !typed(l)) };
+  return { ...(live ? { live } : {}), extra: paid.length ? all.filter((l) => l !== live && !typed(l)) : [], off: paid.length ? lines.filter((l) => !counts(l)) : [] };
 }
 
 /** what the option cannot say itself: the line's name for a storey (the client's language), the storey a measurement's drawing takes the old system off on, the prices the list had */
@@ -291,11 +297,20 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
   const mine = next.find((l) => isOf(v, l)) as Ours | undefined;
   const job = mine ? { s: storeyOf(mine.source.key), n: mine.source.name } : undefined;
   const without = next.filter((l) => l !== mine);
-  const plan = (x: Partial<ServicePlan<O>>): ServicePlan<O> => ({ option: o0, next, other: () => false, after: (y) => y, deleted: false, ...(job ? { job } : {}), ...x });
+  const { live, extra, off } = linesOf(v, o0, measurementId, catalog, costs);
+  // the ones switched off are not counted: this measurement's is only said to be of the count of now (or in its drawing no more)
+  const offIds = new Set(off.map((l) => l.id));
+  // …and the person's ordinary ones are judged here alone: one that does not stand for the service does not hold its line back (`heldByOwn`)
+  const owns = new Set(ownLines(v, o0.lines, catalog).map((x) => x.line.id));
+  if (off.some((l) => l.source.measurementId === measurementId)) {
+    const engineVersion = next.find((l) => l.source)?.source!.engineVersion;
+    const settle = (l: Ours): Ours => ({ ...l, source: { ...l.source, ...(engineVersion ? { engineVersion } : {}), ...(mine ? { key: mine.source.key } : { gone: true as const }) } });
+    o0 = { ...o0, lines: o0.lines.map((l) => (offIds.has(l.id) && ofMeasurement(l, measurementId) ? settle(l as Ours) : l)) as O["lines"] };
+  }
+  const plan = (x: Partial<ServicePlan<O>>): ServicePlan<O> => ({ option: o0, next, after: (y) => y, deleted: false, ...(job ? { job } : {}), ...x, other: (l) => offIds.has(l.id) || (owns.has(l.id) && !sourceOf(l)?.module) || !!x.other?.(l) });
   if (deletedByHand(v, o0)) return plan({ next: without, deleted: true });
-  const { live, extra } = linesOf(v, o0, measurementId, catalog, costs);
   // another measurement's own line a person changed: its need is that line's
-  const theirs = new Set((o0.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => l !== live && !extra.includes(l) && l.source.measurementId !== live?.source.measurementId).map((l) => l.source.measurementId));
+  const theirs = new Set((o0.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[]).filter((l) => l !== live && !extra.includes(l) && !offIds.has(l.id) && l.source.measurementId !== live?.source.measurementId).map((l) => l.source.measurementId));
   if (!mine && !live) return plan({});
   const say = say0 ?? { name: () => mine?.source.name ?? live?.source.name ?? "", off: () => undefined };
   const others = Object.fromEntries(Object.entries(othersOf(v, o0, measurementId, live ? [...extra, live] : [], say)).filter(([id]) => !theirs.has(id)));

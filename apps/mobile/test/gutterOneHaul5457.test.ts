@@ -96,14 +96,43 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
       expect(told(both, { house: [2] }, "house")).toBe(false);
       expect(all(put(put(both, "house", [2]), "house", [1])).filter(is).map((l) => l.id).sort(), work).toEqual([paid.id, "own"].sort());
       const alone = put(withOwn(line), "house", [2]);
-      expect(all(alone).filter(is), work).toEqual([line]);
+      // quantity 0 is a line the client can not take: the paid one is written beside it
+      expect(all(alone).filter(is).map((l) => [l.id === "own", l.quantity]), work).toEqual(line.optional ? [[true, "1"]] : [[true, "0"], [false, "1"]]);
+      expect(all(alone).find((l) => l.id === "own")).toEqual(line);
       expect(told(alone, { house: [2] }, "house")).toBe(false);
     }
+    // the drawing grows to the very item of the add-on: the paid line goes there too
+    const grown = put(undefined, "house", [1]);
+    grown.options[0]!.lines.push(own({ optional: true, selected: false, catalogItemId: "svc2" } as Partial<Line>));
+    expect(all(put(grown, "house", [2])).filter((l) => /system_removal/.test(src(l)?.key ?? "")).map((l) => l.unitPriceCents)).toEqual([20000]);
     // the works by the foot of an older draft are paid too: the service takes them in, not the add-on
     const old = put(undefined, "house", [2], { v: "17" });
     old.options[0]!.lines.push(own({ optional: true, selected: false, catalogItemId: "svc3" } as Partial<Line>));
     expect(told(old, { house: [2] }, "house")).toBe(true);
     expect(all(put(old, "house", [2])).filter((l) => /tearoff|system_removal/.test(src(l)?.key ?? "")).map((l) => l.unitPriceCents)).toEqual([20000]);
+  });
+  it("an old draft, one of the two lines switched off by a person (an add-on, quantity 0): the paid one stays, the other is as it was; again — nothing to say", () => {
+    const re = { haul: /work=haul/, svc: /system_removal/ };
+    for (const work of ["haul", "svc"] as const) for (const m of ["house", "wing"]) for (const x of [{ optional: true, selected: false }, { quantity: "0" }]) {
+      const base = oldDraft();
+      const one = all(base).find((l) => re.svc.test(src(l)?.key ?? ""))!;
+      // (a draft with a removal of each: no build writes it now, a merge of two phones may)
+      if (work === "svc") base.options[0]!.lines.push({ ...one, id: "second", source: { ...src(one)!, measurementId: "wing" } as never });
+      const of = (d: EstimateDoc) => all(d).filter((l) => re[work].test(src(l)?.key ?? "") && !src(l)!.gone);
+      const off = of(base).find((l) => src(l)!.measurementId === m)!, paid = of(base).find((l) => l !== off)!;
+      const old = edit(base, (l) => (l.id === off.id ? { ...l, ...x } as Line : l));
+      for (const order of [["house", "wing"], ["wing", "house"]]) {
+        let doc = old;
+        for (const k of [...order, ...order]) {
+          doc = put(doc, k, [1]);
+          expect(of(doc).map((l) => [l.id, l.quantity, !!l.optional]).sort(), `${work} ${m} ${order}`).toEqual([[paid.id, "1", false], [off.id, x.quantity ?? "1", !!x.optional]].sort());
+        }
+        for (const k of order) expect(told(doc, { house: [1], wing: [1] }, k), `${work} ${m} ${k}`).toBe(false);
+        // the paid one's measurement needs it no more: the other does, the paid one is its
+        const p = m === "house" ? "wing" : "house";
+        for (const d of [put(put(doc, p, []), m, [1]), put(detachDoc(doc, p, catalog), m, [1])]) expect(of(d).filter((l) => l.id === paid.id).map((l) => [src(l)!.measurementId, l.quantity]), `${work} ${m}`).toEqual([[m, "1"]]);
+      }
+    }
   });
   it("deleted by hand — back from no measurement; the removal is not touched by it; taken out by the drawing — back", () => {
     let doc = edit(put(house, "wing", [2]), (l) => (hauls({ options: [{ lines: [l] }] } as never).length ? null : l));
