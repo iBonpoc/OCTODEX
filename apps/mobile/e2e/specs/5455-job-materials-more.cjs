@@ -9,6 +9,7 @@ const { objSection } = require("../objectScreen.cjs");
 const { settle } = require("../settle.cjs");
 
 exports.moduleDemo = "on";
+const { chooseWay } = require("../poSend.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -146,5 +147,6 @@ exports.run = async (h) => {
   const ordered = (await read()).db.purchaseOrders.filter((o) => o.jobId === job).flatMap((o) => o.lines);
   h.expect(ordered.length > 0 && !ordered.some((l) => l.catalogItemId === po.lines[at].catalogItemId), "the outlet does not come back");
   await press("po-send");
+  await chooseWay(p, "phone");
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5")).db.purchaseOrders.find((o) => o.id === id).status === "sent", po.id, { timeout: 6000 }).catch(() => h.expect(false, "sent"));
 };

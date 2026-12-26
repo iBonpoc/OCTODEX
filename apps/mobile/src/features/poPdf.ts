@@ -15,7 +15,7 @@ import { docDay, docMoney, docPageLabel, type DocOpts } from "./docPdf";
 import { block, esc, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, sumsList, telLink, type SheetRow } from "./docSheet";
 
 /** «Tue, 12/22/2026» — a calendar day with its weekday, for the supplier (en) */
-const dayWithWeekday = (ymd: string) => `${new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(new Date(`${ymd}T12:00:00Z`))}, ${docDay(ymd)}`;
+export const dayWithWeekday = (ymd: string) => `${new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(new Date(`${ymd}T12:00:00Z`))}, ${docDay(ymd)}`;
 
 /**
  * #4852 PR4 (DS §19.2б): the purchase order, v7 — the work family, black on white, one grid: the key block «Deliver by» /
