@@ -26,13 +26,24 @@ export function recountHere(path: string, send?: unknown): boolean {
 export const editedEstimates = (drafts: readonly Pick<EstimateDraft, "ctx" | "estimateId">[]): Set<string> => new Set(drafts.filter((d) => isEditCtx(d.ctx)).map((d) => d.estimateId));
 
 type Say = { t: (k: DictKey, p?: Record<string, string | number>) => string; money: (cents: number) => string; moneyWhole: (cents: number) => string };
-/** the toast's words: nothing when no total changed; one estimate — its sums (whole dollars, rule 31; cents when the dollars are the same); no total to say — without them */
+const NAME_MAX = 20;
+/**
+ * The toast's words, two lines at 390: nothing when no sum the client sees changed; one estimate — its sums (whole dollars, rule 31; cents when the
+ * dollars are the same), the main option's first; another option or a line he may add — by its name, the rest in a word; no total to say — without them.
+ */
 export function recountSaid(list: readonly Recounted[], { t, money, moneyWhole }: Say): string | null {
-  const moved = list.filter((x) => !x.cents || x.cents.was !== x.cents.now);
+  const moved = list.filter((x) => !x.cents || x.cents.was !== x.cents.now || !!x.others?.length);
   const one = moved[0];
   if (!one) return null;
   if (moved.length > 1) return t("rc5461.many", { n: moved.length });
   if (!one.cents) return t("rc5461.plain");
-  const say = moneyWhole(one.cents.was) === moneyWhole(one.cents.now) ? money : moneyWhole;
-  return t("rc5461.one", { was: say(one.cents.was), now: say(one.cents.now) });
+  const main = one.cents.was !== one.cents.now;
+  const [first, ...later] = one.others ?? [];
+  const { was, now } = main || !first ? one.cents : first;
+  const rest = main ? (one.others ?? []) : later;
+  const say = moneyWhole(was) === moneyWhole(now) ? money : moneyWhole;
+  const sums = { was: say(was), now: say(now) };
+  const cut = (x: string) => (x.length > NAME_MAX ? `${x.slice(0, NAME_MAX - 1).trimEnd()}…` : x);
+  const text = main || !first ? t("rc5461.one", sums) : t("rc5461.named", { name: cut(first.name), ...sums });
+  return rest.length ? `${text}. ${t(rest.some((x) => x.kind === "option") ? "rc5461.options" : "rc5461.addons")}` : text;
 }

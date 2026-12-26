@@ -467,7 +467,7 @@ export function docWithLines(prev: EstimateDoc | undefined, next: readonly Modul
   const other = (l: ModuleLine) => sourceOf(l)?.module === KEY && !ofMeasurement(l, measurementId);
   const sync = <O extends EstimateDoc["options"][number]>(o0: O): O => {
     // #5457: one removal of the old system for the option, whatever measurements it has
-    const removal = planRemoval(withLots(o0, measurementId), measurementId, next, catalog, say);
+    const removal = planRemoval(withLots(o0, measurementId), measurementId, next, catalog, say, history);
     plans.set(o0.id, removal);
     const o = removal.option;
     const gone = deletedOf(o, measurementId, o0);

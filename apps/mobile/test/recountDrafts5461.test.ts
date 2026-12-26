@@ -15,7 +15,7 @@ import type { CatalogItem, CostHistoryEntry, DB, Estimate, EstimateDoc } from ".
 import { makeSeed } from "../src/data/seed";
 import { markUndo, NO_UNDO } from "../src/data/undo";
 import { autoKey, autoRefused, rejectedOf } from "../src/data/outboxRejected";
-import { catalogUnitCost, catalogUnitPrice, summarize } from "../src/features/estimateDoc";
+import { catalogUnitCost, catalogUnitPrice, optionTotals, summarize } from "../src/features/estimateDoc";
 import { applyPatch } from "../src/features/estimateRows";
 import { isEditorOpen, markEditorOpen, onDraftsWritten } from "../src/features/estimateDraft";
 import { holdRecount, isRecountHeld, onRecountFree } from "../src/features/recountHold";
@@ -386,6 +386,99 @@ describe("a part a person deleted is not a change (К1 review №8)", () => {
     // the same without the memory of it: the part is new — a change
     h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, keys: [] })) as never })) } }));
     expect(engineChangedFor(h.est(), "m1", undefined, h.store.db)).toBe(true);
+  });
+});
+
+describe("nothing of the client's sum changes in silence (К1 third review)", () => {
+  const say = (r: ReturnType<typeof recountDraft>, l: "ru" | "en" | "es" = "ru") => recountSaid(r, { t: tFor(l) as never, money: (c) => `$${(c / 100).toFixed(2)}`, moneyWhole: (c) => `$${Math.round(c / 100).toLocaleString("en-US")}` });
+  const lines = (h: ReturnType<typeof make>, f: (ls: ModuleLine[], o: number) => ModuleLine[]) => h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o, i) => ({ ...o, lines: f(o.lines as ModuleLine[], i) as CustomLine[] })) } as EstimateDoc; return { ...e, doc, ...summarize(doc) }; });
+  const two = (h: ReturnType<typeof make>) => h.edit((e) => { const o = e.doc!.options[0]!; return { ...e, doc: { ...e.doc!, options: [o, { ...o, id: "better", name: "Better", recommended: false, lines: o.lines.map((l) => ({ ...l, id: `b-${l.id}` })) }] } }; });
+  const old = (l: ModuleLine) => ({ ...l, quantity: String(Number(l.source!.qty) + 5), source: { ...l.source!, qty: String(Number(l.source!.qty) + 5), engineVersion: "16" } });
+  const total = (h: ReturnType<typeof make>, o: number) => optionTotals(h.est().doc!, h.est().doc!.options[o]!).total;
+  const whole = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
+  it("only Better: said with its name and its sums; Good and Better — Good's sums and that others changed; short enough for 390", () => {
+    const h = make([row("m1")], [40]);
+    two(h);
+    lines(h, (ls, o) => (o ? ls.map(old) : ls));
+    const was = total(h, 1), good = total(h, 0);
+    const said = say(recountDraft(h.store, none));
+    expect(total(h, 0)).toBe(good);
+    expect(said).toBe(`Смета пересчитана. Better: было ${whole(was)}, стало ${whole(total(h, 1))}`);
+    lines(h, (ls) => ls.map(old));
+    const g = total(h, 0), r = recountDraft(h.store, none);
+    expect(say(r)).toBe(`Смета пересчитана: было ${whole(g)}, стало ${whole(total(h, 0))}. Другие варианты тоже`);
+    for (const l of ["ru", "en", "es"] as const) expect(say(r, l)!.length, l).toBeLessThan(85);
+    const long = { estimateId: "e", cents: { was: 1, now: 1 }, others: [{ kind: "option" as const, name: "Copper gutters with a lifetime guarantee and guards", was: 211014, now: 281654 }, { kind: "option" as const, name: "x", was: 1, now: 2 }] };
+    for (const l of ["ru", "en", "es"] as const) expect(say([long], l)!.length, l).toBeLessThan(100);
+  });
+  it("only an additional line the client may choose: said with its name; the total is the same", () => {
+    const h = make([row("m1")], [40]);
+    lines(h, (ls) => ls.map((l, i) => (i ? l : { ...l, name: "Mine", optional: true, selected: false } as ModuleLine)));
+    const a = h.lines()[0]!, t0 = h.est().totalCents;
+    h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === a.catalogItemId ? { ...c, priceCents: 3000, costCents: 3000 } : c)) }));
+    const r = recountDraft(h.store, none);
+    expect(h.est().totalCents).toBe(t0);
+    expect(say(r)).toBe(`Смета пересчитана. Mine: было ${whole(1234 * Number(a.quantity))}, стало ${whole(3000 * Number(a.quantity))}`);
+    // chosen, it is in the total already: said once
+    const k = make([row("m1")], [40]);
+    lines(k, (ls) => ls.map((l, i) => (i ? l : { ...l, optional: true, selected: true } as ModuleLine)));
+    k.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === a.catalogItemId ? { ...c, priceCents: 3000, costCents: 3000 } : c)) }));
+    expect(recountDraft(k.store, none)[0]!.others).toBeUndefined();
+  });
+  it("a cost alone, a name — no sum changed: silent", () => {
+    expect(say([{ estimateId: "e", cents: { was: 5, now: 5 } }])).toBeNull();
+  });
+  it("«Gutter fabrication», an older draft, and its item is deleted, a sample again or $0: the line stays as it was, the total too; not in the rules any more — it goes", () => {
+    const lost = { deleted: (c: CatalogItem[]) => c.filter((x) => x.attributes?.work !== "fabricate"), sample: (c: CatalogItem[]) => c.map((x) => (x.attributes?.work === "fabricate" ? { ...x, placeholder: true } : x)), zero: (c: CatalogItem[]) => c.map((x) => (x.attributes?.work === "fabricate" ? { ...x, priceCents: 0 } : x)) };
+    for (const [what, f] of Object.entries(lost)) {
+      const h = make([row("m1")], [40]);
+      lines(h, (ls) => ls.map((l) => ({ ...l, source: { ...l.source!, engineVersion: "17" } })));
+      // something else changed too: the draft is written
+      lines(h, (ls) => ls.map((l) => (l.source!.section === "gutter" && l.group === "material" ? old(l) : l)));
+      const was = h.lines().find((l) => /work=fabricate/.test(l.source!.key))!;
+      expect([was.quantity, was.unitPriceCents]).toEqual(["40", 1234]);
+      const gutter = h.lines().find((l) => l.source!.section === "gutter" && l.group === "material")!, t0 = h.est().totalCents, n = h.lines().length;
+      h.change((d) => ({ ...d, catalog: f(d.catalog) }));
+      expect(recountDraft(h.store, none), what).toHaveLength(1);
+      const now = h.lines().find((l) => l.id === was.id)!;
+      if (what === "zero") expect([now.quantity, now.unitPriceCents]).toEqual(["40", 1234]);
+      else expect(now, what).toEqual(was);
+      expect(h.lines(), what).toHaveLength(n);
+      expect(h.est().totalCents - t0, what).toBe(-5 * gutter.unitPriceCents);
+      const saves = h.saves.length, ops = h.ops.length;
+      for (let i = 0; i < 4; i++) expect(recountDraft(h.store, none), what).toEqual([]);
+      expect([h.saves.length, h.ops.length], what).toEqual([saves, ops]);
+    }
+    // the drawing (the rule) has the part no more: it goes though the item is there
+    const h = make([row("m1")], [40]);
+    const id = h.lines()[1]!.id;
+    lines(h, (ls) => ls.map((l) => (l.id === id ? { ...l, source: { ...l.source!, key: "ea|part=no_such", engineVersion: "17" } } : l)));
+    recountDraft(h.store, none);
+    expect(h.lines().some((l) => l.id === id)).toBe(false);
+  });
+  it("a cost typed into a work by the foot holds it, as a typed price does; the list's own does not", () => {
+    for (const [cost, itemCost, kept] of [[150, undefined, true], [150, 150, false], [undefined, undefined, false]] as const) {
+      const h = make([row("m1")], [40], {}, { tearOff: true });
+      const tear = { id: "tear", companyId: "c", kind: "labor", name: "tear", unit: "ft", priceCents: 200, costCents: itemCost, attributes: { work: "tearoff" } } as unknown as CatalogItem;
+      h.change((d) => ({ ...d, catalog: [...d.catalog, tear] }));
+      lines(h, (ls) => ls.map((l) => (/system_removal/.test(l.source!.key) ? { ...l, id: "foot", name: "tear", quantity: "40", unit: "ft", unitPriceCents: 200, catalogItemId: "tear", ...(cost ? { unitCostCents: cost } : {}), source: { module: "gutters", key: "ft|story=1|work=tearoff", section: "labor", qty: "40", unit: "ft", priceCents: 200, name: "tear", measurementId: "m1", engineVersion: "17" } } as ModuleLine : l)));
+      h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, keys: ((s as { keys?: string[] }).keys ?? []).map((k) => (/system_removal/.test(k) ? "ft|story=1|work=tearoff" : k)) })) as never })) } }));
+      const was = h.lines().find((l) => l.id === "foot")!;
+      expect(was.unitCostCents).toBe(cost);
+      recountDraft(h.store, none, { rows: [], read: () => true });
+      expect(h.lines().find((l) => l.id === "foot"), String([cost, itemCost])).toEqual(kept ? was : undefined);
+      expect(h.lines().filter((l) => /system_removal/.test(l.source!.key)), String([cost, itemCost])).toHaveLength(kept ? 0 : 1);
+      expect(recountDraft(h.store, none, { rows: [], read: () => true })).toEqual([]);
+    }
+  });
+  it("an estimate that came without its prices is not counted, nor asked for", () => {
+    const h = make([row("m1")], [40]);
+    h.age();
+    lines(h, (ls) => ls.map((l) => { const { listed: _l, ...source } = l.source!; return { ...l, unitCostCents: 777, source }; }));
+    h.edit((e) => ({ ...e, pricesHidden: true }));
+    expect(recountAsks(h.store.db)).toEqual([]);
+    expect(recountDraft(h.store, none)).toEqual([]);
+    expect(h.saves.length + h.ops.length).toBe(0);
   });
 });
 

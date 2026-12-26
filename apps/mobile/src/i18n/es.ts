@@ -8119,6 +8119,9 @@ export const es: Dict = {
   "r5374.done": "Recordatorios hechos: {n}",
   // #5461 a draft counted again by itself
   "rc5461.one": "Presupuesto recalculado: antes {was}, ahora {now}",
+  "rc5461.named": "Presupuesto recalculado. {name}: antes {was}, ahora {now}",
+  "rc5461.options": "Otras opciones también",
+  "rc5461.addons": "Los adicionales también",
   "rc5461.plain": "Presupuesto recalculado",
   "rc5461.many": "Presupuestos recalculados: {n}",
 };

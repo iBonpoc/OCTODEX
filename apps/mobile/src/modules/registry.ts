@@ -198,7 +198,13 @@ export function pressNote(n: Pick<ModuleNote, "action" | "run">, store: ModuleEs
 }
 
 /** #5461: a draft a module counted again by itself; the sums only when the estimate had a total before and has one now */
-export interface Recounted { estimateId: string; cents?: { was: number; now: number } }
+export interface Recounted {
+  estimateId: string;
+  /** the option shown first (the estimate's total) */
+  cents?: { was: number; now: number };
+  /** the other sums the client sees that changed too: another option's total, a line he may add (not in any total) */
+  others?: { kind: "option" | "addon"; name: string; was: number; now: number }[];
+}
 /** #5461: the cost history read for a recount: the rows, and whether an item's were read at all (not read — the item's lines are not judged) */
 export interface KnownCosts { rows: readonly import("@/data/types").CostHistoryEntry[]; read: (itemId: string) => boolean }
 export const NOT_READ: KnownCosts = { rows: [], read: () => false };
