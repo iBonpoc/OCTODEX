@@ -38,7 +38,7 @@ import { correctedOf } from "../src/cloud/repo";
 import { keepRejected, rejectedOf } from "../src/data/outboxRejected";
 import { withLaterEdits } from "../src/data/rejectedForm";
 import { makeSeed } from "../src/data/seed";
-import { jobProfit } from "../src/data/selectors";
+import { jobProfit } from "../src/features/job/jobProfit";
 import { canEditExpense, expenseChanges, expenseEditJobs, expenseExit, expenseRejectedLines } from "../src/features/expenseEdit";
 import { breadcrumbs } from "../src/nav/hierarchy";
 
@@ -160,16 +160,17 @@ describe("what changed, and the profit after it", () => {
     expect(expenseChanges(was, was)).toEqual({ edit: {}, was: {} });
     expect(expenseChanges(was, { ...was, jobId: null, amountCents: 1200 })).toEqual({ edit: { amountCents: 1200, jobId: null }, was: { amountCents: 12000, jobId: "j1" } });
   });
-  it("С1: the job's profit counts the corrected sum; moved to another job — that one's", () => {
-    const db = makeSeed() as DB;
-    const x = db.expenses.find((e) => e.jobId)!;
-    const to = db.jobs.find((j) => j.id !== x.jobId)!;
-    const p0 = jobProfit(db, x.jobId!);
+  it("С1: the job's profit counts the corrected sum; moved to another job — that one's (#5475: over the estimate; under it a receipt is a part of it)", () => {
+    const seed = makeSeed() as DB;
+    const x = { ...seed.expenses.find((e) => e.jobId === "j1")!, amountCents: 900000 };
+    const db = { ...seed, expenses: seed.expenses.map((y) => (y.id === x.id ? x : y)) };
+    const to = db.jobs.find((j) => !j.estimateId)!;
     const with_ = (e: Partial<Expense>) => ({ ...db, expenses: db.expenses.map((y) => (y.id === x.id ? { ...y, ...e } : y)) });
-    expect(jobProfit(with_({ amountCents: x.amountCents - 500 }), x.jobId!).profit).toBe(p0.profit + 500);
+    const p0 = jobProfit(db, "j1")!;
+    expect(jobProfit(with_({ amountCents: x.amountCents - 500 }), "j1")!.profitCents).toBe(p0.profitCents + 500);
     const moved = with_({ jobId: to.id });
-    expect(jobProfit(moved, x.jobId!).profit).toBe(p0.profit + x.amountCents);
-    expect(jobProfit(moved, to.id).expenses).toBe(jobProfit(db, to.id).expenses + x.amountCents);
+    expect(jobProfit(moved, "j1")!.costCents).toBe(jobProfit({ ...db, expenses: db.expenses.filter((e) => e.id !== x.id) }, "j1")!.costCents);
+    expect(jobProfit(moved, to.id)!.costCents).toBe(jobProfit(db, to.id)!.costCents + x.amountCents);
   });
 });
 

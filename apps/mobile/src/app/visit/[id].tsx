@@ -13,8 +13,12 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { rhythm, space, size } from "@octo/design-tokens";
-import { jobProfit, useStore, visitContext } from "@/data/store";
+import { useStore, visitContext } from "@/data/store";
 import { canSeeProfit } from "@/nav/roles";
+import { seeCosts } from "@/features/access";
+import { CostUnknownNote } from "@/features/job/CostUnknownNote";
+import { jobProfit } from "@/features/job/jobProfit";
+import { costWords, profitWords } from "@/features/job/profitWords";
 import { canEditExpense } from "@/features/expenseEdit";
 import { fabItems } from "@/nav/sections";
 import { haptics } from "@/ui/haptics";
@@ -72,7 +76,6 @@ import { canSeeVisit } from "@/features/access";
 import { capFirst } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
-import { signedText } from "@/i18n/translate";
 
 const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
@@ -619,23 +622,24 @@ export default function VisitScreen() {
             <T v="body" tone="mut">
               {t(v.payment && v.payment.amountCents > 0 ? "visit.completedHint" : "visit.completedHintSigned")}
             </T>
-            {job && canSeeProfit(store.role)
+            {job && canSeeProfit(store.role) && seeCosts(db, store.role, store.mode)
               ? (() => {
                   const p = jobProfit(db, job.id);
+                  if (!p) return null;
                   return (
                     <View style={{ gap: space[1] }}>
                       <RowView style={{ justifyContent: "space-between" }}>
                         <T v="body" tone="mut">
                           {t("job.profit")}
                         </T>
-                        <T v="heading" tabular tone={p.profit >= 0 ? "ok" : "bad"}>
-                          {money(p.profit)}
-                          {p.marginPct !== null ? ` · ${signedText(p.marginPct)}%` : ""}
+                        <T v="heading" tabular tone={p.missing.length ? "ink" : p.profitCents >= 0 ? "ok" : "bad"}>
+                          {profitWords(p, t, money)}
                         </T>
                       </RowView>
                       <T v="caption" tone="mut">
-                        {t("job.revenue")} {money(p.revenue)} − {t("job.expenses")} {money(p.expenses)}. {t("job.laborNote")}
+                        {[t("jc5475.sum", { price: t(p.revenueCents !== job.amountCents ? "jc5475.priceNoTax" : "jc5475.price"), v: money(p.revenueCents), c: costWords(p, t, money) }), ...(p.estimated ? [] : [t("job.laborNote")])].join(" ")}
                       </T>
+                      <CostUnknownNote p={p} testID="visit-cost-missing" />
                     </View>
                   );
                 })()

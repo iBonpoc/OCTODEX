@@ -1,7 +1,7 @@
 /**
  * #3574 (audit #3565, rule 31, #3029): an overview shows whole dollars — «Требует действия» (the debt and the amount of a card),
  * the Plan's visit card (1280: «$3,078», not «$3,078.00») and the job's «Сейчас» (the trio «договор · оплачено · осталось» and
- * «Прибыль сейчас»). Cents stay only under a dollar («$0.45») and in documents. Before: `money` (with cents) in all three places.
+ * «Ожидаемая прибыль»). Cents stay only under a dollar («$0.45») and in documents. Before: `money` (with cents) in all three places.
  * Then the job's «Счета» (its rows; also «Расходы», history and «К оплате» on the job). Read by testID; any «$N.NN» of a dollar or more on these blocks is the old format.
  */
 exports.run = async (h) => {
@@ -30,14 +30,14 @@ exports.run = async (h) => {
   const plan = (await p.locator("body").innerText()).replace(/\n/g, " | ");
   h.expect(!cents.test(plan), `the Plan: whole dollars on the visit cards: ${plan.match(cents)?.[0]}`);
 
-  // the job: the summary (#4015 PR 6: the contract once, «Оплачено · Остаток» on its line) and «Прибыль сейчас»
+  // the job: the summary (#4015 PR 6: the contract once, «Оплачено · Остаток» on its line) and «Ожидаемая прибыль»
   await h.go("/job/j1");
   await p.getByTestId("job-now-figure").locator("visible=true").first().waitFor({ timeout: 8000 });
   const trio = await text("job-now");
   h.expect(/\$\d/.test(trio) && !cents.test(trio), `the job's summary in whole dollars: ${trio}`);
   if (await p.getByTestId("job-profit").locator("visible=true").count()) {
     const pr = await text("job-profit");
-    h.expect(!cents.test(pr), `«Прибыль сейчас» in whole dollars: ${pr}`);
+    h.expect(!cents.test(pr), `«Ожидаемая прибыль» in whole dollars: ${pr}`);
   }
   await h.shot("job");
 

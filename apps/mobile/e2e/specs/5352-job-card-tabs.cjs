@@ -4,7 +4,7 @@
  * A) «JOB-0001» over the name (the client is «‹» — else after the number), the tail of the name and «N выездов · имя» under it with
  *    «Наряд»; the sum's card «Осталось получить · Смета · Оплачено», a tap opens «Деньги»; «⌄» — a sheet «Контакты и адрес»;
  * B) five tabs «Обзор · Выезды · Деньги · Файлы · История», a count only on «Выезды», all seen whole at 390;
- * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Прибыль сейчас» → «Деньги»;
+ * C) «Обзор» — «Доступ», «Впереди» (every visit to do, detailed rows), «Ожидаемая прибыль» → «Деньги»;
  * D) «Деньги» — the estimate, the invoices, «＋ Расход по чеку», «＋ Заказ»; «Выставлено · оплачено», «Ещё не выставлено»;
  * E) an old `?tab=` opens the new place;
  * F) the technician: no sums of the job, no estimate, «Деньги» — only «К оплате» and his invoices.
@@ -245,19 +245,20 @@ async function review(h, { db, tid, vis, p, w }) {
   h.expect((await h.db()).invoices.filter((i) => i.jobId === "j1").length === before2 + 1, `${w}: one invoice`);
   await restore();
 
-  // #5208 3: «Всего расходов» — with two receipts and more, none with one
+  // #5208 3 → #5475: «Расходы на работу» is a line of the sum «цена − расходы = прибыль», always there: a small receipt is a part of the estimate's
+  // materials ($1,104 of j1), the fuel is on top ($24)
   await patch((d) => {
     const x = { id: "e5208", jobId: "j1", memberId: d.me, category: "materials", vendor: "ABC Supply", amountCents: 1600, at: new Date().toISOString() };
     d.expenses = [...d.expenses.filter((e) => e.jobId !== "j1"), x];
   });
   await open("/job/j1?tab=money");
   await tid("job-money-profit").waitFor({ timeout: 5000 });
-  h.expect((await vis("job-expenses-total").count()) === 0, `${w}: one receipt — no total`);
+  h.expect((await tid("job-expenses-total").innerText()).includes("$2,226"), `${w}: a receipt under the estimate — the estimate's costs`);
   await patch((d) => {
     d.expenses = [...d.expenses, { id: "e5208b", jobId: "j1", memberId: d.me, category: "fuel", vendor: "Shell", amountCents: 2400, at: new Date().toISOString() }];
   });
   await open("/job/j1?tab=money");
-  h.expect((await tid("job-expenses-total").innerText()).includes("$40"), `${w}: two receipts — their sum`);
+  h.expect((await tid("job-expenses-total").innerText()).includes("$2,250"), `${w}: the fuel is added`);
   await restore();
 
   // #5208 6: the card says «$201» (whole dollars) where $200.00 is left — the statement says it to the cent

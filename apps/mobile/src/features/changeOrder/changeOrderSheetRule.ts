@@ -64,7 +64,7 @@ export const sheetShowsMoney = (role: Role): boolean => role !== "tech";
 export const seesJobMoney = (d: Pick<DB, "jobs" | "estimates">, role: Role, jobId: ID): boolean => sheetShowsMoney(role) && !foreignJob(d, jobId);
 
 /**
- * an estimate line of the sheet → the change order's line as the server keeps it (the unit and the group stay on the phone).
+ * an estimate line of the sheet → the change order's line as the server keeps it (the unit stays on the phone).
  * `remove` (#3854, «Убрать из работ»): the line takes work away — its price goes with a minus (the quantity stays above zero,
  * as the server's check wants it); the person types the price as it is, the sheet gives the sign
  */
@@ -72,8 +72,10 @@ export const toChangeOrderLine = (l: CustomLine, costsVisible: boolean, remove =
   id: l.id,
   name: l.name.trim(),
   quantity: String(l.quantity).trim(),
-  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) : l.unitPriceCents,
+  unitPriceCents: remove ? -Math.abs(l.unitPriceCents) || 0 : l.unitPriceCents,
   taxable: true,
+  group: l.group,
+  ...(remove ? { out: true as const } : {}),
   ...(l.optional ? { isOptional: true, selected: !!l.selected } : {}),
   ...(costsVisible && l.unitCostCents !== undefined ? { unitCostCents: l.unitCostCents } : {}),
   // #5318: what the job needs more of, or less

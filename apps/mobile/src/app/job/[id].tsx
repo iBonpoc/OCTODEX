@@ -7,10 +7,14 @@ import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { placeActions } from "@/modules/registry";
 import { rhythm, space } from "@octo/design-tokens";
-import { jobProfit, useStore } from "@/data/store";
+import { useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
 import type { Estimate, Visit } from "@/data/types";
 import { estimateRow, visitRow, type RowWords } from "@/features/recordRows";
+import { jobProfit } from "@/features/job/jobProfit";
+import { profitTitle, profitWords } from "@/features/job/profitWords";
+import { JobMoneyCard } from "@/features/job/JobMoneyCard";
+import { seeCosts } from "@/features/access";
 import { jobSectionKeys, jobSectionOf, jobShortLine, type JobSectionKey } from "@/features/job/sections";
 import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
@@ -76,7 +80,6 @@ import { initialsOf } from "@/features/invoice/moneySummary";
 import { memberLabel, memberName } from "@/features/team";
 import { canSeeJob, canChangeJobCategory } from "@/features/access";
 import { invoiceTitle } from "@/features/invoiceTitle";
-import { signedText } from "@/i18n/translate";
 import { jobCancelRefusal } from "@/features/jobCancel";
 import { CancelJobSheet, CancelledJobBody } from "@/features/job/CancelJob";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
@@ -229,7 +232,6 @@ export default function JobScreen() {
   const photoTarget = jobPhotoTarget(next, db.me);
   const chkVisit = jobChecklistVisit(db, store.role, j.id);
   const expenses = db.expenses.filter((x) => x.jobId === j.id);
-  const pr = jobProfit(db, j.id);
   const st = jobStatusView[j.status];
   const tel = cleanPhone(c?.phone);
   const [main] = c ? peopleOf(c) : [];
@@ -238,6 +240,9 @@ export default function JobScreen() {
   // #4986 PR-3: another person's deal of a salesman — no sums, no change order, invoice or payment from here
   const foreign = foreignJob(db, j.id);
   const showMoney = canSeeProfit(store.role) && !foreign;
+  // #5475: the profit is made of our costs — nothing is counted for who does not get them (they would read as «not written»)
+  const pr = showMoney && seeCosts(db, store.role, store.mode) ? jobProfit(db, j.id) : null;
+  const showProfit = !!pr && (j.amountCents > 0 || expenses.length > 0);
   const office = canPlan([store.role]);
   const invoices = db.invoices.filter((i) => i.jobId === j.id);
   const dueCents = invoicesOwe(invoices);
@@ -659,7 +664,6 @@ export default function JobScreen() {
   ) : null;
   /** the detailed row of a visit, as in every list (features/recordRows) */
   const visitLine = (v: Visit, testID: string) => <GroupRow key={v.id} testID={testID} {...visitRow(db, v, words, visitDueCents(db, v))} onPress={() => openVisit(v.id)} />;
-  const profitWords = `${moneyWhole(pr.profit)}${pr.marginPct !== null ? ` · ${signedText(pr.marginPct)}%` : ""}`;
   const ahead = visits.filter((v) => isOpenVisit(v));
   const overview = (
     <>
@@ -678,9 +682,9 @@ export default function JobScreen() {
       {/* #4259: «Связано», the team and «Тип работы · Метки · Направление» are in «⌄» (one panel on every object) */}
       {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here */}
       {coSection}
-      {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
+      {showMoney && showProfit ? (
         <ListGroup separate testID="job-facts">
-          <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={profitWords} chevron onPress={() => open("money")} />
+          <GroupRow wrap testID="job-profit" title={t(profitTitle(j.status === "done"))} value={profitWords(pr, t, moneyWhole)} chevron onPress={() => open("money")} />
         </ListGroup>
       ) : null}
       {j.description ? (
@@ -794,15 +798,9 @@ export default function JobScreen() {
               ))}
             </ListGroup>
           ) : null}
-          {j.amountCents > 0 || expenses.length > 0 ? (
-            <ListGroup separate testID="job-money-profit">
-              {/* #5208: the sum of the receipts — only where there is more than one to add */}
-              {expenses.length > 1 ? <GroupRow testID="job-expenses-total" title={t("c5105.expTotal")} value={moneyWhole(sumCents(expenses.map((x) => x.amountCents)))} /> : null}
-              <GroupRow title={t("c5105.profit")} value={profitWords} />
-            </ListGroup>
-          ) : null}
         </View>
       ) : null}
+      {showProfit ? <JobMoneyCard p={pr} taxed={pr.revenueCents !== j.amountCents} done={j.status === "done"} /> : null}
     </>
   );
 
