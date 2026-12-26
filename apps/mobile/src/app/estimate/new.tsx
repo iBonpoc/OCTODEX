@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
-import { router, useIsFocused, useLocalSearchParams } from "expo-router";
+import { router, type Href, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
 import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
@@ -12,10 +12,10 @@ import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, 
 import type { CatalogItem, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
 import { appendTemplate, canEditEstimateTemplates, clearedCosts, editedTemplate, fromTemplate, removeAppended, pickableTemplates, templateForEdit, templateFromCents } from "@/features/estimateTemplate";
 import { useI18n, type DictKey } from "@/i18n";
-import { MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
+import { lineOpen, unsummed, zeroQty, MAX_OPTIONS, linesFromCatalog, newLine, cloneOption, nextOptionName, recommend, withoutOption, putOptionBack, firstNoCostLine, titleToSave, exemptDoc, hasContent, lineMarks, newDoc, optionTotals, shownQty, uid } from "@/features/estimateDoc";
 import { LineMarks } from "@/features/LineMarks";
 import { ClientPicker, itemPrice, kindLabel } from "@/features/estimatePickers";
-import { hasAddress } from "@/features/addressLine";
+import { hasAddress, joinAddress } from "@/features/addressLine";
 import { cityLine } from "@/features/properties";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { handoffKey, takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -80,6 +80,8 @@ import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
+import { openIds } from "@/features/estimate/noPrice";
+import { estimateNotes } from "@/modules/registry";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
@@ -853,7 +855,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       close: () => void latest.current.leaveRow(),
       change: (id, patch) => latest.current.patchLine(id, patch),
       // #5146: spent asks — the counter stays, so the next one is a new number
-      menuAsked: () => setMenuAsk((m) => ({ id: "", n: m.n })),
       revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
       action: (id, a) => latest.current.rowAction(id, a),
       bad: (id, field, bad) => {
@@ -977,8 +978,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #2387 С2 — the lead's call (22.11: «А, капсула», as the founder chose in q72; #5146 А3): scrolled down, «Итого» folds, the buttons stay;
   // at the page's end the whole card «Итого · Готово» again (foldStep with `max`) — the folded bar's «＋» never lies over the totals at rest
   const [fold, setFold] = useState<FoldState>(foldStart);
-  /** a folded line asked to show its menu (SortableList onHoldStill): its id and a counter, each ask opens it once */
-  const [menuAsk, setMenuAsk] = useState<{ id: string; n: number }>({ id: "", n: 0 });
   // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
   const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
@@ -1020,7 +1019,12 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // both at once — «Нет цены: 1 · себестоимости: 2», one line on a phone; the screen reader hears both whole
   const problemSaid = [...(problems.noPrice.length ? [t("est5146.noPrice", { n: problems.noPrice.length })] : []), ...(problems.noCost.length ? [t("est5146.noCost", { n: problems.noCost.length })] : [])];
   const problemFacts = problemSaid.length > 1 ? [problemSaid[0]!, t("est5146.noCostAfter", { n: problems.noCost.length })] : problemSaid;
-  const problemRow =
+  // #5314 (rule 33): something is not chosen — the way to choose stands here, in place of the prices: the estimate is saved as it is, then the
+  // module's window; chosen — the draft is counted again and its card opens
+  const hold = existing && !signed && !clientScreen && !tplEdit && openIds(doc).size ? estimateNotes(db, existing).find((n) => n.hold)?.hold : undefined;
+  const problemRow = hold ? (
+      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={{ label: t("est.open.choose"), onPress: () => void save(false, undefined, hold.href) }} />
+    ) :
     problemFacts.length && !signed && !clientScreen ? (
       <Banner
         testID="est-problems"
@@ -1241,7 +1245,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     });
     return k === "go" ? "go" : "stop";
   };
-  const save = async (send: boolean, answered?: "await") => {
+  const save = async (send: boolean, answered?: "await", /** #5314: where to go once it is saved, in place of its card */ to?: string) => {
     // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
     if (stopTyped(send ? "send" : "save")) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
@@ -1251,6 +1255,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!keptAside && termsFollowed({ dirty, mark: baseSavedAt, live: existing, terms: doc.terms })));
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
+      if (to) return void router.replace(to as Href);
       return void back();
     }
     // the tech may not (`techNoAddress`): the words under the client say what to do (said first: one message, not the «no visit» toast too)
@@ -1350,7 +1355,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const saved = store.online ? (linkedNow ? t("ue.savedLinked", { name: customer.name }) : t("ue.saved", { name: customer.name })) : t("offline.queued");
     // the estimate and its new price-list items: all of them go back or none (the director's 4th review Б2)
     toast.show(settled.newItems.length ? `${saved} · ${t("est.row.catalogAdded")}` : saved, store.undoTogether([...(made ? [made.undo] : []), ...(linkedNow ? [linkUndo] : []), ...catalogUndos, undo]));
-    router.replace(`/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, existing) ? "?send=1" : ""}`);
+    router.replace(to ? (to as Href) : `/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, existing) ? "?send=1" : ""}`);
   };
 
   /** #2381 §11 п.1: opened with the edits of an estimate that got signed meanwhile, saved on another phone or deleted — asked ONCE
@@ -1452,6 +1457,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the first line on the list: the swipe hint plays on it
   const firstLineId = view.find((r): r is Extract<typeof r, { type: "line" }> => r.type === "line")?.line.id;
   const secTotals = useMemo(() => sectionSubtotals(layoutOpt, s), [layoutOpt, s]);
+  // #5314: a group with a line that waits for a choice has no sum either (its parent group neither)
+  const openSections = useMemo(() => {
+    const parent = new Map((layoutOpt.sections ?? []).map((x) => [x.id, x.parentId] as const));
+    const out = new Set<string>();
+    if (!signed) for (const l of activeLines(layoutOpt.lines)) if (!zeroQty(l) && lineOpen(l)) for (let at = l.sectionId; at && !out.has(at); at = parent.get(at) ?? undefined) out.add(at);
+    return out;
+  }, [layoutOpt, signed]);
   const hasGroups = (layoutOpt.sections ?? []).length > 0;
   const totalById = new Map(act.map((l, i) => [l.id, totals.lineTotals[i] ?? 0] as const));
 
@@ -1497,14 +1509,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // founder 21.11 (С5: «шторку убрать, разбор суммы только в карточке внизу», #2387): the bar's «Итого» is a figure, not a button —
   // the breakdown («если клиент включит всё», «Только для вас») is the totals card's, on every width
   // #2455: «Итого $…» for the totals row being typed in (the bar is under the keyboard): the keyboard's bar on iOS, else a line under the row
-  const hintText = `${t("ue.total")} ${rowSum(totals.total)}`;
+  // #5314: a line waits for the client's choice — there is no total yet (nor tax and deposit of it), as on the estimate's screen
+  const noSum = unsummed({ status: signed ? "approved" : "draft", doc: counted });
+  const hintText = noSum ? t("est.open.sum") : `${t("ue.total")} ${rowSum(totals.total)}`;
   const totalNote = (row: TotalsRow) =>
     totalWhileTyping({ typing: typingRow, row, keyboard: keyboardUp, os: Platform.OS }) === "note" ? (
       <View testID="est-total-hint" style={{ alignSelf: "flex-end" }}>
         <T v="body" w="semibold" tabular>{hintText}</T>
       </View>
     ) : null;
-  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: rowSum(totals.total), sub: totals.tax ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
+  const total = { label: doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total" };
   // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
@@ -1613,7 +1627,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       testID="estimate-editor"
       // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
       // #4589 (audit v5 «статус без значка»): the state line's status word gets its icon — «◌ Черновик · сохранено 8:19»
-      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d } }}
+      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
       title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
       // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
       subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : t("proto.est.autosave")}
@@ -1695,7 +1709,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
-            line={customer ? [property?.address, property?.city.split(",")[0]].filter(Boolean).join(", ") || t("lead.noAddress") : undefined}
+            line={customer ? joinAddress(property?.address, property?.city.split(",")[0]) || t("lead.noAddress") : undefined}
             avatar={customer ? { initials: initials(customer.name), name: customer.name } : undefined}
             icon={customer ? undefined : "user"}
             tone={missing === "client" ? "warn" : undefined}
@@ -1783,8 +1797,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               // the open row folds first (the whole list folds): a wrong one stays, says why (the errors, the scroll) and the drag does
               // not start — never silently (code review of «б»)
               beforeBegin={() => leaveRow(false)}
-              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡»; a hold still drags too
-              onHoldStill={(k) => setMenuAsk((m) => ({ id: k.replace(/^l:/, ""), n: m.n + 1 }))}
+              // #2363 (founder 21.11: «не вижу, как перетаскивать»; DS §8.3): every folded line shows its «≡» — the only way to drag (#5381)
               renderRow={(r, i) =>
 
               r.type === "section" ? (
@@ -1795,7 +1808,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     section={r.section}
                     depth={r.depth}
                     title={secTitle(r.section)}
-                    total={docMoney(secTotals.bySection[r.section.id] ?? 0)}
+                    total={openSections.has(r.section.id) ? DASH : docMoney(secTotals.bySection[r.section.id] ?? 0)}
                     lineCount={r.lineCount}
                     collapsed={r.collapsed}
                     renaming={renamingId === r.section.id}
@@ -1832,7 +1845,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     swipeHint={!hintDone && !signed && !lifted && !!swipeHint.state && swipeHintDue(swipeHint.state, reduceMotion) && r.line.id === firstLineId}
                     onSwipeHintPlayed={onHintPlayed}
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
-                    menuAsk={menuAsk.id === r.line.id ? menuAsk.n : 0}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
@@ -1854,7 +1866,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           {barShown && stepRow ? null : problemRow}
           {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
           <ListGroup inset={space[4]} testID="est-totals">
-            <GroupRow title={t("ue.subtotal")} value={docMoney(totals.subtotal)} />
+            <GroupRow title={t("ue.subtotal")} value={noSum ? DASH : docMoney(totals.subtotal)} />
             {/* founder 23.11 (MAP §12 п.8, DS §8.7а): Скидка / Налог / Депозит — one line each: the word · [% · Выкл. · $] · the value ·
                 the sum, set right in the row (no sheet); applies at once */}
             <ModeRow
@@ -1905,7 +1917,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     <View testID="est-tax-rate"><RatePctField unit a11yLabel={t("ue.taxRate")} focusNow={focusOf("tax")} onTyping={typingOf("tax")} barNote={hintText} onTyped={typed.on("tax")} place={totalsPlace("tax")} ppm={taxRatePpm(s.tax)} onChange={(p) => setSettings({ tax: wholeTax(s.tax, { ratePpm: Math.min(p, 1_000_000) }) })} /></View>
                   )
                 }
-                sum={s.tax.enabled && !exempt ? docMoney(totals.tax) : DASH}
+                sum={s.tax.enabled && !exempt && !noSum ? docMoney(totals.tax) : DASH}
                 locked={signed || exempt}
                 testID="est-tax-row"
                 note={
@@ -1931,8 +1943,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               <View style={{ paddingHorizontal: space[4] }}>
                 <RowView style={{ justifyContent: "space-between", minHeight: component.listRow.h }}>
                   <T v="title">{t("ue.total")}</T>
-                  <T v="display" tabular>
-                    {docMoney(totals.total)}
+                  <T v={noSum ? "title" : "display"} tabular>
+                    {noSum ? t("est.open.sum") : docMoney(totals.total)}
                   </T>
                 </RowView>
               </View>
@@ -1954,13 +1966,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                   <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
                 ) : undefined
               }
-              sum={s.deposit.kind === "none" ? DASH : docMoney(totals.deposit)}
+              sum={s.deposit.kind === "none" || noSum ? DASH : docMoney(totals.deposit)}
               locked={signed}
               testID="est-deposit-row"
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
             {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
-            {ifAllRows.length || own ? (
+            {!noSum && (ifAllRows.length || own) ? (
               <View style={{ padding: space[4] }}>
                 <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />
               </View>

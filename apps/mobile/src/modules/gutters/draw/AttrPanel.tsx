@@ -27,6 +27,7 @@ import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
 import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { dsOpen, runOpen } from "../canvas/undecided";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices, isBare } from "./colorChoices";
 import { dsMoreSet, dsRareShown } from "./attrShown";
@@ -61,10 +62,10 @@ export function useColorLabel() {
  * (`list`). «Ничего» and the like — `top`, their own group first. An element's own value the company no longer offers
  * stays, marked by a word (not by colour, rule 2).
  */
-function Choice<K extends string>({ label, testID, items, value, onChange, offered, list }: { label: string; testID: string; items: PickerItem<K>[]; value: K | undefined; onChange: (v: K) => void; offered?: readonly string[]; list?: boolean }) {
+function Choice<K extends string>({ label, testID, items, value, onChange, offered, list, placeholder }: { label: string; testID: string; items: PickerItem<K>[]; value: K | undefined; onChange: (v: K) => void; offered?: readonly string[]; list?: boolean; /** #5314: not chosen — no value, these words in its place */ placeholder?: string }) {
   const { t } = useI18n();
   const off = (it: PickerItem<K>) => (offered && !it.top && !offered.includes(it.key) ? { ...it, label: `${it.label} · ${t(k("notOffered"))}` } : it);
-  return <SelectField labelAbove list={list} label={label} testID={testID} items={items.map(off)} value={value} onChange={onChange} />;
+  return <SelectField labelAbove list={list} label={label} testID={testID} items={items.map(off)} value={value} placeholder={placeholder} onChange={onChange} />;
 }
 
 /**
@@ -105,7 +106,7 @@ function useOwnBad(id: string, isBad: boolean, reveal: () => void) {
   }, [id, isBad]); // eslint-disable-line react-hooks/exhaustive-deps -- reveal only sets a flag
 }
 
-function Tiles<K extends string>({ label, testID, items, more, moreLabel, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** a second row of the same choice (DS §А2б, #495 а) */ more?: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** the words over it (долги #4607) */ moreLabel?: string; value: K; onChange: (v: K) => void }) {
+function Tiles<K extends string>({ label, testID, items, more, moreLabel, value, onChange }: { label: string; testID: string; items: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** a second row of the same choice (DS §А2б, #495 а) */ more?: { key: K; label: string; icon: React.ComponentProps<typeof OptionTiles>["items"][number]["icon"] }[]; /** the words over it (долги #4607) */ moreLabel?: string; value: K | null; onChange: (v: K) => void }) {
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
@@ -125,9 +126,11 @@ function ColorPick<A extends { material: string; finish?: "mill" | "painted"; co
   if (MILL_ONLY.has(a.material)) return null;
   // one colour field for a gutter and a downspout (DS §9б.6, founder 23.11 05:25 «цвет — тот же селектор, что у gutter»)
   const { value: same, colors } = colorChoices(a, ch.palette, { asRun: (c) => t(k("colorAsRun"), { c }), mill: t(k("f.mill")), notOffered: t(k("notOffered")), color: colorLabel }, run);
+  // #5314: not chosen — the working colour is not shown as the choice
+  const open = runOpen(a as { tbd?: string }).includes("color");
   const value = own && same === "@run" ? (isBare(a) ? "@mill" : a.color!) : same;
   return (
-    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={value} onChange={(v) => {
+    <ColorField labelAbove label={t(k("color"))} testID="attr-color" colors={colors} value={open ? null : value} placeholder={t("mod.gutters.open.sheetTitle")} onChange={(v) => {
       if (v === "@run" && run) set({ ...(own === undefined ? {} : { chosen: "@run" }), ...((run.finish ?? (run.color ? "painted" : "mill")) === "mill" ? { finish: "mill" } : { finish: "painted", color: run.color }) } as unknown as Partial<A>);
       else if (v === "@mill") set({ finish: "mill" } as Partial<A>);
       else set({ finish: "painted", color: v } as Partial<A>);
@@ -188,8 +191,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, brief, onKind, no, ends, noSize, scope,
-}: { /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4402: the size is asked above (a new drawing's question «Какой размер, дюймов?») — no size field here */ noSize?: boolean; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #4153: the questions of a new drawing — the profile, the size, the colour only (no «Ещё») */ brief?: boolean; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, onKind, no, ends, scope,
+}: { /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -232,9 +235,9 @@ export function RunAttrsView({
         </>
       ) : (
       <>
-      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
+      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
       <FieldRow>
-        {noSize ? null : <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />}
+        <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} open={runOpen(a).includes("size")} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
         {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (founder 27.11, #3015) */}
         {forNew ? (MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />) : <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />}
       </FieldRow>
@@ -243,12 +246,12 @@ export function RunAttrsView({
       {forNew || MILL_ONLY.has(a.material) ? null : <ColorPick a={a} set={onAttrs} ch={ch} />}
       </>
       )}
-      {brief ? null : <More open0={false} id={run.id} label={t(k("moreRun"))}>
+      <More open0={false} id={run.id} label={t(k("moreRun"))}>
         {/* G2 (#2412): the hangers of the chart by name (NAMES-41) need the model's new kits — the list shows the kits there are */}
         <Choice list label={t(k("hanger"))} testID="attr-hanger" offered={hangerKitsFor(a.profile, ch)} items={kits.map((id) => ({ key: id, label: t(k(`k.${id}`)), leading: { icon: "channel" as const } }))} value={a.hanger} onChange={(hanger) => onAttrs({ hanger })} />
         <Stock a={a} set={onAttrs} ch={ch} />
         <Choice label={t(k("mount"))} testID="attr-mount" items={MOUNTS.map((m) => ({ key: m, label: t(k(`mt.${m}`)) }))} value={a.mount ?? "fascia"} onChange={(mount) => onAttrs({ mount })} />
-      </More>}
+      </More>
     </>
   );
 }
@@ -338,7 +341,7 @@ function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (
       items={items}
       more={more}
       moreLabel={t("mod.gutters.chain.moreLabel")}
-      value={cur.key}
+      value={!ds.chain && dsOpen(ds).includes("kind") ? null : cur.key}
       // a chain keeps the pipe stored under it (back to a pipe — the one it was, П49 С6); an outlet only becomes a chain whole
       onChange={(key) => {
         if (key === DS_CHAIN.key) { onAttrs({ chain: true, outletOnly: undefined, splashGuard: undefined }); return; }
@@ -390,13 +393,13 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
   return (
     <View testID="attr-kind-page" style={{ gap: space[4] }}>
       <T v="caption" tone="mut">{t("mod.gutters.win.kindHint")}</T>
-      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={a.profile} onChange={(profile) => onAttrs({ profile })} />
-      <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
+      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
+      <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} open={runOpen(a).includes("size")} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
     </View>
   );
 }
 
-export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, brief, onKind, onRun, onOutlet, nowhere, below, scope }: { /** #4793: «Только этот downspout, не весь чертёж» under the line of where it stands */ scope?: string; /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** #4153: the questions of a new drawing — the kind, the size, the colour only */ brief?: boolean; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout & Pick<DsAttrs, "chosen">; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
+export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, onKind, onRun, onOutlet, nowhere, below, scope }: { /** #4793: «Только этот downspout, не весь чертёж» under the line of where it stands */ scope?: string; /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout & Pick<DsAttrs, "chosen">; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
   // #5149: from the 1st storey there is no lower roof — not offered (one drawn so before still says what it is)
@@ -457,15 +460,6 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         </>
       ) : (
       <>
-      {brief ? (
-        <>
-          {/* #4153: the questions of a new drawing — the kind, the size, the colour (unchanged by #4158) */}
-          <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} />
-          <FieldRow><DsSize ds={ds} onAttrs={onAttrs} ch={ch} /></FieldRow>
-          {/* #4153 design-review: «Как у gutter (White)» whole on 390 — in the questions of a new drawing the colour has a row of its own */}
-          {MILL_ONLY.has(ds.material) ? null : <ColorPick a={ds} set={onAttrs} ch={ch} run={run} own={forNew ? dsChosen(ds, "color") : undefined} />}
-        </>
-      ) : <>
       {/* #4158 (founder 10.12: «в первую очередь меняем elbow или offset… потом этаж… внизу extension — сколько feet… а внизу уже вид»;
           design- and crm-review 11.12): what is changed on site first — the elbows and offsets; then the storey and its own height in one
           row; the bottom and the top; the bottom's length; the kind last — on a drawn one a page behind «Сменить вид ›» */}
@@ -514,7 +508,6 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
         {/* #4463 (founder 16.12: «стена для даунспот — не надо»): no wall and no wall kit on the drawing — the company's «Стены обычно»
             (settings → Downspout) gives the screws or anchors; an old downspout keeps its stored wall (never wiped) */}
       </More>
-      </>}
       </>
       )}
     </>
@@ -527,7 +520,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
  * not at every key: review #3007, #3090 п.7). Its part is not in the price list: the estimate line says
  * «нет цены» (answer in #2981). A size of its own already set is one of the field's values, the field open on it.
  */
-function SizePick({ testID, sizes, known, value, offered, label, read, onSize, hint }: { testID: string; sizes: string[]; /** the module's sizes: any other is one of its own */ known: readonly string[]; value: string; offered?: readonly string[]; label: (s: string) => string; read: (text: string) => string | null; onSize: (s: string) => void; hint: string }) {
+function SizePick({ testID, sizes, known, open, value, offered, label, read, onSize, hint }: { testID: string; sizes: string[]; /** the module's sizes: any other is one of its own */ known: readonly string[]; /** #5314: not chosen — `value` is only the working one */ open?: boolean; value: string; offered?: readonly string[]; label: (s: string) => string; read: (text: string) => string | null; onSize: (s: string) => void; hint: string }) {
   const { t } = useI18n();
   const std = known.includes(value);
   const [ownOpen, setOwnOpen] = useState(!std);
@@ -539,7 +532,8 @@ function SizePick({ testID, sizes, known, value, offered, label, read, onSize, h
       <Choice
         label={t(k("size"))} testID={testID} offered={offered}
         items={[...sizes.filter((x) => std || x !== value).map((x) => ({ key: x, label: label(x) })), { key: "@own", label: t(k("sizeOwn")) }]}
-        value={ownOpen ? "@own" : value}
+        value={ownOpen ? "@own" : open ? undefined : value}
+        placeholder={t("mod.gutters.open.sheetTitle")}
         onChange={(v) => {
           if (v === "@own") return setOwnOpen(true);
           setOwnOpen(false);
@@ -572,7 +566,7 @@ function SizePick({ testID, sizes, known, value, offered, label, read, onSize, h
 /** the size of a downspout, «Свой» last (#2981); the sizes follow the shape */
 function DsSize({ ds, onAttrs, ch }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices }) {
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
-  return <SizePick key={`${ds.id}.${ds.shape}`} testID="attr-ds-size" offered={ch.offer.dsSizes[ds.shape]} sizes={sizes} known={DS_SIZES[ds.shape]} label={dsSize} value={ds.size} read={(v) => readOwnDsSize(ds.shape, v)} hint={ds.shape === "round" ? "5″" : "3x5"} onSize={(size) => onAttrs({ size })} />;
+  return <SizePick key={`${ds.id}.${ds.shape}`} testID="attr-ds-size" offered={ch.offer.dsSizes[ds.shape]} sizes={sizes} known={DS_SIZES[ds.shape]} label={dsSize} open={dsOpen(ds).includes("size")} value={ds.size} read={(v) => readOwnDsSize(ds.shape, v)} hint={ds.shape === "round" ? "5″" : "3x5"} onSize={(size) => onAttrs({ size })} />;
 }
 
 /** «Длина extension / flex extension / drain, ft» (#4158, founder 10.12: «когда я выбираю внизу extension, то оно должно спросить, сколько feet»):

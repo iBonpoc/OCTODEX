@@ -3,10 +3,13 @@
  * Cloud: public.portal_estimate / public.portal_accept (security definer, anon) — no costs ever leave the server.
  * Demo: the same shape built from the data on this device (the contractor shows the page to the client).
  */
-import { addressRest, joinAddress, storedAddress } from "@/features/addressLine";
+import { joinAddress } from "@/features/addressLine";
 import { contractParts } from "@/features/changeOrder/contractParts";
 import { jobCreditCents } from "@/features/contractKind";
-import type { DB, Estimate, EstimateDoc } from "@/data/types";
+import { sumCents } from "@octo/estimating-engine";
+import type { DB, Estimate, EstimateDoc, Invoice, PaymentMethod, SignedHead } from "@/data/types";
+import { todayKey } from "@/features/calendar";
+import { paidAtIn } from "@/features/invoicePaidAt";
 import { clientDoc } from "@/features/estimateDoc";
 import { termsByLangFrom, termsForClient } from "@/features/estimateTerms";
 import { estimateLanguage } from "@/data/people";
@@ -15,7 +18,9 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import { memberName } from "@/features/team";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/config/backend";
 import { supabase } from "./client";
+import { paymentMethodFromDb } from "./statusMap";
 import { rpcShown } from "./consentShown";
+import { companyFromRaw, placeFromRaw, signedHeadFrom, type RawCompany, type RawPlace } from "./signedHead";
 import type { ConsentShown } from "@/data/esign";
 
 export interface PortalData {
@@ -45,7 +50,9 @@ export interface PortalData {
   approval: { optionId: string; addonIds: string[]; signerName: string; signedAt: string; signature?: string; totalCents?: number; depositCents?: number; channel?: "on_site" | "portal"; deviceUser?: string } | null;
   depositPaid: boolean;
   /** issued invoices of the job (client pays them on this page) */
-  invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number }[];
+  invoices: { id: string; number?: string; title?: string; kind: string; totalCents: number; paidCents: number; dueDate?: string; pendingCents: number; money?: PortalInvoiceMoney }[];
+  /** #5205: the company's day, YYYY-MM-DD (portal_estimate.company_today) — «overdue» by it, never by the browser's; none from an older server */
+  companyToday?: string;
   /** #3852 (spec 82 §14.4): the job's sum and the approved change orders in it, by number — the server's
    *  portal_estimate.contract_total / change_orders (20261117970000); absent before the job, or without a change order */
   contract?: {
@@ -71,19 +78,37 @@ export interface PortalData {
   validUntil?: string;
   /** the company's signature: an employee in their own name */
   countersign: { signerName: string; signerTitle?: string; his?: string; signedAt: string; signature?: string } | null;
+  /** #5384: only while the client's signature stands — what the PDF prints (`asSigned`); the page itself is of today */
+  signedHead?: SignedHead;
+}
+
+/**
+ * #5205: what came of an invoice, for the client (app.client_invoice_money): paidCents = Σ payments' amountCents + refundedNoteCents +
+ * creditedCents (+ what was marked paid by hand). None — an older server, not signed, another client's: no invoice PDF is offered then.
+ */
+export interface PortalInvoiceMoney {
+  sentAt?: string;
+  /** the day the last cent closed it; none — it is not closed, or not known */
+  closedAt?: string;
+  /** of paidCents — a refund credited: nobody paid it as money */
+  creditedCents: number;
+  /** given back through a credit note: the invoice stays closed by it, though the payment's row is net */
+  refundedNoteCents: number;
+  /** the money that came, the oldest first; amountCents — net of refundedCents (0 — all of it given back) */
+  payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number;
+    /** of refundedCents — Stripe took it, the bank has not settled it yet (may overlap refundedNoteCents: never add the two) */ refundOnWayCents: number;
+    /** the simulated card of a demo company: no money moved (#885) */ demo: boolean }[];
+  credits: { at: string; amountCents: number }[];
 }
 
 type Raw = {
   number?: string; title?: string; status: string; sent_at?: string; doc?: EstimateDoc | null;
-  company?: {
-    name?: string; phone?: string; email?: string; website?: string; address?: string; logo?: string; color?: string; terms?: string; terms_by_lang?: unknown; license?: string; timezone?: string;
-    licenses?: { kind: string; number: string; classes?: string[] }[];
-    contacts?: { name: string; title?: string; phone?: string; email?: string }[];
-  };
-  customer?: { name?: string; phone?: string | null; email?: string | null }; property?: { address?: string; city?: string; state?: string; zip?: string };
+  company?: RawCompany;
+  customer?: { name?: string; phone?: string | null; email?: string | null }; property?: RawPlace;
   approval?: { option_id: string; signer_name: string; signed_at: string; signature_svg?: string; selection?: { addon_ids?: string[]; total?: number; deposit?: number }; channel?: string; device_user?: string | null } | null;
   deposit_paid?: boolean;
-  invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string }[];
+  invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string; sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }[];
+  company_today?: string | null;
   contract_total?: number | null;
   change_orders?: { seq?: number; number?: string; cents: number }[] | null;
   credit_notes_total?: number | null;
@@ -94,7 +119,47 @@ type Raw = {
   pending?: Record<string, number>;
   valid_until?: string | null;
   countersign?: { signer_name: string; signer_title?: string | null; his?: string | null; signed_at: string; signature_svg?: string } | null;
+  signed_copy?: unknown;
 };
+
+/** #5205: whole or not at all — a payment that cannot be read would make the client's paper add up to another sum */
+export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }): PortalInvoiceMoney | undefined {
+  if (!Array.isArray(i.payments) || !Array.isArray(i.credits)) return undefined;
+  const cents = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
+  const day = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
+  const pays = i.payments as Record<string, unknown>[];
+  const credits = i.credits as Record<string, unknown>[];
+  if (!cents(i.credited) || !pays.every((p) => p && day(p.at) && cents(p.cents) && cents(p.refunded) && cents(p.refunded_note) && cents(p.refund_on_way) && typeof p.demo === "boolean") || !credits.every((c) => c && day(c.at) && cents(c.cents))) return undefined;
+  const text = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
+  return {
+    sentAt: day(i.sent_at) ? i.sent_at! : undefined,
+    closedAt: day(i.closed_at) ? i.closed_at! : undefined,
+    creditedCents: i.credited!,
+    refundedNoteCents: sumCents(pays.map((p) => p.refunded_note as number)),
+    payments: pays.map((p) => ({
+      at: p.at as string, method: paymentMethodFromDb(String(p.method ?? "")), methodLabel: text(p.method_label), receiptNumber: text(p.receipt_number),
+      amountCents: p.cents as number, refundedCents: p.refunded as number,
+      refundOnWayCents: p.refund_on_way as number, demo: p.demo as boolean,
+    })),
+    credits: credits.map((c) => ({ at: c.at as string, amountCents: c.cents as number })),
+  };
+}
+
+/** #5205: the same of what this device holds (the demo's page, «open as client»). A payment given back in full is not on the phone
+ *  (cloud/repo.ts paymentsFromRows): no row of it here, the server's page has one */
+function invoiceMoneyLocal(db: DB, inv: Invoice): PortalInvoiceMoney {
+  const pays = db.payments.filter((p) => p.invoiceId === inv.id).sort((a, b) => a.at.localeCompare(b.at));
+  const credited = inv.creditedCents ?? 0;
+  const beyond = inv.paidCents - credited - sumCents(pays.map((p) => p.amountCents));
+  return {
+    sentAt: inv.sentAt,
+    closedAt: inv.totalCents > 0 && inv.paidCents >= inv.totalCents ? (inv.paidAt ?? (beyond <= sumCents(pays.map((p) => p.refundedCents ?? 0)) ? paidAtIn(db, inv) : undefined)) : undefined,
+    creditedCents: credited,
+    refundedNoteCents: Math.max(0, Math.min(beyond, sumCents(pays.map((p) => p.refundedCents ?? 0)))),
+    payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0, refundOnWayCents: 0, demo: p.reference === "stripe-simulated" })),
+    credits: (db.creditApplications ?? []).filter((a) => a.invoiceId === inv.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((a) => ({ at: a.createdAt, amountCents: a.amountCents })),
+  };
+}
 
 /** #3852: only a job with an approved change order shows its parts; a bad row (no sum) is left out, never a crash */
 export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" | "credit_notes_total">): PortalData["contract"] {
@@ -108,24 +173,19 @@ export function contractFromRaw(r: Pick<Raw, "contract_total" | "change_orders" 
   };
 }
 
-/** the letterhead the server gives a client's page (app.client_letterhead) — the estimate's and the signed change order's (#5330) */
-export function companyFromRaw(c: Raw["company"]): PortalData["company"] {
-  // a list that is not one is no list: a bad letterhead never takes the client's page down
-  const list = <T,>(x: T[] | undefined): T[] => (Array.isArray(x) ? x.filter((v) => !!v && typeof v === "object") : []);
+/** #5384: the estimate as it was signed — for its PDF. Of today stay the logo and the client's phone and mail; none kept — as it is */
+export function asSigned(p: PortalData): PortalData {
+  const h = p.signedHead;
+  if (!h) return p;
   return {
-    name: c?.name ?? "", phone: c?.phone, email: c?.email, website: c?.website,
-    address: c?.address || undefined, logo: c?.logo, color: c?.color, terms: c?.terms,
-    timezone: c?.timezone || undefined,
-    licenses: list(c?.licenses).map((l) => ({ kind: l.kind, number: l.number, classes: Array.isArray(l.classes) ? l.classes : [] })),
-    contacts: list(c?.contacts),
+    ...p, number: h.number ?? p.number, title: h.title ?? "", lang: h.lang, property: h.property,
+    customer: { ...p.customer, name: h.clientName ?? p.customer.name },
+    company: { ...h.company, logo: p.company.logo, terms: p.company.terms },
   };
 }
 
-/** where the work is (app.client_job_place). #5331: the server's «—» is no address — not on the client's page, nor in the PDF */
-export function placeFromRaw(p: Raw["property"]): PortalData["property"] {
-  const at = storedAddress({ street: p?.address, city: p?.city, state: p?.state, zip: p?.zip });
-  return { address: at.address, city: addressRest(at.address, at.city) };
-}
+/** the client's signature stands: signed by them, or by both */
+const isSigned = (status: string) => status === "approved" || status === "awaiting_countersign";
 
 export function fromRaw(r: Raw): PortalData {
   const lang: DocLang = r.doc_language === "es" || r.doc_language === "ru" ? r.doc_language : "en";
@@ -153,6 +213,7 @@ export function fromRaw(r: Raw): PortalData {
           channel: r.approval.channel === "on_site" ? "on_site" : "portal", deviceUser: r.approval.device_user ?? undefined,
         }
       : null,
+    ...(isSigned(r.status) ? { signedHead: signedHeadFrom(r.signed_copy) } : {}),
     depositPaid: !!r.deposit_paid,
     lang,
     terms: termsForClient(r.doc ?? undefined, defaults, lang, !!r.approval || r.status === "approved" || r.status === "awaiting_countersign"),
@@ -165,7 +226,9 @@ export function fromRaw(r: Raw): PortalData {
     invoices: (r.invoices ?? []).map((i) => ({
       id: i.id, number: i.number, title: i.title ?? undefined, kind: i.kind, totalCents: Number(i.total), paidCents: Number(i.paid), dueDate: i.due_date,
       pendingCents: Number(r.pending?.[i.id] ?? 0) || 0,
+      money: invoiceMoneyFromRaw(i),
     })),
+    companyToday: /^\d{4}-\d{2}-\d{2}$/.test(String(r.company_today)) ? r.company_today! : undefined,
   };
 }
 
@@ -212,6 +275,7 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
           deviceUser: memberName(db, e.approval.deviceUserId, tFor(estimateLanguage(db, e))),
         }
       : null,
+    ...(isSigned(e.status) && e.approval?.signedHead ? { signedHead: e.approval.signedHead } : {}),
     depositPaid: !!e.depositPaidAt,
     lang: estimateLanguage(db, e),
     terms: termsForClient(e.doc, db.company, estimateLanguage(db, e), !!e.approval || e.status === "approved" || e.status === "awaiting_countersign"),
@@ -230,9 +294,12 @@ export function portalFromEstimate(db: DB, e: Estimate, companyName: string, dem
       return job
         ? db.invoices
             .filter((x) => x.jobId === job.id)
-            .map((x) => ({ id: x.id, number: x.number, title: x.title, kind: x.kind ?? "final", totalCents: x.totalCents, paidCents: x.paidCents, dueDate: x.dueDate, pendingCents: 0 }))
+            .map((x) => ({ id: x.id, number: x.number, title: x.title, kind: x.kind ?? "final", totalCents: x.totalCents, paidCents: x.paidCents, dueDate: x.dueDate, pendingCents: 0,
+              // as the server: only once the client signed, and of the estimate's own client
+              money: (e.status === "approved" || e.status === "awaiting_countersign") && x.customerId === e.customerId ? invoiceMoneyLocal(db, x) : undefined }))
         : [];
     })(),
+    companyToday: todayKey(),
   };
 }
 

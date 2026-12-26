@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/config/product";
+import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Platform, View } from "react-native";
@@ -12,7 +13,7 @@ import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
-import { acceptPortal, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { acceptPortal, asSigned, fetchPortal, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
@@ -194,7 +195,7 @@ export function portalSubtitle(data: PortalData, t: (k: DictKey) => string, day:
 /** The body of the client's page — here and, before anything is sent, in the editor's «Как увидит клиент» (#5146): one render, the
  *  screen around it is the caller's. `officeNote`: the preview's note for the office — in the APP's language (it is not for the
  *  client; rule 7) */
-export function PortalBody({ data, doc, token, back, setRemote, officeNote, view, noPriceMarks }: {
+export function PortalBody({ data, doc, token, back, setRemote, officeNote, view, noPriceMarks, openMarks }: {
   data: PortalData;
   doc: EstimateDoc;
   token: string;
@@ -206,6 +207,8 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   view?: boolean;
   /** #4134: in that view — the lines without a price, said so (the client's own page cannot have them) */
   noPriceMarks?: ReadonlySet<string>;
+  /** #5314: in that view — the lines not chosen yet: «Not chosen», the sum not counted */
+  openMarks?: ReadonlySet<string>;
 }) {
   const store = useStore();
   const { t, money, day } = useI18n();
@@ -276,8 +279,11 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   };
   // the real Payment Element: the company's Stripe takes charges, in the client's browser; the simulation only otherwise
   const canOnline = data.onlinePay && data.source !== "local" && Platform.OS === "web";
-  const pdf = () =>
-    saveEstimatePdf(estimateHtml(data, { lang: data.lang, choice: { optionId: base.id, addonIds: addons }, signUrl: token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined }), estimateFileName(data), data.lang).catch((e) => toast.show(portalFail(t, e)));
+  const pdf = () => {
+    const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
+    const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
+    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e)));
+  };
 
   return (
     <>
@@ -303,7 +309,7 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
         <Empty icon="pencil" title={t("portal.draft")} />
       ) : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">
@@ -465,6 +471,10 @@ function ExpiredPage({ data, back }: { data: PortalData; back?: () => void }) {
 }
 
 function CompanyHeader({ company }: { company: PortalData["company"] }) {
+  const [logo, setLogo] = useState<{ w: number; h: number }>();
+  useEffect(() => {
+    if (company.logo) Image.getSize(company.logo, (w, h) => setLogo({ w, h }), () => undefined);
+  }, [company.logo]);
   const lines = [
     company.address,
     ...company.contacts.map((x) => [[x.name, x.title].filter(Boolean).join(", "), x.phone].filter(Boolean).join(" · ")),
@@ -478,7 +488,7 @@ function CompanyHeader({ company }: { company: PortalData["company"] }) {
     <Card>
       <RowView style={{ alignItems: "flex-start" }}>
         {company.logo ? (
-          <Image source={{ uri: company.logo }} style={{ width: component.logo / 2, height: component.logo / 2, borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
+          <Image testID="portal-logo" source={{ uri: company.logo }} resizeMode="contain" style={{ ...logoBox(logo?.w, logo?.h), borderRadius: nestedRadius(NEST_OUTERS.card.r, NEST_OUTERS.card.pad) }} accessibilityLabel={company.name} />
         ) : null}
         <View style={{ flex: 1, gap: space[1] }}>
           {lines.map((l, i) => (

@@ -117,6 +117,12 @@ const open = async (mutateDb: (d: DB) => DB) => {
   }
   return r;
 };
+/** #5406: a note pays elsewhere within the money received on its job — the other job brought $1,000 */
+const paidOther = <T extends Pick<DB, "invoices" | "payments">>(d: T): T => ({
+  ...d,
+  invoices: [...d.invoices, { ...d.invoices[0]!, id: "oth", number: "INV-0800", jobId: "other", kind: "progress", status: undefined, totalCents: 100000, paidCents: 100000, creditedCents: undefined }],
+  payments: [...d.payments, { id: "p-oth", invoiceId: "oth", customerId: d.invoices[0]!.customerId, amountCents: 100000, method: "cash", at: "2026-12-01T10:00:00.000Z" }],
+});
 const theNote = (d: DB) => d.creditNotes!.find((x) => x.id === "n")!;
 const fresh = (d: DB) => d.invoices.find((i) => i.jobId === d.jobs[0]!.id && i.id !== "st");
 const owes = (i: Invoice) => i.totalCents - i.paidCents;
@@ -138,7 +144,7 @@ describe("unit:nextInvoiceCredit5161 — the demo's store", () => {
   it("$200 given back already → $500 due; «Вернём деньгами» → $800; another job's note without «в следующий» → $800", async () => {
     for (const [n, due] of [[{ refundedCents: 20000 }, 50000], [{ payBack: true }, 80000], [{ jobId: "other" }, 80000], [{ jobId: "other", autoCredit: true }, 30000]] as const) {
       // the note of another job bills nothing back here: the contract itself leaves $800
-      const r = await open((d) => { const x = scene(n)(d); return "jobId" in n ? { ...x, jobs: x.jobs.map((j, i) => (i === 0 ? { ...j, amountCents: 380000 } : j)) } : x; });
+      const r = await open((d) => { const x = scene(n)(d); return "jobId" in n ? { ...paidOther(x), jobs: x.jobs.map((j, i) => (i === 0 ? { ...j, amountCents: 380000 } : j)) } : x; });
       valueOf(r).issueInvoice(valueOf(r).db.jobs[0]!.id, "final", 80000, "Final balance");
       await settle();
       expect(owes(fresh(valueOf(r).db)!), JSON.stringify(n)).toBe(due);
@@ -370,11 +376,11 @@ describe("unit:nextInvoiceCredit5161 — the rule read by the screens", () => {
     expect(visitDueCents({ ...none, jobs: [{ ...none.jobs[0]!, amountCents: 410000 }] }, { jobId: "j" })).toBe(60000);
   });
   it("a phone's copy cleaned for a tech: a refund larger than what is not billed stays counted — an extra signed later covers it first", () => {
-    const d = withoutTechPrices(base({ creditNotes: [note({ jobId: "other", autoCredit: true })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
+    const d = withoutTechPrices(base({ ...paidOther(base()), creditNotes: [note({ jobId: "other", autoCredit: true })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
     expect(d.jobs[0]).toMatchObject({ amountHidden: true, overbilledCents: 20000 });
     expect(visitDueCents(d, { jobId: "j" })).toBe(0);
     // less than what is not billed: taken once, not again by the notes of the copy
-    const once = withoutTechPrices(base({ creditNotes: [note({ jobId: "other", autoCredit: true, amountCents: 10000 })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
+    const once = withoutTechPrices(base({ ...paidOther(base()), creditNotes: [note({ jobId: "other", autoCredit: true, amountCents: 10000 })], estimates: [], changeOrders: [], jobLines: [], activities: [], catalog: [], visits: [], leads: [], customers: [], expenses: [], notices: [] } as never), "tech");
     expect(visitDueCents(once, { jobId: "j" })).toBe(20000);
   });
   it("«оплачено» is money only: the refund taken off is said apart", () => {

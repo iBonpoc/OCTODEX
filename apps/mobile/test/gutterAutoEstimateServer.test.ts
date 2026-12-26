@@ -2,13 +2,13 @@
  * Review K1 of #3186 (handoff-tester; spec 70 §5, §8 «повтор не даёт дубля»): two phones press «Готово» offline on the same lead
  * and both make the SAME estimate id (newEstimateId, gutterAutoEstimate.test.ts). On the way to the server the estimate row goes
  * as an insert that leaves an existing row as it is (upsert on id, ignoreDuplicates = ON CONFLICT DO NOTHING): the second phone's
- * save never makes a second estimate — it is a new version of the one already there. This test holds that contract of
+ * save never makes a second estimate — it is a new version of the one already there (another person's — a card, #5249). This test holds that contract of
  * cloud/ops saveEstimate; if it changes, the one-estimate rule of #3027 breaks.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const writes: { table: string; kind: string; row?: unknown; opts?: unknown }[] = [];
-const rows: Record<string, unknown> = { estimate_versions: { locked_at: null, version_no: 1 }, estimate_options: [] };
+const rows: Record<string, unknown> = { estimate_versions: { locked_at: null, version_no: 1, updated_by: "u-1" }, estimate_options: [] };
 const calls: { fn: string; args: unknown }[] = [];
 let estimateRow: { status: string; current_version_id: string | null; customer_id: string; property_id: string } | null = null;
 const chain = (table: string): Record<string, unknown> => {
@@ -61,9 +61,9 @@ describe("unit:gutterAutoEstimateServer — the same estimate id from two phones
     expect(ins[0]!.kind).toBe("upsert");
     expect(ins[0]!.opts).toEqual({ onConflict: "id", ignoreDuplicates: true });
   });
-  it("the second phone's save of the same id: no second row asked for — its lines go as a version of the one estimate", async () => {
+  it("the same person's second phone, the same id: no second row asked for — its lines go as a version of the one estimate", async () => {
     await applyOp(save("v-a"), "co-1", "u-1");
-    await applyOp(save("v-b"), "co-1", "u-2");
+    await applyOp(save("v-b"), "co-1", "u-1");
     const estimateWrites = writes.filter((w) => w.table === "estimates" && (w.kind === "insert" || w.kind === "upsert"));
     expect(estimateWrites.every((w) => w.kind === "upsert" && (w.opts as { ignoreDuplicates?: boolean }).ignoreDuplicates === true)).toBe(true);
     expect(new Set(estimateWrites.map((w) => (w.row as { id: string }).id)).size).toBe(1);
@@ -71,5 +71,13 @@ describe("unit:gutterAutoEstimateServer — the same estimate id from two phones
     const versions = calls.filter((c) => c.fn === "save_estimate_version");
     expect(versions.map((c) => (c.args as { p_estimate_id: string }).p_estimate_id)).toEqual([estimateWrites[0]!.row && (estimateWrites[0]!.row as { id: string }).id, (estimateWrites[0]!.row as { id: string }).id]);
     expect(JSON.stringify(versions[1]!.args)).toContain("l-v-b");
+  });
+  it("#5249: another person's phone made the same estimate first — his lines stay, the second person's go to a card, never over them", async () => {
+    await applyOp(save("v-a"), "co-1", "u-1");
+    const before = calls.length;
+    const e = await applyOp(save("v-b"), "co-1", "u-2").then(() => undefined, (x: unknown) => x);
+    expect((e as { hint?: string }).hint).toBe("row_version_conflict");
+    expect(calls).toHaveLength(before);
+    expect(new Set(writes.filter((w) => w.table === "estimates").map((w) => (w.row as { id: string }).id)).size).toBe(1);
   });
 });

@@ -3,6 +3,7 @@
  * keeps its lines as ordinary ones (the same sum); a sent one stays with the client as it is. «Удалить замер» (danger) · «Отмена».
  * The core's sheet and buttons only (rule 29).
  */
+import { estimateSum } from "@/features/estimate/sumText";
 import { useStore } from "@/data/store";
 import { cashOr } from "@/features/foreignDeal";
 import { officeEstimate } from "@/features/techPrices";
@@ -21,7 +22,7 @@ export function DeleteMeasurementSheet({ visible, on, onDelete, onClose }: { vis
   const { t, money } = useI18n();
   const { db, role } = useStore();
   // #5146: the technician — no sum of an estimate the office made
-  const sum = (e: Estimate) => cashOr(officeEstimate(e, { role, me: db.me }), e.totalCents, money);
+  const sum = (e: Estimate) => cashOr(officeEstimate(e, { role, me: db.me }), 0, () => estimateSum(e, money, t));
   return (
     <Sheet visible={visible} onClose={onClose} title={t("mod.gutters.del.title")}>
       <View style={{ gap: space[3] }} testID="m-delete-ask">

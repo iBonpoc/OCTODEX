@@ -10,7 +10,7 @@ import type { LineMark } from "./estimateDoc";
 import { useI18n } from "@/i18n";
 import { StatusChip } from "@/ui/controls";
 
-const KEY = { module: "ue.src.module", noPrice: "ue.src.noPrice", gone: "ue.src.gone" } as const;
+const KEY = { module: "ue.src.module", open: "est.open.line", noPrice: "ue.src.noPrice", gone: "ue.src.gone" } as const;
 
 export function LineMarks({ marks, lineId }: { marks: LineMark[]; lineId: string }) {
   const { t } = useI18n();

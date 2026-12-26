@@ -18,6 +18,7 @@ import {
   refundSplit,
   refundable,
   viaStripe,
+  refundConfirmKey,
   type RefundError,
   type RefundKind,
 } from "./refund";
@@ -35,6 +36,7 @@ export function RefundSheet({
   visible,
   onClose,
   payment,
+  maxCents,
   invoice,
   online,
   feeCents,
@@ -44,6 +46,8 @@ export function RefundSheet({
   visible: boolean;
   onClose: () => void;
   payment: AnyPayment;
+  /** #5406: the most the server takes back by it (`refundLimit`) */
+  maxCents: number;
   invoice?: Invoice;
   online: boolean;
   /** Stripe's processing fee of this payment, when known (it does not come back) */
@@ -60,7 +64,7 @@ export function RefundSheet({
   onDone: (d: RefundDone, amountCents: number) => void;
 }) {
   const { t, money } = useI18n();
-  const max = refundable(payment);
+  const max = maxCents;
   const stripe = viaStripe(payment);
   const [amount, setAmount] = useState(max);
   // #869: the field's text is not a sum — nothing is refunded on the sum that stood before
@@ -166,6 +170,13 @@ export function RefundSheet({
               <T v="caption">{t("mny.refund.above", { max: money(max) })}</T>
             </View>
           ) : null}
+          {max < refundable(payment) ? (
+            <View testID="refund-why">
+              <T v="caption" tone="mut">
+                {t(payment.disputed ? "mny.refund.err.refund_disputed" : "mny.refund.err.refund_credited_elsewhere")}
+              </T>
+            </View>
+          ) : null}
           <ChoiceChips
             value={kind}
             onChange={(k) => {
@@ -234,8 +245,7 @@ export function RefundSheet({
             {t("mny.refund.confirmTitle", { amount: money(amount) })}
           </T>
           <T v="body" tone="mut">
-            {/* an advance has no invoice that would owe it again (spec 35 §4г) */}
-            {t(payment.invoiceId === null ? "mny.refund.irreversibleAdvance" : "mny.refund.irreversible")}
+            {t(refundConfirmKey(payment))}
           </T>
           {err ? (
             <View testID="refund-error" style={{ gap: space[1] }}>

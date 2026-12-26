@@ -14,7 +14,7 @@ const db = (fin: Record<string, unknown> | null, pending = false) =>
     pendingPayments: pending ? [{ id: "p", invoiceId: "f", amountCents: 108000, method: "ach", at: TODAY }] : [],
   }) as unknown as Pick<DB, "jobs" | "invoices" | "pendingPayments">;
 
-describe("unit:coNewInvoice — the note «Новый счёт $X уйдёт клиенту»", () => {
+describe("unit:coNewInvoice — the note «Будет новый счёт на $X»", () => {
   it("Ф3: a sent final, nothing paid, not overdue — no new invoice (it grows)", () => {
     expect(newInvoiceCents(db({}), "j", 45000, TODAY)).toBeNull();
   });

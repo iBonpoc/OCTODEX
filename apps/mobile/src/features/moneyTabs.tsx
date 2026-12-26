@@ -1,11 +1,13 @@
+import { View } from "react-native";
 import { router } from "expo-router";
+import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { SummaryLine, type SummaryItem } from "@/ui/summaryLine";
 import { canSeeEstimate } from "@/features/access";
 import { moneyOverview } from "@/features/payments/overview";
 import type { CreateAction } from "@/ui/templates";
-import { canSeeInvoiceList, canSeePayments } from "@/features/moneyLists";
+import { canSeeInvoiceList, canSeePayments, voidedInvoices } from "@/features/moneyLists";
 import { moneySummary, type MoneyTile } from "@/features/invoice/moneySummary";
 
 export type MoneyTab = "estimates" | "invoices" | "payments";
@@ -58,15 +60,18 @@ export function useMoneyCreate(): { create: CreateAction; onCreate: (k: string) 
  * «Строка фактов», §5.1 «итог денежного списка»), the tiles stay on the overview «Деньги» only. «Сметы»: open and how many wait;
  * «Счета»: waiting · overdue (each a button — it narrows the list, pressed again — all); «Оплаты»: received this month.
  * The testIDs of the tiles stay (`money-tiles`, `money-tile-<k>`): the figures are the same engine sums (moneySummary).
+ * #5432: «Счета» with voided invoices — «Аннулированные N» narrows the list the same way; a line of its own (a cut item of a
+ * SummaryLine cannot be pressed), a count, never a sum.
  */
-export function MoneyTotal({ tab, selected, onSelect }: { tab: MoneyTab; selected?: MoneyTile; onSelect?: (k: MoneyTile | undefined) => void }) {
+export function MoneyTotal({ tab, selected, onSelect }: { tab: MoneyTab; selected?: MoneyTile | "void"; onSelect?: (k: MoneyTile | "void" | undefined) => void }) {
   const { db, role, mode } = useStore();
   const { t, tn, moneyWhole } = useI18n();
   if (!canSeeInvoiceList(role)) return null;
   const items: SummaryItem[] = [];
   if (tab === "estimates") {
     const o = moneyOverview(db, db.estimates.filter((e) => canSeeEstimate(db, { role, mode, me: db.me }, e.id)));
-    if (o.estimates.n) items.push({ label: t("px3.money.est"), value: moneyWhole(o.estimates.cents), testID: "money-tile-estimates" });
+    if (o.estimates.n) items.push({ label: t(o.estimates.noSum ? "est.open.opened" : "px3.money.est"), value: moneyWhole(o.estimates.cents), testID: "money-tile-estimates" });
+    if (o.estimates.noSum) items.push({ label: t("est.open.count", { n: o.estimates.noSum }), value: "", testID: "money-tile-noSum" }); // #5314: with it the first word is short (the tab says «Сметы») — the line stays whole on 375
     if (o.estimates.waiting) items.push({ label: tn("px3.money.waitN", o.estimates.waiting), value: "", status: "warn", testID: "money-tile-waitReply" });
   } else {
     const s = moneySummary(db);
@@ -76,6 +81,13 @@ export function MoneyTotal({ tab, selected, onSelect }: { tab: MoneyTab; selecte
       if (s.overdue.n) items.push({ label: t("proto.money.tile.overdue"), value: moneyWhole(s.overdue.cents), status: "bad", onPress: tap("overdue"), selected: selected === "overdue", testID: "money-tile-overdue" });
     } else if (s.received.n) items.push({ label: t("proto.money.tile.received"), value: `${moneyWhole(s.received.cents)} · ${tn("px1.payN", s.received.n)}`, testID: "money-tile-received" });
   }
-  if (!items.length) return null;
-  return <SummaryLine testID="money-tiles" items={items} />;
+  const voided = tab === "invoices" ? voidedInvoices(db).length : 0;
+  if (!voided) return items.length ? <SummaryLine testID="money-tiles" items={items} /> : null;
+  const tapVoid = onSelect ? () => onSelect(selected === "void" ? undefined : "void") : undefined;
+  return (
+    <View style={{ gap: space[2] }}>
+      {items.length ? <SummaryLine testID="money-tiles" items={items} /> : null}
+      <SummaryLine testID="money-voided" items={[{ label: t("inv.void.list"), value: String(voided), onPress: tapVoid, selected: selected === "void", testID: "money-tile-void" }]} />
+    </View>
+  );
 }

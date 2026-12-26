@@ -1,10 +1,11 @@
 import { type ReactNode, useId } from "react";
 import { boundSlop, type HitBoundSides } from "./hitBound";
-import { Platform, Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets } from "react-native";
+import { Platform, Pressable, Text, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle, type Insets, type TextProps } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import Svg, { Defs, G, Mask, Path } from "react-native-svg";
 import { component, extraIcons, font, iconLayers, icons, iconMeta, motion, size, type IconLayers, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { spendRelease } from "./dragTouch";
 
 /* ---------- Text ---------- */
 export type TextVariant = Exclude<keyof typeof font.size, "input">;
@@ -39,6 +40,7 @@ export function T({
   center,
   capped,
   fit,
+  onTextLayout,
 }: {
   v?: TextVariant;
   w?: Weight;
@@ -52,6 +54,8 @@ export function T({
   capped?: boolean;
   /** one line that shrinks to fit (down to `font.fitMinScale`) before it is cut: a screen's title (iOS / Android; the web cuts with «…») */
   fit?: boolean;
+  /** the drawn lines (iOS / Android) — a header measures its widest one (#5280) */
+  onTextLayout?: TextProps["onTextLayout"];
 }) {
   const { c } = useTheme();
   const color =
@@ -60,6 +64,7 @@ export function T({
   const lh = v === "display" || v === "title" || v === "figure" || v === "figureSm" ? font.lineHeight.tight : font.lineHeight.body;
   return (
     <Text
+      onTextLayout={onTextLayout}
       numberOfLines={fit ? 1 : numberOfLines}
       adjustsFontSizeToFit={fit || undefined}
       minimumFontScale={fit ? font.fitMinScale : undefined}
@@ -175,6 +180,15 @@ export function Press({
   return (
     <Pressable
       {...rest}
+      // #5381: a hold that acted takes the release too — else the browser taps whatever the hold has just put under the finger
+      onLongPress={
+        rest.onLongPress
+          ? (e) => {
+              spendRelease();
+              rest.onLongPress?.(e);
+            }
+          : undefined
+      }
       disabled={disabled}
       style={containerStyle}
       // no `visibleHeight` — the caller's own zone, if it has one (#5305: the sides of the card's bar)
