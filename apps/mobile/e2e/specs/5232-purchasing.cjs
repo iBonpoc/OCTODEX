@@ -1,5 +1,5 @@
 /**
- * e2e 5230 «Закупки» (#5230; docs/specs/87 §3, §5 п.5) — «Поставщики» and «Заказы поставщикам» are one screen «Закупки» with a switch
+ * e2e 5232 «Закупки» (#5230; docs/specs/87 §3, §5 п.5) — «Поставщики» and «Заказы поставщикам» are one screen «Закупки» with a switch
  * «Заказы · Поставщики», the open orders first: one row in «Ещё» and in the side menu, the view stays after a reload, the old
  * /suppliers address opens the suppliers, an empty view has its button; sales has neither the row nor the screen.
  */
