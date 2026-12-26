@@ -1417,7 +1417,7 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
       feeCents: n(p.fee_cents) > 0 ? n(p.fee_cents) : undefined,
       refundPendingCents: pending > 0 ? pending : undefined,
       ...(onWay > 0 ? { refundOnWayCents: onWay } : {}),
-      ...refundDays(rowsOf.get(s(p.id)) ?? [], refunded, onWay),
+      ...refundDays(p, rowsOf.get(s(p.id)) ?? [], refunded, onWay),
       refundOpen: open.has(s(p.id)) || undefined,
       ...(p.dispute_status === "open" || p.dispute_status === "lost" ? { disputed: p.dispute_status as "open" | "lost" } : {}),
     };
@@ -1434,11 +1434,14 @@ export function paymentsFromRows(rows: Row[], refundRows: Row[] = [], now: numbe
 
 /** #5205: the days of the refunds that are off a payment (portal: payments[].refunds). A pending one counts only when all the pending is off
  *  it (Stripe took them); rows that give more than was given back — no days, never a sum the payment has not */
-function refundDays(rows: Row[], refunded: number, onWay: number): Pick<Payment, "refunds"> {
+function refundDays(p: Row, rows: Row[], refunded: number, onWay: number): Pick<Payment, "refunds"> {
   const waits = rows.filter((r) => s(r.status) === "pending");
   const off = rows.filter((r) => s(r.status) === "succeeded" || (onWay > 0 && sumCents(waits.map((w) => n(w.amount_cents))) === onWay));
   if (!off.length || sumCents(off.map((r) => n(r.amount_cents))) > refunded) return {};
-  return { refunds: off.map((r) => ({ at: s(r.created_at), cents: n(r.amount_cents), onWay: s(r.status) === "pending" })).sort((a, b) => a.at.localeCompare(b.at)) };
+  // how: as the refund says; one made in Stripe's own dashboard says nothing — Stripe gives it back the way it came
+  const stripe = viaStripe({ method: paymentMethodFromDb(s(p.method)), reference: (p.reference as string | null) ?? undefined });
+  const how = (r: Row) => (r.method || stripe ? { method: paymentMethodFromDb(s(r.method ?? p.method)) } : {});
+  return { refunds: off.map((r) => ({ at: s(r.created_at), cents: n(r.amount_cents), onWay: s(r.status) === "pending", ...how(r) })).sort((a, b) => a.at.localeCompare(b.at)) };
 }
 
 /** ACH on its way (20в): payments.status = pending with an invoice — shown as «processing», never counted (statusMap.paymentShown) */

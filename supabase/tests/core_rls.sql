@@ -30760,7 +30760,7 @@ set role anon;
 select tst.t809(:'t809_f') as t809_j \gset
 select public.portal_estimate('tok_t809_0123456789abcdef') as t809_page \gset
 reset role;
-select tst.ok(tst.keys(:'t809_j') = 'closed_at,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
+select tst.ok(tst.keys(:'t809_j') = 'closed_at,credit_left,credited,credits,due_date,id,kind,number,paid,payments,sent_at,title,total', 'T809 signed: the new keys beside the old');
 select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) = 'at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds / at,cents,demo,method,method_label,receipt_number,refund_on_way,refunded,refunded_note,refunds',
               'T809 С4, С5 two payments, exactly these keys: on its way, failed, returned and voided are not there');
 select tst.ok((select jsonb_agg(x - 'at') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) =
@@ -30848,7 +30848,7 @@ reset role;
 select tst.ok(:'t809_j'::jsonb -> 'payments' -> 0 ->> 'cents' = '90000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded' = '10000' and :'t809_j'::jsonb -> 'payments' -> 0 ->> 'refunded_note' = '10000'
               and :'t809_j'::jsonb ->> 'paid' = '100000' and :'t809_j'::jsonb ->> 'closed_at' is not null and tst.t809_sum(:'t809_j') = 100000, 'T809 given back through the note: the invoice stays closed, the parts add up to «paid»');
 select tst.ok(:'t809_k'::jsonb ->> 'credited' = '20000' and :'t809_k'::jsonb ->> 'paid' = '20000' and :'t809_k'::jsonb -> 'payments' = '[]' and jsonb_array_length(:'t809_k'::jsonb -> 'credits') = 1
-              and tst.keys(:'t809_k'::jsonb -> 'credits' -> 0) = 'at,cents' and :'t809_k'::jsonb -> 'closed_at' = :'t809_k'::jsonb -> 'credits' -> 0 -> 'at' and tst.t809_sum(:'t809_k') = 20000,
+              and tst.keys(:'t809_k'::jsonb -> 'credits' -> 0) = 'at,cents,co_seq,job' and :'t809_k'::jsonb -> 'closed_at' = :'t809_k'::jsonb -> 'credits' -> 0 -> 'at' and tst.t809_sum(:'t809_k') = 20000,
               'T809 С2 closed by a refund credited: no payment, the credit and its day, no number of the note');
 update public.credit_applications set voided_at = now() where invoice_id = :'t809_s';
 select app.recalc_invoice_payment(:'t809_s');
@@ -30971,10 +30971,68 @@ select tst.ok((select string_agg(((x ->> 'at')::timestamptz at time zone 'UTC'):
 select tst.ok(:'t810_j'::jsonb -> 0 ->> 'refunded' = '8000' and :'t810_j'::jsonb -> 0 ->> 'refund_on_way' = '5000', 'T810 С2 an old refund without a row stays in the sum, without a day');
 select tst.ok(:'t810_j'::jsonb -> 1 -> 'refunds' = '[]' and :'t810_j'::jsonb -> 1 ->> 'refunded' = '600', 'T810 С3 rows that give more than the payment gave back: no days');
 select tst.ok((select jsonb_agg(x -> 'cents') from jsonb_array_elements(:'t810_j'::jsonb -> 2 -> 'refunds') x) = '[1500, 2500]', 'T810 С6 the rows give all of it: each by its day; another company''s row is not there');
-select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,on_way' and :'t810_p' !~ 'SECRET-T810|re_t810|key-t810', 'T810 С4 the day and the sum only: no reason, no id, no key');
+select tst.ok(tst.keys(:'t810_j'::jsonb -> 0 -> 'refunds' -> 0) = 'at,cents,method,on_way' and :'t810_p' !~ 'SECRET-T810|re_t810|key-t810', 'T810 С4 the day, the sum and the way only: no reason, no id, no key');
 select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T810 С5 the helper is still nobody''s');
 rollback;
 \echo 'T810 the day of each refund on the client''s page ok'
+
+-- ---------------------------------------------------------------- T817 (20261226480000, #5205): how each refund went, where a credit comes from, what is still the client's
+begin;
+select tst.co_fix('817', true, 100000);
+select tst.set_token(tst.co_id('817', '51'), 'tok_t817_0123456789abcdef');
+create function tst.t817(p_inv uuid) returns jsonb language sql volatile security definer set search_path = '' as $$
+  select x from jsonb_array_elements(public.portal_estimate('tok_t817_0123456789abcdef') -> 'invoices') x where x ->> 'id' = p_inv::text;
+$$;
+create function tst.t817_app(p_cn uuid, p_inv uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select app.client_invoice_money(i) -> 'credits' -> 0 from public.invoices i where i.id = p_inv and p_cn is not null;
+$$;
+grant execute on function tst.t817(uuid) to anon;
+select tst.co_inv('817', 'final', 100000, 100000) as t817_f \gset
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values (tst.co_id('817', '3b'), tst.co_id('817', '01'), 'T817 gate', tst.co_id('817', '21'), tst.co_id('817', '22'), 'scheduled');
+insert into public.invoices (id, company_id, customer_id, job_id, kind, status, subtotal_cents, total_cents, sent_at) values (tst.co_id('817', 'e2'), tst.co_id('817', '01'), tst.co_id('817', '21'), tst.co_id('817', '3b'), 'standalone', 'sent', 4000, 4000, now());
+set session_replication_role = replica;
+update public.estimates set status = 'approved' where id = tst.co_id('817', '51');
+set session_replication_role = origin;
+select tst.co_as('817', '11'); set role authenticated;
+select tst.cn_approve('817', 'a1', -30000);
+select (tst.cn_of('817')).id as t817_cn \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(tst.t817(:'t817_f') -> 'credit_left' = '{"refund": 0, "next": 0, "open": 30000}', 'T817 С1 the office has not chosen: open');
+reset role; select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_refund(:'t817_cn', tst.cn_pay(:'t817_f'), 10000, 'SECRET-T817', 'key-t817-r1');
+select public.credit_note_pay_back(:'t817_cn', true);
+reset role; reset request.jwt.claim.sub;
+select tst.co_inv('817', 'standalone', 3000) as t817_s \gset
+select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_apply(:'t817_cn', :'t817_s', 3000);
+select public.credit_note_apply(:'t817_cn', tst.co_id('817', 'e2'), 4000);
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.t817(:'t817_f') as t817_j \gset
+select tst.t817(:'t817_s') as t817_k \gset
+reset role;
+select tst.ok(:'t817_j'::jsonb -> 'payments' -> 0 -> 'refunds' -> 0 @> '{"cents": 10000, "method": "cash", "on_way": false}' and position('SECRET-T817' in :'t817_j') = 0, 'T817 С2 how it was given back, never why');
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 13000, "next": 0, "open": 0}', 'T817 С3 what is left of $300.00: − $100.00 given back − $70.00 credited, to go back as money');
+select tst.ok(:'t817_k'::jsonb -> 'credits' -> 0 @> '{"cents": 3000, "co_seq": 1, "job": null}' and :'t817_k'::jsonb -> 'credit_left' = 'null', 'T817 С4 a credit of the same job: the change order alone; outside the job''s price nothing is «left»');
+select tst.ok(tst.t817_app(:'t817_cn', tst.co_id('817', 'e2')) @> jsonb_build_object('co_seq', 1, 'job', (select title from public.jobs where id = tst.co_id('817', '31'))), 'T817 С5 of another job of the client: its title too');
+select tst.co_as('817', '11'); set role authenticated;
+select public.credit_note_auto(:'t817_cn', true);
+reset role; reset request.jwt.claim.sub;
+-- a refund made in Stripe's dashboard has no way of its own: the payment's; one by hand without it — not known
+set session_replication_role = replica;
+insert into public.payments (id, company_id, invoice_id, customer_id, method, amount_cents, refunded_cents, status, idempotency_key, received_at) values
+  (tst.co_id('817', 'd9'), tst.co_id('817', '01'), :'t817_f', tst.co_id('817', '21'), 'card', 5000, 3000, 'partially_refunded', 'key-t817-p9', now() + interval '1 hour');
+insert into public.refunds (company_id, payment_id, amount_cents, status, stripe_refund_id, idempotency_key, method, created_at) values
+  (tst.co_id('817', '01'), tst.co_id('817', 'd9'), 1000, 'succeeded', 're_t817', 'key-t817-r9', null, '2026-11-06 18:00+00'),
+  (tst.co_id('817', '01'), tst.co_id('817', 'd9'), 2000, 'succeeded', null, 'key-t817-r8', null, '2026-11-07 18:00+00');
+set session_replication_role = origin;
+set role anon;
+select tst.t817(:'t817_f') as t817_j \gset
+reset role;
+select tst.ok(:'t817_j'::jsonb -> 'credit_left' = '{"refund": 0, "next": 13000, "open": 0}', 'T817 С3 …or comes off the next invoice');
+select tst.ok((select jsonb_agg(x -> 'method' order by n) from jsonb_array_elements(:'t817_j'::jsonb -> 'payments' -> 1 -> 'refunds') with ordinality q(x, n)) = '["card", null]', 'T817 С6 Stripe''s own refund goes the way it came; not written down — not told');
+select tst.ok(not has_function_privilege('anon', 'app.client_invoice_money(public.invoices)', 'execute') and not has_function_privilege('authenticated', 'app.client_invoice_money(public.invoices)', 'execute'), 'T817 С7 the helper is still nobody''s');
+rollback;
+\echo 'T817 how each refund went and what is still the client''s ok'
 
 -- T811 (#5384, migration 20261226420000): the signed copy of an estimate says what was signed, whatever the cards say today; the page
 -- gives it while that signature stands; the salesman of the deal gets the head of his signed change orders, and nothing more.

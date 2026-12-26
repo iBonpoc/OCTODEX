@@ -30,6 +30,8 @@ import { useToast } from "@/ui/overlays";
 import { Arrive, Skeleton, useSkeleton } from "@/ui/skeleton";
 import { Card, CardList, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { clientInvoiceHtml, clientReduced, docDay } from "@/features/docPdf";
+import { leftRows, refundRows, refundWord } from "@/features/invoiceStory";
 import { PortalContractParts } from "@/features/changeOrder/PortalContractParts";
 
 /**
@@ -279,6 +281,13 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
   };
   // the real Payment Element: the company's Stripe takes charges, in the client's browser; the simulation only otherwise
   const canOnline = data.onlinePay && data.source !== "local" && Platform.OS === "web";
+  // #5205: a price reduced after its invoice was closed — the card says the new one, as its paper; what is still the client's — once, over the list
+  const cuts = new Map(data.invoices.map((i) => [i.id, clientReduced(data, i)]));
+  const stillYours = leftRows(data.invoices.find((i) => i.money?.creditLeft)?.money?.creditLeft, t);
+  const invoicePdf = (inv: PortalData["invoices"][number]) => {
+    const html = clientInvoiceHtml(data, inv.id, { lang: data.lang, payUrl: token && data.source !== "local" ? clientLink(token) : undefined });
+    if (html) saveEstimatePdf(html, estimateFileName({ number: inv.number, customer: data.customer })).catch((e) => toast.show(portalFail(t, e)));
+  };
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
@@ -327,10 +336,17 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
               )}
             </Card>
           ) : null}
-          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} invoices={data.invoices} /> : null}
+          {approved && data.contract ? <PortalContractParts contract={data.contract} estimateNumber={data.number} invoices={data.invoices} reduced={[...cuts.values()].some(Boolean)} /> : null}
           {approved && data.invoices.length ? (
             <>
               <SectionTitle title={t("portal.invoices")} />
+              {stillYours.map((l) => (
+                <View key={l.label} testID="portal-still-yours">
+                  <StatusNote tone="info" v="body">
+                    {`${l.label}: ${money(l.cents)}`}
+                  </StatusNote>
+                </View>
+              ))}
               <CardList>
                 {data.invoices.map((inv) => {
                   const bal = invoiceOwes(inv);
@@ -349,8 +365,14 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                           <StatusChip status={tone} label={bal === 0 ? t("money.paid") : waiting ? t("pay.online.processing") : t("money.awaiting")} />
                         </RowView>
                         <T v="title" tabular>
-                          {money(bal === 0 ? inv.totalCents : waiting ? bal : toPay)}
+                          {money(bal === 0 ? cuts.get(inv.id)?.nowCents ?? inv.totalCents : waiting ? bal : toPay)}
                         </T>
+                        {/* #5205: what went back, how and when — the client looks for it in the bank */}
+                        {(inv.money?.payments ?? []).flatMap(refundRows).map((r, i) => (
+                          <View key={i} testID={`portal-refund-${inv.id}`}>
+                            <T v="body">{[refundWord(r, t), money(r.cents), r.at ? docDay(r.at, data.company.timezone) : ""].filter(Boolean).join(" · ")}</T>
+                          </View>
+                        ))}
                         {inv.pendingCents > 0 ? (
                           <View testID={`portal-pending-${inv.id}`}>
                             <StatusNote tone="info" v="body">
@@ -382,6 +404,11 @@ export function PortalBody({ data, doc, token, back, setRemote, officeNote, view
                           </View>
                         ) : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay ? (
                           <Button label={t("pay.payByCard")} icon="wallet" full onPress={() => setPaying(inv.id)} />
+                        ) : null}
+                        {!view && inv.money ? (
+                          <View testID={`portal-invoice-pdf-${inv.id}`}>
+                            <Button label={t("portal.invoicePdf")} icon="invoice" variant="secondary" full onPress={() => invoicePdf(inv)} />
+                          </View>
                         ) : null}
                       </Card>
                       {online === inv.id ? (

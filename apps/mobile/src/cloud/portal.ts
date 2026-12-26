@@ -92,7 +92,7 @@ type Raw = {
   customer?: { name?: string; phone?: string | null; email?: string | null }; property?: RawPlace;
   approval?: { option_id: string; signer_name: string; signed_at: string; signature_svg?: string; selection?: { addon_ids?: string[]; total?: number; deposit?: number }; channel?: string; device_user?: string | null } | null;
   deposit_paid?: boolean;
-  invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string; sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }[];
+  invoices?: { id: string; number?: string; title?: string; kind: string; total: number; paid: number; due_date?: string; sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown; credit_left?: unknown }[];
   company_today?: string | null;
   contract_total?: number | null;
   change_orders?: { seq?: number; number?: string; cents: number; approved_at?: string | null }[] | null;
@@ -112,11 +112,11 @@ type Raw = {
 const refundDaysFromRaw = (x: unknown): InvoiceMoney["payments"][number]["refunds"] => {
   const list = Array.isArray(x) ? (x as Record<string, unknown>[]) : [];
   const ok = list.every((r) => r && typeof r.at === "string" && !Number.isNaN(Date.parse(r.at)) && Number.isSafeInteger(r.cents) && (r.cents as number) > 0 && typeof r.on_way === "boolean");
-  return ok ? list.map((r) => ({ at: r.at as string, cents: r.cents as number, onWay: r.on_way as boolean })) : [];
+  return ok ? list.map((r) => ({ at: r.at as string, cents: r.cents as number, onWay: r.on_way as boolean, ...(typeof r.method === "string" && r.method ? { method: paymentMethodFromDb(r.method) } : {}) })) : [];
 };
 
 /** #5205: whole or not at all — a payment that cannot be read would make the client's paper add up to another sum */
-export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown }): InvoiceMoney | undefined {
+export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: string | null; credited?: number; payments?: unknown; credits?: unknown; credit_left?: unknown }): InvoiceMoney | undefined {
   if (!Array.isArray(i.payments) || !Array.isArray(i.credits)) return undefined;
   const cents = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
   const day = (x: unknown) => typeof x === "string" && !Number.isNaN(Date.parse(x));
@@ -124,6 +124,7 @@ export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: st
   const credits = i.credits as Record<string, unknown>[];
   if (!cents(i.credited) || !pays.every((p) => p && day(p.at) && cents(p.cents) && cents(p.refunded) && cents(p.refunded_note) && cents(p.refund_on_way) && typeof p.demo === "boolean") || !credits.every((c) => c && day(c.at) && cents(c.cents))) return undefined;
   const text = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : undefined);
+  const left = i.credit_left && typeof i.credit_left === "object" ? (i.credit_left as Record<string, unknown>) : undefined;
   return {
     sentAt: day(i.sent_at) ? i.sent_at! : undefined,
     closedAt: day(i.closed_at) ? i.closed_at! : undefined,
@@ -134,7 +135,8 @@ export function invoiceMoneyFromRaw(i: { sent_at?: string | null; closed_at?: st
       amountCents: p.cents as number, refundedCents: p.refunded as number,
       refundOnWayCents: p.refund_on_way as number, refunds: refundDaysFromRaw(p.refunds), demo: p.demo as boolean,
     })),
-    credits: credits.map((c) => ({ at: c.at as string, amountCents: c.cents as number })),
+    credits: credits.map((c) => ({ at: c.at as string, amountCents: c.cents as number, ...(cents(c.co_seq) && c.co_seq ? { coSeq: c.co_seq as number } : {}), ...(text(c.job) ? { jobTitle: text(c.job) } : {}) })),
+    ...(left && cents(left.refund) && cents(left.next) && cents(left.open) ? { creditLeft: { refundCents: left.refund as number, nextCents: left.next as number, openCents: left.open as number } } : {}),
   };
 }
 

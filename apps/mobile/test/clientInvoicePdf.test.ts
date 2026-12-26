@@ -61,9 +61,10 @@ describe("unit:clientInvoicePdf — #5205", () => {
   });
   it("С5 closed by a credit alone: nobody paid it", () => {
     const h = client(raw({ total: 20000, paid: 20000, credited: 20000, closed: "2026-12-07T18:00:00Z", kind: "standalone", title: "Gate repair", credits: [{ at: "2026-12-07T18:00:00Z", cents: 20000 }] }));
-    expect(h).toMatch(/Amount due \$0\.00.*No balance due · credit applied 12\/07\/2026 Credit applied −\$200\.00/);
-    // nobody paid: no «Paid to date $0.00»
-    expect(h).toMatch(/Credit applied \$200\.00 Invoice total \$200\.00 Credit applied −\$200\.00 Balance due \$0\.00/);
+    expect(h).toMatch(/Amount due \$0\.00.*No balance due Bill to/);
+    // #5205: said once, with its day; nobody paid: no «Paid to date $0.00»
+    expect(h.match(/Credit applied/gi)).toHaveLength(1);
+    expect(h).toMatch(/Payments Invoice total \$200\.00 Credit applied 12\/07\/2026 −\$200\.00 Balance due \$0\.00/);
     expect(h).not.toContain("Paid to date");
     expect(h).not.toMatch(/Amount paid|Paid in full/);
     expect(h).toMatch(/Gate repair \$200\.00/);
@@ -110,6 +111,71 @@ describe("unit:clientInvoicePdf — #5205", () => {
     // sent after it and not a change order's: not taken off
     const later = { ...raw({ total: 20000, paid: 0, kind: "deposit", title: "Deposit" }), id: "l", sent_at: "2026-12-20T18:00:00Z" };
     expect(text(clientInvoiceHtml(page([raw({ total: 80000, paid: 0 }), later]), "i1", { lang: "en" }))).toMatch(/Item Amount Final balance \$800\.00/);
+  });
+  // ---- #5205, founder 25.12: «клиенту должно быть понятно, что и где вернули»
+  const DAY = { at: "2026-12-23T18:00:00Z", on_way: false };
+  it("С12 how each refund went — of the refund itself, not of the payment; not known — without a way", () => {
+    const pay = (days: object[], more: object = {}) => client(raw({ total: 100000, paid: 90000, pays: [{ ...PART, method: "card", cents: 90000, refunded: 10000, days: days as never, ...more }] }));
+    for (const [method, says] of [["card", "Refunded to card"], ["ach", "Refunded to bank account"], ["cash", "Refunded in cash"], ["check", "Refunded by check"], ["zelle", "Refunded by Zelle"], [null, "Refunded"], ["tap_to_pay", "Refunded to card"]])
+      expect(pay([{ ...DAY, cents: 10000, method }])).toContain(`12/23/2026 ${says} −$100.00`);
+    expect(pay([{ ...DAY, cents: 10000, method: "other" }], { method: "other", label: "Binance" })).toContain("Refunded by Binance −$100.00");
+    expect(pay([{ ...DAY, on_way: true, cents: 10000, method: "card" }], { way: 10000 })).toMatch(/A refund of \$100\.00 is on its way.*12\/23\/2026 Refund to card on its way −\$100\.00/);
+  });
+  it("С13 given back with the price as it was: said under the sum due, and the client who paid is not «overdue»", () => {
+    const back: P = { ...PART, cents: 92000, refunded: 8000, days: [{ ...DAY, cents: 8000 }] };
+    const h = client(raw({ total: 100000, paid: 92000, due: "2026-12-10", pays: [back] }));
+    expect(h).toMatch(/Amount due \$80\.00 \$80\.00 was refunded on 12\/23\/2026 View and pay/);
+    expect(h).not.toMatch(/Overdue|Due by/);
+    // he still owes a part he never paid: that part is late
+    expect(client(raw({ total: 100000, paid: 82000, due: "2026-12-10", pays: [{ ...back, cents: 82000 }] }))).toMatch(/\$80\.00 was refunded on 12\/23\/2026 .*Overdue since 12\/10\/2026/);
+  });
+  const cut = { contract_total: 126000, number: "EST-0042", change_orders: [{ seq: 1, number: "CO-0001", cents: -30000, approved_at: "2026-12-22T18:00:00Z" }], credit_notes_total: 30000 };
+  const paidCut = (left: object | undefined, back = 15000) => ({ ...raw({ total: 156000, paid: 156000, closed: PART.at, pays: [{ ...PART, method: "card", cents: 156000 - back, refunded: back, note: back, days: back ? [{ ...DAY, cents: back, method: "card" } as never] : [] }] }), credit_left: left });
+  it("С14 the price went down after it was paid: the price before, the reduction, the new price; what is still the client's — from top to bottom", () => {
+    const h = client(paidCut({ refund: 15000, next: 0, open: 0 }), "en", cut);
+    expect(h).toMatch(/Estimate EST-0042 \$1,560\.00 Price reduction · Change order #1 · CO-0001 · 12\/22\/2026 −\$300\.00 New price: Interior painting \$1,260\.00 Payments/);
+    expect(h).toMatch(/\$1,560\.00 12\/23\/2026 Refunded to card −\$150\.00 New price \$1,260\.00 Paid to date \$1,410\.00 Still to be refunded to you \$150\.00 Balance due \$0\.00/);
+    expect(h).toMatch(/Amount paid \$1,410\.00.*\$150\.00 was refunded on 12\/23\/2026 Still to be refunded to you \$150\.00/);
+    expect(h).not.toMatch(/Reduced after|\+\$300|Invoice total/);
+    expect(client(paidCut({ refund: 0, next: 15000, open: 0 }), "en", cut)).toContain("Comes off your next invoice $150.00");
+    expect(client(paidCut({ refund: 0, next: 0, open: 30000 }, 0), "en", cut)).toContain("Still owed to you $300.00");
+    // all of it given back: nothing is «still»
+    expect(client(paidCut({ refund: 0, next: 0, open: 0 }, 30000), "en", cut)).toMatch(/New price \$1,260\.00 Paid to date \$1,260\.00 Balance due \$0\.00/);
+    // an older server does not say what is left: the rows as issued, never a guess
+    expect(client(paidCut(undefined), "en", cut)).toMatch(/Reduced after invoicing \+\$300\.00 Invoice total \$1,560\.00/);
+  });
+  it("С15 … with a deposit before it, given back on the deposit's invoice", () => {
+    const dep = { ...raw({ total: 50000, paid: 50000, kind: "deposit", title: "Deposit", pays: [{ ...PART, cents: 20000, refunded: 30000, note: 30000 }] }), id: "d", number: "INV-0001", sent_at: "2026-11-20T18:00:00Z" };
+    const fin = { ...raw({ total: 106000, paid: 106000, pays: [{ ...PART, cents: 106000 }] }), credit_left: { refund: 0, next: 0, open: 0 } };
+    const h = text(clientInvoiceHtml(page([dep, fin], cut), "i1", { lang: "en" }));
+    expect(h).toMatch(/New price: Interior painting \$1,260\.00 Less INV-0001 Deposit −\$500\.00 This invoice at the new price \$760\.00/);
+    expect(h).toMatch(/New price \$760\.00 Paid to date \$1,060\.00 Refunded or credited on other invoices \$300\.00 Balance due \$0\.00/);
+  });
+  it("С16 a credit is said once: its day, its change order, its job", () => {
+    const h = client(raw({ total: 100000, paid: 60000, credited: 20000, pays: [PART], credits: [{ at: "2026-12-07T18:00:00Z", cents: 20000, co_seq: 2, job: "Gate repair" } as never] }));
+    expect(h).toMatch(/Invoice total \$1,000\.00 Credit applied 12\/07\/2026 \(Change order #2, Gate repair\) −\$200\.00 Paid to date \$400\.00 Balance due \$400\.00/);
+    expect(h.match(/Credit applied/g)).toHaveLength(1);
+  });
+  it("С17 a stage is a share of the price on the day it was sent, not a sum that does not add up", () => {
+    const stage = (title: string, total: number, more: object = {}) => client(raw({ total, paid: 0, kind: "progress", title }), "en", { contract_total: 156000, ...more });
+    expect(stage("Progress: first half", 78000)).toContain("Progress: first half · 50% of $1,560.00 $780.00 Invoice total $780.00");
+    expect(stage("Progress 50%", 78000)).toContain("Progress 50% of $1,560.00 $780.00");
+    expect(stage("Rough-in", 70001)).toContain("Rough-in $700.01 Invoice total");
+    // agreed after it was sent: of the price of that day
+    expect(stage("Progress 50%", 78000, { contract_total: 186000, change_orders: [{ seq: 1, cents: 30000, approved_at: "2026-12-05T18:00:00Z" }] })).toContain("Progress 50% of $1,560.00 $780.00");
+  });
+  it("С18 the office's paper says the reduced price the same way", () => {
+    const db: DB = makeSeed();
+    const job = { ...db.jobs.find((j) => j.customerId && j.estimateId)!, amountCents: 126000 };
+    const inv: Invoice = { id: "i1", customerId: job.customerId!, jobId: job.id, kind: "final", number: "INV-0002", title: "Final", totalCents: 156000, paidCents: 156000, paidAt: PART.at, dueDate: "2026-12-31", sentAt: "2026-12-01T18:00:00Z" };
+    const pay: Payment = { id: "p1", invoiceId: "i1", customerId: job.customerId!, amountCents: 141000, refundedCents: 15000, refunds: [{ at: DAY.at, cents: 15000, onWay: false, method: "cash" }], method: "check", at: PART.at };
+    const d: DB = { ...db, jobs: db.jobs.map((j) => (j.id === job.id ? job : j)), invoices: [inv], payments: [pay],
+      changeOrders: [{ id: "c1", jobId: job.id, seq: 1, number: "CO-0001", lines: [], amountCents: -30000, taxCents: 0, status: "approved", approvalMethod: "manual", approvedAt: "2026-12-22T18:00:00Z" }],
+      creditNotes: [{ id: "cn", number: "CN-0001", customerId: job.customerId!, jobId: job.id, changeOrderId: "c1", amountCents: 30000, taxCents: 0, refundedCents: 15000, appliedCents: 0, autoCredit: false, payBack: true, status: "open", createdAt: "2026-12-22T18:00:00Z" }], creditRefunds: [] };
+    const h = text(invoiceHtml(d, inv, companyForPortal(d, "Acme"), { lang: "en" }));
+    expect(h).toMatch(/\$1,560\.00 Price reduction · Change order #1 · CO-0001 · 12\/22\/2026 −\$300\.00 New price: .* \$1,260\.00 Payments/);
+    expect(h).toMatch(/Refunded in cash −\$150\.00 New price \$1,260\.00 Paid to date \$1,410\.00 Still to be refunded to you \$150\.00 Balance due \$0\.00/);
+    expect(text(receiptHtml(d, pay, companyForPortal(d, "Acme"), { lang: "en" }))).toContain("Refunded in cash 12/23/2026 −$150.00");
   });
   it("С11 the company's clock, not UTC's; nothing from the server is html", () => {
     expect(client(raw({ total: 100000, paid: 40000, pays: [{ ...PART, at: "2026-12-06T03:00:00Z" }] }))).toContain("12/05/2026 Check");

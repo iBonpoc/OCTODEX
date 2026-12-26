@@ -1,6 +1,7 @@
 /** #5205: what came of an invoice — one shape for the client's page (the server's answer, cloud/portal.ts), the demo and the paper (docPdf.ts). Pure. */
 import { sumCents } from "@octo/estimating-engine";
-import type { DB, Invoice, Payment, PaymentMethod } from "@/data/types";
+import type { CreditNote, DB, Invoice, Payment, PaymentMethod, RefundDay } from "@/data/types";
+import { isContractKind, missingCredit } from "@/features/contractKind";
 import { paidAtIn } from "@/features/invoicePaidAt";
 
 /**
@@ -17,18 +18,38 @@ export interface InvoiceMoney {
   refundedNoteCents: number;
   /** the money that came, the oldest first; amountCents — net of refundedCents (0 — all of it given back) */
   payments: { at: string; method: PaymentMethod; methodLabel?: string; receiptNumber?: string; amountCents: number; refundedCents: number;
-    /** the refunds by their day, oldest first; less than refundedCents — an old one has no day */ refunds: { at: string; cents: number; onWay: boolean }[];
+    /** the refunds by their day, oldest first; less than refundedCents — an old one has no day */ refunds: RefundDay[];
     /** of refundedCents — Stripe took it, the bank has not settled it yet (may overlap refundedNoteCents: never add the two) */ refundOnWayCents: number;
     /** the simulated card of a demo company: no money moved (#885) */ demo: boolean }[];
-  credits: { at: string; amountCents: number }[];
+  /** `coSeq`, `jobTitle` — the change order the money comes from and its job, when it is another one */
+  credits: { at: string; amountCents: number; coSeq?: number; jobTitle?: string }[];
+  /** what the client has not got yet of the job's reductions: goes back as money, comes off the next invoice, not decided. None — not known
+   *  (an older server, a role that does not read the memos), or an invoice outside the job's price */
+  creditLeft?: { refundCents: number; nextCents: number; openCents: number };
 }
 
-type MoneyDb = Pick<DB, "payments"> & Pick<Partial<DB>, "invoices" | "creditApplications" | "creditNotes" | "creditRefunds" | "refundedPayments">;
+type MoneyDb = Pick<DB, "payments"> & Pick<Partial<DB>, "invoices" | "creditApplications" | "creditNotes" | "creditNotesPartial" | "creditRefunds" | "refundedPayments" | "changeOrders" | "jobs" | "cancelledJobs">;
 /** the invoice's payments, the oldest first — the ones given back in full too */
 export const paymentsOf = (db: MoneyDb, inv: Pick<Invoice, "id">): Payment[] =>
   [...db.payments.filter((p) => !(db.refundedPayments ?? []).some((x) => x.id === p.id)), ...(db.refundedPayments ?? [])]
     .filter((p) => p.invoiceId === inv.id)
     .sort((a, b) => a.at.localeCompare(b.at));
+/** where a credit comes from (the server's client_invoice_money: credits[].co_seq, job) */
+function creditFrom(db: MoneyDb, inv: Pick<Invoice, "jobId">, noteId: string): { coSeq?: number; jobTitle?: string } {
+  const n = (db.creditNotes ?? []).find((x) => x.id === noteId);
+  if (!n) return {};
+  const seq = (db.changeOrders ?? []).find((c) => c.id === n.changeOrderId)?.seq;
+  const job = n.jobId === inv.jobId ? undefined : [...(db.jobs ?? []), ...(db.cancelledJobs ?? [])].find((j) => j.id === n.jobId)?.title;
+  return { ...(seq ? { coSeq: seq } : {}), ...(job ? { jobTitle: job } : {}) };
+}
+/** what is left of the memos of the invoice's job (the server's credit_left); a reduction the server has not answered — not known */
+function creditLeftOf(db: MoneyDb, inv: Invoice): InvoiceMoney["creditLeft"] {
+  const job = db.jobs?.find((j) => j.id === inv.jobId);
+  if (!job || !isContractKind(inv.kind) || db.creditNotesPartial || missingCredit({ ...db, invoices: db.invoices ?? [] }, job).noteCents > 0) return undefined;
+  const open = (db.creditNotes ?? []).filter((n) => n.jobId === job.id).map((n) => ({ n, cents: Math.max(0, sumCents([n.amountCents, -n.refundedCents, -n.appliedCents])) }));
+  const of = (pick: (n: CreditNote) => boolean) => sumCents(open.filter((x) => pick(x.n)).map((x) => x.cents));
+  return { refundCents: of((n) => !!n.payBack), nextCents: of((n) => !n.payBack && n.autoCredit), openCents: of((n) => !n.payBack && !n.autoCredit) };
+}
 /** #5205: the same of what this device holds (the office's paper, the demo's page, «open as client») */
 export function invoiceMoneyLocal(db: MoneyDb, inv: Invoice): InvoiceMoney {
   const pays = paymentsOf(db, inv);
@@ -48,6 +69,7 @@ export function invoiceMoneyLocal(db: MoneyDb, inv: Invoice): InvoiceMoney {
     creditedCents: credited,
     refundedNoteCents: byNote,
     payments: pays.map((p) => ({ at: p.at, method: p.method, methodLabel: p.methodLabel, receiptNumber: p.receiptNumber, amountCents: p.amountCents, refundedCents: p.refundedCents ?? 0, refundOnWayCents: p.refundOnWayCents ?? 0, refunds: p.refunds ?? [], demo: p.reference === "stripe-simulated" })),
-    credits: (db.creditApplications ?? []).filter((a) => a.invoiceId === inv.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((a) => ({ at: a.createdAt, amountCents: a.amountCents })),
+    credits: (db.creditApplications ?? []).filter((a) => a.invoiceId === inv.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((a) => ({ at: a.createdAt, amountCents: a.amountCents, ...creditFrom(db, inv, a.creditNoteId) })),
+    creditLeft: creditLeftOf(db, inv),
   };
 }
