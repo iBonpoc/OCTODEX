@@ -33,6 +33,8 @@ const elementsOf = (...ds: Ds[]) => [
 ] as never[];
 const partsOf = (elements: never[], settings: unknown = {}) => computeGutterParts(toMeasurement(fromElements(elements), { method: readRules(settings).corner }), toRulesOverride(settings)).parts;
 const name = (p: PartQty) => partName(en, p, "ftin");
+/** #5457: a title's dots are glued to the word before them (`lineName`) — read as plain text */
+const plain = (s: string) => s.replace(/\u00a0/g, " ");
 /** a price list with every part of these drawings in it (a coil and a stick are bought as the gutter and the downspout) */
 const listOf = (...of: PartQty[][]) => of.reduce<ReturnType<typeof missingItems>>((cat, parts) =>
   [...cat, ...missingItems("co", parts.filter((p) => !/^(coil|section|dsstick)\./.test(p.key)).map((p) => ({ key: matchKey(p), part: p })), cat, name)], [])
@@ -50,38 +52,38 @@ function papers(elements: never[], now = elements, settings: unknown = {}, known
   const revisions = known ? [{ id: "rev", measurementId: "m", revision: 1, elements, parts, engineVersion: "0.1" }] : [];
   const order = draftsForJob(db as never, "j", gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: now, revisions }), true).flatMap((g) => g.lines);
   return {
-    client: Object.fromEntries(lines.map((l) => [l.name, `${l.quantity} ${l.unit}`])),
-    order: Object.fromEntries(order.map((l) => [l.name, `${l.qty} ${l.unit}`])),
+    client: Object.fromEntries(lines.map((l) => [plain(l.name), `${l.quantity} ${l.unit}`])),
+    order: Object.fromEntries(order.map((l) => [plain(l.name), `${l.qty} ${l.unit}`])),
     notes: order.map((l) => l.note).filter(Boolean),
   };
 }
 const said = (o: Record<string, string>, re: RegExp) => Object.entries(o).filter(([k]) => re.test(k)).map(([k, v]) => `${k}: ${v}`);
 
 describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
-  const SCREW8 = "#8 × 1/2″ Zip Screw · metal to metal: joints, elbows, bands", ELBOW = "2×3 A Elbow 75° · Corrugated · Aluminum", PIPE = "2×3 Square Corrugated Downspout · Aluminum";
+  const SCREW8 = "Zip Screw · #8 × 1/2″", ELBOW = "Elbow A · 2×3 · 75° · Corrugated · Aluminum", PIPE = "Downspout · 2×3 · Corrugated Square · Aluminum";
   /** what every variant has: in both papers · the client's only · the order's only */
   const BOTH = {
-    "5″ K-Style End Cap · Aluminum · 0.027″ · White": "2 ea", "5″ Hidden Hanger with Screw · K-Style · Aluminum": "21 ea",
-    "#10 × 1 1/2″ Hanger Screw · for the gutter hangers · downspout to wall": "2 ea", "Anchor · plastic · downspout to wall": "2 ea", "Gutter Sealant": "1 ea",
+    "End Cap · 5″ · K-Style · Aluminum · White": "2 ea", "Hidden Hanger with Screw · 5″ · Aluminum": "21 ea",
+    "Wall Screw · #10 × 1 1/2″": "2 ea", "Anchor · plastic": "2 ea", "Gutter Sealant": "1 ea",
   };
-  const CLIENT = { "5″ K-Style Gutter · Aluminum · 0.027″ · White": "40 ft", "Gutter fabrication on site": "40 ft", "Gutter install · st 1": "40 ft", "Downspout install · st 1": "1 ea" };
-  const ORDER = { "5″ K-Style Gutter · Aluminum · 0.027″ · White": "43 ft", "Touch Up Paint · White": "1 ea" };
-  const STRAPS = { "2×3 Downspout Strap · Aluminum": "2 ea" };
+  const CLIENT = { "Gutter · 5″ · K-Style · Aluminum · 0.027″ · White": "40 ft", "Gutter fabrication on site": "40 ft", "Gutter installation · 1st story": "40 ft", "Downspout installation · 1st story": "1 ea" };
+  const ORDER = { "Gutter · 5″ · K-Style · Aluminum · 0.027″ · White": "43 ft", "Touch Up Paint · White": "1 ea" };
+  const STRAPS = { "Downspout Strap · 2×3 · Aluminum": "2 ea" };
   /** `screws` — by the joints, 2 each: the outlet + the elbows + the offset + the drain adapter + the straps (#5445, the founder 25.12; was 22) */
   const VARIANTS: Record<string, { ds: Ds; screws: number; both: Record<string, string>; client: Record<string, string> }> = {
-    corrugated: { ds: {}, screws: 2 + 3 * 2 + 2 * 2, both: { [`${ELBOW} · White`]: "3 ea", [`${PIPE} · White`]: "10 ft", "Outlet 2×3": "1 ea" }, client: STRAPS },
-    plain: { ds: { dsStyle: "plain" }, screws: 2 + 2 * 2, both: { "2×3 Plain Square Downspout · Aluminum · White": "10 ft", "Outlet 2×3": "1 ea" }, client: { ...STRAPS, "Bend on site": "3 ea" } },
+    corrugated: { ds: {}, screws: 2 + 3 * 2 + 2 * 2, both: { [`${ELBOW} · White`]: "3 ea", [`${PIPE} · White`]: "10 ft", "Outlet · 2×3": "1 ea" }, client: STRAPS },
+    plain: { ds: { dsStyle: "plain" }, screws: 2 + 2 * 2, both: { "Downspout · 2×3 · Smooth Square · Aluminum · White": "10 ft", "Outlet · 2×3": "1 ea" }, client: { ...STRAPS, "Downspout bend on site": "3 ea" } },
     round: {
-      ds: { shape: "round", size: "3" }, screws: 2 + 3 * 2 + 2 * 2, client: { "3″ Round Downspout Strap · Aluminum": "2 ea" },
-      both: { "3″ Round Elbow 75° · Corrugated · Aluminum · White": "3 ea", "3″ Round Corrugated Downspout · Aluminum · White": "10 ft", "Outlet 3″ Round": "1 ea" },
+      ds: { shape: "round", size: "3" }, screws: 2 + 3 * 2 + 2 * 2, client: { "Downspout Strap · 3″ · Round · Aluminum": "2 ea" },
+      both: { "Elbow · 3″ · Round · 75° · Corrugated · Aluminum · White": "3 ea", "Downspout · 3″ · Corrugated Round · Aluminum · White": "10 ft", "Outlet · 3″ · Round": "1 ea" },
     },
     drain: {
       ds: { bottom: { kind: "drain" } }, screws: 2 + 2 * 2 + 2 + 2 + 2 * 2, client: STRAPS,
-      both: { [`${ELBOW} · White`]: "2 ea", "2×3 Offset 1″ · Corrugated · Aluminum · White": "1 ea", "2×3 Drain Adapter": "1 ea", [`${PIPE} · White`]: "10 ft", "Outlet 2×3": "1 ea" },
+      both: { [`${ELBOW} · White`]: "2 ea", "Offset · 2×3 · 1″ · Corrugated · Aluminum · White": "1 ea", "Drain Adapter · 2×3": "1 ea", [`${PIPE} · White`]: "10 ft", "Outlet · 2×3": "1 ea" },
     },
     "plain into a drain": {
-      ds: { dsStyle: "plain", bottom: { kind: "drain" } }, screws: 2 + 2 + 2 * 2, client: { ...STRAPS, "Bend on site": "4 ea" },
-      both: { "2×3 Drain Adapter": "1 ea", "2×3 Plain Square Downspout · Aluminum · White": "10 ft", "Outlet 2×3": "1 ea" },
+      ds: { dsStyle: "plain", bottom: { kind: "drain" } }, screws: 2 + 2 + 2 * 2, client: { ...STRAPS, "Downspout bend on site": "4 ea" },
+      both: { "Drain Adapter · 2×3": "1 ea", "Downspout · 2×3 · Smooth Square · Aluminum · White": "10 ft", "Outlet · 2×3": "1 ea" },
     },
   };
   for (const [v, x] of Object.entries(VARIANTS)) it(v, () => {
@@ -91,7 +93,7 @@ describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
     // the order writes the colour as the item's variant («white») — and an outlet's too: the item is the same
     const plain = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, q]) => [k.replace(/^(Outlet .*?) · white$/i, "$1").toLowerCase(), q]));
     expect(plain(now.order)).toEqual(plain({ ...both, ...ORDER }));
-    expect(now.notes.some((n) => n!.startsWith("Coil 5″ K-Style · runs 40′ · trimming 3′"))).toBe(true);
+    expect(now.notes.some((n) => n!.startsWith("Coil · 5″ · runs 40′ · trimming 3′"))).toBe(true);
   });
 });
 
@@ -259,14 +261,14 @@ describe("unit:gutterCounts5445 — the order of a whole job (review of #5470)",
     };
     const revisions = of.map((x) => ({ id: `rev${x.id}`, measurementId: x.id, revision: 1, elements: x.els, parts: x.parts, engineVersion: "0.1" }));
     const order = draftsForJob(db as never, "j", gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: of.flatMap((x) => x.now), revisions }), true).flatMap((g) => g.lines);
-    return Object.fromEntries(order.map((l) => [l.name, `${l.qty} ${l.unit}`]));
+    return Object.fromEntries(order.map((l) => [plain(l.name), `${l.qty} ${l.unit}`]));
   }
   const BAND = /Downspout Band/, STRAP = /Downspout Strap/, EXT = /Extension/, made: Ds = {}, band: Ds = { wall: "ds_strap" };
   it("the house on straps of the coil, the garage on bought bands: the garage's 2 bands are ordered, whichever was measured first", () => {
-    for (const ms of [{ a: { ds: [made] }, b: { ds: [band] } }, { a: { ds: [band] }, b: { ds: [made] } }]) expect([said(job(ms), BAND), said(job(ms), STRAP)]).toEqual([["2×3 Downspout Band · Aluminum: 2 ea"], []]);
+    for (const ms of [{ a: { ds: [made] }, b: { ds: [band] } }, { a: { ds: [band] }, b: { ds: [made] } }]) expect([said(job(ms), BAND), said(job(ms), STRAP)]).toEqual([["Downspout Band · 2×3 · Aluminum: 2 ea"], []]);
   });
   it("a measurement of version 16 next to one of 17: the old one's bands are bought as it was signed", () => {
-    expect(said(job({ a: { ds: [made], version: "16" }, b: { ds: [made] } }), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 2 ea"]);
+    expect(said(job({ a: { ds: [made], version: "16" }, b: { ds: [made] } }), BAND)).toEqual(["Downspout Band · 2×3 · Aluminum: 2 ea"]);
   });
   it("an extension of 4 ft and one with no length, in one measurement and in two: one is bought", () => {
     const cut: Ds = { bottom: { kind: "extension", lengthIn: 48 } }, whole: Ds = { bottom: { kind: "extension" } };
@@ -274,11 +276,11 @@ describe("unit:gutterCounts5445 — the order of a whole job (review of #5470)",
   });
   it("8 straps of the coil and 10 bands added by hand: 10; the made ones' quantity changed by hand orders none", () => {
     const four = { a: { ds: [made, made, made, made] } };
-    expect(said(job(four, [{ item: BAND, qty: "10" }]), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 10 ea"]);
+    expect(said(job(four, [{ item: BAND, qty: "10" }]), BAND)).toEqual(["Downspout Band · 2×3 · Aluminum: 10 ea"]);
     expect(said(job(four, [], (l) => { if (/Downspout (Strap|Band)/.test(l.name)) l.quantity = "12"; }), /Downspout (Strap|Band)/)).toEqual([]);
   });
   it("the garage has one downspout more after the signature: its bands grow, the house's straps stay out", () => {
-    expect(said(job({ a: { ds: [made] }, b: { ds: [band], now: [band, band] } }), BAND)).toEqual(["2×3 Downspout Band · Aluminum: 4 ea"]);
+    expect(said(job({ a: { ds: [made] }, b: { ds: [band], now: [band, band] } }), BAND)).toEqual(["Downspout Band · 2×3 · Aluminum: 4 ea"]);
   });
   it("40 ft of micro-mesh guard: the client's line is the order's too", () => {
     const els = elementsOf({}).map((e: { kind: string; attrs: object }) => (e.kind === "run" ? { ...e, attrs: { ...e.attrs, guard: "micromesh", guardsIn: 480 } } : e)) as never[];
@@ -296,11 +298,11 @@ describe("unit:gutterCounts5445 — a strap made of the coil: its name, its pric
   const line = (catalog: unknown[], ps = parts) => linesFromParts(ps, catalog as never, name, () => "x").find((l) => /Downspout (Strap|Band)/.test(l.name))!;
   it("the client reads «Downspout Strap»; a company with a price on the band only sells it by that price — nothing waits for a price", () => {
     const l = line([...all, item(bandPart, 350)]);
-    expect([l.name, l.unitPriceCents, l.source!.noPrice]).toEqual(["2×3 Downspout Strap · Aluminum", 350, undefined]);
+    expect([plain(l.name), l.unitPriceCents, l.source!.noPrice]).toEqual(["Downspout Strap · 2×3 · Aluminum", 350, undefined]);
   });
   it("its own price is its own, whatever the band costs; a sample one made for it does not take the band's place", () => {
     expect(line([...all, item(bandPart, 350), item(strapPart, 500)]).unitPriceCents).toBe(500);
-    expect(line([...all, item(bandPart, 350), item(strapPart, 0, { placeholder: true })])).toMatchObject({ name: "2×3 Downspout Strap · Aluminum", unitPriceCents: 350 });
+    expect(line([...all, item(bandPart, 350), item(strapPart, 0, { placeholder: true })])).toMatchObject({ name: "Downspout Strap\u00a0· 2×3 · Aluminum", unitPriceCents: 350 });
     expect(line([...all, item(bandPart, 350), item(strapPart, 500)], partsOf(elementsOf({ wall: "ds_strap" }))).unitPriceCents).toBe(350);
   });
   it("its cost is an inch of the coil, never the band's; the coil's cost not known — not known", () => {
@@ -312,10 +314,10 @@ describe("unit:gutterCounts5445 — a strap made of the coil: its name, its pric
     expect(line([...cost({ ...gutter, costCents: 240, vendorTaxBps: 0 }), item(strapPart, 500, { costCents: 45, vendorTaxBps: 0 })]).unitCostCents).toBe(45);
   });
   it("the price list has a row for each: the strap of the coil and the bought band", () => {
-    const rows = materialRows({}).map((r) => name(r.part));
-    expect(rows).toEqual(expect.arrayContaining(["2×3 Downspout Strap · Aluminum", "2×3 Downspout Band · Aluminum"]));
+    const rows = materialRows({}).map((r) => plain(name(r.part)));
+    expect(rows).toEqual(expect.arrayContaining(["Downspout Strap · 2×3 · Aluminum", "Downspout Band · 2×3 · Aluminum"]));
     // made for a company that has neither: a sample at the band's price of the list, to be set
-    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [], name)[0]).toMatchObject({ name: "2×3 Downspout Strap · Aluminum", priceCents: 190, placeholder: true });
+    expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [], name)[0]).toMatchObject({ name: "Downspout Strap\u00a0· 2×3 · Aluminum", priceCents: 190, placeholder: true });
     expect(missingItems("co", [{ key: matchKey(strapPart), part: strapPart }], [item(bandPart, 350)], name)[0]).toMatchObject({ priceCents: 350 });
   });
 });
@@ -331,7 +333,7 @@ describe("unit:gutterCounts5445 — a draft of version 16 updated: its band is t
     expect(straps(old)).toHaveLength(1);
     const got = straps(resyncLines(old, lines(now, "17"), undefined, catalog));
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({ id: (straps(old)[0] as { id: string }).id, name: "2×3 Downspout Strap · Aluminum", unitPriceCents: 777 });
+    expect(got[0]).toMatchObject({ id: (straps(old)[0] as { id: string }).id, name: "Downspout Strap\u00a0· 2×3 · Aluminum", unitPriceCents: 777 });
   });
   it("the band a person deleted does not come back as a strap", () => {
     const band = v16.find((p) => p.attrs.part === "ds_strap")!, strap = now.find((p) => p.attrs.part === "ds_strap_made")!;

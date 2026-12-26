@@ -11,7 +11,9 @@ import { costOfList, isRemovalKey, linesFromParts, resyncLines, touched, type Au
 import { laborRows, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { catalogUnitPrice } from "@/features/estimateDoc";
-import { tFor } from "@/i18n/translate";
+import { isItemName, nameKey } from "@/features/itemName";
+import { DOC_LANGS, tFor } from "@/i18n/translate";
+import { nameBefore } from "./prices/legacyNames";
 
 type Option = EstimateDoc["options"][number];
 type Ours = ModuleLine & { source: LineSource };
@@ -85,13 +87,14 @@ export function rememberRemoval<O extends Option>(o: O, now?: { id: string; plan
 /* ---------- an ordinary line of the same service: from the starter «Замена», the price list, or a measurement deleted since ---------- */
 
 /** the names the module itself gives the service, with the storey they say (none — the 1st, as the starter's `starterWant`) */
+// #5457: by name — the words of now and of before the renaming (a line or a starter written then is still this service)
 let named: Map<string, number> | undefined;
 const autoNames = (): Map<string, number> => {
   if (named) return named;
   named = new Map();
-  for (const t of (["en", "ru", "es"] as const).map((l) => tFor(l))) {
-    for (const { part } of laborRows()) if (part.attrs.work === "system_removal") named.set(partName(t, part), Number(part.attrs.story));
-    named.set(t("mod.gutters.est.tpl.replace.l1"), 1);
+  for (const l of DOC_LANGS) {
+    for (const { part } of laborRows()) if (part.attrs.work === "system_removal") for (const n of [partName(tFor(l), part), nameBefore(l, part, "ftin")]) named.set(nameKey(n), Number(part.attrs.story));
+    named.set(nameKey(tFor(l)("mod.gutters.est.tpl.replace.l1")), 1);
   }
   return named;
 };
@@ -105,7 +108,7 @@ export function ownRemoval(lines: readonly Line[], catalog: readonly CatalogItem
     const to = it ? mergedInto(it) : undefined;
     const item = (to ? catalog.find((c) => c.id === to) : undefined) ?? it;
     // the company has no item of it yet: known by the module's own name
-    if (!item) return autoNames().has(line.name) ? [{ line, s: autoNames().get(line.name)! }] : [];
+    if (!item) return autoNames().has(nameKey(line.name)) ? [{ line, s: autoNames().get(nameKey(line.name))! }] : [];
     if (item.attributes?.work !== "system_removal") return [];
     const s = Number(item.attributes.story);
     return [{ line, item, s: Number.isInteger(s) && s > 0 ? s : Infinity }];
@@ -120,7 +123,7 @@ function asOurs({ line, item, s }: Own, measurementId: string | undefined, engin
   const theirs = (sections ?? []).find((x) => x?.id === sectionId && (x as ModuleSection).module !== KEY);
   return { ...rest, ...(theirs ? { sectionId } : {}), source: {
     module: KEY, key: `ea|story=${s}|work=system_removal`, section: "labor", qty: "1", unit: "ea", priceCents,
-    name: line.name === item?.name || autoNames().has(line.name) ? line.name : item?.name ?? "",
+    name: (item && isItemName(item, line.name)) || autoNames().has(nameKey(line.name)) ? line.name : item?.name ?? "",
     ...(measurementId ? { measurementId } : {}), ...(engineVersion ? { engineVersion } : {}),
   } } as Ours;
 }
