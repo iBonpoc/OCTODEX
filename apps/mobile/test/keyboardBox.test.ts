@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyboardBox } from "../src/ui/keyboardRule";
+import { keyboardBox, keyboardHeight } from "../src/ui/keyboardRule";
 
 /** #3847: the part of the window a phone browser's keyboard leaves — the sheet stands in it (rule 27 (а): the math, not the browser). */
 const vv = (height: number, offsetTop = 0, scale = 1) => ({ height, offsetTop, scale });
@@ -21,5 +21,19 @@ describe("keyboardBox", () => {
   });
   it("fractions are rounded (no half-pixel sheet)", () => {
     expect(keyboardBox(844, vv(543.6, 119.7))).toEqual({ top: 120, height: 544 });
+  });
+});
+
+/** #5484: the pinned bar and «＋» stay away while the keys are up, wherever Safari has panned the view. */
+describe("keyboardHeight", () => {
+  it("panned down to the field by the keyboard's height — the keyboard is still up", () => {
+    expect(keyboardHeight(844, vv(508, 336))).toBe(336);
+  });
+  it("not panned — the same height", () => {
+    expect(keyboardHeight(844, vv(508))).toBe(336);
+  });
+  it("no keyboard and pinch-zoomed: 0", () => {
+    expect(keyboardHeight(844, vv(844))).toBe(0);
+    expect(keyboardHeight(844, vv(400, 0, 2))).toBe(0);
   });
 });

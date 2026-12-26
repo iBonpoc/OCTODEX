@@ -11,6 +11,7 @@ import { canStartExpense, expenseJobOptions, myVisitsToday } from "@/features/ex
 import { photoStageOf } from "@/features/checklist";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
+import { FloatButton } from "@/ui/floatButton";
 import { HeaderButton } from "@/ui/headerIcon";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -139,17 +140,7 @@ export function Fab({ placement, bottom = 0, right = space[4], ...p }: FabProps 
   return (
     <>
       <View pointerEvents="box-none" style={{ position: "absolute", right, bottom, zIndex: z.fab }}>
-        <Press
-          testID="fab"
-          onPress={press}
-          visibleHeight={component.fab}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          aria-haspopup={one ? undefined : "dialog"}
-          style={{ width: component.fab, height: component.fab, borderRadius: radius.pill, backgroundColor: c.acc, alignItems: "center", justifyContent: "center" }}
-        >
-          <Icon name="plus" s={size.iconMd} color={c.onAcc} />
-        </Press>
+        <FloatButton testID="fab" icon="plus" label={label} onPress={press} tone="accent" popup={one ? undefined : "dialog"} />
       </View>
       {sheet}
     </>

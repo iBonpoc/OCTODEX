@@ -10,3 +10,9 @@ export function keyboardBox(innerHeight: number, vv: { height: number; offsetTop
   if (vv.scale > 1.01 || covered + vv.offsetTop <= 120) return null;
   return { top: Math.max(0, Math.round(vv.offsetTop)), height: Math.round(vv.height) };
 }
+
+/** How tall the keyboard of a phone's browser is, 0 without one. Not «what it covers at the bottom»: Safari pans the visual viewport
+ *  down to the field (`offsetTop`), then nothing is «covered» while the keys are up — the pinned bar came back over them. */
+export function keyboardHeight(innerHeight: number, vv: { height: number; offsetTop: number; scale: number }): number {
+  return keyboardBox(innerHeight, vv) ? Math.round(innerHeight - vv.height) : 0;
+}

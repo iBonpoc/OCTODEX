@@ -629,6 +629,7 @@ export function Screen({
   sync,
   footer,
   footerFlush,
+  float,
   place,
   onLeave,
   aside,
@@ -686,6 +687,9 @@ export function Screen({
    *  for it; hidden while the keyboard is up (the keys cover it, the field is what the person is in). From 820 the screen puts the same
    *  buttons in its own column. */
   footer?: ReactNode;
+  /** A phone only: one button floating bottom-right over the page (ui/floatButton.tsx) — gone while the keyboard is up; the page keeps
+   *  room under its last row for it. Placed where there is no tab bar (as `footer`), and never beside a `footer`. */
+  float?: ReactNode;
   /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
    *  sides with the safe zone's fill under it (`ActionBar`) */
   footerFlush?: boolean;
@@ -777,6 +781,9 @@ export function Screen({
   /** the pinned bar stands only where the phone has no tab bar (docs: NO_TAB_BAR — a form, a full-screen flow), else the two would meet */
   const barAway = useTabBarHidden();
   const footerOn = !!footer && footerShown(wide, routeName, barAway);
+  const floatOn = !!float && footerShown(wide, routeName, barAway);
+  /** what stands over the page's bottom edge: the pinned bar, or the floating button with its own room */
+  const underH = footerOn ? footH : floatOn ? component.fab + space[4] + safe.bottom : 0;
   /** tablet/desktop: the address bar is pinned above the scroll, with a round «‹» (spec 10, Н2) */
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);
@@ -1201,11 +1208,11 @@ export function Screen({
   // the page starts under the pinned row 48 (the big block's first 4 pt lie under the folded row's 52)
   const top = pinned ? space[3] : overlay ? navInsets.safeTop + (kind === "editor" ? editorBar + space[2] : component.header.row) : navInsets.top;
   coveredTop.current = pinned ? 0 : overlay ? stickOff : navInsets.top;
-  coveredBottom.current = coveredBottomOf({ keyboard: !!kb, keyboardMargin: space[6], navBottom: navInsets.bottom, fab: 0, footer: footerOn ? footH : 0 });
+  coveredBottom.current = coveredBottomOf({ keyboard: !!kb, keyboardMargin: space[6], navBottom: navInsets.bottom, fab: 0, footer: underH });
   useEffect(() => {
-    setFooterInset(footerOn && !kb ? footH : 0);
+    setFooterInset(!kb ? underH : 0);
     return () => setFooterInset(0);
-  }, [footerOn, kb, footH]);
+  }, [kb, underH]);
   /** the pinned bar is outside the scroll: the sticky-tabs area below is one screen minus the bar */
   const [barH, setBarH] = useState(0);
   /* ---- the page's scroll: a shared value the header reads on the UI thread (templates/headerMath.ts) ---- */
@@ -1341,7 +1348,7 @@ export function Screen({
             <Animated.ScrollView
               ref={setScrollRef}
               scrollEnabled={!scrollLocked}
-              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + (footerOn ? footH : 0), navInsets.wide, safe.bottom) + foldPad, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
+              contentContainerStyle={{ paddingTop: top, paddingBottom: kb ? space[6] : scrollBottom(navInsets.bottom + underH, navInsets.wide, safe.bottom) + foldPad, paddingLeft: navInsets.left, paddingRight: navInsets.right }}
               keyboardShouldPersistTaps="handled"
               // react-native-web closes the field on ANY scroll event with "on-drag" (even the browser's own scroll to a field that takes the
               // focus, or ours to a heading): a field closed after 0–1 letters (#1241). The web has no finger dragging a keyboard away.
@@ -1474,6 +1481,11 @@ export function Screen({
           >
             <BlurView intensity={c.blur * 3} tint={c.blurTint} style={StyleSheet.absoluteFill} />
           </Animated.View>
+        ) : null}
+        {floatOn && !kb ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", right: navInsets.right, bottom: safe.bottom + space[4], zIndex: z.fab }}>
+            {float}
+          </View>
         ) : null}
         {footerOn && !kb ? (
           <View

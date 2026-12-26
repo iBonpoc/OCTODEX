@@ -52,6 +52,7 @@ import { useTypedRows, wordsOf } from "@/features/estimate/typedRows";
 import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { formatBps } from "@/ui/numberInput";
 import { useKeyboardHeight } from "@/ui/keyboard";
+import { FloatButton } from "@/ui/floatButton";
 import { ModeRow } from "@/ui/modeRow";
 import { companyTax, isPartialTax, prefillTaxRatePpm, taxChange, taxOff, taxRowShown, wholeTax, type TaxDiff } from "@/features/estimateTax";
 import { Button, StatusChip, TextField } from "@/ui/controls";
@@ -1527,16 +1528,19 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     ) : null;
   // (compact bar: «Сумма не посчитана» says itself — beside it «Итого» had no room and was cut to «И..»)
   const total = { label: noSum ? "" : doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total", compact: true };
-  // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
+  // #5484 (founder 26.12): no pinned bar on any width — the step stands at the end of the page. `barShown` is the phone's editor:
+  // there the block carries «Итого» and «Нет цены», and «＋» floats bottom-right
   const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
   const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
-  // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
+  // #5484: «＋» floating, on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
-  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
+  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : (
+    <FloatButton testID="est-add" icon="plus" label={t("e5381.addA11y")} popup="menu" anchor={addRef} onPress={() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))} />
+  );
   const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
     { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
     { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
@@ -1556,7 +1560,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const sec = id ? layoutOpt.sections?.find((x) => x.id === id) : undefined;
     return sec ? secTitle(sec) : t("est.sec.loose");
   };
-  const stepRow = tplEdit ? null : <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} above={barShown ? problemRow : null} />;
+  const stepRow = tplEdit ? null : <MainStep placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} above={barShown ? problemRow : null} />;
   function onAdd(k: string) {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
@@ -1672,7 +1676,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
       // bottom bar — the header keeps only «⋯» (one place for one action)
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
-      footer={barShown && stepRow ? stepRow : undefined}
+      float={addBtn}
     >
       <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
       <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
@@ -1977,7 +1981,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                 }
               />
             ) : null}
-            {/* the total once (П7): in the pinned bar on a phone, here only where there is no bar (820/1280) */}
+            {/* the total once (П7): in the block at the end on a phone, here from 820 */}
             {barShown ? null : (
               <View style={{ paddingHorizontal: space[4] }}>
                 <RowView style={{ justifyContent: "space-between", minHeight: component.listRow.h }}>
@@ -2042,8 +2046,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
               ) : null}
               {/* the tech saves; the office sends (#1113, DS §8.9) */}
               {canSend ? null : <View testID="est-bar-office"><T v="caption" tone="mut" numberOfLines={1}>{t("est2.bar.officeSends")}</T></View>}
-              {/* a phone: the step is the pinned bar (Screen footer); from 820 — here, in the column of the totals */}
-              {barShown ? null : stepRow}
+              {/* #5484: the step ends the page — a phone's with «Итого», from 820 in the column of the totals */}
+              {stepRow}
             </>
           )}
         </View>
