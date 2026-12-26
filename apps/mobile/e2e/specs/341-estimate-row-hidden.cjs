@@ -18,7 +18,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").ready(h);
   await require("../estimateLine.cjs").press(h, "new");
   const id = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${id}"] input`).first().fill("Haul-away (тестовые)");
+  await vis(`[data-testid="est-name-${id}"] textarea`).first().fill("Haul-away (тестовые)");
   await vis(`[data-testid="est-qty-${id}"] input`).first().fill("2");
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("0");
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("140");

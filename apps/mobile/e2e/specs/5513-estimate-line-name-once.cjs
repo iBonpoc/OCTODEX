@@ -37,7 +37,7 @@ exports.run = async (h) => {
 
   // the name once: in the field, not over it
   h.expect((await vis('[data-testid="est-title-g"], [data-testid="est-times-g"]').count()) === 0, "no name and no «кол-во × цена» over the fields");
-  h.expect((await tid("est-name-g").locator("input").inputValue()) === NAME, "the name stands in its field");
+  h.expect((await tid("est-name-g").locator("textarea").inputValue()) === NAME, "the name stands in its field");
   const head = await tid("est-head-g").innerText();
   h.expect(!head.includes("Fascia") && !head.includes("×") && head.includes("$191.67") && head.includes("Из замера"), `the head: the mark and the sum (${head})`);
   h.expect((await box("est-head-g")).height <= 64, `the head is one low row (${(await box("est-head-g")).height})`);
@@ -47,6 +47,25 @@ exports.run = async (h) => {
   const mid = (b) => b.y + b.height / 2;
   h.expect(Math.abs(mid(hd) - mid(trash)) <= 2 && Math.abs(mid(hd) - mid(grip)) <= 2 && trash.x + trash.width <= grip.x + 1, "the sum, the trash and «≡» in one row");
   h.expect(!/Сумма/.test(await tid("est-figures-g").innerText()), "the sum is not said twice");
+
+  // the long name is seen whole: it wraps by words, the field as high as its text; Enter adds no line break
+  const nameField = tid("est-name-g").locator("textarea");
+  const seen = () => nameField.evaluate((el) => ({ need: el.scrollHeight, have: el.clientHeight, needW: el.scrollWidth, haveW: el.clientWidth, line: parseFloat(getComputedStyle(el).lineHeight) }));
+  await p.waitForFunction(() => { const el = document.querySelector('[data-testid="est-name-g"] textarea'); return el.scrollHeight <= el.clientHeight + 1; }, null, { timeout: 3000 });
+  const n = await seen();
+  // two lines in the phone's and the two-column editor's width; a short name — one line (the field is as high as its text)
+  h.expect(n.have > n.line * 1.5 && n.have <= n.line * 2 + 2, `the field is as high as the long name (${n.have}, a line ${n.line})`);
+  await nameField.fill("Gutter");
+  await p.waitForFunction((line) => document.querySelector('[data-testid="est-name-g"] textarea').clientHeight <= line + 2, n.line, { timeout: 3000 });
+  await nameField.fill(NAME);
+  await p.waitForFunction((line) => document.querySelector('[data-testid="est-name-g"] textarea').clientHeight > line * 1.5, n.line, { timeout: 3000 });
+  await nameField.press("End");
+  await nameField.press("Enter");
+  h.expect((await nameField.inputValue()) === NAME, "Enter puts no line break in the name");
+  await p.waitForFunction(() => !document.activeElement?.closest('[data-testid="est-name-g"]'), null, { timeout: 3000 });
+  await nameField.fill("Gutter\nguard");
+  h.expect((await nameField.inputValue()) === "Gutter guard", `a pasted break is a space (${await nameField.inputValue()})`);
+  await nameField.fill(NAME);
 
   const hint = await box("ue-line-source-hint");
   h.expect(hint.height > 0 && hint.height < 24, `the words about the measurement are one line (${hint.height})`);

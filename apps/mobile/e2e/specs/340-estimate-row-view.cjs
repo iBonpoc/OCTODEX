@@ -23,7 +23,7 @@ exports.run = async (h) => {
   // two lines, one with a description and a cost
   await require("../estimateLine.cjs").press(h, "new");
   const a = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${a}"] input`).first().fill("Gutter clean (тестовые)");
+  await vis(`[data-testid="est-name-${a}"] textarea`).first().fill("Gutter clean (тестовые)");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("3");
   // the price typed: the sum changes before the field is left
   await vis(`[data-testid="est-price-${a}"] input`).first().fill("10");
@@ -38,7 +38,7 @@ exports.run = async (h) => {
   // «Вид» is a list
   await tid(`est-kind-${a}-button`).click();
   await tid(`est-kind-${a}-material`).click();
-  await vis('textarea, [data-testid^="est-name-"] input').first().waitFor({ timeout: 3000 });
+  await vis('textarea, [data-testid^="est-name-"] textarea').first().waitFor({ timeout: 3000 });
   await vis(`[data-testid="est-cost-${a}"] input`).first().fill("4");
   await h.shot("open");
   await line.fold(h);

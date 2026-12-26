@@ -26,7 +26,7 @@ exports.run = async (h) => {
     const nameBox = p.locator('[data-testid^="est-name-"]').locator("visible=true").last();
     await nameBox.waitFor({ timeout: 3000 });
     const id = (await nameBox.getAttribute("data-testid")).slice("est-name-".length);
-    await nameBox.locator("input").fill(name);
+    await nameBox.locator("textarea").fill(name);
     await tid(`est-price-${id}`).locator("input").fill(price);
     return id;
   };
