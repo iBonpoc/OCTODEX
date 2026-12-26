@@ -17,3 +17,13 @@ describe("the plate's figures", () => {
     expect(said(rows)).toEqual(["gutter1 80", "remove 52", "downspout 20"]);
   });
 });
+
+describe("a gutter measured on the photo (#3557)", () => {
+  const near = (id: string, ft: number, story: number, work?: string) => ({ ...run(id, ft, story, work), byPhoto: true as const });
+  const about = (rs: Drawing["runs"]) => legendRows(rs, 20).filter((x) => x.about).map((x) => x.key + (x.story ?? ""));
+  it("«≈» at its storey and at the total, not at the storey measured by hand, not at the downspouts", () => expect(about([near("a", 40, 1), run("b", 20, 2)])).toEqual(["total", "story1"]));
+  it("only what comes off is off the photo: «снять ≈»; all measured — no «≈»", () => {
+    expect(about([run("a", 40, 1), near("b", 20, 1, "remove")])).toEqual(["remove"]);
+    expect(about([run("a", 40, 1)])).toEqual([]);
+  });
+});

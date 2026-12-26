@@ -274,7 +274,7 @@ export function ButtonsSection() {
         </RowView>
         {sample("fab", t("ds.btn.fabNote", { h: component.header.circle }), <Fab placement="header" set="home" />)}
         {/* #1822 (DS §8.0): the sign-in screen's buttons, live — Apple's own button only where Apple draws it (iPhone / iPad) */}
-        {sample("social", t("c1822.dsNote"), <SocialButtons apple={socialButtons({ os: Platform.OS, appleAvailable: Platform.OS === "ios" }).apple} google busy={false} onPress={press} />)}
+        {sample("social", t("c1822.dsNote"), <SocialButtons apple={socialButtons({ os: Platform.OS, appleAvailable: Platform.OS === "ios", googleWindow: true }).apple} google busy={false} onPress={press} />)}
       </Card>
     </View>
   );

@@ -12,7 +12,7 @@
  */
 import type { DictKey } from "@/i18n";
 import type { PluralBase } from "@/i18n/translate";
-import { fmtLen, type LenFormat } from "../canvas/format";
+import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { gutterWord } from "../openText";
 import { partView } from "../prices";
 import { dsTotals, type MeasureSpec } from "./spec";
@@ -40,6 +40,8 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
     return v === key ? raw : v;
   };
   const len = (inches: number) => fmtLen(inches, fmt).replace(/ /g, "\u00a0");
+  /** #3557: «≈» — a length read off a photo, and a sum that has one */
+  const about = (rs: MeasureSpec["runs"]) => (rs.some((r) => r.byPhoto) ? ABOUT : "");
   const story = (s: number) => (s > 1 ? t(k("houseStory"), { n: s }) : "");
   const cards: HouseCard[] = [];
   // #4925 (crm-review; founder 20.12: «K-Style — общее количество футов и количество участков»): a card a size and profile — the feet of
@@ -60,8 +62,8 @@ export function houseCards(t: Tr, tn: Tn, spec: Pick<MeasureSpec, "runs" | "ds" 
       key: `gutter-${i}`,
       title: one && colours[0] ? `${g.title} · ${colours[0]}` : g.title,
       qty: tn("mod.gutters.view.housePieces", g.runs.length),
-      figure: len(g.inches),
-      facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [len(r.backIn), one ? "" : colour(r), story(r.story)].filter(Boolean).join(" · ") })),
+      figure: `${about(g.runs)}${len(g.inches)}`,
+      facts: g.runs.map((r) => ({ label: t(k("houseRun"), { n: r.n }), value: [`${about([r])}${len(r.backIn)}`, one ? "" : colour(r), story(r.story)].filter(Boolean).join(" · ") })),
     });
   });
   dsTotals(spec.ds).forEach((g, i) => {

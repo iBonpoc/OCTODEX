@@ -3,12 +3,12 @@
  * Правила — design/gorix-ds/changelog/README.md:
  * 1) §24 убран из GORIX-DS.md (#5111): история — в git, в документ журнал не возвращается;
  * 2) каждый файл журнала — имя `ГГГГ-ММ-ДД-<задача>-<слово>.md`, заголовок `### `, ссылка `#N`;
- * 3) ветка, меняющая дизайн-систему (GORIX-DS.md или приложение рядом), приносит свой файл журнала (где доступен origin/main).
+ * 3) ветка, меняющая дизайн-систему (GORIX-DS.md или приложение рядом), приносит свой файл журнала (база — origin/main или I18N_BASE в CI).
  */
-import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { changedSince } from "./gitBase";
 
 const ROOT = path.join(__dirname, "../../..");
 const DS = path.join(ROOT, "design/gorix-ds/GORIX-DS.md");
@@ -37,19 +37,6 @@ export function entryProblems(name: string, body: string): string[] {
   return out;
 }
 
-const git = (cmd: string) => execSync(`git ${cmd}`, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-/** файлы, изменённые веткой относительно origin/main (вместе с незакоммиченными); null — сравнить не с чем */
-function changedVsMain(): string[] | null {
-  try {
-    const base = git("merge-base origin/main HEAD");
-    const tracked = git(`diff --name-only ${base}`).split("\n");
-    const untracked = git("ls-files --others --exclude-standard").split("\n");
-    return [...tracked, ...untracked].filter(Boolean);
-  } catch {
-    return null;
-  }
-}
-
 describe("журнал DS — файлом на PR (#3584)", () => {
   it("правила разбора: счёт записей §24 и проверка файла", () => {
     expect(journalEntries("# x\n## 24. Журнал\n### a\n- 1\n### b\n")).toBe(2);
@@ -71,8 +58,8 @@ describe("журнал DS — файлом на PR (#3584)", () => {
   });
 
   it("ветка, меняющая дизайн-систему, приносит свой файл журнала", () => {
-    const changed = changedVsMain();
-    if (!changed) return; // нет origin/main (мелкий клон) — проверка на PR в checks
+    const changed = changedSince(ROOT);
+    if (!changed) return; // не PR и сравнить не с чем (ночь, ручной запуск без истории)
     if (!changed.some((f) => DS_FILE.test(f))) return;
     const entries = changed.filter((f) => f.startsWith("design/gorix-ds/changelog/") && f !== "design/gorix-ds/changelog/README.md");
     expect(entries, "дизайн-система изменена — добавь запись design/gorix-ds/changelog/<дата>-<задача>-<слово>.md").not.toEqual([]);

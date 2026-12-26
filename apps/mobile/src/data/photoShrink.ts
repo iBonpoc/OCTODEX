@@ -11,6 +11,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import { dropPickedCopy, keptHere } from "./localFiles";
 import { keepForever } from "./photoPath";
 import type { PrepWay } from "./types";
+import { cropPx, isWhole, type CropRect } from "@/ui/cropRule";
 
 /** the long side of a kept photo, px (decision of the director 14.11, #642) */
 export const PHOTO_LONG_SIDE = 2048;
@@ -31,6 +32,8 @@ export interface PickedImage {
   uri: string;
   width?: number;
   height?: number;
+  /** only this part of it is kept (ui/photoCrop.tsx), shares of the picture; cut from the original, so nothing is lost twice */
+  crop?: CropRect;
 }
 
 /** #1558 (spec 46 §5.3а): the second way — half the long side, for a phone short of memory */
@@ -53,14 +56,21 @@ async function viaManipulator(img: PickedImage, max: number, q: number): Promise
   // every picture made here is let go, also when a step fails (a native image otherwise stays in memory)
   const refs: { release(): void }[] = [];
   try {
-    const sizeKnown = !!(img.width && img.height);
+    const sizeKnown = !!(img.width && img.height) && !img.crop;
     let fit = sizeKnown ? fitLongSide(img.width!, img.height!, max) : null;
     let out = null as Awaited<ReturnType<typeof ctx.renderAsync>> | null;
     if (!sizeKnown) {
       // the picker did not say the size: read it from the picture itself
       out = await ctx.renderAsync();
       refs.push(out);
-      fit = fitLongSide(out.width, out.height, max);
+      let size: { width: number; height: number } = out;
+      if (img.crop) {
+        const cut = cropPx(img.crop, out.width, out.height);
+        ctx.crop(cut);
+        size = cut;
+        out = null;
+      }
+      fit = fitLongSide(size.width, size.height, max);
       if (fit) out = null;
     }
     if (fit) ctx.resize(fit);
@@ -83,13 +93,14 @@ async function viaCanvas(img: PickedImage, max: number, q: number): Promise<stri
   const blob = await (await fetch(img.uri)).blob();
   const bmp = await createImageBitmap(blob);
   try {
-    const size = fitLongSide(bmp.width, bmp.height, max) ?? { width: bmp.width, height: bmp.height };
+    const cut = cropPx(img.crop ?? { x: 0, y: 0, w: 1, h: 1 }, bmp.width, bmp.height);
+    const size = fitLongSide(cut.width, cut.height, max) ?? { width: cut.width, height: cut.height };
     const cv = document.createElement("canvas");
     cv.width = size.width;
     cv.height = size.height;
     const g = cv.getContext("2d");
     if (!g) throw new Error("no 2d canvas");
-    g.drawImage(bmp, 0, 0, size.width, size.height);
+    g.drawImage(bmp, cut.originX, cut.originY, cut.width, cut.height, 0, 0, size.width, size.height);
     const out = await new Promise<Blob | null>((res) => cv.toBlob(res, "image/jpeg", q));
     if (!out) throw new Error("canvas gave no JPEG");
     return URL.createObjectURL(out);
@@ -106,7 +117,8 @@ const isWeb = () => typeof document !== "undefined" && typeof createImageBitmap 
  * on the web; the first that works gives the file. None works — no file: the original (with its EXIF and GPS) is never
  * returned, the caller keeps it on this phone as «preparing» and tries again later.
  */
-export async function prepareForCloud(img: PickedImage, web = isWeb()): Promise<Prepared> {
+export async function prepareForCloud(img0: PickedImage, web = isWeb()): Promise<Prepared> {
+  const img = img0.crop && isWhole(img0.crop) ? { ...img0, crop: undefined } : img0;
   let last: { way: PrepWay; why: string } = { way: "c1", why: "" };
   const tryWay = async (way: PrepWay, make: () => Promise<string>): Promise<string | null> => {
     try {
@@ -118,7 +130,11 @@ export async function prepareForCloud(img: PickedImage, web = isWeb()): Promise<
       return null;
     }
   };
-  let uri = await tryWay("c1", () => viaManipulator(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
+  // a photo that goes through the crop on the web (#3557): the browser's own way first — it draws only what is left, already small; the other one lays the
+  // whole picture on a canvas, and Safari of an iPhone gives an empty one over 16.7 MP (a 48 MP frame came out blank)
+  let uri = web && img0.crop ? await tryWay("c3", () => viaCanvas(img, PHOTO_LONG_SIDE, PHOTO_QUALITY)) : null;
+  if (uri) return { ok: true, uri, way: "c3" };
+  uri = await tryWay("c1", () => viaManipulator(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
   if (uri) return { ok: true, uri, way: "c1" };
   uri = await tryWay("c1", () => viaManipulator(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
   if (uri) return { ok: true, uri, way: "c1" };
