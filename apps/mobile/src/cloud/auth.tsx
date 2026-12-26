@@ -16,7 +16,7 @@ import { motion } from "@octo/design-tokens";
 import { forgetSeenPhotos } from "./seenPhotos";
 import { forgetSignedPhotos } from "./signedPhotos";
 import { forgetSignOutMark, signOutAndMark, wipeAfterSignOut, wipeLeftCompanies, wipeSignOutIfPending } from "./signOutWipe";
-import { lastCompanyKey, orderMemberships, parseMemberships, pendingLastKey, pickActive, rereadDelay, sameMemberships, type Membership } from "./membershipSync";
+import { lastCompanyKey, orderMemberships, parseMemberships, pendingLastKey, pickActive, rereadDelay, sameMemberships, saidLeft, type Membership } from "./membershipSync";
 import { authEventPlan, goneChecker } from "@/features/deleteAccount";
 import { closedAnswerCounts, parseClosed, type ClosedCompany } from "@/features/closedCompany";
 
@@ -408,7 +408,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // a switch not yet on the server (no network then): written now, if that company is still the person's
     if (pending && list[0]?.companyId === pending) void writeLastActive(uid, pending);
     else if (pending) void AsyncStorage.removeItem(pendingLastKey(uid)).catch(() => {});
-    void wipeLeftCompanies(uid, { signedIn: () => signedUid.current, active: () => activeRef.current });
+    void wipeLeftCompanies(uid, {
+      signedIn: () => signedUid.current,
+      active: () => activeRef.current,
+      left: async (ids) => {
+        const r = await supabase.from("memberships").select("company_id, status, deleted_at").eq("user_id", uid).in("company_id", ids);
+        return r.error ? new Set<string>() : saidLeft(r.data);
+      },
+    });
     // no company: was it closed by its owner? (only then; not waited for — the start never waits on it)
     if (list.length) clearClosed();
     else askClosed(uid);

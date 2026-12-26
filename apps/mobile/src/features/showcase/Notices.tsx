@@ -88,6 +88,8 @@ export function NoticesSection() {
             facts={[t("est5146.noPrice", { n: 1 }), t("est5146.noCostAfter", { n: 2 })]}
             action={{ label: t("est.np.action"), onPress: () => setPressed(t("est.np.action")) }}
           />
+          {/* #5314 (§15.3): a short title and one short word — the word beside it on the phone too */}
+          <Banner tone="info" compact wordBeside testID="showcase-banner-word-beside" title={t("ds.banner.besideTitle")} action={{ label: t("ds.banner.besideBtn"), onPress: () => setPressed(t("ds.banner.besideBtn")) }} />
           {/* #4028 (§15.3): one line 44 over a busy screen; the warn is put away by a decision («Так задумано»), on the phone in «⋯» */}
           {compactShown ? (
             <Banner

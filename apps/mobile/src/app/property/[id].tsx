@@ -6,8 +6,9 @@
  * the gate code (a tech sees it only on the visit day and the day before). Below — rows with counters, each opens its
  * list at /property/<id>?s=<row>: people of the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history.
  */
+import { estimateSum } from "@/features/estimate/sumText";
+import { NO_MONEY, isForeign } from "@/features/foreignDeal";
 import { hasAddress } from "@/features/addressLine";
-import { cashOr, isForeign } from "@/features/foreignDeal";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { OBJECT_ICON, OBJECT_WORD, objectTitle } from "@/features/objectRow";
 import { useState } from "react";
@@ -158,7 +159,7 @@ export default function PropertyScreen() {
                     lead={{ kind: "icon", icon: OBJECT_ICON.estimate }}
                     title={objectTitle("estimate", t(OBJECT_WORD.estimate), e.number)}
                     when={e.title || undefined}
-                    value={office ? cashOr(isForeign(e), e.totalCents, moneyWhole) : undefined}
+                    value={office ? (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t)) : undefined}
                     status={{ tone: estView(e).s, label: t(estView(e).l), draft: estView(e).d }}
                     onPress={() => router.push(`/estimate/${e.id}`)}
                   />

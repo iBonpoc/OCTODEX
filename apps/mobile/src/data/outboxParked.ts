@@ -10,7 +10,7 @@
  * older version keeps it when it copies the item and simply sends it (refused — as before this change).
  * Pure: test/outboxParked.test.ts.
  */
-import { mineOf, type Owner, type OwnedItem } from "./outboxOwner";
+import { isRefused, mineOf, type Owner, type OwnedItem } from "./outboxOwner";
 import { createdOf, refsOf, uuidsOf } from "./outboxDeps";
 import type { CompanyModule } from "@/modules/registry";
 
@@ -46,7 +46,9 @@ const waitsParked = (o: OwnedItem, parked: ReadonlySet<string>) => !!o.parked ||
  * send before the read» counts this. Another person's ops are not touched (they are not sent by this person anyway).
  * The same array when nothing is parked.
  */
-export function sendableOf(items: readonly OwnedItem[], who: Owner | null): readonly OwnedItem[] {
+export function sendableOf(all: readonly OwnedItem[], who: Owner | null): readonly OwnedItem[] {
+  // #5387: the cards of refused changes are not changes
+  const items = all.some(isRefused) ? all.filter((o) => !isRefused(o)) : all;
   if (!who) return items;
   // the company plan is not paid: every change of the person waits — the parked ones and any later one (#3371 PR-D1)
   // — but what the server takes in an unpaid company (S93а) goes on unless it was refused itself

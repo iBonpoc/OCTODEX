@@ -49,6 +49,8 @@ type BannerBase = {
   /** #4403: with `compact` — the words go into «⋯» at every width and a press on the line is the action (as on the phone), so the
    *  title keeps the whole line: «Без себестоимости: 3» is never cut to «Без себесто…» by a button beside it (a column of 384 on 1280) */
   wordsInMenu?: boolean;
+  /** #5314: with `compact` — the title is short, so its one word («Выбрать») stands in the line on the phone too */
+  wordBeside?: boolean;
   /** #4403: a quiet word at the compact line's end, before «›» («1 из 2» — which of the lines the press opens) */
   count?: string;
   /** #5146: the title in parts — «Нет цены: 1», «Нет себестоимости: 3»: where they do not fit in the line (375, a large text) the next
@@ -87,6 +89,7 @@ export function Banner({
   compact = false,
   strip = false,
   wordsInMenu = false,
+  wordBeside = false,
   count,
   facts,
   dismiss,
@@ -122,6 +125,7 @@ export function Banner({
     action: !!action,
     dismiss: !!dismiss,
     wordsInMenu,
+    wordBeside,
   });
   const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
   // the action — secondary (the one thing to do), the decision — a bare word, the quieter of the two (design review of #4028:

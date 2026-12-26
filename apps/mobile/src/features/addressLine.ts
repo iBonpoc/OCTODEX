@@ -1,22 +1,30 @@
 /**
  * The address as one line, each piece once (#4867, #4879). Pure, no imports — the cloud mappers use it too; re-exported by `features/properties.ts`.
  */
+/** «CA 91367», «CA 91367-1234», «91367» — a state and ZIP piece (a ZIP is needed: a lone «CA» ends too many words) */
+const STATE_ZIP = /^(?:[a-z]{2} )?\d{5}(?:-\d{4})?$/;
+
 /**
  * The one-line address from its parts (#4867: «…, CA 91367, CA 91367»): a street that already carries the town / state / ZIP, or a town line that
- * repeats a piece of it, said the piece twice. Pieces (between commas) are compared without case and spacing; the first one stays, in its place. Whole pieces only: «Northridge CA 91367» (no comma) and «Northridge, CA 91367» are not the same piece.
+ * repeats a piece of it, said the piece twice. Pieces (between commas) are compared without case and spacing; the first one stays, in its place.
+ * #5381: a street typed in one line without the comma («… Woodland Hills CA 91367») ends with the «ST ZIP» — and may end with the town before
+ * it: those later pieces are not said again either. Display only: the stored data is not touched.
  */
 export function joinAddress(...xs: (string | undefined)[]): string | undefined {
-  const seen = new Set<string>();
+  const pieces = xs
+    .flatMap((x) => (x ?? "").split(","))
+    .map((x) => x.trim().replace(/\s+/g, " "))
+    // #5331: «—» between commas is the server's «no city», not a piece of an address
+    .filter((x) => x && x !== "—");
+  const zips = pieces.map((x) => x.toLowerCase()).filter((x) => STATE_ZIP.test(x));
   const out: string[] = [];
-  for (const x of xs) {
-    for (const part of (x ?? "").split(",")) {
-      const t = part.trim().replace(/\s+/g, " ");
-      const key = t.toLowerCase();
-      // #5331: «—» between commas is the server's «no city», not a piece of an address
-      if (!t || t === "—" || seen.has(key)) continue;
-      seen.add(key);
-      out.push(t);
-    }
+  const said: string[] = [];
+  for (const t of pieces) {
+    const key = t.toLowerCase();
+    const tail = (end: string) => said.some((s) => ` ${s}`.endsWith(` ${end}`));
+    if (said.includes(key) || (STATE_ZIP.test(key) && tail(key)) || zips.some((z) => tail(`${key} ${z}`))) continue;
+    said.push(key);
+    out.push(t);
   }
   return out.join(", ") || undefined;
 }

@@ -109,12 +109,15 @@ describe("#4852 PR4 (DS §19.2б): the purchase order, v7 — the work family", 
     expect(poHtml(d, order({ neededOn: "2026-12-22", fulfillment: "pickup" }), co, { lang: "en", prices: false })).toContain("Pick up by");
     expect(poHtml(d, order(), co, { lang: "en", prices: false })).toMatch(/Ordered<\/div><div class="fig">11\/08\/2026</);
   });
-  it("one grid: Qty «2 box» first and right, Item, SKU, Pack («Check pack size»), a box to tick «Received»; «Received» lines at the end", () => {
+  it("one grid: Qty «2 box» first and right, Item, SKU, a box to tick «Received»; «Received» lines at the end; nothing of our own gaps (#5318)", () => {
     const d = db();
-    const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
-    expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th>Received</th></tr></thead>`);
-    expect(html).toContain(`<tr><td class="n"><b>2</b> box</td><td>Hanger (test)</td><td>H-50</td><td></td><td><span class="box"></span></td></tr>`);
-    expect(html).toContain(`<span class="s">Confirm pack size</span>`);
+    const o = order();
+    o.lines[0] = { ...o.lines[0]!, checkPack: true, note: "color code not set" };
+    const html = poHtml(d, o, companyForPortal(d, "Test Co"), { lang: "en", prices: false });
+    expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Received</th></tr></thead>`);
+    expect(html).toContain(`<tr><td class="n"><b>2</b> box</td><td>Hanger (test)</td><td>H-50</td><td><span class="box"></span></td></tr>`);
+    expect(html).not.toContain("Confirm pack size");
+    expect(html).not.toContain("code not set");
     expect(html).toContain("Received by, print name and sign");
     expect(html).toContain("Short, damaged or wrong items");
     expect(html).not.toMatch(/<button|role="button"/);
@@ -127,12 +130,12 @@ describe("#4852 PR4 review: the purchase order's grid", () => {
     const html = poHtml(d, order(), companyForPortal(d, "Test Co"), { lang: "en", prices: false });
     const half = (print.page.wMm - 2 * print.doc.page.sideMm + print.doc.colGapMm) / 2;
     expect(html).toContain(`table.po col.it { width: ${half - print.doc.colMm.qty}mm; }`);
-    expect(html).toContain(`<colgroup><col class="q"><col class="it"><col class="sku"><col><col class="rc"></colgroup>`);
+    expect(html).toContain(`<colgroup><col class="q"><col class="it"><col class="sku"><col class="rc"></colgroup>`);
   });
   it("with prices: Price and Amount are number columns as Qty, the Received box stays last", () => {
     const d = db();
     const html = poHtml(d, order({ printPrices: true }), companyForPortal(d, "Test Co"), { lang: "en", prices: true });
-    expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th>Pack</th><th class="n">Price</th><th class="n">Amount</th><th>Received</th></tr></thead>`);
+    expect(html).toContain(`<thead><tr><th class="n">Qty</th><th>Item</th><th>SKU</th><th class="n">Price</th><th class="n">Amount</th><th>Received</th></tr></thead>`);
     expect(html).toContain(`<td class="n">$18.50</td><td class="n">$37.00</td><td><span class="box"></span></td>`);
   });
   it("an empty supplier name falls back to the supplier's own, never an empty «Vendor»", () => {

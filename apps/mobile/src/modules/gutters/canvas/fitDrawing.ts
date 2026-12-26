@@ -45,13 +45,19 @@ export function clearOfCompass(made: (m: Insets) => View, pts: readonly Pt[], th
   if (!hitsBox(pts, [], v, th, s, corner)) return v;
   // the least top margin that leaves the corner empty (design-review #4244: all of the compass's height cost 820 a tenth of the size
   // where the drawing reached in by 3 px) — by halving, below the compass at most
-  let lo = m.t, hi = Math.max(m.t, compass.y1 + g);
-  for (let i = 0; i < 12 && hi - lo > 1; i++) {
-    const mid = (lo + hi) / 2;
-    if (hitsBox(pts, [], made({ ...m, t: mid }), th, s, corner)) lo = mid;
-    else hi = mid;
-  }
-  return made({ ...m, t: hi });
+  const least = (from: number, to: number, at: (x: number) => Insets): View => {
+    let lo = from, hi = Math.max(from, to);
+    for (let i = 0; i < 12 && hi - lo > 1; i++) {
+      const mid = (lo + hi) / 2;
+      if (hitsBox(pts, [], made(at(mid)), th, s, corner)) lo = mid;
+      else hi = mid;
+    }
+    return made(at(hi));
+  };
+  const under = least(m.t, compass.y1 + g, (t) => ({ ...m, t }));
+  // a tall house that is narrow at its top: a step aside costs it less than a step down («3D» stands beside the compass, #5149); a px past the edge — on the edge itself it is still in the corner
+  const aside = least(m.r, s.w - corner.x0 + 1, (x) => ({ ...m, r: x }));
+  return aside.k > under.k * 1.001 && !hitsBox(pts, [], aside, th, s, corner) ? aside : under;
 }
 
 export function fitDrawing(q: FitIn): View {

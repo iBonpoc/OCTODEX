@@ -38,6 +38,15 @@ export class ModuleNotActive extends Error {
 export const drawnOnLead = (before: DB, after: DB, elementId: string, leadId: string | null | undefined): DB =>
   gutterData(before).elements.some((x) => x.id === elementId) ? after : leadWorkNext(after, leadId, { statusId: uid(), at: new Date().toISOString() }, "measurement");
 
+/** #5314: «Вернуть» of a choice made from the estimate gives the measurement its state back: writing the old drawing makes it a draft, and the
+ *  estimate it is in step with again would ask «Обновить» for nothing */
+export function restoreStatus(store: StoreLike, id: string, status: MeasurementRow["status"]): void {
+  // (the canvas is left by now: the store it holds may be a render old — its copy of the status is not asked)
+  const was = status === "draft" ? undefined : gutterData(store.db).measurements.find((x) => x.id === id);
+  if (!was) return;
+  store.moduleOp(KEY, { kind: K.mSave, payload: { m: { ...own(was), status } }, apply: (d) => withGutterData(d, (g) => ({ ...g, measurements: g.measurements.map((x) => (x.id === id ? { ...x, status } : x)) })), coalesceKey: id, made: [id] });
+}
+
 export function makeModuleStore(get: () => StoreLike, id: string, now = () => new Date().toISOString()): MeasurementStore {
   let base: MeasurementRow | null = null;
   return {

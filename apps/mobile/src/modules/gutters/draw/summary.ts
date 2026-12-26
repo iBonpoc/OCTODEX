@@ -27,7 +27,7 @@ export function pipeFeet(parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[
 }
 
 /** what goes up: the plate's figure says it alone, what only comes off is named apart (#5149) */
-const newFeet = (d: Drawing) => gutterFeet({ runs: d.runs.filter((r) => runWork(r) !== "remove") });
+export const newFeet = (d: Pick<Drawing, "runs">) => gutterFeet({ runs: d.runs.filter((r) => runWork(r) !== "remove") });
 /** `hideNext`: the downspout tool is on (or a line is being drawn): the hint «Дальше: водостоки» is not said — the user is doing it */
 export function summaryOf(d: Drawing, parts: readonly Pick<PartQty, "key" | "qty" | "attrs">[], picked: { text: string; dsIcon: IconKey | null } | null, hideNext = false, sticks = false): Summary | null {
   if (picked) return { kind: "selected", text: picked.text, dsIcon: picked.dsIcon };

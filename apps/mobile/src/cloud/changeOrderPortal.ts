@@ -15,7 +15,8 @@ import { strokeCount } from "@/features/signatureInk";
 import { supabase } from "./client";
 import { rpcShown } from "./consentShown";
 import type { ConsentShown } from "@/data/esign";
-import { companyFromRaw, placeFromRaw, type PortalData } from "./portal";
+import type { PortalData } from "./portal";
+import { companyFromRaw, placeFromRaw } from "./signedHead";
 
 export interface ChangeOrderPortalLine {
   id: string;

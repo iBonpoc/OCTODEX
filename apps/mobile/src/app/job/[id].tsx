@@ -1,5 +1,6 @@
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { useUnsavedForm } from "@/ui/templates";
+import { estimateSum } from "@/features/estimate/sumText";
 import { joinAddress } from "@/features/addressLine";
 import { techPayVisit, visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import { estimateRow, visitRow, type RowWords } from "@/features/recordRows";
 import { jobSectionKeys, jobSectionOf, jobShortLine, type JobSectionKey } from "@/features/job/sections";
 import { canOpen, canSeeProfit } from "@/nav/roles";
 import { JobOrdersBlock } from "@/features/JobOrdersBlock";
-import { canEditOrders, ordersOfJob } from "@/features/purchaseOrders";
+import { canEditOrders, isEmptyDraft, ordersOfJob } from "@/features/purchaseOrders";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { expenseTitle } from "@/features/expenseAmount";
@@ -83,7 +84,7 @@ import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep"
 import { jobHeadParts } from "@/features/job/headName";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { JobLine } from "@/features/job/JobLineView";
-import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
+import { NO_MONEY, foreignJob, isForeign } from "@/features/foreignDeal";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { StatusNote } from "@/ui/statusNote";
 import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
@@ -246,7 +247,7 @@ export default function JobScreen() {
   const dueCents = invoicesOwe(invoices);
   const openInvoice = invoices.find((i) => i.totalCents > i.paidCents);
   const estimates = db.estimates.filter((e) => e.id === j.estimateId);
-  const orders = ordersOfJob(db, j.id).filter((o) => o.status !== "cancelled");
+  const orders = ordersOfJob(db, j.id).filter((o) => !isEmptyDraft(o) && (o.status !== "cancelled" || o.lines.length > 0));
   const photos = visits.flatMap((v) => v.photos ?? []);
   const crew = [...new Set(visits.flatMap((v) => v.assigneeIds ?? (v.techId ? [v.techId] : [])))].map((mid) => memberName(db, mid, t) ?? "").filter(Boolean);
   const team = crew.join(", ");
@@ -438,8 +439,9 @@ export default function JobScreen() {
     ...(payTo && step?.main.testID !== "job-next-pay" ? [{ key: "pay", label: t("job3.more.pay"), icon: "dollar" as const, testID: "job-act-pay" }] : []),
     ...(office && j.status !== "done" && j.status !== "unscheduled" && !awaiting && step?.main.testID !== "job-next-complete" ? [{ key: "complete", label: t("job3.done.complete"), icon: "check" as const, testID: "job-act-complete" }] : []),
     // #2015: for the director and the dispatcher, last and red; a refusal is told, not hidden (П7: no dead ends)
-    ...(j.status !== "done" && (store.role === "director" || store.role === "dispatcher")
-      ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
+    // #5432: a done one keeps it too — pale, the press says why (rule 33); its sheet is its own question (`ownAsk`)
+    ...(store.role === "director" || store.role === "dispatcher"
+      ? [{ key: "cancel", label: t("job.cancel.menu"), icon: "close" as const, destructive: true, ownAsk: true, dim: !!cancelBlocked, testID: "job-act-cancel" }]
       : []),
     ...lookItems(look, t, "job"),
   ];
@@ -719,7 +721,7 @@ export default function JobScreen() {
   // #5105: a row of «Деньги» says its number and its sum in one line («EST-0005 · $3,420»)
   const estimateCard = (e: Estimate) => {
     const v = estView(e);
-    const sum = cashOr(isForeign(e), e.totalCents, moneyWhole);
+    const sum = (isForeign(e) ? NO_MONEY : estimateSum(e, moneyWhole, t));
     const row = estimateRow(e, sum, { status: v.s, label: t(v.l) }, words);
     return <GroupRow key={e.id} testID={`job-estimate-${e.id}`} {...row} title={[e.number, sum].filter(Boolean).join(" · ")} value={undefined} onPress={() => router.push(`/estimate/${e.id}`)} />;
   };
@@ -778,6 +780,7 @@ export default function JobScreen() {
           </ListGroup>
         </View>
       ) : null}
+      {ordersShown ? <JobOrdersBlock job={j} /> : null}
       {showMoney ? (
         <View style={{ gap: space[2] }}>
           <SectionTitle title={t("jobs.expenses")} right={<View testID="job-add-expense">{titleAdd("job-add-expense-btn", t("c5105.receipt"), addExpense)}</View>} />
@@ -805,7 +808,6 @@ export default function JobScreen() {
           ) : null}
         </View>
       ) : null}
-      {ordersShown ? <JobOrdersBlock job={j} /> : null}
     </>
   );
 
