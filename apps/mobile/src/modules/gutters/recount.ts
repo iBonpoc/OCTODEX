@@ -8,10 +8,12 @@ import type { DB, Estimate, EstimateDoc } from "@/data/types";
 import { summarize, unsummed } from "@/features/estimateDoc";
 import { isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
-import type { Recounted } from "../registry";
+import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { gutterData } from "./data";
-import type { ModuleLine } from "./estimate";
-import { engineStaleMeasurements, ordered, repricedDoc } from "./estimateLink";
+import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { costOfList, type LineSource, type ModuleLine } from "./estimate";
+import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
+import { bandKeyOf } from "./prices";
 import { estimateFromDrawing, type EstimateStore } from "./view/estimateInput";
 
 /** the measurements of this draft to count again now */
@@ -21,40 +23,120 @@ export const toRecount = (db: DB, e: Estimate) =>
 /** what the document says, not when it was counted: the same — nothing to write (a line kept as it was with its old version never writes twice) */
 const said = (doc: DB["estimates"][number]["doc"]) => JSON.stringify(ordered(doc), (k, v) => (k === "at" || k === "revisionId" ? undefined : v));
 
-/**
- * A price above zero never turns into «нет цены» or $0 by itself (the item left the price list, or has no price there now): the line keeps its price,
- * its cost and its item — the estimate's note «Цены в прайсе изменились» says it, a press decides. By the line's id: an update never changes it.
- */
-export function keepPrices(before: EstimateDoc, after: EstimateDoc): EstimateDoc {
-  const was = new Map((before.options.flatMap((o) => o.lines) as ModuleLine[]).map((l) => [l.id, l]));
-  return { ...after, options: after.options.map((o) => ({ ...o, lines: (o.lines as ModuleLine[]).map((l) => {
-    const b = was.get(l.id);
-    if (!b?.source || !l.source || b.unitPriceCents <= 0 || l.unitPriceCents > 0) return l;
-    const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
-    const { testPrice, variant, open, listed, priceCents } = b.source;
-    const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}) } };
-    delete out.unitCostCents;
-    delete out.catalogItemId;
-    return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
-  }) as typeof o.lines })) };
+const isOurs = (l: ModuleLine): l is Ours => l.source?.module === KEY && typeof l.source.key === "string";
+type Ours = ModuleLine & { source: LineSource };
+/** the line of now with the price, the cost and the item it had — the whole of it, never a half (a new price beside an old cost makes the profit lie) */
+function asPriced(l: Ours, b: Ours): ModuleLine {
+  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
+  const { noPrice, testPrice, variant, open, listed, priceCents } = b.source;
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}) } };
+  delete out.unitCostCents;
+  delete out.catalogItemId;
+  return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
 }
 
-export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean): Recounted[] {
+const workOf = (l: Ours) => /(?:^|\|)work=([a-z_]+)/.exec(l.source.key)?.[1] ?? "";
+const BY_FOOT = new Set(["tearoff", "tearoff_ds", "guard_remove"]); // before version 18 (#5457): three works by the foot; since — one service
+/**
+ * A line with a price is not replaced by one without (the second review А): the sum would fall in silence. The old lines stay as they were, with the
+ * version that wrote them, the new one waits until the price list has its price — then the next arrival writes it. The old system off (#5457) is one
+ * service of the whole option, whatever measurements it is of; a price typed by hand into a line by the foot holds the service back too — it would be
+ * billed beside it. Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
+ */
+function keepReplaced(o0: Option, o1: Option): Option {
+  const old = o0.lines as ModuleLine[], next = o1.lines as ModuleLine[];
+  const before = new Set(old.map((l) => l.id)), after = new Map(next.map((l) => [l.id, l]));
+  const went = old.filter(isOurs).filter((l) => !l.source.gone && (!after.has(l.id) || !!after.get(l.id)!.source?.gone));
+  const came = next.filter(isOurs).filter((l) => !before.has(l.id));
+  const billed = (l: Ours) => l.unitPriceCents > 0 && Number(l.quantity) > 0;
+  const bare = (l: Ours) => l.unitPriceCents <= 0;
+  const back = new Set<Ours>(), drop = new Set<Ours>();
+  const byFoot = went.filter((l) => BY_FOOT.has(workOf(l))), service = came.filter((l) => workOf(l) === "system_removal");
+  if (service.length && byFoot.some(billed) && (service.some(bare) || byFoot.some((l) => after.has(l.id)))) {
+    byFoot.forEach((l) => back.add(l));
+    service.forEach((l) => drop.add(l));
+  }
+  for (const id of new Set(came.map((l) => l.source.measurementId))) {
+    const of = (l: Ours) => l.source.measurementId === id && !byFoot.includes(l) && !service.includes(l);
+    const lost = went.filter((l) => of(l) && billed(l) && !after.has(l.id)), none = came.filter((l) => of(l) && bare(l));
+    if (!lost.length || !none.length) continue;
+    lost.forEach((l) => back.add(l));
+    none.forEach((l) => drop.add(l));
+  }
+  if (!back.size) return o1;
+  const backIds = new Set([...back].map((l) => l.id));
+  const lines = next.filter((l) => !drop.has(l as Ours) && !backIds.has(l.id));
+  // each in its place: after the line it stood after
+  old.forEach((b, i) => {
+    if (!backIds.has(b.id)) return;
+    let at = -1;
+    for (let j = i - 1; j >= 0 && at < 0; j--) at = lines.findIndex((l) => l.id === old[j]!.id);
+    lines.splice(at + 1, 0, b);
+  });
+  let out = { ...o1, lines: lines as Option["lines"] };
+  // the section's memory of what the module wrote is of these lines: a key there with no line is a part a person deleted
+  for (const id of new Set([...back, ...drop].flatMap((l) => (l.source.measurementId ? [l.source.measurementId] : [])))) {
+    const x = sectionOf(out, id);
+    if (!x) continue;
+    const gone = new Set([...drop].filter((l) => l.source.measurementId === id).map((l) => l.source.key));
+    const had = [...back].filter((l) => l.source.measurementId === id).map((l) => l.source.key);
+    const mine = { ...x, keys: [...new Set([...keysOf(x).filter((k) => !gone.has(k)), ...had])].slice(0, KEYS_MAX), ...("w" in x ? { w: writtenMarks(lines, id) } : {}) };
+    out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
+  }
+  return out;
+}
+type Option = EstimateDoc["options"][number];
+
+/**
+ * What a recount by itself never takes from a line (a press may): a price above zero never turns into «нет цены» or $0 (the item left the price list,
+ * or has no price there now), nor is a priced line replaced by one without (`keepReplaced`); a line whose cost nobody can judge yet (`unknown`: no mark,
+ * the item's history was not read) keeps the price and the cost both. The estimate's notes say it, a press decides. By the line's id: an update never changes it.
+ */
+export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: ReadonlySet<string> = new Set()): EstimateDoc {
+  const was = new Map((before.options.flatMap((o) => o.lines) as ModuleLine[]).map((l) => [l.id, l]));
+  return { ...after, options: after.options.map((o1) => {
+    const o0 = before.options.find((x) => x.id === o1.id);
+    const o = o0 ? keepReplaced(o0, o1) : o1;
+    return { ...o, lines: (o.lines as ModuleLine[]).map((l) => {
+      const b = was.get(l.id);
+      if (!b || b === l || !isOurs(b) || !isOurs(l)) return l;
+      return unknown.has(l.id) || (b.unitPriceCents > 0 && l.unitPriceCents <= 0) ? asPriced(l, b) : l;
+    }) as typeof o.lines };
+  }) };
+}
+
+/** the draft's lines whose cost is neither marked as the list's nor found in what is known of the item: the list's of before, or a person's — not known */
+function unjudged(db: DB, e: Estimate): Ours[] {
+  if (e.status !== "draft" || !e.doc || isForeign(e)) return [];
+  const ms = measurementsOfEstimate(db.moduleData?.[KEY], e).filter((m) => m.status === "ready" && estimateOfMeasurement(db, m.id)?.id === e.id);
+  return (e.doc.options.flatMap((o) => o.lines) as ModuleLine[]).filter(isOurs).filter((l) => {
+    if (l.source.gone || !l.catalogItemId || !ms.some((m) => m.id === l.source.measurementId)) return false;
+    const now = pricesNowOf(db, l.source.measurementId!), n = now.get(l.source.key) ?? [...now.values()].find((x) => bandKeyOf(x.source.key) === l.source.key);
+    return !costOfList(l, n ?? { ...l, unitCostCents: undefined }, db.catalog, db.costHistory);
+  });
+}
+/** the items whose cost history a recount has to know first (К1 second review В): asked of the server, then `recountDraft` with what was read */
+export const recountAsks = (db: DB): string[] => [...new Set(db.estimates.flatMap((e) => unjudged(db, e)).map((l) => l.catalogItemId!))];
+
+export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {
   const out: Recounted[] = [];
-  let db = store.db;
+  let db = known.rows.length ? { ...store.db, costHistory: [...known.rows, ...(store.db.costHistory ?? [])] } : store.db;
   for (const { id } of store.db.estimates) {
     const e = db.estimates.find((x) => x.id === id);
     if (!e || skip(id)) continue;
     const ms = toRecount(db, e);
+    const unknown = new Set(unjudged(db, e).filter((l) => !known.read(l.catalogItemId!)).map((l) => l.id));
     // several measurements in one estimate: each is counted over the one before, the estimate is saved once
     let last: Parameters<EstimateStore["saveEstimate"]>[0] | null = null;
+    // the revisions wait for the save: nothing to save — nothing goes to the queue (the second review Б)
+    const ops: Parameters<EstimateStore["moduleOp"]>[] = [];
     const step: EstimateStore = {
       ...store,
       get db() { return db; },
       moduleOp: (key, c) => {
-        const r = store.moduleOp(key, c);
-        if (r != null) db = c.apply(db);
-        return r;
+        ops.push([key, c]);
+        db = c.apply(db);
+        return NO_UNDO;
       },
       saveEstimate: (x) => {
         last = x;
@@ -65,12 +147,14 @@ export function recountDraft(store: EstimateStore, skip: (estimateId: string) =>
     for (const m of ms) estimateFromDrawing(step, m, gutterData(db).elements.filter((x) => x.measurementId === m.id), undefined, undefined, true);
     // the price list changed (a cost, the supplier's tax, a markup): the prices of now, the very way of «Обновить цены» (#537) — a hand price stays
     const counted = db.estimates.find((x) => x.id === id)!;
-    const doc = e.status === "draft" && !isForeign(e) ? repricedDoc(db, counted) : null;
+    const doc = e.status === "draft" && !isForeign(e) ? repricedDoc(db, counted, true) : null;
     if (doc) step.saveEstimate({ id, customerId: e.customerId, propertyId: e.propertyId, title: counted.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
     const made = last as Parameters<EstimateStore["saveEstimate"]>[0] | null;
     if (!made) continue;
-    const saved = { ...made, doc: keepPrices(e.doc!, made.doc) };
+    const saved = { ...made, doc: keepPrices(e.doc!, made.doc, unknown) };
     if (said(saved.doc) === said(e.doc)) continue;
+    // switched off meanwhile: nothing is written
+    if (ops.some(([key, c]) => store.moduleOp(key, c) == null)) continue;
     store.saveEstimate({ ...saved, auto: true });
     const after = { ...e, doc: saved.doc };
     out.push({ estimateId: id, ...(unsummed(e) || unsummed(after) ? {} : { cents: { was: summarize(e.doc!).totalCents, now: summarize(saved.doc).totalCents } }) });

@@ -21,7 +21,7 @@ import { motion } from "@octo/design-tokens";
 import { useAuth, type DbRole } from "@/cloud/auth";
 import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFiles";
 import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
-import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadPriceHistory } from "@/cloud/repo";
+import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadCostHistoryOf, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
@@ -205,6 +205,7 @@ import {
   type CreditNote,
   EstimateBase,
   EstimateClientOpened,
+  CostHistoryEntry,
 } from "./types";
 import { cleanEstimateTemplate, canEditEstimateTemplates } from "@/features/estimateTemplate";
 import { cleanName } from "@/features/nameAsk";
@@ -761,6 +762,8 @@ interface StoreCtx {
   receivePurchaseOrder: (id: ID, lines: { id: ID; received: string }[]) => Undo;
   /** spec 36: read the newest history of one item or one supplier from the server (cloud, online, who sees costs) */
   loadCostHistory: (where: { itemId?: ID; supplierId?: ID }) => void;
+  /** #5461: the whole cost history of these items, for a recount; null — it could not be read (no network, no right to costs, another company meanwhile) */
+  readCostHistory: (itemIds: ID[]) => Promise<CostHistoryEntry[] | null>;
   /** РС-10: the item's price and markup changes, read when its card opens (only who sees costs; offline — none) */
   loadPriceHistory: (itemId: ID) => void;
   /** several items at once with one «Отменить» («create the items now», docs/specs/33 П16, core K1): each goes as its own
@@ -4603,6 +4606,13 @@ export function StoreProvider({
             setDb(dbRef.current);
           })
           .catch(() => undefined);
+      },
+      readCostHistory: async (itemIds) => {
+        if (modeRef.current !== "cloud") return dbRef.current.costHistory ?? [];
+        const cid = whoRef.current?.companyId;
+        if (!cid || !onlineRef.current || !sees()) return null;
+        const rows = await loadCostHistoryOf(cid, itemIds).catch(() => null);
+        return whoRef.current?.companyId === cid ? rows : null;
       },
       loadPriceHistory: (itemId) => {
         const cid = whoRef.current?.companyId;

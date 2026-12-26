@@ -242,7 +242,7 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: u
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
-function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = []): EstimateDoc["options"][number]["lines"][number] | null {
+function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = [], /** #5461: a cost alone that moved is a change too (the price typed in the list by hand) — the recount by itself */ costToo = false): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string") return null;
   const n = now.get(s.key);
@@ -254,7 +254,8 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   const moved = (was ?? []).join() !== (n.source.open ?? []).join();
   // a price typed by hand stays; only what it waits for is said anew
   if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
-  if (n.unitPriceCents === l.unitPriceCents && !moved) return null;
+  const costMoved = () => costToo && n.unitCostCents !== undefined && n.unitCostCents !== l.unitCostCents && costOfList(l as unknown as ModuleLine, n, catalog, history);
+  if (n.unitPriceCents === l.unitPriceCents && !moved && !costMoved()) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {
     ...l,
@@ -290,7 +291,7 @@ export function stalePriceCount(db: Pick<DB, "estimates" | "moduleData"> & Parti
 
 /** #537: the draft's document with the price list's prices of now on the module's lines nobody priced by hand; quantities, names,
  *  hand prices, own lines, deleted lines (#536) and the lines of a changed drawing stay as they are */
-export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog" | "costHistory">>, e: Estimate): EstimateDoc | null {
+export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<Pick<DB, "company" | "catalog" | "costHistory">>, e: Estimate, costToo = false): EstimateDoc | null {
   const ms = priceable(db, e);
   if (!ms.length || !e.doc) return null;
   let changed = false;
@@ -298,7 +299,7 @@ export function repricedDoc(db: Pick<DB, "estimates" | "moduleData"> & Partial<P
     ...o,
     lines: o.lines.map((l) => {
       const m = ms.find((x) => ofMeasurement(l, x.id));
-      const r = m ? repricedLine(l, m.now, db.catalog ?? [], db.costHistory ?? []) : null;
+      const r = m ? repricedLine(l, m.now, db.catalog ?? [], db.costHistory ?? [], costToo) : null;
       if (!r) return l;
       changed = true;
       // #5146: the price moved, the item is still a sample — an older build's made-up cost does not stay beside the new price
