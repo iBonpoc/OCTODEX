@@ -1,20 +1,24 @@
 /**
  * The slider (GORIX-DS А6.4, #3557): one number by a pull — a share, a transparency — where the eye follows what changes, not the figure.
  * A track with the part done in `ink`, a knob of the switch's shape (rule 1: a square with the role's radius), the whole height 44 answers:
- * a touch anywhere takes the knob there. `onChange` — every step under the finger, `onEnd` — let go: what is kept.
+ * a tap anywhere takes the knob there, a sideways pull moves it; a finger that goes up or down from it scrolls the page and changes nothing (#5358). `onChange` — every step under the finger, `onEnd` — let go: what is kept.
  * The keys of the web: arrows — a step, Page — ten, Home / End — the ends (sliderRule.ts).
  */
 import { useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { webTouch } from "./dragTouch";
 import { haptics } from "./haptics";
 import { knobAt, keyValue, onStep, valueAt, type Range } from "./sliderRule";
 import { toggleShape } from "./toggleShape";
 
 const KNOB = space[6];
 const TRACK = space[1];
+const SLOP = component.sheetBodySlop;
+/** a finger may rest on the track before it lets go: still a tap, ms */
+const REST = 60_000;
 
 export function Slider({ value, min = 0, max = 100, step = 1, label, valueText, onChange, onEnd, disabled, testID }: Partial<Range> & { value: number; label: string; /** the value in words, for a screen reader: «40 %» */ valueText: string; onChange: (v: number) => void; onEnd?: (v: number) => void; disabled?: boolean; testID?: string }) {
   const { c } = useTheme();
@@ -31,8 +35,11 @@ export function Slider({ value, min = 0, max = 100, step = 1, label, valueText, 
   };
   const pan = usePanGesture({
     runOnJS: true,
-    minDistance: 0,
     enabled: !disabled,
+    activeOffsetX: [-SLOP, SLOP],
+    failOffsetY: [-SLOP, SLOP],
+    // @ts-expect-error RNGH takes it (`allowedNativeProps`), its config type does not say so
+    touchAction: webTouch("pan-y"),
     onActivate: (e) => { last.current = value; put(valueAt(e.x, cb.current.w, KNOB, cb.current.r)); },
     onUpdate: (e) => put(valueAt(e.x, cb.current.w, KNOB, cb.current.r)),
     onDeactivate: () => cb.current.onEnd?.(last.current),
@@ -43,9 +50,19 @@ export function Slider({ value, min = 0, max = 100, step = 1, label, valueText, 
     put(v);
     onEnd?.(v);
   };
+  const tap = useTapGesture({
+    runOnJS: true,
+    enabled: !disabled,
+    maxDistance: SLOP,
+    maxDuration: REST,
+    // @ts-expect-error as above
+    touchAction: webTouch("pan-y"),
+    onActivate: (e) => set(valueAt(e.x, cb.current.w, KNOB, cb.current.r)),
+  });
+  const both = useSimultaneousGestures(pan, tap);
   const at = knobAt(value, w, KNOB, r);
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={both}>
       <View
         testID={testID}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
