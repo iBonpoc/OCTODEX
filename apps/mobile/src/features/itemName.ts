@@ -79,7 +79,7 @@ export function listNames(all: readonly CatalogItem[], t: Tr): (it: CatalogItem)
 
 /** what the supplier reads under a line of an order besides its note: what tells it from another line of the same name. Said when shown,
  *  printed and sent — nothing is stored (a draft is not rewritten for a word). In English (rule 7) */
-export function orderApart(lines: readonly PurchaseOrderLine[], catalog: readonly CatalogItem[]): ReadonlyMap<ID, string> {
+export function orderApart(lines: readonly PurchaseOrderLine[], catalog: readonly CatalogItem[] = []): ReadonlyMap<ID, string> {
   return apartWords(lines.map((l) => ({ key: l.id, name: l.name, item: catalog.find((c) => c.id === l.catalogItemId) })), tFor("en"));
 }
 
