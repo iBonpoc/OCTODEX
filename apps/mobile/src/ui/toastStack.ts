@@ -42,10 +42,11 @@ export interface ShowState {
 export function toastShow<T extends StackItem>(s: ToastSlot<T>, next: T, o: ShowState): ToastSlot<T> {
   if (o.grow !== undefined && s.cur?.id === o.grow && !next.bad) return { ...s, cur: { ...next, id: o.grow } };
   const offered = !!s.cur?.undo && !o.acting && (!!o.reader || o.now < s.cur.until);
-  // a new «Вернуть»: a refusal still standing stays its time over it, a waiting message keeps waiting
-  if (next.undo) return { cur: next, refusal: s.refusal ?? (s.cur?.bad && o.now < s.cur.until ? s.cur : null), waiting: s.waiting };
-  if (next.bad) return offered ? { ...s, refusal: next } : { cur: next, refusal: null, waiting: s.waiting };
+  /** the message that waits grows (a batch's «Добавляем 2 из 5») */
   const grown = o.grow !== undefined && s.waiting?.id === o.grow;
+  // a new «Вернуть»: a refusal still standing stays its time over it, a waiting message keeps waiting — unless this grew out of it
+  if (next.undo) return { cur: next, refusal: s.refusal ?? (s.cur?.bad && o.now < s.cur.until ? s.cur : null), waiting: grown ? null : s.waiting };
+  if (next.bad) return offered ? { ...s, refusal: next } : { cur: next, refusal: null, waiting: s.waiting };
   if (offered) return o.reader ? s : { ...s, waiting: grown ? { ...next, id: o.grow! } : next };
   return { cur: next, refusal: o.acting ? s.refusal : null, waiting: grown ? null : s.waiting };
 }

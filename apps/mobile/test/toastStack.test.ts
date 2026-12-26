@@ -49,6 +49,10 @@ describe("one plate at a time (DS Б8, §15.2; #5478, #5377)", () => {
     expect(w.waiting?.id).toBe(2);
     expect(seen(show(NO_TOAST, t(6), { grow: 1 }))).toEqual([null, "t6", null]);
   });
+  it("a waiting message that grows into a «Вернуть» does not show again (#5473: «Добавляем 2 из 5» → «Добавлено 5 · Вернуть»)", () => {
+    const w = show(show(NO_TOAST, u(1)), t(2));
+    expect(seen(show(w, u(3), { grow: 2 }))).toEqual([null, "t3", null]);
+  });
   it("«Уже не вернуть» stands in the same toast as a refusal, the waiting one still waits", () => {
     const s = toastReplace(show(show(NO_TOAST, u(1)), t(2)), 1, t(50, { text: "late", bad: true }));
     expect(seen(s)).toEqual([null, "late", "t2"]);
