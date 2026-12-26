@@ -10,13 +10,13 @@
 import type { Op } from "@/cloud/ops";
 import type { DB, PurchaseOrder, PurchaseOrderLine } from "./types";
 import { PO_LINE_SNAPSHOT, poLineToRow, poToRow } from "@/features/purchaseOrderRows";
-import { linesEditable } from "@/features/purchaseOrders";
+import { linesEditable, withoutSending } from "@/features/purchaseOrders";
 
-export type PoOp = Extract<Op, { k: "po.save" | "po.receive" }>;
+export type PoOp = Extract<Op, { k: "po.save" | "po.receive" | "po.unsend" }>;
 /** the order on the server now: its row and its lines (not the ones taken out) */
 export type PoOnServer = { row: Record<string, unknown>; lines: readonly Record<string, unknown>[] };
 
-const isPoOp = (op: Op): op is PoOp => op.k === "po.save" || op.k === "po.receive";
+const isPoOp = (op: Op): op is PoOp => op.k === "po.save" || op.k === "po.receive" || op.k === "po.unsend";
 const orderIdOf = (op: PoOp) => (op.k === "po.save" ? op.order.id : op.id);
 
 /** the ops on the same order that wait behind this one, in their order (none for an op that is not an order's) */
@@ -83,8 +83,10 @@ export function poOpsAreThere(ops: readonly PoOp[], now: PoOnServer, companyId: 
   let save: Extract<PoOp, { k: "po.save" }> | undefined;
   for (const op of ops) {
     if (op.k === "po.save") save = op;
+    // #5411: the sending taken back: what the save wrote, as a draft
+    if (op.k === "po.unsend" && save) save = { ...save, order: withoutSending(save.order) };
     if (versionAfter(op) !== Number(now.row.row_version)) continue;
-    const marked = op.k === "po.save" || (op.lines.length > 0 && op.lines.every((l) => now.lines.some((x) => x.id === l.id && sameQty(x.received_qty, l.received))));
+    const marked = op.k === "po.save" || (op.k === "po.unsend" ? now.row.status === "draft" : op.lines.length > 0 && op.lines.every((l) => now.lines.some((x) => x.id === l.id && sameQty(x.received_qty, l.received))));
     if (marked && (!save || poContentIsThere(save, now, companyId))) return true;
   }
   return false;

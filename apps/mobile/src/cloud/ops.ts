@@ -5,6 +5,7 @@
  */
 // due_date is the company's calendar day (features/zone.ts, docs/specs/03 П4b), not the UTC date of the phone; it is the
 // day the invoice was made (op.dueDate, set when the op is queued), not the day the op reaches the server
+import { reminderMeta } from "@/features/invoiceReminders";
 import { companyToday } from "@/features/zone";
 import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { cleanName } from "@/features/nameAsk";
@@ -89,13 +90,16 @@ export type Op =
   // #5318: `auto` — the app brought a draft to the job's need, nobody saved the order: only `lines` (changed or new) and the lines taken out go,
   // each only over what the phone saw (`seen`); the order changed on the server meanwhile — nothing goes, the phone reads and counts again.
   // `after` — what another draft must hold before this one is cancelled. `send` — the order went to the supplier: its PDF is made of these lines
-  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true }
+  // #5411: `of: "sent"` — an edit (or a cancel) of an order sent already: on a server where it is a draft again it is refused, never a sending
+  | { k: "po.save"; order: PurchaseOrder; removedLineIds: string[]; auto?: PoAuto; send?: true; of?: "sent" }
   // #5318 (spec 90 §4.1): a decision about a material of a job, whole (no `save` — it is taken back); `gone` — the records taken out: the
   // one taken back, or older ones the new one takes the place of (their items were merged)
   /** `part` — the only thing changed in the record (jobMaterialToRow); none — the whole record */
   | { k: "job.material"; jobId: string; save?: JobMaterial; gone: JobMaterial[]; part?: MaterialPart }
   /** spec 37: what came, line by line (public.po_receive) */
   | { k: "po.receive"; id: string; lines: { id: string; received: string }[]; rowVersion?: number }
+  /** #5411: «Вернуть»: the first sending of the order taken back (public.po_unsend); rowVersion — the order's after that sending */
+  | { k: "po.unsend"; id: string; rowVersion: number }
   /** the company's photo rules, whole (owner, admin) */
   | { k: "company.visitSettings"; settings: VisitSettings }
   /** at: when the client signed on the phone — visits.signed_at (#866); an op queued by an older build has none — the send time */
@@ -269,7 +273,7 @@ export type Op =
   | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
-  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email"; at: string }
+  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email" | "call"; at: string }
   | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
@@ -1009,6 +1013,16 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       }
       return run(Promise.resolve({ error, status }));
     }
+    case "po.unsend": {
+      const { error, status } = await supabase.rpc("po_unsend", { p_po_id: op.id, p_row_version: op.rowVersion });
+      // sent again after it from this very queue, and that answer was lost: this one was done before
+      if (error?.hint === "po_unsend_stale" && later.length) {
+        const now = await orderOnServer(op.id, c);
+        const at = Date.parse(String(now?.row.sent_at ?? ""));
+        if (now && (poOpsAreThere([op, ...later], now, c, userId) || later.some((x) => x.k === "po.save" && Date.parse(x.order.sentAt ?? "") === at))) return;
+      }
+      return run(Promise.resolve({ error, status }));
+    }
     case "supplier.save":
       return run(supabase.from("suppliers").upsert(supplierToRow(op.supplier, c), { onConflict: "id" }));
     case "supplier.tax": {
@@ -1121,7 +1135,7 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: op.subjectType, subject_id: op.subjectId, kind: "call", ...callCols(op) }));
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
-      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { invoiceId: op.invoiceId, reminder: "1" } }));
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: reminderMeta(op.invoiceId, op.channel) }));
     case "estimate.remind":
       // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
       // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
@@ -2283,15 +2297,15 @@ const isOrderClosed = (e: unknown) => ["po_receiving", "po_cancelled"].includes(
 
 /** lines put in a draft that was sent meanwhile: the sending writes all of its lines again (sendOrder), so one still as it was put in came
  *  after the PDF — it is not in it and goes out */
-async function takeBackLines(ids: string[], at: PoOnServer | null, c: string) {
-  if (at?.row.status !== "sent" || !at.lines.some((l) => ids.includes(String(l.id)) && Number(l.row_version) === 1)) return;
+async function takeBackLines(ids: string[], at: PoOnServer | null, c: string, status = "sent") {
+  if (at?.row.status !== status || !at.lines.some((l) => ids.includes(String(l.id)) && Number(l.row_version) === 1)) return;
   await run(supabase.from("purchase_order_lines").update({ deleted_at: new Date().toISOString() }).in("id", ids).eq("company_id", c).eq("row_version", 1));
 }
 
 /** the lines written over what was read (`over` — the rows as they were), in an order that turned out to be sent: what the supplier got stands
  *  there again. Only a line nobody wrote since */
-async function putBackLines(over: PoOnServer["lines"][number][], at: PoOnServer | null, c: string) {
-  if (at?.row.status !== "sent") return;
+async function putBackLines(over: PoOnServer["lines"][number][], at: PoOnServer | null, c: string, status = "sent") {
+  if (at?.row.status !== status) return;
   const COLUMNS = ["position", "catalog_item_id", "name", "supplier_sku", "note", "bom_qty", "qty", "unit", "check_pack", ...PO_LINE_SNAPSHOT, "deleted_at"];
   for (const was of over) {
     const row = Object.fromEntries(COLUMNS.filter((k) => k in was).map((k) => [k, was[k]]));
@@ -2529,6 +2543,20 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   await run(supabase.from("purchase_orders").upsert(row, { onConflict: "id", ignoreDuplicates: true }));
   const { id: _id, company_id: _c, ...patch } = row;
   const write = () => supabase.from("purchase_orders").update(patch).eq("id", o.id).eq("company_id", c);
+  /** over whatever is there — #5411: but an edit of a sent order never over a draft (taken back a moment ago): it would send it */
+  const writeOver = async (before?: Awaited<ReturnType<typeof orderOnServer>>) => {
+    if (op.of !== "sent") return run(write());
+    const { data } = await read(write().neq("status", "draft").select("id"));
+    if (data?.length) return;
+    if (before) {
+      // its lines went first, into that draft: they are as they were
+      const at = await orderOnServer(o.id, c);
+      const known = [...before.lines, ...before.gone];
+      await takeBackLines(o.lines.map((l) => l.id).filter((id) => !known.some((l) => l.id === id)), at, c, "draft");
+      await putBackLines(known.filter((l) => o.lines.some((x) => x.id === l.id) || op.removedLineIds.includes(String(l.id))), at, c, "draft");
+    }
+    throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
+  };
   const writeLines = async () => {
     // a closed order's lines are not sent (the server keeps them as they are anyway — review SUP2-а №1)
     if (!poLinesEditable(o)) return;
@@ -2546,7 +2574,7 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   // marking that waits is refused as stale. The server has this save already (or this phone's later one), or the very
   // same order: only the costs go, they do not touch the version
   const isThere = (now: PoOnServer) => poOpsAreThere([op, ...later], now, c, userId) || poContentIsThere(op, now, c);
-  let now: PoOnServer | null = null;
+  let now: Awaited<ReturnType<typeof orderOnServer>> = null;
   if (o.status === "draft") return saveDraft(op, c, userId, later, isThere);
   // #5318: a cancel made on a draft (it was never sent here): only while it is one there — an order another phone sent is not cancelled by it.
   // Cancelled there already (this very cancel, its answer lost, too) — done. A sent order cancelled knowingly goes below, as before
@@ -2560,7 +2588,16 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
   }
   if (o.status === "sent") {
     // a save queued by an older build says nothing of sending: a draft there becomes sent only by it
-    const sends = op.send || (await read(supabase.from("purchase_orders").select("status").eq("id", o.id).eq("company_id", c).maybeSingle())).data?.status === "draft";
+    const there = async () => (await read(supabase.from("purchase_orders").select("status, row_version").eq("id", o.id).eq("company_id", c).maybeSingle())).data;
+    // #5411: this sending was there and «Вернуть» behind it too, both go again: a draft is what is wanted — it is not sent once more
+    if (op.send && later[0]?.k === "po.unsend" && o.rowVersion !== undefined) {
+      const at = await there();
+      if (at?.status === "draft" && Number(at.row_version) >= o.rowVersion) return;
+    }
+    const isDraft = !op.send && (await there())?.status === "draft";
+    // …and an edit of a sent order from a phone that does not know the sending was taken back never sends it
+    if (isDraft && op.of === "sent") throw new PermanentError("the order is a draft again", 400, "P0001", "po_unsent");
+    const sends = op.send || isDraft;
     if (sends && (await sendOrder(o, c, later, isThere))) return;
   }
   if (o.rowVersion !== undefined) {
@@ -2574,14 +2611,14 @@ async function savePurchaseOrder(op: Extract<Op, { k: "po.save" }>, c: string, u
       if (data?.length) return;
       // someone was between the two requests: the first try of this very save, or another phone
       const after = await orderOnServer(o.id, c);
-      if (!after || !isThere(after)) await run(write());
+      if (!after || !isThere(after)) await writeOver(now);
       return;
     }
     if (now && isThere(now)) return writeCosts();
   }
   // no version known, or someone else's edit: the last save wins, as before — and a marking that waits is refused (po_stale)
   // (lines that are there already are not sent: cut off before the header, then marked by the tech — they would be refused)
-  await run(write());
+  await writeOver();
   if (!now || !poLinesAreThere(o, now, c)) await writeLines();
   await writeCosts();
 }

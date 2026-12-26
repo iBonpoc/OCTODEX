@@ -470,6 +470,11 @@ export const PO_MOVES: Record<PoStatus, PoStatus[]> = {
   cancelled: [],
 };
 export const canMove = (from: PoStatus, to: PoStatus) => PO_MOVES[from].includes(to);
+/** #5411: the order as it was before its first sending (as public.po_unsend): a draft, no day, no version, no supplier's snapshot; the number stays */
+export function withoutSending(o: PurchaseOrder): PurchaseOrder {
+  const { sentAt: _at, supplierName: _n, supplierPhone: _p, supplierEmail: _e, supplierAddress: _a, ...rest } = o;
+  return { ...rest, status: "draft", revision: 0 };
+}
 /** lines can change: a draft, or a sent order (a new revision when sent again) */
 export const linesEditable = (o: Pick<PurchaseOrder, "status">) => o.status === "draft" || o.status === "sent";
 

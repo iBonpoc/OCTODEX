@@ -87,6 +87,10 @@ export const REJECT_REASONS = {
   po_sent: "po.rej.sent",
   // …and the order sent from two phones: the first one's stays (sendOrder)
   po_sent_twice: "po.rej.sentTwice",
+  // #5411: the sending taken back on another phone: an edit of the sent order does not send it again (savePurchaseOrder)
+  po_unsent: "po.rej.unsent",
+  // …and what cannot be taken back any more (migration 20261226490000, po_unsend)
+  po_unsend_stale: "po.rej.unsendStale",
   po_stale: "po.rej.stale",
   po_received_office: "po.rej.officeOnly",
   po_not_open: "po.rej.notOpen",
@@ -178,8 +182,8 @@ export type OrderEdit = Partial<Pick<PurchaseOrder, "note" | "neededOn" | "suppl
 export type OrderUndone = { cancel?: true; received?: Pick<PurchaseOrder["lines"][number], "id" | "name" | "qty" | "unit">[] };
 /** #5318: a person's save of an order that cannot take it (sent, cancelled, being received there), or a sending after another phone's: one card
  *  per order, with what he had */
-const isDraftRefusal = (reason?: RejectReason) => reason === "po_sent" || reason === "po_cancelled" || reason === "po_receiving";
-export const isOrderSaveRefused = (op: Op, hint: unknown) => op.k === "po.save" && !op.auto && (rejectReasonOf(hint) === "po_sent_twice" || isDraftRefusal(rejectReasonOf(hint)));
+const isDraftRefusal = (reason?: RejectReason) => reason === "po_sent" || reason === "po_cancelled" || reason === "po_receiving" || reason === "po_unsent";
+export const isOrderSaveRefused = (op: Op, hint: unknown) => op.k === "po.unsend" ? hint === "po_unsend_stale" : op.k === "po.save" && !op.auto && (rejectReasonOf(hint) === "po_sent_twice" || isDraftRefusal(rejectReasonOf(hint)));
 
 /**
  * #5318: a refused save or sending of an order takes the person's later ops on the same order with it: each was made on his version of the order,
@@ -197,7 +201,7 @@ export function orderOpsGone(items: readonly OwnedItem[], item: OwnedItem, who: 
 const orderTitle = (r: { orderUndone?: OrderUndone }, or: string): string => (r.orderUndone?.received ? "po.rej.receiveTitle" : r.orderUndone?.cancel ? "po.rej.cancelTitle" : or);
 
 const orderCardId = (orderId: string, owner: Owner | undefined, of: string) => `po-${owner?.userId ?? "x"}-${orderId}-${of}`;
-const isOrderCard = (r: RejectedOp) => !!r.orderEdit || !!r.orderUndone;
+const isOrderCard = (r: RejectedOp) => !!r.orderEdit || !!r.orderUndone || r.kind === "po.unsend";
 /** the newest card of the order among `list` (the person's own: rejectedMine) */
 export const orderCardOf = (list: readonly RejectedOp[], orderId: string): RejectedOp | undefined =>
   list.filter((r) => isOrderCard(r) && r.href === `/purchase-order/${orderId}`).reduce<RejectedOp | undefined>((a, r) => (a && a.at > r.at ? a : r), undefined);
@@ -221,7 +225,7 @@ export function orderRejected(ops: readonly PoOp[], was: PurchaseOrder, reason: 
   const sending = reason === "po_sent_twice" || saves.some((x) => x.send);
   return {
     id: orderCardId(was.id, owner, of), ...(owner ? { owner } : {}), kind: ops[0]!.k, error, at: new Date(now).toISOString(),
-    what: "change", href: `/purchase-order/${was.id}`, labelKey: orderTitle({ orderUndone }, sending ? "po.rej.sendTitle" : "po.rej.title"), reason,
+    what: "change", href: `/purchase-order/${was.id}`, labelKey: orderTitle({ orderUndone }, reason === "po_unsend_stale" ? "po.rej.unsendTitle" : sending ? "po.rej.sendTitle" : "po.rej.title"), reason,
     ...(form ? { orderEdit: { note, neededOn, supplierId, deliverTo, fulfillment, ...(taxRatePpm !== undefined ? { taxRatePpm } : {}), lines: form.lines.map(({ id, name, qty, unit }) => ({ id, name, qty, unit })) } } : {}),
     ...(orderUndone ? { orderUndone } : {}),
   };
@@ -384,7 +388,7 @@ export function changeHref(op: Op): string {
     case "supplier.save": return `/suppliers/${op.supplier.id}`;
     case "supplier.tax": return `/suppliers/${op.supplierId}`;
     case "po.save": return `/purchase-order/${op.order.id}`;
-    case "po.receive": return `/purchase-order/${op.id}`;
+    case "po.receive": case "po.unsend": return `/purchase-order/${op.id}`;
     case "note.add": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
     case "task.save": return subjectHref(op.task.subjectType, op.task.subjectId) ?? "/tasks";
     case "activity.message": case "activity.call": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
@@ -432,7 +436,7 @@ export function overCard(was: RejectedOp | undefined, rej: RejectedOp): Rejected
 export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: number): RejectedOp[] {
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
-  const replaced = (x: RejectedOp) => x.id === rej.id || (isOrderCard(rej) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
+  const replaced = (x: RejectedOp) => x.id === rej.id || ((!!rej.orderEdit || !!rej.orderUndone) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
   return [...list.filter((x) => !replaced(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {

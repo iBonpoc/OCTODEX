@@ -23,7 +23,10 @@ const isMain = (b: ButtonProps) => b.variant === undefined || b.variant === "pri
  * («☎», «✎»). A long label or a narrow screen — the column, `main` on top (the icon then at the end of the second's row). One button
  * (no `second`) — the whole width. The screen does not choose: the rule is here.
  */
-export function ButtonPair({ main, second, icon, equal = false, fill = false, layoutLabels, keepRow = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+export function ButtonPair({ main, second: secondProp, first, icon, equal = false, fill = false, layoutLabels, keepRow = false, testID, ids }: { main: ButtonProps; second?: ButtonProps | null | false; icon?: IconAction | null;
+  /** #5374 (founder 25.12, DS §7.3): a THIRD way of one choice, left of the second — «Звонок · Письмо · SMS». Always one row of equal
+   *  shares (as `keepRow`); where the words do not fit a third — no icons. With no `second` it takes the second's place */
+  first?: ButtonProps | null | false;
   /** the whole width on any width — halves (or the column when the labels do not fit them), never «by words» from 560 (DS §12.13.0
    *  п.4 «парой во всю ширину», #4020: the object's summary) */
   fill?: boolean;
@@ -38,13 +41,15 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
   equal?: boolean;
   testID?: string; /** the testIDs of each button's place (the tests find a button inside its place) */ ids?: { main?: string; second?: string } }) {
   const [w, setW] = useState(0);
-  const both = second ? [main, second] : [main];
+  const second = secondProp || first;
+  const third = secondProp && first ? first : null;
+  const both = second ? [main, second, ...(third ? [third] : [])] : [main];
   // the round icon takes its 40 and a gap out of the row first
   const big = isMain(main);   // the main one is 44; in a row its neighbours are 44 too, in a column the second stays 40
   const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
   const labels = pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels);
   const room = w ? w - reserve : w;
-  const kept = keepRow && second ? keptPairLayout(labels, room) : null;
+  const kept = (keepRow || third) && second ? keptPairLayout(labels, room) : null;
   const how = kept ? (kept === "wrap" ? "row" : kept) : buttonPairLayout(labels, room, { fill });
   // keepRow in halves: both buttons take the row's height; wrapped — the words need the whole half: no icons, the small side padding
   const stretch = !!kept && how === "row";
@@ -72,6 +77,11 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
         <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} />
       </View>
     ) : null,
+    third: third ? (
+      <View>
+        <Button size={big ? "bar" : undefined} {...third} variant={third.variant ?? "secondary"} />
+      </View>
+    ) : null,
   };
   const halves = {
     main: (
@@ -84,18 +94,25 @@ export function ButtonPair({ main, second, icon, equal = false, fill = false, la
         <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} {...half} full />
       </View>
     ) : null,
+    third: third ? (
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Button size={big ? "bar" : undefined} {...third} variant={third.variant ?? "secondary"} {...half} full />
+      </View>
+    ) : null,
   };
   return (
     // #3151: not shown, not pressable and hidden from VoiceOver/TalkBack until measured (pairShell) — the layout may jump to «words» right after the first measure
     <View ref={box} testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents={shell.pointerEvents} accessibilityElementsHidden={shell.hidden} importantForAccessibility={shell.hidden ? "no-hide-descendants" : "auto"} style={{ flexDirection: how === "column" ? "column" : "row", alignItems: how === "column" || stretch ? "stretch" : "center", gap: space[2], opacity: shell.opacity, ...(fill && how !== "column" ? { minHeight: component.mainBar } : null) }}>
       {how === "words" ? (
         <>
+          {byWords.third}
           {mainFirst ? byWords.main : byWords.second}
           {mainFirst ? byWords.second : byWords.main}
           {square}
         </>
       ) : how === "row" && second ? (
         <>
+          {halves.third}
           {mainFirst ? halves.main : halves.second}
           {mainFirst ? halves.second : halves.main}
           {square}
