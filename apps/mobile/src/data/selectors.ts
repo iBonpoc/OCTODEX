@@ -34,14 +34,6 @@ export function customerBalance(db: DB, customerId: string): number {
   return invoicesOwe(db.invoices.filter((i) => i.customerId === customerId));
 }
 
-/** Job profit = revenue (job amount) − expenses linked to the job. Labor cost arrives with time tracking. */
-export function jobProfit(db: DB, jobId: string) {
-  const job = db.jobs.find((j) => j.id === jobId);
-  const expenses = (db.expenses ?? []).filter((e) => e.jobId === jobId).reduce((s, e) => s + e.amountCents, 0);
-  const revenue = job?.amountCents ?? 0;
-  return { revenue, expenses, profit: revenue - expenses, marginPct: revenue ? Math.round(((revenue - expenses) / revenue) * 1000) / 10 : null };
-}
-
 /** An invoice is overdue only after its due day has ended (due "today" is not overdue yet). The due day is a calendar
  *  day of the company, as on the server (companies.timezone): «YYYY-MM-DD» from the cloud is not read as UTC midnight. */
 export function isOverdue(dueDate: string, now = Date.now(), tz: string = getZone()): boolean {
