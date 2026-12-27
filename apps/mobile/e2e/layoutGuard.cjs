@@ -75,7 +75,9 @@ function verdict(m, whitelist = []) {
     if (a.tag === "TEXTAREA") continue; // a multi-line field: its height is its rows, not the one-line field token (#4803, night of 20.12)
     if (a.field) {
       const want = m.vw <= TOKENS.phoneMax ? TOKENS.fieldPhone : TOKENS.fieldWide;
-      if (Math.abs((a.fieldH ?? a.h) - want) > TOL) add("field", a.testId, a.text, `height ${Math.round(a.fieldH ?? a.h)} ≠ token ${want}`);
+      const off = (a.fieldH ?? a.h) - want;
+      // with the system's bigger text a field grows with its words (`minHeight`, DS §4.3): only a lower one is wrong
+      if (m.bigText ? off < -TOL : Math.abs(off) > TOL) add("field", a.testId, a.text, `height ${Math.round(a.fieldH ?? a.h)} ≠ token ${want}`);
     } else if (Math.min(a.w, a.h) < TOKENS.visibleMin - TOL) add("hit", a.testId, a.text, `${Math.round(a.w)}×${Math.round(a.h)} visible < ${TOKENS.visibleMin} (zone ${TOKENS.hit})`);
   }
   if (m.underbar && m.underbar.lastBottom > m.underbar.barTop + TOL) add("underbar", m.underbar.barTestId, "", `the last content ends ${Math.round(m.underbar.lastBottom - m.underbar.barTop)} px under the bar`);
@@ -164,7 +166,7 @@ async function collect(opts) {
     wide.push({ x: r.left, r: r.right, testId: tid(el), text: lab(el) });
   }
   if (opts && opts.only === "wide") return { vw, vh, scrollW: document.documentElement.scrollWidth, wide };
-  const out = { vw, vh, scrollW: document.documentElement.scrollWidth, wide, ellipsis: [], interactive: [], texts: [] };
+  const out = { vw, vh, scrollW: document.documentElement.scrollWidth, wide, ellipsis: [], interactive: [], texts: [], bigText: (globalThis.__octoFontScale || 1) > 1 };
   const leaf = [...document.querySelectorAll("body *")].filter((el) => el.children.length === 0 && el.textContent.trim() && vis(el) && clipFrac(el) >= 0.5);
   for (const el of leaf) {
     const cs = getComputedStyle(el);
