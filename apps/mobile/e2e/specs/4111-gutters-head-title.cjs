@@ -8,7 +8,7 @@
  *   before the name; С6 a lead's name «Kevin Brooks» is whole at 390 (it was «Kevin Br…»).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { linkToClient, skipLength, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const CITY = "Pasadena, CA";
 
@@ -57,7 +57,7 @@ exports.run = async (h) => {
   await tid("link-tabs").getByRole("tab").nth(1).click();
   await tid("link-search").locator("input").fill(client.name);
   await tid(`link-client-${client.id}`).waitFor({ timeout: 3000 });
-  await tid(`link-client-${client.id}`).getByRole("button").click();
+  await linkToClient(p, client.id, place.id);
   await shows(tid("draw-place"), CITY, "С2 the header shows the city");
   const said = async (id) => tid(id).getByRole("button").first().getAttribute("aria-label");
   h.expect((await said("draw-place")) === `Адрес: ${CITY}`, `#4112 read aloud with its kind («${await said("draw-place")}»)`);

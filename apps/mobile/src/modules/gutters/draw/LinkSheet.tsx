@@ -13,14 +13,15 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { reachState } from "@/features/reach";
 import { oneOfHint } from "@/ui/requiredForm";
-import { propertyHead, propertyTitle } from "@/features/properties";
+import { propertyLine, propertyTitle } from "@/features/properties";
+import { AddressRows } from "@/features/client/AddressRows";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import { formatPhoneUS } from "@/ui/inputFormat";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Empty, ListRow } from "@/ui/surfaces";
-import { linkChoices, relink, undoAll } from "../data";
+import { gutterData, linkChoices, relink, undoAll } from "../data";
 import type { Customer, Property } from "@/data/types";
 import { type GuardedUndo } from "@/data/undo";
 import { takeNewClient } from "@/features/estimate/newClientHandoff";
@@ -47,7 +48,9 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
   const [email, setEmail] = useState("");
   /** the fields the person has left: a wrong value is said then, not while it is typed (DS §11 п.1) */
   const [left, setLeft] = useState({ phone: false, email: false });
-  const [client, setClient] = useState<{ c: Customer; places: Property[] } | null>(null);
+  const [client, setClient] = useState<Customer | null>(null);
+  const m = gutterData(store.db).measurements.find((x) => x.id === measurementId);
+  const placesOf = (c: Customer) => store.db.properties.filter((p) => p.customerId === c.id);
   const { leads, clients, leadsN, clientsN } = linkChoices(store.db, q);
   // #4428: «Нет адреса · Добавить адрес» — this sheet goes away, the address form comes once it is gone (one sheet at a time); saved —
   // the measurement is linked to it (one «Вернуть» for both); closed without saving — this sheet comes back as it was
@@ -69,13 +72,17 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     setEmail("");
     setLeft({ phone: false, email: false });
   };
-  const done = (undo: GuardedUndo | null, who: string) => {
+  const done = (undo: GuardedUndo | null, who: string, had?: Property) => {
     reset();
     onClose();
     if (onLinked) onLinked(undo, who);
-    else toast.show(t("mod.gutters.link.done", { who }), undo ?? undefined);
+    else toast.show(had ? t("mod.gutters.new.had", { place: propertyLine(had) }) : t("mod.gutters.link.done", { who }), undo ?? undefined);
   };
-  const toPlace = (c: Customer, p: Property) => done(relink(store, measurementId, { propertyId: p.id }), [c.name, propertyTitle(p)].filter(Boolean).join(" · "));
+  /** to an address of his; `made` — the undo of one just added, one «Вернуть» for both; `had` — typed as new, but he has it (#5511) */
+  const toPlace = (c: Customer, p: Property, from: { made?: GuardedUndo; had?: boolean } = {}) => {
+    const linkedTo = relink(store, measurementId, { propertyId: p.id, customerId: c.id });
+    done(from.made ? undoAll(store, [from.made, linkedTo]) : linkedTo, [c.name, propertyTitle(p)].filter(Boolean).join(" · "), from.had ? p : undefined);
+  };
   const close = () => {
     reset();
     onClose();
@@ -86,13 +93,13 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     setAddFor(c);
     setAway(true);
   };
-  const placeDone = (p: Property, undo: GuardedUndo) => {
+  const placeDone = (p: Property, undo?: GuardedUndo) => {
     placeSaved.current = true;
     const c = addFor ?? store.db.customers.find((x) => x.id === p.customerId);
     setAddFor(null);
     setAway(false);
     // the address and the link: both or neither (DS §15.2, design + crm review #4428)
-    done(undoAll(store, [undo, relink(store, measurementId, { propertyId: p.id })]), [c?.name, propertyTitle(p)].filter(Boolean).join(" · "));
+    if (c) toPlace(c, p, undo ? { made: undo } : { had: true });
   };
   // #4364: back from «Новый клиент» — the client made for THIS measurement; it is linked to the client's address at once (one
   // «Вернуть» for the link; the client itself is made by the form, as from an estimate — #2887 crm-reviewer №1). The sheet
@@ -125,8 +132,8 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     router.push(`/client/edit?for=${encodeURIComponent(linkHandoffKey(measurementId))}${typed ? `&name=${encodeURIComponent(typed)}` : ""}`);
   };
   // #4503 в (founder 16.12): the tech too adds a client and an address right here (the base takes them: add_customer / add_property, #4511)
-  const onClientRow = (x: { c: Customer; places: Property[] }) =>
-    x.places.length === 1 ? () => toPlace(x.c, x.places[0]!) : x.places.length > 1 ? () => setClient(x) : () => addPlace(x.c);
+  // #5511: one address too — the question: his next house is «Новый адрес», never put to the first one unasked
+  const onClientRow = (x: { c: Customer; places: Property[] }) => (x.places.length ? () => setClient(x.c) : () => addPlace(x.c));
   // a new lead by its phone (founder: «создать новый лид — можно ввести телефон») or its email (#5331); the name is what there is if none
   const reach = reachState([phone], [email]);
   const canAdd = !reach.none && !reach.phoneBad && !reach.emailBad;
@@ -149,21 +156,12 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
       onExited={() => {
         if (away && addFor) setNewPlace(newProperty(addFor.id));
       }}
-      title={client ? t("mod.gutters.link.pickPlace", { name: client.c.name }) : t(start === "clients" ? "mod.gutters.view.pickTitle" : "mod.gutters.link.title")}
+      title={client ? t("mod.gutters.link.pickPlace", { name: client.name }) : t(start === "clients" ? "mod.gutters.view.pickTitle" : "mod.gutters.link.title")}
     >
       <View testID="link-sheet" style={{ gap: space[2] }}>
         {client ? (
-          <View testID="link-places">
-            {client.places.map((p) => (
-              <View key={p.id} testID={`link-place-${p.id}`}>
-                <ListRow {...propertyHead(p)} title={propertyTitle(p) || t("lead.noAddress")} left={<Icon name="property" />} onPress={() => toPlace(client.c, p)} />
-              </View>
-            ))}
-            {/* #4428 (crm review Ж3): the measurement is at a third address of his — a new one right here (the office) */}
-            <View testID="link-place-new">
-              <ListRow title={t("mod.gutters.link.newPlace")} left={<Icon name="pin" />} onPress={() => { const c = client.c; setClient(null); addPlace(c); }} />
-            </View>
-          </View>
+          // #4428 (crm review Ж3): the measurement is at another address of his — a new one right here; closed unsaved — this page again
+          <AddressRows testID="link" places={placesOf(client)} now={m?.propertyId} onPick={(p) => toPlace(client, p)} onNew={() => addPlace(client)} />
         ) : (
           <>
             {linked ? (
@@ -220,7 +218,9 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     </Sheet>
     <PropertySheet
       value={newPlace}
+      step
       onSaved={placeDone}
+      onHad={(p) => placeDone(p)}
       onClose={() => setNewPlace(null)}
       onExited={() => {
         // closed without saving: back to this sheet, on the clients, the search as it was

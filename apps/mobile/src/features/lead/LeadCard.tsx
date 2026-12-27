@@ -31,6 +31,7 @@ import { ru } from "@/i18n/ru";
 import {
   canSeeLeadCost, isClosedLead, isOpenLead, isOverdueTask, openTasks, isSnoozed, clientOfAnswer, leadClientMatch, leadDuplicatesFor, leadStatusView, leadTimeline, leadTurn,
   MANUAL_WIN_REASONS, sourceName, sourceOf, timelineText, type FoundClient, type LeadClientAnswer, type LeadClientMatch, type ManualWinReason,
+  leadDraftOf,
 } from "@/features/leads";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { canSeeClientMoney, canServe, leadOfProspect, notServed } from "@/features/clients";
@@ -251,7 +252,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
   // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
   const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
-  const draft = canSeeClientLink(role) ? db.estimates.filter((e) => e.leadId === l.id && e.status === "draft" && !e.moneyHidden && canSeeClientLinkOf(db, role, e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0] : undefined;
+  const { draft, other: draftOther } = canSeeClientLink(role) ? leadDraftOf(db, l, (e) => !e.moneyHidden && canSeeClientLinkOf(db, role, e)) : { draft: undefined, other: false };
   // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
   const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;
@@ -272,6 +273,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ...(modStep ? { module: modStep.kind } : {}),
     draft: !!draft,
     draftEmpty: !!draft && draft.totalCents <= 0,
+    draftOther,
     lostReason: !!l.lostReason,
   });
   const step = res.step;
@@ -299,7 +301,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return modStep?.reasonKey ? t(modStep.reasonKey) : undefined;
       case "send":
         // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
-        return draft ? t("lead.next.sendWhy", { n: draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
+        return draft ? t("lead.next.sendWhy", { n: (draftOther && draft.number && [draft.number, db.properties.find((p) => p.id === draft.propertyId)?.address].filter(Boolean).join(" · ")) || draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
       case "tasks":
         return turn.kind === "step" ? [turn.title, turn.dueAt ? `${day(turn.dueAt)} ${time(turn.dueAt)}` : undefined].filter(Boolean).join(" · ") || undefined : undefined;
       case "unsnooze":

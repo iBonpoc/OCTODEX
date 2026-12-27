@@ -7,7 +7,7 @@ import type { DB, Estimate, Job, Person, Property, Role, Visit } from "@/data/ty
 import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
 
-import { joinAddress } from "@/features/addressLine";
+import { hasAddress, joinAddress, propertySub } from "@/features/addressLine";
 export { addressRest, joinAddress } from "@/features/addressLine";
 
 /** "City, ST zip" */
@@ -35,6 +35,15 @@ export function placeOf(p: Property): { city: string; state?: string; zip?: stri
   const [state, zip] = rest.split(/\s+/).filter(Boolean);
   return { city, state, zip };
 }
+
+/** #5511: the town and «ST ZIP» of a property; with neither a town nor a ZIP — nothing, never a lone «CA» */
+export function townOf(p: Property): string | undefined {
+  const at = placeOf(p);
+  return hasAddress({ city: at.city, zip: at.zip }) ? propertySub(p) : undefined;
+}
+
+/** #5511: one line that tells an address from its namesake in another town: «1 Oak St, #2, Pasadena, CA 91101» */
+export const propertyLine = (p: Property): string => joinAddress(propertyTitle(p), townOf(p)) ?? "";
 
 export interface PropertyNow {
   estimates: Estimate[];

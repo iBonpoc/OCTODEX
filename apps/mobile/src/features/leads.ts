@@ -10,7 +10,7 @@ import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter 
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
 import type { StatusName } from "@octo/design-tokens";
 import { LEAD_SETTINGS_DEFAULT, type LeadSettings } from "./leadSettings";
-import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Lead, type LeadStatus, type Person, type Property, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
+import { DECLINE_REASONS, LOST_REASONS, type Activity, type Customer, type DB, type Estimate, type Lead, type LeadStatus, type Person, type Property, type LostReason, type Role, type Source, type SourceKind, type Task } from "@/data/types";
 import { CROWD, sameAddress } from "./clientDuplicates";
 import { memberName } from "./team";
 import type { DictKey } from "@/i18n";
@@ -18,7 +18,7 @@ import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { docLanguageFor, leadPeopleOf, peopleForLead, peopleOf, phonesOfPeople } from "@/data/people";
 import { tFor } from "@/i18n/translate";
 import { isClientSigned, sentOnceAt } from "@/features/estimateStatus";
-import { moduleLeadStep } from "@/modules/registry";
+import { estimateThingsOf, moduleLeadStep } from "@/modules/registry";
 
 export const leadStatusView: Record<LeadStatus, { status: StatusName; label: DictKey }> = {
   new: { status: "info", label: "st.new" },
@@ -273,6 +273,23 @@ export function needsNextStep(db: DB, l: Lead, now = Date.now()): boolean {
   return openTasks(db, l.id).length === 0 && !hasVisit && !hasEstimateWork(db, l, now);
 }
 /**
+ * The draft the lead's card offers to send: the newest one. #5509: after an estimate went out, a draft of ANOTHER thing of a module (a second
+ * measurement has its own estimate) goes first and is `other`: it was never sent, it has a price, none of what it is made of is in what
+ * went out. A second draft made of nothing (or of the same thing) is as before — a forgotten one, it hides no reminder. `may` — which drafts the person may send.
+ */
+export function leadDraftOf(db: Pick<DB, "estimates">, l: Pick<Lead, "id">, may: (e: Estimate) => boolean = () => true): { draft?: Estimate; other: boolean } {
+  const own = db.estimates.filter((e) => e.leadId === l.id);
+  const drafts = own.filter((e) => e.status === "draft" && may(e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""));
+  const out = own.filter((e) => e.status !== "draft" || !!e.lastSentAt);
+  if (!drafts.length || !out.length) return { draft: drafts[0], other: false };
+  const gone = new Set(out.flatMap(estimateThingsOf));
+  const other = drafts.find((e) => {
+    const of = !e.lastSentAt && e.totalCents > 0 ? estimateThingsOf(e) : [];
+    return of.length > 0 && !of.some((x) => gone.has(x));
+  });
+  return { draft: other ?? drafts[0], other: !!other };
+}
+/**
  * #4529: the estimate is the lead's step — a draft of its own (to finish and send), or a module's step from its thing
  * («Сделать смету» from its thing; the core never knows what the thing is). A lead measured or estimated is
  * «На связи» now (the server moves it), so «⚠ Нет шага» must not stand on it: the card's step is «Сделать / Отправить смету».
@@ -280,8 +297,7 @@ export function needsNextStep(db: DB, l: Lead, now = Date.now()): boolean {
  */
 export function hasEstimateWork(db: DB, l: Pick<Lead, "id">, now = Date.now()): boolean {
   // a draft worth sending ($0 is not: «Отправить смету» never stands on an empty one — manager 16.12, А)
-  // the lead's newest draft — the one the card offers to send (LeadCard)
-  const draft = db.estimates.filter((e) => e.leadId === l.id && e.status === "draft").sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""))[0];
+  const { draft } = leadDraftOf(db, l);
   return (!!draft && draft.totalCents > 0) || !!moduleLeadStep(db, l.id, now);
 }
 export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.dueAt && new Date(t.dueAt).getTime() < now;

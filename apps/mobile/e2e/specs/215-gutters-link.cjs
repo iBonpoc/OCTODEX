@@ -10,7 +10,7 @@
  *   under a signed estimate can not be deleted (unit gutterLink.test.ts, db T161).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { linkToClient, skipLength, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -70,7 +70,7 @@ exports.run = async (h) => {
   await tid("link-new-phone").waitFor({ state: "hidden", timeout: 3000 });
   await tid("link-search").locator("input").fill(client.name);
   await tid(`link-client-${client.id}`).waitFor({ timeout: 3000 });
-  await tid(`link-client-${client.id}`).getByRole("button").click();
+  await linkToClient(p, client.id, place.id);
   await waitFor(async () => (await tid("draw-place").count()) === 1 && (await tid("draw-place").innerText()).includes(place.address), "the canvas shows the client's address");
   await waitFor(async () => { const m = await mOf(m2); return m?.propertyId === place.id && !m.leadId; }, "the store: the client's property, no lead");
   h.expect((await tid("draw-to-lead").count()) === 0, "no «Привязать» any more");

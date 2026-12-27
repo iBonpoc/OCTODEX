@@ -33,7 +33,11 @@ describe("#2325 the place of a measurement — the one place line of the app", (
   it("«Привязать замер»: the address rows, the client's places and the toast — the same line", () => {
     const s = src("LinkSheet.tsx");
     expect(s).not.toMatch(/\bp\.address\b/);
-    expect(s).toMatch(/<ListRow \{\.\.\.propertyHead\(p\)\}/);
+    // #5511: the client's places are one list for «Привязать» and «Новый замер»
+    expect(s).toMatch(/<AddressRows /);
+    const rows = src("../../../features/client/AddressRows.tsx");
+    expect(rows).not.toMatch(/\bp\.address\b/);
+    expect(rows).toMatch(/<ListRow title=\{propertyTitle\(p\)[^\n]* subtitle=\{townOf\(p\)\}/);
     expect(s).toMatch(/places\.map\(propertyTitle\)/);
   });
 });

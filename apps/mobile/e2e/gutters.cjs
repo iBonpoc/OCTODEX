@@ -638,7 +638,16 @@ async function pickTool(p, tool) {
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
 }
 
+/** #5511: «Привязать» on a client asks for the address, one or many — his address is pressed */
+async function linkToClient(p, clientId, placeId) {
+  const row = (id) => p.getByTestId(id).locator("visible=true").first();
+  await row(`link-client-${clientId}`).getByRole("button").click();
+  await row(`link-place-${placeId}`).waitFor({ timeout: 5000 });
+  await row(`link-place-${placeId}`).getByRole("button").click();
+}
+
 module.exports = {
+  linkToClient,
   unpick,
   pickTool,
   headMain,

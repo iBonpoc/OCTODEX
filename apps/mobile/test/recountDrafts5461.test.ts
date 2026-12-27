@@ -70,7 +70,14 @@ const make = (ms: MeasurementRow[], fts: number[], settings: object = {}, attrs:
       return NO_UNDO;
     },
   } as EstimateStore;
-  for (const m of ms) estimateFromDrawing(store, m, db.moduleData!.gutters ? (db.moduleData!.gutters as { elements: never[] }).elements.filter((e: { measurementId: string }) => e.measurementId === m.id) : []);
+  for (const m of ms) {
+    // several measurements in one estimate are from before #5509 (since then each has its own): the estimate is the later one's already
+    const e = db.estimates[0];
+    if (e) db = { ...db, estimates: [{ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: [...o.lines, { id: "held", name: "held", group: "material", quantity: "1", unit: "ea", unitPriceCents: 0, source: { module: "gutters", measurementId: m.id, key: "held" } } as never] })) } }] };
+    estimateFromDrawing(store, m, db.moduleData!.gutters ? (db.moduleData!.gutters as { elements: never[] }).elements.filter((e: { measurementId: string }) => e.measurementId === m.id) : []);
+    db = { ...db, estimates: db.estimates.map((x) => ({ ...x, doc: { ...x.doc!, options: x.doc!.options.map((o) => ({ ...o, lines: o.lines.filter((l) => l.id !== "held") })) } })) };
+  }
+  expect(db.estimates).toHaveLength(Math.min(ms.length, 1));
   saves.length = ops.length = 0;
   const change = (f: (d: DB) => DB) => void (db = f(db));
   const edit = (f: (e: Estimate) => Estimate) => change((d) => ({ ...d, estimates: d.estimates.map(f) }));

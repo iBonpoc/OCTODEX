@@ -9,7 +9,7 @@
  * E) С9, п.5: a tech draws from a lead → «Готово» → no estimate, no toast of one.
  * The review is waited on by its folded drawing (#4331). Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, sheetGone, pressWhenStill, enableGutters, freeLead } = require("../gutters.cjs");
+const { linkToClient, skipLength, openView, sheetGone, pressWhenStill, enableGutters, freeLead } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -108,8 +108,7 @@ exports.run = async (h) => {
     await tid("link-tabs").getByRole("tab").nth(1).click();
     await tid("link-search").locator("input").fill(client.name.split(" ")[0]);
     await tid(`link-client-${client.id}`).waitFor({ timeout: 3000 });
-    await tid(`link-client-${client.id}`).getByRole("button").click();
-    if (await tid(`link-place-${prop.id}`).count()) await tid(`link-place-${prop.id}`).getByRole("button").click();
+    await linkToClient(p, client.id, prop.id);
     await sheetGone(p);
     await waitFor(async () => (await estimatesOf(midC)).length === 1, "п.4: linked to a client → the estimate came by itself");
     const eC = (await estimatesOf(midC))[0];

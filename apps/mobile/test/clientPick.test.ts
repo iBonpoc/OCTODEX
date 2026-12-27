@@ -44,6 +44,24 @@ describe("unit:clientPick — the rows (#3247)", () => {
     const rows = pickRows(db, { leads: false, now, words: { ...words, noAddress: "Адрес не указан" } }).filter((r) => !r.propertyId);
     expect(rows.map((r) => [r.key, r.subtitle])).toEqual([["client:c-bare", "Клиент · Адрес не указан"]]);
   });
+  it("#5511: where the address is a step of its own — one row per client: his only address, «N адресов», or none; found by any of them", () => {
+    const db = makeSeed();
+    const c = { ...db.customers[0]!, id: "c-gc", name: "Gus Contractor (test)", people: undefined, status: undefined };
+    db.customers = [...db.customers, c, { ...c, id: "c-bare", name: "Zoe Bare (test)" }, { ...c, id: "c-one", name: "Ona House (test)" }];
+    const at = (id: string, customerId: string, address: string) => ({ ...db.properties[0]!, id, customerId, address, city: "Pasadena" });
+    db.properties = [...db.properties, at("g1", "c-gc", "1 Oak St"), at("g2", "c-gc", "2 Elm St"), at("o1", "c-one", "5 Pine St")];
+    const rows = pickRows(db, { leads: true, now: Date.now(), words: { ...words, noAddress: "Адрес не указан", addresses: (n) => `${n} адреса` } });
+    const clients = rows.filter((r) => r.kind === "client");
+    expect(new Set(clients.map((r) => r.customerId)).size).toBe(clients.length);
+    expect(clients.every((r) => r.key === `client:${r.customerId}` && !r.propertyId)).toBe(true);
+    const of = (id: string) => clients.find((r) => r.customerId === id)!;
+    expect(of("c-gc").subtitle).toBe("Клиент · 2 адреса");
+    expect(of("c-one").subtitle).toBe("Клиент · 5 Pine St, Pasadena");
+    expect(of("c-bare").subtitle).toBe("Клиент · Адрес не указан");
+    expect(pickMatches(`${of("c-gc").label} ${of("c-gc").subtitle} ${of("c-gc").match}`, "elm")).toBe(true);
+    expect([of("c-gc").foundBy!("elm"), of("c-gc").foundBy!("gus"), of("c-one").foundBy]).toEqual(["Клиент · 2 Elm St, Pasadena", undefined, undefined]);
+    expect(rows.filter((r) => r.kind === "lead").length).toBe(db.leads.filter((l) => !l.customerId).length);
+  });
   it("a future visit is not «recent»: only work that has begun counts", () => {
     const db = makeSeed();
     const now = Date.now();

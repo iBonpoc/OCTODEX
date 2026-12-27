@@ -5,7 +5,7 @@
  * pairs marked «not a duplicate» do not count. The merge does on the phone what public.merge_customers does on the server.
  */
 import { fullPhoneKey, mainContact, mergePeople, peopleOf } from "@/data/people";
-import type { Customer, DB, ID, Person, Role } from "@/data/types";
+import type { Customer, DB, ID, Person, Property, Role } from "@/data/types";
 
 export type DupReason = "phone" | "email" | "address";
 export interface ClientDup {
@@ -63,6 +63,28 @@ export function sameAddress(a: AddressLike, b: AddressLike): boolean {
   const street = x.street === y.street ? !x.unit || !y.unit || x.unit === y.unit : `${x.street} ${x.unit}`.trim() === `${y.street} ${y.unit}`.trim();
   if (!street) return false;
   return x.zip && y.zip ? x.zip === y.zip : !!x.city && x.city === y.city;
+}
+
+/**
+ * #5511: the address typed for a client is one he has already — the street with its unit, and the ZIP (else the city): never a second record
+ * of one house. «1 Oak St» is not «1 Oak St, #2», nor the same street of another state. No city and no ZIP typed — the street alone, when
+ * only one of his is it (as `newClientMatch`).
+ */
+export function addressHeAlreadyHas(places: readonly Property[], typed: Property): Property | undefined {
+  const line = (x: string | undefined) => (x ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  // the unit read with the street: one without a unit is another place than one with it
+  const whole = (p: Property, at: Property = p) => ({ address: [p.address, p.unit].filter(Boolean).join(" "), city: at.city, place: at.place });
+  const town = !!line(typed.place ? typed.place.city : typed.city) || !!typed.place?.zip?.trim();
+  const same = places.filter((p) => {
+    if (p.customerId !== typed.customerId || p.id === typed.id) return false;
+    const [a, b] = [line(typed.place?.state), line(p.place?.state)];
+    if (town && a && b && a !== b) return false;
+    // letters `words` drops (another alphabet) or no house number: only as typed, letter by letter
+    if (/[^\x00-\x7f]/.test(typed.address + p.address) || !/\d/.test(typed.address))
+      return line(typed.address) === line(p.address) && line(typed.unit) === line(p.unit) && (!town || line(typed.place?.city ?? typed.city.split(",")[0]) === line(p.place?.city ?? p.city.split(",")[0]));
+    return sameAddress(whole(typed, town ? typed : p), whole(p)) || (!town && line(whole(typed).address) === line(whole(p).address));
+  });
+  return town || same.length === 1 ? same[0] : undefined;
 }
 
 /** A client that takes part: not archived, not merged into another. */

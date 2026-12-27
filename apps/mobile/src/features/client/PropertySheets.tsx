@@ -8,6 +8,7 @@ import { useStore } from "@/data/store";
 import { companyState } from "@/features/companySetup";
 import { PROPERTY_KINDS, type Property, type PropertyKind } from "@/data/types";
 import { peopleOf } from "@/data/people";
+import { addressHeAlreadyHas } from "@/features/clientDuplicates";
 import { canSaveProperty, canSeeGateCode, placeOf } from "@/features/properties";
 import { Labeled } from "@/features/fields";
 import { useI18n, type DictKey } from "@/i18n";
@@ -31,12 +32,16 @@ export const newProperty = (customerId: string): Property => ({
   contactIds: [],
 });
 
-export function PropertySheet({ value, onClose, onSaved, onExited }: {
+export function PropertySheet({ value, onClose, onSaved, onHad, step, onExited }: {
   value: Property | null;
   onClose: () => void;
   /** #4428: the owner takes the saved address and its undo and says it itself (one toast, one «Вернуть» with what it does next —
    *  a module links its record to it); none — the sheet says «Сохранено» itself, as before */
   onSaved?: (p: Property, undo: GuardedUndo) => void;
+  /** #5511: the client has this very address already — it is taken as it is, no second record of one house; the owner says so. None — saved as before */
+  onHad?: (p: Property) => void;
+  /** #5511: a step after a question about the address: «Новый адрес» and «‹» in place of «✕» (closing goes back to the question) */
+  step?: boolean;
   /** #4428: the sheet has left the screen — the owner opens what was under it again (one sheet at a time) */
   onExited?: () => void;
 }) {
@@ -59,13 +64,18 @@ export function PropertySheet({ value, onClose, onSaved, onExited }: {
   const exists = store.db.properties.some((p) => p.id === d.id);
   const ok = canSaveProperty(d);
   const save = () => {
+    const had = onHad && !exists ? addressHeAlreadyHas(store.db.properties, d) : undefined;
+    if (had) {
+      onHad!(had);
+      return onClose();
+    }
     const undo = store.saveProperty(d);
     if (onSaved) onSaved(d, undo);
     else toast.show(t("prop.saved"), undo);
     onClose();
   };
   return (
-    <Sheet visible={!!value} onClose={onClose} onExited={onExited} title={exists ? t("prop.edit") : t("prop.new")} dirty={JSON.stringify(d) !== d0} onSave={ok ? save : undefined}>
+    <Sheet visible={!!value} onClose={onClose} onExited={onExited} closeIsBack={step} title={exists ? t("prop.edit") : t(step ? "job3.new.newAddress" : "prop.new")} dirty={JSON.stringify(d) !== d0} onSave={ok ? save : undefined}>
       <Labeled label={t("prop.street")}>
         <TextField type="street" value={d.address} onChangeText={(v) => set({ address: v })} placeholder={t("prop.street")} icon="pin" required />
       </Labeled>

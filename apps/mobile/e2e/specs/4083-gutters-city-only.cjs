@@ -6,7 +6,7 @@
  * - linked: the canvas header (`draw-place`) shows «Pasadena, CA», the toast too; the store has the property.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { linkToClient, skipLength, enableGutters } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 const CITY = "Pasadena, CA";
 
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await tid(`link-client-${client.id}`).waitFor({ timeout: 3000 });
   await shows(tid(`link-client-${client.id}`), CITY, "the client's row names the place by its city");
   await h.shot("link-client");
-  await tid(`link-client-${client.id}`).getByRole("button").click();
+  await linkToClient(p, client.id, place.id);
 
   // the canvas header: the city, never an empty pin
   await shows(tid("draw-place"), CITY, "the canvas header shows the city");

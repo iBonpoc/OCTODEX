@@ -114,16 +114,31 @@ export function measurementOf(g: GutterData, id: string): { m: MeasurementRow; e
 /** the module's data as a place gets it (DB.moduleData.gutters, unknown to the core) */
 export const asGutterData = (data: unknown): GutterData => gutterData({ moduleData: { [KEY]: data } });
 
+/** whose measurements: a lead (`leadId`), an address (`propertyId`) and every lead of that address (`leadIds`) */
+export interface MeasureOf {
+  leadId?: string;
+  propertyId?: string;
+  leadIds?: readonly string[];
+  /** a lead of a client: every address of that client, each with its leads (`leadPlaces`) */
+  places?: readonly { id: string; leadIds: readonly string[] }[];
+}
+
 /**
- * the newest measurement of a lead or a property (the place's «Открыть замер»), or undefined. A property also finds the
- * measurements of its leads (`leadIds`): a lead that got the address (S3, conversion, S8b, merge) keeps its measurement
- * with an empty property — it shows on the address without a write (spec 33 П24 Б4, S4h, #704)
+ * every measurement of a lead, an address or a visit, the newest first (#5509, #873). One house — one list: the lead's own, those of its address
+ * (made from the client's card: no lead in them) and those of the address's other leads; an address sees the same ones. A lead that got the
+ * address (S3, conversion, S8b, merge) keeps its measurement with an empty property — found by `leadIds`, without a write (spec 33 П24 Б4,
+ * S4h, #704). A lead with no address yet — its own only. A lead of a client — those of all his addresses (`places`).
  */
-export function latestFor(g: GutterData, by: { leadId?: string; propertyId?: string; leadIds?: readonly string[] }): MeasurementRow | undefined {
-  const of = g.measurements.filter((m) =>
-    by.leadId ? m.leadId === by.leadId : (!!by.propertyId && m.propertyId === by.propertyId) || (!!m.leadId && !!by.leadIds?.includes(m.leadId)),
-  );
-  of.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+export function measurementsFor(g: GutterData, by: MeasureOf): MeasurementRow[] {
+  const mates = by.leadId && !by.propertyId ? undefined : by.leadIds;
+  return g.measurements
+    .filter((m) => (!!by.leadId && m.leadId === by.leadId) || (!!by.propertyId && m.propertyId === by.propertyId) || (!!m.leadId && !!mates?.includes(m.leadId)) || !!by.places?.some((p) => p.id === m.propertyId || (!!m.leadId && p.leadIds.includes(m.leadId))))
+    .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
+/** the newest of them, or undefined */
+export function latestFor(g: GutterData, by: MeasureOf): MeasurementRow | undefined {
+  const of = measurementsFor(g, by);
   // #3557: a picture nothing is traced on yet does not hide a drawing there is something to see in
   const drawn = (m: MeasurementRow) => g.elements.some((e) => e.measurementId === m.id && e.kind === "run");
   return !of[0]?.underlay || drawn(of[0]) ? of[0] : of.find(drawn) ?? of[0];
@@ -135,28 +150,45 @@ export interface MeasureDoors {
   view: string;
 }
 
+/** the canvas of a new measurement linked to a lead / an address */
+export const newMeasureHref = (to: MeasureDoors, by: MeasureOf): string =>
+  `${to.draw}?${[by.leadId ? `lead=${encodeURIComponent(by.leadId)}` : "", by.propertyId ? `property=${encodeURIComponent(by.propertyId)}` : ""].filter(Boolean).join("&")}`;
+export const viewHref = (to: MeasureDoors, id: string): string => `${to.view}?m=${encodeURIComponent(id)}`;
+
 /**
  * where «Замер желобов» goes for a lead / an address (spec 33 П25.3 В): its newest measurement's card, else the canvas
  * of a new one linked to it (nothing to look at yet; «Готово» → the card)
  */
-export function measureHref(to: MeasureDoors, g: GutterData, by: { leadId?: string; propertyId?: string; leadIds?: readonly string[] }): { href: string; open?: MeasurementRow } {
+export function measureHref(to: MeasureDoors, g: GutterData, by: MeasureOf): { href: string; open?: MeasurementRow } {
   const m = latestFor(g, by);
-  if (m) return { href: `${to.view}?m=${encodeURIComponent(m.id)}`, open: m };
-  const draw = to.draw;
-  const q = [by.leadId ? `lead=${encodeURIComponent(by.leadId)}` : "", by.propertyId ? `property=${encodeURIComponent(by.propertyId)}` : ""].filter(Boolean).join("&");
-  return { href: `${draw}?${q}` };
+  return m ? { href: viewHref(to, m.id), open: m } : { href: newMeasureHref(to, by) };
+}
+
+/** a row of the client's choice: an address (its one measurement or a new one), or one of the several measurements of an address (`m`) */
+export interface ClientPlaceRow {
+  id: string;
+  address: string;
+  city?: string;
+  href: string;
+  m?: MeasurementRow;
 }
 
 /**
  * «Замер желобов» on a client's card (spec 33 П24 А3, #697): the measurement is always an address's — one address →
  * straight to it; several → pick; none → the client's card says to add one first. #2271: worked out from the addresses the
- * card gives (`places`) at the press — no screen in between
+ * card gives (`places`) at the press — no screen in between. #5509: an address with several measurements gives a row for each (one choice,
+ * never two in a row); `one` — they are all of one address
  */
 export function clientStartFor(to: MeasureDoors, g: GutterData, places: readonly { id: string; address: string; city?: string; leadIds: readonly string[] }[]) {
-  const go = (p: { id: string; leadIds: readonly string[] }) => measureHref(to, g, { propertyId: p.id, leadIds: p.leadIds }).href;
   if (!places.length) return { kind: "none" as const };
-  if (places.length === 1) return { kind: "go" as const, href: go(places[0]!) };
-  return { kind: "pick" as const, places: places.map((p) => ({ id: p.id, address: p.address, city: p.city, href: go(p) })) };
+  const rows = places.flatMap((p): ClientPlaceRow[] => {
+    const by = { propertyId: p.id, leadIds: p.leadIds };
+    const ms = measurementsFor(g, by);
+    if (ms.length > 1) return ms.map((m) => ({ id: m.id, address: p.address, href: viewHref(to, m.id), m }));
+    return [{ id: p.id, address: p.address, ...(p.city ? { city: p.city } : {}), href: measureHref(to, g, by).href }];
+  });
+  if (rows.length === 1) return { kind: "go" as const, href: rows[0]!.href };
+  return { kind: "pick" as const, one: places.length === 1, places: rows };
 }
 
 /** the same from the phone's data (the start screen of an old link) */
@@ -287,15 +319,24 @@ export function linkProperty(store: ModuleStore, ref: string, propertyId: string
   return asUndo(undo);
 }
 
+/** the measurement goes to an address of the client its lead is of; a lead the phone does not know — of the client its address was of */
+function leadStays(db: Pick<DB, "leads" | "properties">, m: MeasurementRow, to: { propertyId: string; customerId?: string }): boolean {
+  const of = (id: string | null | undefined) => (id ? db.properties.find((p) => p.id === id)?.customerId : undefined);
+  const lead = db.leads.find((l) => l.id === m.leadId);
+  const was = lead ? lead.customerId : of(m.propertyId);
+  return !!was && was === (to.customerId ?? of(to.propertyId));
+}
+
 /**
  * «Привязать к другому» / «Отвязать» (founder 09.11, #692; spec 33 П24 Б5): a measurement linked by mistake goes to
  * another lead or address, or back to the drafts (`null`). Unlike linkLead / linkProperty an existing link is replaced:
- * a lead → the lead only, an address → the address only. Returns the store's «Отменить».
+ * a lead → the lead only, an address → the address only — but another address of the SAME client keeps the lead (#5511), one this phone
+ * does not know too. `customerId` — whose the address is, when it was made a moment ago (not in this render's data). Returns the store's «Отменить».
  */
-export function relink(store: ModuleStore, ref: string, to: { leadId: string } | { propertyId: string } | null): GuardedUndo | null {
+export function relink(store: ModuleStore, ref: string, to: { leadId: string } | { propertyId: string; customerId?: string } | null): GuardedUndo | null {
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m) return null;
-  const next: MeasurementRow = { ...m, leadId: to && "leadId" in to ? to.leadId : null, propertyId: to && "propertyId" in to ? to.propertyId : null };
+  const next: MeasurementRow = { ...m, leadId: to && "leadId" in to ? to.leadId : to && m.leadId && leadStays(store.db, m, to) ? m.leadId : null, propertyId: to && "propertyId" in to ? to.propertyId : null };
   if (next.leadId === m.leadId && next.propertyId === m.propertyId) return null;
   const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(next) }, apply: (d) => (next.leadId !== m.leadId ? drawnLinked(withGutterData(d, putMeasurement(next)), m.id, next.leadId) : withGutterData(d, putMeasurement(next))), coalesceKey: m.id, made: [m.id] });
   return asUndo(undo);

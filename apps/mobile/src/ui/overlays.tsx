@@ -407,6 +407,7 @@ export function Sheet({
   sticky,
   height: heightNow = "fit",
   onBack: onBackNow,
+  closeIsBack,
   help: helpNow,
   onPanelTop,
 }: {
@@ -426,6 +427,9 @@ export function Sheet({
   height?: "fit" | "medium" | "large";
   /** a nested step is a page inside the sheet, never a second sheet (DS Б1): «‹ Назад» goes to the page before */
   onBack?: () => void;
+  /** #5511: closing this sheet goes one step back (a form opened from a list that opens again): «‹ Назад» stands in the header in place of «✕» and
+   *  closes the same way, with the question about unsaved work */
+  closeIsBack?: boolean;
   /** «?» right after the title (DS Б1, Б7): what it is, then the way to where it is set or made (`to`). It opens as a page inside
    *  this sheet (header «‹ Назад» + the help's title), never a second sheet; «‹» goes back to the content as it was */
   help?: SheetHelp;
@@ -975,7 +979,7 @@ export function Sheet({
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={ask || noClose ? undefined : () => requestClose()} closeLabel={t("common.close")} back={onBack && !ask ? { label: t("common.back"), onPress: onBack } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={ask || noClose || (closeIsBack && !onBack) ? undefined : () => requestClose()} closeLabel={t("common.close")} back={ask ? undefined : onBack ? { label: t("common.back"), onPress: onBack } : closeIsBack ? { label: t("common.back"), onPress: () => requestClose() } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}

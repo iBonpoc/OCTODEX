@@ -2,7 +2,7 @@
  * e2e 5457 — «Old gutter system removal» is one service a job (#5457, #5445; the founder 26.12). Every view.
  * A lead's measurement: the 1st storey's gutter is replaced (its old guard off too), the 2nd storey's only comes off. «Готово» → the estimate has ONE line of
  * the removal, 1 ea, at the company's price for storey 2; the company's old prices by the foot give no line and stay in its list. The price list has the four rows.
- * A second measurement of the lead (storey 3 comes off) goes into the same estimate: still ONE line, by storey 3, at its price; the first counted again — one.
+ * An estimate that already holds a second measurement (made before #5509: since then each has its own; storey 3 comes off), updated: still ONE line, by storey 3, at its price; the first counted again — one.
  * «Debris haul-away» is one line for both of them too. Then the removal is the person's own ordinary line at a price nobody can place ($440): it keeps it, the
  * line says «check the price», and one tap takes the list's.
  * The measurement is put in before the app loads (h.seed). Finds things by testID and the store; waits on what it checks.
@@ -53,7 +53,12 @@ exports.run = async (h) => {
   await said.scrollIntoViewIfNeeded();
   await h.shot("estimate");
 
-  // the second measurement joins the same estimate; then each of them is counted again
+  // the estimate holds the second measurement already (before #5509 it joined): a gutter line of it is there; then each of them is counted again
+  const merged = await state();
+  const opt = merged.db.estimates.find((e) => e.id === eid).doc.options[0];
+  const gutter = opt.lines.find((l) => l.source?.measurementId === M && l.source.section === "gutter");
+  opt.lines.push({ ...gutter, id: "e2e-merged", source: { ...gutter.source, measurementId: M2 } });
+  await h.seed(KEY, merged);
   for (const [m, i] of [[M2, 0], [M, 1], [M2, 2]]) {
     if (i) {
       // its drawing changed: the measurement is a draft again
