@@ -246,7 +246,7 @@ function LineRowView(p: LineRowProps) {
   const onward = walked && p.moreProblems && p.api.nextProblem ? () => p.api.nextProblem?.(l.id) : undefined;
   const fromPrice = walked && noCostNow ? () => p.form.focus(rowFieldId(l.id, "cost")) : onward;
   // #5146: what stands at the bottom of the line — folded and open: the profit, or what it waits for
-  const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={open} />;
+  const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
   // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
@@ -335,7 +335,7 @@ function LineRowView(p: LineRowProps) {
             ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
             below={
               <>
-                {hidden || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
+                {hidden || spend !== null || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
                 <LineMarks marks={rowMarks} lineId={l.id} />
               </>
             }
@@ -343,7 +343,7 @@ function LineRowView(p: LineRowProps) {
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
-    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
+    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, spend ? t("est2.row.spend", { spend: docMoney(spend) }) : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}

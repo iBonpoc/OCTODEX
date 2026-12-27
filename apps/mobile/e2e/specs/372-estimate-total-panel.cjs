@@ -83,7 +83,7 @@ exports.run = async (h) => {
   await card.getByTestId("est-own-sections").waitFor({ timeout: 3000 });
   const front = await said("est-own-sec-own-s1");
   h.expect(/Прибыль \$400\.00/.test(front) && /себестоимость \$600\.00/.test(front) && /наценка 66\.7%/.test(front) && /маржа 40%/.test(front), `the section says its profit, cost, markup, margin (${front})`);
-  h.expect(/Нет цены или себестоимости/.test(await said("est-own-sec-own-s2")), "the section with no cost says so");
+  h.expect(/Нет себестоимости/.test(await said("est-own-sec-own-s2")), "the section with no cost says so");
   h.expect(/\$1,000\.00/.test(await said("est-tot-counted")), "partly known: the price of the lines counted");
   h.expect((await card.getByTestId("est-tot-margin").count()) === 0, "partly known: no margin of the whole");
   await card.getByTestId("est-own-sections").scrollIntoViewIfNeeded();

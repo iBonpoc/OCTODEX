@@ -24,7 +24,8 @@ export interface Loss {
 }
 
 const lineInRed = (l: CustomLine): boolean => {
-  if (isHidden(l) || isBlank(l) || l.unitCostCents === undefined) return false;
+  // #5146 (founder 26.12): no price — an expense or a price to fill («Нет цены»), not a sale below the cost; the option's total still counts it
+  if (isHidden(l) || isBlank(l) || l.unitCostCents === undefined || l.unitPriceCents === 0) return false;
   try {
     const p = lineProfit(l) as number | null;
     return p !== null && p < 0;
