@@ -90,12 +90,12 @@ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPri
 export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible"> & { source?: unknown }): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l); // #5314: one that waits for a choice says «Не выбрано»
 
 /**
- * «расход $280.00» of a hidden line (DS §8.3, spec §11.2.3): what the line costs the company — only for who sees costs and
- * never on «Экран для клиента»; null otherwise (the row says $0.00 then, as the client's total does)
+ * «расход $280.00» of a line with a cost and no price, hidden or not (DS §8.3, spec §11.2.3; founder 26.12): what the line costs
+ * the company, taken from the profit at once — only for who sees costs and never on «Экран для клиента»; null otherwise (the row says $0.00 then, as the client's total does)
  */
 export function hiddenSpend(l: CustomLine, o: { costsVisible: boolean; clientScreen: boolean }): number | null {
-  if (!isHidden(l) || !o.costsVisible || o.clientScreen) return null;
-  const f = rowFigures(l, true);
+  if (!o.costsVisible || o.clientScreen || (!isHidden(l) && (l.unitPriceCents !== 0 || !l.unitCostCents || lineOpen(l)))) return null;
+  const f = rowFigures({ ...l, clientVisible: false }, true);
   return f.profit === null ? null : -f.profit;
 }
 

@@ -26,6 +26,10 @@ describe("unit:lossCheck — the warning at the save (#1832)", () => {
   it("С4: one line in the red, the estimate in profit — the line is still warned of", () => {
     expect(lossCheck(docOf([line(10000, 12000), line(100000, 10000)]), true)).toEqual({ lines: 1, profit: null, option: null });
   });
+  it("#5146: an expense with no price (salaries) is no sale below its cost — not asked of while the estimate is in profit; in the red — asked", () => {
+    expect(lossCheck(docOf([line(100000, 10000), line(0, 80000)]), true)).toBeNull();
+    expect(lossCheck(docOf([line(100000, 40000), line(0, 80000)]), true)).toEqual({ lines: 0, profit: -20000, option: null });
+  });
   it("С5: who does not see costs (the tech) — never warned", () => {
     expect(lossCheck(docOf([line(100000, 120000)]), false)).toBeNull();
   });
