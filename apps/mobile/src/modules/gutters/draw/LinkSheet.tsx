@@ -13,7 +13,7 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { reachState } from "@/features/reach";
 import { oneOfHint } from "@/ui/requiredForm";
-import { propertyTitle } from "@/features/properties";
+import { propertyLine, propertyTitle } from "@/features/properties";
 import { AddressRows } from "@/features/client/AddressRows";
 import { Button, Segmented, TextField } from "@/ui/controls";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
@@ -76,7 +76,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     reset();
     onClose();
     if (onLinked) onLinked(undo, who);
-    else toast.show(had ? t("mod.gutters.new.had", { place: propertyTitle(had) }) : t("mod.gutters.link.done", { who }), undo ?? undefined);
+    else toast.show(had ? t("mod.gutters.new.had", { place: propertyLine(had) }) : t("mod.gutters.link.done", { who }), undo ?? undefined);
   };
   /** to an address of his; `made` — the undo of one just added, one «Вернуть» for both; `had` — typed as new, but he has it (#5511) */
   const toPlace = (c: Customer, p: Property, from: { made?: GuardedUndo; had?: boolean } = {}) => {

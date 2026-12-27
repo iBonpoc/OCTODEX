@@ -363,15 +363,16 @@ describe("unit:gutterData — M5b: places and «Сделать заявкой» 
     const ctx = { role: "tech" as const, leadId: "l1", propertyId: "p1" };
     expect(placeActions("lead", on, ctx, undefined, {})).toEqual([expect.objectContaining({ labelKey: "mod.gutters.measure", icon: "measure", href: "/module/gutters/draw?lead=l1&property=p1", module: "gutters" })]);
     const data = { gutters: g([{ leadId: "l1", updatedAt: "2026-11-01" }, { leadId: "l1", updatedAt: "2026-11-05" }, { leadId: "l2", updatedAt: "2026-11-09" }]) };
-    expect(placeActions("lead", on, ctx, undefined, data)).toEqual([expect.objectContaining({ labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m1" })]); // #4443 «Чертёж»; П25.3 В: the card, not the canvas
+    expect(placeActions("lead", on, ctx, undefined, data)).toEqual([expect.objectContaining({ labelKey: "mod.gutters.drawing", icon: "ruler", href: "/module/gutters/view?m=m1" }), expect.objectContaining({ id: "measure-new", href: "/module/gutters/new?lead=l1" })]); // #5509 «Новый замер» beside it; #4443 «Чертёж»; П25.3 В: the card, not the canvas
     expect(placeActions("lead", on, { role: "director" }, undefined, data)).toEqual([]);
   });
-  it("#4472: something drawn on the lead's measurement → only «Чертёж» (no «＋ Смета из замера»; the step is the module's `leadStep`)", async () => {
+  it("#4472: something drawn on the lead's measurement → «Чертёж» and «Новый замер» (#5509; no «＋ Смета из замера»; the step is the module's `leadStep`)", async () => {
     const { placeActions } = await import("../src/modules/registry");
     const ctx = { role: "sales" as const, leadId: "l1" };
     const data = { gutters: { ...g([{ leadId: "l1" }]), elements: [{ ...E, measurementId: "m0" }] } };
     expect(placeActions("lead", on, ctx, undefined, data).map((a) => [a.labelKey, a.href])).toEqual([
       ["mod.gutters.drawing", "/module/gutters/view?m=m0"],
+      ["mod.gutters.list.new", "/module/gutters/new?lead=l1"],
     ]);
   });
   it("property: its own measurements; home: «Новый замер» — «Для кого замер?» first (#3247); nothing while the module is not active", async () => {

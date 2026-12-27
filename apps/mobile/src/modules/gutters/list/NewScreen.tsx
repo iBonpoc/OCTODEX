@@ -13,7 +13,7 @@ import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
 import { ClientPicker } from "@/features/estimatePickers";
 import { clientPropertyFor } from "@/features/leads";
-import { propertyTitle } from "@/features/properties";
+import { propertyLine } from "@/features/properties";
 import { AddressRows } from "@/features/client/AddressRows";
 import { newProperty, PropertySheet } from "@/features/client/PropertySheets";
 import type { Property } from "@/data/types";
@@ -116,7 +116,7 @@ export default function NewScreen() {
         onSaved={(p) => { saved.current = p.id; }}
         onHad={(p) => {
           saved.current = p.id;
-          toast.show(t("mod.gutters.new.had", { place: propertyTitle(p) }));
+          toast.show(t("mod.gutters.new.had", { place: propertyLine(p) }));
         }}
         onClose={() => {
           // saved — the canvas once the form is gone; closed unsaved — back to his addresses, with none — to the question (or the card)

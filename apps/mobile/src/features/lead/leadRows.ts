@@ -68,7 +68,7 @@ export type LeadStep = "reply" | "client" | "next" | "lowOrWait" | "remind" | "e
 export function leadStepOf(
   l: Pick<Lead, "status" | "customerId" | "receivedAt" | "lastInboundAt">,
   turn: LeadTurn,
-  o: { servable: boolean; tech: boolean; lostReason?: boolean; module?: "make" | "update"; draft?: boolean; draftEmpty?: boolean },
+  o: { servable: boolean; tech: boolean; lostReason?: boolean; module?: "make" | "update"; draft?: boolean; draftEmpty?: boolean; /** #5509: it is of another thing than what went out (`leadDraftOf`) */ draftOther?: boolean },
 ): LeadStep | null {
   if (turn.kind === "reply") {
     // #4498 (founder 16.12 «замер уже сделан, а первым — ответить»): a new lead nobody marked answered, yet measured (the module's
@@ -84,12 +84,13 @@ export function leadStepOf(
   if (!o.servable && l.customerId && !isClosedLead(l as Lead)) return "client";
   // a task the office planned stays the step (it has a title); a visit's step (no title), no step — the estimate's own first. Waiting
   // (crm review #4491): «Потерян или подождать?» is never hidden; on a sent estimate «Напомнить» stays — only the module's step (its
-  // estimate is behind the thing, e.g. «Обновить смету») goes before it, a forgotten second draft does not
+  // estimate is behind the thing, e.g. «Обновить смету») goes before it, a forgotten second draft does not. #5509: a draft of another
+  // measurement than the one sent is not forgotten — its house still waits for its estimate
   const free = turn.kind === "noStep" || (turn.kind === "step" && !turn.title);
   const waiting = turn.kind === "wait" && turn.action !== "lostOrWait";
   if ((free || waiting) && o.module) return "module";
   // #4529 (manager 16.12, А): an empty draft ($0) is never «Отправить смету» — the lead talked to is «На связи» now, not «Ответить»
-  if ((free || (waiting && turn.about === "message")) && o.draft && !o.draftEmpty) return "send";
+  if ((free || (waiting && (turn.about === "message" || !!o.draftOther))) && o.draft && !o.draftEmpty) return "send";
   if (turn.kind === "noStep") return "next";
   // waiting after only our message (no estimate went out): nothing to remind about yet — the next step is chosen (#2760)
   if (turn.kind === "wait") return turn.action === "lostOrWait" ? "lowOrWait" : turn.about === "estimate" ? "remind" : "next";

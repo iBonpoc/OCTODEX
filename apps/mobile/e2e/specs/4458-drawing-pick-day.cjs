@@ -1,6 +1,6 @@
 /**
  * e2e 4458 — #4451: an estimate made of two Gutters drawings — «Чертёж» opens a choice, and each row says which drawing it is:
- * its name («#1» or the drawing's label) and under it the day it was changed — DS §4.5 «День в строке»: «Изменён сегодня»,
+ * its name (none — what is measured, «40 ft · 0 downspout», #5509) and under it the day it was changed — DS §4.5 «День в строке»: «Изменён сегодня»,
  * an older one «Изменён пн, 3 нояб.» (never MM/DD/YYYY: that is for the client's documents); the newest first. A row opens that
  * drawing's card. Every view. The measurements and the estimate are put in before the app loads (h.seed); the days come from
  * the spec's clock (noon of the company's day), finds by testID.
@@ -64,7 +64,7 @@ exports.run = async (h) => {
   await rowOld.waitFor({ timeout: 5000 });
   const textNew = await rowNew.innerText();
   const textOld = await rowOld.innerText();
-  h.expect(/#1/.test(textNew) && /(Изменён|Changed|Modificado) (сегодня|today|hoy)/.test(textNew), `the newer drawing: «#1» and «Изменён сегодня» (${JSON.stringify(textNew)})`);
+  h.expect(/40 ft · 0 downspout/.test(textNew) && /(Изменён|Changed|Modificado) (сегодня|today|hoy)/.test(textNew), `the newer drawing has no name: «40 ft · 0 downspout» and «Изменён сегодня» (${JSON.stringify(textNew)})`);
   h.expect(/Front/.test(textOld) && /(Изменён|Changed|Modificado) /.test(textOld) && new RegExp(`\\b${olderDay}\\b`).test(textOld), `the older drawing: its name and «Изменён <weekday>, ${olderDay} <month>» (${JSON.stringify(textOld)})`);
   h.expect(![textNew, textOld].some((x) => /\d{1,2}\/\d{1,2}\/\d{4}/.test(x)), "no MM/DD/YYYY in the app (DS §4.5)");
   const yNew = (await rowNew.boundingBox()).y;

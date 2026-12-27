@@ -42,6 +42,9 @@ export function townOf(p: Property): string | undefined {
   return hasAddress({ city: at.city, zip: at.zip }) ? propertySub(p) : undefined;
 }
 
+/** #5511: one line that tells an address from its namesake in another town: «1 Oak St, #2, Pasadena, CA 91101» */
+export const propertyLine = (p: Property): string => joinAddress(propertyTitle(p), townOf(p)) ?? "";
+
 export interface PropertyNow {
   estimates: Estimate[];
   jobs: Job[];

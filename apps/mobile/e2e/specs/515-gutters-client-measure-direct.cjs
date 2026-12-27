@@ -3,7 +3,7 @@
  * и потом резко открывается второе»; spec 33 П24 А3). Every view.
  * - one address → the measurement of that address at once: the start screen is never in the way (no frame of it, not in the
  *   history) and «назад» comes back to the client;
- * - several → a sheet of the addresses on the card, a row → that address's measurement, «назад» → the client;
+ * - several → the question «По какому адресу?» (#5511), a row → that address's measurement, «назад» → the client;
  * - none → a line «add an address» under the button, the screen stays.
  * Every URL the app goes through is recorded (pushState / replaceState / popstate), so a start screen that shows for one frame
  * and replaces itself is caught. Finds things by testID; waits on what it checks.
@@ -73,10 +73,10 @@ exports.run = async (h) => {
     await tid("client-screen-create").waitFor({ timeout: 8000 }); // #4259: «Замер» is an item of «＋»
     await reset();
     await require("../objectScreen.cjs").objCreate(p, "client-screen", "client-measure");
-    await tid(`module-gutters-measure-pick-${second.id}`).waitFor({ timeout: 8000 });
-    h.expect(path() === `/client/${many.id}`, "the sheet opens on the client's card — no screen yet");
+    await tid(`measure-place-${second.id}`).waitFor({ timeout: 8000 });
+    h.expect(path() === "/module/gutters/new" && qp("customer") === many.id, "the question which address, of this client");
     await h.shot("pick");
-    await tid(`module-gutters-measure-pick-${second.id}`).click();
+    await tid(`measure-place-${second.id}`).getByRole("button").click();
     await p.waitForURL((u) => u.pathname === "/module/gutters/draw" && u.searchParams.get("property") === second.id, { timeout: 8000 });
     await sheetGone(p);
     const picked = await navs();

@@ -47,12 +47,15 @@ export interface PlaceCtx {
   /** #3247: a job's card — the job (its client and property come in the fields above) and its estimate, if any */
   jobId?: string;
   estimateId?: string;
-  /** #4435: an estimate's screen — the estimate itself (its lines tell a module what it was made of: «Чертёж», DS §12.2а) */
-  estimate?: Pick<import("@/data/types").Estimate, "id" | "doc">;
+  /** #4435: an estimate's screen — the estimate itself (its lines tell a module what it was made of: «Чертёж», DS §12.2а); #5509: a job and
+   *  its visit too — the job is made by ITS estimate, not by the newest thing at the address */
+  estimate?: Pick<import("@/data/types").Estimate, "id" | "doc"> & Partial<Pick<import("@/data/types").Estimate, "approval">>;
+  /** #5509: the estimates this person may see — a choice of a module's things names the estimate of each (its number) */
+  estimates?: readonly Pick<import("@/data/types").Estimate, "id" | "doc" | "number" | "status">[];
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];
-  /** #2271: the addresses of the screen's object (a client's card): what an action needs to know its target at the press —
+  /** #2271: the addresses of the screen's object (a client's card; a lead's — `leadPlaces`, #5509): what an action needs to know its target at the press —
    *  each with the leads on it */
   places?: PlaceAddress[];
   /** #3405: the direction of the business of a lead's or a visit's object — its preset key («roofing»); none — unknown
@@ -79,7 +82,9 @@ export interface ModuleAction {
     titleKey: DictKey;
     /** #4451: the line under a row that has `at` — `{day}` is the core's day in a line (DS §4.5, `useDayWord`): «Изменён пн, 14 дек.» */
     atKey?: DictKey;
-    items: { id: string; title: string; subtitle?: string; at?: string; href: string }[];
+    /** #5509: `what` — what tells the row from the others in the module's words («145 ft · 6 downspouts»): before the day; the title when
+     *  `title` is empty */
+    items: { id: string; title: string; what?: { key: DictKey; params: Record<string, string | number> }; subtitle?: string; at?: string; /** its estimate's number, last in the line */ ref?: string; href: string }[];
   };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
@@ -94,13 +99,18 @@ export interface ModuleAction {
 /** #4451: the line under a row of a choice — the module's own, else the day of its `at` (DS §4.5 «День в строке») in the
  *  module's words («Изменён пн, 14 дек.»); neither — none, as before. Pure */
 export function pickLine(
-  it: { subtitle?: string; at?: string },
+  it: Pick<PickItem, "subtitle" | "at" | "what" | "ref"> & { title?: string },
   atKey: DictKey | undefined,
-  t: (k: DictKey, p?: Record<string, string>) => string,
+  t: (k: DictKey, p?: Record<string, string | number>) => string,
   dayWord: (iso: string, mid?: boolean) => string,
 ): string | undefined {
-  return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
+  const day = it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
+  return [it.title && it.what ? t(it.what.key, it.what.params) : undefined, day, it.ref].filter(Boolean).join(" · ") || undefined;
 }
+type PickItem = NonNullable<ModuleAction["pick"]>["items"][number];
+/** #5509: the row's title: its own, else what is in it. Pure */
+export const pickTitle = (it: Pick<PickItem, "title" | "what">, t: (k: DictKey, p?: Record<string, string | number>) => string): string =>
+  it.title || (it.what ? t(it.what.key, it.what.params) : "—");
 
 /** #4471: a lead's step a module gives (`ModuleDef.leadStep`): make the estimate of its thing, or update the one made of it. Only these
  *  two — the step after them («Отправить смету») stays the core's (`leadStepOf`); a module never gives it */
@@ -352,6 +362,11 @@ export interface ModuleDef {
    * what the thing is. Pure; `data` — DB.moduleData[key]; null — the module has nothing for this lead. `reasonKey` (#4493) — the
    * module's «why» under the step («Замер готов — сметы по нему ещё нет», «Замер изменился после сметы»): `update` always says why.
    */
+  /**
+   * #5509: the module's things an estimate is made of (their ids; none — not of this module's). The core compares two estimates by it — a draft
+   * of another thing than what went out is no forgotten second draft (`leadDraftOf`) — and never knows what the thing is. Pure.
+   */
+  estimateThings?: (e: Pick<import("@/data/types").Estimate, "doc">) => string[];
   leadStep?: (lead: { id: string; propertyId?: string }, db: import("@/data/types").DB, data: unknown) => ModuleLeadStep | null;
   /**
    * #4338: pages the module adds at the end of the client's INVOICE (the «Materials» appendix: what goes on the house — words only, no
@@ -578,6 +593,10 @@ export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k
 /** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
 export const madeUpCostOf = (catalog: readonly import("@/data/types").CatalogItem[], line: import("@octo/estimating-engine").CustomLine): boolean =>
   allModules().some((d) => d.madeUpCost?.(catalog, line) ?? false);
+
+/** #5509: the things of every module this estimate is made of — usable or not: what it was made of does not change with a trial */
+export const estimateThingsOf = (e: Pick<import("@/data/types").Estimate, "doc">): string[] =>
+  allModules().flatMap((d) => (d.estimateThings?.(e) ?? []).map((id) => `${d.key}:${id}`));
 
 /** #4471: the lead's step from a module — the first active module that has one; a module that fails gives none (as purchaseLines) */
 export function moduleLeadStep(db: import("@/data/types").DB, leadId: string, now = Date.now()): (ModuleLeadStep & { module: string }) | null {

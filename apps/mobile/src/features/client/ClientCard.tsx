@@ -35,7 +35,7 @@ import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
 import { clientSectionKeys, jobChain, routeTargetOf, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
-import { clientMeasureAction, clientPlaceCtx } from "@/features/client/clientMeasure";
+import { clientMeasureActions, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientOverview, ClientSum, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
@@ -138,8 +138,9 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const route = (p: Property) => Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(propertyMapQuery(p))}`).catch(() => {});
   // #2996: «Замер» is the measuring module's measurement (never a new estimate); no such module — no icon
   // #3247: the icon presses the module's action as its row did (#2271): several addresses — their sheet on the card, none — a line
-  const measureAct = canServe(db, c.id) ? clientMeasureAction(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : undefined;
-  const measureActs = measureAct ? [measureAct] : [];
+  const measureActs = canServe(db, c.id) ? clientMeasureActions(db, role, clientPlaceCtx(db, c.id, r.leadIds, r.properties)) : [];
+  const measureAct = measureActs.find((a) => a.id === "measure");
+  const measureNew = measureActs.find((a) => a.id === "measure-new"); // #5509: something is measured — «Чертёж» opens it, this one creates
   const measure = useModulePress(measureActs);
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of five words-and-icons became the contact row — the phone
   // (the name is the big title) and the circles ☎ · SMS · route; the mail and the addresses are in «⌄», «Замер» is in «＋»
@@ -252,7 +253,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           a11y: t("proto.client.createFor", { name: c.name }),
           items: [
             { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
-            ...(measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] : []),
+            ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
+            ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
           ],
         }
       : undefined
@@ -264,7 +266,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           { key: "note", label: t("proto.client.note"), icon: "note" as const, testID: "client-create-note" },
           { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
           // #4259: «Замер» left the head's row of icons for «＋» (what is made for the client)
-          ...(measureAct ? [{ key: "measure", label: t("w2b.client.measure"), icon: "measure" as const, testID: "client-measure" }] : []),
+          ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
+          ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
         ],
       };
   const onCreate = (k: string) => {
@@ -274,6 +277,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     if (k === "note") return look === "line" ? setPanel("log") : onSection("log");
     if (k === "property") return setNewProp(newProperty(c.id));
     if (k === "measure" && measureAct) return measure.press(measureAct);
+    if (k === "measureNew" && measureNew) return measure.press(measureNew);
   };
   const more: MoreAction = [
     ...(office

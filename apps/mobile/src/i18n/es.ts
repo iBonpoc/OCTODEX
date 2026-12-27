@@ -4272,7 +4272,7 @@ export const es: Dict = {
   "mod.gutters.new.had": "El cliente ya tiene esta dirección: {place}",
   "mod.gutters.list.empty": "Aún no hay mediciones",
   "mod.gutters.list.emptyHint": "Dibuje los gutters: todo se guarda solo, también un borrador sin cliente.",
-  "mod.gutters.list.help": "Aquí están las mediciones de gutter, también los borradores sin cliente, las nuevas arriba. Toque una para ver el plano y lo que hay en la casa. Una nueva se empieza con «＋» mientras el módulo esté activo.",
+  "mod.gutters.list.help": "Aquí están las mediciones de gutter, también los borradores sin cliente, las nuevas arriba. Toque una para ver el plano y lo que hay en la casa. Una nueva se empieza con «＋» mientras el módulo esté activo. Cada medición tiene su propio presupuesto; si uno anterior reúne varias, cada una muestra solo la suma de sus propias líneas, sin descuento ni impuesto.",
   "mod.gutters.list.action": "Mediciones",
   "mod.gutters.list.tab": "Gutters",
   "mod.gutters.list.lead": "Lead: {name}",

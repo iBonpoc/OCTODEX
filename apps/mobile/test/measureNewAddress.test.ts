@@ -7,7 +7,7 @@ vi.mock("@/cloud/client", () => ({ supabase: {} }));
 
 import type { DB, Property } from "../src/data/types";
 import { addressHeAlreadyHas } from "../src/features/clientDuplicates";
-import { townOf } from "../src/features/properties";
+import { propertyLine, townOf } from "../src/features/properties";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
 import { gutterData, putMeasurement, relink, withGutterData } from "../src/modules/gutters/data";
 import { newMeasurementOf } from "../src/modules/gutters/newMeasurement";
@@ -79,6 +79,7 @@ describe("Н3: relink inside one client keeps the lead", () => {
 
 it("Н4: the town under the street — never a lone «CA»", () => {
   expect(townOf(at("a", "gc", "1 Oak St", { city: "CA", place: { city: "", state: "CA", zip: "" } }))).toBeUndefined();
+  expect(propertyLine(at("a", "gc", "1 Oak St", { unit: "2B" }))).toBe("1 Oak St, #2B, Pasadena, CA 91101"); // the toast «уже есть у клиента»
   expect(townOf(at("a", "gc", "1 Oak St"))).toBe("Pasadena, CA 91101");
   expect(townOf(at("a", "gc", "1 Oak St", { city: "Pasadena, CA", place: undefined }))).toBe("Pasadena, CA");
 });

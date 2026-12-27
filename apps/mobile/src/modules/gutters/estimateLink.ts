@@ -11,15 +11,16 @@
 import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty } from "@octo/estimating-engine";
 import type { DocAttachPage } from "@/features/docPages";
 import { pagesProblem } from "@/features/docPages";
-import type { DB, Estimate, EstimateDoc } from "@/data/types";
+import type { DB, Estimate, EstimateDoc, Lead } from "@/data/types";
 import { estimateTitle, exemptDoc, namesHidden, newDoc, noPriceMark, titleToSave, uid } from "@/features/estimateDoc";
 import { companyTax } from "@/features/estimateTax";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
 import { moduleActive, type ModuleEstimateStore } from "../registry";
+import { servesTrade, tradeKeyOf } from "../placeTrade";
 import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
-import { asGutterData, gutterData, K, KEY, latestFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
+import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, removalStorey, serviceAt, servicesBehind, type ServicesPlan, type ServiceSay } from "./removalLine";
@@ -48,22 +49,41 @@ export const estimatesOf = (db: Pick<DB, "estimates">, measurementId: string): E
 export const signedOn = (db: Pick<DB, "estimates">, measurementId: string) => db.estimates.some((e) => SIGNED.has(e.status) && hasLinesOf(e, measurementId));
 
 /**
+ * #5509 (the founder 26.12: «делается второй замер, делается отдельная смета сразу… Не вместе»): the estimate holds gutters of ANOTHER measurement:
+ * its lines, its part of the one removal / haul (`source.removal`), or the lines left in the module's section by a measurement that was deleted
+ * (`detachDoc` takes their mark off, not their feet). Any option counts. A section with no line left in it holds nothing.
+ */
+const holdsAnother = (e: Pick<Estimate, "doc">, measurementId: string): boolean =>
+  !!e.doc?.options?.some((o) => {
+    const sections = new Set((o.sections ?? []).filter((x) => x.module === KEY && x.id !== sectionIdOf(measurementId)).map((x) => x.id));
+    return o.lines.some((l) => {
+      const s = sourceOf(l);
+      if (s?.module === KEY) return (!!s.measurementId && s.measurementId !== measurementId) || Object.keys(s.removal ?? {}).some((id) => id !== measurementId);
+      return !!l.sectionId && sections.has(l.sectionId);
+    });
+  });
+
+/**
  * #2990 (founder 27.11: «привязал чертёж к лиду… что должно произойти? непонятно»): the estimates the measurement's lead (or its client's
- * address) already has WITHOUT this measurement's lines — the card says so («У … уже есть смета EST-0006 · Отправлена»), not «Без сметы».
- * Declined ones are left out; the newest number first (the one shown is [0]).
+ * address) already has WITHOUT a measurement in them — the card says so («У … уже есть смета EST-0006 · Отправлена»), not «Без сметы».
+ * #5509: one with another measurement's lines is that measurement's — nothing to say about it here. Declined ones are left out; the newest
+ * number first (the one shown is [0]). #5511: a measurement that has its address — only that address's estimates: a lead of a client with several
+ * houses has a draft for one, and the drawing of another never goes into it. One without an address — its lead's.
+ * Two leads at one address: a measurement of one never goes into the other's estimate (one with no lead — it may).
  */
 export function otherEstimates(db: Pick<DB, "estimates">, m: Pick<MeasurementRow, "id" | "leadId" | "propertyId">): Estimate[] {
   if (!m.leadId && !m.propertyId) return [];
   return db.estimates
-    .filter((e) => e.status !== "declined" && !hasLinesOf(e, m.id) && ((!!m.leadId && e.leadId === m.leadId) || (!!m.propertyId && e.propertyId === m.propertyId)))
+    .filter((e) => e.status !== "declined" && !hasLinesOf(e, m.id) && !holdsAnother(e, m.id) && !(m.leadId && e.leadId && e.leadId !== m.leadId) && (m.propertyId ? e.propertyId === m.propertyId || (!e.propertyId && !!m.leadId && e.leadId === m.leadId) : e.leadId === m.leadId))
     .sort((a, b) => (b.number ?? "").localeCompare(a.number ?? "", "en", { numeric: true }));
 }
 
 /**
- * #3027 (founder 26.11, #3047 А, #3048 А, решение #3054; spec 70 §4.2): ONE estimate for the whole job — which one a measurement's
- * lines go to. 1) the estimate with its lines (`own`); 2) else the lead's / the address's open DRAFT without them; 3) else its sent
- * one without an answer (it becomes «Изменена после отправки» — «Отправить изменения», #2637); 4) else a new one. A signed or a
- * declined one is never joined (a signed one gets «Доп. смета», #2728).
+ * Which estimate a measurement's lines go to (#3027, #3047 А, #3048 А; spec 70 §4.2; #5509 — each measurement its own estimate, never asked).
+ * 1) the estimate with its lines (`own`) — one that holds several measurements since before #5509 stays so and is updated as before; 2) else the
+ * lead's / the address's open DRAFT with no other measurement in it (begun by hand); 3) else such a sent one without an answer (it becomes
+ * «Изменена после отправки» — «Отправить изменения», #2637); 4) else a new one. A signed or a declined one is never joined (a signed one gets
+ * «Доп. смета», #2728).
  */
 export type EstimateTarget = { kind: "own"; estimate: Estimate } | { kind: "join"; estimate: Estimate } | { kind: "new" };
 export function estimateTarget(db: Pick<DB, "estimates">, m: Pick<MeasurementRow, "id" | "leadId" | "propertyId">): EstimateTarget {
@@ -119,8 +139,25 @@ export function estimateOfMeasurement(db: Pick<DB, "estimates">, measurementId: 
  */
 export function measurementsOfEstimate(data: unknown, e: Pick<Estimate, "doc">): MeasurementRow[] {
   const g = gutterData({ moduleData: { [KEY]: data } });
-  const ids = new Set((e.doc?.options ?? []).flatMap((o) => o.lines.map((l) => sourceOf(l)).filter((s) => s?.module === KEY && typeof s.measurementId === "string").flatMap((s) => [s!.measurementId!, ...Object.keys(s!.removal ?? {})])));
+  const ids = new Set(measurementIdsOf(e));
   return g.measurements.filter((m) => ids.has(m.id)).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+}
+
+/** the ids of the measurements the estimate has lines of (`ModuleDef.estimateThings`); those only its one removal counts — too */
+export const measurementIdsOf = (e: Pick<Estimate, "doc">): string[] => [
+  ...new Set((e.doc?.options ?? []).flatMap((o) => o.lines.map((l) => sourceOf(l)).filter((s) => s?.module === KEY && typeof s.measurementId === "string").flatMap((s) => [s!.measurementId!, ...Object.keys(s!.removal ?? {})]))),
+];
+
+/**
+ * #5509: whose drawings a JOB is made by — the measurements of ITS estimate (of the option the client signed), never the newest of the address:
+ * two measurements of one house are two estimates and two jobs. `null` — the estimate says nothing of it (none, or no line of a measurement).
+ * A measurement that is not on this phone is left out: nothing is offered rather than another one's drawing.
+ */
+export function measurementsOfJob(data: unknown, e: (Pick<Estimate, "doc"> & Partial<Pick<Estimate, "approval">>) | undefined): MeasurementRow[] | null {
+  if (!e?.doc) return null;
+  const signed = e.doc.options.filter((o) => o.id === e.approval?.optionId);
+  const of = { doc: signed.length ? { ...e.doc, options: signed } : e.doc };
+  return measurementIdsOf(of).length ? measurementsOfEstimate(data, of) : null;
 }
 
 /**
@@ -580,10 +617,32 @@ const ESTIMATE_NS = "3b8e6f2a-9c41-5d07-8e3a-2f6b0c9d4a17";
  * from the company, the measurement and how many estimates already carry its lines (a declined one makes the next a new id).
  * Two phones that both press «Готово» offline make the same id: the server keeps one estimate (its insert leaves an existing
  * row as it is, cloud/ops saveEstimate), the second save is a new version of it — never a second estimate for the job.
+ * #5509: never the id of an estimate that is here: one made of this measurement and left by its lines (a person deleted them, another
+ * measurement or his own lines stay in it) keeps its id — the next free one is taken, the same on both phones. One the phone does not have (in the trash)
+ * cannot be told here.
  */
 export function newEstimateId(db: Pick<DB, "company" | "estimates">, measurementId: string): string {
   const made = db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)))).length;
-  return uuidV5(ESTIMATE_NS, `${db.company?.id ?? ""}:gutters:estimate:${measurementId}:${made}`);
+  const taken = new Set(db.estimates.map((e) => e.id));
+  for (let n = made; ; n++) {
+    const id = uuidV5(ESTIMATE_NS, `${db.company?.id ?? ""}:gutters:estimate:${measurementId}:${n}`);
+    if (!taken.has(id)) return id;
+  }
+}
+
+/**
+ * #5509: a second estimate of the same address is not a twin of the first: «Gutters (2) — 12 Oak St» (before the address: a
+ * phone's row cuts the end). The number tells them apart too, but it
+ * comes from the server — offline both rows would say the same. A declined one's title is free again.
+ */
+function freeTitle(db: Pick<DB, "estimates">, title: string, at: { customerId: string; propertyId: string }): string {
+  const taken = new Set(db.estimates.filter((e) => e.status !== "declined" && e.customerId === at.customerId && e.propertyId === at.propertyId).map((e) => e.title));
+  if (!taken.has(title)) return title;
+  const cut = title.includes(" — ") ? title.indexOf(" — ") : title.length;
+  const nth = (n: number) => `${title.slice(0, cut)} (${n})${title.slice(cut)}`;
+  let n = 2;
+  while (taken.has(nth(n))) n++;
+  return nth(n);
 }
 
 /**
@@ -595,7 +654,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const db = store.db;
   // the module first: a lead's client is made only for an estimate that will be (review M8b №1, rule 5)
   if (!moduleActive(db.company, KEY)) return { ok: false, reason: "off" };
-  // #3027: one estimate for the job — its own, else the lead's / the address's open one (a section «Gutters» in it), else a new one
+  // #3027, #5509: its own estimate, else the lead's / the address's open one with no other measurement (a section «Gutters» in it), else a new one
   const to = estimateTarget(db, x.m);
   const e = to.kind === "new" ? undefined : to.estimate;
   if (e && SIGNED.has(e.status)) return { ok: false, reason: "signed" };
@@ -603,6 +662,9 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // app.can_edit_estimate: the office, or a tech on his own draft. Anything else is refused before a thing is written
   // (no revision, no «ready», no toast) — the server would refuse it and the phone would keep what the base does not.
   if (e && x.who?.role === "tech" && !(e.status === "draft" && !!e.createdBy && e.createdBy === x.who.me)) return { ok: false, reason: "notHere" };
+  // #5509: a new estimate never goes over one that is there — asked before a thing is written
+  const estimateId = e?.id ?? newEstimateId(db, x.m.id);
+  if (!e && db.estimates.some((q) => q.id === estimateId)) return { ok: false, reason: "notHere" };
   // #1138 (review of #1169 Б1): a NEW estimate only where the person may make one (a tech: a property he works at, the
   // server's estimates_insert) — asked before anything is written: no revision, no «ready», no client from the lead, no
   // false «Смета составлена». The property it would be at: the lead's (or its client's), else the measurement's own.
@@ -629,7 +691,10 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   }
   if (!target && x.m.propertyId) {
     const p = db.properties.find((q) => q.id === x.m.propertyId);
-    if (p) target = { customerId: p.customerId, propertyId: p.id, undo: NO_UNDO };
+    // #5509: made from the address, yet surely the business of its one lead in work — sent and signed, the estimate moves that lead
+    // (a tech's phone has only the leads given to him: «the one» there may be one of several — not tied)
+    const lead = p && x.who?.role !== "tech" && leadOfAddress(db, gutterData(db).measurements.find((q) => q.id === x.m.id) ?? x.m);
+    if (p) target = { customerId: p.customerId, propertyId: p.id, undo: NO_UNDO, ...(lead && lead.customerId === p.customerId ? { leadId: lead.id } : {}) };
   }
   if (!target) return { ok: false, reason: "noClient" };
 
@@ -665,14 +730,13 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
   const doc = withRulesMark(x.appendix === undefined ? withDrawing : withPageId(withDrawing, appendixIdOf(x.m.id), x.appendix ?? undefined), x.m.id, rulesMark(db.company?.modules?.gutters?.settings));
-  const estimateId = e?.id ?? newEstimateId(db, x.m.id);
   const t = target;
   const undoSave = store.saveEstimate({
     id: estimateId,
     customerId: t.customerId,
     propertyId: t.propertyId,
     // #4495: an estimate named by its lines before (the title `estimateTitle` made of them, no one typed it) takes the module's title
-    title: e?.title && !(x.title && e.doc && (e.title === estimateTitle(e.doc, x.fallbackTitle) || namesHidden(e.title, doc, e.doc))) ? titleToSave(e.title, doc, x.fallbackTitle, e.doc) : x.title ?? estimateTitle(doc, x.fallbackTitle),
+    title: e?.title && !(x.title && e.doc && (e.title === estimateTitle(e.doc, x.fallbackTitle) || namesHidden(e.title, doc, e.doc))) ? titleToSave(e.title, doc, x.fallbackTitle, e.doc) : e ? (x.title ?? estimateTitle(doc, x.fallbackTitle)) : freeTitle(db, x.title ?? estimateTitle(doc, x.fallbackTitle), t),
     doc,
     ...(t.leadId ? { leadId: t.leadId } : {}),
   });
@@ -749,15 +813,59 @@ export function removeMeasurementDetached(store: ModuleEstimateStore & { role?: 
   return undoAll(store, [del, ...saves]);
 }
 
+type StepDB = Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company" | "catalog" | "leads" | "serviceCategories">>;
+
+/** a lead still being sold: neither won, lost nor declined */
+const inWork = (l: { status: string }) => !["won", "lost", "declined"].includes(l.status);
+
+/** #5509: the one lead in work a measurement made from the address (no lead in it) is surely the business of — the rules of `addressMeasurement` */
+function leadOfAddress(db: StepDB, m: MeasurementRow): Lead | undefined {
+  const at = m.leadId || !m.propertyId ? [] : (db.leads ?? []).filter((l) => l.propertyId === m.propertyId && inWork(l));
+  const lead = at.length === 1 ? at[0] : undefined;
+  return lead && servesLead(db, lead) && cameBefore(lead, m) ? lead : undefined;
+}
+const servesLead = (db: StepDB, lead: Lead) => servesTrade([KEY], tradeKeyOf({ serviceCategories: db.serviceCategories ?? [] }, lead.serviceCategoryId));
+const cameBefore = (lead: Lead, m: MeasurementRow) => Date.parse(m.updatedAt ?? "") >= Date.parse(lead.receivedAt);
+
+/**
+ * #5509: the newest measurement of the lead's ADDRESS (made from the client's card — no lead in it) that is this lead's business. Seen on the
+ * lead is every measurement of the house; a step is given only when it is surely this lead's:
+ *  - the lead is in work and the only such one at the address (two — nobody knows whose: the measurement's own card makes the estimate);
+ *  - it is a gutters lead, or one of an unknown direction (a roofing lead gets no step of this module, #3405);
+ *  - the measurement was touched after the lead came (an old one of the house does not stand over «Ответить» of a new lead);
+ *  - no estimate of it, or the open one its lines would join, is another lead's; none is signed.
+ */
+function addressMeasurement(g: GutterData, leadId: string, db: StepDB): MeasurementRow | undefined {
+  const lead = db.leads?.find((l) => l.id === leadId);
+  if (!lead?.propertyId) return undefined;
+  const mine = (e: Estimate) => !e.leadId || e.leadId === leadId;
+  return measurementsFor(g, { propertyId: lead.propertyId }).find((m) => {
+    if (leadOfAddress(db, m)?.id !== leadId || signedOn(db, m.id) || !estimatesOf(db, m.id).every(mine)) return false;
+    const to = estimateTarget(db, m);
+    return to.kind === "new" || mine(to.estimate);
+  });
+}
+
 /**
  * #4472 (#4461, DS §12.2а п.1): the lead's step from its newest drawing — «Сделать смету» / «Обновить смету» (`ModuleDef.leadStep`, #4471).
  * The card of the measurement opens with estimate=1 and asks (a press writes). Nothing drawn, in step with the drawing, signed — no step:
- * the core's own («Отправить смету») stands. `view` — the card's route. Pure.
+ * the core's own («Отправить смету») stands. #5509: the lead's own newest measurement and its address's (`addressMeasurement`) — the newer of
+ * those that need a step, so neither hides the other's. Every measurement of the lead is asked, the newest first: each has its own estimate, an
+ * older one without it is not silent. `view` — the card's route. Pure.
  */
-export function gutterLeadStep(view: string, lead: { id: string }, db: Pick<DB, "estimates"> & Partial<Pick<DB, "moduleData" | "company" | "catalog">>, data: unknown): import("../registry").ModuleLeadStep | null {
+export function gutterLeadStep(view: string, lead: { id: string }, db: StepDB, data: unknown): import("../registry").ModuleLeadStep | null {
   const g = asGutterData(data);
-  const m = latestFor(g, { leadId: lead.id });
-  if (!m) return null;
+  const steps = [...measurementsFor(g, { leadId: lead.id }), addressMeasurement(g, lead.id, db)]
+    .filter((m): m is MeasurementRow => !!m)
+    .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  for (const m of steps) {
+    const s = stepOf(view, g, m, db);
+    if (s) return s;
+  }
+  return null;
+}
+
+function stepOf(view: string, g: GutterData, m: MeasurementRow, db: StepDB): import("../registry").ModuleLeadStep | null {
   const a = estimateAction(db, m, g.elements.some((e) => e.measurementId === m.id && e.kind === "run"));
   if (a.kind !== "make" && a.kind !== "update") return null;
   return {

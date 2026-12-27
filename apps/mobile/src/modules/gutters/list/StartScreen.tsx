@@ -9,20 +9,24 @@ import { router, useLocalSearchParams, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { moduleHref } from "@/modules/registry";
+import { moduleHref, pickLine, pickTitle } from "@/modules/registry";
 import { Button } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { T } from "@/ui/primitives";
 import { Card, Screen } from "@/ui/surfaces";
-import { clientStart } from "../data";
+import { useDayWord } from "@/features/useDayWord";
+import { clientStart, gutterData } from "../data";
+import { clientPick } from "../measurements";
 
 export default function StartScreen() {
   const { db } = useStore();
   const { t } = useI18n();
+  const dayWord = useDayWord();
   const params = useLocalSearchParams<{ customer?: string }>();
   const customerId = typeof params.customer === "string" ? params.customer : "";
   const c = db.customers.find((x) => x.id === customerId);
   const to = clientStart({ draw: moduleHref("gutters", "draw"), view: moduleHref("gutters", "view") }, db, customerId);
+  const pick = to.kind === "pick" ? clientPick(gutterData(db), to) : null;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   // one address: no question — straight on (replace: «назад» from the canvas comes back to the client)
   useEffect(() => {
@@ -30,12 +34,12 @@ export default function StartScreen() {
   }, [to.kind, to.kind === "go" ? to.href : ""]);
   return (
     <Screen title={t("mod.gutters.measure")} help={{ body: t("mod.gutters.help.start"), to: { href: moduleHref("gutters", "list") as Href, label: t("mod.gutters.view.toList") } }} subtitle={c?.name} back={back}>
-      {to.kind === "pick" ? (
+      {pick ? (
         <>
-          <T v="body" tone="mut">{t("mod.gutters.start.pick")}</T>
+          <T v="body" tone="mut">{t(pick.titleKey)}</T>
           <ListGroup separate testID="start-places">
-            {to.places.map((p) => (
-              <GroupRow key={p.id} testID={`start-place-${p.id}`} title={p.address || t("lead.noAddress")} subtitle={p.city} lead={{ icon: "property" }} chevron onPress={() => router.replace(p.href as Href)} />
+            {pick.items.map((p) => (
+              <GroupRow key={p.id} testID={`start-place-${p.id}`} title={pickTitle(p, t)} subtitle={pickLine(p, pick.atKey, t, dayWord)} lead={{ icon: "property" }} chevron onPress={() => router.replace(p.href as Href)} />
             ))}
           </ListGroup>
         </>
