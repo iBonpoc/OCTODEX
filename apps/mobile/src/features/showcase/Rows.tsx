@@ -144,7 +144,7 @@ function SwipeSample() {
         <SwipeRow
           left={[{ key: "hide", label: t("est.row.hide"), icon: "eye", full: true, testID: "showcase-swipe-hide" }]}
           right={[
-            { key: "replace", label: t("est.row.replace"), icon: "refresh", testID: "showcase-swipe-replace" },
+            { key: "replace", label: t("est.row.replaceShort"), icon: "refresh", testID: "showcase-swipe-replace" },
             { key: "delete", label: t("est.row.delete"), icon: "trash", tone: "bad", testID: "showcase-swipe-delete" },
           ]}
           onAct={setLast}

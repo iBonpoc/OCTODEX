@@ -27,9 +27,9 @@ exports.run = async (h) => {
   // the open row carries the trash in its header
   await vis("est-title-ds-l1").click();
   await vis("est-trash-ds-l1").waitFor({ timeout: 3000 });
-  // the swipe is live now (РС-7c2): on the web a hint about «⋯», not a «coming» stub; the rest still wait for their components
+  // the swipe is live now (РС-7c2): with a mouse a hint about the row's menu (#5146: the swipe itself is under a finger — e2e 5517), not a «coming» stub; the rest still wait for their components
   h.expect((await p.getByTestId("showcase-rows-swipe-soon").count()) === 0, "swipe: no stub any more");
-  h.expect(/«⋯»/.test(await vis("showcase-rows-swipe").innerText()), "swipe: the web names «⋯»");
+  h.expect(/меню строки/.test(await vis("showcase-rows-swipe").innerText()), "swipe: with a mouse — the row's menu");
   for (const id of ["section", "variants", "firstHint", "notes", "fromTemplate", "required", "catalog"]) {
     await vis(`showcase-rows-${id}-soon`).waitFor({ timeout: 3000 });
     h.expect((await vis(`showcase-rows-${id}`).innerText()).length > 20, `${id}: named, with its rule`);
