@@ -1036,6 +1036,7 @@ export const es: Dict = {
   "notice.pickDate": "— elija fecha",
   "est.row.unnamed": "Sin nombre",
   "est.row.replace": "Reemplazar del catálogo…",
+  "est.row.replaceShort": "Reemplazar",
   "est.row.duplicate": "Duplicar",
   "est.row.delete": "Eliminar",
   "est.row.actions": "Acciones de la línea",

@@ -1,7 +1,7 @@
 /**
  * e2e 5517 (#5146, founder 26.12: «провести пальцем слева направо… позиция скрылась») — the row swipe in the browser under a finger,
  * REAL touches (CDP `Input.dispatchTouchEvent`, a context with `hasTouch`):
- * - a full swipe right hides a $0 line with a cost at once, «Только для вас» counts its cost, «Вернуть» brings it back;
+ * - a full swipe right hides a $0 line with a cost at once, «Только для вас» counts its cost the same, «Вернуть» brings it back;
  * - a short one only opens «Скрыть»; a priced line is not hidden by a full swipe (the pale button says why);
  * - left — «Заменить», «Удалить»; the row does not open by the gesture; a finger still scrolls the page from a row;
  * - the list of leads swipes too; with a mouse (1280) there is no swipe.
@@ -117,12 +117,12 @@ exports.run = async (h, env) => {
     await vis(p, `est-hidden-${salary}`).waitFor({ state: "detached", timeout: 4000 });
     await folded("a full swipe");
 
-    // hidden again: the cost goes into «Только для вас» (a $0 line shown to the client waits for its price and is not counted);
+    // hidden again: «Только для вас» counts its cost the same (founder 26.12: a cost is taken off at once, hidden or not);
     // one more full swipe shows it
     await swipeRow(`est-line-${salary}`, { part: 0.8 });
     await vis(p, `est-hidden-${salary}`).waitFor({ timeout: 4000 });
     const costAfter = await ownCost();
-    t.expect(/\$700\.00/.test(costBefore) && /\$1,500\.00/.test(costAfter), `the hidden line's cost is counted: ${costBefore} → ${costAfter}`);
+    t.expect(/\$1,750\.00/.test(costBefore) && /\$1,750\.00/.test(costAfter), `the line's cost is counted, shown or hidden: ${costBefore} → ${costAfter}`);
     await swipeRow(`est-line-${salary}`, { part: 0.8 });
     await vis(p, `est-hidden-${salary}`).waitFor({ state: "detached", timeout: 4000 }).catch(() => { throw new Error("a full swipe right did not show the hidden line"); });
     await folded("a full swipe of a hidden line");

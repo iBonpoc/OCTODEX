@@ -216,7 +216,7 @@ function LineRowView(p: LineRowProps) {
     ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
-  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), full: fullSwipeRuns(k, l), testID: `est-swipe-${k}-${l.id}` });
+  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], ...(k === "replace" ? { label: t("est.row.replaceShort") } : {}), tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), full: fullSwipeRuns(k, l), testID: `est-swipe-${k}-${l.id}` });
   const f = (id: "name" | "qty" | "price" | "cost") => p.form.field(rowFieldId(l.id, id));
 
   // the line's actions for the screen reader — the folded row and the open line's head take the same

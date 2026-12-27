@@ -1035,6 +1035,7 @@ export const ru = {
   "notice.pickDate": "— назначьте дату",
   "est.row.unnamed": "Без названия",
   "est.row.replace": "Заменить из каталога…",
+  "est.row.replaceShort": "Заменить",
   "est.row.duplicate": "Дублировать",
   "est.row.delete": "Удалить",
   "est.row.actions": "Действия с позицией",
