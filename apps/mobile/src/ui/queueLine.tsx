@@ -12,7 +12,7 @@ import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button } from "./controls";
 import { CardList, Card } from "./surfaces";
-import { queueLine, queueLineKey, type QueueLineSay } from "./queueLineRules";
+import { queueHintKey, queueLine, queueLineKey, type QueueLineSay } from "./queueLineRules";
 
 /** what the line says now (null — all is well: nothing waits, or it is just being sent) */
 export function useQueueLine(): QueueLineSay | null {
@@ -67,7 +67,7 @@ function QueueSheet({ visible, say, onClose }: { visible: boolean; say: QueueLin
   return (
     <Sheet visible={visible} onClose={onClose} title={t("ql.title")}>
       <T v="body" tone="mut">
-        {t(say.state === "offline" ? "ql.hintOffline" : say.state === "server" ? "ql.hintServer" : say.state === "stuck" ? "ql.hintStuck" : "ql.hintWaiting")}
+        {t(queueHintKey(say.state, queue))}
       </T>
       {queue.length ? (
         <CardList>

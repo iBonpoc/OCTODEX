@@ -4,6 +4,8 @@
  *    icon on «Главная» at any moment of it;
  * 2) no network: the line (the chip on a wide screen) with what waits; on the phone a tap opens the list; the network is back — gone.
  * 3) the server is silent on a change: quiet for 30 s, then «Ждёт отправки · 1» by itself; it answers — the line is gone;
+ *    in the quiet time «Ещё» says «Сохранено на телефоне», not «всё сохранено»;
+ * 4) a stroke of the measuring canvas: on the server in seconds, without the «Вернуть» window, and nothing said.
  * The server is put in by the browser (page.route), as 53701.
  */
 const UID = "a5521000-0000-4000-8000-000000000001";
@@ -12,6 +14,7 @@ const CU = "d5521000-0000-4000-8000-000000000001";
 const KEY = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
 const { settle } = require("../settle.cjs");
 const { closeSheet } = require("../sheet.cjs");
+const { skipLength } = require("../gutters.cjs");
 exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/];
 
 exports.run = async (h) => {
@@ -21,6 +24,9 @@ exports.run = async (h) => {
   let server = "up";
   let answer = () => {};
   const sent = [];
+  /** the tables of the measuring canvas, and when the first stroke came */
+  const drawn = {};
+  let strokeAt = null;
   let last = "Lopez";
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -28,6 +34,7 @@ exports.run = async (h) => {
   const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5521", user };
   const rows = {
     memberships: () => [{ user_id: UID, role: "owner", status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }],
+    company_modules: () => [{ module_key: "gutters", enabled: true, trial_ends_at: "2099-01-01T00:00:00Z", paid_until: null, settings: {}, row_version: 1 }],
     customers: () => [{ id: CU, company_id: CO, display_name: `Maria ${last}`, first_name: "Maria", last_name: last, status: "active", created_at: "2026-11-02T00:00:00Z" }],
   };
   await p.route("**/*.supabase.co/**", async (route) => {
@@ -49,6 +56,16 @@ exports.run = async (h) => {
     if (u.pathname === "/rest/v1/memberships" && /user_id=eq\./.test(u.search) && !/company_id=eq\./.test(u.search))
       return json([{ company_id: CO, role: "owner", status: "active", created_at: "2026-11-01T00:00:00Z", companies: { name: "Sunset Gutters" } }]);
     if (u.pathname === "/rest/v1/companies") return json([{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
+    const table = u.pathname.split("/").pop();
+    if (/^gutter_measurement/.test(table)) {
+      if (req.method() === "POST") {
+        const row = [].concat(JSON.parse(req.postData() || "[]"));
+        drawn[table] = [...(drawn[table] ?? []).filter((x) => !row.some((y) => y.id === x.id)), ...row];
+        if (table === "gutter_measurement_elements") strokeAt ??= Date.now();
+        return route.fulfill({ status: 201, body: "" });
+      }
+      return json(drawn[table] ?? []);
+    }
     return json(rows[u.pathname.split("/").pop()]?.() ?? []);
   });
   const SAYS = '[data-testid="queue-line"], [data-testid="sync-badge"], [data-testid="home-sync"], [data-testid="home-queue"]';
@@ -120,9 +137,36 @@ exports.run = async (h) => {
   await none("the network is back");
   h.expect(sent.at(-1) === "Lopez-Lee", `the server has it (${sent.join()})`);
 
+  // 4. the canvas (before 3: that one moves the clock)
+  await h.go("/module/gutters/draw");
+  await watch();
+  const at = (id) => p.getByTestId(id).locator("visible=true").first();
+  await at("draw-ask").waitFor({ timeout: 20000 });
+  await at("draw-ask-later").click();
+  await at("draw-ask-start").getByRole("button").click();
+  await at("draw-ask").waitFor({ state: "hidden", timeout: 10000 });
+  const b = await at("draw-surface").boundingBox();
+  const y = b.y + b.height * 0.42;
+  await p.mouse.move(b.x + b.width * 0.25, y);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.25 + (0.45 * i) / 12), y);
+  await p.mouse.up();
+  const t0 = Date.now();
+  await skipLength(p);
+  await emptied("the stroke");
+  for (let i = 0; i < 100 && !strokeAt; i++) await p.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+  // the canvas saves after 1 s, the queue's step is 1.5 s; with the window of 6 s it was 7 s and more
+  h.expect(strokeAt && strokeAt - t0 < 6500, `the stroke is on the server at once (${strokeAt ? strokeAt - t0 : "never"} ms)`);
+  await settle(p);
+  h.expect((await said()).length === 0, `drawing says nothing about sending (${(await said()).join(" | ")})`);
+  await h.shot("canvas");
+
   // 3. the server is silent on it: 30 s of quiet, then said by itself (last: a page loaded after `fastForward` gets a clock hours ahead)
   server = "slow";
   await rename("Lopez-Ray");
+  await inApp("/more");
+  await p.getByTestId("more-sync-ok").locator("visible=true").getByText("Сохранено на телефоне", { exact: true }).waitFor({ timeout: 8000 });
+  await h.shot("more-quiet");
   await inApp("/clients");
   await p.clock.fastForward(20_000);
   await settle(p);

@@ -338,6 +338,8 @@ interface StoreCtx {
    * «server» — the network is there, the server answers «not now» (5xx, 429, PGRST002…). `online` is false for both.
    */
   link: Link;
+  /** #5509: the queue goes or could go since then (ms): the app's start, the link back, the last change sent — useSyncSay counts its 30 s from it */
+  queueMovedAt: number;
   setOnline: (v: boolean) => number;
   queue: QueuedAction[];
   /** the signed-in person's unsent ops in every company (the account deletion removes them all, review #240 №4) */
@@ -986,12 +988,21 @@ export function StoreProvider({
   // `strict`: what the phone has only here is never «started fresh» from a broken record — its copy is kept first (A-01)
   // #4367: two windows of the web share them — merged by id; the outbox is sent by one window at a time (sendLock.ts)
   const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true, shared: true });
+  /** #5509 (review №2): how many times the other window took ops of mine out of the queue — a read that began before the last one is not taken */
+  const leftElsewhere = useRef(0);
+  const overtaken = useRef(false);
   const [outbox, setOutbox, outboxReady, outboxHealth, outboxTabs] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], {
     immediate: true,
     strict: true,
     // without the lock (an old Safari) both windows would send each other's ops: written whole as before
     shared: hasSendLock(),
-    sync: (m) => (outboxRef.current = m(outboxRef.current)),
+    sync: (m) => {
+      const before = outboxRef.current;
+      outboxRef.current = m(before);
+      const has = new Set(outboxRef.current.map((x) => x.id));
+      // #5509: an op of mine left the queue by the other window's hand (sent there): a read on its way here may not have it
+      if (mineOf(before, whoRef.current).some((x) => !has.has(x.id))) leftElsewhere.current += 1;
+    },
     // an op sent or taken back in the other window never comes back by a try or an error noted here
     changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
   });
@@ -1016,6 +1027,15 @@ export function StoreProvider({
   // the app is leaving (background, the tab hidden or closed): every state that waits to be written is written now
   useEffect(() => onAppLeave(flushAllWriters), []);
   const [syncError, setSyncError] = useState<string | null>(null);
+  // #5509 (review №3): since when the queue can go and does not — the start, the link back, the last change sent. An old change made
+  // without the network is not «waiting too long» the moment the network is back
+  const linkUp = online && (mode !== "cloud" || reachable);
+  const wasUp = useRef(linkUp);
+  const movedAt = useRef(Date.now());
+  if (wasUp.current !== linkUp) {
+    wasUp.current = linkUp;
+    if (linkUp) movedAt.current = Date.now();
+  }
   const [loading, setLoading] = useState(false);
   const dbRef = useRef(db);
   dbRef.current = db;
@@ -1207,6 +1227,7 @@ export function StoreProvider({
   const readAgain = useRef(false);
   /** …and the order whose old form was refused in this very tap */
   const staleForm = useRef<ID | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1218,6 +1239,8 @@ export function StoreProvider({
     const askedRole = company.role;
     const sentBefore = sentSeq.current;
     const mark = { at: Date.now(), seq: sentBefore };
+    const leftBefore = leftElsewhere.current;
+    let again = false;
     reading.current = mark;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
@@ -1235,8 +1258,13 @@ export function StoreProvider({
           if (mismatchAt.current >= stampRef.current) return;
         }
       } else mismatchAt.current = null;
+      // #5509 (review №2): the other window sent a change of mine meanwhile — this read may not have it: not taken, read again; once in a
+      // row, then the next poll (two windows drawing at once never read without end)
+      const late = leftElsewhere.current !== leftBefore;
+      again = late && !overtaken.current;
+      overtaken.current = again;
       // a module whose read failed keeps the phone's copy of its data (spec 33 П21.2 №4)
-      if (!pendingLive()) {
+      if (!late && !pendingLive()) {
         // #1633 A2: the role changed — nothing kept from the role before
         const fresh = staleRole.current?.key === cacheKeyRef.current;
         if (fresh) staleRole.current = null;
@@ -1297,7 +1325,9 @@ export function StoreProvider({
       if (reading.current === mark) reading.current = null;
       setLoading(false);
     }
+    if (again) await refreshRef.current();
   }, [company, auth.userId, setDb, setOutbox, setRejected]);
+  refreshRef.current = refresh;
 
   // wave 7б-2: points waiting for their visit's step to reach the server (one per visit, the newest)
   const waitingPoints = useRef<Record<string, { p: VisitPoint; source: "status_change" | "foreground" }>>({});
@@ -1574,7 +1604,9 @@ export function StoreProvider({
           const sentT = runTouched.current.get(item.id) ?? item.touched;
           runTouched.current.delete(item.id);
           sentSeq.current += 1;
-          if (!item.now || item.op.k !== "module.op") readFor.current = sentSeq.current;
+          movedAt.current = Date.now();
+          // a stroke that changed a core record too (the first one on a lead: «На связи») — the server made its own of it: read
+          if (!item.now || item.op.k !== "module.op" || !sentT || Object.keys(sentT).length) readFor.current = sentSeq.current;
           const ofModule = item.op.k === "module.op";
           if (sentT || ofModule) sentLog.current.push({ n: sentSeq.current, ...(sentT ? { t: sentT } : {}), ...(ofModule ? { item } : {}) });
           if (sentLog.current.length > 400) sentLog.current = sentLog.current.slice(-200);
@@ -2127,7 +2159,8 @@ export function StoreProvider({
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
-        const touched = touchedBy(prev, next);
+        // a module's op: the core records it changed (the first stroke on a lead moves the lead) — its own data has its own layer
+        const touched = touchedBy(prev, op.k === "module.op" ? { ...next, moduleData: prev.moduleData } : next);
         const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}) };
         if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
@@ -2863,7 +2896,8 @@ export function StoreProvider({
       role,
       setRole,
       availableRoles,
-      online: online && (mode !== "cloud" || reachable),
+      online: linkUp,
+      queueMovedAt: movedAt.current,
       link: !online ? "offline" : mode === "cloud" ? link : "ok",
       queue: pendingQueue,
       unsentAll,

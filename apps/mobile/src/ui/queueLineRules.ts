@@ -21,6 +21,14 @@ export function queueLine(b: BadgeState, queued: number, stuck = 0): QueueLineSa
   return { state: "waiting", n: queued, icon: "send", tone: "info" };
 }
 
+/** why it waits, for the sheet. What waits for its module or the company plan does not go by itself — its own words say what to do (rule 33) */
+export function queueHintKey(state: QueueLineState, queue: readonly { parked?: true }[]) {
+  if (state === "stuck") return "ql.hintStuck";
+  const parked = queue.filter((q) => q.parked).length;
+  if (parked > 0 && (state === "waiting" || parked === queue.length)) return "ql.hintParked";
+  return state === "offline" ? "ql.hintOffline" : state === "server" ? "ql.hintServer" : "ql.hintWaiting";
+}
+
 /** the dictionary key of the line's words: «Нет сети» alone when nothing waits */
 export const queueLineKey = (s: QueueLineSay) =>
   s.state === "offline" ? (s.n > 0 ? "ql.offline" : "ql.offlineEmpty") : s.state === "server" ? "ql.server" : s.state === "stuck" ? "ql.stuck" : "ql.waiting";

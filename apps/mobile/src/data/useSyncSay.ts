@@ -7,10 +7,10 @@ import { useStore } from "./store";
  * «Главная», «Ещё». It comes by itself when a change has waited too long: a timer to that moment, nothing else has to draw the screen again.
  */
 export function useSyncSay(): { state: BadgeState; queued: number; stuck: number } {
-  const { online, link, queue, stuckOps } = useStore();
+  const { online, link, queue, stuckOps, queueMovedAt } = useStore();
   const [tick, again] = useState(0);
   const now = Date.now();
-  const at = overdueAt(queue, now);
+  const at = overdueAt(queue, now, queueMovedAt);
   const overdue = at !== null && at <= now;
   // the moment as a value: the same queue drawn again does not start the wait anew
   const wait = overdue ? null : at;

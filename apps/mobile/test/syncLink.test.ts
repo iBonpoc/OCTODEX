@@ -34,6 +34,15 @@ describe("unit:syncLink — the usual sending is not said (#5509)", () => {
     expect(queueOverdue([at(0), at(1000, { parked: true })], t)).toBe(true);
     expect(queueOverdue([at(-3_600_000)], t)).toBe(true);
   });
+  it("counted from the later of: the change, the moment the queue could go or last went (the link is back, a change sent) — an old change is not «too long» at once", () => {
+    const t = Date.parse("2026-12-26T20:00:00.000Z");
+    const old = [{ at: new Date(t - 3_600_000).toISOString() }];
+    expect(overdueAt(old, t, t - 1000)).toBe(t + 29_000);
+    expect(queueOverdue(old, t, t - 30_000)).toBe(true);
+    expect(overdueAt([{ at: new Date(t).toISOString() }], t, t - 20_000)).toBe(t + 30_000);
+    expect(queueOverdue([{ ...old[0]!, parked: true }], t, t)).toBe(true); // waits for the module: nothing to wait for
+    expect(queueOverdue(old, t, t + 60_000)).toBe(true); // a moment ahead of the clock says nothing
+  });
 });
 
 describe("unit:syncLink — what the badge says", () => {

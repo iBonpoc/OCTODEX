@@ -87,6 +87,9 @@ import { registerModule, type ModuleStore } from "../src/modules/registry";
 type Value = {
   db: DB;
   queue: { id: string; label: string; at: string }[];
+  queueMovedAt: number;
+  online: boolean;
+  setOnline: (v: boolean) => number;
   moduleOp: ModuleStore["moduleOp"];
   undoTogether: NonNullable<ModuleStore["undoTogether"]>;
   addNote: (subjectType: string, subjectId: string, body: string) => () => void;
@@ -127,15 +130,17 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOON }));
 afterEach(() => void vi.useRealTimers());
 
 /** the company on the server: one measurement `MID` with nothing drawn (or what is given) */
-const company = (elements: ElementRow[] = []) => {
+const LEAD = makeSeed().leads[0]!.id;
+const company = (elements: ElementRow[] = [], onLead = false) => {
   const seed = makeSeed();
-  return { ...seed, moduleData: { gutters: { measurements: [M], elements, revisions: [] } }, company: { ...seed.company, modules: { gutters: { enabled: true, trialEndsAt: "2099-01-01T00:00:00.000Z", settings: {}, rowVersion: 1 } } } };
+  const leads = seed.leads.map((l) => (l.id === LEAD ? { ...l, status: "new" as const, firstResponseAt: undefined } : l));
+  return { ...seed, leads, activities: seed.activities.filter((a) => a.subjectId !== LEAD), moduleData: { gutters: { measurements: [{ ...M, leadId: onLead ? LEAD : null }], elements, revisions: [] } }, company: { ...seed.company, modules: { gutters: { enabled: true, trialEndsAt: "2099-01-01T00:00:00.000Z", settings: {}, rowVersion: 1 } } } };
 };
-async function start() {
+async function start(elements: ElementRow[] = [], onLead = false) {
   signIn("u1", "c1");
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
-  server.loads.splice(0).forEach((d) => d.resolve(company()));
+  server.loads.splice(0).forEach((d) => d.resolve(company(elements, onLead)));
   await settle();
   const v = () => valueOf(r);
   return { v, store: () => v() as unknown as ModuleStore, canvas: makeModuleStore(() => v() as never, MID) };
@@ -277,5 +282,84 @@ describe("unit:queueNow — reading the company again (#5509)", () => {
     server.loads.splice(0).forEach((d) => d.resolve(company())); // without the stroke
     await settle();
     expect(gutterData(v().db).elements.map((e) => e.id)).toEqual([E1]);
+  });
+  it("…and an element removed meanwhile does not come back with it", async () => {
+    const { v, canvas } = await start([line(E1, 100)]);
+    await canvas.load();
+    v().addNote("lead", v().db.leads[0]!.id, "x");
+    await settle();
+    later(SEND_AFTER_MS);
+    await tick();
+    await takes();
+    expect(server.loads).toHaveLength(1);
+    await canvas.save(M, { save: [], remove: [E1] });
+    await settle();
+    await tick();
+    await takes();
+    expect(sent().at(-1)).toBe("element.remove");
+    server.loads.splice(0).forEach((d) => d.resolve(company([line(E1, 100)])));
+    await settle();
+    expect(gutterData(v().db).elements.filter((e) => !(e as { deletedAt?: string }).deletedAt)).toEqual([]);
+  });
+  it("the first stroke on a new lead: «На связи» stays though the read was taken before it, and the company is read again now (review №1)", async () => {
+    const { v, canvas } = await start([], true);
+    const lead = () => v().db.leads.find((l) => l.id === LEAD)!;
+    expect(lead().status).toBe("new");
+    await canvas.load();
+    v().addNote("lead", v().db.leads.find((l) => l.id !== LEAD)!.id, "x");
+    await settle();
+    later(SEND_AFTER_MS);
+    await tick();
+    await takes();
+    expect(server.loads).toHaveLength(1);
+    await canvas.save({ ...M, leadId: LEAD }, { save: [line(E1, 100)], remove: [] });
+    await settle();
+    expect(lead().status).toBe("replied");
+    await tick();
+    await takes();
+    expect(v().queue).toEqual([]);
+    expect(server.loads).toHaveLength(2); // what the server made of it (the lead's status and its history line)
+    server.loads.shift()!.resolve(company([], true)); // taken before the stroke
+    await settle();
+    expect(lead().status).toBe("replied");
+    expect(v().db.activities.filter((a) => a.subjectId === LEAD && a.kind === "status" && (a.meta as { to?: string })?.to === "replied")).toHaveLength(1);
+    expect(gutterData(v().db).elements.map((e) => e.id)).toEqual([E1]);
+  });
+});
+
+describe("unit:queueNow — since when the queue stands (review of #5509 №3)", () => {
+  it("the start, the link back (the switch, a failed send answered again), a change sent; a read is not it", async () => {
+    const { v } = await start();
+    expect(v().queueMovedAt).toBe(NOON);
+    v().setOnline(false);
+    await settle();
+    v().addNote("lead", v().db.leads[0]!.id, "x");
+    v().addNote("lead", v().db.leads[1]!.id, "y");
+    await settle();
+    later(3_600_000);
+    v().setOnline(true);
+    await settle();
+    const back = Date.now();
+    expect(v().queueMovedAt).toBe(back);
+    later(1000);
+    await tick();
+    const { TypeError: T } = globalThis;
+    server.sends.at(-1)!.d.reject(new T("Failed to fetch"));
+    await settle();
+    expect(v().online).toBe(false);
+    later(5000);
+    await tick();
+    server.sends.at(-1)!.d.resolve();
+    await settle();
+    expect(v().online).toBe(true);
+    expect(v().queueMovedAt).toBe(back + 6000);
+    later(2000);
+    await takes();
+    expect(v().queue).toEqual([]);
+    expect(v().queueMovedAt).toBe(back + 8000);
+    later(4000);
+    server.loads.splice(0).forEach((d) => d.resolve(company()));
+    await settle();
+    expect(v().queueMovedAt).toBe(back + 8000);
   });
 });

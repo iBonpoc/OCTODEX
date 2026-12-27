@@ -37,7 +37,9 @@ export default function More() {
   const { wide } = useDevice();
   useTick();
   const { db, role, mode, companyName, notSavedOnDevice } = useStore();
-  const { state: syncSay } = useSyncSay();
+  const { state: syncSay, queued } = useSyncSay();
+  // #5509: a change on its way is not «all saved» («Профиль» counts it) — and not a warning either
+  const okWords = t(queued > 0 ? "nav.more.onPhone" : "nav.more.online");
   const auth = useAuth();
   const me = db.members.find((m) => m.id === db.me);
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
@@ -126,10 +128,10 @@ export default function More() {
               <SyncBadge />
             ) : (
               // all is well — quiet, no colour (rule 2: colour is for a status that asks for something)
-              <View testID="more-sync-ok" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessible accessibilityLabel={t("nav.more.online")}>
+              <View testID="more-sync-ok" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessible accessibilityLabel={okWords}>
                 <Icon name="check" s={size.iconSm} color={c.mut} />
                 <T v="caption" tone="mut">
-                  {t("nav.more.online")}
+                  {okWords}
                 </T>
               </View>
             )}

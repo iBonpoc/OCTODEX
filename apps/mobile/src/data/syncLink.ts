@@ -28,16 +28,17 @@ export const QUIET_SEND_MS = 30_000;
 
 type Waiting = { at: string; parked?: true };
 /** when the waiting changes are to be said (ms); null — none waits. One that waits for its module or the company plan — at once: it does
- *  not go by itself. A time ahead of the clock (the clock was moved back) — at once too: how long it waits is not known */
-export function overdueAt(queue: readonly Waiting[], now: number): number | null {
+ *  not go by itself. A time ahead of the clock (the clock was moved back) — at once too: how long it waits is not known.
+ *  `movedAt` — the queue could not go before it, or it still moved then (the link is back, a change went): the wait counts from the later */
+export function overdueAt(queue: readonly Waiting[], now: number, movedAt = 0): number | null {
   if (!queue.length) return null;
   return Math.min(...queue.map((q) => {
     const at = new Date(q.at).getTime();
-    return q.parked || !(at <= now) ? now : at + QUIET_SEND_MS;
+    return q.parked || !(at <= now) ? now : Math.max(at, movedAt <= now ? movedAt : 0) + QUIET_SEND_MS;
   }));
 }
-export const queueOverdue = (queue: readonly Waiting[], now: number): boolean => {
-  const at = overdueAt(queue, now);
+export const queueOverdue = (queue: readonly Waiting[], now: number, movedAt = 0): boolean => {
+  const at = overdueAt(queue, now, movedAt);
   return at !== null && at <= now;
 };
 

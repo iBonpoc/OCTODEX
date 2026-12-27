@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { badgeState } from "../src/data/syncLink";
-import { queueLine as line, queueLineKey } from "../src/ui/queueLineRules";
+import { queueHintKey, queueLine as line, queueLineKey } from "../src/ui/queueLineRules";
 
 const queueLine = (online: boolean, link: "ok" | "offline" | "server", n: number, stuck = 0, overdue = true) => line(badgeState(online, link, n, stuck, overdue), n, stuck);
 
@@ -27,5 +27,14 @@ describe("the offline queue's line (#2214) — only while something waits or the
   });
   it("the server keeps refusing some changes: «Не отправлено · N» with the stuck count", () => {
     expect(queueLine(true, "ok", 5, 1)).toMatchObject({ state: "stuck", n: 1, tone: "bad" });
+  });
+  it("why it waits: one that waits for its module or the plan never gets «уйдёт само» (review of #5509 №5)", () => {
+    const p = { parked: true as const };
+    expect(queueHintKey("waiting", [{}])).toBe("ql.hintWaiting");
+    expect(queueHintKey("waiting", [p, {}])).toBe("ql.hintParked");
+    expect(queueHintKey("offline", [p])).toBe("ql.hintParked");
+    expect(queueHintKey("offline", [p, {}])).toBe("ql.hintOffline");
+    expect(queueHintKey("server", [])).toBe("ql.hintServer");
+    expect(queueHintKey("stuck", [p])).toBe("ql.hintStuck");
   });
 });

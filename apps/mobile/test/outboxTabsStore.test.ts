@@ -49,7 +49,7 @@ const deferred = <T,>(): Deferred<T> => {
   return { promise, resolve, reject };
 };
 /** one server for both windows */
-const server = { sends: [] as { op: { k: string; id?: string }; win: number; d: Deferred<void> }[], loads: 0 };
+const server = { sends: [] as { op: { k: string; id?: string }; win: number; d: Deferred<void> }[], loads: 0, held: null as null | { win: number; d: Deferred<unknown> }[] };
 const auth = { ready: true, session: {} as object | null, userId: "u1" as string | null, company: { companyId: "c1", role: "owner", companyName: "Co" } as object | null };
 
 type Value = { db: { company?: { name: string } | null }; queue: { id: string }[]; mode: string; saveCompany: (p: object) => unknown; setOnline: (v: boolean) => number; discardOp: (id: string) => boolean };
@@ -95,6 +95,11 @@ async function openWindow(): Promise<Win> {
     ...(await vi.importActual<object>("../src/cloud/repo")),
     loadCompanyDB: async () => {
       server.loads++;
+      if (server.held) {
+        const d = deferred<unknown>();
+        server.held.push({ win: n, d });
+        return d.promise;
+      }
       await new Promise((r) => setTimeout(r, 50));
       return (await import("../src/data/seed")).makeSeed();
     },
@@ -145,6 +150,7 @@ beforeEach(() => {
   queueRoom = Infinity;
   server.sends.length = 0;
   server.loads = 0;
+  server.held = null;
   writes = 0;
 });
 afterEach(async () => {
@@ -429,5 +435,48 @@ describe("unit:outboxTabsStore — two windows, one outbox (#4367)", () => {
     expect(device()).toEqual([]); // the other window wrote it without o1
     expect(storage.has("octo.outbox.sending.v1")).toBe(false); // nothing owed now
   });
+  it("#5509 (review №2): a stroke of this window sent by the OTHER one while this one reads the company: that read is not taken, it reads again", { timeout: 30_000 }, async () => {
+    type M = { refresh: () => Promise<void>; moduleOp: (k: string, c: object) => unknown; db: { moduleData?: { gutters?: { elements?: { id: string }[] } } } };
+    const { makeSeed } = await import("../src/data/seed");
+    const E = "22222222-2222-4222-8222-222222222222";
+    const company = (elements: { id: string }[] = []) => {
+      const seed = makeSeed();
+      return { ...seed, moduleData: { gutters: { measurements: [], elements, revisions: [] } }, company: { ...seed.company, modules: { gutters: { enabled: true, trialEndsAt: "2099-01-01T00:00:00.000Z", settings: {}, rowVersion: 1 } } } };
+    };
+    const cached = JSON.stringify({ day: "cloud", db: company() });
+    storage.set("octo.cloud.v1.c1.u1", cached);
+    server.held = [];
+    const A = await openWindow();
+    const B = await openWindow();
+    await settleAll();
+    for (const x of server.held.splice(0)) x.d.resolve(company());
+    await settleAll();
+    const a = () => valueOf(A) as unknown as M;
+    const els = () => (a().db.moduleData?.gutters?.elements ?? []).map((e) => e.id);
+    void a().refresh();
+    await settleAll();
+    const read = server.held.splice(0);
+    expect(read.map((x) => x.win)).toEqual([A.n]);
+    valueOf(A).setOnline(false); // the other window has the turn
+    a().moduleOp("gutters", {
+      kind: "element.save", payload: { e: { id: E, measurementId: "11111111-1111-4111-8111-111111111111", kind: "run" } }, now: true,
+      apply: (d: { moduleData?: { gutters?: { elements: object[] } } }) => ({ ...d, moduleData: { ...d.moduleData, gutters: { ...d.moduleData!.gutters, elements: [{ id: E }] } } }),
+    });
+    await tick();
+    expect(server.sends.map((x) => [x.win, x.op.k])).toEqual([[B.n, "module.op"]]);
+    server.sends[0]!.d.resolve();
+    await tick(300);
+    expect(valueOf(A).queue).toEqual([]);
+    expect(els()).toEqual([E]);
+    valueOf(A).setOnline(true);
+    server.held.length = 0;
+    read[0]!.d.resolve(company()); // taken before the stroke
+    await settleAll();
+    expect(els()).toEqual([E]);
+    const again = server.held.filter((x) => x.win === A.n);
+    expect(again).toHaveLength(1);
+    again[0]!.d.resolve(company([{ id: E }, { id: "33333333-3333-4333-8333-333333333333" }]));
+    await settleAll();
+    expect(els()).toHaveLength(2);
+  });
 });
-
