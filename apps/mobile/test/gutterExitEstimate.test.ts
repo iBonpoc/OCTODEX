@@ -123,6 +123,15 @@ describe("unit:gutterExitEstimate — what leaving the canvas does (#4472)", () 
       const d = world({ lead: { serviceCategoryId: "cat-roof" } });
       expect(step({ ...d, serviceCategories: [{ id: "cat-roof", seedKey: "roofing" }] as unknown as DB["serviceCategories"] })).toBeNull();
     });
+    it("every measurement of the lead is asked: an older one without an estimate is not silent behind a newer one that needs nothing", () => {
+      const d = world({ m: { leadId: "l1", propertyId: null }, estimates: [own("draft")] });
+      const m2: MeasurementRow = { ...M, id: "m2", updatedAt: "2026-12-01T10:00:00.000Z" };
+      const run = { ...d.moduleData!.gutters as { elements: object[] } }.elements[0]!;
+      const two = withGutterData({ ...d, estimates: [] }, (g) => ({ ...g, measurements: [...g.measurements, m2], elements: [...g.elements, { ...run, id: "r2", measurementId: "m2" } as never] }));
+      expect(step(two)).toMatchObject({ href: `${v}?m=m1&estimate=1` }); // the newest first
+      const signed = { ...two, estimates: [own("approved")] };
+      expect(step(signed)).toMatchObject({ kind: "make", href: `${v}?m=m2&estimate=1` });
+    });
     it("a measurement at another address of the same client gives this lead no step", () => {
       expect(step(world({ m: { propertyId: "p2" }, lead: { customerId: "c1" } }))).toBeNull();
     });

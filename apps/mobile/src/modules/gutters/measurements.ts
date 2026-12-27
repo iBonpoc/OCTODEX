@@ -22,21 +22,22 @@ export function measuredOf(g: GutterData, m: MeasurementRow) {
 
 type PickItem = NonNullable<ModuleAction["pick"]>["items"][number];
 /** #5509: how one measurement is told from another in a choice — its address and its name, «145 ft · 6 downspouts», the day it was changed */
-export function drawingItem(g: GutterData, m: MeasurementRow, href: string, address?: string): PickItem {
+export function drawingItem(g: GutterData, m: MeasurementRow, href: string, address?: string, ref?: string): PickItem {
   const w = measuredOf(g, m);
   return {
     id: m.id,
     title: [address, m.label].filter(Boolean).join(" · "),
     what: { key: "mod.gutters.list.what2", params: { ft: Math.round(w.lengthIn / 12), ds: w.downspouts } },
     ...(m.updatedAt && !Number.isNaN(Date.parse(m.updatedAt)) ? { at: m.updatedAt } : {}),
+    ...(ref ? { ref } : {}),
     href,
   };
 }
 /** `address` — where each is (a lead of a client with many houses, #5509); none — the screen itself is of one house */
-export const drawingPick = (g: GutterData, ms: readonly MeasurementRow[], href: (id: string) => string, address?: (m: MeasurementRow) => string | undefined): NonNullable<ModuleAction["pick"]> => ({
+export const drawingPick = (g: GutterData, ms: readonly MeasurementRow[], href: (id: string) => string, address?: (m: MeasurementRow) => string | undefined, ref?: (m: MeasurementRow) => string | undefined): NonNullable<ModuleAction["pick"]> => ({
   titleKey: "mod.gutters.drawing",
   atKey: "mod.gutters.pick.changed",
-  items: ms.map((m) => drawingItem(g, m, href(m.id), address?.(m))),
+  items: ms.map((m) => drawingItem(g, m, href(m.id), address?.(m), ref?.(m))),
 });
 /** the client's choice: whose measurement — the addresses, or the measurements of the one address (`clientStartFor`) */
 export function clientPick(g: GutterData, to: { one: boolean; places: readonly ClientPlaceRow[] }): NonNullable<ModuleAction["pick"]> {

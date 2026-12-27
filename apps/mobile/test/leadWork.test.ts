@@ -10,7 +10,7 @@ vi.mock("@/cloud/client", () => ({ supabase: { from: () => ({}), rpc: () => Prom
 import { leadWorkNext } from "../src/data/leadWork";
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead } from "../src/data/types";
-import { leadTurn, needsNextStep } from "../src/features/leads";
+import { leadDraftOf, leadTurn, needsNextStep } from "../src/features/leads";
 import { buildAttention } from "../src/features/attention";
 import { leadStepOf } from "../src/features/lead/leadRows";
 import { registerModule } from "../src/modules/registry";
@@ -93,6 +93,22 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
     const d = withGutterData(withGutterData(dbWith({ status: "replied" }, { company: on }), putMeasurement(m)), putElement(e));
     expect(leadTurn(d, lead(d), undefined, NOW)).toEqual({ kind: "step", status: "info" });
     expect(needsNextStep(d, lead(d))).toBe(false);
+  });
+  describe("#5509: the second measurement's own draft after the first one's estimate went out (`leadDraftOf`)", () => {
+    const of = (id: string, m: string | null, over: Partial<Estimate>) => draft({ id, doc: { options: [{ id: "o", name: "O", lines: [{ id: `l${id}`, ...(m ? { source: { module: "gutters", measurementId: m, key: "k" } } : {}) }] }] } as unknown as Estimate["doc"], ...over });
+    const sent = of("S", "m1", { status: "sent", sentAt: iso(600), totalCents: 5000 });
+    const pick = (...es: Estimate[]) => { const r = leadDraftOf(dbWith({}, { estimates: es }), lead(dbWith())); return [r.draft?.id, r.other]; };
+    it("another measurement, priced, never sent — it is the one to send, a newer empty or hand-made draft does not hide it", () => {
+      expect(pick(sent, of("B", "m2", { totalCents: 700, savedAt: iso(60) }))).toEqual(["B", true]);
+      expect(pick(sent, of("B", "m2", { totalCents: 700, savedAt: iso(60) }), of("H", null, { totalCents: 900, savedAt: iso(5) }))).toEqual(["B", true]);
+    });
+    it("a forgotten draft of nothing or of the same measurement, an empty one, the sent one edited after, nothing sent — as before", () => {
+      expect(pick(sent, of("H", null, { totalCents: 900 }))).toEqual(["H", false]);
+      expect(pick(sent, of("B", "m1", { totalCents: 900 }))).toEqual(["B", false]);
+      expect(pick(sent, of("B", "m2", { totalCents: 0 }))).toEqual(["B", false]);
+      expect(pick({ ...sent, status: "draft", lastSentAt: iso(500) })).toEqual(["S", false]);
+      expect(pick(of("B", "m2", { totalCents: 900 }))).toEqual(["B", false]);
+    });
   });
   it("a sent estimate still waits (remind), a client who wrote still comes first", () => {
     const sent = dbWith({ status: "estimate_sent" }, { estimates: [draft({ status: "sent", sentAt: iso(60 * 24 * 5) }), draft({ id: "E2" })] });

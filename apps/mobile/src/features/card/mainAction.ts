@@ -125,6 +125,8 @@ export interface LeadFacts {
   /** a draft estimate of the lead exists (for who may send it) and it is empty ($0) */
   draft?: boolean;
   draftEmpty?: boolean;
+  /** #5509: …of another thing than the estimate that went out */
+  draftOther?: boolean;
   lostReason?: boolean;
 }
 /** the ladder's step and the action it means; `step` words the hint's reason (the card), `action` is the one main button */
@@ -147,6 +149,7 @@ export function leadMainWithStep(f: LeadFacts): LeadMainResult {
     ...(f.module ? { module: f.module } : {}),
     draft: f.draft,
     draftEmpty: f.draftEmpty,
+    ...(f.draftOther ? { draftOther: true } : {}),
   });
   const done = (action: MainAction | null): LeadMainResult => ({ action, step });
   const office = isOffice(f.role);

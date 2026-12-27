@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: { from: () => ({}), rpc: () => Promise.resolve({ data: null, error: null }) } }));
 
 import { leadPlaces } from "../src/modules/leadPlaces";
-import { registerModule, placeActions } from "../src/modules/registry";
+import { registerModule, pickLine, placeActions } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
 import { clientStart, gutterData, K, latestFor, measureHref, measurementsFor, putMeasurement, relink, removeMeasurement, withGutterData } from "../src/modules/gutters/data";
 import { signedOn } from "../src/modules/gutters/estimateLink";
@@ -21,6 +21,7 @@ const on = { modules: { gutters: { enabled: true, trialEndsAt: new Date(Date.now
 const M = (m: Partial<MeasurementRow>): MeasurementRow => ({ id: "m1", label: null, status: "draft", propertyId: null, leadId: null, ...m });
 const DRAW = "/module/gutters/draw";
 const VIEW = "/module/gutters/view";
+const NEW = "/module/gutters/new";
 const DOORS = { draw: DRAW, view: VIEW };
 
 describe("S4h (#704): a lead's measurement shows on its address — no write", () => {
@@ -171,7 +172,10 @@ describe("#5509: every measurement of the house is on the lead, the address, the
   it("С2: the lead, the address, the visit and the client offer the same choice under «Чертёж»", () => {
     for (const [place, ctx] of [["lead", { leadId: "l1", ...houses }], ["property", houses], ["visit", { visitId: "v1", leadId: "l1", ...houses }], ["client", { customerId: "c1", places: [{ id: "p1", address: "1 Main St", leadIds: ["l1", "l2"] }] }]] as const) {
       const a = at(place, ctx);
-      expect(a.map((x) => [x.id, x.labelKey, x.opens])).toEqual([["measure", "mod.gutters.drawing", true]]);
+      // «Новый замер» beside it where the person stands; a visit of a lead with its own measurement — as before
+      expect(a.map((x) => [x.id, x.labelKey, x.opens])).toEqual([["measure", "mod.gutters.drawing", true], ...(place === "visit" ? [] : [["measure-new", "mod.gutters.list.new", undefined]])]);
+      if (a[1]) // the lead and the client are asked which address (#5511), the address's own card knows it
+        expect(a[1].href).toBe({ lead: `${NEW}?lead=l1`, client: `${NEW}?customer=c1` }[place as string] ?? `${DRAW}?property=p1`);
       expect(a[0]!.pick!.titleKey).toBe("mod.gutters.drawing");
       expect(a[0]!.pick!.items.map((x) => [x.id, x.title, x.what?.params, x.at, x.href])).toEqual([
         ["addr", "Garage", { ft: 60, ds: 0 }, "2026-12-26T10:00:00Z", `${VIEW}?m=addr`],
@@ -182,22 +186,24 @@ describe("#5509: every measurement of the house is on the lead, the address, the
   });
   it("С3: one measurement — it opens at once, no choice; the house's one, not the lead's own — the lead starts its own beside it", () => {
     const one = { measurements: [g.measurements[1]!], elements: [] };
-    expect(at("property", houses, one)).toMatchObject([{ href: `${VIEW}?m=addr` }]);
+    expect(at("property", houses, one)).toMatchObject([{ href: `${VIEW}?m=addr` }, { id: "measure-new", href: `${DRAW}?property=p1` }]);
     const a = at("lead", { leadId: "l1", ...houses }, one);
-    expect(a.map((x) => [x.id, x.href, !!x.pick])).toEqual([["measure", `${VIEW}?m=addr`, false], ["measure-new", `${DRAW}?lead=l1&property=p1`, false]]);
+    expect(a.map((x) => [x.id, x.href, !!x.pick])).toEqual([["measure", `${VIEW}?m=addr`, false], ["measure-new", `${NEW}?lead=l1`, false]]);
   });
-  it("С4: a client of two addresses, one of them with several measurements — one choice: a row for each measurement, a row for the other address", () => {
+  it("С4: a client of two addresses, one of them with several measurements — «Чертёж» opens what is measured, «Новый замер» asks which address", () => {
     const a = at("client", { customerId: "c1", places: [{ id: "p1", address: "1 Main St", leadIds: ["l1"] }, { id: "p2", address: "2 Oak Ave", city: "Austin", leadIds: [] }] });
-    expect(a[0]!.pick!.titleKey).toBe("mod.gutters.start.pick");
-    expect(a[0]!.pick!.items.map((x) => [x.id, x.title, x.href])).toEqual([["addr", "1 Main St · Garage", `${VIEW}?m=addr`], ["lead1", "1 Main St", `${VIEW}?m=lead1`], ["p2", "2 Oak Ave", `${DRAW}?property=p2`]]);
+    expect(a[0]!.pick!.items.map((x) => [x.id, x.title, x.href])).toEqual([["addr", "1 Main St · Garage", `${VIEW}?m=addr`], ["lead1", "1 Main St", `${VIEW}?m=lead1`]]);
+    // «Новый замер» — its screen asks which address, a new one too
+    expect(a[1]).toMatchObject({ id: "measure-new", labelKey: "mod.gutters.list.new", href: `${NEW}?customer=c1` });
+    expect(a[1]!.pick).toBeUndefined();
   });
   /** a general contractor: one client, many houses (the founder 26.12) */
   const SEED = { properties: [{ id: "p1", customerId: "c1", address: "1 Main St" }, { id: "p9", customerId: "c1", address: "9 Elm Rd" }, { id: "px", customerId: "c2", address: "5 Far Ln" }], leads: [{ id: "l1", propertyId: "p1" }, { id: "l2", propertyId: "p1" }] } as never;
   const leadCtx = (role: "director" | "tech", customerId?: string) => ({ role, leadId: "l1", ...houses, customerId, places: leadPlaces(SEED, role, { propertyId: "p1", customerId }) });
-  it("С6: a client's lead shows the measurements of all his addresses, each row with its address; another client's never", () => {
+  it("С6: a client's lead shows the measurements of all his addresses, the lead's own first, each row with its address; another client's never", () => {
     const far = { ...g, measurements: [...g.measurements, M({ id: "stranger", propertyId: "px", updatedAt: "2026-12-28T10:00:00Z" })] };
     const items = at("lead", leadCtx("director", "c1"), far)[0]!.pick!.items;
-    expect(items.map((x) => [x.id, x.title])).toEqual([["else", "9 Elm Rd"], ["addr", "1 Main St · Garage"], ["lead1", "1 Main St"], ["other", "1 Main St"]]);
+    expect(items.map((x) => [x.id, x.title])).toEqual([["addr", "1 Main St · Garage"], ["lead1", "1 Main St"], ["other", "1 Main St"], ["else", "9 Elm Rd"]]);
   });
   it("С7: a tech, and a lead that is nobody's client yet — the lead's own address only", () => {
     for (const ctx of [leadCtx("tech", "c1"), leadCtx("director")]) expect(at("lead", ctx)[0]!.pick!.items.map((x) => x.id)).toEqual(["addr", "lead1", "other"]);
@@ -206,6 +212,36 @@ describe("#5509: every measurement of the house is on the lead, the address, the
     const a = at("lead", leadCtx("director", "c1"), { measurements: [g.measurements[3]!], elements: [] });
     expect(a.map((x) => x.id)).toEqual(["measure", "measure-new"]);
     expect(a[0]!.pick!.items.map((x) => x.title)).toEqual(["9 Elm Rd"]);
+  });
+  const estOf = (id: string, ms: string[], x: object = {}) => ({ id, number: `EST-${id}`, status: "draft", doc: { options: [{ id: "o1", lines: ms.map((m) => ({ id: `${id}-${m}`, source: { module: "gutters", measurementId: m, key: "k" } })) }] }, ...x });
+  it("С9: a row of the choice names its estimate; no estimates given (a tech) — no number", () => {
+    const estimates = [estOf("7", ["lead1"])];
+    expect(at("lead", { ...leadCtx("director", "c1"), estimates })[0]!.pick!.items.map((x) => x.ref)).toEqual([undefined, "EST-7", undefined, undefined]);
+    expect(at("lead", leadCtx("tech", "c1"))[0]!.pick!.items.every((x) => !x.ref)).toBe(true);
+    expect(pickLine({ title: "1 Main St", what: { key: "mod.gutters.list.what2", params: {} }, at: "2026-12-20T10:00:00Z", ref: "EST-7" }, "mod.gutters.pick.changed", (k) => k, (d) => d)).toMatch(/ · EST-7$/);
+  });
+  describe("С10: whose drawing a job is made by — its own estimate's, never the newest of the address", () => {
+    const job = (ctx: object, place: "job" | "visit" = "job") => placeActions(place, on, { role: "tech", jobId: "j1", visitId: "v1", propertyId: "p1", estimateId: "e1", ...ctx } as never, undefined, { gutters: byHouse });
+    // both of the address: the older is the job's
+    const byHouse = { ...g, measurements: [M({ id: "first", propertyId: "p1", updatedAt: "2026-12-01T10:00:00Z" }), M({ id: "second", propertyId: "p1", updatedAt: "2026-12-26T10:00:00Z" })] };
+    it("the estimate of the first measurement — the first one's drawing, on the job and on its visit", () => {
+      expect(job({ estimate: estOf("e1", ["first"]) })).toMatchObject([{ id: "measure", href: `${VIEW}?m=first&crew=1`, opens: true }]);
+      expect(job({ estimate: estOf("e1", ["first"]) })[0]!.pick).toBeUndefined();
+      const v = job({ estimate: estOf("e1", ["first"]) }, "visit");
+      expect(v.map((x) => [x.id, x.href, !!x.pick])).toEqual([["measure", `${VIEW}?m=first`, false]]);
+    });
+    it("both in it — a choice; Good / Better signed — the signed option's only", () => {
+      const two = estOf("e1", ["first", "second"]);
+      expect(job({ estimate: two })[0]!.pick!.items.map((x) => x.href)).toEqual([`${VIEW}?m=second&crew=1`, `${VIEW}?m=first&crew=1`]);
+      const o = (id: string, m: string) => ({ id, lines: [{ id: `l${id}`, source: { module: "gutters", measurementId: m, key: "k" } }] });
+      expect(job({ estimate: { id: "e1", doc: { options: [o("a", "first"), o("b", "second")] }, approval: { optionId: "a" } } })).toMatchObject([{ href: `${VIEW}?m=first&crew=1` }]);
+    });
+    it("its measurement is not on the phone — nothing, not another one's; no estimate or no line of a measurement — as before; the estimate not here — a choice", () => {
+      expect(job({ estimate: estOf("e1", ["gone"]) })).toEqual([]);
+      expect(job({ estimateId: undefined })).toMatchObject([{ href: `${VIEW}?m=second&crew=1` }]);
+      expect(job({ estimate: { id: "e1", doc: { options: [{ id: "o1", lines: [{ id: "own" }] }] } } })).toMatchObject([{ href: `${VIEW}?m=second&crew=1` }]);
+      expect(job({})[0]!.pick!.items.map((x) => x.id)).toEqual(["second", "first"]);
+    });
   });
   it("С5: the module's trial is over — the choice stays (it opens), a new one goes", () => {
     const over = { modules: { gutters: { ...on.modules.gutters, trialEndsAt: new Date(Date.now() - DAY).toISOString() } } };

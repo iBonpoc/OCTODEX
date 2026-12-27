@@ -15,7 +15,7 @@ import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { useDayWord } from "@/features/useDayWord";
 import { pickLine, pickTitle, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
-import { leadPlaces } from "./leadPlaces";
+import { leadPlaces, seenEstimates } from "./leadPlaces";
 import { placeTrade } from "./placeTrade";
 
 /**
@@ -78,7 +78,7 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
   // #5509: an address comes with the leads on it, whatever the screen: a lead and a visit see what was made on the house's other leads
   const leadIds = ctx.leadIds ?? (ctx.propertyId ? db.leads.filter((l) => l.propertyId === ctx.propertyId).map((l) => l.id) : undefined);
   const places = ctx.places ?? (place === "lead" ? leadPlaces(db, role, ctx) : undefined);
-  const actions = placeActions(place, db.company, { ...ctx, ...(leadIds ? { leadIds } : {}), ...(places?.length ? { places } : {}), role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
+  const actions = placeActions(place, db.company, { ...ctx, ...(leadIds ? { leadIds } : {}), ...(places?.length ? { places } : {}), estimates: seenEstimates(db, role), role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
   const { press, ui } = useModulePress(actions);
   if (!actions.length) return null;
   return (

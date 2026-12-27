@@ -175,6 +175,71 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     const titled = [M, M2, { ...M, id: "m3" }].map((m) => ok(makeEstimate(j.s, { ...input(m), title: "Gutters — 12 Oak St" })).estimateId);
     expect(titled.map((id) => j.s.db.estimates.find((e) => e.id === id)!.title)).toEqual(["Gutters — 12 Oak St", "Gutters (2) — 12 Oak St", "Gutters (3) — 12 Oak St"]);
   });
+  describe("#5509: a new estimate never goes over one that is there (review: the id was free by the lines, not by the id)", () => {
+    const M2: MeasurementRow = { ...M, id: "m2" };
+    const linesOf = (d: DB, id: string) => d.estimates.find((e) => e.id === id)!.doc!.options[0]!.lines;
+    const swap = (d: DB, id: string, f: (l: EstimateDoc["options"][number]["lines"]) => unknown[], x: Partial<Estimate> = {}): DB => ({ ...d, estimates: d.estimates.map((e) => (e.id === id ? { ...e, ...x, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: f(o.lines) as typeof o.lines })) } } : e)) });
+    const x0 = () => { const h = harness(withGutterData(base(), putMeasurement(M2))); return { h, id: ok(makeEstimate(h.s, input(M))).estimateId }; };
+    const m2lines = () => linesFromParts(parts, list(), name, uid, "r2", "m2");
+    for (const status of ["draft", "sent"] as const)
+      it(`path 1: m1's lines deleted from the estimate of both (${status}) — m1 gets another one, m2's and the hand lines stay`, () => {
+        const { h, id } = x0();
+        h.s.db = swap(h.s.db, id, () => [outlet, ...m2lines()], { status });
+        const was = h.s.db.estimates.find((e) => e.id === id);
+        const r = ok(makeEstimate(h.s, input(M)));
+        expect(r.estimateId).not.toBe(id);
+        expect(h.s.db.estimates.find((e) => e.id === id)).toBe(was);
+        // a second phone with the same data makes the same one
+        const other = harness({ ...h.s.db, estimates: h.s.db.estimates.filter((e) => e.id !== r.estimateId) });
+        expect(ok(makeEstimate(other.s, input(M))).estimateId).toBe(r.estimateId);
+      });
+    it("path 2: m1's lines deleted, m2 joined what was left, «Готово» at m1 — m2's estimate stays whole", () => {
+      const { h, id } = x0();
+      h.s.db = swap(h.s.db, id, () => [outlet]);
+      expect(ok(makeEstimate(h.s, input(M2)))).toMatchObject({ estimateId: id, joined: true });
+      const was = linesOf(h.s.db, id);
+      expect(ok(makeEstimate(h.s, input(M))).estimateId).not.toBe(id);
+      expect(linesOf(h.s.db, id)).toBe(was);
+    });
+  });
+  describe("#5511: a measurement knows its house — it never goes into an estimate of another one", () => {
+    const e = (over: object) => ({ ...base().estimates[0]!, id: "A", number: "EST-1", status: "draft", leadId: "l1", propertyId: "pA", doc: { options: [{ id: "o", name: "O", lines: [outlet] }] }, ...over }) as unknown as Estimate;
+    const to = (m: object, ...es: Estimate[]) => { const r = estimateTarget({ estimates: es }, { id: "m9", leadId: "l1", propertyId: null, ...m }); return r.kind === "new" ? "new" : `${r.kind} ${r.estimate.id}`; };
+    it.each(["draft", "sent"])("the lead's %s estimate at A, his measurement at B — a new one; at A or with no address said — that one", (status) => {
+      expect(to({ propertyId: "pB" }, e({ status }))).toBe("new");
+      expect(to({ propertyId: "pA" }, e({ status }))).toBe("join A");
+      expect(to({}, e({ status }))).toBe("join A");
+    });
+    it("two begun by hand, one at each house — each measurement takes its own", () => {
+      const both = [e({}), e({ id: "B", number: "EST-2", propertyId: "pB" })];
+      expect([to({ propertyId: "pA" }, ...both), to({ propertyId: "pB" }, ...both)]).toEqual(["join A", "join B"]);
+    });
+  });
+  describe("#5509: a measurement made from the address gives its new estimate to the one lead in work there", () => {
+    const at = "2026-12-26T10:00:00.000Z";
+    const world = (o: { lead?: object; others?: object[]; m?: Partial<MeasurementRow>; role?: "tech" } = {}) => {
+      const d = base(), p = d.properties[0]!;
+      const l = { ...d.leads[0]!, serviceCategoryId: undefined, status: "replied" as const, propertyId: p.id, customerId: p.customerId, receivedAt: "2026-12-20T10:00:00.000Z" };
+      const m: MeasurementRow = { ...M, id: "a1", leadId: null, propertyId: p.id, updatedAt: at, ...o.m };
+      const h = harness(withGutterData({ ...d, estimates: [], leads: [{ ...l, id: "l9", ...o.lead }, ...(o.others ?? []).map((q, i) => ({ ...l, id: `q${i}`, ...q }))] } as DB, putMeasurement(m)));
+      ok(makeEstimate(h.s, { ...input(m), ...(o.role ? { who: { role: o.role, me: "u1" } } : {}) }));
+      return h.saved[0]!.leadId;
+    };
+    it("the only one in work — its; a closed one beside it does not matter", () => {
+      expect(world()).toBe("l9");
+      expect(world({ others: [{ status: "won" }, { status: "lost" }] })).toBe("l9");
+    });
+    it("a tech has only his leads on the phone — «the only one» there says nothing", () => {
+      expect(world({ role: "tech" })).toBeUndefined();
+    });
+    it("two in work, a closed one, a lead that came later, another address or client — nobody's", () => {
+      expect(world({ others: [{}] })).toBeUndefined();
+      expect(world({ lead: { status: "lost" } })).toBeUndefined();
+      expect(world({ lead: { receivedAt: "2026-12-27T10:00:00.000Z" } })).toBeUndefined();
+      expect(world({ lead: { propertyId: "elsewhere" } })).toBeUndefined();
+      expect(world({ lead: { customerId: "another" } })).toBeUndefined();
+    });
+  });
   it("С1: no estimate yet: a new one, its section «Gutters»", () => {
     const h = harness(base());
     const r = ok(makeEstimate(h.s, input(M)));

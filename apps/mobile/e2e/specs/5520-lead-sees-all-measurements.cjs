@@ -7,7 +7,10 @@
  *     each row says its address; a measurement at another address of the same client (a general contractor's) is in the choice too;
  * С3: the address and the client offer the same two;
  * С4: the lead shows both estimates, told apart by their titles;
- * С5: the Gutters list — two sums, each measurement's own.
+ * С5: the Gutters list — two sums, each measurement's own;
+ * С6: the first estimate sent, the second a draft — the lead's step is «Отправить смету» of the second;
+ * С7: a job made from the first estimate — its «Чертёж» is the first measurement's, not the newest of the address;
+ * С8: «Новый замер» beside «Чертёж»: the lead's and the client's ask which address (/new), the address's goes to its canvas.
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, savedOnce, freeLead, enableGutters, openView, autoEstimateOf } = require("../gutters.cjs");
@@ -55,7 +58,7 @@ exports.run = async (h) => {
   h.expect(!!lead.propertyId && !!lead.customerId, "the lead has a client and an address now");
   await h.go(`/lead/${lead.id}`);
   await tid("module-gutters-measure").waitFor({ timeout: 8000 });
-  h.expect((await tid("module-gutters-measure-new").count()) === 0, "С1: the lead has its own measurement — no second «Замер gutter»");
+  h.expect((await tid("module-gutters-measure-new").count()) === 1, "С1: «Новый замер» beside «Чертёж» (#5509)");
   await tid("module-gutters-measure").getByRole("button").click();
   await opensView(first);
 
@@ -133,11 +136,19 @@ exports.run = async (h) => {
       l.source.noPrice = undefined;
       sums[m] += Math.floor(Number(l.quantity) * price + 0.5);
     }
-    e.doc.settings.tax = undefined;
+    e.doc.settings.tax = { ...e.doc.settings.tax, enabled: false };
     e.totalCents = sums[m];
   }
   // a client with no job yet opens as his lead: for the client's own card he is a client now
   st.db.customers.find((c) => c.id === lead.customerId).status = "active";
+  // С5–С7: the numbers as the server gives them; the first one sent, a job made from it
+  const E = (id) => st.db.estimates.find((x) => x.id === id);
+  const at = new Date(Date.now() - 86_400_000).toISOString();
+  E(est).number = "EST-0101";
+  E(est2).number = "EST-0102";
+  Object.assign(E(est), { status: "sent", sentAt: at, lastSentAt: at });
+  st.db.leads.find((l) => l.id === lead.id).status = "estimate_sent";
+  st.db.jobs.push({ ...st.db.jobs[0], id: "e2e5520-j", number: "J-5520", title: "First house", estimateId: est, propertyId: lead.propertyId, customerId: lead.customerId, leadId: lead.id });
   await h.seed(DB_KEY, st);
   await h.go("/module/gutters/list");
   const money = (c) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
@@ -155,4 +166,40 @@ exports.run = async (h) => {
   await objCreate(p, "client-screen", "client-measure");
   await pick(first).waitFor({ timeout: 8000 });
   h.expect((await pick(second).count()) === 1, "С3: the client offers both too");
+  await pick(second).click();
+  await opensView(second);
+
+  // С6: the lead's step is the second estimate, never sent
+  await h.go(`/lead/${lead.id}`);
+  await tid("lead-next-send").waitFor({ timeout: 8000 });
+  await tid("module-gutters-measure").getByRole("button").click();
+  await pick(second).waitFor({ timeout: 8000 });
+  h.expect(/ · EST-0102$/.test((await pick(second).innerText()).trim()), `the choice names the estimate (${await pick(second).innerText()})`);
+  h.expect((await pick("e2e5520-m").boundingBox()).y > (await pick(first).boundingBox()).y, "this house first, then the client's others");
+  await settle(p);
+  await h.shot("lead-pick-numbers");
+  await pick(second).click();
+  await opensView(second);
+  await h.go(`/lead/${lead.id}`);
+  await tid("lead-next-send").waitFor({ timeout: 8000 });
+  await h.shot("lead-step-send");
+  const send = tid("lead-next-send");
+  await ((await send.getByRole("button").count()) ? send.getByRole("button") : send).first().click();
+  await p.waitForURL((u) => u.pathname === `/estimate/${est2}`, { timeout: 8000 });
+
+  // С7: the job of the first estimate
+  await h.go("/job/e2e5520-j");
+  await objCreate(p, "job-screen", "module-gutters-measure");
+  await opensView(first);
+
+  // С8: «Новый замер» — which address is asked where it is not known
+  await h.go(`/lead/${lead.id}`);
+  await tid("module-gutters-measure-new").getByRole("button").click();
+  await p.waitForURL((u) => u.pathname === "/module/gutters/new" && u.searchParams.get("lead") === lead.id, { timeout: 8000 });
+  await h.go(`/client/${lead.customerId}`);
+  await objCreate(p, "client-screen", "client-measure-new");
+  await p.waitForURL((u) => u.pathname === "/module/gutters/new" && u.searchParams.get("customer") === lead.customerId, { timeout: 8000 });
+  await h.go(`/property/${lead.propertyId}`);
+  await tid("module-gutters-measure-new").getByRole("button").click();
+  await p.waitForURL((u) => u.pathname === "/module/gutters/draw" && u.searchParams.get("property") === lead.propertyId, { timeout: 8000 });
 };

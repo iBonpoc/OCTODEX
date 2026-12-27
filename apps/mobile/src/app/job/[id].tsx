@@ -5,6 +5,7 @@ import { techPayVisit, visitDueCents } from "@/features/visitDue";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
+import { useModulePress } from "@/modules/ModulePlaces";
 import { placeActions } from "@/modules/registry";
 import { rhythm, space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
@@ -203,6 +204,9 @@ export default function JobScreen() {
   const consentNext = nextOpenVisit(db, id);
   const enRoute = useEnRoute(consentToday?.onVisit && consentToday.step === "scheduled" ? db.visits.find((v) => v.id === consentToday.id) : consentNext);
   const j = findJob(db, id);
+  // #5509: the add-on modules' actions of «＋»; a job of several measurements — a choice before going (a hook too — above the early returns)
+  const modules = j ? placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId, estimate: db.estimates.find((e) => e.id === j.estimateId) } : {}) }, undefined, store.db.moduleData) : [];
+  const modulePress = useModulePress(modules);
   if (!j)
     return (
       <Screen title={t("jobs.title")} back={back}>
@@ -399,7 +403,6 @@ export default function JobScreen() {
   // «Создать» (Jobber Create): what is made from the job, the job already filled in
   // DS §12.13.0 part 3 (#4015 PR 6): «Фото» and an add-on module's action (#3247) are made from the job — «＋», not the
   // head's row; the photo is taken on the visit (the next open one), with no visit — the job's photos
-  const modules = placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId } : {}) }, undefined, store.db.moduleData);
   const createItems = [
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
     // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»
@@ -418,7 +421,7 @@ export default function JobScreen() {
       return photoTarget.to === "visit" ? openVisit(photoTarget.visitId) : open("files");
     }
     const a = modules.find((x) => `module:${x.module}:${x.id}` === k);
-    if (a) return router.push(a.href as Href);
+    if (a) return modulePress.press(a);
     const m = makes.find((x) => x.id === k);
     // the cost of this job, not of the first visit today
     if (m?.id === "expense") return addExpense();
@@ -966,6 +969,7 @@ export default function JobScreen() {
           </View>
         )}
       </ObjectScreen>
+      {modulePress.ui}
       <CallSheet preset={calling} onClose={() => setCalling(null)} />
       <MessageSheet preset={writing} onClose={() => setWriting(null)} />
       {c ? <PeopleSheet visible={!!addPeople} focus={addPeople} customer={c} onExited={() => setInfo(true)} onClose={() => setAddPeople(undefined)} /> : null}

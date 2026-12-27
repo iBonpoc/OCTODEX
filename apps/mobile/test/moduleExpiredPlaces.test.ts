@@ -28,8 +28,8 @@ const ids = (c: ReturnType<typeof company>, place: Parameters<typeof placeAction
   placeActions(place, c, { role: "director", ...ctx }, undefined, data).map((a) => a.id);
 
 describe("#4442: the trial over — what opens stays, what makes goes", () => {
-  it("С1: a lead — «Чертёж» in the trial and after it (#4472: no «＋ Смета из замера»; the step is `leadStep`, С6)", () => {
-    expect(ids(TRIAL, "lead", { leadId: "l1" })).toEqual(["measure"]);
+  it("С1: a lead — «Чертёж» in the trial and after it (#5509: «Новый замер» beside it goes with the trial; #4472: no «＋ Смета из замера»; the step is `leadStep`, С6)", () => {
+    expect(ids(TRIAL, "lead", { leadId: "l1" })).toEqual(["measure", "measure-new"]);
     expect(ids(EXPIRED, "lead", { leadId: "l1" })).toEqual(["measure"]);
   });
   it("С6: the lead's step «Сделать смету» (#4472) — in the trial; after it none (it would make an estimate)", () => {
