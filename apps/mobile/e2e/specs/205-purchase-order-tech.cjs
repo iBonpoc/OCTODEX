@@ -51,7 +51,7 @@ exports.run = async (h) => {
   h.expect(db.purchaseOrders.find((o) => o.id === "po-demo-1").status === "received", "«Всё получено» → received");
   await p.waitForTimeout(400); // the toast arms «Отменить» after ~0.3 s (lesson of №5)
   // the toasts stack newest first (toastStack.stackShow): the undo of the last «Всё получено» is the first one
-  await p.getByTestId("toast-undo").locator("visible=true").first().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
   db = await dbWhen((d) => d.purchaseOrders.find((o) => o.id === "po-demo-1")?.status === "partially_received");
   h.expect(db.purchaseOrders.find((o) => o.id === "po-demo-1").status === "partially_received", "«Отменить» puts the previous quantities back");
 };

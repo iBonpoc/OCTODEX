@@ -77,7 +77,7 @@ exports.run = async (h, { seed }) => {
   h.expect(value(`select coalesce(last_active_company_id::text, '') from public.users where id = '${pat.id}'`) === B, "B as the last company on the server");
 
   // «Отменить» in the toast (while it is on): back to A — on the phone and on the server
-  await p.getByTestId("toast-undo").locator("visible=true").first().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().click();
   await lineHas(a1.company, "back in A after «Отменить»");
   await waitRows(admin, `users?select=last_active_company_id&id=eq.${pat.id}`, (r) => r[0]?.last_active_company_id === A, "A as the last company again");
   await h.shot("back-in-a");

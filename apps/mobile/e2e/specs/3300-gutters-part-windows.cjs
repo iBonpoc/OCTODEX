@@ -160,7 +160,7 @@ exports.run = async (h) => {
   // «Вернуть» arms after `motion.doubleTapMs` (CHECKS §9 №31): pressed once it is armed
   const armedAt = await p.evaluate(() => performance.now());
   await p.waitForFunction((t0) => performance.now() - t0 > 400, armedAt, { polling: 50 });
-  await p.locator('[data-testid="toast-text"]', { hasText: /End Cap/ }).locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
+  await p.locator('[data-testid="toast-text"]', { hasText: /End Cap/ }).locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"][aria-busy="false"]').click();
   await waitFor(async () => (await svg().locator('[id^="cap:"]').count()) === capsBefore, "С8: «Вернуть» — the cap is back");
   await waitFor(async () => (await sidesNow()) === sides1, "С8: «Вернуть» — the cap is back on its flipped side, the flip stays");
   await waitFor(async () => !(await runs()).some((r) => r.geom && r.geom.noCap && r.geom.noCap.some(Boolean)), "С8: «Вернуть» — stored with the cap again");

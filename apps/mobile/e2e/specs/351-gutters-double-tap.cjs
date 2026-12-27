@@ -126,7 +126,7 @@ exports.run = async (h) => {
   const armedAt = await p.evaluate(() => performance.now());
   await p.waitForFunction((t0) => performance.now() - t0 > 400, armedAt, { polling: 50 });
   // the window's own «Удалить» / «Поставить» toasts (#3443) can still stand: the newest is the 🗑's
-  await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"]').click();
+  await p.locator('[data-testid="toast-text"]', { hasText: /End [Cc]ap/ }).last().locator("xpath=ancestor::*[.//*[@data-testid='toast-undo']][1]").locator('[data-testid="toast-undo"][aria-busy="false"]').click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 }).catch(() => h.expect(false, "«Отменить»: the cap is back"));
 
   // «Gutter end · L/R» rows live in the picked gutter's window (the column from 820; on the phone a double tap on the gutter opens it)

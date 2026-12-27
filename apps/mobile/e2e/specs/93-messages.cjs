@@ -41,7 +41,7 @@ exports.run = async (h) => {
   h.expect(!JSON.stringify(ev).includes("555-0187"), "the phone is not in the event");
 
   // «Отменить» (rule 5)
-  await p.getByTestId("toast-undo").locator("visible=true").last().click(); await p.waitForTimeout(500);
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").last().click(); await p.waitForTimeout(500);
   db = await h.db();
   h.expect(!db.activities.some((a) => a.kind === "sms" && a.contactId === PERSON), "«Отменить»: the event is gone");
 

@@ -143,6 +143,7 @@ exports.run = async (h) => {
   await says("Удалена позиция 3");
   const url = p.url();
   await escOnPage(p);
-  await gone();
+  // the «Сохранено» of the step before may still wait its turn: it comes when this one goes — that is its right
+  await see(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.textContent.includes("Удалена позиция 3")), null, "Esc closed the toast");
   h.expect(p.url() === url, `Esc closed the toast only (${p.url()})`);
 };

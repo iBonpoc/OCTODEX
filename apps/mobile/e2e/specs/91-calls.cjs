@@ -40,7 +40,7 @@ exports.run = async (h) => {
   await h.expectText(/2 мин/, "and its minutes");
 
   // «Отменить» (rule 5): the call leaves the list, the lead is back to its attempts (the queue — spec 95, offline)
-  await p.getByTestId("toast-undo").locator("visible=true").last().click(); await p.waitForTimeout(500);
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").last().click(); await p.waitForTimeout(500);
   db = await h.db();
   l2 = db.leads.find((l) => l.id === "l2");
   h.expect(!db.activities.some((x) => x.kind === "call" && x.subjectId === "l2"), "«Отменить»: the call is gone");

@@ -134,6 +134,6 @@ exports.run = async (h) => {
     const a = at();
     requestAnimationFrame(() => requestAnimationFrame(() => ok(a === at())));
   }), null, { timeout: 5000 });
-  await p.getByTestId("toast").filter({ hasText: "Замер удалён" }).locator("visible=true").first().getByTestId("toast-undo").click();
+  await p.getByTestId("toast").filter({ hasText: "Замер удалён" }).locator("visible=true").first().locator('[data-testid="toast-undo"][aria-busy="false"]').click();
   await waitFor(async () => !!(await mOf(m2)), "«Отменить»: back");
 };

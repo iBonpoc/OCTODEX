@@ -44,7 +44,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("chk-starter-gutters-pre").count()) === 0, "added: not offered");
 
   // «Отменить»: the offer comes back
-  await p.getByTestId("toast-undo").last().click();
+  await p.locator('[data-testid="toast-undo"][aria-busy="false"]').last().click();
   list = await until((l) => !l.some((x) => x.module === "gutters"));
   h.expect(!list.some((x) => x.module === "gutters"), "undone");
   await tid("chk-starter-gutters-pre").waitFor();

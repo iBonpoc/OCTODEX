@@ -66,6 +66,17 @@ describe("layout guard (#4803 stage 1)", () => {
     expect(f(40, 1280)).toEqual([]);
     expect(f(44, 1280)).toEqual(["field"]);
   });
+  it("the frame is measured, not the input inside its border (#5481)", () => {
+    const f = (fieldH: number | undefined) => g.verdict({ ...clean, vw: 390, scrollW: 390, interactive: [box(16, 0, 300, 42, { field: true, fieldH, testId: "q" })] }).map((x) => x.kind);
+    expect(f(44)).toEqual([]);
+    expect(f(46)).toEqual(["field"]);
+    expect(f(undefined)).toEqual(["field"]);
+  });
+  it("the system's bigger text: a field grows with its words, never gets lower", () => {
+    const f = (fieldH: number) => g.verdict({ ...clean, vw: 390, scrollW: 390, bigText: true, interactive: [box(16, 0, 300, 42, { field: true, fieldH, testId: "q" })] }).map((x) => x.kind);
+    expect(f(52)).toEqual([]);
+    expect(f(38)).toEqual(["field"]);
+  });
   it("underbar: the last content below the bar's top is found", () => {
     expect(g.verdict({ ...clean, underbar: { lastBottom: 800, barTop: 788, barTestId: "tab-bar" } }).map((f) => f.kind)).toEqual(["underbar"]);
     expect(g.verdict({ ...clean, underbar: { lastBottom: 780, barTop: 788, barTestId: "tab-bar" } })).toEqual([]);
