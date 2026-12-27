@@ -59,6 +59,7 @@ describe("unit:clientPick — the rows (#3247)", () => {
     expect(of("c-one").subtitle).toBe("Клиент · 5 Pine St, Pasadena");
     expect(of("c-bare").subtitle).toBe("Клиент · Адрес не указан");
     expect(pickMatches(`${of("c-gc").label} ${of("c-gc").subtitle} ${of("c-gc").match}`, "elm")).toBe(true);
+    expect([of("c-gc").foundBy!("elm"), of("c-gc").foundBy!("gus"), of("c-one").foundBy]).toEqual(["Клиент · 2 Elm St, Pasadena", undefined, undefined]);
     expect(rows.filter((r) => r.kind === "lead").length).toBe(db.leads.filter((l) => !l.customerId).length);
   });
   it("a future visit is not «recent»: only work that has begun counts", () => {

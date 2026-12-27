@@ -287,15 +287,24 @@ export function linkProperty(store: ModuleStore, ref: string, propertyId: string
   return asUndo(undo);
 }
 
+/** the measurement goes to an address of the client its lead is of; a lead the phone does not know — of the client its address was of */
+function leadStays(db: Pick<DB, "leads" | "properties">, m: MeasurementRow, to: { propertyId: string; customerId?: string }): boolean {
+  const of = (id: string | null | undefined) => (id ? db.properties.find((p) => p.id === id)?.customerId : undefined);
+  const lead = db.leads.find((l) => l.id === m.leadId);
+  const was = lead ? lead.customerId : of(m.propertyId);
+  return !!was && was === (to.customerId ?? of(to.propertyId));
+}
+
 /**
  * «Привязать к другому» / «Отвязать» (founder 09.11, #692; spec 33 П24 Б5): a measurement linked by mistake goes to
  * another lead or address, or back to the drafts (`null`). Unlike linkLead / linkProperty an existing link is replaced:
- * a lead → the lead only, an address → the address only. Returns the store's «Отменить».
+ * a lead → the lead only, an address → the address only — but another address of the SAME client keeps the lead (#5511), one this phone
+ * does not know too. `customerId` — whose the address is, when it was made a moment ago (not in this render's data). Returns the store's «Отменить».
  */
-export function relink(store: ModuleStore, ref: string, to: { leadId: string; propertyId?: undefined } | { propertyId: string; /** #5511: the lead of the same client stays */ leadId?: string } | null): GuardedUndo | null {
+export function relink(store: ModuleStore, ref: string, to: { leadId: string } | { propertyId: string; customerId?: string } | null): GuardedUndo | null {
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m) return null;
-  const next: MeasurementRow = { ...m, leadId: to?.leadId ?? null, propertyId: to?.propertyId ?? null };
+  const next: MeasurementRow = { ...m, leadId: to && "leadId" in to ? to.leadId : to && m.leadId && leadStays(store.db, m, to) ? m.leadId : null, propertyId: to && "propertyId" in to ? to.propertyId : null };
   if (next.leadId === m.leadId && next.propertyId === m.propertyId) return null;
   const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(next) }, apply: (d) => (next.leadId !== m.leadId ? drawnLinked(withGutterData(d, putMeasurement(next)), m.id, next.leadId) : withGutterData(d, putMeasurement(next))), coalesceKey: m.id, made: [m.id] });
   return asUndo(undo);

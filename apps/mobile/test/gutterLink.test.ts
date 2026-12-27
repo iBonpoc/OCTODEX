@@ -53,11 +53,6 @@ describe("«Замер желобов» on a client and a visit (#697, П24 А3,
     if (two) expect(clientStart(DOORS, db, two.id)).toMatchObject({ kind: "pick" });
     expect(clientStart(DOORS, db, "nobody")).toEqual({ kind: "none" });
   });
-  it("#5511: the choice of a client's address ends with «Новый адрес» — the form at once", () => {
-    const places = [{ id: "p1", address: "1 Oak St", leadIds: [] }, { id: "p2", address: "2 Elm St", leadIds: [] }];
-    const a = placeActions("client", on, { role: "sales", customerId: "c1", places }, undefined, {});
-    expect(a[0]!.pick!.add).toEqual({ labelKey: "mod.gutters.link.newPlace", href: "/module/gutters/new?customer=c1&add=1" });
-  });
   it("the places: a client of an older core (no addresses given) → the start screen; a visit → its lead's measurement, else its address's", () => {
     expect(placeActions("client", on, { role: "tech", customerId: "c1" }, undefined, {})).toEqual([expect.objectContaining({ labelKey: "mod.gutters.measure", href: "/module/gutters/start?customer=c1" })]);
     expect(placeActions("visit", on, { role: "tech", visitId: "v1", leadId: "l1", propertyId: "p1" }, undefined, {})[0]).toMatchObject({ href: `${DRAW}?lead=l1&property=p1` });
@@ -140,7 +135,6 @@ describe("#2271: «Замер» on a client's card knows its target at the press
         { id: "p1", title: "1 Main St", subtitle: "Austin", href: `${DRAW}?property=p1` },
         { id: "p2", title: "2 Oak Ave", href: `${DRAW}?property=p2` },
       ],
-      add: expect.objectContaining({ labelKey: "mod.gutters.link.newPlace" }),
     });
   });
   it("no address: a line «add an address» instead of a transition", () => {

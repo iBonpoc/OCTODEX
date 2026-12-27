@@ -37,7 +37,7 @@ describe("#2325 the place of a measurement — the one place line of the app", (
     expect(s).toMatch(/<AddressRows /);
     const rows = src("../../../features/client/AddressRows.tsx");
     expect(rows).not.toMatch(/\bp\.address\b/);
-    expect(rows).toMatch(/<ListRow \{\.\.\.propertyHead\(p\)\}/);
+    expect(rows).toMatch(/<ListRow title=\{propertyTitle\(p\)[^\n]* subtitle=\{townOf\(p\)\}/);
     expect(s).toMatch(/places\.map\(propertyTitle\)/);
   });
 });

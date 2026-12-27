@@ -8,7 +8,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import type { Property } from "@/data/types";
-import { propertyHead, propertyTitle } from "@/features/properties";
+import { propertyTitle, townOf } from "@/features/properties";
 import { useI18n } from "@/i18n";
 import { TextField } from "@/ui/controls";
 import { pickMatches } from "@/ui/pickerMatch";
@@ -21,7 +21,7 @@ export const newestFirst = (places: readonly Property[]): Property[] =>
 
 export function AddressRows({ places, now, onPick, onNew, testID }: {
   places: readonly Property[];
-  /** the address it is at now — marked */
+  /** the address it is at now, or the lead's own — first and marked */
   now?: string | null;
   onPick: (p: Property) => void;
   onNew: () => void;
@@ -30,7 +30,7 @@ export function AddressRows({ places, now, onPick, onNew, testID }: {
 }) {
   const { t } = useI18n();
   const [q, setQ] = useState("");
-  const found = newestFirst(places).filter((p) => !q.trim() || pickMatches([propertyTitle(p), p.city, p.label, p.place?.zip].filter(Boolean).join(" "), q));
+  const found = [...newestFirst(places)].sort((a, b) => Number(b.id === now) - Number(a.id === now)).filter((p) => !q.trim() || pickMatches([propertyTitle(p), p.city, p.label, p.place?.zip].filter(Boolean).join(" "), q));
   return (
     <View testID={`${testID}-places`} style={{ gap: space[1] }}>
       <View testID={`${testID}-place-new`}>
@@ -43,7 +43,7 @@ export function AddressRows({ places, now, onPick, onNew, testID }: {
       ) : null}
       {found.map((p) => (
         <View key={p.id} testID={`${testID}-place-${p.id}`}>
-          <ListRow {...propertyHead(p)} title={propertyTitle(p) || t("lead.noAddress")} left={<Icon name="property" />} chevron={false} lines={2} selected={now ? p.id === now : undefined} right={now === p.id ? <Icon name="check" /> : undefined} onPress={() => onPick(p)} />
+          <ListRow title={propertyTitle(p) || t("lead.noAddress")} subtitle={townOf(p)} left={<Icon name="property" />} chevron={false} lines={2} selected={now ? p.id === now : undefined} right={now === p.id ? <Icon name="check" /> : undefined} onPress={() => onPick(p)} />
         </View>
       ))}
       {q.trim() && !found.length ? <T v="body" tone="mut">{t("ui.picker.empty", { q: q.trim() })}</T> : null}

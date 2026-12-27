@@ -113,7 +113,7 @@ export function ClientPicker({ visible, onClose, onPick, onPickBare, onPickClien
       title={title ?? t("est.for")}
       testID="est-client-pick"
       value={null}
-      items={rows.map((r) => ({ key: r.key, label: r.label, subtitle: r.subtitle, match: r.match, recent: r.recent }))}
+      items={rows.map((r) => ({ key: r.key, label: r.label, subtitle: r.subtitle, match: r.match, recent: r.recent, foundBy: r.foundBy }))}
       actions={actions}
       onAction={(k, typed) => (k === "new" ? onNew?.(typed) : k === "lead" ? onNewLead?.(typed) : onDraft?.())}
       onSelect={(k) => {

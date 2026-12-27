@@ -7,6 +7,8 @@
  */
 import { joinAddress } from "@/features/addressLine";
 import type { DB } from "@/data/types";
+import { pickMatches } from "@/ui/pickerMatch";
+import { townOf } from "./properties";
 import { canServe, leadOfProspect } from "./clients";
 
 export interface PickRow {
@@ -22,6 +24,8 @@ export interface PickRow {
   customerId?: string;
   propertyId?: string;
   leadId?: string;
+  /** #5511: one row for all his addresses — the line that names the one the search found him by */
+  foundBy?: (q: string) => string | undefined;
 }
 
 const t0 = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
@@ -63,10 +67,11 @@ export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: 
   for (const c of words.addresses ? db.customers : []) {
     if (c.mergedIntoId || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
     const recent = rank.has(`c:${c.id}`);
-    const at = db.properties.filter((p) => p.customerId === c.id).map((p) => joinAddress(p.address, p.city) ?? "");
+    const at = db.properties.filter((p) => p.customerId === c.id).map((p) => joinAddress(p.address, townOf(p)) ?? "");
     const place = at.length > 1 ? words.addresses!(at.length) : at[0] || (words.noAddress ?? "");
     // the search still finds him by any of his addresses
-    rows.push({ key: `client:${c.id}`, kind: "client", label: c.name, subtitle: sub(words.client, recent, place), match: [c.phone, c.companyName, ...at].filter(Boolean).join(" "), recent, customerId: c.id });
+    rows.push({ key: `client:${c.id}`, kind: "client", label: c.name, subtitle: sub(words.client, recent, place), match: [c.phone, c.companyName, ...at].filter(Boolean).join(" "), recent, customerId: c.id,
+      ...(at.length > 1 ? { foundBy: (q: string) => { const by = pickMatches(c.name, q) ? undefined : at.find((x) => pickMatches(x, q)); return by && sub(words.client, recent, by); } } : {}) });
   }
   for (const p of words.addresses ? [] : db.properties) {
     const c = db.customers.find((x) => x.id === p.customerId);

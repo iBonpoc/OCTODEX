@@ -80,8 +80,6 @@ export interface ModuleAction {
     /** #4451: the line under a row that has `at` — `{day}` is the core's day in a line (DS §4.5, `useDayWord`): «Изменён пн, 14 дек.» */
     atKey?: DictKey;
     items: { id: string; title: string; subtitle?: string; at?: string; href: string }[];
-    /** #5511: a row after them that makes a new one («Новый адрес») */
-    add?: { labelKey: DictKey; href: string };
   };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
@@ -147,8 +145,7 @@ export interface ModuleEstimateStore extends ModuleStore {
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;
   /** `auto` (#5461) — the app's own save, nobody pressed: refused by the server (another phone was first) it goes without a card */
-  /** `clientFrom` (#5511) — given with another address: the estimate goes to it (without it a save keeps the estimate's own, clientOfSave) */
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; clientFrom?: import("@/data/types").EstimateClientOpened; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
 }
 
 /**

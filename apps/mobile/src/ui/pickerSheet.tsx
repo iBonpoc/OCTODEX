@@ -30,6 +30,8 @@ export interface PickerItem<K extends string> {
   recent?: boolean;
   /** read by the search, not shown (a phone, a company): from 3 digits the phone's digits match, any part */
   match?: string;
+  /** #5511: what the search found him by when it is not in the row (one of a client's many addresses) — the line under the name while it is typed */
+  foundBy?: (q: string) => string | undefined;
 }
 
 /** #3247 (DS А3 «создание из поиска»): an action row over the list — always shown, the search does not hide it; `queryLabel` —
@@ -213,7 +215,7 @@ export function PickerSheet<K extends string>({
                       {n > 0 ? <View style={{ height: component.hairline, backgroundColor: c.bd }} /> : null}
                       <ListRow
                         title={i.label}
-                        subtitle={i.subtitle}
+                        subtitle={(q.trim() && i.foundBy?.(q)) || i.subtitle}
                         left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
                         selected={many && picking ? marked.includes(i.key) : i.key === value}
                         chevron={false}

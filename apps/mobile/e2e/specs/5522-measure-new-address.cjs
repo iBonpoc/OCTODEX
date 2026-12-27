@@ -1,17 +1,17 @@
 /**
  * e2e 5522 — the address of a new measurement (#5511; founder 26.12: the general contractor «дает там 10, допустим, адресов в месяц… мне некуда
  * вписать адрес»). Every view, by testID.
- * А1 ДАНО клиент с ОДНИМ адресом; КОГДА «＋ → Новый замер» и его строка (одна на клиента) ТОГДА «Для какого адреса замер?»: «Новый адрес» и его адрес;
- *    КОГДА «‹ Назад» ТОГДА снова клиенты; КОГДА форму адреса закрыли без сохранения ТОГДА снова адреса, у клиента по-прежнему один.
+ * А1 ДАНО клиент с ОДНИМ адресом; КОГДА «＋ → Новый замер» и его строка (одна на клиента) ТОГДА «По какому адресу?»: «Новый адрес» и его адрес;
+ *    КОГДА «‹ Назад» ТОГДА снова клиенты; КОГДА форма закрыта «‹» без сохранения ТОГДА снова адреса, у клиента по-прежнему один.
  * А2 КОГДА «Новый адрес» вписан ТОГДА чертёж этого адреса, адрес у клиента; КОГДА с чертежа вышли ТОГДА смета на этот адрес, заказчик — клиент,
  *    а экран — тот, откуда начали («Сегодня»).
- * А3 КОГДА в замере «⋯ → Сменить адрес» и прежний адрес ТОГДА замер и его черновик сметы — там, тост об обоих; «Вернуть» — оба обратно.
- * А4 ДАНО смета отправлена; КОГДА адрес замера сменили ТОГДА смета прежняя, замер говорит, что она на другой адрес; «Взять адрес сметы» — снова вместе.
- * А5 ДАНО лид с клиентом; КОГДА «Новый замер» и лид ТОГДА тоже вопрос об адресе; новый адрес — у клиента, замер помнит и лида, и адрес.
- * А6 ДАНО у клиента два адреса; КОГДА «Замер» с его карточки ТОГДА в выборе есть «Новый адрес», он открывает форму; закрыли — адреса, ещё раз — карточка.
+ * А3 КОГДА клиента с двумя адресами ищут по улице ТОГДА в его строке этот адрес; КОГДА «новым» вписан уже записанный (другой регистр, пробелы)
+ *    ТОГДА взят тот же, второго нет, тост говорит об этом; адрес без города — без одинокого «CA».
+ * А4 ДАНО лид с клиентом; КОГДА «Новый замер» и лид ТОГДА тоже вопрос, адрес лида первым и отмечен; новый — у клиента, замер помнит и лида, и адрес.
+ * А5 КОГДА этот замер привязали к другому адресу того же клиента ТОГДА лид у замера остался.
+ * А6 КОГДА экран открыт с карточки (`?customer=`, `?lead=`) ТОГДА сразу адреса; закрыли — снова карточка, ничего не заведено.
  */
-const { enableGutters, skipLength, savedOnce, pressUndo } = require("../gutters.cjs");
-const { objCreate, objMore } = require("../objectScreen.cjs");
+const { enableGutters, skipLength, savedOnce, linkToClient } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -80,6 +80,8 @@ exports.run = async (h) => {
   await tid(`est-client-pick-client:${GC}`).getByRole("button").click();
   await tid("measure-places").waitFor({ timeout: 5000 });
   h.expect((await tid(`measure-place-${ONE}`).count()) === 1 && /Новый адрес/.test(await tid("measure-place-new").innerText()), "А1: his one address and «Новый адрес»");
+  const closers = () => p.getByRole("button", { name: "Закрыть", exact: true }).locator("visible=true").count();
+  const onList = await closers(); // with the list's «✕»
   await shot("places");
   await tid("sheet-back").click();
   await tid("est-client-pick").waitFor({ timeout: 5000 });
@@ -87,7 +89,8 @@ exports.run = async (h) => {
   await tid("measure-place-new").getByRole("button").click();
   await street().waitFor({ timeout: 5000 });
   await shot("new-address");
-  await pressEscUntilClosed(p, street());
+  h.expect((await closers()) === onList - 1, "А1: the form has «‹» in place of «✕»"); // the scrim and the handle are named so too
+  await tid("sheet-back").click();
   await tid("measure-places").waitFor({ timeout: 5000 });
   h.expect((await db()).properties.filter((x) => x.customerId === GC).length === 1, "А1: closed unsaved — his addresses again, still one");
 
@@ -104,66 +107,55 @@ exports.run = async (h) => {
   await until(together, { m, c: GC, address: "77 New St" }, "А2: the estimate is at the new address, the customer is the client");
 
   // А3
-  const view = async () => {
-    await h.go(`/module/gutters/view?m=${encodeURIComponent(m)}`);
-    await tid("view-head").waitFor({ timeout: 8000 });
-  };
-  const change = async () => {
-    await objMore(p, "view", "view-more-address");
-    await tid("link-places").waitFor({ timeout: 5000 });
-  };
   const toast = (re) => p.waitForFunction((x) => [...document.querySelectorAll('[data-testid="toast-text"]')].some((e) => e.getClientRects().length && new RegExp(x).test(e.textContent)), re, { timeout: 5000 }).then(() => h.expect(true, `the toast «${re}»`), () => h.expect(false, `the toast «${re}»`));
-  await view();
-  await change();
-  await shot("change");
-  await tid(`link-place-${ONE}`).getByRole("button").click();
-  await toast("Адрес замера и сметы: 1 Oak St");
-  await until(together, { m, c: GC, address: "1 Oak St" }, "А3: the measurement and its draft went together");
-  await pressUndo(p);
-  await until(together, { m, c: GC, address: "77 New St" }, "А3: «Вернуть» — both back");
+  await plus();
+  await tid("est-client-pick-search").locator("input").fill("New St");
+  h.expect(/77 New St$/m.test(await tid(`est-client-pick-client:${GC}`).innerText()), "А3: the row says the address he was found by");
+  await shot("found-by");
+  await tid(`est-client-pick-client:${GC}`).getByRole("button").click();
+  await tid("measure-places").waitFor({ timeout: 5000 });
+  const rows = await tid("measure-places").innerText();
+  h.expect(/77 New St/.test(rows) && !/^CA$/m.test(rows), `А3: no lone «CA» under a street without a town (${rows})`);
+  await tid("measure-place-new").getByRole("button").click();
+  await save("1  oak st");
+  await p.waitForURL((u) => u.pathname === "/module/gutters/draw" && u.searchParams.get("property") === ONE, { timeout: 8000 });
+  await toast("Этот адрес уже есть у клиента: 1 Oak St");
+  h.expect((await db()).properties.filter((x) => x.customerId === GC).length === 2, "А3: no second record of one house");
 
   // А4
-  const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-  const est = st2.db.estimates.find((e) => (e.doc?.options ?? []).some((o) => o.lines.some((l) => l.source?.measurementId === m)));
-  est.status = "sent";
-  est.sentAt = est.lastSentAt = new Date().toISOString();
-  await h.seed(KEY, st2);
-  await view();
-  h.expect((await p.getByTestId("view-elsewhere").count()) === 0, "А4: together — nothing is said");
-  await change();
-  await tid(`link-place-${ONE}`).getByRole("button").click();
-  await toast("осталась на прежнем");
-  await tid("view-elsewhere").waitFor({ timeout: 5000 });
-  h.expect(/77 New St/.test(await tid("view-elsewhere").innerText()), "А4: the measurement says where its estimate is");
-  await sheetGone(p);
-  await shot("elsewhere");
-  const d4 = await db();
-  h.expect(d4.estimates.find((e) => e.id === est.id).status === "sent" && d4.properties.find((x) => x.id === d4.estimates.find((e) => e.id === est.id).propertyId).address === "77 New St", "А4: the sent estimate is as it was");
-  await tid("view-elsewhere").getByRole("button", { name: "Взять адрес сметы" }).click();
-  await until(together, { m, c: GC, address: "77 New St" }, "А4: together again");
-  await tid("view-elsewhere").waitFor({ state: "hidden", timeout: 5000 });
-
-  // А5
   await plus();
   await pick(`lead:${LEAD}`, "Pia");
-  h.expect((await tid(`measure-place-${PRO1}`).count()) === 1, "А5: the lead's client's address");
+  h.expect((await tid(`measure-place-${PRO1}`).count()) === 1, "А4: the lead's client's address");
+  h.expect((await tid(`measure-place-${PRO1}`).locator('[aria-selected="true"]').count()) > 0 && /^Новый адрес\s+5 Pine St/.test((await tid("measure-places").innerText()).trim()), "А4: the lead's own address is first and marked");
+  await shot("lead-places");
   await tid("measure-place-new").getByRole("button").click();
   await save("6 Lead Ave");
   await p.waitForURL((u) => u.pathname === "/module/gutters/draw" && u.searchParams.get("lead") === LEAD && !!u.searchParams.get("property"), { timeout: 8000 });
   const ml = await drawRun();
   await tid("draw-back").getByRole("button").click();
-  await until(together, { m: ml, c: PRO, address: "6 Lead Ave", lead: LEAD }, "А5: the measurement keeps the lead and the address, the estimate is there");
+  await until(together, { m: ml, c: PRO, address: "6 Lead Ave", lead: LEAD }, "А4: the measurement keeps the lead and the address, the estimate is there");
+
+  // А5
+  await h.go(`/module/gutters/draw?m=${encodeURIComponent(ml)}`);
+  await tid("draw-who").getByRole("button").click();
+  await p.getByRole("menuitem", { name: "Клиент…", exact: true }).click();
+  await tid("link-sheet").waitFor({ timeout: 5000 });
+  await tid("link-tabs").getByRole("tab").nth(1).click();
+  await tid("link-search").locator("input").fill("Pia");
+  await linkToClient(p, PRO, PRO1);
+  await until((d, a) => { const x = d.moduleData.gutters.measurements.find((y) => y.id === a.ml); return x.propertyId === a.at && x.leadId === a.lead; }, { ml, at: PRO1, lead: LEAD }, "А5: another address of the same client — the lead stays");
 
   // А6
-  await h.go(`/client/${GC}`);
-  await objCreate(p, "client-screen", "client-measure");
-  await tid("module-gutters-measure-pick-new").waitFor({ timeout: 5000 });
-  await shot("client-pick");
-  await tid("module-gutters-measure-pick-new").getByRole("button").click();
-  await street().waitFor({ timeout: 8000 });
-  await pressEscUntilClosed(p, street());
-  await tid("measure-places").waitFor({ timeout: 5000 });
-  await pressEscUntilClosed(p, tid("measure-places"));
-  await p.waitForURL((u) => u.pathname === `/client/${GC}`, { timeout: 8000 });
-  h.expect((await db()).properties.filter((x) => x.customerId === GC).length === 2, "А6: closed at every step — nothing is made");
+  for (const [card, q, n] of [[`/client/${GC}`, `customer=${GC}`, GC], [`/lead/${LEAD}`, `lead=${LEAD}`, PRO]]) {
+    const had = (await db()).properties.filter((x) => x.customerId === n).length;
+    await h.go(`/module/gutters/new?${q}`); // the cards' own buttons come here with #5509
+    await tid("measure-places").waitFor({ timeout: 8000 });
+    await tid("measure-place-new").getByRole("button").click();
+    await street().waitFor({ timeout: 5000 });
+    await tid("sheet-back").click();
+    await tid("measure-places").waitFor({ timeout: 5000 });
+    await pressEscUntilClosed(p, tid("measure-places"));
+    await p.waitForURL((u) => u.pathname === card, { timeout: 8000 });
+    h.expect((await db()).properties.filter((x) => x.customerId === n).length === had, "А6: closed at every step — the card again, nothing is made");
+  }
 };
