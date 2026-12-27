@@ -63,7 +63,9 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { withAfter } from "@/data/undo";
 import { readLenFormat, readRules, toRulesOverride } from "../settings";
 import { estimateRules } from "../estimateVersion";
+import { propertyTitle } from "@/features/properties";
 import { LinkSheet } from "../draw/LinkSheet";
+import { estimateElsewhere, moveAddress, movedSaid } from "../moveAddress";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import type { LeadClientAnswer } from "@/features/leads";
 import { measureSpec } from "./spec";
@@ -510,6 +512,18 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
       action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.open.choose"), onPress: () => router.push(`/module/gutters/draw?m=${encodeURIComponent(m.id)}&choose=1&from=doc` as Href) } : undefined}
     />
   ) : null;
+  // #5511: its estimate is at another address (it was sent already, or its own address was changed) — said until they agree again; stands
+  // before the prices: a whole document for the wrong house is worse than a line without a price
+  const elsewhere = money$ ? estimateElsewhere(store.db, m) : null;
+  const addrTop = elsewhere && !asking ? (
+    <Banner
+      tone="warn"
+      testID="view-elsewhere"
+      title={t("mod.gutters.addr.elsewhere", { n: elsewhere.estimate.number ?? "", place: propertyTitle(elsewhere.place) || t("lead.noAddress") }).replace(/ {2,}/g, " ")}
+      hint={t("mod.gutters.addr.elsewhereHint")}
+      action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.addr.asEstimate"), onPress: () => { const r = moveAddress(store, m.id, elsewhere.place); toast.show(movedSaid(t, r, elsewhere.place), r.undo ?? undefined); } } : undefined}
+    />
+  ) : null;
   const priceTop = asking || hints.length ? null
     : openTop ? openTop
     : priceBanner?.tone === "info" ? <Banner tone="info" testID="view-noprice" title={t("mod.gutters.view.noPriceTitle", { n: noPriceN })} hint={t("mod.gutters.view.noPriceTech")} />
@@ -561,7 +575,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
           <Banner tone="warn" testID="view-checks" title={t("mod.gutters.check.viewRow", { n: hints.length })} hint={hints.length === 1 ? hintText(t, hints[0]!, drawing, fmt).title : undefined} action={moduleActive(store.db.company, KEY) ? { label: t("mod.gutters.check.show"), onPress: showChecks } : undefined} />
         ) : null}
         {/* #4143: the 1280 panel has no «Сейчас» — the price banner leads the body there (on its own screen it is under «Сейчас») */}
-        {!obj ? priceTop : null}
+        {!obj ? addrTop ?? priceTop : null}
         {/* #4331 (founder 13.12, #4308 А1: «если у позиции нет цены — предупреждение и решение, что с ними делать»): what the estimate
             will be, first — a whole sum by the company's prices; lines without a price — no sum (it would mislead), «Назначить цены» */}
         {money$ && preview ? (
@@ -775,7 +789,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
   const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
-  const topBanner = priceTop;
+  const topBanner = addrTop ?? priceTop;
   const now = topBanner ? <>{nowCard}{topBanner}</> : nowCard;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },

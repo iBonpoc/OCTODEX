@@ -11,6 +11,7 @@ import { FACT_ICON } from "@/ui/listCardLayout";
 
 const src = readFileSync(join(__dirname, "../src/modules/gutters/list/StartScreen.tsx"), "utf8");
 const link = readFileSync(join(__dirname, "../src/modules/gutters/draw/LinkSheet.tsx"), "utf8");
+const rows = readFileSync(join(__dirname, "../src/features/client/AddressRows.tsx"), "utf8"); // its places (#5511)
 
 describe("unit:gutterStartIcons — a place's row on «Начать замер»", () => {
   it("its icon is the property's, not the address's pin, nor the same drawing", () => {
@@ -22,7 +23,8 @@ describe("unit:gutterStartIcons — a place's row on «Начать замер»
     expect(draw[lead!]).not.toBe(draw[FACT_ICON.addr]);
   });
   it("the drawing's link sheet picks a place with the same icon", () => {
-    const icon = /link-place-[\s\S]*?<Icon name="(\w+)"/.exec(link)?.[1];
+    expect(link).toMatch(/<AddressRows [^>]*testID="link"/);
+    const icon = /-place-\$\{p\.id\}[\s\S]*?<Icon name="(\w+)"/.exec(rows)?.[1];
     expect(icon).toBe("property");
   });
 });

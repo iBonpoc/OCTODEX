@@ -10,6 +10,7 @@ import { View } from "react-native";
 import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import type { DB } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { uid } from "@/features/estimateDoc";
 import { estimateView } from "@/features/estimateStatus";
@@ -28,7 +29,11 @@ import { LinkSheet } from "../draw/LinkSheet";
 
 type Anchor = { x: number; y: number; w: number; h: number };
 type MoreKey = "dup" | "crew" | "delete";
-type WhoKey = "relink" | "unlink";
+type WhoKey = "address" | "relink" | "unlink";
+
+/** #5511: the measurement is of a client — another address of his can be picked («Сменить адрес»); a lead without a client has one, its own */
+const hasClient = (db: Pick<DB, "properties" | "leads">, m: MeasurementRow) =>
+  db.properties.some((p) => p.id === m.propertyId) || db.leads.some((l) => l.id === m.leadId && !!l.customerId);
 
 /**
  * What the measurement's card can do (#2995: one place for the card's own head on the 1280 panel and the object screen's «⋯»): relink /
@@ -43,7 +48,9 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
   const db = store.db;
   const canSave = moduleActive(db.company, KEY);
   const linked = !!m.leadId || !!m.propertyId;
-  const [linkOpen, setLinkOpen] = useState(false);
+  const ofClient = hasClient(db, m);
+  /** «Привязать к другому» or «Сменить адрес» (#5511): the same sheet, opened on the addresses of its client */
+  const [linkOpen, setLinkOpen] = useState<"link" | "places" | null>(null);
   const [askDelete, setAskDelete] = useState<ReturnType<typeof estimatesOn> | null>(null);
   /** one deletion at a time: a second press writes nothing and never puts an empty «Отменить» over the first one's (rule 5) */
   const deleting = useRef(false);
@@ -63,7 +70,8 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
     toast.show(t("mod.gutters.draw.mDeleted"), undo);
   };
   const onAction = (k: string) => {
-    if (k === "relink") return setLinkOpen(true);
+    if (k === "address") return setLinkOpen("places");
+    if (k === "relink") return setLinkOpen("link");
     if (k === "unlink") return toast.show(t("mod.gutters.link.unlinked"), relink(store, m.id, null) ?? undefined);
     if (k === "crew") return onCrewDocs?.();
     if (k === "dup") {
@@ -82,6 +90,7 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
     doDelete();
   };
   const whoItems = canSave && linked ? [
+    ...(ofClient ? [{ key: "address", label: t("mod.gutters.addr.change"), testID: "view-more-address" }] : []),
     { key: "relink", label: t("mod.gutters.link.relink"), testID: "view-more-relink" },
     { key: "unlink", label: t("mod.gutters.link.unlink"), testID: "view-more-unlink" },
   ] : [];
@@ -95,11 +104,11 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
   ];
   const sheets = (
     <>
-      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} />
+      <LinkSheet visible={!!linkOpen} places={linkOpen === "places"} onClose={() => setLinkOpen(null)} measurementId={m.id} />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={doDelete} onClose={() => setAskDelete(null)} />
     </>
   );
-  return { canSave, linked, whoItems, moreItems, onAction, sheets, openLink: () => setLinkOpen(true) };
+  return { canSave, linked, whoItems, moreItems, onAction, sheets, openLink: () => setLinkOpen("link") };
 }
 
 export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; drawn: boolean; /** the card's measurement was deleted: leave it */ onGone: () => void; /** «Документы бригады» (#2989): the cut and the shop drawings, off the card */ onCrewDocs?: () => void }) {
@@ -122,11 +131,13 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
   const moreRef = useRef<ElementRef<typeof View>>(null);
   const [whoAt, setWhoAt] = useState<Anchor | null>(null);
   const [moreAt, setMoreAt] = useState<Anchor | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
+  /** «Привязать к другому» or «Сменить адрес» (#5511): the same sheet, opened on the addresses of its client */
+  const [linkOpen, setLinkOpen] = useState<"link" | "places" | null>(null);
   const at = (r: { current: ElementRef<typeof View> | null }, set: (a: Anchor) => void) => r.current?.measureInWindow((x: number, y: number, w: number, h: number) => set({ x, y, w, h }));
 
   const onWho = (k: WhoKey) => {
-    if (k === "relink") setLinkOpen(true);
+    if (k === "address") setLinkOpen("places");
+    else if (k === "relink") setLinkOpen("link");
     else toast.show(t("mod.gutters.link.unlinked"), relink(store, m.id, null) ?? undefined);
   };
   const onMore = (k: MoreKey) => {
@@ -223,6 +234,7 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
         visible={!!whoAt}
         anchor={whoAt}
         items={[
+          ...(hasClient(db, m) ? [{ key: "address" as const, label: t("mod.gutters.addr.change"), testID: "view-more-address" }] : []),
           { key: "relink" as const, label: t("mod.gutters.link.relink") },
           { key: "unlink" as const, label: t("mod.gutters.link.unlink") },
         ]}
@@ -243,7 +255,7 @@ export function CardHead({ m, drawn, onGone, onCrewDocs }: { m: MeasurementRow; 
         onSelect={onMore}
         onClose={() => setMoreAt(null)}
       />
-      <LinkSheet visible={linkOpen} onClose={() => setLinkOpen(false)} measurementId={m.id} />
+      <LinkSheet visible={!!linkOpen} places={linkOpen === "places"} onClose={() => setLinkOpen(null)} measurementId={m.id} />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={doDelete} onClose={() => setAskDelete(null)} />
     </View>
   );

@@ -292,10 +292,10 @@ export function linkProperty(store: ModuleStore, ref: string, propertyId: string
  * another lead or address, or back to the drafts (`null`). Unlike linkLead / linkProperty an existing link is replaced:
  * a lead → the lead only, an address → the address only. Returns the store's «Отменить».
  */
-export function relink(store: ModuleStore, ref: string, to: { leadId: string } | { propertyId: string } | null): GuardedUndo | null {
+export function relink(store: ModuleStore, ref: string, to: { leadId: string; propertyId?: undefined } | { propertyId: string; /** #5511: the lead of the same client stays */ leadId?: string } | null): GuardedUndo | null {
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m) return null;
-  const next: MeasurementRow = { ...m, leadId: to && "leadId" in to ? to.leadId : null, propertyId: to && "propertyId" in to ? to.propertyId : null };
+  const next: MeasurementRow = { ...m, leadId: to?.leadId ?? null, propertyId: to?.propertyId ?? null };
   if (next.leadId === m.leadId && next.propertyId === m.propertyId) return null;
   const undo = store.moduleOp(KEY, { kind: K.mSave, payload: { m: ownFields(next) }, apply: (d) => (next.leadId !== m.leadId ? drawnLinked(withGutterData(d, putMeasurement(next)), m.id, next.leadId) : withGutterData(d, putMeasurement(next))), coalesceKey: m.id, made: [m.id] });
   return asUndo(undo);

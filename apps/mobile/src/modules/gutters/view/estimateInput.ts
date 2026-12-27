@@ -43,23 +43,32 @@ export function placeOf(db: DB, m: Pick<MeasurementRow, "leadId" | "propertyId">
   return d.address ?? d.who;
 }
 
-/** make the estimate of this drawing, or bring its own up to it. `parts` — when the caller has counted them already (the card) */
-export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[], answer?: MakeInput["answer"], byItself?: true): MakeResult {
+/** what the estimate says of the place: the drawing's sheet (#739, S6g #705 — with the address in its title block) and the title (#4495) */
+export function headOfEstimate(store: Pick<EstimateStore, "db" | "companyName">, m: MeasurementRow, elements: readonly ElementRow[]) {
   const db = store.db;
   const settings = db.company?.modules?.gutters?.settings;
   const fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
-  const row = gutterData(db).measurements.find((x) => x.id === m.id); // the plan of now: the canvas's copy of the row does not carry it
-  const drawing = drawnNow(row ?? m, elements);
-  const ps = parts ?? partsOfElements(db, elements, row ?? m);
+  const drawing = drawnNow(gutterData(db).measurements.find((x) => x.id === m.id) ?? m, elements); // the plan of now: the canvas's copy of the row does not carry it
   const tc = tFor(clientLangOf(db, m));
   const company = companyForPortal(db, store.companyName ?? APP_NAME);
   const today = docDay(new Date().toISOString(), company.timezone);
   const where = placeOf(db, m, tc);
-  // the drawing as on paper (#739), in the client's language: the estimate's page on /p/ and in its PDF (S6g, #705); one sheet for
-  // the phone (/p/) and the paper: built for the narrow one (pageW), the PDF scales it up
+  // the drawing as on paper (#739), in the client's language: the estimate's page on /p/ and in its PDF; one sheet for the phone (/p/) and
+  // the paper: built for the narrow one (pageW), the PDF scales it up
   const page = drawing.runs.length
     ? sheetPage(pageIdOf(m.id), tc("mod.gutters.pdf.title"), blueprint(drawing, tc, { company: company.name, address: where, date: today, rough: m.accuracy !== "tape", fmt, rules: toRulesOverride(settings) }, DP.pageW))
     : undefined;
+  // never named by its lines — «Gutters — address / name», else «Gutters» (founder 16.12: the title said «5″ K-Style Gutter · Aluminum · …»)
+  const title = where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : tc("mod.gutters.title");
+  return { page, title, today, tc, drawing, fmt };
+}
+
+/** make the estimate of this drawing, or bring its own up to it. `parts` — when the caller has counted them already (the card) */
+export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, elements: readonly ElementRow[], parts?: readonly PartQty[], answer?: MakeInput["answer"], byItself?: true): MakeResult {
+  const db = store.db;
+  const settings = db.company?.modules?.gutters?.settings;
+  const { page, title, today, tc, drawing, fmt } = headOfEstimate(store, m, elements);
+  const ps = parts ?? partsOfElements(db, elements, gutterData(db).measurements.find((x) => x.id === m.id) ?? m);
   // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
   const appendix = readUse(settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tc, ps, fmt, drawing.runs) ?? null : null;
   return makeEstimate(store, {
@@ -72,8 +81,7 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     describe: lineDescribe(tc, fmt),
     autoNamed: moduleNamed,
     fallbackTitle: tc("mod.gutters.title"),
-    // #4495 (founder 16.12: the title said «5″ K-Style Gutter · Aluminum · …»): never named by its lines — «Gutters — address / name», else «Gutters»
-    title: where ? tc("mod.gutters.est.title", { name: tc("mod.gutters.title"), place: where }) : tc("mod.gutters.title"),
+    title,
     // #3027 (spec 70 §4.3): the measurement's own section in the estimate, in the client's language — «Gutters · по замеру 11/26»
     section: tc("mod.gutters.est.section", { d: today }),
     who: { role: store.role, me: db.me },

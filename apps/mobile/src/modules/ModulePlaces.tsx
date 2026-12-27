@@ -59,6 +59,11 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
           if (href) router.push(href as Href);
         }}
       >
+        {picking?.pick?.add ? (
+          <View testID={`module-${picking.module}-${picking.id}-pick-new`}>
+            <ListRow title={t(picking.pick.add.labelKey)} onPress={() => { goAfter.current = picking.pick!.add!.href; setPicking(null); }} />
+          </View>
+        ) : null}
         {picking?.pick?.items.map((it) => (
           <View key={it.id} testID={`module-${picking.module}-${picking.id}-pick-${it.id}`}>
             <ListRow title={it.title} subtitle={pickLine(it, picking.pick?.atKey, t, dayWord)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />

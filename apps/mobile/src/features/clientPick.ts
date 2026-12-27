@@ -1,6 +1,6 @@
 /**
  * The rows of the one client picker (#3247, founder 01.12 in #3247: «Для кого замер?» — the same picker as the new estimate's):
- * a client's row per address (as the estimate picks a client AND a property), a lead without a client yet (when the caller
+ * a client's row per address (as the estimate picks a client AND a property; one row per client where the address is a step of its own, #5511), a lead without a client yet (when the caller
  * takes leads), each with its mark «Клиент» / «Лид»; the recent ones first — the client of today's visit, then whoever was worked
  * with last (a visit, an estimate saved or sent, a lead received); the search also reads what is not shown: the phone's digits
  * (from 3 digits, any part), the company. Pure: no React, no store (unit-tested).
@@ -27,7 +27,7 @@ export interface PickRow {
 const t0 = (iso: string | undefined) => (iso ? Date.parse(iso) || 0 : 0);
 const isToday = (ms: number, now: number) => new Date(ms).toDateString() === new Date(now).toDateString();
 
-export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: number; words: { client: string; lead: string; recent: string; /** #5331: given — the clients without a property are listed too, with these words */ noAddress?: string } }): PickRow[] {
+export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: number; words: { client: string; lead: string; recent: string; /** #5331: given — the clients without a property are listed too, with these words */ noAddress?: string; /** #5511: given — ONE row per client, whatever his addresses are (the address is asked next): «3 адреса» */ addresses?: (n: number) => string } }): PickRow[] {
   const { now, words } = opts;
   const recentN = opts.recentN ?? 5;
   const custOfProp = new Map(db.properties.map((p) => [p.id, p.customerId]));
@@ -60,13 +60,21 @@ export function pickRows(db: DB, opts: { leads: boolean; now: number; recentN?: 
   const rank = new Map(ranked.map((x, i) => [x.id, i]));
   const sub = (mark: string, recent: boolean, place: string) => [mark, recent ? words.recent : "", place].filter(Boolean).join(" · ");
   const rows: PickRow[] = [];
-  for (const p of db.properties) {
+  for (const c of words.addresses ? db.customers : []) {
+    if (c.mergedIntoId || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
+    const recent = rank.has(`c:${c.id}`);
+    const at = db.properties.filter((p) => p.customerId === c.id).map((p) => joinAddress(p.address, p.city) ?? "");
+    const place = at.length > 1 ? words.addresses!(at.length) : at[0] || (words.noAddress ?? "");
+    // the search still finds him by any of his addresses
+    rows.push({ key: `client:${c.id}`, kind: "client", label: c.name, subtitle: sub(words.client, recent, place), match: [c.phone, c.companyName, ...at].filter(Boolean).join(" "), recent, customerId: c.id });
+  }
+  for (const p of words.addresses ? [] : db.properties) {
     const c = db.customers.find((x) => x.id === p.customerId);
     if (!c || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
     const recent = rank.has(`c:${c.id}`);
     rows.push({ key: p.id, kind: "client", label: c.name, subtitle: sub(words.client, recent, (joinAddress(p.address, p.city) ?? "")), match: [c.phone, c.companyName].filter(Boolean).join(" "), recent, customerId: c.id, propertyId: p.id });
   }
-  if (words.noAddress) {
+  if (words.noAddress && !words.addresses) {
     const placed = new Set(custOfProp.values());
     for (const c of db.customers) {
       if (placed.has(c.id) || c.mergedIntoId || !canServe(db, c.id) || prospectIds.has(c.id)) continue;
