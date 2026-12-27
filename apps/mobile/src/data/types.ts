@@ -1425,6 +1425,8 @@ export interface QueuedAction {
   at: string;
   /** #786 Ф-1б: the photo whose file this action carries (data/photoQueue.ts). Optional: older saves have none (rule 16) */
   photoId?: ID;
+  /** #5509: it waits for the module or the company plan, not for the network — said at once (data/syncLink.ts) */
+  parked?: true;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

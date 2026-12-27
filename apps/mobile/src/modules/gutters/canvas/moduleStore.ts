@@ -1,8 +1,9 @@
 /**
  * The canvas's store on the core's queue (docs/specs/33-gutters-screens.md П21.3 M5a): one module.op per change —
  * the measurement first when it is new or changed (its elements refer to it), then each saved element (a full write,
- * coalesceKey = its id: moves of one element are one waiting write), then each removed one (no key). Not active
- * (moduleOp → null, founder О2) → the save fails and nothing is written. Pure but for the store it is given.
+ * coalesceKey = its id: moves of one element are one waiting write), then each removed one (no key).
+ * Each goes at once (`now`, #5509): the canvas has no «Вернуть» toast over its writes — «Назад» is a change of its own.
+ * Not active (moduleOp → null, founder О2) → the save fails and nothing is written. Pure but for the store it is given.
  */
 import type { DB } from "@/data/types";
 import { leadWorkNext } from "@/data/leadWork";
@@ -10,7 +11,7 @@ import { uid } from "@/features/estimateDoc";
 import { dropElement, gutterData, K, KEY, measurementOf, ownFields as own, putElement, putSaved, withGutterData } from "../data";
 import type { ElementRow, MeasurementRow, MeasurementStore } from "./model";
 
-type ModuleOp = (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[] }) => unknown;
+type ModuleOp = (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[]; now?: true }) => unknown;
 export interface StoreLike {
   db: DB;
   moduleOp: ModuleOp;
@@ -44,7 +45,7 @@ export function restoreStatus(store: StoreLike, id: string, status: MeasurementR
   // (the canvas is left by now: the store it holds may be a render old — its copy of the status is not asked)
   const was = status === "draft" ? undefined : gutterData(store.db).measurements.find((x) => x.id === id);
   if (!was) return;
-  store.moduleOp(KEY, { kind: K.mSave, payload: { m: { ...own(was), status } }, apply: (d) => withGutterData(d, (g) => ({ ...g, measurements: g.measurements.map((x) => (x.id === id ? { ...x, status } : x)) })), coalesceKey: id, made: [id] });
+  store.moduleOp(KEY, { kind: K.mSave, payload: { m: { ...own(was), status } }, apply: (d) => withGutterData(d, (g) => ({ ...g, measurements: g.measurements.map((x) => (x.id === id ? { ...x, status } : x)) })), coalesceKey: id, made: [id], now: true });
 }
 
 export function makeModuleStore(get: () => StoreLike, id: string, now = () => new Date().toISOString()): MeasurementStore {
@@ -59,7 +60,7 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       const { db, moduleOp } = get();
       const send = (kind: string, payload: Record<string, unknown>, apply: (d: DB) => DB, key?: string) => {
         const at = now();
-        const ok = moduleOp(KEY, { kind, payload, apply: (d) => touched(m.id, at)(apply(d)), ...(key ? { coalesceKey: key, made: [key] } : {}) });
+        const ok = moduleOp(KEY, { kind, payload, now: true, apply: (d) => touched(m.id, at)(apply(d)), ...(key ? { coalesceKey: key, made: [key] } : {}) });
         if (ok == null) throw new ModuleNotActive("the module is not active");
       };
       const was = gutterData(db).measurements.find((x) => x.id === m.id);

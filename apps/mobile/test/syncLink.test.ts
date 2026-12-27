@@ -1,9 +1,40 @@
 /** The sync badge: «no network» vs «server unavailable» (docs/specs/23 §3, review #244 №3). */
 import { describe, expect, it } from "vitest";
-import { badgeState, leavingSummary, MONEY_KINDS, showsSyncLine, stuckKindKey } from "../src/data/syncLink";
+import { badgeState as say, leavingSummary, MONEY_KINDS, overdueAt, queueOverdue, QUIET_SEND_MS, showsSyncLine, stuckKindKey, type BadgeState } from "../src/data/syncLink";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
+
+/** a queue that has waited too long, as before #5509 */
+const badgeState = (online: boolean, link: "ok" | "offline" | "server", queued: number, stuck = 0) => say(online, link, queued, stuck, true);
+
+describe("unit:syncLink — the usual sending is not said (#5509)", () => {
+  it("the network is there, the server answers, the change is fresh: nothing", () => {
+    expect(say(true, "ok", 1, 0, false)).toBeNull();
+    expect(say(true, "ok", 40, 0, false)).toBeNull();
+  });
+  it("what the person has to know is said at once, fresh or not", () => {
+    expect(say(false, "offline", 1, 0, false)).toBe("offline");
+    expect(say(false, "server", 1, 0, false)).toBe("server");
+    expect(say(true, "ok", 1, 1, false)).toBe("stuck");
+  });
+  it("waits too long: said; an empty queue never", () => {
+    expect(say(true, "ok", 1, 0, true)).toBe("sending");
+    expect(say(true, "ok", 0, 0, true)).toBeNull();
+  });
+  it("too long: 30 s from the oldest change; one that waits for its module or the plan — at once; a clock moved back — at once", () => {
+    const t = Date.parse("2026-12-26T20:00:00.000Z");
+    const at = (ago: number, more: object = {}) => ({ at: new Date(t - ago).toISOString(), ...more });
+    expect(QUIET_SEND_MS).toBe(30_000);
+    expect(overdueAt([], t)).toBeNull();
+    expect(queueOverdue([], t)).toBe(false);
+    expect(queueOverdue([at(29_999), at(0)], t)).toBe(false);
+    expect(overdueAt([at(10_000), at(0)], t)).toBe(t + 20_000);
+    expect(queueOverdue([at(0), at(30_000)], t)).toBe(true);
+    expect(queueOverdue([at(0), at(1000, { parked: true })], t)).toBe(true);
+    expect(queueOverdue([at(-3_600_000)], t)).toBe(true);
+  });
+});
 
 describe("unit:syncLink — what the badge says", () => {
   it("all is well: nothing; the queue going out: sending", () => {
@@ -69,9 +100,10 @@ describe("unit:syncLink — what leaves with a discarded change (review #259)", 
 
 describe("unit:syncLink — «Ещё»: the sync line or «всё сохранено» (A-02, #756)", () => {
   it("the device refused a write: never «всё сохранено», also online with nothing to send", () => {
-    expect(showsSyncLine(true, 0, false)).toBe(false);
-    expect(showsSyncLine(true, 0, true)).toBe(true);
-    expect(showsSyncLine(false, 0, false)).toBe(true);
-    expect(showsSyncLine(true, 2, false)).toBe(true);
+    const line = (s: BadgeState, notSaved: boolean) => showsSyncLine(s, notSaved);
+    expect(line(null, false)).toBe(false);
+    expect(line(null, true)).toBe(true);
+    expect(line("offline", false)).toBe(true);
+    expect(line("sending", false)).toBe(true);
   });
 });

@@ -60,7 +60,7 @@ export async function putPlan(store: ModuleStore, x: { measurementId: string; ur
       return false; // the module is not active
     }
     made = true;
-    setNewDefaults(s, x.measurementId, x.fresh.newDefaults);
+    setNewDefaults(s, x.measurementId, x.fresh.newDefaults, "now");
   }
   const old = gutterData(s.db).measurements.find((r) => r.id === x.measurementId)?.underlay?.photoId;
   const a = addPhoto(s, { id: x.underlay.photoId, measurementId: x.measurementId, uri: x.uri, at: x.at });

@@ -6772,7 +6772,7 @@ export const en: Dict = {
   "ql.hintOffline": "No network. Everything is saved on the phone and goes out by itself when the connection is back.",
   "ql.hintServer": "The server is not answering right now. Everything is saved on the phone and goes out as soon as it answers.",
   "ql.hintStuck": "The server did not accept some changes. Retry or discard them in the profile.",
-  "ql.hintWaiting": "Changes are being sent. You can keep working.",
+  "ql.hintWaiting": "Sending takes longer than usual. Everything is saved on the phone and will go by itself — you can keep working.",
   "ql.none": "The queue is empty.",
   "ql.toStuck": "Open what was not sent",
   "sig.undoStroke": "Undo stroke",
@@ -6786,7 +6786,7 @@ export const en: Dict = {
   "ds.note.ownLate": "Too late, in its own words",
   "ds.note.ownLateText": "The line was already changed — can't undo",
   "ds.note.queue": "Queue line",
-  "ds.note.queueHint": "While something waits to be sent or there is no network — a thin line over the tabs: an icon and a word. A tap opens the list.",
+  "ds.note.queueHint": "When there is no network, the server does not answer or a change waits longer than 30 seconds — a thin line over the tabs. The usual sending is not shown. A tap opens the list.",
   "ds.note.sign": "Pen signature",
   "ds.note.signHint": "The stroke is smoothed and thicker when drawn slowly; every point is kept. «Undo stroke» removes the last one.",
   // px1 — Главная и План один в один с design/gorix-ds/GORIX-DS.md §12.12 макеты 1 и 2 (21.11)

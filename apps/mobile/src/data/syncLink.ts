@@ -1,4 +1,3 @@
-import { syncState } from "@/nav/shell";
 import type { DictKey } from "@/i18n";
 import type { Link } from "./store";
 
@@ -8,15 +7,42 @@ import type { Link } from "./store";
  * with an error (listed in «Профиль и аккаунт»). Pure: test/syncLink.test.ts.
  */
 export type BadgeState = "offline" | "server" | "stuck" | "sending" | null;
-export const badgeState = (online: boolean, link: Link, queued: number, stuck = 0): BadgeState => {
-  const base = syncState(online, queued);
-  if (base === "offline") return link === "server" ? "server" : "offline"; // why nothing goes out comes first
-  return stuck > 0 ? "stuck" : base; // the server keeps refusing «for now» some changes: not «sending»
+/**
+ * #5509 (founder 26.12: «зачем это показывать пользователю?»): the usual sending says nothing — the network is there, the server
+ * answers, the change is fresh. `overdue` — a change waits longer than it should (`queueOverdue`). One rule for every place: the line over
+ * the tab bar, the chip, «Главная», «Ещё» (data/useSyncSay.ts). What must count every unsent change — the sign-out, the account — does
+ * not ask here.
+ */
+export const badgeState = (online: boolean, link: Link, queued: number, stuck: number, overdue: boolean): BadgeState => {
+  if (!online) return link === "server" ? "server" : "offline"; // why nothing goes out comes first
+  if (stuck > 0) return "stuck"; // the server keeps refusing «for now» some changes: not «sending»
+  return queued > 0 && overdue ? "sending" : null;
+};
+
+/**
+ * How long a change may wait with the network there before it is said. The usual way takes up to ~10 s: the «Вернуть» window 6 s, the
+ * queue's tick 1.5 s, the request; several changes made one after another — a few seconds more. 30 s is three times that: only a slow
+ * network, a big photo or a server's pause gets there — then the person should know.
+ */
+export const QUIET_SEND_MS = 30_000;
+
+type Waiting = { at: string; parked?: true };
+/** when the waiting changes are to be said (ms); null — none waits. One that waits for its module or the company plan — at once: it does
+ *  not go by itself. A time ahead of the clock (the clock was moved back) — at once too: how long it waits is not known */
+export function overdueAt(queue: readonly Waiting[], now: number): number | null {
+  if (!queue.length) return null;
+  return Math.min(...queue.map((q) => {
+    const at = new Date(q.at).getTime();
+    return q.parked || !(at <= now) ? now : at + QUIET_SEND_MS;
+  }));
+}
+export const queueOverdue = (queue: readonly Waiting[], now: number): boolean => {
+  const at = overdueAt(queue, now);
+  return at !== null && at <= now;
 };
 
 /** «Ещё» shows the sync line, not «Онлайн · всё сохранено», also when the device refused a write (A-02, #756) */
-export const showsSyncLine = (online: boolean, queued: number, notSavedOnDevice: boolean): boolean =>
-  notSavedOnDevice || syncState(online, queued) !== null;
+export const showsSyncLine = (state: BadgeState, notSavedOnDevice: boolean): boolean => notSavedOnDevice || state !== null;
 
 /** what kind of change it is, from the op's kind */
 export function stuckKindKey(kind: string): DictKey {

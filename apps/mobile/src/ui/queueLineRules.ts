@@ -1,10 +1,9 @@
-import { badgeState } from "@/data/syncLink";
-import type { Link } from "@/data/store";
+import type { BadgeState } from "@/data/syncLink";
 
 /**
  * The offline queue's line (#2214, «Островок статуса»; DS §15.3б): a thin line «Ждёт отправки · N» over the tab bar, part of the
- * bar (not a layer over the content) — only while there is something to say: changes wait in the queue (`useStore().queue`) or there
- * is no network. Always an icon and a word, never the colour alone (rule 2). Pure: test/queueLine.test.ts.
+ * bar (not a layer over the content) — only while there is something to say (`badgeState`, #5509: never the usual sending): no
+ * network, the server does not answer or refuses, a change waits too long. Always an icon and a word, never the colour alone (rule 2). Pure: test/queueLine.test.ts.
  */
 export type QueueLineState = "offline" | "server" | "stuck" | "waiting";
 export interface QueueLineSay {
@@ -14,8 +13,7 @@ export interface QueueLineSay {
   tone: "warn" | "bad" | "info";
 }
 
-export function queueLine(online: boolean, link: Link, queued: number, stuck = 0): QueueLineSay | null {
-  const b = badgeState(online, link, queued, stuck);
+export function queueLine(b: BadgeState, queued: number, stuck = 0): QueueLineSay | null {
   if (!b) return null;
   if (b === "offline") return { state: "offline", n: queued, icon: "wifiOff", tone: "warn" };
   if (b === "server") return { state: "server", n: queued, icon: "alert", tone: "warn" };

@@ -6772,7 +6772,7 @@ export const es: Dict = {
   "ql.hintOffline": "Sin red. Todo está guardado en el teléfono y se enviará solo cuando vuelva la conexión.",
   "ql.hintServer": "El servidor no responde ahora. Todo está guardado en el teléfono y se enviará en cuanto responda.",
   "ql.hintStuck": "El servidor no aceptó algunos cambios. Reinténtalos o descártalos en el perfil.",
-  "ql.hintWaiting": "Los cambios se están enviando. Puedes seguir trabajando.",
+  "ql.hintWaiting": "El envío tarda más de lo normal. Todo está guardado en el teléfono y se enviará solo: puedes seguir trabajando.",
   "ql.none": "La cola está vacía.",
   "ql.toStuck": "Abrir lo no enviado",
   "sig.undoStroke": "Deshacer trazo",
@@ -6786,7 +6786,7 @@ export const es: Dict = {
   "ds.note.ownLate": "Tarde, con sus propias palabras",
   "ds.note.ownLateText": "La línea ya se cambió: no se puede deshacer",
   "ds.note.queue": "Línea de la cola",
-  "ds.note.queueHint": "Mientras algo espera envío o no hay red — una línea fina sobre las pestañas: icono y palabra. Al tocarla se abre la lista.",
+  "ds.note.queueHint": "Cuando no hay red, el servidor no responde o un cambio espera más de 30 segundos — una línea fina sobre las pestañas. El envío normal no se muestra. Al tocarla se abre la lista.",
   "ds.note.sign": "Firma con trazo",
   "ds.note.signHint": "El trazo se suaviza y es más grueso al dibujar despacio; se guarda cada punto. «Deshacer trazo» quita el último.",
   // px1 — Главная и План один в один с design/gorix-ds/GORIX-DS.md §12.12 макеты 1 и 2 (21.11)

@@ -258,14 +258,13 @@ export function waitingFor(items: readonly OwnedItem[], who: Owner | null, id: s
 }
 
 /**
- * #4828: the person's ops about one estimate leave their «Отменить» window at once (a past «at») — the «Send» sheet is open, the
+ * #4828: the person's ops about one estimate leave their «Отменить» window at once (`now`) — the «Send» sheet is open, the
  * edits are over, and the link cannot be made on the server before the estimate itself is there. ONLY these ops; the rest of the
  * queue is as it was (an earlier op of another object still goes first — the queue is in order).
  */
 export function releaseOpsOf<T extends OwnedItem>(items: readonly T[], who: Owner | null, id: string, about?: ClientOps): T[] {
-  const past = new Date(0).toISOString();
   const mineIds = new Set(mineOf(items, who).map((o) => o.id));
-  return items.map((o) => (mineIds.has(o.id) && isAbout(o, id, about) && o.at !== past ? { ...o, at: past } : o));
+  return items.map((o) => (mineIds.has(o.id) && isAbout(o, id, about) && !o.now ? { ...o, now: true as const } : o));
 }
 /** only the estimate's own changes («estimate.*»): a note or a task that mentions the estimate does not have to be on the server for its link */
 const isEstimateOp = (o: OwnedItem) => String((o.op as { k?: string }).k ?? "").startsWith("estimate.");

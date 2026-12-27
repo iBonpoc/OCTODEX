@@ -10,6 +10,7 @@ import { GROUP_TITLE } from "@/nav/NavMenu";
 import { openSection } from "@/nav/go";
 import { meIsSub, menuGroups, moreHref, sectionHref, type Section, type SectionId } from "@/nav/sections";
 import { showsSyncLine } from "@/data/syncLink";
+import { useSyncSay } from "@/data/useSyncSay";
 import { moreCounts } from "@/features/moreCounts";
 import { useHelp } from "@/features/help/useHelp";
 import { useTick } from "@/features/sheets";
@@ -35,7 +36,8 @@ export default function More() {
   const help = useHelp("more");
   const { wide } = useDevice();
   useTick();
-  const { db, role, mode, companyName, online, queue, notSavedOnDevice } = useStore();
+  const { db, role, mode, companyName, notSavedOnDevice } = useStore();
+  const { state: syncSay } = useSyncSay();
   const auth = useAuth();
   const me = db.members.find((m) => m.id === db.me);
   const who = mode === "cloud" ? (companyName ?? "") : t(roleLabelKey(role, me));
@@ -120,7 +122,7 @@ export default function More() {
             <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
           </Press>
           <View testID="more-sync" style={{ marginTop: space[2] }}>
-            {showsSyncLine(online, queue.length, notSavedOnDevice) ? (
+            {showsSyncLine(syncSay, notSavedOnDevice) ? (
               <SyncBadge />
             ) : (
               // all is well — quiet, no colour (rule 2: colour is for a status that asks for something)

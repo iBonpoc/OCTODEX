@@ -12,4 +12,8 @@ describe("outbox: an op waits while its toast offers «Отменить»", () =
     expect(readyToSend({ at }, t0 + motion.toastUndoMs)).toBe(false); // the toast is just closing
     expect(readyToSend({ at }, t0 + SEND_AFTER_MS)).toBe(true);
   });
+  it("#5509: marked «now» — nothing takes it back, it does not wait", () => {
+    const at = "2026-11-05T18:00:00.000Z";
+    expect(readyToSend({ at, now: true }, new Date(at).getTime())).toBe(true);
+  });
 });

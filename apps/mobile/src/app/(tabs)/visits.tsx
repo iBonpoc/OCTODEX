@@ -6,6 +6,7 @@ import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { visitDueCents } from "@/features/visitDue";
 import { useI18n } from "@/i18n";
 import { useStore } from "@/data/store";
+import { useSyncSay } from "@/data/useSyncSay";
 import { techDay } from "@/features/techDay";
 import { visitStatus } from "@/features/visits";
 import { plainScheduled, visitMissed } from "@/features/visitStatus";
@@ -41,7 +42,8 @@ export default function Visits() {
   const { t, tn, time, day, moneyWhole, duration } = useI18n();
   const help = useHelp("visits");
   const helpRest = useHelp("visitsRest");
-  const { db, queue, online } = useStore();
+  const { db, online } = useStore();
+  const sync = useSyncSay();
   const header = useHomeHeader();
   const d = techDay(db, db.me);
   // #2799 (spec 68 С3): the whole company day of its window a visit he has not started is «Опаздывает» and «Дальше · В пути»; only
@@ -97,13 +99,13 @@ export default function Visits() {
     .filter((x) => x.assigneeId === db.me && !x.doneAt && x.dueAt && isoDayKey(x.dueAt) <= today)
     .sort((a, b) => (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
   const rows = [
-    ...(queue.length
+    ...(sync.state && sync.queued // #5509: not the usual sending
       ? [
           <GroupRow
             key="queue"
             testID="home-queue"
             lead={{ icon: online ? "cloudUp" : "wifiOff" }}
-            title={t("proto.home.queue", { n: queue.length })}
+            title={t("proto.home.queue", { n: sync.queued })}
             subtitle={t("proto.home.queueWhy")}
             onPress={() => router.push("/settings/profile")}
           />,
