@@ -66,9 +66,9 @@ function Own({ own }: { own: OwnProfit | null }) {
         <View style={{ gap: space[1] }}>
           {p.known ? (
             <>
-              {all ? null : <Line testID="est-tot-counted" label={t("est5146.own.price")} value={docMoney(p.netCents)} />}
+              {p.expenseOnly ? null : <Line testID="est-tot-counted" label={t(all ? "est5146.own.client" : "est5146.own.price")} value={docMoney(p.netCents)} />}
               <Line testID="est-tot-cost" label={t("est.tot.cost")} value={docMoney(p.costCents)} />
-              <Line testID="est-tot-profit" label={t(head.loss ? "est5146.own.loss" : "est.tot.profit")} value={docMoney(Math.abs(p.profitCents))} />
+              {p.expenseOnly ? null : <Line testID="est-tot-profit" label={t(head.loss ? "est5146.own.loss" : "est.tot.profit")} value={docMoney(Math.abs(p.profitCents))} />}
             </>
           ) : null}
           {all && p.markupPct !== null ? <Line testID="est-tot-markup" label={t("est5146.own.markup")} value={`${pct(p.markupPct)}%`} /> : null}

@@ -21,6 +21,8 @@ export interface ProfitPart {
   counted: number;
   /** all that is known here is discount rows: `netCents` is the discount itself, not a profit nor a loss (a section with a discount and no cost) */
   discountOnly?: true;
+  /** all that is known here is what the company spends (a cost, no price): `costCents` is an expense, not a loss of a sale — no percents */
+  expenseOnly?: true;
 }
 
 export interface OptionProfit {
@@ -40,9 +42,9 @@ function qtyOf(l: CustomLine): string | null {
   }
 }
 
-/** A known line: a cost is set ($0 too) and the client sees a price. A visible line with no price yet is not — its cost
- *  alone would show a false loss; one hidden from the client at $0 is an expense on purpose. */
-const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents) && (l.unitPriceCents !== 0 || l.clientVisible === false);
+/** A known line: a cost is set ($0 too). With no price it is an expense and counts at once, hidden from the client or not (founder
+ *  26.12: «если я вписал себестоимость… оно сразу уже должно пересчитывать всю смету»); «Нет цены» still stands by a visible one. */
+const isKnown = (l: CustomLine): boolean => Number.isFinite(l.unitCostCents);
 
 /** A discount row: a price below zero with no cost of its own — it takes from the price and costs $0 (the decision of #5156) */
 const isDiscountRow = (l: CustomLine): boolean => l.unitCostCents === undefined && l.unitPriceCents < 0;
@@ -81,17 +83,19 @@ function shareDiscount(discount: number, totals: number[], subtotal: number): nu
 const pctOf = (part: number, whole: number): string | null =>
   whole <= 0 ? null : dec(part).mul(100).div(whole).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 
-interface Sum { net: number; cost: number; known: number; counted: number; off: number }
-const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0, off: 0 });
+interface Sum { net: number; cost: number; known: number; counted: number; off: number; spend: number }
+const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0, off: 0, spend: 0 });
+const spendOnly = (s: Sum): boolean => s.spend > 0 && s.spend === s.known && s.cost > 0;
 const part = (s: Sum): ProfitPart => ({
   netCents: s.net,
   costCents: s.cost,
   profitCents: s.net - s.cost,
   marginPct: pctOf(s.net - s.cost, s.net),
-  markupPct: pctOf(s.net - s.cost, s.cost),
+  markupPct: spendOnly(s) ? null : pctOf(s.net - s.cost, s.cost),
   known: s.known,
   counted: s.counted,
   ...(s.known > 0 && s.off === s.known ? { discountOnly: true as const } : {}),
+  ...(spendOnly(s) ? { expenseOnly: true as const } : {}),
 });
 
 /**
@@ -127,6 +131,7 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
       if (!known) continue;
       x.known += 1;
       if (isDiscountRow(line)) x.off += 1;
+      if (line.unitPriceCents === 0) x.spend += 1;
       x.net += t.lineTotals[at]! - discounts[at]!;
       x.cost += t.lineCosts[at]!;
     }
@@ -144,6 +149,8 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
  * counts as if taken: it is about the line, not the total. null — nothing to say: no price, no cost, or no quantity yet.
  */
 export function lineFigures(l: CustomLine): ProfitPart | null {
+  // a line the client sees with no price yet: no profit of its own to show (the estimate counts its cost)
+  if (l.unitPriceCents === 0 && l.clientVisible !== false) return null;
   const one: CustomOption = { id: "line", name: "", lines: [{ ...l, optional: false }] };
   const { total } = optionProfit(one, { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } });
   return total.known === 1 ? total : null;

@@ -41,7 +41,14 @@ describe("the heading", () => {
   });
   it("some lines without a cost: the profit of the known ones and «по N из M», no margin", () => {
     const x = of(O([L("a", 10000, { unitCostCents: 6000 }), L("b", 5000), L("c", 0, { unitCostCents: 100 })]))!;
-    expect(ownHead(x.total, t, money)).toEqual({ words: "Прибыль $40.00 · по 1 из 3", loss: false });
+    expect(ownHead(x.total, t, money)).toEqual({ words: "Прибыль $39.00 · по 2 из 3", loss: false });
+  });
+  it("expenses only (a cost, no price): «Расходы», not a loss — for the whole and for a section (founder 26.12)", () => {
+    const spend = [L("w", 0, { unitCostCents: 80000, sectionId: "h" }), L("ad", 0, { unitCostCents: 25000, sectionId: "h", clientVisible: false })];
+    expect(ownHead(of(O(spend))!.total, t, money)).toEqual({ words: "Расходы $1050.00", loss: false });
+    const x = of(O([L("a", 183593, { unitCostCents: 70433 }), ...spend], [{ id: "h", title: "Hidden" }]))!;
+    expect(ownPartFacts(x.sections[0]!.part, t, money)).toEqual({ facts: ["Расходы $1050.00"], loss: false });
+    expect(ownHead(x.total, t, money).words).toBe("Прибыль $81.60 · маржа 4.4%");
   });
   it("no line known: «—», never $0", () => {
     const x = of(O([L("a", 10000), L("b", 5000)]))!;
@@ -73,7 +80,7 @@ describe("by sections", () => {
   it("the facts of a section: profit, cost, markup, margin; partly known — «по N из M»; not known — what is missing; a loss", () => {
     const [g, c, d] = of(o)!.sections;
     expect(ownPartFacts(g!.part, t, money)).toEqual({ facts: ["Прибыль $70.00", "себестоимость $70.00", "наценка 100%", "маржа 50%"], loss: false });
-    expect(ownPartFacts(c!.part, t, money)).toEqual({ facts: ["Нет цены или себестоимости"], loss: false });
+    expect(ownPartFacts(c!.part, t, money)).toEqual({ facts: ["Нет себестоимости"], loss: false });
     expect(ownPartFacts(d!.part, t, money)).toEqual({ facts: ["Убыток $5.00", "себестоимость $25.00", "наценка −20%", "маржа −25%"], loss: true });
     expect(ownPartFacts({ ...g!.part, known: 1, counted: 2 }, t, money).facts).toEqual(["Прибыль $70.00", "себестоимость $70.00", "по 1 из 2"]);
   });

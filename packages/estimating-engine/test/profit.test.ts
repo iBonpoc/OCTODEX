@@ -74,9 +74,23 @@ describe("optionProfit: only the lines with a known cost, after the discount", (
 });
 
 describe("optionProfit: lines without a price, with a minus, being typed", () => {
-  it("a visible line with a cost and no price is counted but not known: no false loss", () => {
+  it("a cost with no price counts at once, the client sees the line or not (founder 26.12)", () => {
     const o = option([line({ id: "a", unitCostCents: 6000 }), line({ id: "b", unitPriceCents: 0, unitCostCents: 5000 })]);
-    expect(optionProfit(o, settings()).total).toMatchObject({ costCents: 6000, profitCents: 4000, known: 1, counted: 2 });
+    expect(optionProfit(o, settings()).total).toMatchObject({ costCents: 11000, profitCents: -1000, known: 2, counted: 2 });
+    const hidden = { ...o, lines: o.lines.map((l) => (l.id === "b" ? { ...l, clientVisible: false } : l)) };
+    expect(optionProfit(hidden, settings())).toEqual(optionProfit(o, settings()));
+  });
+  it("the founder's estimate: $1,835.93, materials $704.33, salaries $800, ads $250, wear $75 — profit $6.60, 0.4%", () => {
+    const e = (id: string, unitCostCents: number) => line({ id, unitPriceCents: 0, unitCostCents, sectionId: "h" });
+    const o = option([line({ id: "m", unitPriceCents: 183593, unitCostCents: 70433 }), e("s", 80000), e("r", 25000), e("w", 7500)], [{ id: "h" }]);
+    const r = optionProfit(o, settings());
+    expect(r.total).toEqual({ netCents: 183593, costCents: 182933, profitCents: 660, marginPct: "0.4", markupPct: "0.4", known: 4, counted: 4 });
+    // a section of expenses: not a loss of a sale, no «markup −100%»
+    expect(r.bySection.h).toEqual({ netCents: 0, costCents: 112500, profitCents: -112500, marginPct: null, markupPct: null, known: 3, counted: 3, expenseOnly: true });
+    expectSums(r, ["h"]);
+  });
+  it("one line of its own: no price and seen by the client — no figures", () => {
+    expect(lineFigures(line({ id: "a", unitPriceCents: 0, unitCostCents: 5000 }))).toBeNull();
   });
   it("a cost that is no number (a broken document) is unknown, never $0", () => {
     for (const bad of [null, NaN] as unknown as number[]) {
