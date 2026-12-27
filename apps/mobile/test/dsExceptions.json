@@ -7,7 +7,6 @@
     "designSystem.test.ts:RULE29_STYLED_PRESS": {
       "features/LegalAgree.tsx": 1,
       "features/PhotoStrip.tsx": 2,
-      "features/estimate/SwipeRow.tsx": 1,
       "features/showcase/Rows.tsx": 1,
       "nav/Fab.tsx": 2,
       "nav/NavMenu.tsx": 2,

@@ -20,7 +20,7 @@ import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
 import { bottomFacts } from "./lineProfitWords";
-import { canHide, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
+import { canHide, fullSwipeRuns, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
@@ -164,7 +164,8 @@ function LineRowView(p: LineRowProps) {
     onTouchEnd: (e: GestureResponderEvent) => {
       const d = down.current;
       down.current = null;
-      if (!d || !holdStill({ canceled: false, ms: Date.now() - d.at, dx: at(e).pageX - d.x, dy: at(e).pageY - d.y })) return;
+      // a finger that swiped the row and came back is not a hold
+      if (!d || swipes.justSwiped(motion.durSlow) || !holdStill({ canceled: false, ms: Date.now() - d.at, dx: at(e).pageX - d.x, dy: at(e).pageY - d.y })) return;
       // the menu lands under the finger: without this the browser's tap of the release presses «Удалить» in it (web)
       spendRelease(e);
       openMenuAt(rowRef);
@@ -215,7 +216,7 @@ function LineRowView(p: LineRowProps) {
     ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
-  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), testID: `est-swipe-${k}-${l.id}` });
+  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), full: fullSwipeRuns(k, l), testID: `est-swipe-${k}-${l.id}` });
   const f = (id: "name" | "qty" | "price" | "cost") => p.form.field(rowFieldId(l.id, id));
 
   // the line's actions for the screen reader — the folded row and the open line's head take the same
@@ -226,7 +227,6 @@ function LineRowView(p: LineRowProps) {
           const a = actOfName(n, acts);
           if (a) p.api.action(l.id, a);
         };
-  const web = Platform.OS === "web";
   const full = p.view === "full";
   const hidden = isHidden(l);
   const spend = hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen });
@@ -359,9 +359,9 @@ function LineRowView(p: LineRowProps) {
         {bottom}
       </Press>
     );
-    // the row's other actions are in «⋯» (and, on a phone, the swipe): no trash or buttons standing on every row (direction 20.11,
+    // the row's other actions are in «⋯» (and, under a finger, the swipe): no trash or buttons standing on every row (direction 20.11,
     // the founder's «простыня, на которой 44 кнопки»); «⋯» is the bare glyph, the handle «≡» the list draws after it
-    // DS §12.12 №5 (#2344): no «⋯» on a folded row — its actions are the swipe (a phone), a hold let go in place (a finger), a
+    // DS §12.12 №5 (#2344): no «⋯» on a folded row — its actions are the swipe (a finger), a hold let go in place (a finger), a
     // long press (a mouse) and the screen reader's actions; the open line has the same actions on its head (#5481)
     const row = (
       <View ref={rowRef} collapsable={false}>
@@ -370,8 +370,7 @@ function LineRowView(p: LineRowProps) {
         <Menu visible={!!menu} anchor={menu} items={items} onSelect={pick} onClose={() => setMenu(null)} />
       </View>
     );
-    // the web has no swipe: the same actions are in «⋯» (DS Б13)
-    if (web) return row;
+    // a mouse has no swipe (the shared row decides, `swipeOn`): the same actions are in the menu (DS Б13)
     return (
       <SwipeRow left={acts.swipeRight.map(swipeBtn)} right={acts.swipeLeft.map(swipeBtn)} onAct={(k) => p.api.action(l.id, k as RowAct)} hint={p.swipeHint} onHintPlayed={p.onSwipeHintPlayed}>
         {row}

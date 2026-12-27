@@ -264,6 +264,9 @@ export function setHidden<L extends CustomLine>(lines: L[], id: string, act: "hi
   return lines.map((x) => (x.id === id ? { ...x, clientVisible: act === "hide" ? false : undefined } : x));
 }
 
+/** a full swipe right runs the action at once (#5146): «Показать» — always; «Скрыть» — only a line that can be hidden (else the pale button opens and the press says why) */
+export const fullSwipeRuns = (act: RowAct, l: Pick<CustomLine, "unitPriceCents">): boolean => act === "show" || (act === "hide" && canHide(l));
+
 /** the screen reader's action name → the row's action, only one the row offers (a name from outside does nothing) */
 export function actOfName(name: string, a: RowActions): RowAct | null {
   return (a.menu as string[]).includes(name) ? (name as RowAct) : null;

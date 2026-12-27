@@ -52,7 +52,8 @@ exports.run = async (h) => {
   // a price typed into the hidden row shows it again
   await tid(`est-line-${id}`).click();
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("30");
-  await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 3000 });
+  // (a plain message waits behind the «Вернуть» toast of «Скрыть», DS §15.2)
+  await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 10000 });
   await line.fold(h);
   h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "shown again: no «Скрыто от клиента»");
 

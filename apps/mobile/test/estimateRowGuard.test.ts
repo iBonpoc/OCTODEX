@@ -10,7 +10,7 @@ import { component, size } from "@octo/design-tokens";
 
 const src = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "LineRow.tsx"), "utf8");
 // the folded row: its face (#2421 — the same face heads the open line, so the face is checked too) and the folded branch
-const folded = src.slice(src.indexOf("  const web = Platform.OS"), src.indexOf("  const unitItems"));
+const folded = src.slice(src.indexOf("  const full = p.view"), src.indexOf("  const unitItems"));
 
 describe("design system: the estimate line (DS §8.3)", () => {
   it("the folded branch exists and is the part from the line's face to the open row", () => {

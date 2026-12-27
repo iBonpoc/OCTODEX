@@ -6,6 +6,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import type { CustomLine } from "@octo/estimating-engine";
 import { SwipeRow } from "@/features/estimate/SwipeRow";
+import { finePointer } from "@/ui/pointer";
+import { swipeOn } from "@/ui/swipeRowLogic";
 import { LineRow, type RowApi } from "@/features/estimate/LineRow";
 import type { RowView as RowLook } from "@/features/estimate/rowView";
 import { rowFigures } from "@/features/estimateRows";
@@ -94,7 +96,6 @@ function FillSample() {
   );
 }
 
-/** the swipe of an estimate row (DS Б13): on a phone — swipe it; the web has no swipe, its actions are in «⋯» of the row */
 /** the estimate line live (DS §8.3, #1307 «а»): «Кратко / Подробно», the trash, a tap opens it in place (one open),
  *  the open row's numbers in one row and «Сумма · прибыль · %», a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
 function LineSample() {
@@ -130,6 +131,7 @@ function LineSample() {
   );
 }
 
+/** the swipe of an estimate row (DS Б13): under a finger — swipe it; with a mouse its actions are in the row's menu */
 function SwipeSample() {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -138,9 +140,9 @@ function SwipeSample() {
     <Card>
       <View testID="showcase-rows-swipe" style={{ gap: space[1] }}>
         <T v="heading">{t("ds.rows.swipe")}</T>
-        <T v="caption" tone="mut">{Platform.OS === "web" ? t("ds.rows.swipeWeb") : t("ds.rows.swipeHint")}</T>
+        <T v="caption" tone="mut">{swipeOn(Platform.OS, finePointer()) ? t("ds.rows.swipeHint") : t("ds.rows.swipeWeb")}</T>
         <SwipeRow
-          left={[{ key: "hide", label: t("est.row.hide"), icon: "eye", testID: "showcase-swipe-hide" }]}
+          left={[{ key: "hide", label: t("est.row.hide"), icon: "eye", full: true, testID: "showcase-swipe-hide" }]}
           right={[
             { key: "replace", label: t("est.row.replace"), icon: "refresh", testID: "showcase-swipe-replace" },
             { key: "delete", label: t("est.row.delete"), icon: "trash", tone: "bad", testID: "showcase-swipe-delete" },
