@@ -89,6 +89,16 @@ describe("optionProfit: lines without a price, with a minus, being typed", () =>
     expect(r.bySection.h).toEqual({ netCents: 0, costCents: 112500, profitCents: -112500, marginPct: null, markupPct: null, known: 3, counted: 3, expenseOnly: true });
     expectSums(r, ["h"]);
   });
+  it("expenses with a discount row in a section: an expense and a discount, never «markup −106%»", () => {
+    const o = option([line({ id: "m", unitCostCents: 6000 }), line({ id: "w", unitPriceCents: 0, unitCostCents: 80000, sectionId: "h" }), line({ id: "d", unitPriceCents: -5000, sectionId: "h" })], [{ id: "h" }]);
+    const r = optionProfit(o, settings());
+    expect(r.bySection.h).toMatchObject({ netCents: -5000, costCents: 80000, markupPct: null, marginPct: null, expenseOnly: true });
+    expectSums(r, ["h"]);
+  });
+  it("an expense does not switch a discount row on while the priced line has no cost", () => {
+    const o = option([line({ id: "m", unitPriceCents: 100000 }), line({ id: "d", unitPriceCents: -10000 }), line({ id: "w", unitPriceCents: 0, unitCostCents: 80000 })]);
+    expect(optionProfit(o, settings()).total).toMatchObject({ netCents: 0, costCents: 80000, known: 1, counted: 3, expenseOnly: true });
+  });
   it("one line of its own: no price and seen by the client — no figures", () => {
     expect(lineFigures(line({ id: "a", unitPriceCents: 0, unitCostCents: 5000 }))).toBeNull();
   });

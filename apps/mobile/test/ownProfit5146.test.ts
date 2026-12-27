@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings } from "@octo/estimating-engine";
 import { ownHead, ownPartFacts, ownProfit } from "@/features/estimate/ownProfit";
+import { hiddenSpend } from "@/features/estimateRows";
 import { autoGroups } from "@/features/sectionLayout";
 import { tFor } from "@/i18n/translate";
 
@@ -49,6 +50,16 @@ describe("the heading", () => {
     const x = of(O([L("a", 183593, { unitCostCents: 70433 }), ...spend], [{ id: "h", title: "Hidden" }]))!;
     expect(ownPartFacts(x.sections[0]!.part, t, money)).toEqual({ facts: ["Расходы $1050.00"], loss: false });
     expect(ownHead(x.total, t, money).words).toBe("Прибыль $81.60 · маржа 4.4%");
+  });
+  it("a section of an expense and a discount row: both said, no loss", () => {
+    const x = of(O([L("a", 10000, { unitCostCents: 6000 }), L("w", 0, { unitCostCents: 80000, sectionId: "h" }), L("d", -5000, { sectionId: "h" })], [{ id: "h", title: "H" }]))!;
+    expect(ownPartFacts(x.sections[0]!.part, t, money)).toEqual({ facts: ["Расходы $800.00", "Скидка $50.00"], loss: false });
+  });
+  it("a cost typed before the name counts at once; a line that waits for the client's choice (#5314) is no expense", () => {
+    const a = L("a", 100000, { unitCostCents: 40000 });
+    expect(of(O([a, L("n", 0, { name: "", unitCostCents: 5000 })]))!.total.profitCents).toBe(55000);
+    const open = { ...L("o", 0, { unitCostCents: 80000 }), source: { open: ["style"] } } as unknown as CustomLine;
+    expect(of(O([a, open]))!.total).toMatchObject({ profitCents: 60000, known: 1, counted: 2 });
   });
   it("no line known: «—», never $0", () => {
     const x = of(O([L("a", 10000), L("b", 5000)]))!;
@@ -109,5 +120,18 @@ describe("by sections", () => {
   });
   it("an empty section is not listed", () => {
     expect(of(O(o.lines, [...sections, { id: "s3", title: "Empty" }]))!.sections.map((r) => r.title)).not.toContain("Empty");
+  });
+});
+
+describe("«расход» of a line with a cost and no price (founder 26.12)", () => {
+  const w = L("w", 0, { unitCostCents: 80000 });
+  const see = { costsVisible: true, clientScreen: false };
+  it("the client sees the line or not — the same; not for who sees no costs, nor on «Экран для клиента»", () => {
+    expect([hiddenSpend(w, see), hiddenSpend({ ...w, clientVisible: false }, see)]).toEqual([80000, 80000]);
+    expect([hiddenSpend(w, { ...see, costsVisible: false }), hiddenSpend(w, { ...see, clientScreen: true })]).toEqual([null, null]);
+  });
+  it("no word: a price is there, no cost, a cost of $0, the client's choice waited for", () => {
+    const open = { ...w, source: { open: ["style"] } } as unknown as CustomLine;
+    expect([L("a", 100, { unitCostCents: 50 }), L("b", 0), L("c", 0, { unitCostCents: 0 }), open].map((l) => hiddenSpend(l, see))).toEqual([null, null, null, null]);
   });
 });

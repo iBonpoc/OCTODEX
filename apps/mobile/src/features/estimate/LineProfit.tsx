@@ -14,7 +14,8 @@ import { bottomFacts } from "./lineProfitWords";
  * missing instead: a folded line names it (`warn`), an open one has it at the field itself, so here only what the figures wait for.
  * The figures only for who sees costs and never on «Экран для клиента»; a hidden line says its «расход» (LineRow), not a loss.
  */
-export function LineProfit({ line, costsVisible, clientScreen, open }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean }) {
+/** `spent`: the cost of this line with no price is already taken from the estimate's profit (`spendCounted`) — a catalog item has no estimate */
+export function LineProfit({ line, costsVisible, clientScreen, open, spent }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean; spent?: boolean }) {
   const { t } = useI18n();
   const own = costsVisible && !clientScreen;
   const said = bottomFacts(line, { costsVisible, clientScreen }, t);
@@ -29,7 +30,7 @@ export function LineProfit({ line, costsVisible, clientScreen, open }: { line: C
   ) : own && !isHidden(line) ? (
     <View testID={`est-profit-wait-${line.id}`}>
       <T v="caption" tone="mut">
-        {t(probs.length > 1 ? "est5146.pf.waitBoth" : probs[0] === "noPrice" ? "est5146.pf.waitPrice" : "est5146.pf.waitCost")}
+        {t(probs.length > 1 ? "est5146.pf.waitBoth" : probs[0] === "noPrice" ? (spent ? "est5146.pf.spent" : "est5146.pf.waitPrice") : "est5146.pf.waitCost")}
       </T>
     </View>
   ) : null;

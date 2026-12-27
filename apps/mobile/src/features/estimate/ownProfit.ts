@@ -4,7 +4,17 @@
  * screen counts it only for who sees costs and not on «Как увидит клиент» (`show`).
  */
 import { countedSections, isSubsection, optionProfit, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart } from "@octo/estimating-engine";
+import { lineOpen } from "../estimateDoc";
 import { profitFacts } from "./lineProfitWords";
+
+/**
+ * The lines as the profit reads them: one that waits for the client's choice (#5314) has no price and no cost yet — whatever stands in
+ * it is no expense; a cost typed before the name counts at once (a line with no name and no price is blank to the engine).
+ */
+const forProfit = (o: CustomOption): CustomOption => ({
+  ...o,
+  lines: o.lines.map((l) => (l.unitPriceCents !== 0 ? l : lineOpen(l) ? { ...l, unitCostCents: undefined } : l.unitCostCents && !l.name.trim() ? { ...l, name: "—" } : l)),
+});
 
 export interface OwnProfit {
   total: ProfitPart;
@@ -18,7 +28,7 @@ export function ownProfit(x: { option: CustomOption; settings: CustomSettings; s
   if (!x.show) return null;
   // nothing in the estimate yet: no «$0 cost, $0 profit»
   if (!x.option.lines.some((l) => l.unitPriceCents !== 0 || !!l.unitCostCents)) return null;
-  const p = optionProfit(x.option, x.settings);
+  const p = optionProfit(forProfit(x.option), x.settings);
   if (!p.total.counted) return null;
   const parts = [
     ...countedSections(x.option).filter((s) => !isSubsection(s)).map((s) => ({ id: s.id, title: x.title(s), part: p.bySection[s.id]! })),
@@ -42,7 +52,7 @@ export function ownHead(p: ProfitPart, t: Tr, money: Money): { words: string; lo
   return { words: [...facts, ...(full(p) ? [] : [ofN(p, t)])].join(" · "), loss };
 }
 
-/** what the figures leave out besides the lines with no price or cost: an add-on the client has not taken */
+/** what the figures leave out besides the lines with no cost: an add-on the client has not taken */
 export const addOnsOut = (o: Pick<CustomOption, "lines">): boolean => o.lines.some((l) => !!l.optional && !l.selected);
 
 /** the facts of a section: «Прибыль $70.00», «себестоимость $70.00», «наценка 100%», «маржа 50%»; partly known — «по N из M» in place of the percents */
@@ -51,7 +61,7 @@ export function ownPartFacts(p: ProfitPart, t: Tr, money: Money): { facts: strin
   // a section of a discount and lines with no cost yet: the discount is no loss of it
   if (p.discountOnly) return { facts: [t("est5146.own.off", { v: money(-p.netCents) }), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
   // expenses with no price (salaries, ads): what is spent, not a loss
-  if (p.expenseOnly) return { facts: [t("est5146.own.spend", { v: money(p.costCents) }), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
+  if (p.expenseOnly) return { facts: [t("est5146.own.spend", { v: money(p.costCents) }), ...(p.netCents < 0 ? [t("est5146.own.off", { v: money(-p.netCents) })] : []), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
   const pct = full(p);
   const { facts, loss } = profitFacts({ profit: p.profitCents, markupPct: pct ? p.markupPct : null, marginPct: pct ? p.marginPct : null }, t, money)!;
   return { facts: [facts[0]!, t("est5146.own.cost", { v: money(p.costCents) }), ...facts.slice(1), ...(pct ? [] : [ofN(p, t)])], loss };

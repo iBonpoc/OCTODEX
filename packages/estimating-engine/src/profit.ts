@@ -21,7 +21,8 @@ export interface ProfitPart {
   counted: number;
   /** all that is known here is discount rows: `netCents` is the discount itself, not a profit nor a loss (a section with a discount and no cost) */
   discountOnly?: true;
-  /** all that is known here is what the company spends (a cost, no price): `costCents` is an expense, not a loss of a sale — no percents */
+  /** all that is known here is what the company spends (a cost, no price), a discount row beside it or not (`netCents` below zero — the
+   *  discount): `costCents` is an expense, not a loss of a sale — no percents */
   expenseOnly?: true;
 }
 
@@ -85,7 +86,7 @@ const pctOf = (part: number, whole: number): string | null =>
 
 interface Sum { net: number; cost: number; known: number; counted: number; off: number; spend: number }
 const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0, off: 0, spend: 0 });
-const spendOnly = (s: Sum): boolean => s.spend > 0 && s.spend === s.known && s.cost > 0;
+const spendOnly = (s: Sum): boolean => s.spend > 0 && s.spend + s.off === s.known;
 const part = (s: Sum): ProfitPart => ({
   netCents: s.net,
   costCents: s.cost,
@@ -113,8 +114,9 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
   const t = computeCustomOption({ ...o, lines: typed }, s);
   const discounts = shareDiscount(t.discount, t.lineTotals, t.subtotal);
 
-  // discount rows count beside a line whose cost is known; alone they would show a loss made of the discount itself
-  const some = typed.some(isKnown);
+  // discount rows count beside a priced line whose cost is known; alone, or beside expenses only, they would show a loss made of the
+  // discount itself while the priced lines wait for a cost. Nothing priced waits — the expenses and the discount are all there is.
+  const some = typed.some((l) => isKnown(l) && l.unitPriceCents !== 0) || (typed.some(isKnown) && !typed.some(costUnknown));
   const secs = new Map(countedSections(o).map((x) => [x.id, x]));
   const sums = new Map([...secs.keys()].map((id) => [id, zero()]));
   const total = zero();

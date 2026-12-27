@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await cost.fill("800");
   await says("est-tot-own", /Прибыль \$81\.60 · маржа 4\.4%/, "typed — counted at once");
   h.expect(await cost.evaluate((e) => e === document.activeElement), "the field still has the focus");
-  await says("est-profit-wait-pay", /Расход вычтен из прибыли/, "the open line says what became of the cost");
+  await says("est-profit-wait-pay", /Расход уже вычтен из прибыли сметы/, "the open line says what became of the cost");
   await require("../estimateLine.cjs").fold(h);
 
   await tid("est-own").click();
