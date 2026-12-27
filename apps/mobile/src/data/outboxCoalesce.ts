@@ -78,8 +78,17 @@ export function coalesced(older: OwnedItem, newer: OwnedItem): OwnedItem {
   const op = newer.op.k === "module.op" && made.length ? { ...newer.op, made } : newer.op;
   // #808 (spec 85): folded into a change that waits for its module — it waits too (else sent, refused and parked again)
   const park = older.parked ? { parked: true as const, ...(older.parkedFor !== undefined ? { parkedFor: older.parkedFor } : {}) } : {};
-  return withTouched({ ...newer, op, ...(made.length ? { made } : {}), ...park }, older, newer);
+  return withTouched({ ...withoutNow(newer), op, ...(made.length ? { made } : {}), ...park, ...windowOf(older, newer) }, older, newer);
 }
+
+const withoutNow = ({ now: _n, ...rest }: OwnedItem): OwnedItem => rest;
+/**
+ * #5509: when the folded item may go. The newer change has its «Вернуть» — its window, from its own time. The newer one goes at once
+ * (the canvas) — it waits only for what is left of the older one's window: the older change's «Вернуть» (a link made a moment before)
+ * still finds its op here; none — at once. The time stays the older one's: the change has been waiting since then
+ */
+const windowOf = (older: OwnedItem, newer: OwnedItem): Pick<OwnedItem, "at" | "now"> =>
+  newer.now ? { at: older.at, ...(older.now ? { now: true as const } : {}) } : { at: newer.at };
 
 /** #5001: the folded item holds the records of both (recordOverlay); one of them unknown — unknown */
 function withTouched(item: OwnedItem, older: OwnedItem, newer: OwnedItem): OwnedItem {

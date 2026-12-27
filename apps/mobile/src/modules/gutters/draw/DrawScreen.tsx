@@ -1120,7 +1120,7 @@ function DrawCanvas() {
   const planDim = dimLive ?? (!planU ? 0 : planWaits(planKept) ? 1 : underlayOpacityOf(planU, themeName === "dark")); // nothing is drawn yet: the photo as it is — the scale bar is read off it
   const keepDim = (opacity: number) => {
     setDimLive(null);
-    if (m && planKept && setUnderlay(store, m.id, { ...planKept, opacity }) === UNDERLAY_TOO_BIG) toast.show(t("mod.gutters.plan.tooBig"), undefined, { tone: "bad" });
+    if (m && planKept && setUnderlay(store, m.id, { ...planKept, opacity }, "now") === UNDERLAY_TOO_BIG) toast.show(t("mod.gutters.plan.tooBig"), undefined, { tone: "bad" });
   };
   const loupeOf = {
     view, size: { ...size, top: ins.top }, turn: turnRad, uri: planUri, underlay: planU, opacity: planDim,
@@ -1788,7 +1788,7 @@ function DrawCanvas() {
       const r = adoptKept(cur.current.newDef, kept, workingDefaults(newDefaultsFromJson(old)));
       adopted.current = mId;
       setNewDef(r.nd);
-      const queued = r.write ? setNewDefaults(store, mId, r.nd) !== null : false;
+      const queued = r.write ? setNewDefaults(store, mId, r.nd, "now") !== null : false;
       // the phone's entry goes once the measurement keeps a choice (its own, or this one queued) — not when nothing went (the module off:
       // code review №2, the choice would be lost)
       if (r.dropPhone && (kept || queued || !r.write)) void storeDefaults(mId, {});
@@ -1801,7 +1801,7 @@ function DrawCanvas() {
   // my choice → the measurement (the same again — nothing)
   useEffect(() => {
     if (!mId || adopted.current !== mId) return;
-    setNewDefaults(store, mId, newDef);
+    setNewDefaults(store, mId, newDef, "now");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mId, newDef]);
   // another phone's choice came with a read → the screen's
@@ -2048,7 +2048,7 @@ function DrawCanvas() {
       const sent = ready && !r;
       // the drawing goes back only with its estimate: too late for the estimate — neither does, and the toast says so (#5386)
       const back = localUndo(() => {
-        setNewDefaults(storeRef.current, mm.id, nd);
+        setNewDefaults(storeRef.current, mm.id, nd, "now");
         void saver.flush(mm, toElements(before, mm.id)).then(() => restoreStatus(storeRef.current, mm.id, status));
       });
       toast.show([(r?.ok ? recountedText(t, r.recounted) : null) ?? said ?? t(r?.ok ? "mod.gutters.open.doneEst" : "mod.gutters.open.done"), sent ? t("mod.gutters.open.sentKept") : ""].filter(Boolean).join(". "), r?.ok ? withAfter(r.undo, back) : back);

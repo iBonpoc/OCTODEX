@@ -30,7 +30,7 @@ import { HomeHeader } from "@/nav/HomeHeader";
 import { CompanyLine, CompanyWaiting } from "@/features/CompanySwitcher";
 import { SearchEntry } from "@/nav/SearchEntry";
 import { type FabCtx, type FabItem, type FabSet } from "@/nav/sections";
-import { badgeState } from "@/data/syncLink";
+import { useSyncSay } from "@/data/useSyncSay";
 import { screenPath } from "./screenPath";
 import { breadcrumbs, collapseCrumbs, navContext, type Crumb, type Label } from "@/nav/hierarchy";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance, type StyleProp, type ViewStyle } from "react-native";
@@ -402,7 +402,8 @@ export function Empty({ icon, title, hint, action, testID }: { icon: IconKey; ti
 }
 
 /* ---------- Sync badge (DS rule 11: queue counter visible; 13 v2 §2.2, §2.6) ----------
- * Only while there is something to say: no network (warn) or the queue still going out (info). */
+ * Only while there is something to say: no network, the server does not answer (warn), changes it refuses (bad), a change
+ * that waits too long (info) — never the usual sending (#5509, data/syncLink.ts). */
 export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the screen says the network itself (Home's `home-sync` icon, #3233): only «Не сохранено на устройстве» is left */ noSync?: boolean }) {
   const { notSavedOnDevice } = useStore();
   const { c } = useTheme();
@@ -436,15 +437,14 @@ export function SyncBadge({ compact, noSync }: { compact?: boolean; /** the scre
   );
 }
 function SyncChip({ compact }: { compact?: boolean }) {
-  const { online, link, queue, stuckOps } = useStore();
+  const { state, queued, stuck } = useSyncSay();
   const { c } = useTheme();
   const { t } = useI18n();
   // the network is there, the server answers «not now» (5xx, 429): not «no network» (docs/specs/23 §3)
-  const state = badgeState(online, link, queue.length, stuckOps.length);
   if (!state) return null;
   const tone = state === "sending" ? c.status.info : state === "stuck" ? c.status.bad : c.status.warn;
   const label =
-    state === "offline" ? t("offline.badge", { n: queue.length }) : state === "server" ? t("sync.server.badge", { n: queue.length }) : state === "stuck" ? t("sync.stuck.badge", { n: stuckOps.length }) : t("nav.sync.sending", { n: queue.length });
+    state === "offline" ? t("offline.badge", { n: queued }) : state === "server" ? t("sync.server.badge", { n: queued }) : state === "stuck" ? t("sync.stuck.badge", { n: stuck }) : t("nav.sync.sending", { n: queued });
   const chip = (
     <View
       testID="sync-badge"

@@ -5,18 +5,19 @@ import { router } from "expo-router";
 import { component, size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { stuckKindKey } from "@/data/syncLink";
+import { useSyncSay } from "@/data/useSyncSay";
 import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button } from "./controls";
 import { CardList, Card } from "./surfaces";
-import { queueLine, queueLineKey, type QueueLineSay } from "./queueLineRules";
+import { queueHintKey, queueLine, queueLineKey, type QueueLineSay } from "./queueLineRules";
 
-/** what the line says now (null — nothing waits and the network is there) */
+/** what the line says now (null — all is well: nothing waits, or it is just being sent) */
 export function useQueueLine(): QueueLineSay | null {
-  const { online, link, queue, stuckOps } = useStore();
-  return queueLine(online, link, queue.length, stuckOps.length);
+  const { state, queued, stuck } = useSyncSay();
+  return queueLine(state, queued, stuck);
 }
 
 /**
@@ -66,7 +67,7 @@ function QueueSheet({ visible, say, onClose }: { visible: boolean; say: QueueLin
   return (
     <Sheet visible={visible} onClose={onClose} title={t("ql.title")}>
       <T v="body" tone="mut">
-        {t(say.state === "offline" ? "ql.hintOffline" : say.state === "server" ? "ql.hintServer" : say.state === "stuck" ? "ql.hintStuck" : "ql.hintWaiting")}
+        {t(queueHintKey(say.state, queue))}
       </T>
       {queue.length ? (
         <CardList>

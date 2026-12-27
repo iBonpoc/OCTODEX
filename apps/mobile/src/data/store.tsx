@@ -101,6 +101,8 @@ async function holdOnDevice(groups: readonly RefusedGroup[], still: () => boolea
 /** money, and a signature: a second try could do it twice */
 const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign|countersign)$/.test(o.op.k);
 const PUBLISH_WAIT_MS = 12_000;
+/** how often the company is read again while the app is open; also the most often after the canvas's strokes (#5509) */
+const POLL_MS = 30_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
@@ -336,6 +338,8 @@ interface StoreCtx {
    * «server» — the network is there, the server answers «not now» (5xx, 429, PGRST002…). `online` is false for both.
    */
   link: Link;
+  /** #5509: the queue goes or could go since then (ms): the app's start, the link back, the last change sent — useSyncSay counts its 30 s from it */
+  queueMovedAt: number;
   setOnline: (v: boolean) => number;
   queue: QueuedAction[];
   /** the signed-in person's unsent ops in every company (the account deletion removes them all, review #240 №4) */
@@ -529,7 +533,7 @@ interface StoreCtx {
   /** spec 33 П15 C2c: a change of an add-on module — `apply` shows it on the phone at once, the module's handler sends it
    *  (offline — the queue). A newer change with the same coalesceKey replaces a waiting one. null = not saved: the module
    *  is not active (trial over, not paid — founder О2) */
-  moduleOp: (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[] }) => Undo | null;
+  moduleOp: (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[]; now?: true }) => Undo | null;
   /** «Отменить» of several actions made together (each the undo a store action returned, in the order they were made):
    *  all of them go back or none — false: too late, nothing changed (DS §15.2) */
   undoTogether: (undos: UndoParts) => GuardedUndo;
@@ -984,12 +988,21 @@ export function StoreProvider({
   // `strict`: what the phone has only here is never «started fresh» from a broken record — its copy is kept first (A-01)
   // #4367: two windows of the web share them — merged by id; the outbox is sent by one window at a time (sendLock.ts)
   const [queue, setQueue, queueReady, queueHealth] = usePersistentState<QueuedAction[]>("octo.queue.v1", [], { immediate: true, strict: true, shared: true });
+  /** #5509 (review №2): how many times the other window took ops of mine out of the queue — a read that began before the last one is not taken */
+  const leftElsewhere = useRef(0);
+  const overtaken = useRef(false);
   const [outbox, setOutbox, outboxReady, outboxHealth, outboxTabs] = usePersistentState<OwnedItem[]>(OUTBOX_KEY, [], {
     immediate: true,
     strict: true,
     // without the lock (an old Safari) both windows would send each other's ops: written whole as before
     shared: hasSendLock(),
-    sync: (m) => (outboxRef.current = m(outboxRef.current)),
+    sync: (m) => {
+      const before = outboxRef.current;
+      outboxRef.current = m(before);
+      const has = new Set(outboxRef.current.map((x) => x.id));
+      // #5509: an op of mine left the queue by the other window's hand (sent there): a read on its way here may not have it
+      if (mineOf(before, whoRef.current).some((x) => !has.has(x.id))) leftElsewhere.current += 1;
+    },
     // an op sent or taken back in the other window never comes back by a try or an error noted here
     changed: (b, m) => JSON.stringify((b as OwnedItem).op) !== JSON.stringify((m as OwnedItem).op),
   });
@@ -1014,6 +1027,15 @@ export function StoreProvider({
   // the app is leaving (background, the tab hidden or closed): every state that waits to be written is written now
   useEffect(() => onAppLeave(flushAllWriters), []);
   const [syncError, setSyncError] = useState<string | null>(null);
+  // #5509 (review №3): since when the queue can go and does not — the start, the link back, the last change sent. An old change made
+  // without the network is not «waiting too long» the moment the network is back
+  const linkUp = online && (mode !== "cloud" || reachable);
+  const wasUp = useRef(linkUp);
+  const movedAt = useRef(Date.now());
+  if (wasUp.current !== linkUp) {
+    wasUp.current = linkUp;
+    if (linkUp) movedAt.current = Date.now();
+  }
   const [loading, setLoading] = useState(false);
   const dbRef = useRef(db);
   dbRef.current = db;
@@ -1122,10 +1144,13 @@ export function StoreProvider({
   /** #5001 (review of shift 66 №2): the records of my ops sent after a read began (that read does not have them); the log keeps what a
    *  read still on its way may need — up to 200 sends */
   const sentSince = (n: number) => {
-    const out = sentLog.current.filter((x) => x.n > n).map((x) => x.t);
+    const out = sentLog.current.filter((x) => x.n > n).flatMap((x) => (x.t ? [x.t] : []));
     if (sentLog.current.length > 200) sentLog.current = sentLog.current.slice(-200);
     return out;
   };
+  /** #5509: …and the module's changes sent meanwhile, in their order: a stroke of the canvas goes at once, so it may come and go while a read
+   *  is on its way — that read does not have it. Laid over the read as the waiting ones are (their own layers, before what still waits) */
+  const withSentModuleOps = (n: number): readonly OwnedItem[] => [...sentLog.current.flatMap((x) => (x.n > n && x.item ? [x.item] : [])), ...outboxRef.current];
   /** #5001: the records of my ops of this run gone from the queue unsent (refused, dropped, taken back, sent by another tab) —
    *  once: the read that lays them over makes the phone's copy clean, so they are forgotten then (second review №1) */
   const takeDropped = () => {
@@ -1170,8 +1195,14 @@ export function StoreProvider({
   const runTouched = useRef(new Map<string, Touched>());
   /** #5001 (review of shift 66 №2): my ops sent while a read was on its way — that read was taken before they arrived (a payment would
    *  vanish from it, and be taken again): their records stay the phone's for it. Numbered; a read takes the ones after its start */
-  const sentLog = useRef<{ n: number; t: Touched }[]>([]);
+  const sentLog = useRef<{ n: number; t?: Touched; item?: OwnedItem }[]>([]);
   const sentSeq = useRef(0);
+  /** #5509: the last full read taken: when it began and what had been sent by then (`sentSeq`) */
+  const lastRead = useRef({ at: 0, seq: 0 });
+  /** …and the one on its way now: not taken (a change made meanwhile) or failed — the next emptied queue reads again */
+  const reading = useRef<{ at: number; seq: number } | null>(null);
+  /** #5509: the last sent change whose answer is in the read (a number, a status, a version) — `sentSeq` of it */
+  const readFor = useRef(0);
   /** #1265: a waiting module op folded into a later one (coalesceKey) — older id → the id that carries it now */
   const foldedInto = useRef(new Map<string, string>());
   /** the ops whose action was taken back (#1265: a later op folded over one of them restores it no more) */
@@ -1196,6 +1227,7 @@ export function StoreProvider({
   const readAgain = useRef(false);
   /** …and the order whose old form was refused in this very tap */
   const staleForm = useRef<ID | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
   const refresh = useCallback(async () => {
     if (modeRef.current !== "cloud" || !company || !auth.userId || !onlineRef.current) return;
     // send pending changes first, then reload — an op the server keeps refusing «for now» (stuck) and what waits for it
@@ -1206,6 +1238,10 @@ export function StoreProvider({
     setLoading(true);
     const askedRole = company.role;
     const sentBefore = sentSeq.current;
+    const mark = { at: Date.now(), seq: sentBefore };
+    const leftBefore = leftElsewhere.current;
+    let again = false;
+    reading.current = mark;
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
       const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId, staleRole.current?.key === cacheKeyRef.current ? undefined : dbRef.current.moduleData), dbRef.current);
@@ -1222,8 +1258,13 @@ export function StoreProvider({
           if (mismatchAt.current >= stampRef.current) return;
         }
       } else mismatchAt.current = null;
+      // #5509 (review №2): the other window sent a change of mine meanwhile — this read may not have it: not taken, read again; once in a
+      // row, then the next poll (two windows drawing at once never read without end)
+      const late = leftElsewhere.current !== leftBefore;
+      again = late && !overtaken.current;
+      overtaken.current = again;
       // a module whose read failed keeps the phone's copy of its data (spec 33 П21.2 №4)
-      if (!pendingLive()) {
+      if (!late && !pendingLive()) {
         // #1633 A2: the role changed — nothing kept from the role before
         const fresh = staleRole.current?.key === cacheKeyRef.current;
         if (fresh) staleRole.current = null;
@@ -1240,9 +1281,10 @@ export function StoreProvider({
         // #4982: my photos whose add / removal still waits — the phone's copy (a stuck photo.add does not vanish, a removal does not come back)
         // #4984 / #5001: the core records my waiting ops changed — the phone's copy, all of an op's records together (a stuck edit does
         // not vanish, a removal does not come back, a payment keeps its invoice); not while the company plan is parked — `keepWhilePlanParked` keeps the phone's copy of them already (#4722)
-        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped(), sentSince(sentBefore)), outboxRef.current, whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, outboxRef.current, whoRef.current);
+        const kept = fresh ? base : keepQueuedPhotos(overlayModuleOps(planParked ? readGateCodes(base, next, outboxRef.current, whoRef.current) : keepQueuedRecords(base, dbRef.current, outboxRef.current, whoRef.current, takeDropped(), sentSince(sentBefore)), withSentModuleOps(sentBefore), whoRef.current, (m) => moduleDef(m)?.replay), dbRef.current, withSentModuleOps(sentBefore), whoRef.current);
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         setReadKey(cacheKeyRef.current);
+        lastRead.current = mark;
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
         readAgain.current = recountJobs.current.size > 0;
@@ -1280,9 +1322,12 @@ export function StoreProvider({
       if (classify(e) !== "refusal") setLink(failedAs(e));
       setSyncError(e instanceof Error ? e.message : String(e));
     } finally {
+      if (reading.current === mark) reading.current = null;
       setLoading(false);
     }
+    if (again) await refreshRef.current();
   }, [company, auth.userId, setDb, setOutbox, setRejected]);
+  refreshRef.current = refresh;
 
   // wave 7б-2: points waiting for their visit's step to reach the server (one per visit, the newest)
   const waitingPoints = useRef<Record<string, { p: VisitPoint; source: "status_change" | "foreground" }>>({});
@@ -1559,7 +1604,12 @@ export function StoreProvider({
           const sentT = runTouched.current.get(item.id) ?? item.touched;
           runTouched.current.delete(item.id);
           sentSeq.current += 1;
-          if (sentT) sentLog.current.push({ n: sentSeq.current, t: sentT });
+          movedAt.current = Date.now();
+          // a stroke that changed a core record too (the first one on a lead: «На связи») — the server made its own of it: read
+          if (!item.now || item.op.k !== "module.op" || !sentT || Object.keys(sentT).length) readFor.current = sentSeq.current;
+          const ofModule = item.op.k === "module.op";
+          if (sentT || ofModule) sentLog.current.push({ n: sentSeq.current, ...(sentT ? { t: sentT } : {}), ...(ofModule ? { item } : {}) });
+          if (sentLog.current.length > 400) sentLog.current = sentLog.current.slice(-200);
           setOutbox(outboxRef.current);
           // #5318: the draft was changed by someone else: what this phone counted is not there — read, then count again. Sent three times in a
           // row at most (two phones never chase each other); it is counted again when the job or the draft is opened
@@ -1930,7 +1980,12 @@ export function StoreProvider({
     else noteSent([...owed, ...sentNow, ...short.flatMap((r) => (onceOnly(r.item) ? [r.item.id, ...r.gone] : r.item.op.k === "estimate.save" ? [] : r.gone))]);
     // a dropped op left the phone ahead of the server: reload the truth
     if (stale(gen) || !still()) return;
-    if ((sentAny && !pendingLive()) || dropped) return refresh;
+    if (dropped) return refresh;
+    if (!sentAny || pendingLive()) return;
+    // #5509: a stroke of the canvas is a full write of what the phone has — the server adds nothing to it. The whole company (~60
+    // requests) is not read again after each: at most once per POLL_MS. Anything else sent since the last read — read now, as before
+    const read = reading.current ?? lastRead.current;
+    if (readFor.current > read.seq || Date.now() - read.at >= POLL_MS) return refresh;
   }, [setOutbox, setRejected, setDb, keepFirst, refused, refresh, sendWaitingPoints, outboxTabs]);
   // #4367: another window sending now — this round is skipped; the tick (1.5 s) tries again
   // #4557: the round this window runs now (the tick's or anyone's) — `syncNow` waits for it, not skips it
@@ -2038,7 +2093,7 @@ export function StoreProvider({
     const tick = setInterval(() => {
       if (mine(outboxRef.current).length) flush();
     }, 1500);
-    const poll = setInterval(refresh, 30_000);
+    const poll = setInterval(refresh, POLL_MS);
     // the network is back (the browser says so): no waiting out the pause — send now
     const back = () => {
       nextTry.current = 0;
@@ -2081,7 +2136,7 @@ export function StoreProvider({
   /* ---------- mutations ---------- */
   /** Apply locally; in cloud mode record the op; return undo. */
   const mutate = useCallback(
-    (label: string, fn: (d: DB) => DB, op?: Op): GuardedUndo => {
+    (label: string, fn: (d: DB) => DB, op?: Op, how?: { now?: true }): GuardedUndo => {
       // #4986: another person's deal of a salesman is not his to change — not applied, not queued (the server refuses it,
       // a «0 rows» write would vanish from the queue without a word)
       if (op && opOnForeignDeal(dbRef.current, op)) return NO_UNDO;
@@ -2104,8 +2159,9 @@ export function StoreProvider({
         // an upsert that cannot tell «new» by itself: what it makes is what was not on the phone before (outboxDeps)
         const made = madeOnQueue(op, prev);
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
-        const touched = touchedBy(prev, next);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}) };
+        // a module's op: the core records it changed (the first stroke on a lead moves the lead) — its own data has its own layer
+        const touched = touchedBy(prev, op.k === "module.op" ? { ...next, moduleData: prev.moduleData } : next);
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}) };
         if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
@@ -2398,7 +2454,7 @@ export function StoreProvider({
     return true;
   };
   const pendingQueue: QueuedAction[] =
-    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at })) : queue;
+    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...(o.parked ? { parked: true as const } : {}) })) : queue;
   const queuedPhotos = useMemo(
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],
@@ -2840,7 +2896,8 @@ export function StoreProvider({
       role,
       setRole,
       availableRoles,
-      online: online && (mode !== "cloud" || reachable),
+      online: linkUp,
+      queueMovedAt: movedAt.current,
       link: !online ? "offline" : mode === "cloud" ? link : "ok",
       queue: pendingQueue,
       unsentAll,
@@ -3358,10 +3415,10 @@ export function StoreProvider({
           { k: "module.disable", module: key },
         ),
       undoTogether,
-      moduleOp: (module, { kind, payload, apply, coalesceKey, made }) => {
+      moduleOp: (module, { kind, payload, apply, coalesceKey, made, now }) => {
         if (!moduleActive(dbRef.current.company, module)) return null;
         const op: Op = { k: "module.op", module, kind, payload, ...(coalesceKey ? { coalesceKey } : {}), ...(made?.length ? { made } : {}) };
-        return mutate(`module.op`, apply, op);
+        return mutate(`module.op`, apply, op, now ? { now } : undefined);
       },
       saveModuleSettings: (key, settings) => {
         const c = dbRef.current.company;

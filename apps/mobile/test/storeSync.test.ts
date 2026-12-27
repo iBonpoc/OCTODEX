@@ -912,7 +912,7 @@ describe("unit:storeSync — the server's error for one op does not hold the oth
     expect(sentIds()).toEqual([U(1), U(2)]); // Z not tried in this pass
     // the header says «Сервер недоступен» by `link`, not by syncError (a 500 does not write syncError, cc8a2a3)
     expect(v(r).link).toBe("server");
-    expect(badgeState(v(r).online, v(r).link as "server", v(r).queue.length, v(r).stuckOps.length)).toBe("server");
+    expect(badgeState(v(r).online, v(r).link as "server", v(r).queue.length, v(r).stuckOps.length, false)).toBe("server");
     await wait(300);
     expect(st().map((x) => [x.id, x.tries])).toEqual([["X", 0], ["Y", 0], ["Z", 0]]);
   });

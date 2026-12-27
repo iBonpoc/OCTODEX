@@ -97,7 +97,7 @@ describe("unit:estimateForClientOps — before the link, and the cards", () => {
     const about = clientOpsOf({ estimates: [{ id: E, leadId: L, customerId: C }] } as unknown as DB, E);
     const q = [item("move", { k: "lead.move", leadId: L, moveId: X }), item("merge", { k: "customer.merge", keepId: C, dropId: X }), item("other", { k: "lead.move", leadId: X, moveId: X }), item("other2", { k: "customer.merge", keepId: X, dropId: C })];
     expect(opsAbout(q, OWNER, E, about).map((o) => o.id)).toEqual(["move", "merge"]);
-    expect(releaseOpsOf(q, OWNER, E, about).filter((o) => o.at !== at).map((o) => o.id)).toEqual(["move", "merge"]);
+    expect(releaseOpsOf(q, OWNER, E, about).filter((o) => o.now).map((o) => o.id)).toEqual(["move", "merge"]);
     expect(opsAbout(q, OWNER, E)).toEqual([]);
   });
   it("С3: each says what was not done; the deposit — with its sum", () => {

@@ -507,16 +507,17 @@ export const byPlan = (m: Pick<MeasurementRow, "underlay" | "accuracy">) => !!m.
 
 /** the underlay put, changed or (null) taken away — its own op (§8 №1). What the screen gives goes through the same check as a read
  *  (a sheet that is no sheet is never queued: the server would refuse it and hold the queue); the same again or an unknown
- *  measurement — nothing; over 4 KB — `UNDERLAY_TOO_BIG` (the screen tells what to do). The apply works on the row as it is then (what else changed meanwhile stays) */
+ *  measurement — nothing; over 4 KB — `UNDERLAY_TOO_BIG` (the screen tells what to do). The apply works on the row as it is then (what else changed meanwhile stays).
+ *  `now` — the caller shows no «Вернуть» that takes this very op back (#5509: the canvas's ruler and «Прозрачность фото»): sent at once */
 export const UNDERLAY_TOO_BIG = "too-big" as const;
-export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null): GuardedUndo | null | typeof UNDERLAY_TOO_BIG {
+export function setUnderlay(store: ModuleStore, ref: string, u: Underlay | null, now?: "now"): GuardedUndo | null | typeof UNDERLAY_TOO_BIG {
   const v = u === null ? null : underlayFromJson(u);
   if (u !== null && !v) return null;
   // over its size: the server would refuse it for good — never queued, and SAID to the screen (not «nothing changed»: rule 33, review of #4720 №1)
   if (v && !underlayFits(v)) return UNDERLAY_TOO_BIG;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.underlay ?? null) === JSON.stringify(v)) return null;
-  return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}` }));
+  return asUndo(store.moduleOp(KEY, { kind: K.mUnderlay, payload: { id: m.id, underlay: v }, apply: (d) => withGutterData(d, putUnderlay(m.id, v)), coalesceKey: `underlay:${m.id}`, ...(now ? { now: true } : {}) }));
 }
 /** «Убрать план» (§8 №2, review of #4709 №3): the underlay AND its photo go together, and one «Вернуть» puts both back (a plan taken off
  *  with its photo kept would leave a file nobody sees: the strip hides the plan's photo). None to remove — null. `whole` — the empty measurement
@@ -558,14 +559,15 @@ const putNewDefaults = (id: string, nd: NewDefaults | null) => (g: GutterData): 
 /**
  * «Для новых …» set, changed or (nothing set) cleared — its own op, as the underlay: the same again, an unknown measurement or the module
  * off — null (the screen keeps its choice); over the column's size — null too (never queued: the server would refuse it for good; the
- * window's choices are a few words, it never is).
+ * window's choices are a few words, it never is). `now` — as setUnderlay's: the canvas takes no «Вернуть» of it (#5509); a copy's
+ * («Дублировать») does — without it.
  */
-export function setNewDefaults(store: ModuleStore, ref: string, nd: NewDefaults): GuardedUndo | null {
+export function setNewDefaults(store: ModuleStore, ref: string, nd: NewDefaults, now?: "now"): GuardedUndo | null {
   const v = hasAny(nd) ? newDefaultsFromJson(storedDefaults(nd)) ?? null : null;
   if (v && !newDefaultsFit(v)) return null;
   const m = gutterData(store.db).measurements.find((x) => x.id === ref);
   if (!m || JSON.stringify(m.newDefaults ?? null) === JSON.stringify(v)) return null;
-  return asUndo(store.moduleOp(KEY, { kind: K.mNewDefaults, payload: { id: m.id, newDefaults: v }, apply: (d) => withGutterData(d, putNewDefaults(m.id, v)), coalesceKey: `newDefaults:${m.id}` }));
+  return asUndo(store.moduleOp(KEY, { kind: K.mNewDefaults, payload: { id: m.id, newDefaults: v }, apply: (d) => withGutterData(d, putNewDefaults(m.id, v)), coalesceKey: `newDefaults:${m.id}`, ...(now ? { now: true } : {}) }));
 }
 
 /* ---------- module.op → the server ---------- */

@@ -15,15 +15,15 @@ describe("unit:releaseOpsOf — only the estimate's own ops go now", () => {
     item("b", { k: "customer.update", id: OTHER, name: "y" }),
     item("c", { k: "estimate.send", id: EST }),
   ];
-  it("the estimate's ops get a past time; the other op keeps its own", () => {
+  it("the estimate's ops go now, their time stays (#5509: how long a change waits is counted from it); the other op waits", () => {
     const out = releaseOpsOf(q, OWNER, EST);
-    expect(out.find((o) => o.id === "a")!.at).toBe(new Date(0).toISOString());
-    expect(out.find((o) => o.id === "c")!.at).toBe(new Date(0).toISOString());
-    expect(out.find((o) => o.id === "b")!.at).toBe(q[1]!.at);
+    expect(out.find((o) => o.id === "a")!).toEqual({ ...q[0]!, now: true });
+    expect(out.find((o) => o.id === "c")!.now).toBe(true);
+    expect(out.find((o) => o.id === "b")!).toBe(q[1]!);
   });
   it("another person's op about the same estimate is not touched", () => {
     const foreign = item("z", { k: "estimate.save", id: EST }, { owner: { userId: "u2", companyId: "c1" } });
-    expect(releaseOpsOf([foreign], OWNER, EST)[0]!.at).toBe(foreign.at);
+    expect(releaseOpsOf([foreign], OWNER, EST)[0]!).toBe(foreign);
   });
   it("opsAbout: what is still waiting about the estimate (the call waits until it is empty)", () => {
     expect(opsAbout(q, OWNER, EST).map((o) => o.id)).toEqual(["a", "c"]);
@@ -38,8 +38,8 @@ describe("unit:releaseOpsOf — only the estimate's own changes", () => {
   it("a note or a task that mentions the estimate is not released and not waited for", () => {
     const q = [item("n", { k: "note.add", subjectType: "estimate", subjectId: EST, body: "x" }), item("e", { k: "estimate.save", id: EST })];
     const out = releaseOpsOf(q, OWNER, EST);
-    expect(out.find((o) => o.id === "n")!.at).toBe(q[0]!.at);
-    expect(out.find((o) => o.id === "e")!.at).toBe(new Date(0).toISOString());
+    expect(out.find((o) => o.id === "n")!.now).toBeUndefined();
+    expect(out.find((o) => o.id === "e")!.now).toBe(true);
     expect(opsAbout(q, OWNER, EST).map((o) => o.id)).toEqual(["e"]);
   });
 });
