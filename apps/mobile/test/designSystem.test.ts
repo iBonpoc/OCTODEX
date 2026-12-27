@@ -90,7 +90,6 @@ describe("design system: components", () => {
   const RULE29_STYLED_PRESS: Record<string, number> = {
     "features/LegalAgree.tsx": 1, // the Terms / Privacy links drawn as underlined text (#2022); spec 56 §11.1 waits for the lawyer
     "features/PhotoStrip.tsx": 2,
-    "features/estimate/SwipeRow.tsx": 1,
     "features/showcase/Rows.tsx": 1,
     "nav/Fab.tsx": 2, // the header «＋» is the one header's HeaderButton now (visual-v2)
     "nav/NavMenu.tsx": 2,

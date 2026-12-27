@@ -687,6 +687,17 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         const next = setHidden(o.lines, id, a);
         return next === "needZero" ? o : { ...o, lines: next };
       });
+      // a full swipe runs it with no second press (#5146): the way back is in the toast (rule 5)
+      const back = a === "hide" ? "show" : "hide";
+      toast.show(
+        t(a === "hide" ? "est.row.hiddenToast" : "est.row.shownToast"),
+        localUndo(() =>
+          setOption((o) => {
+            const next = setHidden(o.lines, id, back);
+            return next === "needZero" ? o : { ...o, lines: next };
+          }),
+        ),
+      );
       return;
     }
     const d = duplicateLine(option.lines, id);

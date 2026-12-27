@@ -68,6 +68,9 @@ export const useRowHandle = (): boolean => useContext(HandleCtx);
  *  (a name in two lines makes the head taller than a list row) */
 const HeadCtx = createContext<((h: number) => void) | null>(null);
 export const useRowHead = () => useContext(HeadCtx);
+/** #5146: the row is swiped open — its buttons lie where «≡» stands (it was over «Удалить» and took the press): «≡» steps aside */
+const CoverCtx = createContext<((covered: boolean) => void) | null>(null);
+export const useRowCover = () => useContext(CoverCtx);
 
 export type { DropResult };
 
@@ -626,14 +629,16 @@ function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children 
   // takes the whole width of the card); any other row has it in a column on the right
   const inHeader = k.startsWith("l:");
   const [headH, setHeadH] = useState<number>(component.listRow.h);
+  const [covered, setCovered] = useState(false);
   const handleEl = canDrag ? (
     <GestureDetector gesture={handle}>
       <View
         testID={`sort-handle-${k}`}
+        pointerEvents={covered ? "none" : "auto"}
         accessibilityRole="button"
         accessibilityLabel={t("est.sec.drag")}
         // in the line's head (#2421: the face, as high as the line tells — `useRowHead`): over its right end, centred on that head
-        style={inHeader ? { position: "absolute", right: 0, top: (headH - size.hitMin) / 2, width: size.hitMin, height: size.hitMin, alignItems: "center", justifyContent: "center" } : { width: size.hitMin, minHeight: size.hitMin, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }}
+        style={inHeader ? { position: "absolute", right: 0, top: (headH - size.hitMin) / 2, width: size.hitMin, height: size.hitMin, alignItems: "center", justifyContent: "center", opacity: covered ? 0 : 1 } : { width: size.hitMin, minHeight: size.hitMin, alignItems: "center", justifyContent: "center", alignSelf: "stretch" }}
       >
         <Icon name="grip" s={size.iconMd} color={c.mut} />
       </View>
@@ -642,7 +647,9 @@ function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children 
   const body = (
     <View style={[{ flex: 1 }, open ? null : NO_CALLOUT]} testID={`sort-row-${k}`}>
       <HandleCtx.Provider value={inHeader && !!handleEl}>
-        <HeadCtx.Provider value={setHeadH}>{children}</HeadCtx.Provider>
+        <HeadCtx.Provider value={setHeadH}>
+          <CoverCtx.Provider value={setCovered}>{children}</CoverCtx.Provider>
+        </HeadCtx.Provider>
       </HandleCtx.Provider>
     </View>
   );

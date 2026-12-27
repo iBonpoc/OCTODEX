@@ -7,6 +7,12 @@
  */
 export type SwipeSide = "left" | "right";
 
+/**
+ * is there a row swipe at all (#5146, founder 26.12: the web on his iPhone had none): in the app — always; on the web — for a
+ * finger (a phone, a tablet), never with a mouse (`fine`, `./pointer` `finePointer`)
+ */
+export const swipeOn = (os: string, fine: boolean): boolean => os !== "web" || !fine;
+
 export interface SwipeGeom {
   /** the row's width, px (0 while not measured yet: no full swipe then) */
   rowW: number;

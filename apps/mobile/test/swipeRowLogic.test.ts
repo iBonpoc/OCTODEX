@@ -2,7 +2,7 @@
 // proved here (rule 27а) — each line on it and one pixel short.
 import { describe, expect, it } from "vitest";
 import { component, gesture } from "@octo/design-tokens";
-import { armBuzz, armedAt, createSwipeGroup, fullAt, openThreshold, screenOrder, sideOf, type SwipeGeom } from "../src/ui/swipeRowLogic";
+import { armBuzz, armedAt, createSwipeGroup, fullAt, openThreshold, screenOrder, sideOf, swipeOn, type SwipeGeom } from "../src/ui/swipeRowLogic";
 
 const W = 390;
 const g = (o: Partial<SwipeGeom> = {}): SwipeGeom => ({
@@ -14,6 +14,15 @@ const g = (o: Partial<SwipeGeom> = {}): SwipeGeom => ({
   fullLeft: true,
   hysteresis: gesture.swipeFullHysteresis,
   ...o,
+});
+
+describe("row swipe: where there is one (#5146)", () => {
+  it("in the app always; on the web under a finger, not with a mouse", () => {
+    expect(swipeOn("ios", false)).toBe(true);
+    expect(swipeOn("android", false)).toBe(true);
+    expect(swipeOn("web", false)).toBe(true);
+    expect(swipeOn("web", true)).toBe(false);
+  });
 });
 
 describe("row swipe: sides", () => {
