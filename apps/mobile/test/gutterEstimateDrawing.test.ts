@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import type { DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
-import { pickLine, placeActions, registerModule } from "../src/modules/registry";
+import { pickLine, pickTitle, placeActions, registerModule } from "../src/modules/registry";
 import gutters from "../src/modules/gutters/module";
 import { measurementsOfEstimate } from "../src/modules/gutters/estimateLink";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
@@ -50,8 +50,8 @@ describe("#4435: «Чертёж» of an estimate made of a drawing", () => {
     const db = dbWith([M("old", "2026-11-01T10:00:00Z", "Front"), M("new", "2026-12-05T10:00:00Z")]);
     const a = acts(db, est([line("a", "old"), line("b", "new")]));
     expect(a).toHaveLength(1);
-    expect(a[0]!.pick?.items.map((x) => [x.id, x.title, x.href])).toEqual([
-      ["new", "#1", "/module/gutters/view?m=new"],
+    expect(a[0]!.pick?.items.map((x) => [x.id, pickTitle(x, (k) => k), x.href])).toEqual([
+      ["new", "mod.gutters.list.what2", "/module/gutters/view?m=new"], // #5509: no name — what is measured, not «#1»
       ["old", "Front", "/module/gutters/view?m=old"],
     ]);
   });
@@ -75,14 +75,14 @@ describe("#4451: the choice of two drawings says which is which — the day it w
     const pick = acts(db, est([line("a", "old"), line("b", "new")]))[0]!.pick!;
     expect(pick.atKey).toBe("mod.gutters.pick.changed");
     expect(pick.items.map((x) => [x.id, x.title, x.at])).toEqual([
-      ["new", "#1", "2026-12-14T20:00:00Z"],
+      ["new", "", "2026-12-14T20:00:00Z"],
       ["old", "Front", "2026-11-03T20:00:00Z"],
     ]);
   });
   it("С9: a drawing without a time (an old phone draft) or with a broken one — no moment, the name alone (never «Invalid Date»)", () => {
     const db = dbWith([M("new", "2026-12-14T20:00:00Z"), { ...M("old", ""), updatedAt: undefined }, M("bad", "not a date")]);
     const items = acts(db, est([line("a", "old"), line("b", "new"), line("c", "bad")]))[0]!.pick!.items;
-    expect(items.find((x) => x.id === "old")).toEqual({ id: "old", title: expect.any(String), href: "/module/gutters/view?m=old" });
+    expect(items.find((x) => x.id === "old")).toEqual({ id: "old", title: expect.any(String), what: expect.any(Object), href: "/module/gutters/view?m=old" });
     expect(items.find((x) => x.id === "bad")?.at).toBeUndefined();
   });
 });
@@ -94,6 +94,13 @@ describe("#4451: the core's line under a row of a choice (registry.pickLine, Mod
     expect(pickLine({ subtitle: "Austin" }, undefined, t as never, day)).toBe("Austin");
     expect(pickLine({}, undefined, t as never, day)).toBeUndefined();
     expect(pickLine({}, "mod.gutters.pick.changed", t as never, day)).toBeUndefined();
+  });
+  it("#5509: what is measured goes before the day under a name; with no name it is the title and is not said twice", () => {
+    const what = { key: "mod.gutters.list.what2" as const, params: { ft: 145, ds: 6 } };
+    const tt = ((k: string, p?: Record<string, unknown>) => (k === "mod.gutters.list.what2" ? `${p!.ft} ft · ${p!.ds} downspouts` : `Changed ${p!.day}`)) as never;
+    const at = "2026-12-14T20:00:00Z";
+    expect([pickTitle({ title: "Front", what }, tt), pickLine({ title: "Front", what, at }, "mod.gutters.pick.changed", tt, () => "today")]).toEqual(["Front", "145 ft · 6 downspouts · Changed today"]);
+    expect([pickTitle({ title: "", what }, tt), pickLine({ title: "", what, at }, "mod.gutters.pick.changed", tt, () => "today")]).toEqual(["145 ft · 6 downspouts", "Changed today"]);
   });
   it("С11: `at` with the module's key → its words around the core's day in the middle of a line", () => {
     expect(pickLine({ at: "2026-12-14T20:00:00Z" }, "mod.gutters.pick.changed", t as never, day)).toBe("mod.gutters.pick.changed:mid 2026-12-14T20:00:00Z");

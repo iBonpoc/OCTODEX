@@ -14,7 +14,8 @@ import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { useDayWord } from "@/features/useDayWord";
-import { pickLine, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
+import { pickLine, pickTitle, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
+import { leadPlaces } from "./leadPlaces";
 import { placeTrade } from "./placeTrade";
 
 /**
@@ -61,7 +62,7 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
       >
         {picking?.pick?.items.map((it) => (
           <View key={it.id} testID={`module-${picking.module}-${picking.id}-pick-${it.id}`}>
-            <ListRow title={it.title} subtitle={pickLine(it, picking.pick?.atKey, t, dayWord)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
+            <ListRow title={pickTitle(it, t)} subtitle={pickLine(it, picking.pick?.atKey, t, dayWord)} lines={2} onPress={() => { goAfter.current = it.href; setPicking(null); }} />
           </View>
         ))}
       </Sheet>
@@ -74,7 +75,10 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
   const { db, role } = useStore();
   const { t } = useI18n();
   // #3405: a lead's or a visit's direction — a module of another direction adds nothing here
-  const actions = placeActions(place, db.company, { ...ctx, role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
+  // #5509: an address comes with the leads on it, whatever the screen: a lead and a visit see what was made on the house's other leads
+  const leadIds = ctx.leadIds ?? (ctx.propertyId ? db.leads.filter((l) => l.propertyId === ctx.propertyId).map((l) => l.id) : undefined);
+  const places = ctx.places ?? (place === "lead" ? leadPlaces(db, role, ctx) : undefined);
+  const actions = placeActions(place, db.company, { ...ctx, ...(leadIds ? { leadIds } : {}), ...(places?.length ? { places } : {}), role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
   const { press, ui } = useModulePress(actions);
   if (!actions.length) return null;
   return (

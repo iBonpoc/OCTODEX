@@ -5,10 +5,12 @@
  * the entry from a lead and a property is M5), /module/gutters/bench — the canvas speed check, /module/gutters/settings —
  * the company's settings (M7b, spec 33 П22), /module/gutters/prices — labor prices and the price list's items (M7d, П22.10).
  */
-import { moduleHref, type ModuleDef, type ModuleNote } from "../registry";
+import { moduleHref, type ModuleDef, type ModuleNote, type PlaceAddress } from "../registry";
 import { autoApart, autoItemName, autoItemNames } from "./autoNames";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
-import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, measureHref, rebuildOp, replayGutters } from "./data";
+import { asGutterData, clientStartFor, guttersOps, latestFor, linkLead, loadGutters, type MeasureOf, measurementsFor, newMeasureHref, rebuildOp, replayGutters, viewHref } from "./data";
+import type { MeasurementRow } from "./canvas/model";
+import { clientPick, drawingPick } from "./measurements";
 import { engineStaleMeasurements, gutterLeadStep, measurementsOfEstimate, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
@@ -21,19 +23,28 @@ import { appendixDropped, gutterDocPages } from "./docAppendix";
 const draw = moduleHref("gutters", "draw");
 /** «Просмотр замера» (#698): the drawing whole, its list, the estimate by the state; estimate=1 asks to make / update it (a press writes) */
 const view = moduleHref("gutters", "view");
-/** «Замер желобов» on a lead, an address or a visit: its newest measurement's card opens, else a new one linked to it on the canvas (S4g, П24, П25.3 В) */
-function measure(data: unknown, by: { leadId?: string; propertyId?: string; leadIds?: readonly string[] }) {
+const DOORS = { draw, view };
+/**
+ * «Замер желобов» on a lead, an address or a visit: its measurement's card opens, else a new one linked to it on the canvas (S4g, П24, П25.3 В).
+ * #5509: every measurement of the house is there (`measurementsFor`) — several: a choice, the newest first
+ */
+function measure(data: unknown, by: Omit<MeasureOf, "places"> & { places?: PlaceAddress[] }) {
   const g = asGutterData(data);
-  const { href, open: m } = measureHref({ draw, view }, g, by);
-  if (m) {
-    // #4443 (DS §12.2а п.6): opening what is there — «Чертёж» `ruler`, the one word and icon of the estimate's row (#4435)
-    const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href, opens: true as const };
-    // #4472 (#4461, DS §12.2а п.6–7): no «＋ Смета из замера» here any more — leaving the canvas makes the estimate, and the lead's step
-    // («Сделать смету» / «Обновить смету») is given in «Сейчас» through `leadStep` below
-    return [open];
-  }
+  const ms = measurementsFor(g, by);
   // a new one — «Замер gutter» (founder 09.11, #697) with the mark of «Новый замер» (`measure`); `pencil` is «Изменить» alone (#4443)
-  return [{ id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const, href }];
+  const fresh = { id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const, href: newMeasureHref(DOORS, by) };
+  if (!ms.length) return [fresh];
+  const href = (id: string) => viewHref(DOORS, id);
+  // a lead of a client with several houses: each row says its address; the only one of another house is not opened unseen
+  const at = (m: MeasurementRow) => by.places?.find((p) => p.id === m.propertyId) ?? by.places?.find((p) => !!m.leadId && p.leadIds.includes(m.leadId));
+  const address = (m: MeasurementRow) => at(m)?.address;
+  const elsewhere = !!by.places && ms.every((m) => m.leadId !== by.leadId && at(m)?.id !== by.propertyId);
+  // #4443 (DS §12.2а п.6): opening what is there — «Чертёж» `ruler`, the one word and icon of the estimate's row (#4435)
+  // #4472 (#4461, DS §12.2а п.6–7): no «＋ Смета из замера» here any more — leaving the canvas makes the estimate, and the lead's step
+  // («Сделать смету» / «Обновить смету») is given in «Сейчас» through `leadStep` below
+  const open = { id: "measure", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: href(ms[0]!.id), opens: true as const, ...(ms.length > 1 || elsewhere ? { pick: drawingPick(g, ms, href, by.places && address) } : {}) };
+  // #5509: the house was measured before this lead (from the client's card, on an older lead) — the lead sees it and still starts its own
+  return by.leadId && !ms.some((m) => m.leadId === by.leadId) ? [open, { ...fresh, id: "measure-new" }] : [open];
 }
 
 const gutters: ModuleDef = {
@@ -52,7 +63,7 @@ const gutters: ModuleDef = {
   leadStep: (lead, db, data) => gutterLeadStep(view, lead, db, data),
   places: {
     // everyone who measures (П11): owner, admin, office, sales, tech; a subcontractor has no measuring role here
-    lead: (ctx, data) => (ctx.leadId ? measure(data, { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) }) : []),
+    lead: (ctx, data) => (ctx.leadId ? measure(data, { leadId: ctx.leadId, propertyId: ctx.propertyId, leadIds: ctx.leadIds, places: ctx.places }) : []),
     property: (ctx, data) => (ctx.propertyId ? measure(data, { propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
     // П24 А3 (#697), #2271: the client's card — one button whose target is known at the press: the address's measurement
     // (one), a sheet of addresses (several), a line «add an address» (none). An older core without `places` — the start screen
@@ -61,14 +72,16 @@ const gutters: ModuleDef = {
       const base = { id: "measure", labelKey: "mod.gutters.measure" as const, icon: "measure" as const };
       const start = `${moduleHref("gutters", "start")}?customer=${encodeURIComponent(ctx.customerId)}`;
       if (!ctx.places) return [{ ...base, href: start }];
-      const to = clientStartFor({ draw, view }, asGutterData(data), ctx.places);
-      // #4443: the address's measurement is there — «Чертёж» opens it; none or several — «Замер gutter» (a new one / a choice)
-      if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const } : {}), href: to.href }];
+      const g = asGutterData(data);
+      const to = clientStartFor(DOORS, g, ctx.places);
+      // #4443: the address's measurement is there — «Чертёж» opens it; none or several addresses — «Замер gutter» (a new one / a choice)
+      const there = { labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const };
+      if (to.kind === "go") return [{ ...base, ...(to.href.startsWith(view) ? there : {}), href: to.href }];
       if (to.kind === "none") return [{ ...base, href: start, noteKey: "mod.gutters.start.noPlace" as const }];
-      return [{ ...base, href: start, pick: { titleKey: "mod.gutters.start.pick" as const, items: to.places.map((p) => ({ id: p.id, title: p.address || "—", ...(p.city ? { subtitle: p.city } : {}), href: p.href })) } }];
+      return [{ ...base, ...(to.one ? there : {}), href: start, pick: clientPick(g, to) }];
     },
     // П24 А7: a visit — the measurement of its lead, else of its address
-    visit: (ctx, data) => (ctx.leadId || ctx.propertyId ? measure(data, ctx.leadId ? { leadId: ctx.leadId, ...(ctx.propertyId ? { propertyId: ctx.propertyId } : {}) } : { propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
+    visit: (ctx, data) => (ctx.leadId || ctx.propertyId ? measure(data, { leadId: ctx.leadId, propertyId: ctx.propertyId, leadIds: ctx.leadIds }) : []),
     // #3247 (founder 01.12, spec 71 §4.2): «＋» only creates — «Новый замер» asks «Для кого замер?» (the one client picker: clients,
     // leads, «Без клиента — черновик», «Новый лид»); the list of measurements is no longer here
     home: () => [{ id: "here", labelKey: "mod.gutters.list.new", icon: "measure", href: moduleHref("gutters", "new") }],
@@ -87,11 +100,11 @@ const gutters: ModuleDef = {
     estimate: (ctx, data) => {
       if (!ctx.estimate) return [];
       const ms = measurementsOfEstimate(data, ctx.estimate);
-      const href = (id: string) => `${view}?m=${encodeURIComponent(id)}`;
+      const href = (id: string) => viewHref(DOORS, id);
       const base = { id: "drawing", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, opens: true as const };
       if (ms.length === 0) return [];
       if (ms.length === 1) return [{ ...base, href: href(ms[0]!.id) }];
-      return [{ ...base, href: href(ms[0]!.id), pick: { titleKey: "mod.gutters.drawing" as const, atKey: "mod.gutters.pick.changed" as const, items: ms.map((m, i) => ({ id: m.id, title: m.label || `#${i + 1}`, ...(m.updatedAt && !Number.isNaN(Date.parse(m.updatedAt)) ? { at: m.updatedAt } : {}), href: href(m.id) })) } }];
+      return [{ ...base, href: href(ms[0]!.id), pick: drawingPick(asGutterData(data), ms, href) }];
     },
     // #3247: «Ещё → Замеры» (group «Работа»): every measurement, the drafts too
     more: () => [{ id: "list", labelKey: "mod.gutters.list.action", icon: "note", href: moduleHref("gutters", "list") }],

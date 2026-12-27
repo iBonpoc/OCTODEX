@@ -5,7 +5,7 @@
  * - С2: another run → «Обновить смету» → the same estimate, the gutter grew;
  * - С3: nothing changed → «Открыть смету» → the editor, nothing written;
  * - С4: a drawing with no lead or client → «Готово» stays the main button;
- * - С5: a second measurement of the lead (its estimate is the first one's) → the review's header says no «No estimate from it».
+ * - С5: a second measurement of the lead gets an estimate of its own (#5509): before it, its card says «Без сметы» and names no other estimate.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, savedOnce, enableGutters, freeLead } = require("../gutters.cjs");
@@ -97,7 +97,7 @@ exports.run = async (h) => {
   h.expect((await toEditor()) === eid, "С3: the same estimate opens");
   h.expect(JSON.stringify((await estimatesOf(mid))[0].doc) === before, "С3: nothing written");
 
-  // С5: a second measurement of the lead: its job has the first one's estimate — no «No estimate from it» on its review
+  // С5: a second measurement of the lead: the first one's estimate is not its — its card says «Без сметы», and nothing of the other
   await h.go(`/module/gutters/draw?lead=${encodeURIComponent(lead.id)}`);
   await drawRun(0.5);
   await waitFor(async () => { const m = new URL(p.url()).searchParams.get("m"); return !!m && m !== mid; }, "С5: a second measurement");
@@ -105,9 +105,10 @@ exports.run = async (h) => {
   await waitFor(async () => ((await db())?.moduleData?.gutters?.elements ?? []).some((e) => e.measurementId === mid2 && !e.deletedAt), "С5: saved");
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid2)}`);
   await tid("view-screen").waitFor({ timeout: 8000 });
-  // the header's status (ObjectHeader `view-head-status`) and the card's chip (`view-state`): no «Без сметы из замера»
+  // the header's status (ObjectHeader `view-head-status`) and the card's chip (`view-state`)
   const said = await p.locator('[data-testid="view-head-status"], [data-testid="view-state"]').locator("visible=true").allInnerTexts();
-  h.expect(!said.some((x) => /Без сметы/i.test(x)), `С5: the header does not argue with the job's estimate: ${JSON.stringify(said)}`);
+  h.expect(said.some((x) => /Без сметы/i.test(x)), `С5: it has no estimate yet: ${JSON.stringify(said)}`);
+  h.expect(!/Уже есть смета/.test(await p.locator("body").innerText()) && (await tid("view-open-other").count()) === 0, "С5: the other measurement's estimate is not offered here");
 
   // С4: no lead, no client → «Готово» stays the main button
   await h.go("/module/gutters/draw");

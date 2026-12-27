@@ -52,7 +52,7 @@ export interface PlaceCtx {
   /** the leads of this address or client (a lead that got the address: what was made on the lead shows here too —
    *  spec 33 П24 Б4, S4h) */
   leadIds?: string[];
-  /** #2271: the addresses of the screen's object (a client's card): what an action needs to know its target at the press —
+  /** #2271: the addresses of the screen's object (a client's card; a lead's — `leadPlaces`, #5509): what an action needs to know its target at the press —
    *  each with the leads on it */
   places?: PlaceAddress[];
   /** #3405: the direction of the business of a lead's or a visit's object — its preset key («roofing»); none — unknown
@@ -79,7 +79,9 @@ export interface ModuleAction {
     titleKey: DictKey;
     /** #4451: the line under a row that has `at` — `{day}` is the core's day in a line (DS §4.5, `useDayWord`): «Изменён пн, 14 дек.» */
     atKey?: DictKey;
-    items: { id: string; title: string; subtitle?: string; at?: string; href: string }[];
+    /** #5509: `what` — what tells the row from the others in the module's words («145 ft · 6 downspouts»): before the day; the title when
+     *  `title` is empty */
+    items: { id: string; title: string; what?: { key: DictKey; params: Record<string, string | number> }; subtitle?: string; at?: string; href: string }[];
   };
   /** #2271: nowhere to go yet (no address): the press shows this line under the buttons instead of a transition */
   noteKey?: DictKey;
@@ -94,13 +96,18 @@ export interface ModuleAction {
 /** #4451: the line under a row of a choice — the module's own, else the day of its `at` (DS §4.5 «День в строке») in the
  *  module's words («Изменён пн, 14 дек.»); neither — none, as before. Pure */
 export function pickLine(
-  it: { subtitle?: string; at?: string },
+  it: Pick<PickItem, "subtitle" | "at" | "what"> & { title?: string },
   atKey: DictKey | undefined,
-  t: (k: DictKey, p?: Record<string, string>) => string,
+  t: (k: DictKey, p?: Record<string, string | number>) => string,
   dayWord: (iso: string, mid?: boolean) => string,
 ): string | undefined {
-  return it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
+  const day = it.subtitle ?? (it.at && atKey ? t(atKey, { day: dayWord(it.at, true) }) : undefined);
+  return [it.title && it.what ? t(it.what.key, it.what.params) : undefined, day].filter(Boolean).join(" · ") || undefined;
 }
+type PickItem = NonNullable<ModuleAction["pick"]>["items"][number];
+/** #5509: the row's title: its own, else what is in it. Pure */
+export const pickTitle = (it: Pick<PickItem, "title" | "what">, t: (k: DictKey, p?: Record<string, string | number>) => string): string =>
+  it.title || (it.what ? t(it.what.key, it.what.params) : "—");
 
 /** #4471: a lead's step a module gives (`ModuleDef.leadStep`): make the estimate of its thing, or update the one made of it. Only these
  *  two — the step after them («Отправить смету») stays the core's (`leadStepOf`); a module never gives it */

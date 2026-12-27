@@ -89,4 +89,47 @@ describe("unit:gutterExitEstimate — what leaving the canvas does (#4472)", () 
     expect(gutterLeadStep(v, { id: "l1" }, { ...d, estimates: [own("approved")] }, data)).toBeNull();
     expect(gutterLeadStep(v, { id: "l9" }, d, data)).toBeNull();
   });
+
+  describe("С7 (#5509): the measurement made from the client's card gives the lead's step only when it is surely this lead's", () => {
+    const v = "/module/gutters/view";
+    const AT = "2026-12-26T10:00:00.000Z";
+    const addr: MeasurementRow = { ...M, leadId: null, propertyId: "p1", updatedAt: AT };
+    const world = (o: { m?: Partial<MeasurementRow>; estimates?: Estimate[]; lead?: object; others?: object[] } = {}) => {
+      const d = drawn({ ...addr, ...o.m }, o.estimates ?? []);
+      const base = { ...d.leads[0]!, serviceCategoryId: undefined, propertyId: "p1", receivedAt: "2026-12-20T10:00:00.000Z", status: "new" as const };
+      return { ...d, leads: [{ ...base, id: "l1", ...o.lead }, ...(o.others ?? []).map((x, i) => ({ ...base, id: `x${i}`, ...x }))] } as DB;
+    };
+    const step = (d: DB) => gutterLeadStep(v, { id: "l1" }, d, d.moduleData?.gutters);
+    const ofAddr = (more: Partial<Estimate>) => ({ ...own("draft"), leadId: undefined, ...more }) as Estimate;
+    it("measured after the lead came, the one lead of the address — «Сделать смету»; its estimate behind the drawing — «Обновить смету»", () => {
+      expect(step(world())).toMatchObject({ kind: "make", href: `${v}?m=m1&estimate=1` });
+      expect(step(world({ estimates: [ofAddr({})] }))).toMatchObject({ kind: "update" });
+      expect(step(world({ estimates: [own("draft")] }))).toMatchObject({ kind: "update" }); // this lead's
+    });
+    it("an old lead of the address, closed, does not take the step away — nor does its estimate give it", () => {
+      expect(step(world({ others: [{ status: "lost" }, { status: "won" }] }))).toMatchObject({ kind: "make" });
+      expect(step(world({ others: [{ status: "won" }], estimates: [{ ...own("draft"), leadId: "x0" } as Estimate] }))).toBeNull();
+      expect(step(world({ others: [{ status: "lost" }], estimates: [{ ...own("declined"), leadId: "x0" } as Estimate] }))).toBeNull();
+    });
+    it("no step over an open estimate of another lead the lines would join", () => {
+      const theirs = { ...own("sent"), id: "e7", leadId: "x0", doc: { ...newDoc(), options: [{ id: "o1", name: "O", lines: [] }] } } as unknown as Estimate;
+      expect(step(world({ others: [{ status: "lost" }], estimates: [theirs] }))).toBeNull();
+    });
+    it("two leads in work at the address, this lead closed, a measurement older than the lead, a signed estimate, a roofing lead — no step", () => {
+      expect(step(world({ others: [{ status: "booked" }] }))).toBeNull();
+      expect(step(world({ lead: { status: "lost" } }))).toBeNull();
+      expect(step(world({ lead: { receivedAt: "2026-12-27T10:00:00.000Z" } }))).toBeNull();
+      expect(step(world({ estimates: [ofAddr({ status: "approved" })] }))).toBeNull();
+      const d = world({ lead: { serviceCategoryId: "cat-roof" } });
+      expect(step({ ...d, serviceCategories: [{ id: "cat-roof", seedKey: "roofing" }] as unknown as DB["serviceCategories"] })).toBeNull();
+    });
+    it("a measurement at another address of the same client gives this lead no step", () => {
+      expect(step(world({ m: { propertyId: "p2" }, lead: { customerId: "c1" } }))).toBeNull();
+    });
+    it("the lead's own step is never hidden by a newer measurement of the address that needs none", () => {
+      const d = world({ m: { id: "m1", leadId: "l1", propertyId: null, updatedAt: "2026-12-21T10:00:00.000Z" } });
+      const both = withGutterData(d, putMeasurement({ ...addr, id: "m2" }));
+      expect(step(both)).toMatchObject({ kind: "make", href: `${v}?m=m1&estimate=1` });
+    });
+  });
 });

@@ -11,7 +11,7 @@ import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, EstimateDoc } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { putMeasurement, withGutterData } from "../src/modules/gutters/data";
-import { autoEstimate, estimateTarget, makeEstimate, newEstimateId, ofMeasurement, sectionIdOf, type MakeResult } from "../src/modules/gutters/estimateLink";
+import { autoEstimate, detachDoc, estimateTarget, leadToAsk, makeEstimate, newEstimateId, ofMeasurement, otherEstimates, sectionIdOf, type MakeResult } from "../src/modules/gutters/estimateLink";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { laborRows, materialRows, missingItems, sampleJob } from "../src/modules/gutters/prices";
 import type { MeasurementRow } from "../src/modules/gutters/canvas/model";
@@ -33,7 +33,7 @@ const est = (id: string, status: Estimate["status"], lines: unknown[], x: Partia
   ({ id, customerId: "c1", propertyId: "p1", leadId: "l1", title: "Outlet repair", totalCents: 0, status, doc: docOf(lines), ...x }) as Estimate;
 const mine = () => linesFromParts(parts, list(), name, uid, "r1", "m1");
 
-describe("which estimate — one for the whole job (spec 70 §4.2)", () => {
+describe("which estimate (spec 70 §4.2)", () => {
   it("С1–С3: its own first; else the lead's open draft; else its sent one; else a new one; a signed or a declined one never", () => {
     expect(estimateTarget({ estimates: [est("own", "sent", mine()), est("d", "draft", [outlet])] }, M)).toMatchObject({ kind: "own", estimate: { id: "own" } });
     expect(estimateTarget({ estimates: [est("s", "sent", [outlet], { number: "EST-0009" }), est("d", "draft", [outlet], { number: "EST-0006" })] }, M)).toMatchObject({ kind: "join", estimate: { id: "d" } });
@@ -44,6 +44,46 @@ describe("which estimate — one for the whole job (spec 70 §4.2)", () => {
   });
   it("the client's address counts as the lead does", () => {
     expect(estimateTarget({ estimates: [est("d", "draft", [outlet], { leadId: undefined })] }, { ...M, leadId: null, propertyId: "p1" })).toMatchObject({ kind: "join", estimate: { id: "d" } });
+  });
+
+  /** #5509 (the founder 26.12): «делается второй замер, делается отдельная смета сразу. Да. Не вместе» */
+  const M2: MeasurementRow = { ...M, id: "m2" };
+  const kindOf = (e: Estimate[], m = M2) => estimateTarget({ estimates: e }, m);
+  it("#5509 a second measurement: an open estimate with another one's lines is never joined — a draft or a sent one, any option; a new one", () => {
+    expect(kindOf([est("d", "draft", mine())])).toEqual({ kind: "new" });
+    expect(kindOf([est("s", "sent", [outlet, ...mine()])])).toEqual({ kind: "new" });
+    expect(kindOf([est("a", "approved", mine())])).toEqual({ kind: "new" });
+    const two = est("o", "draft", [outlet]);
+    two.doc!.options.push({ id: "o2", name: "B", lines: mine() as EstimateDoc["options"][number]["lines"] });
+    expect(kindOf([two])).toEqual({ kind: "new" });
+    // the client's address, no lead in the measurement — the same
+    expect(kindOf([est("d", "draft", mine())], { ...M2, leadId: null, propertyId: "p1" })).toEqual({ kind: "new" });
+  });
+  it("#5509 …an estimate begun by hand beside it is free — it goes there, a draft before a sent one", () => {
+    expect(kindOf([est("g", "draft", mine(), { number: "EST-0009" }), est("h", "sent", [outlet], { number: "EST-0002" })])).toMatchObject({ kind: "join", estimate: { id: "h" } });
+    expect(kindOf([est("g", "draft", mine()), est("h", "sent", [outlet]), est("k", "draft", [outlet])])).toMatchObject({ kind: "join", estimate: { id: "k" } });
+  });
+  it("#5509 the one removal that counts another measurement is its line too; an estimate that holds both already stays their own", () => {
+    const removal = (ids: string[]) => ({ ...outlet, id: "rm", source: { module: "gutters", measurementId: ids[0], key: "ea|work=removal", removal: Object.fromEntries(ids.map((i) => [i, { s: 1 }])) } });
+    expect(kindOf([est("r", "draft", [removal(["m1"])])])).toEqual({ kind: "new" });
+    expect(kindOf([est("r", "draft", [removal(["m1", "m2"])])])).toMatchObject({ kind: "own", estimate: { id: "r" } });
+    expect(kindOf([est("r", "draft", [removal(["m1", "m2"])])], M)).toMatchObject({ kind: "own", estimate: { id: "r" } });
+  });
+  it("#5509 a deleted measurement: its lines left in the draft (the mark is off) still hold the estimate; a section with no line does not", () => {
+    const left = est("d", "draft", mine().map((l) => ({ ...l, sectionId: sectionIdOf("m1") })));
+    left.doc!.options[0]!.sections = [{ id: sectionIdOf("m1"), title: "Gutters", kind: "module", module: "gutters" }];
+    const doc = detachDoc(left.doc!, "m1");
+    expect(doc.options[0]!.lines.some((l) => ofMeasurement(l, "m1"))).toBe(false);
+    expect(kindOf([{ ...left, doc }])).toEqual({ kind: "new" });
+    const emptied = { ...left, doc: { ...doc, options: [{ ...doc.options[0]!, lines: [outlet] as EstimateDoc["options"][number]["lines"] }] } };
+    expect(kindOf([emptied])).toMatchObject({ kind: "join", estimate: { id: "d" } });
+  });
+  it("#5509 the card says «уже есть смета» of one with no measurement only; a lead with no client is asked about for a new one", () => {
+    expect(otherEstimates({ estimates: [est("d", "draft", mine())] }, M2)).toEqual([]);
+    expect(otherEstimates({ estimates: [est("d", "draft", [outlet])] }, M2).map((e) => e.id)).toEqual(["d"]);
+    const leads = [{ ...makeSeed().leads[0]!, id: "l1", customerId: undefined }];
+    expect(leadToAsk({ estimates: [est("d", "draft", mine())], leads }, M2)).toBe("l1");
+    expect(leadToAsk({ estimates: [est("d", "draft", [outlet])], leads }, M2)).toBeNull();
   });
 });
 
@@ -108,6 +148,32 @@ describe("makeEstimate — into the job's one estimate, its own section", () => 
     expect(gl.every((l) => l.sectionId === sectionIdOf("m1"))).toBe(true);
     expect(o.lines.find((l) => l.id === "own-outlet")).toEqual(outlet); // a person's own line — as it was, no section put on it
     expect(h.s.db.estimates.filter((e) => e.leadId === "l1" || e.id === "e6")).toHaveLength(1);
+  });
+  it("#5509: two measurements of one lead — two estimates, each with its own lines only; an update of either leaves the other as it is", () => {
+    const M2 = { ...M, id: "m2" };
+    const h = harness(withGutterData(base(), putMeasurement(M2)));
+    const a = ok(makeEstimate(h.s, input(M)));
+    const b = ok(makeEstimate(h.s, input(M2, fewer)));
+    expect(b).toMatchObject({ updated: false });
+    expect(b.joined).toBeUndefined();
+    expect(b.estimateId).not.toBe(a.estimateId);
+    const doc = (id: string) => h.s.db.estimates.find((e) => e.id === id)!.doc!;
+    const of = (id: string) => new Set(doc(id).options.flatMap((o) => o.lines.map((l) => (l as ModuleLine).source?.measurementId)));
+    expect([...of(a.estimateId)]).toEqual(["m1"]);
+    expect([...of(b.estimateId)]).toEqual(["m2"]);
+    // told apart without a number too (the server gives it later)
+    const titleOf = (id: string) => h.s.db.estimates.find((e) => e.id === id)!.title;
+    expect(titleOf(b.estimateId)).toBe(`${titleOf(a.estimateId)} (2)`);
+    const kept = doc(b.estimateId);
+    expect(ok(makeEstimate(h.s, input(M, fewer)))).toMatchObject({ estimateId: a.estimateId, updated: true });
+    expect(doc(b.estimateId)).toBe(kept);
+    const twice = titleOf(b.estimateId);
+    ok(makeEstimate(h.s, input(M2, parts)));
+    expect(titleOf(b.estimateId)).toBe(twice);
+    // with the address — the mark stands before it (a phone's row cuts the end)
+    const j = harness(["m2", "m3"].reduce((d, id) => withGutterData(d, putMeasurement({ ...M, id })), base()));
+    const titled = [M, M2, { ...M, id: "m3" }].map((m) => ok(makeEstimate(j.s, { ...input(m), title: "Gutters — 12 Oak St" })).estimateId);
+    expect(titled.map((id) => j.s.db.estimates.find((e) => e.id === id)!.title)).toEqual(["Gutters — 12 Oak St", "Gutters (2) — 12 Oak St", "Gutters (3) — 12 Oak St"]);
   });
   it("С1: no estimate yet: a new one, its section «Gutters»", () => {
     const h = harness(base());

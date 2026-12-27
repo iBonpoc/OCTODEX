@@ -8,10 +8,45 @@ import { joinAddress } from "@/features/addressLine";
 import type { DB, Estimate } from "@/data/types";
 import { drawnNow } from "./canvas/readDrawing";
 import type { MeasurementRow } from "./canvas/model";
-import { gutterData } from "./data";
+import { type ClientPlaceRow, gutterData, type GutterData } from "./data";
+import type { ModuleAction } from "../registry";
 import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
 import { engineChangedFor, estimateOfMeasurement, countsIn } from "./estimateLink";
 import { runLengthIn } from "./geometry";
+
+/** what is measured: the gutters' whole length, inches, and the downspouts */
+export function measuredOf(g: GutterData, m: MeasurementRow) {
+  const d = drawnNow(m, g.elements.filter((e) => e.measurementId === m.id));
+  return { runs: d.runs.length, downspouts: d.downspouts.length, lengthIn: d.runs.reduce((n, r) => n + runLengthIn(r), 0) };
+}
+
+type PickItem = NonNullable<ModuleAction["pick"]>["items"][number];
+/** #5509: how one measurement is told from another in a choice — its address and its name, «145 ft · 6 downspouts», the day it was changed */
+export function drawingItem(g: GutterData, m: MeasurementRow, href: string, address?: string): PickItem {
+  const w = measuredOf(g, m);
+  return {
+    id: m.id,
+    title: [address, m.label].filter(Boolean).join(" · "),
+    what: { key: "mod.gutters.list.what2", params: { ft: Math.round(w.lengthIn / 12), ds: w.downspouts } },
+    ...(m.updatedAt && !Number.isNaN(Date.parse(m.updatedAt)) ? { at: m.updatedAt } : {}),
+    href,
+  };
+}
+/** `address` — where each is (a lead of a client with many houses, #5509); none — the screen itself is of one house */
+export const drawingPick = (g: GutterData, ms: readonly MeasurementRow[], href: (id: string) => string, address?: (m: MeasurementRow) => string | undefined): NonNullable<ModuleAction["pick"]> => ({
+  titleKey: "mod.gutters.drawing",
+  atKey: "mod.gutters.pick.changed",
+  items: ms.map((m) => drawingItem(g, m, href(m.id), address?.(m))),
+});
+/** the client's choice: whose measurement — the addresses, or the measurements of the one address (`clientStartFor`) */
+export function clientPick(g: GutterData, to: { one: boolean; places: readonly ClientPlaceRow[] }): NonNullable<ModuleAction["pick"]> {
+  const many = to.places.some((p) => p.m);
+  return {
+    titleKey: to.one ? "mod.gutters.drawing" : "mod.gutters.start.pick",
+    ...(many ? { atKey: "mod.gutters.pick.changed" as const } : {}),
+    items: to.places.map((p) => (p.m ? drawingItem(g, p.m, p.href, to.one ? undefined : p.address || "—") : { id: p.id, title: p.address || "—", ...(p.city ? { subtitle: p.city } : {}), href: p.href })),
+  };
+}
 
 /**
  * П25.4: `unlinked` — no lead and no address (a «Черновик»); `noEstimate` — linked, no estimate of it (a declined one does
@@ -77,7 +112,7 @@ export function measurementList(db: ListDB): MeasurementItem[] {
   const g = gutterData(db);
   return g.measurements
     .map((m): MeasurementItem => {
-      const d = drawnNow(m, g.elements.filter((e) => e.measurementId === m.id));
+      const d = measuredOf(g, m);
       const lead = m.leadId ? db.leads.find((l) => l.id === m.leadId) : undefined;
       const prop = m.propertyId ? db.properties.find((p) => p.id === m.propertyId) : undefined;
       const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
@@ -90,11 +125,11 @@ export function measurementList(db: ListDB): MeasurementItem[] {
         address: address || null,
         leadId: m.leadId,
         phone: client?.phone ?? lead?.phone ?? null,
-        runs: d.runs.length,
-        downspouts: d.downspouts.length,
-        lengthIn: d.runs.reduce((n, r) => n + runLengthIn(r), 0),
+        runs: d.runs,
+        downspouts: d.downspouts,
+        lengthIn: d.lengthIn,
         updatedAt: m.updatedAt ?? null,
-        view: measurementState(db, m, d.runs.length > 0),
+        view: measurementState(db, m, d.runs > 0),
       };
     })
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));

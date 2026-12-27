@@ -4270,7 +4270,7 @@ export const en: Dict = {
   "mod.gutters.new.hint": "Pick a client or a lead — the measurement is theirs. No client — a draft, link it later.",
   "mod.gutters.list.empty": "No measurements yet",
   "mod.gutters.list.emptyHint": "Draw the gutters — everything saves by itself, a draft without a client too.",
-  "mod.gutters.list.help": "Gutter measurements are here, drafts without a client too, newest first. Tap one to see its drawing and what is on the house. Start a new one with “＋” while the module is on.",
+  "mod.gutters.list.help": "Gutter measurements are here, drafts without a client too, newest first. Tap one to see its drawing and what is on the house. Start a new one with “＋” while the module is on. Each measurement has its own estimate; if an older estimate holds several, each shows the sum of its own lines only, before discount and tax.",
   "mod.gutters.list.action": "Measurements",
   "mod.gutters.list.tab": "Gutters",
   "mod.gutters.list.lead": "Lead: {name}",

@@ -104,7 +104,7 @@ export default function MeasurementsScreen() {
     const sign = signsOf(m)?.[0];
     const st = statusOf(m);
     // #4469: an estimate with no price says «Без цены», never «$0.00» (the core's rule, `listSum`)
-    const sum = office && m.view.estimate ? listSum(m.view.estimate) : undefined;
+    const sum = office && m.view.estimate ? listSum(m.view.estimate, m.id) : undefined;
     const tel = telHref(m.phone ?? undefined);
     return (
       <GroupRow
@@ -119,7 +119,7 @@ export default function MeasurementsScreen() {
         // the state is the icon in line 1 (its word is the screen reader's, #3033): line 3 is what is measured, never cut to «2 do…»
         extra={t("mod.gutters.list.what2", { ft: Math.round(m.lengthIn / 12), ds: m.downspouts })}
         lead={m.forName ? { initials: initialsOf(m.forName) } : { icon: "measure" }}
-        value={sum ? (sum.kind === "unsummed" ? t("est.open.short") : sum.kind === "noPrice" ? t("mod.gutters.view.totalNoPrice") : moneyWhole(sum.cents)) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
+        value={sum && sum.kind !== "none" ? (sum.kind === "unsummed" ? t("est.open.short") : sum.kind === "noPrice" ? t("mod.gutters.view.totalNoPrice") : moneyWhole(sum.cents)) : m.updatedAt && !m.forName ? day(m.updatedAt) : undefined}
         valueMark={!sum || sum.kind !== "sum"}
         valueTop
         wrap
