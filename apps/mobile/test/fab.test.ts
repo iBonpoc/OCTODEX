@@ -6,7 +6,6 @@ import type { DB, Notice, Role } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { canOpen } from "../src/nav/roles";
 import { FAB_SETS, fabItems, type FabSet } from "../src/nav/sections";
-import { syncState } from "../src/nav/shell";
 import { bellNotices, noticeHref, unreadCount } from "../src/nav/notices";
 
 const ROLES: Role[] = ["director", "dispatcher", "sales", "tech"];
@@ -97,15 +96,6 @@ describe("unit:fab — the sets (13 §2.4, only what works)", () => {
   });
   it("no «coming in wave N» items: Note, File are not offered yet (Task — wave 6)", () => {
     for (const s of SETS) for (const r of ROLES) for (const it of fabItems(s, r, FULL)) expect(["lead", "client", "job", "estimate", "expense", "visit", "planAdd", "planEvent", "planTimeOff", "photo", "task", "call", "message"]).toContain(it.id);
-  });
-});
-
-describe("unit:fab — the sync badge (13 §2.6)", () => {
-  it("only with something to say", () => {
-    expect(syncState(true, 0)).toBeNull();
-    expect(syncState(false, 0)).toBe("offline");
-    expect(syncState(false, 3)).toBe("offline");
-    expect(syncState(true, 2)).toBe("sending");
   });
 });
 

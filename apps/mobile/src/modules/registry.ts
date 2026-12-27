@@ -128,7 +128,7 @@ export type ModuleOpHandler = (
 /** what a module's hook gets of the store (store.tsx): the data and the module's own change */
 export interface ModuleStore {
   db: import("@/data/types").DB;
-  moduleOp: (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: import("@/data/types").DB) => import("@/data/types").DB; coalesceKey?: string; made?: string[] }) => unknown;
+  moduleOp: (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: import("@/data/types").DB) => import("@/data/types").DB; coalesceKey?: string; made?: string[]; /** #5509: no «Вернуть» toast takes it back — sent at once, not after the toast's window */ now?: true }) => unknown;
   /** the store's «Отменить» of several actions: all or none (store.tsx). Missing in an older test store — then one by one */
   undoTogether?: (undos: readonly (import("@/data/undo").GuardedUndo | null | undefined)[]) => import("@/data/undo").GuardedUndo;
 }

@@ -192,9 +192,9 @@ export function NoticesSection() {
         <T v="heading">{t("ds.note.queue")}</T>
         <T v="caption" tone="mut">{t("ds.note.queueHint")}</T>
         <View testID="showcase-queue-line" style={{ gap: space[2] }}>
-          <QueueLine say={queueLine(true, "ok", 3)} />
-          <QueueLine say={queueLine(false, "offline", 2)} />
-          <QueueLine say={queueLine(false, "offline", 0)} />
+          <QueueLine say={queueLine("sending", 3)} />
+          <QueueLine say={queueLine("offline", 2)} />
+          <QueueLine say={queueLine("offline", 0)} />
         </View>
       </Card>
       {/* #2215: the smooth pen — draw slowly and fast; «Отменить штрих» takes the last stroke back; nothing is saved here */}

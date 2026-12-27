@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
+import { useSyncSay } from "@/data/useSyncSay";
 import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
 import { useI18n } from "@/i18n";
@@ -188,24 +189,25 @@ export function useEnRoute(v: Visit | undefined) {
   return { go, sheet: consent.sheet };
 }
 
-/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): sync (only with something unsent or no network; the queue
+/** the header of an Overview (BUILD-SPEC §1 HeaderActions, Greeting): sync (no network or something waits too long — useSyncSay; the queue
  *  as its badge) · search · the bell (the office; unread as its badge); the profile is the Greeting's avatar on 390 (→ «Ещё»), on
  *  820/1280 it is at the bottom of the side menu; «＋» — the role's «Главная» set as a Menu at the button */
 export function useHomeHeader() {
-  const { db, role, queue, online } = useStore();
+  const { db, role, online } = useStore();
+  const { state: sync, queued } = useSyncSay();
   const { t, lang } = useI18n();
   const search = useSearchIcon();
   const { wide } = useDevice();
   const n = unreadCount(db, role);
   const icons: IconAction[] = [
-    ...(queue.length || !online
+    ...(sync
       ? [
           {
             icon: (online ? "cloudUp" : "wifiOff") as IconKey,
-            a11y: online ? t("proto.home.sync", { n: queue.length }) : t("proto.home.offline", { n: queue.length }),
+            a11y: online ? t("proto.home.sync", { n: queued }) : t("proto.home.offline", { n: queued }),
             onPress: () => router.push("/settings/profile"),
             testID: "home-sync",
-            badge: queue.length ? { n: queue.length, tone: "warn" as const } : undefined,
+            badge: queued ? { n: queued, tone: "warn" as const } : undefined,
           },
         ]
       : []),

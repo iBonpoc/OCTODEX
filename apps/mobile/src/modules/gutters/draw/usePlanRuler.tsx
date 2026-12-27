@@ -140,7 +140,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     const r = scaled(was);
     if (!r || !measurementId) return false;
     const { drawing: d, hist } = cv.now();
-    setUnderlay(s, measurementId, r.underlay);
+    setUnderlay(s, measurementId, r.underlay, "now"); // «Вернуть» of the ruler sets the length back — a change of its own
     cv.at.current = r.underlay;
     const n = moved(d, was, r.underlay);
     if (n !== d) cv.put(n, mapHistory(hist, (x) => moved(x, was, r.underlay)));
@@ -152,7 +152,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     if (waits) return void (line && set((u) => setRuler(u, lengthIn, line, by)));
     const was = plan?.scale, wasUnit = rulerUnit(plan);
     // only the unit: the label says it so, nothing is counted anew
-    if (was && plan && measurementId && was.lengthIn === lengthIn && !line && unit && unit !== (wasUnit ?? fmt)) return void setUnderlay(store, measurementId, { ...plan, rulerUnit: unit });
+    if (was && plan && measurementId && was.lengthIn === lengthIn && !line && unit && unit !== (wasUnit ?? fmt)) return void setUnderlay(store, measurementId, { ...plan, rulerUnit: unit }, "now");
     if (!was || (was.lengthIn === lengthIn && !line) || !set((u) => setRuler(u, lengthIn, line ?? undefined, unitNow))) return;
     toast.show(t("mod.gutters.plan.ruler.changed", { len: rulerLen(t, lengthIn, unitNow) }), localUndo(() => {
       // another phone has set it since: that one is not taken back

@@ -40,6 +40,11 @@ export type OwnedItem = OutboxItem & {
    * `mutate`): unknown — nothing is laid over while it waits. Older versions keep it (and need it not).
    */
   touched?: Touched;
+  /**
+   * #5509: goes at once, without the «Вернуть» window (cloud/outboxTiming.ts): no toast takes this change back, or the window was
+   * given up (releaseOpsOf). Its place in the queue is the same. Absent — waits. Older versions keep it (and wait).
+   */
+  now?: true;
 };
 /** list of the store → record id (lower case) → changed («keep») or removed («gone») */
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
