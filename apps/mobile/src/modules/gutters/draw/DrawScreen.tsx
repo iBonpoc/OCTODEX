@@ -1113,7 +1113,8 @@ function DrawCanvas() {
         setSelected(h ? h.id : null);
         // a tap on a free end with a cap picks the cap: 🗑 takes it off, not the gutter (#1855)
         // (not the lift of a drag: a gutter just drawn or an end just pulled is the gutter picked, its end under the finger is not a tap on the cap)
-        const ownTap = h?.kind === "end" && freeEnd && !liftTap.current && Date.now() - drawnAt.current.at > motion.doubleTapMs;
+        // (a slow phone tells of the lift late: the touch that drew the line began before it was drawn)
+        const ownTap = h?.kind === "end" && freeEnd && !liftTap.current && downTime.current > drawnAt.current.at && Date.now() - drawnAt.current.at > motion.doubleTapMs;
         setPickedEnd(ownTap && hasCap(d, h.id, h.end) ? { id: h.id, end: h.end } : null);
         if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
         // #5535 (founder 30.12: «не могу в чертеже поставить или удалить эндкапу»): one tap on a free end — with a cap or bare — opens its window. A bare end
