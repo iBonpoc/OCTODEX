@@ -306,6 +306,9 @@ async function resend(h, tid, still) {
     localStorage.setItem("e2e5534", "1");
     localStorage.setItem(k, v);
   }, ["sb-kgiaxygsjkyiquhjbxdg-auth-token", JSON.stringify(session)]);
+  await h.go("/triage");
+  await tid("rejected-resend-trash-5534").waitFor({ timeout: 30000 });
+  await h.shot("resend-triage");
   await h.go("/settings/profile");
   await tid("rejected-resend-trash-5534").waitFor({ timeout: 30000 });
   const text = await tid("rejected-trash-5534").innerText();
@@ -315,9 +318,10 @@ async function resend(h, tid, still) {
   const [back, drop] = [await tid("rejected-resend-trash-5534").boundingBox(), await tid("rejected-trash-5534").getByRole("button", { name: "Сбросить правки" }).boundingBox()];
   h.expect(Math.abs(back.y - drop.y) < 2, `its two buttons — one row (${back.y}, ${drop.y})`);
   await h.shot("resend-card");
+  const edited = p.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/rest/v1/leads"), { timeout: 15000 });
   await tid("rejected-resend-trash-5534").click();
   await h.expectText(/Возвращено, изменение отправлено/, "said");
-  for (let i = 0; i < 150 && sent.length < 3; i++) await new Promise((ok) => setTimeout(ok, 100));
+  await edited;
   h.expect(sent.join() === "restore,POST Dana Reed,PATCH Dana Reed, back yard", `the client first, then the lead and its edit (${sent})`);
   h.expect((await p.getByTestId("rejected-trash-5534").locator("visible=true").count()) === 0, "the card is gone");
 }
