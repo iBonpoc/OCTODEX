@@ -26,7 +26,7 @@ import {
 import type { CatalogItem, Estimate, EstimateDoc } from "@/data/types";
 import { clientPages, pagesProblem } from "./docPages";
 import { cleanTerms } from "./estimateTerms";
-import { costUnknown, taxModeFor } from "@octo/estimating-engine";
+import { costUnknown, optionProfit, taxModeFor, wholePct } from "@octo/estimating-engine";
 
 /** UUID: Web Crypto when present (web, Node tests), expo-crypto on the phone. */
 export const uid = (): string => {
@@ -458,30 +458,26 @@ export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**
- * #4259 (crm review PR1): «Маржа не посчитана ›» opens the editor on the first line the margin waits for — a counted line with no
- * cost (the same lines `marginView` counts); none — null.
+ * #4259 (crm review PR1): «Себестоимость не вписана ›» opens the editor on the first line the profit waits for — a counted line with no
+ * cost (the same lines `profitView` counts); none — null.
  */
 export function firstNoCostLine(o: Pick<CustomOption, "lines">): string | null {
   return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && costUnknown(l))?.id ?? null;
 }
 
 /**
- * The margin the office sees on the estimate screen (debt 5 of «Сметы» №1). The server's margin is gone after a tech
- * changed prices or lines (spec 19 §9.1: only who sees costs writes it): the office counts it from its own copy of the
- * document — the lines keep their costs (migration 20261108180000). A line without a cost → «not counted» with how many,
- * never an empty place. Lines with quantity 0 and add-ons the client did not take do not count. null: nothing to count.
+ * The profit the office sees on the estimate screen (#5516; debt 5 of «Сметы» №1): counted from its own copy of the document — the lines
+ * keep their costs (migration 20261108180000), a tech's change leaves the server without the share. A line without a cost → «not written»
+ * with how many, never an empty place. Lines with quantity 0 and add-ons the client did not take do not count. The document has no
+ * costs to count from — the server's share alone. null: nothing to count.
  */
-export type MarginView = { kind: "pct"; pct: string } | { kind: "missing"; lines: number };
-export function marginView(e: { marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): MarginView | null {
-  if (e.marginPct) return { kind: "pct", pct: e.marginPct };
-  if (!e.doc?.options.length) return null;
-  const base = (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc);
-  const o = e.approval ? withAddons(base, e.approval.addonIds) : base;
-  const counted = activeLines(o.lines).filter((l) => (!l.optional || l.selected) && !zeroQty(l));
-  const missing = counted.filter(costUnknown).length;
-  if (missing) return { kind: "missing", lines: missing };
-  const pct = counted.length ? optionTotals(e.doc, o).marginPct : null;
-  return pct ? { kind: "pct", pct } : null;
+export type ProfitView = { kind: "profit"; cents: number | null; pct: string | null } | { kind: "missing"; lines: number };
+export function profitView(e: { marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): ProfitView | null {
+  const base = e.doc?.options.length ? (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc) : null;
+  const w = base ? optionProfit(e.approval ? withAddons(base, e.approval.addonIds) : base, e.doc!.settings).whole : null;
+  if (w && !w.missing.length && w.revenueCents > 0) return { kind: "profit", cents: w.profitCents, pct: w.pct };
+  if (e.marginPct) return { kind: "profit", cents: null, pct: wholePct(Math.round(Number(e.marginPct) * 10), 1000) };
+  return w?.missing.length ? { kind: "missing", lines: w.missing.length } : null;
 }
 
 /**

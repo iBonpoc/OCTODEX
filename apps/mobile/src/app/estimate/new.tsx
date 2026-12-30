@@ -112,7 +112,7 @@ export default function EstimateBuilderScreen() {
   return <EstimateBuilder key={key} drafts={drafts} />;
 }
 
-type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
+type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Себестоимость не вписана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
 
 function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDrafts> }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
@@ -420,7 +420,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // (estimates_insert asks for a visit), so no address form for him — only what to do
   const techNoAddress = store.role === "tech" && !!customer && (!property || (!hasAddress({ address: property.address, city: property.place ? property.place.city : property.city, zip: property.place?.zip }) && !canCopyRejectedEstimate(db, { role: store.role, mode: store.mode, me: db.me }, property.id)));
   const option = doc.options[Math.min(cur, doc.options.length - 1)]!;
-  // #4259 (crm review PR1): from the estimate's «Маржа не посчитана ›» — the first line the margin waits for opens, its cost field in view
+  // #4259 (crm review PR1): from the estimate's «Себестоимость не вписана ›» — the first line the profit waits for opens, its cost field in view
   const noCostDone = useRef(false);
   useEffect(() => {
     if (noCostDone.current || params.noCost !== "1") return;
@@ -2024,7 +2024,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
             {!noSum && (ifAllRows.length || own) ? (
               <View style={{ padding: space[4] }}>
-                <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />
+                <TotalsBreakdown client={ifAllRows} own={own} onLine={signed ? undefined : (id) => goProblem([{ lineId: id, optionId: option.id, optionIndex: cur, kind: "noCost" }])} testID="est-card-breakdown" />
               </View>
             ) : null}
           </ListGroup>

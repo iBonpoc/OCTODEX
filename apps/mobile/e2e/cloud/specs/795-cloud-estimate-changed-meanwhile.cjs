@@ -44,7 +44,7 @@ exports.run = async (h, { seed, admin }) => {
   const at = new Date(Date.now() - 60_000).toISOString();
   await seedOutbox(h, [{
     id: "q-795", owner, at, tries: 4,
-    op: { k: "estimate.save", id: E, versionId: uuid(), base: { versionId: V, rowVersion: rv }, customerId: C, propertyId: P, title: `${title} mine`, doc, costs: {}, totalCents: 9900, depositCents: 0, marginPct: null },
+    op: { k: "estimate.save", id: E, versionId: uuid(), base: { versionId: V, rowVersion: rv }, customerId: C, propertyId: P, title: `${title} mine`, doc, costs: {}, totalCents: 9900, depositCents: 0, marginPct: null }, // i18n-old: ok — a column, not the label
   }]);
   await h.go("/settings/profile");
   await p.evaluate(() => window.dispatchEvent(new Event("online")));

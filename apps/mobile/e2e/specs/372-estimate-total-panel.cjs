@@ -3,7 +3,7 @@
  * - a line in the red ($1,000, cost $1,200) and an add-on «на выбор клиента» ($500, тестовые цены);
  * - phone (390): the panel's «Итого $1,000» is a figure (no sheet — founder 21.11, С5, #2387);
  * - every width: the totals card has «если клиент включит всё на выбор — итог $1,500» (the engine's) and «Только для вас»
- *   (#5146: folded «Убыток $200.00 · маржа −20%»; open — cost, profit, margin, markup; «по N из M» and «По разделам»);
+ *   (#5516: revenue, cost, «Убыток −$200.00 (−20%)»; the cost opens — «по N из M» and «По разделам»);
  * - the tech: no «Только для вас» at all.
  */
 const DB_KEY = "octo.db.v5";
@@ -52,22 +52,19 @@ exports.run = async (h) => {
   await card.scrollIntoViewIfNeeded();
   h.expect(/\$1,500(\.00)?(?![.\d])/.test(await card.getByTestId("est-tot-ifAll").innerText()), "the card: «если включит — итог $1,500.00»");
   h.expect((await card.getByTestId("est-tot-own").count()) === 1, "the card: «Только для вас»");
-  // #5146: folded — the profit in the red with its margin, one line; the figures open under it
   const head = card.getByTestId("est-own");
-  h.expect(/Убыток \$200\.00 · маржа −20%/.test(await head.innerText()), `the block folded: the loss and the margin (${await head.innerText()})`);
-  h.expect((await card.getByTestId("est-tot-cost").count()) === 0, "folded: no figures under it");
+  const said = async (id) => (await card.getByTestId(id).innerText()).replace(/\s+/g, " ");
+  h.expect(/Выручка \$1,000\.00/.test(await said("est-tot-revenue")) && /Себестоимость −\$1,200\.00/.test(await said("est-own")), "the revenue without the add-on, the cost");
+  h.expect(/Убыток −\$200\.00 \(−20%\)/.test(await said("est-tot-profit")), `the loss and its share (${await said("est-tot-profit")})`);
+  h.expect((await card.locator('[data-testid^="est-own-cost-"]').count()) === 0, "folded: not what the cost is made of");
   await h.shot("own-folded");
   await head.click();
-  await card.getByTestId("est-tot-cost").waitFor({ timeout: 3000 });
-  const said = async (id) => (await card.getByTestId(id).innerText()).replace(/\s+/g, " ");
-  h.expect(/\$1,200\.00/.test(await said("est-tot-cost")), "open: the cost $1,200.00");
-  h.expect(/Убыток \$200\.00/.test(await said("est-tot-profit")), "open: the loss «Убыток $200.00»");
-  h.expect(/−20%/.test(await said("est-tot-margin")) && /−16\.7%/.test(await said("est-tot-markup")), "open: the margin −20%, the markup −16.7%");
+  await card.locator(`[data-testid="est-own-cost-${a}"]`).waitFor({ timeout: 3000 });
   h.expect((await card.getByTestId("est-own-sections").count()) === 0, "no sections — no «По разделам»");
   await card.scrollIntoViewIfNeeded();
   await h.shot("card");
 
-  // #5146: a section of its own and a line with no cost — «по 1 из 2», no percents, each section says its own
+  // #5146: a section of its own and a line with no cost — no percent of the whole, each section says its own
   const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
   const line1 = { id: "own-1", name: "Gutters (тестовые)", group: "material", quantity: "1", unit: "ea", unitPriceCents: 100000, unitCostCents: 60000, sectionId: "own-s1" };
   const line2 = { id: "own-2", name: "Cleaning (тестовые)", group: "service", quantity: "1", unit: "ea", unitPriceCents: 50000, sectionId: "own-s2" };
@@ -78,14 +75,12 @@ exports.run = async (h) => {
   await h.go("/estimate/new?id=own-5146");
   await tid("est-own").waitFor({ timeout: 8000 });
   await card.scrollIntoViewIfNeeded();
-  h.expect(/Прибыль \$400\.00 · по 1 из 2/.test(await head.innerText()) && !/маржа/.test(await head.innerText()), `partly known: «по 1 из 2», no margin (${await head.innerText()})`);
+  h.expect(/Прибыль \$900\.00$/.test(await said("est-tot-profit")) && /Себестоимость не вписана: 1/.test(await said("est-own-missing")), `one cost not written: no percent, how many (${await said("est-tot-own")})`);
   await head.click();
   await card.getByTestId("est-own-sections").waitFor({ timeout: 3000 });
   const front = await said("est-own-sec-own-s1");
-  h.expect(/Прибыль \$400\.00/.test(front) && /себестоимость \$600\.00/.test(front) && /наценка 66\.7%/.test(front) && /маржа 40%/.test(front), `the section says its profit, cost, markup, margin (${front})`);
+  h.expect(/Прибыль \$400\.00 \(40%\)/.test(front) && /себестоимость \$600\.00/.test(front), `the section says its profit and cost (${front})`);
   h.expect(/Нет себестоимости/.test(await said("est-own-sec-own-s2")), "the section with no cost says so");
-  h.expect(/\$1,000\.00/.test(await said("est-tot-counted")), "partly known: the price of the lines counted");
-  h.expect((await card.getByTestId("est-tot-margin").count()) === 0, "partly known: no margin of the whole");
   await card.getByTestId("est-own-sections").scrollIntoViewIfNeeded();
   await h.shot("own-sections");
 

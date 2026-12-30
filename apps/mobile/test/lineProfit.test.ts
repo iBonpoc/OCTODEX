@@ -1,5 +1,5 @@
 /**
- * #5146 (founder 23.12): the bottom of every estimate line — profit, markup, margin. The words, the supplier's tax in a cost from the
+ * #5146 (founder 23.12): the bottom of every estimate line — the profit and its share of the price (#5516). The words, the supplier's tax in a cost from the
  * catalog, who sees them; the client's documents know none of it.
  */
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ import type { CustomLine } from "@octo/estimating-engine";
 import { portalFromEstimate } from "../src/cloud/portal";
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
-import { bottomFacts, profitFacts } from "../src/features/estimate/lineProfitWords";
+import { bottomFacts, profitFacts, profitWords } from "../src/features/estimate/lineProfitWords";
 import { docMoney, rowQtyLine, rowSum } from "../src/features/estimate/rowLine";
 import { DEFAULT_SETTINGS, linesFromCatalog } from "../src/features/estimateDoc";
 import { estimateHtml } from "../src/features/estimatePdf";
@@ -26,24 +26,34 @@ const line = (x: Partial<CustomLine> = {}): CustomLine => ({ id: "l1", group: "m
 const said = (l: CustomLine, lang: Lang = "ru") => profitFacts(rowFigures(l, true), (k, p) => translate(lang, k, p), docMoney);
 
 describe("unit:lineProfit — the words under a line", () => {
-  it("$100 → $130: «Прибыль $30.00», «наценка 30%», «маржа 23.1%» in the three languages", () => {
-    expect(said(line())).toEqual({ facts: ["Прибыль $30.00", "наценка 30%", "маржа 23.1%"], loss: false });
-    expect(said(line(), "en")?.facts).toEqual(["Profit $30.00", "markup 30%", "margin 23.1%"]);
-    expect(said(line(), "es")?.facts).toEqual(["Ganancia $30.00", "recargo 30%", "margen 23.1%"]);
+  it("$100 → $130: «Прибыль $30.00 (23%)» in the three languages — no «наценка», no «маржа» (#5516, founder 30.12)", () => {
+    expect(said(line())).toEqual({ facts: ["Прибыль $30.00 (23%)"], loss: false });
+    expect(said(line(), "en")?.facts).toEqual(["Profit $30.00 (23%)"]);
+    expect(said(line(), "es")?.facts).toEqual(["Ganancia $30.00 (23%)"]);
   });
-  it("below the cost: «Убыток», the sum without a second minus", () => {
-    expect(said(line({ quantity: "2", unitPriceCents: 8000, unitCostCents: 9500 }))).toEqual({ facts: ["Убыток $30.00", "наценка −15.8%", "маржа −18.8%"], loss: true });
+  it("below the cost: «Убыток», the sum and the percent with their minus", () => {
+    expect(said(line({ quantity: "2", unitPriceCents: 8000, unitCostCents: 9500 }))).toEqual({ facts: ["Убыток −$30.00 (−19%)"], loss: true });
   });
-  it("a cost of $0 on purpose: no markup rather than a made-up one", () => expect(said(line({ unitCostCents: 0 }))?.facts).toEqual(["Прибыль $130.00", "маржа 100%"]));
+  it("a cost of $0 on purpose: all of it is the profit", () => expect(said(line({ unitCostCents: 0 }))?.facts).toEqual(["Прибыль $130.00 (100%)"]));
   it("nothing to count — no words", () => {
     expect(said(line({ unitPriceCents: 0 }))).toBeNull();
     expect(said(line({ unitCostCents: undefined }))).toBeNull();
   });
-  it("who does not see costs gets no figures at all", () => expect(rowFigures(line(), false)).toMatchObject({ profit: null, markupPct: null, marginPct: null }));
+  it("who does not see costs gets no figures at all", () => expect(rowFigures(line(), false)).toMatchObject({ profit: null, markupPct: null, marginPct: null, pct: null }));
   it("the cost of a catalog item is WITH the supplier's tax: $90.70 and 10.25% → $100.00, + 30% → $130.00, the owner's example", () => {
     const l = linesFromCatalog({ id: "c1", kind: "material", name: "Guard", unit: "ea", costCents: 9070, vendorTaxBps: 1025, markupBps: 3000 } as unknown as CatalogItem, [])[0]!;
     expect([l.unitCostCents, l.unitPriceCents]).toEqual([10000, 13000]);
-    expect(said(l)?.facts).toEqual(["Прибыль $30.00", "наценка 30%", "маржа 23.1%"]);
+    expect(said(l)?.facts).toEqual(["Прибыль $30.00 (23%)"]);
+  });
+  it("the share is rounded once, from the cents; less than half a percent — «<1%», never «0%»", () => {
+    // 1 of 3000 cents left is 0.03 %; 14.45 % is 14 (through one decimal it would be 14.5 → 15)
+    expect(said(line({ unitPriceCents: 3000, unitCostCents: 2999 }))?.facts).toEqual(["Прибыль $0.01 (<1%)"]);
+    expect(said(line({ unitPriceCents: 10000, unitCostCents: 8555 }))?.facts).toEqual(["Прибыль $14.45 (14%)"]);
+    expect(said(line({ unitPriceCents: 13000, unitCostCents: 13000 }))?.facts).toEqual(["Прибыль $0.00 (0%)"]);
+  });
+  it("the card's words: whole sums as the screen gives them; the server's share alone; a loss", () => {
+    const w = (cents: number | null, pct: string | null) => profitWords({ kind: "profit", cents, pct }, (k, p) => translate("ru", k, p), docMoney);
+    expect([w(88600, "48"), w(-11400, "-6"), w(null, "48"), w(null, "-6")]).toEqual(["Прибыль $886.00 (48%)", "Убыток −$114.00 (−6%)", "Прибыль 48%", "Убыток −6%"]);
   });
   it("no price: «—» and the quantity alone, never «$0.00» as if it were free", () => {
     expect(rowSum(0, true)).toBe("—");
@@ -56,7 +66,7 @@ describe("bottomFacts — one text for the eye and the screen reader (code revie
   const all = (l: CustomLine, o: { costsVisible: boolean; clientScreen?: boolean }) => bottomFacts(l, o, (k, p) => translate("ru", k, p ?? {}))?.facts ?? null;
   const own = { costsVisible: true };
   it("the profit, or what is missing", () => {
-    expect(all(line(), own)).toEqual(["Прибыль $30.00", "наценка 30%", "маржа 23.1%"]);
+    expect(all(line(), own)).toEqual(["Прибыль $30.00 (23%)"]);
     expect(all(line({ unitPriceCents: 0, unitCostCents: undefined }), own)).toEqual(["Нет цены", "Нет себестоимости"]);
   });
   it("no costs, or «Как увидит клиент»: not a word of the profit or the cost", () => {
@@ -86,9 +96,9 @@ describe("the client never gets a cost, a profit, a markup or a margin (#5146)",
       const read = html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
       for (const out of [page, read]) {
         expect(out).not.toMatch(/7731|77\.31|5269|52\.69|68\.2|40\.5|unitCost|profit|markup/i);
-        for (const k of ["est5146.pf.profit", "est5146.pf.markup", "est5146.pf.margin"] as const) expect(out).not.toContain(translate(lang, k, { v: "", p: "" }).replace("%", "").trim());
+        for (const k of ["est5146.pf.profit", "est5146.pf.loss"] as const) expect(out).not.toContain(translate(lang, k, { v: "", p: "" }).replace("%", "").trim());
         // «Только для вас» of the totals (#5146 А1): not its name, its cost, its «По разделам»
-        for (const k of ["est.tot.own", "est.tot.cost", "est5146.own.bySection", "est5146.own.missing", "est5146.own.how"] as const) expect(out).not.toContain(translate(lang, k));
+        for (const k of ["est.tot.own", "est.tot.cost", "est5146.own.bySection", "est5146.own.missing", "est5146.own.how", "est5516.revenue", "est5516.noCost"] as const) expect(out).not.toContain(translate(lang, k, { n: "" }).trim());
       }
     });
 });

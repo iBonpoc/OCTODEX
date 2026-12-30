@@ -2,7 +2,7 @@
  * The pure part of the estimate's row in place (DS §8.3, spec 2026-11-12-estimate-editor Р1–Р2): what a line says when it
  * is folded, what is wrong in it, and the replace / duplicate of a line. Money is the engine's (rule 8).
  */
-import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, type CustomLine } from "@octo/estimating-engine";
+import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
@@ -66,18 +66,18 @@ export function duplicateLine(lines: CustomLine[], id: string, newId: () => stri
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
-/** the figures of a row: its sum; the profit, the markup and the margin (the engine's `lineFigures`) — only for who sees costs; null
+/** the figures of a row: its sum; the profit, the markup, the margin and `pct` — the profit in whole percents of the price, #5516 (the engine's `lineFigures`) — only for who sees costs; null
  *  while something is missing (the price, the cost, a quantity that is a number) */
-export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; markupPct: string | null; marginPct: string | null } {
+export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; markupPct: string | null; marginPct: string | null; pct: string | null } {
   let total = 0;
   try {
     // the one line as an option of its own: the engine's total, never a sum made here (rule 8)
     total = computeCustomOption({ id: "row", name: "", lines: [{ ...l, optional: false, clientVisible: undefined }] }, DEFAULT_SETTINGS).subtotal;
   } catch {
-    return { total: 0, profit: null, markupPct: null, marginPct: null };
+    return { total: 0, profit: null, markupPct: null, marginPct: null, pct: null };
   }
   const f = costsVisible ? lineFigures(l) : null;
-  return { total, profit: f?.profitCents ?? null, markupPct: f?.markupPct ?? null, marginPct: f?.marginPct ?? null };
+  return { total, profit: f?.profitCents ?? null, markupPct: f?.markupPct ?? null, marginPct: f?.marginPct ?? null, pct: f ? wholePct(f.profitCents, f.netCents) : null };
 }
 
 /** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity as the client reads it

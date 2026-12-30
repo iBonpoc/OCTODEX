@@ -32,15 +32,15 @@ describe("«⌄» panel (#4259)", () => {
     expect(foldGroups({ facts: true, people: false, links: false, places: true })).toEqual(["places", "facts"]);
     expect(foldGroups({ facts: false, people: false, links: false, places: false })).toEqual([]);
   });
-  it("the estimate's margin line — only for who sees costs: never the technician; the line is built from the gated `margin` only", () => {
+  it("the estimate's profit line — only for who sees costs: never the technician; the line is built from the gated `margin` only", () => {
     expect(seeCosts({ costsVisible: true }, "tech", "demo")).toBe(false);
     expect(seeCosts({ costsVisible: true }, "director", "demo")).toBe(true);
     const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
-    expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? marginView\(e\) : null;/);
-    // #5105: the margin is a line under the title, from the gated `margin` only — said nowhere else on the card's screen
-    expect(src).toMatch(/const marginWords = margin\?\.kind === "pct" \? t\("est\.margin", \{ p: margin\.pct \}\) : undefined;/);
+    expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? profitView\(e\) : null;/);
+    // #5105, #5516: the profit is a line under the title, from the gated `margin` only — said nowhere else on the card's screen
+    expect(src).toMatch(/const marginLine = margin\?\.kind === "profit" \? profitWords\(margin, t, moneyWhole\) : undefined;/);
   });
-  it("«Маржа не посчитана ›» opens the first counted line with no cost (crm review PR1)", () => {
+  it("«Себестоимость не вписана ›» opens the first counted line with no cost (crm review PR1)", () => {
     const l = (id: string, x: Record<string, unknown> = {}) => ({ id, name: id, quantity: 1, unitPriceCents: 100, ...x }) as never;
     expect(firstNoCostLine({ lines: [l("a", { unitCostCents: 50 }), l("b", { quantity: 0 }), l("c", { optional: true }), l("d")] })).toBe("d");
     expect(firstNoCostLine({ lines: [l("a", { unitCostCents: 50 })] })).toBeNull();

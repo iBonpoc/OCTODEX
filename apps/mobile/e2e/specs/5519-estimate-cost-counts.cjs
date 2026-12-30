@@ -1,7 +1,7 @@
 /**
  * e2e 5519 — #5146, the founder's words of 26.12 («если я вписал себестоимость… оно сразу уже должно пересчитывать всю смету»):
  * a position with a cost and no price (salaries, ads) is an expense and is taken from the profit AT ONCE — the client sees the line or
- * not, the field still has the focus; its section says «Расходы $…», never «Убыток», never «наценка −100%»; the line says «расход».
+ * not, the field still has the focus; its section says «Расходы $…», never «Убыток»; the line says «расход».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -24,23 +24,23 @@ exports.run = async (h) => {
   // an expense the client still sees: counted, and the line says so beside «Нет цены»
   await says("est-spend-ads", /250\.00/, "the line says its expense");
   await says("est-line-ads", /Нет цены/, "a line the client sees still asks for a price");
-  await says("est-tot-own", /Прибыль \$881\.60 · по 2 из 3/, "the ads are taken off, the salary has no cost yet");
+  await says("est-tot-own", /Прибыль \$881\.60 Себестоимость не вписана: 1$/, "the ads are taken off, the salary has no cost yet");
 
   // the cost typed: the totals change while the field is in focus
   await tid("est-line-pay").click();
   const cost = p.locator('[data-testid="est-cost-pay"] input').locator("visible=true").first();
   await cost.fill("800");
-  await says("est-tot-own", /Прибыль \$81\.60 · маржа 4\.4%/, "typed — counted at once");
+  await says("est-tot-own", /Прибыль \$81\.60 \(4%\)$/, "typed — counted at once");
   h.expect(await cost.evaluate((e) => e === document.activeElement), "the field still has the focus");
   await says("est-profit-wait-pay", /Расход уже вычтен из прибыли сметы/, "the open line says what became of the cost");
   await require("../estimateLine.cjs").fold(h);
 
+  await says("est-tot-revenue", /Выручка \$1,835\.93/, "what the client pays");
+  await says("est-own", /Себестоимость −\$1,754\.33/, "all the costs");
   await tid("est-own").click();
-  await says("est-tot-counted", /Цена для клиента \$1,835\.93/, "the price for the client");
-  await says("est-tot-cost", /\$1,754\.33/, "all the costs");
   await says("est-tot-profit", /\$81\.60/, "what is left");
   const sec = await flat("est-own-sec-x");
-  h.expect(/Расходы \$1,050\.00/.test(sec) && !/Убыток|наценка|маржа/.test(sec), `a section of expenses (${sec})`);
+  h.expect(/Расходы \$1,050\.00/.test(sec) && !/Убыток|наценка|маржа/i.test(sec), `a section of expenses (${sec})`); // i18n-old: ok — these words must be gone
   await tid("est-own-sec-x").scrollIntoViewIfNeeded();
   await h.shot("own");
 };

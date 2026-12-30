@@ -35,7 +35,8 @@ import { SignBlock, SignConsent, useConsentShown } from "@/features/SignBlock";
 import { canWriteChangeOrder, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { SignaturePad, SignaturePreview } from "@/features/SignaturePad";
 import { StackBackGestureOff } from "@/nav/StackBackGestureOff";
-import { clientDoc, issueCount, isUniversal, mainOption, mayForce, marginView, unsummed, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
+import { profitWords } from "@/features/estimate/lineProfitWords";
+import { clientDoc, issueCount, isUniversal, mainOption, mayForce, profitView, unsummed, optionTotals, withAddons, newToken, SEND_ISSUE_KINDS, sendIssues, type SendIssues } from "@/features/estimateDoc";
 import { canEditEstimateTemplates, cleanEstimateTemplate, ESTIMATE_TEMPLATE_NAME_MAX, templateOfEstimate } from "@/features/estimateTemplate";
 import { ContractStatement } from "@/features/ContractStatement";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf } from "@/features/estimatePdf";
@@ -163,9 +164,9 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     universal ? t("ue.nOptions", { n: e.doc.options.length }) : null,
   ].filter(Boolean);
   const tplHeld = useHeldSheet(universal && tplOpen ? e : null); // the sheet goes out before it is unmounted (#1163)
-  // the office: the margin, or why it is not counted (debt 5); who may not see costs (a tech, sales without view_costs —
+  // the office: the profit, or why it is not counted (debt 5); who may not see costs (a tech, sales without view_costs —
   // the server's app.can_view_costs, features/access.ts seeCosts) never sees it: their lines come without costs (review PR-A №1)
-  const margin = !foreign && seeCosts(db, store.role, store.mode) ? marginView(e) : null;
+  const margin = !foreign && seeCosts(db, store.role, store.mode) ? profitView(e) : null;
   const job = db.jobs.find((j) => j.estimateId === e.id);
 
   // C5 for the PDF (spec 33 П23.10): an unsigned estimate's PDF goes to the client by hand — the same check as «Отправить»
@@ -291,16 +292,16 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           {hidden ? t("foreign.hidden") : estimateSum(e, money, t)}
         </T>
         <RowView style={{ flexWrap: "wrap" }}>
-          {margin?.kind === "pct" ? (
+          {margin?.kind === "profit" ? (
             <View testID="est-margin">
               <T v="caption" tone="mut">
-                {t("est.margin", { p: margin.pct })}
+                {profitWords(margin, t, money)}
               </T>
             </View>
           ) : null}
           {margin?.kind === "missing" ? (
             <View testID="est-margin-missing" style={{ maxWidth: "100%" }}>
-              <StatusChip status="warn" soft label={t("est.marginMissing", { n: margin.lines })} />
+              <StatusChip status="warn" soft label={t("est5516.noCost", { n: margin.lines })} />
             </View>
           ) : null}
           {/* the facts joined by «·» between them, not before the first one (#1427 031) */}
@@ -626,7 +627,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const noSum = !hidden && (!!wait || unsummed(e));
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
   // #5105 (est1/est2): the sum lives in its card — what the client still owes once the work goes on, else the estimate's sum with
-  // the deposit and the tax; under the title the address (the deposit and the margin while the card speaks of the job's money)
+  // the deposit and the tax; under the title the address (the deposit and the profit while the card speaks of the job's money)
   const showMoney = canSeeProfit(store.role) && !foreign;
   const jm = job && e.status === "approved" && showMoney && !job.cancelledAt && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: db.invoices.filter((i) => i.jobId === job.id) }) : null;
   const figs = jm ? wholeFigures(jm, moneyBack(db, job!)) : null;
@@ -634,8 +635,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const owed = job && figs ? owedByJob(db, job) : null;
   const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;
   const tax = e.doc && docOption ? optionTotals(e.doc, withAddons(docOption, a?.addonIds ?? [])).tax : 0;
-  const marginWords = margin?.kind === "pct" ? t("est.margin", { p: margin.pct }) : undefined;
-  const marginLine = marginWords ? marginWords.charAt(0).toLocaleUpperCase() + marginWords.slice(1) : undefined;
+  const marginLine = margin?.kind === "profit" ? profitWords(margin, t, moneyWhole) : undefined;
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
   const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
@@ -681,7 +681,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
             compact
             testID="est-margin-missing"
             lead={{ icon: "alert", tone: "warn" }}
-            title={t("est.marginNoCost", { n: margin.lines })}
+            title={t("est5516.noCost", { n: margin.lines })}
             wrap
             chevron={canEdit}
             onPress={canEdit ? () => router.push(`/estimate/new?id=${e.id}&noCost=1`) : undefined}

@@ -1,0 +1,97 @@
+/**
+ * e2e 5529 — #5516, the founder's words of 30.12 («выручка минус себестоимость, получается прибыль», «прибыль, да, 48%»). Every view:
+ * С1. ДАНО смета на $1,842.00 с налогом клиента, себестоимость $956.00 КОГДА открыт низ сметы ТОГДА «Выручка $1,842.00», «Себестоимость
+ *     −$956.00», «Прибыль $886.00 (48%)», слов «маржа» и «наценка» нет;
+ * С2. ДАНО она же КОГДА нажата «Себестоимость» и в ней «Wages» ТОГДА видно, из чего она, и открылась позиция «Wages»;
+ * С3. ДАНО позиция без себестоимости КОГДА нажата «Себестоимость не вписана: 1 ›» ТОГДА открыто её поле; вписали — процент появился;
+ * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
+ * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
+ * С6. ДАНО мастер или «Как увидит клиент» ТОГДА ни выручки, ни прибыли, ни «не вписана».
+ */
+const KEY = "octo.db.v5";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const count = (id) => p.getByTestId(id).locator("visible=true").count();
+  const flat = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ").trim();
+  const says = (id, text, why) => p.waitForFunction(([i, x]) => [...document.querySelectorAll(`[data-testid="${i}"]`)].some((e) => e.offsetParent && e.innerText.replace(/\s+/g, " ").trim() === x), [id, text], { timeout: 8000 }).catch(async () => h.expect(false, `${why}: «${text}» (${await flat(id)})`));
+
+  await h.go("/today");
+  const raw = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const base = raw.db.estimates.find((e) => e.doc && e.customerId);
+  const L = (id, group, name, unitPriceCents, unitCostCents, more) => ({ id, group, name, quantity: "1", unit: "ea", unitPriceCents, ...(unitCostCents === undefined ? {} : { unitCostCents }), ...more });
+  const hid = { clientVisible: false };
+  const lines = (ads) => [L("g", "material", 'Gutter 5", K-Style, White', 65000, 39000), L("d", "material", 'Downspout 2x3", White', 19200, 11600), L("i", "labor", "Gutter installation", 100000, 0), L("w", "service", "Wages", 0, 30000, hid), L("a", "service", "Ads", 0, ads, hid)];
+  const make = (id, ls, more) => {
+    const doc = JSON.parse(JSON.stringify(base.doc));
+    doc.settings = { ...doc.settings, discount: null, tax: { enabled: true, rateBps: 950, groups: { service: true, labor: false, material: true } }, deposit: { kind: "none" } };
+    doc.options = [{ ...doc.options[0], id: `${id}-o`, sections: undefined, lines: ls }];
+    return { ...base, id, number: `EST-${id.slice(1)}`, title: "Front of the house", status: "draft", approval: undefined, countersign: undefined, token: undefined, sentAt: undefined, viewedAt: undefined, marginPct: null, totalCents: 192199, depositCents: undefined, createdBy: raw.db.me, doc, ...more }; // i18n-old: ok — a testID or a note, not the label
+  };
+  raw.db.estimates.push(make("e5529", lines(15000)), make("e5530", lines(undefined)), make("e5531", lines(115000)), make("e5532", lines(15000), { status: "approved", approval: { optionId: "e5532-o", addonIds: [], name: "Rosa", at: "2026-12-05T17:00:00Z" } }));
+  await h.seed(KEY, raw);
+
+  // С1
+  await h.go("/estimate/new?id=e5529");
+  await tid("est-tot-own").waitFor({ timeout: 10000 });
+  await says("est-tot-revenue", "Выручка $1,842.00", "С1: what the client pays without his tax");
+  await says("est-own", "Себестоимость −$956.00", "С1: the cost");
+  await says("est-tot-profit", "Прибыль $886.00 (48%)", "С1: the profit");
+  h.expect(!/маржа|наценка/i.test(await flat("est-tot-own")), "С1: no «маржа», no «наценка»"); // i18n-old: ok — these words must be gone
+  h.expect((await count("est-own-missing")) === 0, "С1: every cost is written — nothing is asked");
+  await tid("est-tot-profit").scrollIntoViewIfNeeded();
+  await h.shot("profit");
+
+  // С2
+  await tid("est-own").click();
+  await says("est-own-material", "Материалы $506.00", "С2: the materials in one sum");
+  await says("est-own-cost-w", "Wages $300.00", "С2: the wages");
+  h.expect((await count("est-own-cost-i")) === 0, "С2: a line that costs $0 is not listed");
+  const zone = await tid("est-own-cost-w").boundingBox();
+  h.expect(zone.height >= 44, `С2: the row takes a finger (${Math.round(zone.height)})`);
+  await tid("est-own-cost-w").scrollIntoViewIfNeeded();
+  await h.shot("cost-open");
+  await tid("est-own-cost-w").click();
+  await tid("est-collapse-w").waitFor({ timeout: 5000 });
+
+  // С3
+  await h.go("/estimate/new?id=e5530");
+  await says("est-tot-profit", "Прибыль $1,036.00", "С3: no percent while a cost is not written");
+  await says("est-own-missing", "Себестоимость не вписана: 1", "С3: how many");
+  await tid("est-own-missing").scrollIntoViewIfNeeded();
+  await h.shot("missing");
+  await tid("est-own-missing").click();
+  await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid="est-cost-a"]'), null, { timeout: 5000 });
+  await p.locator('[data-testid="est-cost-a"] input').locator("visible=true").first().fill("150");
+  await says("est-tot-profit", "Прибыль $886.00 (48%)", "С3: written — the percent is there at once");
+  h.expect((await count("est-own-missing")) === 0, "С3: nothing more is asked");
+
+  // С4
+  await h.go("/estimate/new?id=e5531");
+  await says("est-tot-profit", "Убыток −$114.00 (−6%)", "С4: the loss");
+  await tid("est-tot-profit").scrollIntoViewIfNeeded();
+  await h.shot("loss");
+
+  // С5
+  await h.go("/estimate/e5529");
+  await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
+  h.expect(/Прибыль \$886 \(48%\)/.test(await flat("estimate-screen-subtitle")), `С5: the card (${await flat("estimate-screen-subtitle")})`);
+  await h.shot("card");
+  await h.go("/estimate/new?id=e5532");
+  await says("est-tot-profit", "Прибыль $886.00 (48%)", "С5: a signed one — the same");
+  await tid("est-own").click();
+  await tid("est-own-cost-w").waitFor({ timeout: 3000 });
+  h.expect((await tid("est-own-cost-w").getAttribute("role")) !== "button", "С5: a signed estimate's lines do not open");
+
+  // С6
+  await h.go("/estimate/new?id=e5530");
+  await tid("est-tot-own").waitFor({ timeout: 8000 });
+  await require("../estimateLine.cjs").editorMenu(h, "est-menu-client");
+  await tid("est-client-view").waitFor({ timeout: 5000 });
+  h.expect(!/выручка|revenue|прибыль|profit|себестоимост|\bcost\b/i.test(await flat("est-client-view")), "С6: the client reads none of it");
+  await h.seed("octo.role.v1", "tech");
+  await h.go("/estimate/new?id=e5530");
+  await p.locator('[data-testid^="est-line-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("est-tot-own").count()) === 0 && !/выручка|прибыль|не вписана/i.test(await h.text()), "С6: the technician — none of it");
+};

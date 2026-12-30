@@ -59,7 +59,7 @@ export function HeadSummary({
   /** the reason is a problem (late, missed): icon + word in this status tone (warn / bad) instead of the quiet line */
   reasonTone?: "warn" | "bad";
   /** #4259 (founder via #4093: «Маржа — строкой в итогах»): one quiet line of the figure's card under its note — the estimate's
-   *  margin; a `tone` (warn: «Маржа не посчитана · строк без себестоимости: 4») — its icon and words (StatusNote, rule 2); `onPress`
+   *  margin; a `tone` (warn: «Себестоимость не вписана: 4») — its icon and words (StatusNote, rule 2); `onPress`
    *  — the line is a link with «›» (to the lines without a cost), the zone 44. Only with the figure */
   row?: { label: string; tone?: Exclude<StatusName, "neutral">; onPress?: () => void; testID: string } | null;
   /** #5105: the figure (its word and quiet lines with it) opens what it counts — «›» at the right, the whole block is the link */

@@ -38,7 +38,7 @@ import { kindWidth, openClip } from "./rowOpen";
  * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Кратко» (the name, the
  * sum, the trash) or «Подробно» (the name, the description, «$12.00 × 86 LF» and the sum, the marks); a tap opens it where
  * it stands (one open); open — «˄ Свернуть», the name and description, one row «Кол-во · Ед. · Цена», the kind and the cost,
- * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль · наценка · маржа» (`LineProfit`; #5146, founder
+ * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
  * 23.12: «внизу каждой позиции хочу видеть, какая маржинальность») — only for who sees costs, never on «Экран для клиента», the PDF
  * or /p/. The screen decides who is open and when a row closes; the row only draws and edits.
  */

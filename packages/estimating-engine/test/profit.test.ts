@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAX, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings } from "../src/custom.js";
-import { costUnknown, lineFigures, optionProfit, priceGap, type OptionProfit } from "../src/profit.js";
+import { costUnknown, lineFigures, optionProfit, priceGap, wholePct, type OptionProfit } from "../src/profit.js";
 
 const line = (x: Partial<CustomLine> & { id: string }): CustomLine => ({ name: x.id, group: "labor", quantity: "1", unit: "ea", unitPriceCents: 10000, ...x });
 const settings = (x: Partial<CustomSettings> = {}): CustomSettings => ({ discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" }, ...x });
@@ -69,7 +69,7 @@ describe("optionProfit: only the lines with a known cost, after the discount", (
   });
   it("nothing to count: zeros and no percent", () => {
     const zero = { netCents: 0, costCents: 0, profitCents: 0, marginPct: null, markupPct: null, known: 0, counted: 0 };
-    expect(optionProfit(option([]), settings({ discount: fixed(500) }))).toEqual({ total: zero, bySection: {}, unsectioned: zero });
+    expect(optionProfit(option([]), settings({ discount: fixed(500) }))).toMatchObject({ total: zero, bySection: {}, unsectioned: zero });
   });
 });
 
@@ -234,5 +234,28 @@ describe("costUnknown — one rule for every place (#5146)", () => {
     expect(costUnknown(line({ id: "a", unitPriceCents: 0 }))).toBe(true);
     expect(costUnknown(line({ id: "a", unitCostCents: 0 }))).toBe(false);
     expect(costUnknown(line({ id: "a", unitPriceCents: -500 }))).toBe(false);
+  });
+});
+
+describe("the whole estimate (#5516): every line in the revenue, revenue − cost = profit", () => {
+  it("the revenue is the estimate's net, tax aside; a line with no cost is in it, named, and there is no percent", () => {
+    const o = option([line({ id: "a", unitCostCents: 6000 }), line({ id: "b", unitPriceCents: 5000 }), line({ id: "off", unitPriceCents: -1000 })]);
+    const s = settings({ discount: pct("0.1"), tax: { ...DEFAULT_TAX, enabled: true, rateBps: 1025 } });
+    expect(optionProfit(o, s).whole).toEqual({
+      revenueCents: 12600, costCents: 6000, profitCents: 6600, pct: null, missing: ["b"], costs: [{ id: "a", group: "labor", costCents: 6000 }],
+    });
+    expect(optionProfit(o, s).whole.revenueCents).toBe(computeCustomOption(o, s).net);
+  });
+  it("every cost known → the same profit as the totals, for any discount, and the costs add up", () => {
+    const o = option([line({ id: "a", quantity: "2.5", unitPriceCents: 2040, unitCostCents: 1300 }), line({ id: "b", unitPriceCents: 3333, unitCostCents: 1111 }), line({ id: "w", unitPriceCents: 0, unitCostCents: 777, clientVisible: false })]);
+    for (const discount of [null, pct("0.0333"), fixed(1001)]) {
+      const w = optionProfit(o, settings({ discount })).whole, t = computeCustomOption(o, settings({ discount }));
+      expect([w.revenueCents, w.costCents, w.profitCents]).toEqual([t.net, t.cost, t.margin]);
+      expect(w.costs.reduce((n, x) => n + x.costCents, 0)).toBe(w.costCents);
+      expect(w.revenueCents - w.costCents).toBe(w.profitCents);
+    }
+  });
+  it("wholePct: rounded once, a loss with its minus, a crumb is «<1», nothing to take it of — null", () => {
+    expect([wholePct(88600, 184200), wholePct(-11400, 184200), wholePct(1445, 10000), wholePct(1450, 10000), wholePct(1, 3000), wholePct(0, 3000), wholePct(5, 0), wholePct(-1, 3000)]).toEqual(["48", "-6", "14", "15", "<1", "0", null, "<1"]);
   });
 });
