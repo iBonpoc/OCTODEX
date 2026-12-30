@@ -871,7 +871,7 @@ export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelG
  *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least, `dsHeld` in the hand); `tight` two marks nearer than this stand in one frame;
  *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `hatch` how far the slant strokes on the
  *  house's side reach (#5537: white on a dark edge — seen over any roof, by day and by night), `hatchOff` from the line, one every `hatchStep`, `hatchSlant` along it, `hatchW`
- *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a gutter's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
+ *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a line's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
  *  `crossStep`, `oldOff` from the new line (past a guard — `oldOffMesh`); `cornerIn` / `cornerOut` the legs of an inside and an outside corner; `shield` half of a splash
  *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
 export const drawSign = {
