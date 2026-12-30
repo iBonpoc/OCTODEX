@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { badgeText } from "./headerIconRules";
 import type { IconAction } from "./templates/types";
+
+/** #5432: in a sheet's head a button looks as its «×» beside it — 32 on `surf2` (SheetHead `more`) */
+export const InSheetHead = createContext(false);
 
 /**
  * The round button of the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): a circle `header.circle` 40 on the card tone
@@ -33,7 +36,8 @@ export function HeaderButton({
   popup?: boolean;
 }) {
   const { c } = useTheme();
-  const s = component.header.circle;
+  const sheet = useContext(InSheetHead);
+  const s = sheet ? component.header.sheetClose : component.header.circle;
   return (
     <Press
       testID={testID}
@@ -43,9 +47,9 @@ export function HeaderButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       aria-haspopup={popup ? "menu" : undefined}
-      style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf, alignItems: "center", justifyContent: "center" }}
+      style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: sheet ? c.surf2 : c.surf, alignItems: "center", justifyContent: "center" }}
     >
-      {children ?? (icon ? <Icon name={icon} s={size.iconMd} color={c.ink} /> : null)}
+      {children ?? (icon ? <Icon name={icon} s={sheet ? size.iconSm : size.iconMd} color={c.ink} /> : null)}
       {dot}
     </Press>
   );

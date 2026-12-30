@@ -23,7 +23,7 @@ import { BlurView } from "expo-blur";
 import { component, font, motion, pastels, radius, size, space, spaceHalf, statusGlyph, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
-import { HeaderButton } from "../headerIcon";
+import { HeaderButton, InSheetHead } from "../headerIcon";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
@@ -881,7 +881,7 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after, more }
         </View>
         {after}
       </View>
-      {more}
+      {more ? <InSheetHead.Provider value>{more}</InSheetHead.Provider> : null}
       {onClose ? (
         <Press testID="sheet-close" onPress={onClose} visibleHeight={s} accessibilityRole="button" accessibilityLabel={closeLabel}>
           <View style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
