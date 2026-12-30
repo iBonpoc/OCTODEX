@@ -68,7 +68,7 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, moveBack, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -985,6 +985,7 @@ function DrawCanvas() {
           setDrawing(g.before);
           haptics.warning();
         } else {
+          dsSaid.current = false;
           commit(next, g.before, false, [plan(...pt(e))]);
           if (next !== g.before) haptics.medium(); // set down (DS §15.6) — only when something moved
           // «Желоб»: drawn on / pulled out straight from the end → its length window, as growing a gutter always did (founder 09.11)
@@ -1212,7 +1213,7 @@ function DrawCanvas() {
             signText,
             clear,
             dsLenText,
-            fittingText: (f) => t(`mod.gutters.draw.fit.${f.what}`, { n: f.qty, of: f.of }),
+            fittingText: (f) => (f.what === "bend" ? t("mod.gutters.view.dsBends", { n: f.qty }) : t(`mod.gutters.draw.fit.${f.what}`, { n: f.qty, of: f.of })), // bends — the same words as the review and the paper
             outletText: (n) => t("mod.gutters.outlet.no", { n }),
             storyText: (n) => t("mod.gutters.story", { n }),
             // #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): every gutter says its number
@@ -1740,6 +1741,11 @@ function DrawCanvas() {
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
   /** the storey cell's width (its word makes it wider than the others), measured where it stands natural — the carried plate's frame counts it (#4794) */
   const storyW = useRef<number>(0);
+  /** «Смотреть» beside its eye (#5521 review: an eye alone reads as «show / hide») — on a wide screen, when the row with the word still fits left of the panel */
+  const lookW = useRef<number>(0);
+  const lookWide = sizes.iconMd + space[1] + 2 * space[2] + textWidth(t("mod.gutters.draw.look"), font.size.caption, 0);
+  const lookFits = wide && plateBox(STORY_CELL_FALLBACK + space[2], lookWide).row.w <= win.width - ins.left - ins.right - 2 * space[3] - panelSide;
+  const plate = () => plateBox(storyW.current || STORY_CELL_FALLBACK, lookFits ? lookW.current || lookWide : undefined);
   /** the toolbar is being dragged by its grip: it stands out and says where to let go (founder 09.11) */
   const [gripping, setGripping] = useState(false);
   /** where it would stick if let go now — that edge is outlined while dragging (founder 09.11) */
@@ -1774,7 +1780,7 @@ function DrawCanvas() {
     setLayers((x) => ({ ...x, [l]: on }));
     if (l === "ds" && !on) {
       if (cur.current.drawing.downspouts.some((x) => x.id === cur.current.selected)) setSelected(null);
-      if (cur.current.tool === "ds") setTool("line");
+      if (cur.current.tool === "ds") setTool("view"); // the finger was putting downspouts, not drawing lines: nothing it does now may draw one (#5521 review)
       setSheet(false);
     }
   };
@@ -1782,15 +1788,25 @@ function DrawCanvas() {
   const sayMoved = useRef<(g: Stroke, before: Drawing) => void>(() => {});
   sayMoved.current = (g, before) => {
     const after = cur.current.drawing;
-    if (dsToast.current && toast.showing(dsToast.current.id)) return; // the program changed the downspouts with it: that toast and «Назад» take it back
+    if (dsSaid.current) return; // the program changed the downspouts with THIS move: that toast and «Назад» take it back
     const text = movedText(t, g, before, after, cur.current.ch.lenFormat);
-    if (text) toast.show(text, localUndo(() => commit(moveBack(cur.current.drawing, before, after), cur.current.drawing, true)));
+    if (text) movedToast.current = { id: toast.show(text, localUndo(() => { if (cur.current.drawing === after) commit(before, after, true); })), after };
   };
+  /** … whole or not at all: something was done after the move — its «Вернуть» goes, «Назад» walks back step by step (half a move taken back left corners and downspouts askew) */
+  const movedToast = useRef<{ id: number; after: Drawing } | null>(null);
+  useEffect(() => {
+    if (!movedToast.current || movedToast.current.after === drawing) return;
+    toast.hide(movedToast.current.id);
+    movedToast.current = null;
+  }, [drawing, toast]);
+  /** the change being committed made the program say «Водостоков стало N» */
+  const dsSaid = useRef(false);
   /** the toast «Водостоков стало N» (kept fresh each render: `commit` is made once) */
   const announceDs = useRef<(n: number, step: DsStep) => void>(() => {});
   /** a house drawn wall by wall: one toast with the last number, «Вернуть» takes back all it stands for; another line — a toast of its own (`dsSeries`) */
   const dsToast = useRef<{ id: number; steps: DsStep[] } | null>(null);
   announceDs.current = (n, step) => {
+    dsSaid.current = true;
     const was = dsToast.current && toast.showing(dsToast.current.id) ? dsToast.current : null;
     const steps = dsSeries(was?.steps ?? [], step);
     const spacingIn = readRules(settings).runPerDsFt * 12;
@@ -2231,6 +2247,7 @@ function DrawCanvas() {
   );
   /** 390 at the bottom: the row takes the width, six cells share it */
   const grow = !side && !wide && !flat;
+  const lookWord = lookFits && !side;
   // the tools show what is chosen (#1274): the gutter's profile, the downspout's kind
   const open = openOf(drawing);
   const lineIcon = runOpen(runFor(ch, story, newDef)).includes("profile") ? ("xsOpen" as const) : PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
@@ -2249,9 +2266,9 @@ function DrawCanvas() {
       // stretched at 390 its seven cells stand side by side: each keeps the finger's 44
       style={{ ...(grow ? { gap: 0 } : {}), opacity: waitRead ? component.dimOpacity : 1, alignSelf: grow ? "stretch" : undefined, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}
     >
-      <View testID="draw-tool-view" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="eye" label={t("mod.gutters.draw.look")} selected={tool === "view"} a11y={t("mod.gutters.draw.lookA11y")} onPress={() => pick("view")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} label={t("mod.gutters.draw.line")} selected={tool === "line"} a11y={tool === "line" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.line") }) : undefined} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} a11y={tool === "ds" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.downspout") }) : undefined} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-tool-view" onLayout={(e) => { if (lookWord) lookW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="eye" label={t("mod.gutters.draw.look")} word={lookWord} say={lookWord ? undefined : t("mod.gutters.draw.look")} sayEnd={side && at === "right"} selected={tool === "view"} a11y={t("mod.gutters.draw.lookA11y")} onPress={() => pick("view")} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} say={t("mod.gutters.draw.drawing")} sayEnd={side && at === "right"} label={t("mod.gutters.draw.line")} selected={tool === "line"} a11y={tool === "line" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.line") }) : undefined} onPress={() => toolPress("line")} grow={grow} below={at === "top"} /></View>
+      <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} say={t("mod.gutters.draw.placing")} sayEnd={side && at === "right"} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} a11y={tool === "ds" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.downspout") }) : undefined} onPress={() => toolPress("ds")} grow={grow} below={at === "top"} /></View>
       <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
       <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
       {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
@@ -2464,7 +2481,10 @@ function DrawCanvas() {
         />
       ) : null}
       {/* a touch may change the drawing now (#5521): the yellow frame round the canvas, off in «Смотреть» */}
-      {tools && tool !== "view" && !on3 ? <View testID="draw-frame" pointerEvents="none" style={{ position: "absolute", left: ins.left, top: ins.top, right: ins.right + panelSide, bottom: ins.bottom, borderWidth: dt.modeW, borderColor: c.acc, borderRadius: ins.bottom ? radius.card : 0 }} /> : null}
+      {tools && tool !== "view" && !on3 ? <View testID="draw-frame" pointerEvents="none" style={{ position: "absolute", left: ins.left, top: ins.top, right: ins.right + panelSide, bottom: ins.bottom, borderWidth: dt.modeW, borderColor: c.acc, borderRadius: ins.bottom ? radius.card : 0 }}>
+          {/* yellow on the light paper is 1.2 : 1 — the chosen thing's dark edge (`accEdge`) runs along it inside */}
+          {themeName === "light" ? <View testID="draw-frame-edge" style={{ flex: 1, borderWidth: component.hairline, borderColor: c.accEdge }} /> : null}
+        </View> : null}
       {/* top, ONE row (#1274, founder 12.11: «шапка — в одну строку»): back · the name (a lead, an address, «Привязать»; «Замер» before it is saved)
           · a small mark when the drawing is only on the phone (no cloud when all is saved) · fit · photos · «⋯» · «Готово»; a module that is off or
           past the trial says it under the row before the work starts */}
@@ -2638,7 +2658,7 @@ function DrawCanvas() {
             borderColor: c.ink,
             borderRadius: radius.card,
             // #4794: the plate's own rectangle where it will stand — not the whole edge
-            ...dropFrame(dropAt, plateBox(storyW.current || STORY_CELL_FALLBACK), { w: win.width, h: win.height, l: ins.left, r: ins.right, b: ins.bottom, panelSide, headerBottom: lay.current.header - (at === "top" && !flat ? plateBox(storyW.current || STORY_CELL_FALLBACK).row.h + space[2] : 0), flat, stretch: !wide && !flat }),
+            ...dropFrame(dropAt, plate(), { w: win.width, h: win.height, l: ins.left, r: ins.right, b: ins.bottom, panelSide, headerBottom: lay.current.header - (at === "top" && !flat ? plate().row.h + space[2] : 0), flat, stretch: !wide && !flat }),
           }}
         />
       ) : null}

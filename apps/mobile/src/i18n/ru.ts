@@ -4247,6 +4247,8 @@ export const ru = {
   "mod.gutters.draw.dupCleaned": "Убран лишний gutter, лежавший поверх другого",
   "mod.gutters.draw.hint.threeEnds": "Стык из трёх концов не двигается — двигайте gutter по одному",
   "mod.gutters.draw.look": "Смотреть",
+  "mod.gutters.draw.drawing": "Рисовать gutter",
+  "mod.gutters.draw.placing": "Ставить downspout",
   "mod.gutters.draw.lookA11y": "Смотреть: палец двигает чертёж, ничего не рисуется",
   "mod.gutters.draw.moved.ds": "{name} сдвинут на {len}",
   "mod.gutters.draw.moved.dsTo": "{name} теперь на gutter №{n}",

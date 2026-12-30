@@ -26,7 +26,7 @@ import { T } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, DS_STRAPS, strapOf, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, siteBends, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, DS_STRAPS, strapOf, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { dsOpen, runOpen } from "../canvas/undecided";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices, isBare } from "./colorChoices";
@@ -305,9 +305,13 @@ function RoundElbow({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: P
 
 /** elbows (founder 08.11, v43): a row for every style of the shape — rect «Elbow A», «Elbow B» with an angle each, round one row */
 function Elbows({ ds, onAttrs, rules }: { ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; rules: ElbowRules }) {
+  const { t } = useI18n();
+  const bends = siteBends(ds, rules);
   return (
     <View testID="attr-elbow-qty" style={{ gap: space[2] }}>
       {ds.shape === "round" ? <RoundElbow ds={ds} onAttrs={onAttrs} rules={rules} /> : ELBOW_STYLES.rect.map((style) => <RectElbow key={style} ds={ds} style={style} onAttrs={onAttrs} rules={rules} />)}
+      {/* no elbow bought: what the estimate counts instead — the same words as on the canvas */}
+      {bends > 0 ? <View testID="attr-ds-bends"><T v="caption" tone="mut">{t("mod.gutters.view.dsBends", { n: bends })}</T></View> : null}
     </View>
   );
 }

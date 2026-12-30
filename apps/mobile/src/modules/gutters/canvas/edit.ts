@@ -970,30 +970,6 @@ export function restoreStories(now: Drawing, before: Drawing, after: Drawing): D
   };
 }
 
-/**
- * «Вернуть» after something was moved (#5521): what the move changed goes back, what was done after it stays — field by field, a field changed again since is the person's newer
- * wish. What the program put with the move goes, what it took away comes back.
- */
-export function moveBack(now: Drawing, before: Drawing, after: Drawing): Drawing {
-  if (now === after) return before;
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const undo = <T extends object>(x: T, a: T, b: T): T => {
-    const o = { ...x } as Record<string, unknown>, u = a as Record<string, unknown>, w = b as Record<string, unknown>;
-    for (const k of new Set([...Object.keys(u), ...Object.keys(w)])) {
-      if (same(u[k], w[k])) continue;
-      if (k === "attrs") o[k] = undo((o[k] ?? {}) as object, (u[k] ?? {}) as object, (w[k] ?? {}) as object);
-      else if (same(o[k], u[k])) { if (w[k] === undefined) delete o[k]; else o[k] = w[k]; }
-    }
-    return o as T;
-  };
-  const back = <T extends { id: string }>(list: T[], a: T[], b: T[]): T[] => {
-    const u = new Map(a.map((x) => [x.id, x])), w = new Map(b.map((x) => [x.id, x])), here = new Set(list.map((x) => x.id));
-    return [...list.filter((x) => !u.has(x.id) || w.has(x.id)).map((x) => (u.get(x.id) && w.get(x.id) && u.get(x.id) !== w.get(x.id) ? undo(x, u.get(x.id)!, w.get(x.id)!) : x)), ...b.filter((x) => !u.has(x.id) && !here.has(x.id))];
-  };
-  const runs = back(now.runs, after.runs, before.runs), ids = new Set(runs.map((r) => r.id));
-  return { ...now, runs, downspouts: back(now.downspouts, after.downspouts, before.downspouts).filter((s) => ids.has(s.runId)) };
-}
-
 /** how many downspouts stand at another height «по этажу» after a change of storeys (#4156, design-review (а)): the toast says so */
 export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   const runStory = (d: Drawing, runId: string) => Number(d.runs.find((r) => r.id === runId)?.attrs.story) || 1;

@@ -106,9 +106,11 @@ exports.run = async (h) => {
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
-  h.expect((await dsWords()).filter((w) => /elbow/.test(w)).join() === "D1 · 10′ · 3 elbow A", `the picked one alone says its fittings, in words, and its feet (${await dsWords()})`);
+  h.expect((await dsWords()).filter((w) => /elbow|Гиб/.test(w)).join() === "D1 · 10′ · Гиб по месту × 3", `the picked one alone says its fittings, in words, and its feet (${await dsWords()})`);
   await h.shot("canvas-picked");
   await says("attr-ds-order", "В смету: 10 ft", "the window: 10 ft in the estimate");
+  // #5521: one number of one part — the window beside says the same bends, and no elbow bought
+  await says("attr-ds-bends", "Гиб по месту × 3", "the window: the same bends as on the canvas");
   await tid("attr-ds-order").first().scrollIntoViewIfNeeded();
   await h.shot("window");
   await tid("attr-ds-length").first().locator("input").fill("14");
@@ -119,7 +121,7 @@ exports.run = async (h) => {
   const options = await attrKeys(p, "attr-bottom");
   h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
 
-  // the quick taps on the words of what is picked: «3 elbow A» — the downspout's window, «90°» — the corner's
+  // the quick taps on the words of what is picked: «D1 · Гиб по месту × 3» — the downspout's window, «90°» — the corner's
   const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); };
   const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
   await fresh();
@@ -127,7 +129,7 @@ exports.run = async (h) => {
   await p.locator(`[id="lbl-ds:${M}-d0"]:visible`).first().waitFor({ timeout: 5000 });
   await pastDoubleTap(p); // (this tap is one on the words)
   await tapOn(`[id="lbl-ds:${M}-d0"]`);
-  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's «3 elbow A» opens its window");
+  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's words opens its window");
   await fresh();
   const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w0"]`).first().boundingBox();
   await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);

@@ -1,6 +1,6 @@
 /** #5521 PR B: what one finger does on the canvas — only the picked or the held moves, the rest moves the drawing; the toast of a move and its «Вернуть». */
 import { describe, expect, it } from "vitest";
-import { hitTest, moveBack, moveDs } from "../src/modules/gutters/canvas/edit";
+import { hitTest, moveDs } from "../src/modules/gutters/canvas/edit";
 import { grabRule, openingTool, type Tool } from "../src/modules/gutters/canvas/grab";
 import { movedText } from "../src/modules/gutters/draw/movedText";
 import { ru } from "../src/i18n/ru";
@@ -57,18 +57,5 @@ describe("unit:gutterMoved — «… · Вернуть»", () => {
     expect(movedText(t, { kind: "ds", id: "d0", before: d }, d, d, "ftin")).toBe("");
     const aside = { ...d, runs: [{ ...d.runs[0]!, a: [0, 12], b: [240, 12] }, d.runs[1]!] } as Drawing;
     expect(movedText(t, { kind: "run", id: "w0", before: d, from: [0, 0], held: false, tol: 1 }, d, aside, "ftin")).toBe("Gutter №1 сдвинут");
-  });
-  it("«Вернуть» puts back the move and keeps what was done after it", () => {
-    expect(moveBack(slid, d, slid)).toBe(d);
-    const later = { ...slid, runs: [...slid.runs, run("w2", [240, 120], [0, 120])], downspouts: slid.downspouts.map((s) => ({ ...s, size: "3x4" })) } as Drawing;
-    const back = moveBack(later, d, slid);
-    expect(back.runs.map((r) => r.id)).toEqual(["w0", "w1", "w2"]);
-    expect(back.downspouts[0]).toMatchObject({ atIn: 60, size: "3x4" });
-    // moved again since: the newer place stays
-    expect(moveBack(moveDs(slid, "d0", [120, 0]), d, slid).downspouts[0]!.atIn).toBe(120);
-  });
-  it("what the program put with the move goes, what it took comes back", () => {
-    const after = { ...slid, downspouts: [{ ...slid.downspouts[0]!, id: "auto" }] } as Drawing, now = { ...after, runs: [...after.runs, run("w2", [240, 120], [0, 120])] } as Drawing;
-    expect(moveBack(now, d, after).downspouts.map((s) => s.id)).toEqual(["d0"]);
   });
 });

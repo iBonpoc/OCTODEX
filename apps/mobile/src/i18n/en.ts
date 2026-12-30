@@ -4247,6 +4247,8 @@ export const en: Dict = {
   "mod.gutters.draw.dupCleaned": "A gutter lying on top of another was removed",
   "mod.gutters.draw.hint.threeEnds": "A joint of three ends does not move — move the gutters one by one",
   "mod.gutters.draw.look": "View",
+  "mod.gutters.draw.drawing": "Draw gutter",
+  "mod.gutters.draw.placing": "Place downspouts",
   "mod.gutters.draw.lookA11y": "View: a finger moves the drawing, nothing is drawn",
   "mod.gutters.draw.moved.ds": "{name} moved by {len}",
   "mod.gutters.draw.moved.dsTo": "{name} is now on gutter #{n}",

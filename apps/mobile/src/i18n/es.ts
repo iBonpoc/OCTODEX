@@ -4247,6 +4247,8 @@ export const es: Dict = {
   "mod.gutters.draw.dupCleaned": "Se quitó un canalón que estaba encima de otro",
   "mod.gutters.draw.hint.threeEnds": "Una unión de tres extremos no se mueve: mueva los canalones uno por uno",
   "mod.gutters.draw.look": "Ver",
+  "mod.gutters.draw.drawing": "Dibujar gutter",
+  "mod.gutters.draw.placing": "Colocar downspout",
   "mod.gutters.draw.lookA11y": "Ver: el dedo mueve el dibujo, no se dibuja nada",
   "mod.gutters.draw.moved.ds": "{name} movido {len}",
   "mod.gutters.draw.moved.dsTo": "{name} está ahora en el gutter #{n}",

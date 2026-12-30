@@ -75,14 +75,22 @@ exports.run = async (h) => {
   h.expect(/D1 сдвинут на \d/.test(await tid("toast").first().innerText()), `the toast says how far (${await tid("toast").first().innerText()})`);
   h.expect(/^(Downspout )?D1\b/.test((await tid("draw-selected").first().innerText()).trim()), `D1 is still the picked one (${(await tid("draw-selected").first().innerText()).trim()})`);
   await h.shot("moved");
+  // something done on top of it: «Вернуть» of the move would take back half — it goes with its toast, «Назад» walks back
+  await tid("draw-story").getByRole("button").click();
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length && /сдвинут/.test(e.textContent)), null, { timeout: 3000 });
+  await tid("draw-undo").getByRole("button").click();
+  await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, moved.ds.d0], { timeout: 5000 });
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length), null, { timeout: 9000 });
+  { const [x, y] = await markOf("d0"); await drag([x, y], 0, y > 300 ? -30 : 30); }
+  await tid("toast").first().waitFor({ timeout: 4000 });
   await pressUndo(p, "D1");
-  await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, was.ds.d0], { timeout: 5000 });
+  await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, moved.ds.d0], { timeout: 5000 });
   await settle(p);
 
   // held for half a second — any of them
   await drag(await markOf("d1"), -34, 0, 700);
   const held = await parts();
-  h.expect(held.ds.d1 !== was.ds.d1 && held.ds.d0 === was.ds.d0, `held first, another one goes too (${was.ds.d1} → ${held.ds.d1})`);
+  h.expect(held.ds.d1 !== was.ds.d1 && held.ds.d0 === moved.ds.d0, `held first, another one goes too (${was.ds.d1} → ${held.ds.d1})`);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length), null, { timeout: 9000 });
 
   // the second finger puts it back
@@ -103,6 +111,9 @@ exports.run = async (h) => {
   // drawing on, drawing off
   await pickTool(p, "line");
   await tid("draw-frame").waitFor({ timeout: 4000 });
+  // the mode is said in a word: over the cell for a moment
+  h.expect((await tid("tooltip").first().innerText()).trim() === "Рисовать gutter", "«Рисовать gutter» over the pressed cell");
+  h.expect((await tid("draw-frame-edge").count()) === (h.layout.theme === "light" ? 1 : 0), "the light theme: a dark edge inside the yellow frame");
   await pastDoubleTap(p);
   await h.shot("draw");
   const w0 = await spot("run");
@@ -115,6 +126,8 @@ exports.run = async (h) => {
   await tid("draw-frame").waitFor({ timeout: 4000 });
   await pickTool(p, "view");
   await tid("draw-frame").waitFor({ state: "detached", timeout: 4000 });
+  if (h.layout.width >= 1280) h.expect(/^Смотреть$/.test((await tid("draw-tool-view").innerText()).trim()), "a wide screen: «Смотреть» beside its eye");
+  else h.expect((await tid("tooltip").first().innerText()).trim() === "Смотреть", "«Смотреть» over the pressed eye");
   h.expect((await parts()).runs === 4, "opened again — for looking; «Смотреть» takes the frame off");
 
   // a new one: draw at once

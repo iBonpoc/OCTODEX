@@ -25,14 +25,14 @@ const TOOLS = 7;
 /**
  * Both shapes of the plate, from what its cells measure (measured on the phone, e2e 4794): a cell is `hit` wide, the storey's one `storyW`
  * (its word makes it wider) and `dockBtn` high; the grip is `iconMd` along the line and `hit` across it. A row is as high as the grip (`hit`); a
- * column is as wide as the widest cell.
+ * column is as wide as the widest cell. `lookW` — the look cell with its word beside the eye (#5521), in a row only.
  */
-export function plateBox(storyW: number = size.hitMin): PlateBox {
+export function plateBox(storyW: number = size.hitMin, lookW: number = size.hitMin): PlateBox {
   const frame = 2 * (space[2] + component.hairline);
   const gaps = TOOLS * space[1]; // TOOLS + 1 cells, TOOLS gaps
   const story = Math.max(size.hitMin, storyW);
   return {
-    row: { w: frame + gaps + (TOOLS - 1) * size.hitMin + story + size.iconMd, h: frame + size.hitMin },
+    row: { w: frame + gaps + (TOOLS - 2) * size.hitMin + Math.max(size.hitMin, lookW) + story + size.iconMd, h: frame + size.hitMin },
     col: { w: frame + story, h: frame + gaps + TOOLS * component.dockBtn + size.iconMd },
   };
 }

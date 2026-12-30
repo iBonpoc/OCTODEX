@@ -14,7 +14,11 @@ export const mix = ([a, b]: Pt, t: number) => a + (b - a) * t;
 export const along = (p: Pt, v: Pt, s = 1): [number, number] => [p[0] + v[0] * s, p[1] + v[1] * s];
 export const dist = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 export const unit = (v: Pt): [number, number] => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
-export const boxOf = (pts: readonly Pt[], g = 0): SignBox => ({ x0: Math.min(...pts.map((p) => p[0])) - g, x1: Math.max(...pts.map((p) => p[0])) + g, y0: Math.min(...pts.map((p) => p[1])) - g, y1: Math.max(...pts.map((p) => p[1])) + g });
+export function boxOf(pts: readonly Pt[], g = 0): SignBox {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { x0: x0 - g, x1: x1 + g, y0: y0 - g, y1: y1 + g };
+}
 export const boxAt = (p: Pt, w: number, h: number): SignBox => ({ x0: p[0] - w / 2, x1: p[0] + w / 2, y0: p[1] - h / 2, y1: p[1] + h / 2 });
 export const boxesMeet = (p: SignBox, q: SignBox, g = 0) => p.x0 < q.x1 + g && q.x0 < p.x1 + g && p.y0 < q.y1 + g && q.y0 < p.y1 + g;
 /** a convex shape and a box have a common point */

@@ -9,7 +9,7 @@ import { dsMarkKind, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "./format";
 import { dsWork, guardShare, runWork, type PartWork } from "./partKind";
-import { placeWords, type PlacedWord, type Word, type WordForm } from "./signLabels";
+import { placeWords, type Kept, type PlacedWord, type Word, type WordForm } from "./signLabels";
 import { buildSigns, HANDLE, HANDLE_END, ONE, type Signs } from "./signs";
 import { unit, type Pt } from "./signShapes";
 import { partNos } from "./partNo";
@@ -136,7 +136,7 @@ export const LABEL_ICON = sizes.iconXs + space[1];
 /** `rows` — the words one under the other (a picked downspout's fittings, #5149); none — `text` in one line */
 /** `ink` — whose colour the words are; `plate` — on a plate of their own: in the hand, or off their sign with the leader `lead` (the screen's frame) */
 export interface SceneLabel { id: string; x: number; y: number; w: number; h: number; fs: number; ink: "ink" | "ds" | "story"; story?: Story; plate?: true; lead?: PlacedWord["lead"]; text: string; rows?: readonly string[]; kind: "len" | "ds" | "story" | "corner" | "ruler" | "cap" | "splash"; /** a pencil after the words: a press changes it (#3557) */ edit?: true; /** a gutter's length with its «эт 2» (#5149) */ storey?: true }
-export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[]; /** what is drawn (signs.ts), in the screen's frame */ signs: Signs; /** where each word stands (`SceneOpts.kept`) */ kept: ReadonlyMap<string, number> }
+export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corners: SceneCorner[]; labels: SceneLabel[]; /** what is drawn (signs.ts), in the screen's frame */ signs: Signs; /** where each word stands (`SceneOpts.kept`) */ kept: ReadonlyMap<string, Kept> }
 /** the grid is not part of the scene (#1434): it is a screen-sized layer of its own that follows the live view — canvas/grid.ts, GridLayer */
 
 export interface SceneOpts {
@@ -161,7 +161,7 @@ export interface SceneOpts {
   /** text of a downspout label and a storey label (i18n: «DS 3», «эт 2») */
   dsText: (n: number) => string;
   /** where the words of the last scene stood (`Scene.kept`): a word stays in its place while the place is clean, under a moving finger too */
-  kept?: ReadonlyMap<string, number>;
+  kept?: ReadonlyMap<string, Kept>;
   /** a downspout's length, the estimate's feet (`dsLabelFt`), «20′»; none — not said (a chain, an estimate of the rule before 10 ft a storey) */
   dsLenText?: (ds: DrawnDownspout, run: DrawnRun["attrs"]) => string | undefined;
   /** a fitting of the picked downspout in words («3 elbow A»); none — not said */
@@ -291,13 +291,13 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
   }
   const looks = new Map<string, Pick<SceneLabel, "kind" | "ink"> & Partial<Pick<SceneLabel, "story" | "plate" | "edit">>>();
   const signs = buildSigns({ d, runs, corners, caps, ds, k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}) });
-  const placed = placeWords({ signs, words: words(), viewport: o.viewport, padX: o.padX, ...(o.clear ? { clear: o.clear } : {}), ...(o.kept ? { kept: o.kept } : {}), ...(o.keepAll ? { all: true } : {}) });
+  const placed = placeWords({ signs, words: words(), viewport: o.viewport, padX: o.padX, ...(o.clear ? { clear: o.clear } : {}), ...(o.kept ? { kept: o.kept } : {}), ...(o.lift ? { moving: true } : {}), ...(o.keepAll ? { all: true } : {}) });
   // back into the layer's frame: the painter draws a word at its centre there, turned back about it — level on the screen where it was placed
   const labels = placed.map((p): SceneLabel => {
     const c = isTurned ? toInner(th, cx, cy, p.x, p.y) : p, { rows, storey } = p.form, look = looks.get(p.id)!;
     return { id: p.id, x: c.x, y: c.y, w: p.w, h: p.h, fs: p.fs, text: rows.join(" · "), ...(rows.length > 1 ? { rows } : {}), ...(storey ? { storey } : {}), ...look, ...(p.lead ? { lead: p.lead } : {}), ...(p.lead || look.plate ? { plate: true as const } : {}) };
   });
-  return { runs, ds, caps, corners, labels, signs, kept: new Map(placed.map((p) => [p.id, p.at])) };
+  return { runs, ds, caps, corners, labels, signs, kept: new Map(placed.map((p) => [p.id, p.by ?? p.at])) };
 
   /** what each part says, the fullest first; the zoom says how much of it is worth reading (px to a foot) */
   function words(): Word[] {

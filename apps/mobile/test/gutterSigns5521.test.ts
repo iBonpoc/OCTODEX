@@ -13,7 +13,7 @@ import { dsOfLabel, underFinger } from "../src/modules/gutters/canvas/touch";
 import { fitView, toPlan, toScreen, zoomLimits, type Scene, type View } from "../src/modules/gutters/canvas/scene";
 import { boxOf as signBox } from "../src/modules/gutters/canvas/signShapes";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
-import { blueprint, sheetPage } from "../src/modules/gutters/view/blueprint";
+import { blueprint, sheetPage, sheetWork } from "../src/modules/gutters/view/blueprint";
 import { pagesProblem, type DocPrim } from "../src/features/docPages";
 import { tFor } from "../src/i18n/translate";
 import { DEMO_HOUSES, demoHouseOf } from "./fixtures/gutterHouses";
@@ -200,6 +200,25 @@ describe("on paper: the same signs in black", () => {
     expect(pagesProblem([page])).toBeNull();
     expect(page.items.filter((p) => p.t === "l" && p.sw === DP.signW).length).toBeGreaterThan(300);
   });
+  it.each([DP.sheetW, DP.pageW])("40 long gutters with everything on them, a sheet of %d: its words are laid out once, however rare the strokes come out (red before: a whole sheet for every try)", (w) => {
+    const runs = Array.from({ length: 40 }, (_, i) => ({ ...SIGNS_HOUSE.runs[0]!, id: `r${i}`, a: [0, i * 120], b: [2400, i * 120], attrs: { ...SIGNS_HOUSE.runs[0]!.attrs, guardsIn: 2400, tearOff: i % 3 === 0 } }) as never) as Drawing["runs"];
+    const d: Drawing = { runs, downspouts: runs.map((r, i) => ({ ...SIGNS_HOUSE.downspouts[0]!, id: `d${i}`, runId: r.id, atIn: 1200 })) }, was = sheetWork.layouts;
+    blueprint(d, tFor("en"), { rough: false, rules: {} }, w);
+    expect(sheetWork.layouts - was).toBe(1);
+  });
+  it.each([DP.sheetW, DP.pageW])("a short gutter's frame on a sheet of %d lies on no gutter's strokes and on no number (red before)", (w) => {
+    for (const d of [SIGNS_HOUSE, demoHouseOf("h14")]) {
+      const { items } = blueprint(d, tFor("en"), { rough: false, rules: {} }, w), heads = items.flatMap((p) => (p.t === "x" && /^#\d+$/.test(p.s) ? [p] : []));
+      expect(heads.length).toBeGreaterThan(0);
+      for (const h of heads) {
+        // its frame: the two level lines the head stands between
+        const level = items.flatMap((p) => (p.t === "l" && p.sw === DP.thinW && p.y1 === p.y2 && Math.min(p.x1, p.x2) < h.x && Math.max(p.x1, p.x2) > h.x && Math.abs(p.x1 - p.x2) > 100 && Math.abs(Math.min(p.x1, p.x2) - h.x + DP.extGap * 2) < 0.2 ? [p] : [])).map((p) => p.y1).sort((a, b) => a - b);
+        const y0 = level.filter((y) => y < h.y).pop()!, y1 = level.find((y) => y > h.y)!, x0 = h.x - DP.extGap * 2, side = items.find((p) => p.t === "l" && p.sw === DP.thinW && p.y1 === y0 && p.y2 === y0 && Math.abs(Math.min(p.x1, p.x2) - x0) < 0.2) as { x1: number; x2: number }, x1 = Math.max(side.x1, side.x2);
+        const inFrame = (x: number, y: number) => x > x0 + 1 && x < x1 - 1 && y > y0 + 1 && y < y1 - 1;
+        expect(items.filter((p) => (p.t === "c" && inFrame(p.cx, p.cy)) || (p.t === "l" && p.sw === DP.signW && (inFrame(p.x1, p.y1) || inFrame(p.x2, p.y2)))), `${h.s} ${w}`).toEqual([]);
+      }
+    }
+  });
   type L = Extract<DocPrim, { t: "l" }>;
   const lines = (d: Drawing, sw: number) => blueprint(d, tFor("en"), { rough: false, rules: {} }).items.filter((p): p is L => p.t === "l" && p.sw === sw);
   const one = (attrs: object, more: object = {}): Drawing => ({ runs: [{ ...SIGNS_HOUSE.runs[0]!, attrs: { ...SIGNS_HOUSE.runs[0]!.attrs, ...attrs }, ...more } as never], downspouts: [] });
@@ -214,6 +233,20 @@ describe("on paper: the same signs in black", () => {
   it("a page of the largest house takes no more than the server does", () => {
     const wide: Drawing = { runs: Array.from({ length: 60 }, (_, i) => ({ ...SIGNS_HOUSE.runs[0]!, id: `r${i}`, a: [0, i * 300], b: [2400, i * 300], attrs: { ...SIGNS_HOUSE.runs[0]!.attrs, guardsIn: 2400, tearOff: true } } as never)), downspouts: [] };
     for (const d of [SIGNS_HOUSE, wide]) expect(pagesProblem([sheetPage("gutters:x", "x", blueprint(d, tFor("en"), { rough: false, rules: {} }))])).toBeNull();
+  });
+});
+
+describe("a big drawing under a finger", () => {
+  it("52 gutters, one downspout dragged: a word stays where it stood — a frame tries few places (red before: 13 000)", () => {
+    const runs = Array.from({ length: 52 }, (_, i) => { const x = (i % 8) * 300, y = Math.floor(i / 8) * 160; return { ...SIGNS_HOUSE.runs[0]!, id: `r${i}`, a: [x, y], b: i % 2 ? [x, y + 140] : [x + 240, y] } as never; }) as Drawing["runs"];
+    const d: Drawing = { runs, downspouts: runs.map((r, i) => ({ ...SIGNS_HOUSE.downspouts[0]!, id: `d${i}`, runId: r.id, atIn: 60 })) }, v = fitOf(d, PHONE);
+    let s = sceneOf(d, v, PHONE, { selected: "d5" });
+    const lift = { kind: "ds", id: "d5" } as never, was = work.tries;
+    for (let i = 1; i <= 10; i++) s = sceneOf({ ...d, downspouts: d.downspouts.map((x) => (x.id === "d5" ? { ...x, atIn: 60 + i } : x)) }, v, PHONE, { selected: "d5", lift, kept: s.kept });
+    expect((work.tries - was) / 10).toBeLessThan(9000);
+    // …put down: every word that has a place is found again
+    const down = sceneOf(d, v, PHONE, { selected: "d5", kept: s.kept }), fresh = sceneOf(d, v, PHONE, { selected: "d5" });
+    expect(down.labels.length).toBeGreaterThanOrEqual(fresh.labels.length - 1);
   });
 });
 

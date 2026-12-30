@@ -84,7 +84,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     const fittingText = (f: { what: string; qty: number; of: string }) => `${f.qty} ${f.what} ${f.of}`;
     const s = scene(box4, {}, 1, { selected: "d1", fittingText });
     const l = s.labels.find((x) => x.id === "ds:d1")!, m = s.signs.ds.find((x) => x.id === "d1")!;
-    expect(l.rows).toEqual(["D2 · 10′", "3 elbow A"]);
+    expect(l.rows).toEqual(["D2 · 10′", "3 bend "]);
     expect(s.labels.filter((x) => x.id.startsWith("ds:") && x.rows).map((x) => x.id)).toEqual(["ds:d1"]);
     expect(overlaps(box(l), markBox(m))).toBe(false);
     // two kinds — one under the other
@@ -92,7 +92,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     expect(scene(two, {}, 1, { selected: "d0", fittingText }).labels.find((x) => x.id === "ds:d0")!.rows).toEqual(["D1 · 10′", "2 elbow A", "1 elbow B", "1 offset 4″"]);
     // no length to say (an old estimate): the fittings alone
     const old = scene(box4, rulesOfVersion({}, "15"), 1, { selected: "d1", fittingText });
-    expect([dsLens(old), old.labels.find((x) => x.id === "ds:d1")!.rows]).toEqual([[], ["D2", "3 elbow A"]]);
+    expect([dsLens(old), old.labels.find((x) => x.id === "ds:d1")!.rows]).toEqual([[], ["D2", "3 bend "]]);
   });
   it("a right angle nobody holds is not written; its gutter, the corner or its point in the hand — it is", () => {
     const degs = (more: Partial<Parameters<typeof buildScene>[1]>) => scene(box4, {}, 1, more).labels.filter((l) => l.id.startsWith("corner:")).map((l) => l.text);
