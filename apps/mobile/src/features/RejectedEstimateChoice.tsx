@@ -6,7 +6,7 @@
  * #5505: «изменили, пока ваши правки ждали» of an estimate that is here is a choice between two versions — its own sheet (EstimateConflictSheet).
  * What each press does — features/signedMeanwhileModel.ts (pure, unit-tested). One hook (one window) per screen (#2715 М3).
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { router, type Href } from "expo-router";
 import { useStore } from "@/data/store";
 import { copyMoves, type RejectedOp } from "@/data/outboxRejected";
@@ -16,7 +16,7 @@ import { useI18n } from "@/i18n";
 import { useConfirm } from "@/ui/confirmDialog";
 import { useToast } from "@/ui/overlays";
 import { useHeldSheet } from "@/ui/heldSheet";
-import { conflictOf, sameEstimate } from "@/data/estimateConflict";
+import { conflictOf, sameEstimate, unreadVersion } from "@/data/estimateConflict";
 import { EstimateConflictSheet } from "./EstimateConflictSheet";
 import { canChooseSignedMeanwhile, chooseSignedMeanwhile, runSignedMeanwhileChoice, SIGNED_MEANWHILE_KEYS, signedMeanwhileAsk, type ChoiceDeps } from "./signedMeanwhileModel";
 
@@ -41,11 +41,30 @@ export function useRejectedEstimateChoice(): { dialog: ReactNode; can: (r: Rejec
   });
   const [open, setOpen] = useState<RejectedOp | null>(null);
   const sheet = useHeldSheet(open);
+  /** pressed before the server's version was read: read now, the sheet opens on it (never on the version the edits were made from) */
+  const waits = useRef<RejectedOp | null>(null);
+  useEffect(() => {
+    const r = waits.current;
+    if (!r || unreadVersion(db, r)) return;
+    waits.current = null;
+    if (two(r)) setOpen(r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
+  const readThenOpen = async (r: RejectedOp) => {
+    waits.current = r;
+    await store.refresh();
+    await new Promise((done) => setTimeout(done, 300)); // the read's own render
+    if (waits.current !== r) return;
+    waits.current = null;
+    toast.show(t("c5526.unread"), undefined, { tone: "bad" });
+  };
   const two = (r: RejectedOp) => {
+    if (can(r) && unreadVersion(db, r)) return true;
     const c = can(r) ? conflictOf(db, r, keepCosts(db)) : null;
     return !!c && !sameEstimate(c.diff);
   };
   const choose = (r: RejectedOp) => {
+    if (unreadVersion(db, r)) return readThenOpen(r);
     if (two(r)) return Promise.resolve(setOpen(r));
     // the estimate the card is about (href `/estimate/<id>`): the day the client signed, and its number for the copy's toast (Ж7)
     const est = db.estimates.find((e) => r.href.endsWith(`/${e.id}`));

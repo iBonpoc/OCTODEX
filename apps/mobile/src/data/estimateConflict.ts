@@ -111,11 +111,18 @@ export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
 
 const costsIn = (doc: Doc): Costs => Object.fromEntries(doc.options.flatMap((o) => o.lines.flatMap((l) => (l.unitCostCents === undefined ? [] : [[l.id, l.unitCostCents]]))));
 
+type Card = Pick<RejectedOp, "reason" | "href" | "estimateEdit">;
+/** the server's version is not read yet: the phone still has the one the edits were made from (or the edits themselves) — nothing to compare or name */
+export function unreadVersion(db: Pick<DB, "estimates">, r: Card): boolean {
+  const e = r.reason === "estimate_changed_meanwhile" ? db.estimates.find((x) => r.href === `/estimate/${x.id}`) : undefined;
+  return !!e && sameBase(r.estimateEdit?.base, e.serverVersion);
+}
+
 /** the card «изменили, пока ваши правки ждали» of an estimate that is on the phone: its two versions; null — another card, or nothing to compare with */
-export function conflictOf(db: Pick<DB, "estimates">, r: Pick<RejectedOp, "reason" | "href" | "estimateEdit">, seesCosts: boolean) {
+export function conflictOf(db: Pick<DB, "estimates">, r: Card, seesCosts: boolean) {
   if (r.reason !== "estimate_changed_meanwhile" || !r.estimateEdit?.doc?.settings) return null;
   const theirs = db.estimates.find((e) => r.href === `/estimate/${e.id}`);
-  if (!theirs?.doc) return null;
+  if (!theirs?.doc || unreadVersion(db, r)) return null;
   const side = (t: string, doc: Doc, costs: Costs | undefined): Side => ({ title: t, doc, ...(seesCosts && costs ? { costs } : {}) });
   return { theirs, diff: diffEstimates(side(r.estimateEdit.title, r.estimateEdit.doc, r.estimateEdit.costs), side(theirs.title, theirs.doc, costsIn(theirs.doc))) };
 }

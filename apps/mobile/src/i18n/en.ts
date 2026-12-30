@@ -8213,5 +8213,6 @@ export const en: Dict = {
   "c5526.kept": "The estimate stays as it is",
   "c5526.taken": "The estimate has your edits now",
   "c5526.moved": "The estimate has just changed again. Compare and choose once more",
+  "c5526.unread": "No answer from the server about what is in the estimate now. Try a little later",
   "c5526.why": "Compare the two versions and choose which one stays.",
 };

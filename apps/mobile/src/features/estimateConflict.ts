@@ -4,7 +4,7 @@
  */
 import type { DB, Estimate } from "@/data/types";
 import type { DeviceKind } from "@/data/deviceKind";
-import { conflictOf, sameEstimate, type EstimateDiff, type LineSaid, type OtherDiff } from "@/data/estimateConflict";
+import { conflictOf, sameEstimate, unreadVersion, type EstimateDiff, type LineSaid, type OtherDiff } from "@/data/estimateConflict";
 import type { RejectedOp } from "@/data/outboxRejected";
 import type { DictKey } from "@/i18n";
 import { summarize } from "./estimateDoc";
@@ -27,7 +27,7 @@ export function whoChanged(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "st
 export function conflictLabel(db: Pick<DB, "me" | "members" | "estimates">, r: RejectedOp): { key: DictKey; params?: { who: string } } | null {
   const e = r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? db.estimates.find((x) => r.href === `/estimate/${x.id}`) : undefined;
   if (!e) return null;
-  const w = whoChanged(db, e);
+  const w: Who = unreadVersion(db, r) ? { kind: "none" } : whoChanged(db, e);
   return { key: `c5526.card.${w.kind}` as DictKey, ...(w.kind === "name" ? { params: { who: w.who } } : {}) };
 }
 

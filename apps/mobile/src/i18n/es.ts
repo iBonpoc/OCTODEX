@@ -8213,5 +8213,6 @@ export const es: Dict = {
   "c5526.kept": "El presupuesto queda como está",
   "c5526.taken": "El presupuesto ya tiene sus cambios",
   "c5526.moved": "El presupuesto acaba de cambiar otra vez. Compare y elija de nuevo",
+  "c5526.unread": "El servidor no respondió qué hay ahora en el presupuesto. Intente un poco más tarde",
   "c5526.why": "Compare las dos versiones y elija cuál queda.",
 };

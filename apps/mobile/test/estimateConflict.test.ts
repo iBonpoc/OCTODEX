@@ -105,6 +105,14 @@ describe("the words", () => {
     expect(conflictLabel(db(e), card(doc(), { reason: "estimate_signed_meanwhile" }))).toBeNull();
     expect(JSON.stringify(view(est(doc(), { pricesHidden: true })))).not.toMatch(/\$/);
   });
+  it("the server's version is not read yet: the phone still has the one of the edits — nobody named, nothing compared, the card stays", () => {
+    const e = est(doc(), { serverVersion: V1, lastSave: { by: "u2", at: NOW } });
+    const r = card(doc(), { estimateEdit: { title: "T", customerId: "c", propertyId: "p", doc: doc(), base: V1 } });
+    expect(conflictLabel(db(e), r)).toEqual({ key: "c5526.card.none" });
+    expect(conflictOf(db(e), r, true)).toBeNull();
+    expect(withoutSettled([r], db(e), true)).toHaveLength(1);
+    expect(conflictOf(db(est(doc())), r, true)).not.toBeNull();
+  });
   it("С7 after a read: a card whose edits are in the estimate already goes; another one, a deleted estimate — stays", () => {
     const list = [card(doc()), card(doc([line({ quantity: "84" })]), { id: "r2" }), card(doc(), { id: "r3", href: "/estimate/gone" })];
     expect(withoutSettled(list, db(est(doc())), true).map((r) => r.id)).toEqual(["r2", "r3"]);

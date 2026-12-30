@@ -62,7 +62,8 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
   });
   // a page of the same site without the app, to put the queue in from (with routes on, Playwright drops the bare /favicon.ico — e2e 53701)
   const BLANK = `${BASE}/e2e-blank`;
-  const blank = (ctx) => ctx.route(BLANK, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>5526</p>" }));
+  let queue = "[]";
+  const blank = (ctx) => ctx.route(BLANK, (route) => route.fulfill({ status: 200, contentType: "text/html", body: `<script>localStorage.setItem("octo.outbox.v1", ${JSON.stringify(queue)})</script>` }));
   const signed = (ctx) => ctx.addInitScript(([k, v]) => {
     if (localStorage.getItem("e2e5526")) return;
     localStorage.setItem("e2e5526", "1");
@@ -75,21 +76,21 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     const d = doc(qty);
     const item = { id: q, owner: { userId: UID, companyId: CO }, at: new Date(Date.now() - 60_000).toISOString(), tries: 0,
       op: { k: "estimate.save", id: EST, versionId: id("9"), base: { versionId: VER, rowVersion: base }, customerId: CU, propertyId: PR, title: "Work 5526", doc: d, costs: {}, totalCents: qty * 900, depositCents: 0, marginPct: null, ...flag } };
+    queue = JSON.stringify([item]);
     await page.goto(BLANK);
-    await page.evaluate((x) => localStorage.setItem("octo.outbox.v1", JSON.stringify([x])), item);
     return q;
   };
   const emptied = (page) => page.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").length, null, { timeout: 30000 });
   const refusedCards = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length);
 
   // the first device: a context of its own, really sending its edits
-  const other = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US", timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
-  await installClock(other);
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US", timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
+  await installClock(ctx);
   try {
-    await signed(other); await signed(p.context());
-    const a = await other.newPage();
-    await serve(other); await serve(p.context());
-    await blank(other); await blank(p.context());
+    await signed(ctx); await signed(p.context());
+    const a = await ctx.newPage();
+    await serve(ctx); await serve(p.context());
+    await blank(ctx); await blank(p.context());
     const first = async (qty) => {
       const was = db.row;
       await edit(a, qty, was);
@@ -149,9 +150,14 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     q = await edit(p, 85, base);
     await h.go("/triage");
     await tid(`rejected-choose-${q}`).click({ timeout: 30000 });
+    // pressed at once: the sheet waits for the server's version, never compares with the one the edits were made from
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    const now = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/\$990\.00/.test(now) && /\$765\.00/.test(now), `С1 the version of the server now (${now})`);
     await tid("conflict-take").click();
     await tid(`rejected-choose-${q}`).waitFor({ state: "detached", timeout: 8000 });
-    await emptied(p);
+    // it waits its «Вернуть» window first: the server is asked, not the queue (which is written a moment later)
+    for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "85"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(db.doc.options[0].lines[0].quantity === "85" && db.total === 76500, `С1 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
 
     // С2, С3: nothing to choose — no card
@@ -178,6 +184,6 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     h.expect(/Смету отправили клиенту/.test(sent) && /Сделать копию с правками/.test(sent) && !/Взять с этого/.test(sent), `С4 a copy, never into the sent one (${sent})`);
     await h.shot("sent");
   } finally {
-    await other.close();
+    await ctx.close();
   }
 };
