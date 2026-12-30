@@ -824,7 +824,7 @@ function DrawCanvas() {
         const a = startAt(d, p0, tolIn());
         // on the picked gutter's ring (a free end): along the gutter it is a pull, across it a new gutter (decided on the first move)
         const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && runEnds(d, findCorners(d))[h.id]?.[h.end]?.kind === "cap";
-        dragRef.current = { kind: "line", a, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
+        dragRef.current = { kind: "line", a, from: p0, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
         setGhost({ a, b: a });
       }
     },
@@ -845,7 +845,7 @@ function DrawCanvas() {
       };
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
-        const far = Math.hypot(p[0] - g.a[0], p[1] - g.a[1]) > tolIn();
+        const far = Math.hypot(p[0] - (g.from ?? g.a)[0], p[1] - (g.from ?? g.a)[1]) > tolIn();
         if (run && far && alongAxis(run, g.a, p, tolIn())) {
           // along its own line: the end is taken and follows the finger (it may then leave the line: it swings, #818)
           dragRef.current = { kind: "pull", ...g.pullable, fromLine: true, from: g.a, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
@@ -857,12 +857,13 @@ function DrawCanvas() {
           sayAlong();
           return;
         }
-        if (far) dragRef.current = { kind: "line", a: g.a }; // across: a new gutter, as before
+        if (far) dragRef.current = { kind: "line", a: g.a, from: g.from }; // across: a new gutter, as before
       }
       if (g.kind === "line") {
         // a tick on every snap on entering it: another gutter's end, a step of 45° (DS §15.6); #1258: the ghost by the same decision
-        const key = drawSnap(d, g.a, p, tolIn(), undefined, lineSnap.current, snapDeg());
-        setGhost({ a: g.a, b: endByKey(g.a, strokeEnd(g.a, p, 1 / (cur.current.view?.k ?? 1)), key) });
+        const end = strokeEnd(g.a, p, 1 / (cur.current.view?.k ?? 1), g.from);
+        const key = drawSnap(d, g.a, end, tolIn(), undefined, lineSnap.current, snapDeg());
+        setGhost({ a: g.a, b: endByKey(g.a, end, key) });
         if (drawTick(key, lineSnap.current)) haptics.selection();
         lineSnap.current = key;
       }
@@ -945,8 +946,8 @@ function DrawCanvas() {
       const d = cur.current.drawing;
       const id = Crypto.randomUUID();
       // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
-      const endKey = g.kind === "line" ? drawSnap(d, g.a, plan(...pt(e)), tolIn(), undefined, lineSnap.current, snapDeg()) : undefined;
-      const lift = g.kind === "line" ? strokeEnd(g.a, plan(...pt(e)), 1 / (cur.current.view?.k ?? 1)) : plan(...pt(e)); // where the ghost ended
+      const lift = g.kind === "line" ? strokeEnd(g.a, plan(...pt(e)), 1 / (cur.current.view?.k ?? 1), g.from) : plan(...pt(e)); // where the ghost ended
+      const endKey = g.kind === "line" ? drawSnap(d, g.a, lift, tolIn(), undefined, lineSnap.current, snapDeg()) : undefined;
       const next = finishStroke(g, d, lift, tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
       if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint" || g.kind === "run") {
         if (e.canceled) setDrawing(g.before);

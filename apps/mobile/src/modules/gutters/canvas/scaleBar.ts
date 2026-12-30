@@ -227,16 +227,24 @@ const round125 = (n: number): number | null => {
   const ten = 10 ** Math.floor(Math.log10(n) + 0.005), v = [1, 2, 5, 10].map((d) => d * ten).find((q) => Math.abs(n / q - 1) < 0.01);
   return n > 0 && v !== undefined ? Number(v.toPrecision(1)) : null;
 };
+/** a map's bar has no number under this */
+const LEAST = 0.5;
 /**
  * The number entered on a bar of feet and metres against its other tick (#5515, founder 26.12: «написано 10 метров, но я случайно вбил 10 фут»): both of its
- * numbers are round, so the entered one says what stands at the other tick. Null — it may only be the unit picked (or is of neither: nothing is made up).
- * `other` — as entered, the other unit's number is this; `mine` — were it the other unit, the picked one's number is this. `other` null: it cannot be the picked unit.
+ * numbers are round, so were the entered one the other unit's, the picked unit's number would be this — it is on the bar or it is not, the person sees.
+ * Null — it may only be the unit picked, or is of neither: nothing is made up.
  */
-export function unitDoubt(mPerFt: number, n: number, unit: "ft" | "m"): { n: number; other: number | null; mine: number } | null {
-  const k = unit === "ft" ? mPerFt : 1 / mPerFt;
-  const own = round125(n), mine = own && round125(n / k);
-  return own && mine ? { n: own, other: round125(n * k), mine } : null;
+export function unitDoubt(mPerFt: number, n: number, unit: "ft" | "m"): { n: number; mine: number } | null {
+  const own = round125(n), mine = own && round125(unit === "ft" ? n / mPerFt : n * mPerFt);
+  return own && mine && mine >= LEAST ? { n: own, mine } : null;
 }
+/** how far an end of the line may stand from its tick to be that bar still, of the line's length */
+const STRAY = 0.05;
+/** does the line still stand on the bar's ticks: put right by hand — yes, taken to another thing — no, the bar says nothing of its length */
+export const onTicks = (line: { a: readonly [number, number]; b: readonly [number, number] }, a: readonly [number, number], b: readonly [number, number]): boolean => {
+  const off = (p: readonly [number, number], q: readonly [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  return Math.max(off(line.a, a), off(line.b, b)) <= off(a, b) * STRAY;
+};
 
 /** the picture's scale bar; null — none, or not sure. Every `next()` is a few milliseconds of work */
 export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | null> {

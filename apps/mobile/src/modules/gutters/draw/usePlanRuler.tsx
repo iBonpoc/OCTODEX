@@ -19,7 +19,7 @@ import type { History } from "../canvas/edit";
 import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced, unitTick } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
-import { unitDoubt } from "../canvas/scaleBar";
+import { onTicks, unitDoubt } from "../canvas/scaleBar";
 import type { Underlay } from "../canvas/underlay";
 import { setUnderlay } from "../data";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
@@ -67,8 +67,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [known, setKnown] = useState<number | null>(null); // the line came with its length: the window has it already
   const [found, setFound] = useState(false); // the points stand on a scale bar the program found
   const [last, setLast] = useState(false); // numbers stand all along the bar: the last one is asked
-  /** the bar is feet and metres on one line: where each begins. Null — it has one unit */
-  const [from, setFrom] = useState<{ ft: P; m: P; mPerFt: number } | null>(null);
+  /** the bar is feet and metres on one line: where each begins, their common end. Null — it has one unit */
+  const [from, setFrom] = useState<{ ft: P; m: P; end: P; mPerFt: number } | null>(null);
   /** the points being put: the first one let go, and what is under the finger now */
   const [first, setFirst] = useState<P | null>(null);
   const [aim, setAim] = useState<Aim | null>(null);
@@ -166,12 +166,12 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     const w = oddWidth(plan, lengthIn, line ?? undefined);
     return w === null ? null : t("mod.gutters.plan.ruler.doubt", { len: rulerLen(t, lengthIn, by), w: fmtLen(Math.round(w), fmt) });
   };
-  /** feet and metres on one line: the number belongs to the other unit, or may (10 ft beside 2 m, or 10 m beside 50 ft) */
+  /** feet and metres on one line: the number may be the other unit's (10 ft beside 2 m, or 10 m beside 50 ft). The points taken off the ticks — nothing is known */
   const other = (n: number, by: BarUnit) => {
-    const d = from && unitDoubt(from.mPerFt, n, by);
+    const d = from && line && onTicks(line, from[by], from.end) ? unitDoubt(from.mPerFt, n, by) : null;
     if (!d) return null;
     const to: BarUnit = by === "ft" ? "m" : "ft";
-    return { to, text: d.other === null ? t(`mod.gutters.plan.unit.is.${to}`, { n: d.n }) : t(`mod.gutters.plan.unit.see.${to}`, { n: d.n, other: `${d.other}\u00a0${to}`, mine: `${d.mine}\u00a0${by}` }) };
+    return { to, text: t(`mod.gutters.plan.unit.see.${to}`, { n: d.n, mine: `${d.mine}\u00a0${by}` }) };
   };
   /** the points say no scale: said while they stand so, the number and the points stay */
   const stop = asked && tooClose(plan, asked) ? { text: t("mod.gutters.plan.ruler.close"), label: t("mod.gutters.plan.ruler.again") } : null;
@@ -200,7 +200,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       setFound(true);
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
-      if (ft && m && bar.from) setFrom({ ft, m, mPerFt: bar.from.mPerFt });
+      if (ft && m && bar.from) setFrom({ ft, m, end: b, mPerFt: bar.from.mPerFt });
     });
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a photo

@@ -59,17 +59,19 @@ function wholeEnd(a: P, p: P): P {
 export const DRAW_SLOP_PX = space[3];
 /**
  * Where the line being drawn ends for the finger at `p` (#5515, founder 26.12: «должна быть минимум вообще 1 фут»; DS §19а). `px` — inches of the plan in
- * one pixel. A finger is told from a tap only after `DRAW_SLOP_PX`, and far out these are 3 ft and more: no shorter line could be drawn. So there the line
- * begins with `MIN_RUN_IN` and comes up to the finger by twice that way; from there on, and wherever a foot is longer than the slop, it is the finger's own
- * place. Back at the start (half the slop) — no line.
+ * one pixel; `from` — where the finger touched: the line starts at `a`, the end near it (up to a finger's reach off), but the way is the finger's own.
+ * A finger is told from a tap only after `DRAW_SLOP_PX`, and far out these are 3 ft and more: no shorter line could be drawn. So there the line begins with
+ * `MIN_RUN_IN` along the finger's way and comes up to the finger by twice the slop; from there on, and wherever a foot is longer than the slop, it is the
+ * finger's own place. Back at the start (half the slop) — no line.
  */
-export function strokeEnd(a: P, p: P, px: number): P {
+export function strokeEnd(a: P, p: P, px: number, from: P = a): P {
   const slop = DRAW_SLOP_PX * px;
-  const d = Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const v: P = [p[0] - from[0], p[1] - from[1]], d = Math.hypot(v[0], v[1]);
   if (!(slop > MIN_RUN_IN) || d >= 2 * slop) return p;
   if (d < slop / 2) return a;
-  const L = MIN_RUN_IN + (Math.max(0, d - slop) / slop) * (2 * slop - MIN_RUN_IN);
-  return [a[0] + ((p[0] - a[0]) / d) * L, a[1] + ((p[1] - a[1]) / d) * L];
+  const w = Math.max(0, d - slop) / slop;
+  const L = (MIN_RUN_IN + w * (2 * slop - MIN_RUN_IN)) / d;
+  return [a[0] + v[0] * L + (from[0] - a[0]) * w, a[1] + v[1] * L + (from[1] - a[1]) * w];
 }
 
 /**
@@ -77,7 +79,10 @@ export function strokeEnd(a: P, p: P, px: number): P {
  * a step of 45° from the start (the step as the key), or nothing (null). The same rules as `endAt`, but decided by the finger's
  * DISTANCE / ANGLE with a hysteresis (`prev` — the key of the last frame: left only past 1.5 × the window), not by whether the rounded
  * point equals a snapped one — a wobble of an inch at the edge of a window gave a tick every other frame.
+ * An end holds only a line that has come at least twice nearer to it than to its own start (`END_NEARER`, #5515): the far end of the short gutter the line
+ * goes on from, a finger's width away, held every short line to the side, and it was refused as that gutter once more.
  */
+export const END_NEARER = 2;
 /** the angle between two directions, 0…π, across the cut at ±180° */
 const angDiff = (a: number, b: number): number => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
 
@@ -86,7 +91,7 @@ export function drawSnap(d: Drawing, a: P, p: P, tolIn: number, except?: string,
   let best: P | null = null, bd = Infinity;
   for (const e of ends) {
     const dist = Math.hypot(e[0] - p[0], e[1] - p[1]);
-    const lim = prev === `e:${e[0]},${e[1]}` ? tolIn * SNAP_LEAVE_RATIO : tolIn;
+    const lim = Math.min(tolIn, Math.hypot(p[0] - a[0], p[1] - a[1]) / END_NEARER) * (prev === `e:${e[0]},${e[1]}` ? SNAP_LEAVE_RATIO : 1);
     if (dist <= lim && dist < bd) { best = e; bd = dist; }
   }
   if (best) return `e:${best[0]},${best[1]}`;
@@ -1108,7 +1113,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number, /** what is under th
 }
 
 /** a one-finger stroke in progress */
-export type Stroke = { kind: "line"; a: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing; /** how far from its point it was taken (canvas/touch.ts `dsGrab`) */ off?: P } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: Tol } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: Tol } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null };
+export type Stroke = { kind: "line"; a: P; /** where the finger touched down: the way is counted from it (`strokeEnd`) */ from?: P; /** a long press on a free cap: along the gutter's axis it turns into a pull (#504) */ pullable?: { id: string; end: 0 | 1; before: Drawing } } | { kind: "end"; id: string; end: 0 | 1; before: Drawing } | { kind: "ds"; id: string; before: Drawing; /** how far from its point it was taken (canvas/touch.ts `dsGrab`) */ off?: P } | { kind: "corner"; cornerId: string; before: Drawing; /** where the finger touched down: the joint moves by the finger's move from it, never jumps to it */ from?: P; /** the sides held (at 45° steps or in their own direction) by the last frame — which magnet each (#1258) */ held: [CornerHold, CornerHold]; /** the width of the magnets' windows in plan inches (pixels ÷ scale, taken with the corner) and the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null } | { kind: "run"; id: string; before: Drawing; /** where the finger touched down: the gutter moves by the finger's move from it */ from: P; /** the step of 45° the move was held on by the last frame (#4099) */ held: number | false; tol: Tol } | { kind: "joint"; /** the joint's point before the drag */ at: P; before: Drawing; /** where the finger touched down */ from: P; /** the magnets held by the last frame, one per side (#4096) */ held: CornerHold[]; tol: Tol } | { kind: "pull"; id: string; end: 0 | 1; before: Drawing; /** begun with «Желоб»: like drawing on straight, the length window opens after it */ fromLine?: boolean; /** where the finger touched down: the end moves by the finger's move from it */ from?: P; /** the step of 45° held by the last frame (the window's hysteresis) */ held?: number | null; /** as the corner's: the window's width in plan inches, the end snapped to by the last frame */ tol?: Tol; onEnd?: P | null };
 
 /** the frame of a downspout's drag: the finger less the place it was taken by */
 export const dragDs = (g: { id: string; before: Drawing; off?: P }, p: P): Drawing => moveDs(g.before, g.id, g.off ? [p[0] - g.off[0], p[1] - g.off[1]] : p);

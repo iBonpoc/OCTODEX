@@ -7,9 +7,9 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { size as sizes } from "@octo/design-tokens";
-import { DRAW_SLOP_PX, drawSnap, endByKey, finishStroke, MIN_RUN_IN, strokeEnd } from "../src/modules/gutters/canvas/edit";
+import { DRAW_SLOP_PX, drawSnap, endByKey, finishStroke, MIN_RUN_IN, startAt, strokeEnd } from "../src/modules/gutters/canvas/edit";
 import { idleState, pinchFrame, pinchLimit } from "../src/modules/gutters/canvas/gestureState";
-import { unitDoubt } from "../src/modules/gutters/canvas/scaleBar";
+import { onTicks, unitDoubt } from "../src/modules/gutters/canvas/scaleBar";
 import { fitView, zoomLimits } from "../src/modules/gutters/canvas/scene";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
 
@@ -75,17 +75,78 @@ describe("the shortest line is 1 ft at any scale", () => {
   });
 });
 
+describe("a short line beside other gutters (review of #5515)", () => {
+  const run = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs });
+  /** the gutter a finger leaves that touched at `from` and went `way` px at `deg`, on the drawing `d`, frame by frame as the canvas does; null — none */
+  const go = (d: Drawing, k: number, from: P, way: number, deg: number): DrawnRun | null => {
+    const px = 1 / k, tol = 22 * px, a = startAt(d, from, tol), r = (deg * Math.PI) / 180;
+    let key: string | null = null, end: P = a;
+    for (let w = Math.min(way, DRAW_SLOP_PX); ; w = Math.min(way, w + 1)) {
+      end = strokeEnd(a, [from[0] + w * px * Math.cos(r), from[1] + w * px * Math.sin(r)], px, from);
+      key = drawSnap(d, a, end, tol, undefined, key);
+      if (w >= way) break;
+    }
+    const next = finishStroke({ kind: "line", a, from }, d, end, tol, false, { id: "N", attrs }, key);
+    return next.runs.find((x) => x.id === "N") ?? null;
+  };
+  const long = (r: DrawnRun | null) => (r ? Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) : 0);
+
+  it("from the end of a gutter of 1 ft, to the side: 1 ft at once, every length after it", () => {
+    for (const k of [0.127, 0.277, 0.417, 0.7]) {
+      const d: Drawing = { runs: [run("G", [0, 0], [12, 0])], downspouts: [] };
+      for (const deg of [90, -90, 60, -45]) {
+        let was = 0;
+        for (let way = DRAW_SLOP_PX; way <= 40; way++) {
+          const len = long(go(d, k, [12, 0], way, deg));
+          expect(len, `k ${k}, ${deg}°, ${way} px`).toBeGreaterThanOrEqual(Math.max(MIN_RUN_IN, was - 1.5));
+          if (way === DRAW_SLOP_PX) expect(len, `k ${k}, ${deg}°`).toBeLessThan(MIN_RUN_IN + 2);
+          was = len;
+        }
+      }
+    }
+    // near enough to be seen — the finger's own place
+    expect(long(go({ runs: [run("G", [0, 0], [12, 0])], downspouts: [] }, 1, [12, 0], 14, 90))).toBe(14);
+  });
+  it("another's end a finger's width away does not hold it either; brought to it — joined", () => {
+    const k = 0.277, d: Drawing = { runs: [run("F", [0, 48], [-300, 48])], downspouts: [] };
+    expect(long(go({ ...d, runs: [...d.runs, run("G", [0, 0], [-300, 0])] }, k, [0, 0], DRAW_SLOP_PX, -90))).toBe(12);
+    const up = Array.from({ length: 13 }, (_, i) => go({ ...d, runs: [...d.runs, run("G", [0, 0], [-300, 0])] }, k, [0, 0], DRAW_SLOP_PX + i, 90));
+    expect(up.some((r) => r?.b[0] === 0 && r.b[1] === 48)).toBe(true);
+  });
+  it("the fourth side closes the house on the first gutter's far end, a long side and a short one", () => {
+    for (const [w, h] of [[480, 360], [480, 48]] as const) {
+      const d: Drawing = { runs: [run("A", [0, 0], [w, 0]), run("B", [w, 0], [w, h]), run("C", [w, h], [0, h])], downspouts: [] };
+      const way = Math.max(h * 0.277 - 8, 16); // let go short of it, or (a side shorter than the slop) a little past it
+      expect(go(d, 0.277, [0, h], way, -90)?.b, `${w}×${h}`).toEqual([0, 0]);
+    }
+  });
+  it("touched beside the end: the line starts from the end, the way is the finger's", () => {
+    const k = 0.3, d: Drawing = { runs: [run("G", [0, 0], [-400, 0])], downspouts: [] };
+    for (const from of [[60, 0], [-20, 50], [0, -65], [40, 40]] as P[]) for (const deg of [90, -90, 40]) {
+      const r = go(d, k, from, DRAW_SLOP_PX, deg);
+      expect(r?.a, `${from}`).toEqual([0, 0]);
+      expect(long(r), `${from}, ${deg}°`).toBeLessThan(MIN_RUN_IN + 2);
+    }
+    // and it is under the finger from twice the slop on
+    expect(strokeEnd([0, 0], [60, 80], 1 / k, [60, 0])).toEqual([60, 80]);
+  });
+});
+
 describe("whose number is it: a bar of feet and metres", () => {
-  it("10 may be feet beside 2 m or metres beside 50 ft: asked", () => {
-    expect(unitDoubt(0.2, 10, "ft")).toEqual({ n: 10, other: 2, mine: 50 });
-    expect(unitDoubt(0.2, 10, "m")).toEqual({ n: 10, other: 50, mine: 2 });
-    expect(unitDoubt(0.5, 10, "ft")).toEqual({ n: 10, other: 5, mine: 20 });
+  it("10 may be feet beside 2 m or metres beside 50 ft: asked by the number to look for", () => {
+    expect(unitDoubt(0.2, 10, "ft")).toEqual({ n: 10, mine: 50 });
+    expect(unitDoubt(0.2, 10, "m")).toEqual({ n: 10, mine: 2 });
+    expect(unitDoubt(0.5, 10, "ft")).toEqual({ n: 10, mine: 20 });
+    expect(unitDoubt(0.25, 5, "ft")).toEqual({ n: 5, mine: 20 });
+    expect(unitDoubt(0.4, 20, "ft")).toEqual({ n: 20, mine: 50 });
   });
-  it("5 m on a bar of 20 ft and 5 m entered as feet: it can be no feet", () => {
-    expect(unitDoubt(0.25, 5, "ft")).toEqual({ n: 5, other: null, mine: 20 });
-    expect(unitDoubt(0.4, 20, "ft")).toEqual({ n: 20, other: null, mine: 50 });
+  it("the picked unit's own number, a number of neither, a number no map has: not a word", () => {
+    for (const [r, n, u] of [[0.2, 50, "ft"], [0.25, 20, "ft"], [0.25, 5, "m"], [0.5, 20, "ft"], [0.4, 50, "ft"], [0.4, 20, "m"], [0.2, 9, "ft"], [0.25, 10, "ft"], [0.2, 0, "ft"], [0.2, 1, "m"]] as const) expect(unitDoubt(r, n, u), `${n} ${u} of ${r}`).toBeNull();
   });
-  it("the picked unit's own number, and a number of neither: not a word", () => {
-    for (const [r, n, u] of [[0.2, 50, "ft"], [0.25, 20, "ft"], [0.25, 5, "m"], [0.5, 20, "ft"], [0.4, 50, "ft"], [0.4, 20, "m"], [0.2, 9, "ft"], [0.25, 10, "ft"], [0.2, 0, "ft"]] as const) expect(unitDoubt(r, n, u), `${n} ${u} of ${r}`).toBeNull();
+  it("the points still on the ticks — asked; taken off them — not", () => {
+    const [a, b] = [[0, 0], [200, 0]] as const;
+    expect(onTicks({ a: [6, 3], b: [200, -4] }, a, b)).toBe(true);
+    expect(onTicks({ a, b: [170, 0] }, a, b)).toBe(false);
+    expect(onTicks({ a: [0, 30], b }, a, b)).toBe(false);
   });
 });
