@@ -10,6 +10,7 @@ import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { useConfirm } from "@/ui/confirmDialog";
+import { leaveAsk } from "@/features/changeOrder/signedChangeWords";
 import { askCameraAccess } from "@/features/cameraAccess";
 import { PhotoSourceSheet } from "@/features/PhotoSourceSheet";
 import { showDocument } from "@/ui/docViewStore";
@@ -127,6 +128,12 @@ export function WindowsSection() {
             />
           </View>
           {answer !== null ? <View testID="showcase-confirm-answer"><T v="caption" tone="mut">{answer}</T></View> : null}
+        </View>
+      </Card>
+      <Card>
+        {/* #5522: the way back is the «✕» and a tap beside the window — the two steps in one row */}
+        <View testID="showcase-confirm2">
+          <Button label={t("ds.confirm2.show")} variant="secondary" onPress={async () => setAnswer((await ask({ ...leaveAsk(t, t("mod.gutters.sig.off", { list: "D3" })), testID: "confirm-dialog" })) ?? t("sheet.keepEditing"))} />
         </View>
       </Card>
       {dialog}

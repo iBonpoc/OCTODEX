@@ -46,7 +46,21 @@ import {
   overWholeJob,
 } from "./changeOrderSheetRule";
 import { ChangeOrderSign } from "./ChangeOrderSign";
+import { SignedChangeForm } from "./SignedChangeForm";
+import { boughtAlready, type SignedChangeDoc } from "./signedChange";
+import { jobMaterialRows } from "@/features/jobMaterials";
+import { modulePurchaseLines } from "@/modules/registry";
 import type { ConsentShown } from "@/data/esign";
+
+/** #5522: a change of the signed work made in a module's drawing — the lines are ready, a person puts only what is kept for the materials */
+export interface ReadyChange {
+  /** «Убрать D3» */
+  title: string;
+  /** the document; null — it cannot be counted on this phone. A stable function (`useCallback`): it counts the drawing twice */
+  doc: (keepCents: number) => (SignedChangeDoc & { id: ID; drifted: boolean }) | null;
+  /** the client agreed, or the link went to him */
+  onDone: (how: "agreed" | "sent", changeOrderId: ID) => void;
+}
 
 export function ChangeOrderSheet({
   jobId,
@@ -56,7 +70,9 @@ export function ChangeOrderSheet({
   customerId,
   showMoney,
   onCreditNote,
+  made,
 }: {
+  made?: ReadyChange;
   jobId: ID;
   visible: boolean;
   onClose: () => void;
@@ -110,11 +126,16 @@ export function ChangeOrderSheet({
   };
 
   const tax = changeOrderTax(db, jobId);
-  const coLines = lines.map((l) =>
+  const [keep, setKeep] = useState(0);
+  const badKeep = useRef(false);
+  const makeDoc = made?.doc;
+  const doc = useMemo(() => (makeDoc && visible ? makeDoc(keep) : null), [makeDoc, visible, keep]);
+  const bought = useMemo(() => (doc && doc.amountCents < 0 ? boughtAlready(jobMaterialRows(db, jobId, modulePurchaseLines(db, jobId)), doc.lines) : []), [doc, db, jobId]);
+  const coLines = made ? (doc?.lines ?? []) : lines.map((l) =>
     toChangeOrderLine(l, showMoney, minus.has(l.id)),
   );
   const { amountCents } = changeOrderCount(coLines, tax);
-  const ready = sheetReady(lines);
+  const ready = made ? !!doc?.ready : sheetReady(lines);
   // #3866 (spec 82 §14.3 Ф4, Ф5; rule 5 — no countdown): the yes makes a new invoice that goes to the client at once — said
   // over the step before the tap («что будет», MainAction.note); the tech sees no sums — the words without one
   const newInvoice = ready && way !== "link" ? newInvoiceCents(db, jobId, amountCents) : null;
@@ -130,10 +151,14 @@ export function ChangeOrderSheet({
   const creditNote = credit > 0 && !over ? (showMoney ? t("chg.creditNote", { amount: money(credit) }) : t("chg.creditNoteNoSum")) : undefined;
   // DS §11 п.3: the main button is always on — pressed with no line it says so under «Из каталога», scrolls there, vibrates
   const linesField = form.field("chg-lines");
+  const keepField = form.field("chg-keep");
+  const needText = made ? (doc ? t("chg.sig.needPrice") : t("chg.sig.unknown")) : t("chg.needLine");
   // the limit is said on the lines themselves (their frame, the error under them), not on «Из каталога» (design review)
   const limitField = form.field("chg-limit");
   const problems = !ready
-    ? [{ id: "chg-lines", text: t("chg.needLine") }]
+    ? [{ id: "chg-lines", text: needText }]
+    : doc && (badKeep.current || keep > doc.keepMaxCents)
+      ? [{ id: "chg-keep", text: t("chg.sig.keepMax", { max: money(doc.keepMaxCents) }) }]
     : over
       ? [
           {
@@ -155,6 +180,7 @@ export function ChangeOrderSheet({
   const reset = () => {
     setLines([]);
     setMinus(new Set());
+    setKeep(0);
     setOpen(null);
     setPage("form");
     setWay("manual");
@@ -190,7 +216,7 @@ export function ChangeOrderSheet({
     return false;
   };
   const put = (svg?: string, shown?: ConsentShown): boolean => {
-    const saved = store.saveChangeOrder({ jobId, lines: coLines });
+    const saved = store.saveChangeOrder({ ...(doc ? { id: doc.id } : {}), jobId, lines: coLines });
     if (!saved.ok) return refused(`chg.err.${saved.reason}`);
     if (way === "link") return sendLink(saved.id, saved.undo);
     const ok = store.approveChangeOrder(saved.id, way, svg, shown);
@@ -207,6 +233,7 @@ export function ChangeOrderSheet({
       store.undoTogether([saved.undo, ok.undo]),
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
+    made?.onDone("agreed", saved.id);
     close();
     // #5330: signed here — the card, where «Send the client a copy» stands by the signature (not the technician: no link for him;
     // not over the credit note's choice, which the job opens)
@@ -225,6 +252,7 @@ export function ChangeOrderSheet({
     }
     haptics.success();
     toast.show(store.online ? t("chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
+    made?.onDone("sent", id);
     close();
     router.push(`/change-order/${id}`);
     return true;
@@ -237,13 +265,13 @@ export function ChangeOrderSheet({
         main={{
           // #3853: the link way — «Отправить клиенту»; a minus in all — «Убрать · −$X», never «Добавить · −$X» (design review #3854)
           label: addLabel(
-            way === "link" ? t("chg.sendMenu") : amountCents < 0 ? t("chg.removeAdd") : t("chg.add"),
+            way === "link" ? t("chg.sendMenu") : amountCents < 0 ? t("chg.removeAdd") : made && !amountCents ? t("chg.fab") : t("chg.add"),
             amountCents,
             showMoney,
             money,
           ),
           onPress: () => form.submit([...wrongNumbers(), ...problems], () => add()),
-          reason: ready ? (newInvoiceNote ?? creditNote) : t("chg.needLine"),
+          reason: ready ? (newInvoiceNote ?? creditNote) : needText,
           note: ready && (newInvoiceNote || creditNote) ? true : undefined,
           testID: "chg-add",
         }}
@@ -256,8 +284,8 @@ export function ChangeOrderSheet({
       onClose={close}
       title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
       height="large"
-      help={page === "form" ? { body: t(showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") } : undefined}
-      dirty={lines.length > 0}
+      help={page === "form" ? { body: t(made ? "chg.sig.help" : showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") } : undefined}
+      dirty={lines.length > 0 || keep > 0}
       onBack={page === "catalog" ? () => setPage("form") : undefined}
       footer={footer}
     >
@@ -361,7 +389,11 @@ export function ChangeOrderSheet({
               </View>
             </Anchored>
           ) : null}
-          <Anchored field={linesField}>
+          {made ? (
+            <Anchored field={linesField}>
+              {doc ? <SignedChangeForm title={made.title} doc={doc} drifted={doc.drifted} bought={bought} keep={keep} onKeep={setKeep} onBadKeep={(on) => { badKeep.current = on; }} keepField={keepField} /> : null}
+            </Anchored>
+          ) : <Anchored field={linesField}>
             <Card>
               <ActionRow
                 testID="chg-from-catalog"
@@ -404,7 +436,7 @@ export function ChangeOrderSheet({
                 />
               ) : null}
             </Card>
-          </Anchored>
+          </Anchored>}
           <SectionTitle title={t("chg.how")} />
           <ChoiceList<ChangeOrderWay>
             testID="chg-way"

@@ -5,18 +5,19 @@
  * left (`ghost`), the step on the right; else a column, the step(s) first, the way back last. A dangerous step is `danger`, a chosen
  * one `primary`. The scrim does NOT close it; Esc and Android «Назад» are the way back. It scales from `alertScale` with the fade in
  * `durBase` (reduced motion: the fade only, in `durFast`). No vibration. Read out as an alert (web: `alertdialog`, labelled by its title).
+ * With `close` (#5522) the way back is the «✕» at the title and a tap beside the window; the two steps then stand in one row, never a column.
  * `useConfirm` asks with a promise: `await ask({...})` → the key pressed, or null for the way back.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { confirmQueue } from "./confirmQueue";
 import { NestRadius } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
-import { Modal, Platform, View, useWindowDimensions } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { component, motion, radius, space } from "@octo/design-tokens";
 import { useReducedFadeIn } from "./dissolve";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "./controls";
+import { Button, IconButton } from "./controls";
 import { ALL_ORIENTATIONS, Glass } from "./overlays";
 import { useOpenLayer } from "./openLayers";
 import { T } from "./primitives";
@@ -36,7 +37,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
   const fadeIn = useReducedFadeIn(!!ask);
   const w = Math.min(width - 2 * space[6], component.alertMaxW);
   const back = ask?.actions.find((a) => a.tone === "cancel");
-  const layout = ask ? confirmLayout(ask.actions) : null;
+  const layout = ask ? confirmLayout(ask.actions, !!ask.close) : null;
   // the web: react-native-web's Modal closes on an Escape KEYUP — the keyup of the very Esc that asked (Screen's «up» on keydown)
   // closed the question it had just opened when the window mounted between the two (#2774). Esc is the way back only for a
   // press that went down while the question was up.
@@ -55,8 +56,9 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
   const textId = "confirm-dialog-text";
   return (
     <Modal transparent visible={!!ask} animationType="none" onRequestClose={() => (Platform.OS !== "web" || escDown.current ? onPick(back ? back.key : null) : undefined)} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
-      {/* the scrim: it does not close the question (DS Б3) */}
+      {/* the scrim: it closes the question only when the way back is not a button (`close`, DS Б3) */}
       <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.durFast)} exiting={reduce ? undefined : FadeOut.duration(motion.durFast)} style={[{ flex: 1, backgroundColor: c.scrim, alignItems: "center", justifyContent: "center" }, fadeIn]}>
+        {ask?.close ? <Pressable testID="confirm-dialog-scrim" accessible={false} tabIndex={-1} onPress={() => onPick(null)} style={StyleSheet.absoluteFill} /> : null}
         {ask && layout ? (
           <Animated.View
             entering={reduce ? FadeIn.duration(motion.durFast).reduceMotion(ReduceMotion.Never) : pop}
@@ -69,9 +71,14 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
             <Glass strong style={{ borderRadius: NEST_OUTERS.dialog.r, padding: NEST_OUTERS.dialog.pad, gap: space[4] }}>
               <NestRadius r={NEST_OUTERS.dialog.r} pad={NEST_OUTERS.dialog.pad}>
               <View style={{ gap: space[2] }}>
-                <T v="heading" {...({ nativeID: titleId } as object)}>
-                  {ask.title}
-                </T>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[2] }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="heading" {...({ nativeID: titleId } as object)}>
+                      {ask.title}
+                    </T>
+                  </View>
+                  {ask.close ? <IconButton icon="close" label={ask.close} onPress={() => onPick(null)} testID="confirm-dialog-close" /> : null}
+                </View>
                 {ask.text ? (
                   <T v="body" tone="mut" {...({ nativeID: textId } as object)}>
                     {ask.text}
@@ -81,7 +88,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
               <View style={{ flexDirection: layout.how === "row" ? "row" : "column", gap: space[2] }}>
                 {layout.order.map((a) => (
                   <View key={a.key} testID={a.testID} style={layout.how === "row" ? { flex: 1, minWidth: 0 } : undefined}>
-                    <Button label={a.label} full variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
+                    <Button label={a.label} full size={ask.close ? "bar" : undefined} variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
                   </View>
                 ))}
               </View>

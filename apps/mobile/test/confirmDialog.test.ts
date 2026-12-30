@@ -14,6 +14,12 @@ describe("ConfirmDialog layout (DS Б3)", () => {
     expect(r.how).toBe("column");
     expect(r.order.map((a) => a.key)).toEqual(["mine", "theirs", "back"]);
   });
+  it("the way back is the «✕» (#5522): two steps in one row whatever their words are, as given; three — a column as before", () => {
+    const two = [{ key: "drop", label: "Убрать правку", tone: "danger" as const }, { key: "keep", label: "Оставить черновик до ответа клиента", tone: "primary" as const }];
+    expect(confirmLayout(two, true)).toEqual({ how: "row", order: two });
+    expect(confirmLayout(two).how).toBe("column");
+    expect(confirmLayout([...two, { key: "x", label: "Ещё" }], true).how).toBe("column");
+  });
   it("a long label: a column even for two", () => {
     const r = confirmLayout([{ key: "no", label: "Продолжить правку", tone: "cancel" }, { key: "yes", label: "Отменить изменения", tone: "danger" }]);
     expect(r.how).toBe("column");
