@@ -6,7 +6,7 @@
  * Pure: test/changeOrders.test.ts.
  */
 import { changeOrderInvoiceDue, changeOrderTotals, type TaxContext } from "@octo/estimating-engine";
-import type { ChangeOrder, ChangeOrderLine, DB, ID, Invoice } from "./types";
+import type { ChangeOrder, ChangeOrderLine, DB, ID, Invoice, Job } from "./types";
 import { tFor, type DocLang } from "@/i18n/translate";
 import { docLanguageFor } from "./people";
 import type { ConsentShown } from "./esign";
@@ -107,7 +107,7 @@ const contentOf = (lines: readonly ChangeOrderLine[], reason: string | undefined
   JSON.stringify([lines.map(({ unitCostCents: _c, ...l }) => ({ ...l, quantity: l.quantity.trim() })), reason ?? null, amountCents]);
 const costsOf = (lines: readonly ChangeOrderLine[]) => JSON.stringify(lines.map((l) => [l.id, l.unitCostCents ?? null]));
 
-export type ChangeOrderSaveRefusal = "bad_doc" | "locked" | "not_found";
+export type ChangeOrderSaveRefusal = "bad_doc" | "locked" | "not_found" | "job_closed";
 
 /**
  * a save of a draft: the change order as the phone keeps it and the op to queue (null — nothing changed, nothing to send).
@@ -203,9 +203,12 @@ export const CHANGE_ORDER_MOVES: Readonly<Record<ChangeOrder["status"], readonly
 };
 export const coMayMove = (from: ChangeOrder["status"], to: ChangeOrder["status"]): boolean => CHANGE_ORDER_MOVES[from].includes(to);
 
-/** the job was cancelled (db.cancelledJobs): the server refuses a send or a decline (change_order_job_closed). A «closed»
- *  job is not told apart from «done» on the phone (statusMap) — that refusal comes back as a card */
+/** the job was cancelled (db.cancelledJobs): it takes nothing, not even the client's late signature (change_order_job_closed) */
 export const coJobCancelled = (d: Pick<DB, "cancelledJobs">, jobId: ID): boolean => (d.cancelledJobs ?? []).some((j) => j.id === jobId);
+
+/** #5522: the job takes no change order — the server's own test on a save, a send, an approval and a decline (jobs.status 'closed' or
+ *  'cancelled' → change_order_job_closed). A completed job does take them (#3860): the phone shows both as `done`, `closed` tells */
+export const coJobClosed = (d: Pick<DB, "cancelledJobs">, job: Pick<Job, "id" | "closed">): boolean => !!job.closed || coJobCancelled(d, job.id);
 
 /** a move of status the server makes with `row_version + 1` (its t10): the phone keeps the version it will then hold */
 const bumped = (co: ChangeOrder): Pick<ChangeOrder, "rowVersion"> => (co.rowVersion !== undefined ? { rowVersion: co.rowVersion + 1 } : {});

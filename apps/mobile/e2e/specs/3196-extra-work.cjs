@@ -182,6 +182,29 @@ exports.run = async (h) => {
   await tid("job-screen-create").waitFor({ timeout: 8000 });
   await openPlus();
   h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "С18: a completed job — «＋ → Изменить заказ» is there");
+  // #5522 — …and the client's «yes» passes: the final is paid — a new invoice; the final and the job's status as they were
+  const raw4 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw4.db.invoices = raw4.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: i.totalCents } : i));
+  await h.seed("octo.db.v5", raw4);
+  const paid = { fin: raw4.db.invoices.find((i) => i.id === "i2").totalCents, sum: raw4.db.jobs.find((j) => j.id === "j4").amountCents, ids: raw4.db.changeOrders.map((c) => c.id) };
+  await h.go("/job/j4");
+  await tid("job-screen-create").waitFor({ timeout: 8000 });
+  await openPlus();
+  await tid("job-create-changeOrder").click();
+  await tid("chg-from-catalog").click();
+  await p.locator('[data-testid^="chg-cat-"]').locator("visible=true").first().click();
+  await tid("chg-lines").waitFor({ timeout: 4000 });
+  await tid("chg-add").click();
+  await sheetGone(p);
+  const agreed = () => p.waitForFunction((ids) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j4" && c.status === "approved" && !ids.includes(c.id)), paid.ids, { timeout: 4000 });
+  h.expect(await waited(agreed()), "#5522: a completed job — «Клиент согласился» is taken");
+  const db4 = await h.db();
+  const co4 = db4.changeOrders.find((c) => c.jobId === "j4" && !paid.ids.includes(c.id));
+  const j4 = db4.jobs.find((j) => j.id === "j4");
+  h.expect(co4 && db4.invoices.find((i) => i.id === co4.billedInvoiceId)?.totalCents === co4.amountCents, "#5522: a new invoice of its sum");
+  h.expect(db4.invoices.find((i) => i.id === "i2").totalCents === paid.fin, "#5522: the paid final is not changed");
+  h.expect(j4.status === "done" && j4.amountCents === paid.sum + co4?.amountCents, "#5522: the job's sum grew, it is still completed");
+  await h.shot("done-job-added");
 
   // С18 — «Да, выполнена» with a draft change order: one warning (j2 going, its only visit paid — as spec 65)
   await p.evaluate(() => {

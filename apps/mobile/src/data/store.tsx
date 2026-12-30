@@ -71,7 +71,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coJobClosed, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -3908,7 +3908,9 @@ export function StoreProvider({
       saveChangeOrder: ({ id, jobId, lines, reason }) => {
         const d0 = dbRef.current;
         const coId = id ?? uid();
-        if (!findJob(d0, jobId)) return { ok: false, reason: "not_found" };
+        const job = findJob(d0, jobId);
+        if (!job) return { ok: false, reason: "not_found" };
+        if (coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         const cur = (d0.changeOrders ?? []).find((c) => c.id === coId);
         // the server's checks first (never queue what it is sure to refuse); no version guessed — changeOrderSave
         const r = changeOrderSave(cur, { id: coId, jobId, lines, ...(reason !== undefined ? { reason } : {}) }, changeOrderTax(d0, jobId), ownSaveWaits(coId));
@@ -3925,7 +3927,7 @@ export function StoreProvider({
         if (!job) return { ok: false, reason: "not_found" };
         // the client's signature by the link: the demo's page only — a phone of the company never signs for the client in the cloud
         if (method === "portal" && modeRef.current === "cloud") return { ok: false, reason: "locked" };
-        // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a done job
+        // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a closed job
         // takes only the client's signature after the office's «yes»; the right (app.change_order_can_write) — always,
         // refused as the server does it («no such change order»); the client on the demo's page is no employee (as the server's
         // p_portal: the link is the right)
@@ -3933,7 +3935,7 @@ export function StoreProvider({
         if (method !== "portal" && !changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
         const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id), shown);
         if (!a.ok) return a;
-        if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
+        if (a.op && !a.signatureOnly && coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
         if (!a.op) return { ok: true, undo: NO_UNDO };
         if (a.signatureOnly) {
@@ -4042,8 +4044,8 @@ export function StoreProvider({
         const r = changeOrderSendOp(co);
         if (!r.ok) return r;
         if (!r.op) return { ok: true, undo: NO_UNDO };
-        // a done job (the server's closed): no send (change_order_job_closed)
-        if (job?.status === "done") return { ok: false, reason: "job_closed" };
+        // a closed job: no send (change_order_job_closed); a completed one — sent (#3860)
+        if (job && coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         const next = r.next;
         return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
       },
@@ -4068,7 +4070,7 @@ export function StoreProvider({
         const job = co ? findJob(dbRef.current, co.jobId) : undefined;
         if (co && !job) return { ok: false, reason: "not_found" };
         // change_order_decline_as (20261117930000): a closed or cancelled job — job_closed; the right — always
-        if (co && (coJobCancelled(dbRef.current, co.jobId) || job?.status === "done")) return { ok: false, reason: "job_closed" };
+        if (job && coJobClosed(dbRef.current, job)) return { ok: false, reason: "job_closed" };
         if (co && !changeOrderWriter(dbRef.current, role, co.jobId)) return { ok: false, reason: "not_found" };
         const r = changeOrderDeclineOp(co, reason);
         if (!r.ok) return r;
