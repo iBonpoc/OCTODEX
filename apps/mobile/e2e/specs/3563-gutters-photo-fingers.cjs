@@ -5,7 +5,7 @@
  *   beside it, on the other side at the screen's edge, gone at the lift; two fingers put no point; a mouse has no loupe;
  * - «9 м» is entered in metres: the ruler says so, the walls after it are in feet;
  * - «Готово» pressed and Esc («Назад») while the photo is being cut: the crop stays till the photo is on the canvas (review of #5363 №5);
- * - a wall under a finger has the loupe too; «⋯ → Убрать фото» → «Обвести по фото» is in sight again at once;
+ * - a wall under a finger has NO loupe (#5546, founder 30.12: «это не надо»): only the ruler's points have; how a part is moved is said over the photo too, once; «⋯ → Убрать фото» → «Обвести по фото» is in sight again at once;
  * - a frame of 12 MP on a slow network goes through and is kept small; a file that does not open, a photo that could not be made ready and one the
  *   cloud refused say so with the way out.
  * Finds things by testID; waits on what it checks (CHECKS §9).
@@ -111,10 +111,10 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("draw-empty").count()) === 0, "no «Как рисовать» over a photo");
   await stands();
   const [C, D] = [await where(190, 90), await where(190, 200)];
-  await finger(C, D, async () => { await aside(D); await h.shot("6-wall-loupe"); });
+  await finger(C, D, async () => { await tid("draw-ghost-len").waitFor({ timeout: 5000 }); h.expect((await p.getByTestId("draw-loupe").count()) === 0, "a wall under a finger: no loupe"); await h.shot("6-wall"); });
   await waitFor(async () => (await runs()).length === 1, "a wall");
   h.expect(near(len((await runs())[0]), (NINE * 110) / 140, 12) && /≈\s?2\d′/.test(await labels()), "in that scale, in feet: " + (await labels()));
-  h.expect((await p.getByTestId("draw-loupe").count()) === 0, "the loupe went with the finger");
+  h.expect(/Зажмите конец или угол/.test(await hint()), "how it is moved is said over the photo too");
   // «Прозрачность фото» covers neither the photo's bottom nor the ruler, stands in the place of the picked one's plate, and leaves the view as it was
   const box = (l) => l.first().evaluate((e) => { const b = e.getBoundingClientRect(); return { y: b.y, height: b.height }; });
   const line = () => box(tid("draw-ruler").locator("path"));
