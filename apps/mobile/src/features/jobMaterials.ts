@@ -2,11 +2,12 @@
  * The materials of a job (docs/specs/90 §3.1, §3.9, #5318): for each — how much is needed, our own, ordered already, still to order. The
  * need is counted (the estimate and the module), the decision is kept (jobMaterialRecord), the arithmetic is the engine's (orderNeed). Pure.
  */
-import { orderNeed, packsToUnits, sumQty, type OrderNeed } from "@octo/estimating-engine";
+import { dec, orderNeed, packsToUnits, sumQty, type OrderNeed } from "@octo/estimating-engine";
 import type { CatalogItem, DB, ID, JobMaterial } from "@/data/types";
 import { resolveMerged } from "./catalogMatch";
 import type { NeedBy, NeedTwo } from "./jobNeedChanges";
 import { answerBasis, BASIS_MAX, decisionsOf, jobMaterialId, needKey, normVariant, QTY_MAX, qtyFits, variantFits, type Decision, type MaterialPart, type Variant } from "./jobMaterialRecord";
+import { beforeDone, lateMaterials } from "./jobPurchaseOpen";
 import { linePack, needPackSize, needsOfJob, needUnits, ordersOfJob, type ModulePurchaseLine, type Need } from "./purchaseOrders";
 
 export interface JobMaterialRow extends OrderNeed {
@@ -21,6 +22,8 @@ export interface JobMaterialRow extends OrderNeed {
   /** #5318: what was signed (with the approved changes) and the drawing do not agree: how much by each. No `by` — nobody said which (answerNeed): `need` is the
    *  larger one and the screen asks */
   two?: NeedTwo;
+  /** #5533: a completed job — so much of the need was neither ordered nor drafted when it was completed: not to be ordered any more */
+  settled?: string;
   /** what a person decided; none — the whole need is ordered */
   decision?: Decision;
   /** the open drafts with this material, or with its item and no variant named (not counted in `ordered`: a draft is not bought yet) */
@@ -82,6 +85,14 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
   const orders = ordersOfJob(db, jobId);
   const needs = needsOfJob(db, jobId, moduleLines);
   const unset = unsetItems(needs);
+  // #5533: a completed job is bought for only by what the client agreed to since
+  const job = db.jobs.find((j) => j.id === jobId);
+  const late = job ? lateMaterials(db, job) : [];
+  const lateOf = (n: Need) => {
+    const own = needs.filter((x) => x.item.id === n.item.id);
+    // (a change that names no colour — the job's one colour of the item, as the need itself: purchaseOrders addChanges)
+    return late.filter((x) => x.itemId === n.item.id && (x.variant || own.length > 1 ? needKey(x.itemId, x.variant) === needKey(n.item.id, n.variant) : true)).reduce((a, x) => a.plus(x.qty), dec(0));
+  };
   return needs.flatMap((n) => {
     const key = needKey(n.item.id, n.variant);
     const decision = decisions.get(key);
@@ -90,6 +101,8 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
     const draftIds = new Set<ID>();
     const checkOrderIds = new Set<ID>();
     const check: { id: ID; qty: string }[] = [];
+    /** in the orders and drafts of before the job was completed */
+    let earlier = dec(0);
     try {
       for (const o of orders) for (const l of o.lines) {
         const found = lineKey(db, l);
@@ -99,6 +112,11 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
         if (lKey !== undefined && lKey !== key) continue;
         // more than ordered came: it is here for this job, whatever the order says
         const qty = o.status === "cancelled" || Number(l.receivedQty) > Number(l.qty) ? l.receivedQty : l.qty;
+        if (late.length && lKey !== undefined && beforeDone(job!, o)) {
+          const pack = linePack(l, found.item);
+          if (o.status === "draft" && l.bomQty !== undefined) earlier = earlier.plus(l.bomQty);
+          else if (pack !== undefined) earlier = earlier.plus(packsToUnits(qty, pack));
+        }
         if (o.status === "draft") draftIds.add(o.id);
         else if (Number(qty) === 0) continue;
         else {
@@ -122,10 +140,21 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
       const answered = !!said && said.basis === checkBasis;
       const ready = !check.length || answered;
       // one lump: nobody knows its packs, so it is «too much» only when all of it is
-      if (check.length && answered && Number(said.qty) > 0) ordered.push({ qty: "1", packSize: said.qty });
+      if (check.length && answered && Number(said.qty) > 0) {
+        ordered.push({ qty: "1", packSize: said.qty });
+        earlier = earlier.plus(said.qty);
+      }
+      // #5533: what the job needed before it was completed and nobody ordered is not to be ordered any more; our own and «do not order» said before that
+      // were about it, said since — about the difference
+      const noLess = (q: ReturnType<typeof dec>) => (q.gt(0) ? q : dec(0));
+      const lateQty = late.length ? lateOf(n) : dec(0);
+      const settled = late.length ? noLess(dec(need).minus(lateQty).minus(earlier)) : dec(0);
+      const ownThen = decision && dec(decision.needSeen).lte(dec(need).minus(lateQty)) ? decision.ownQty : "0";
+      const off = late.length ? noLess(settled.minus(ownThen)) : settled;
       return [{
         key, item: n.item, ...(n.variant ? { variant: n.variant } : {}), need, skipped, ...(n.two ? { two: n.two } : {}), ...(decision ? { decision } : {}),
-        ...orderNeed({ need, own: decision?.ownQty ?? "0", skipped, skip: decision?.skipQty ?? "0", ordered, packSize: needPackSize(n) }),
+        ...(settled.gt(0) ? { settled: settled.toString() } : {}),
+        ...orderNeed({ need: dec(need).minus(off), own: decision?.ownQty ?? "0", skipped, skip: noLess(dec(decision?.skipQty ?? "0").minus(off)), ordered, packSize: needPackSize(n) }),
         ready, inOrders, draftIds: [...draftIds], checkOrderIds: [...checkOrderIds], checkLineIds: check.map((l) => l.id), checkBasis,
       }];
     } catch {
@@ -153,8 +182,8 @@ export function decide(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], wha
   const row = jobMaterialRows(db, jobId, moduleLines).find((r) => r.key === key);
   if (!row || (row.variant && !variantFits(row.variant))) return { ok: false, reason: "not_needed" };
   // some is ordered already: «do not order» is about what was still to order — the rest of the decision stays (#5318)
-  const rest = d.skipped && row.ready && Number(row.ordered) > 0 && !row.skipped ? sumQty([row.order, row.dropped]) : "0";
-  const part = Number(rest) > 0;
+  const rest = d.skipped && row.ready && Number(row.ordered) > 0 && !row.skipped ? sumQty([row.order, row.dropped, row.settled ?? "0"]) : "0";
+  const part = Number(rest) > Number(row.settled ?? "0");
   // else it keeps no quantity: back in the order it is needed whole again (С3)
   const ownQty = part ? row.decision?.ownQty ?? "0" : d.skipped ? "0" : String(d.ownQty ?? "0").trim();
   if (!qtyFits(ownQty) || (!part && Number(ownQty) > Number(row.need)) || Number(row.need) > QTY_MAX) return { ok: false, reason: "bad_quantity" };

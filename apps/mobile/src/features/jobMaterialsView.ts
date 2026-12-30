@@ -3,17 +3,18 @@
  * the drafts of the job can be counted now. Pure; the numbers are jobMaterials / jobOrderPlan.
  */
 import { isItemName } from "./itemName";
-import { orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
+import { dec, orderNeed, packsToUnits, sumQty } from "@octo/estimating-engine";
 import type { DB, ID, Job, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { modulePurchaseHold, modulePurchaseKnown } from "@/modules/registry";
 import { lineKey, supplierOf, type JobMaterialRow } from "./jobMaterials";
 import { linePack, needPackSize, variantAsk } from "./purchaseOrders";
 import { needsKnown } from "./jobOrderPlan";
+import { purchaseClosed } from "./jobPurchaseOpen";
 
 /** why the drafts of the job are left as they are now (the store says the same: DraftsRefusal) */
 export type MaterialsBlock = "job_closed" | "need_unknown" | "not_chosen";
 export function materialsBlock(db: DB, job: Job, cloud: boolean): MaterialsBlock | null {
-  if (job.status === "done") return "job_closed";
+  if (purchaseClosed(db, job)) return "job_closed";
   if (!needsKnown(db, job.id) || !modulePurchaseKnown(db, job.id, cloud)) return "need_unknown";
   return modulePurchaseHold(db, job.id) ? "not_chosen" : null;
 }
@@ -23,7 +24,7 @@ export function materialsBlock(db: DB, job: Job, cloud: boolean): MaterialsBlock
  * sent already (it is only repeated), one of no line counted for the job (a person wrote it) and a finished job's — as they are.
  */
 export const orderHold = (db: DB, o: Pick<PurchaseOrder, "jobId" | "status" | "lines">) =>
-  o.jobId && o.status === "draft" && o.lines.some((l) => l.bomQty !== undefined) && db.jobs.find((j) => j.id === o.jobId)?.status !== "done" ? modulePurchaseHold(db, o.jobId) : null;
+  o.jobId && o.status === "draft" && o.lines.some((l) => l.bomQty !== undefined) && !purchaseClosed(db, db.jobs.find((j) => j.id === o.jobId)) ? modulePurchaseHold(db, o.jobId) : null;
 
 /** as the order's line is named (draftsForJob) */
 export const rowName = (r: Pick<JobMaterialRow, "item" | "variant" | "apart">) => [r.item.name, r.variant?.value, r.apart].filter(Boolean).join(" · ");
@@ -36,7 +37,7 @@ export const rowChoice = (r: Pick<JobMaterialRow, "skipped" | "dropped" | "decis
 /** «Заказать» as it will be after the choice, in the item's unit */
 export function orderAfter(r: JobMaterialRow, choice: RowChoice, own: string): string {
   const mine = choice === "own" && /^\d+(\.\d+)?$/.test(own) ? own : "0";
-  return orderNeed({ need: r.need, own: mine, skipped: choice === "skip", ordered: [{ qty: r.ordered, packSize: "1" }], packSize: needPackSize({ item: r.item, ...(r.variant ? { variant: r.variant } : {}), qty: r.need }) }).order;
+  return orderNeed({ need: r.settled ? dec(r.need).minus(r.settled) : r.need, own: mine, skipped: choice === "skip", ordered: [{ qty: r.ordered, packSize: "1" }], packSize: needPackSize({ item: r.item, ...(r.variant ? { variant: r.variant } : {}), qty: r.need }) }).order;
 }
 
 /**

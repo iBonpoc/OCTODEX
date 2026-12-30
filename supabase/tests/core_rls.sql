@@ -31612,4 +31612,38 @@ select tst.ok((select status = 'completed' and contract_total_cents = 150200 fro
 rollback;
 \echo 'T826 a completed job takes change orders ok'
 
+-- ---------------------------------------------------------------- T827 (#5522, no migration): a downspout taken off a signed drawing — the phone's
+-- documents (apps/mobile/test/gutterSignedChange5522.test.ts writes these very lines) counted by the server: the same to the cent. The estimate's discount and
+-- what is kept for the materials are lines of the document; what a line was counted from (`made`) stays with the company, the client's page has none of it.
+begin;
+create temp table t827 (id text, cents bigint, tax bigint, lines jsonb) on commit drop;
+insert into t827 values
+('А', -14800, 0, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":false},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":false},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":false},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":false},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":false},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":false},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":false},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":false}]'),
+('Б2', -15948, -1148, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":false}]'),
+('В', -14685, -1365, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":1480,"taxable":true}]'),
+('В2', -14353, -1033, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":false},{"id":"discount","name":"x","quantity":"1","unitPriceCents":1120,"taxable":true},{"id":"discount0","name":"x","quantity":"1","unitPriceCents":360,"taxable":false}]'),
+('К', -9173, -853, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":1480,"taxable":true},{"id":"keep","name":"x","quantity":"1","unitPriceCents":5000,"taxable":true}]'),
+('К0', 0, 0, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":1480,"taxable":true},{"id":"keep","name":"x","quantity":"1","unitPriceCents":13320,"taxable":true}]'),
+('З', 527, 49, '[{"id":"p1","name":"x","quantity":"1","unitPriceCents":-900,"taxable":true},{"id":"p2","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p3","name":"x","quantity":"1","unitPriceCents":488,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":800,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":90,"taxable":true}]');
+select tst.ok((select count(*) = 7 from t827), 'T827 seven documents');
+select tst.ok(c.amount = t.cents and c.tax = t.tax, format('T827 %s: %s and %s', t.id, c.amount, c.tax))
+  from t827 t, lateral app.change_order_count(jsonb_build_object('lines', t.lines), t.id <> 'А', 102500) c;
+-- the discounted one whole: saved, on the client's page, agreed
+select tst.co_fix('827', true, 239331, 22250, 102500);
+select jsonb_build_object('lines', jsonb_agg(l || '{"made": {"role": "part", "module": "gutters", "of": "m827", "key": "k827", "out": ["d3"]}}'::jsonb order by n)) as t827_doc
+  from t827 t, jsonb_array_elements(t.lines) with ordinality x(l, n) where t.id = 'В' \gset
+select tst.co_as('827', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('827', 'a1'), tst.co_id('827', '31'), :'t827_doc'::jsonb, null, -14685);
+select tst.ok((select bool_and(l -> 'made' ->> 'of' = 'm827') from public.change_orders c, jsonb_array_elements(c.doc -> 'lines') l where c.id = tst.co_id('827', 'a1')), 'T827 what it was counted from is kept');
+-- the same edit from another device: the same id, the same document
+select public.change_order_save(tst.co_id('827', 'a1'), tst.co_id('827', '31'), :'t827_doc'::jsonb, null, -14685);
+select tst.ok((select count(*) = 1 from public.change_orders where job_id = tst.co_id('827', '31')), 'T827 twice — one document');
+select public.send_change_order(tst.co_id('827', 'a1')) ->> 'token' as t827_tok \gset
+select tst.ok(public.portal_change_order(:'t827_tok')::text !~ 'made|m827|k827|gutters', 'T827 the client''s page: nothing of it');
+select public.change_order_approve(tst.co_id('827', 'a1'), 'manual', null, false, -14685, tst.co_ver(tst.co_id('827', 'a1')));
+reset role;
+select tst.ok((select contract_total_cents = 239331 - 14685 from public.jobs where id = tst.co_id('827', '31')), 'T827 the job: $2,393.31 less $146.85');
+rollback;
+\echo 'T827 the change of a signed drawing: the phone''s sums are the server''s ok'
+
 \echo 'ALL TESTS PASSED'
