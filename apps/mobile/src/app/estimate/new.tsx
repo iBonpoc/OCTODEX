@@ -1217,6 +1217,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setBaseServer(live.serverVersion);
     setClientFrom(clientOpened(live));
     setDoc(fresh.doc);
+    // the open line's quantity is the saved one now: nobody changed it here — nothing to ask about (#5517)
+    const at = qtyAsked.current && fresh.doc.options.flatMap((o) => o.lines).find((l) => l.id === qtyAsked.current!.id);
+    qtyAsked.current = at ? { id: at.id, qty: String(at.quantity) } : null;
     const stay = here ? fresh.doc.options.findIndex((o) => o.id === option.id) : -1;
     setCur(stay >= 0 ? stay : Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);
@@ -1271,15 +1274,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const nowMark = markOf(existing);
   const follow = useRef<() => boolean>(() => false);
   follow.current = () => {
-    if (savingRef.current || draftSnapshot(held) !== opened.snapshot || badFields.current.size || Object.values(typed.rows).some(Boolean) || focusedInput()) return false;
+    if (savingRef.current || linkedHeld.current || draftSnapshot(held) !== opened.snapshot || badFields.current.size || Object.values(typed.rows).some(Boolean) || focusedInput()) return false;
     resetToSaved(true);
     return true;
   };
   /** the new version waits for the field to be left: said meanwhile, never in silence */
-  const [waits, setWaits] = useState(false);
+  const [heldBack, setHeldBack] = useState(false);
   useEffect(() => {
-    if (!behind || dirty || follow.current()) return setWaits(false);
-    setWaits(!savingRef.current);
+    if (!behind || dirty || follow.current()) return setHeldBack(false);
+    setHeldBack(!savingRef.current);
     // a field is in hand: once it is left (typed in it — these are edits, `dirty`)
     const id = setInterval(() => void (follow.current() && clearInterval(id)), FOLLOW_MS);
     return () => clearInterval(id);
@@ -1412,6 +1415,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // the same on both sides: nothing is written over it (a sent one stays sent) — closed as saved
     if (k === "same") {
       dropDraft();
+      leaving.current = true;
       router.replace(to ? (to as Href) : `/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, live) ? "?send=1" : ""}`);
     }
     // Р4: only «Взять с этого устройства» goes on; «✕» stays with the edits, nothing saved
@@ -1667,7 +1671,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const changedAfterSend = !!existing && changedAfterSendRule(existing);
   // #5381: with edits not taken yet that hour is not theirs — they are on the phone; and the client meanwhile has the old price
   /** #5505: in the place of «правки на телефоне», so nothing on the screen moves */
-  const changedSaid = behind && (dirty || waits) && existing ? changedTitle(db, existing, conflictFmt, true) : undefined;
+  const changedSaid = behind && (dirty || heldBack) && existing ? changedTitle(db, existing, conflictFmt, true) : undefined;
   const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
   const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
   const savedWord = savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
