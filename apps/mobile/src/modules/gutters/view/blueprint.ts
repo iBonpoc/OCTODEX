@@ -19,7 +19,7 @@ import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
-import { along as step, boxOf, dist, gone, hatch, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
+import { along as step, boxOf, dist, gone, hatch, hatchEnd, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -268,15 +268,20 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
     if (!p || !q) return [];
     return [{ f, at: at(f.at, panelOf[p.g.n - 1]), out: mitre(p.g.out, q.g.out), d1: p.d, d2: q.d, room: Math.min(p.g.L, q.g.L) }];
   });
+  /** where its downspouts stand along a gutter: the strokes and the guard are broken there */
+  const busyOn = (g: (typeof geo)[number]) => d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
   const atCorner = (p: Pt) => joints.some((j) => dist(j.at, p) < 1);
-  for (const g of geo) segs(hatch(g.s, DP.runW, DP.hatch, DP.hatchStep * rare), DP.signW);
+  for (const g of geo) {
+    const from = g.work === "remove" ? DP.tick : DP.runW, end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, DP.extGap) : DP.extGap; };
+    segs(hatch(g.s, { from, w: DP.hatch, step: DP.hatchStep * rare, slant: DP.hatchSlant }, [end(g.a, g.u), end(g.b, [-g.u[0], -g.u[1]])], busyOn(g)), DP.signW);
+  }
   for (const g of geo) {
     const off = g.work === "remove", guard = guardShare(g.r);
     // from the 2nd storey up — a double line, as on the canvas
     if (!off && storyOf(g.r.attrs.story) > 1) for (const k of [-1, 1]) { const p = step(g.a, g.out, k * DP.runW * 0.6), q = step(g.b, g.out, k * DP.runW * 0.6); line([p[0], p[1]], [q[0], q[1]], DP.thinW); }
     else line(g.a, g.b, off ? DP.thinW : DP.runW);
     obstacle(g.a, g.b);
-    const busy = d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
+    const busy = busyOn(g);
     if (guard) { const m = mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare); segs(m.ties, DP.signW); m.ties.filter((_, i) => !i || dist(m.ties[i]![0]!, m.ties[i]![1]!) > DP.tick * 2).forEach(([p, q]) => obstacle([p![0], p![1]], [q![0], q![1]])); }
     if (g.work !== "new") { const x = gone(g.s, 0.5, off ? 0 : DP.tick * (guard ? 2.6 : 1.5), rare); if (!off) { segs([x.line], DP.signW); obstacle([x.line[0][0], x.line[0][1]], [x.line[1][0], x.line[1][1]]); } segs(x.crosses, DP.thinW); }
   }
