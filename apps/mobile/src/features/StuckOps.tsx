@@ -4,7 +4,7 @@
  * what goes with it (rule 5) — the changes that wait for it leave the phone too.
  */
 import { useClientResave } from "@/features/client/ClientResave";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { router, type Href } from "expo-router";

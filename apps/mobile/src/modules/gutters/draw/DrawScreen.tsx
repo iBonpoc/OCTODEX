@@ -736,6 +736,7 @@ function DrawCanvas() {
     minDistance: DRAW_SLOP_PX,
     simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: (e) => {
+      if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; } // #5535: a new touch — a pinch, a line from this end, a label — comes instead of the window a tap was about to open
       setTouching(true);
       downAt.current = pt(e);
       downTime.current = Date.now();
@@ -1080,7 +1081,21 @@ function DrawCanvas() {
         setSelected(h ? h.id : null);
         // a tap on a free end with a cap picks the cap: 🗑 takes it off, not the gutter (#1855)
         // (not the lift of a drag: a gutter just drawn or an end just pulled is the gutter picked, its end under the finger is not a tap on the cap)
-        setPickedEnd(h?.kind === "end" && freeEnd && !liftTap.current && Date.now() - drawnAt.current.at > motion.doubleTapMs && hasCap(d, h.id, h.end) ? { id: h.id, end: h.end } : null);
+        const ownTap = h?.kind === "end" && freeEnd && !liftTap.current && Date.now() - drawnAt.current.at > motion.doubleTapMs;
+        setPickedEnd(ownTap && hasCap(d, h.id, h.end) ? { id: h.id, end: h.end } : null);
+        if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+        // #5535 (founder 30.12: «не могу в чертеже поставить или удалить эндкапу»): one tap on a free end — with a cap or bare — opens its window. A bare end
+        // showed nothing of its own: one tap picked the whole gutter (🗑 then took the gutter), and «Поставить End Cap» was behind a double tap nobody
+        // tells of. The window waits out a double tap: its second tap never lands on the window (it opens it at once, below)
+        if (ownTap && cur.current.canSave) {
+          const at = { id: h.id, end: h.end };
+          openTimer.current = setTimeout(() => {
+            openTimer.current = null;
+            // meanwhile another pick, another tool, a gutter being drawn from this end, 🗑 — the window is no longer asked for
+            if (cur.current.selected !== at.id || cur.current.tool !== tl || cur.current.drawing !== d || dragRef.current) return;
+            setEndSheet(at);
+          }, motion.doubleTapMs);
+        }
         return;
       }
       haptics.light();
