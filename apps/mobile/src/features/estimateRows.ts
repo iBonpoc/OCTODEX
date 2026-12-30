@@ -2,7 +2,7 @@
  * The pure part of the estimate's row in place (DS §8.3, spec 2026-11-12-estimate-editor Р1–Р2): what a line says when it
  * is folded, what is wrong in it, and the replace / duplicate of a line. Money is the engine's (rule 8).
  */
-import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, type CustomLine } from "@octo/estimating-engine";
+import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
@@ -33,17 +33,30 @@ export function rowProblems(l: Pick<CustomLine, "name" | "quantity" | "unitPrice
   return out;
 }
 
+/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516) */
+function withoutNoPrice(s: CustomLine["source"]): CustomLine["source"] {
+  const { noPrice: _n, ...rest } = s as NonNullable<CustomLine["source"]> & { detached?: unknown };
+  return rest.detached ? undefined : (rest as CustomLine["source"]);
+}
+
 /** «Заменить»: a new thing of the catalog in the place of the line. Stays: id, quantity, section, the module's mark (else the
  *  module's «Обновить смету» would add its part a second time); goes: name, description, kind, unit, prices, the catalog link. */
 export function replaceLine(old: CustomLine, from: CustomLine): CustomLine {
   const { clientVisible: _hidden, ...rest } = from;
   const keep: Partial<CustomLine> = { id: old.id, quantity: old.quantity };
   if (old.sectionId !== undefined) keep.sectionId = old.sectionId;
-  if (old.source !== undefined) keep.source = old.source;
-  if (old.optional) keep.optional = old.optional;
-  // a hidden line is shown again when the new one has a price (the founder's #1100)
-  const hidden = old.clientVisible === false && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
+  if (old.source !== undefined) keep.source = _hidden === false ? withoutNoPrice(old.source) : old.source;
+  // a hidden line is shown again when the new one has a price (the founder's #1100); an expense of the catalog comes hidden (#5516)
+  const hidden = (old.clientVisible === false || _hidden === false) && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
+  // the client chooses what he sees: an expense is not his choice — it counts at once
+  if (old.optional && _hidden !== false) keep.optional = old.optional;
   return { ...rest, ...keep, ...hidden };
+}
+
+/** what came from the catalog hidden from the client (an expense: a cost, no price) — for the toast: one by its name, more by their number; null — nothing */
+export function cameHidden(lines: readonly CustomLine[]): { ids: string[]; name: string | null } | null {
+  const hidden = lines.filter(isHidden);
+  return hidden.length ? { ids: hidden.map((l) => l.id), name: hidden.length === 1 ? hidden[0]!.name : null } : null;
 }
 
 /** «Очистить позицию»: the line empties (the name, the prices), stays in its place with its quantity */
@@ -66,18 +79,18 @@ export function duplicateLine(lines: CustomLine[], id: string, newId: () => stri
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
-/** the figures of a row: its sum; the profit, the markup and the margin (the engine's `lineFigures`) — only for who sees costs; null
+/** the figures of a row: its sum; the profit, the markup, the margin and `pct` — the profit in whole percents of the price, #5516 (the engine's `lineFigures`) — only for who sees costs; null
  *  while something is missing (the price, the cost, a quantity that is a number) */
-export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; markupPct: string | null; marginPct: string | null } {
+export function rowFigures(l: CustomLine, costsVisible: boolean): { total: number; profit: number | null; markupPct: string | null; marginPct: string | null; pct: string | null } {
   let total = 0;
   try {
     // the one line as an option of its own: the engine's total, never a sum made here (rule 8)
     total = computeCustomOption({ id: "row", name: "", lines: [{ ...l, optional: false, clientVisible: undefined }] }, DEFAULT_SETTINGS).subtotal;
   } catch {
-    return { total: 0, profit: null, markupPct: null, marginPct: null };
+    return { total: 0, profit: null, markupPct: null, marginPct: null, pct: null };
   }
   const f = costsVisible ? lineFigures(l) : null;
-  return { total, profit: f?.profitCents ?? null, markupPct: f?.markupPct ?? null, marginPct: f?.marginPct ?? null };
+  return { total, profit: f?.profitCents ?? null, markupPct: f?.markupPct ?? null, marginPct: f?.marginPct ?? null, pct: f ? wholePct(f.profitCents, f.netCents) : null };
 }
 
 /** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity as the client reads it
@@ -243,10 +256,10 @@ export interface RowActions {
   /** a swipe RIGHT shows this one on the left: «Скрыть» (pale while the price is not $0, the press explains) / «Показать» */
   swipeRight: RowAct[];
 }
-export function rowActions(l: Pick<CustomLine, "unitPriceCents" | "clientVisible" | "source">, o: { locked?: boolean; noHide?: boolean; catalog?: boolean }): RowActions {
-  // a signed estimate does not change; the template editor keeps no hidden line yet
+export function rowActions(l: Pick<CustomLine, "unitPriceCents" | "clientVisible" | "source">, o: { locked?: boolean; catalog?: boolean }): RowActions {
+  // a signed estimate does not change
   if (o.locked) return { menu: [], swipeLeft: [], swipeRight: [] };
-  const hide: RowAct[] = o.noHide ? [] : isHidden(l) ? ["show"] : ["hide"];
+  const hide: RowAct[] = isHidden(l) ? ["show"] : ["hide"];
   return {
     // «Переместить» is for a module's line too (#4839: inside its own section — «выше / ниже»; another section — the toast says it stays): a gesture is a button too
     menu: ["replace", "duplicate", ...hide, "move", ...(o.catalog ? (["catalog"] as RowAct[]) : []), "delete"],

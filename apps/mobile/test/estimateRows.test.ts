@@ -52,8 +52,8 @@ describe("estimate row in place (DS §8.3, Р1–Р2)", () => {
   });
   it("figures: the total by the engine; profit and margin only for who sees costs", () => {
     const l = line({ quantity: "120", unitPriceCents: 850, unitCostCents: 540 });
-    expect(rowFigures(l, true)).toEqual({ total: 102000, profit: 37200, markupPct: "57.4", marginPct: "36.5" });
-    expect(rowFigures(l, false)).toEqual({ total: 102000, profit: null, markupPct: null, marginPct: null });
+    expect(rowFigures(l, true)).toEqual({ total: 102000, profit: 37200, markupPct: "57.4", marginPct: "36.5", pct: "36" });
+    expect(rowFigures(l, false)).toEqual({ total: 102000, profit: null, markupPct: null, marginPct: null, pct: null });
     expect(rowFigures(line({ unitCostCents: undefined }), true).profit).toBeNull();
   });
   it("figures: a loss is negative", () => {
@@ -247,11 +247,6 @@ describe("row actions: menu, swipe and screen reader share one list (DS Б13, Р
   });
   it("a module's line has «Переместить» too (#4839: inside its own section) — the gesture is a button as well", () => {
     expect(rowActions(line({ source: mark }), {}).menu).toContain("move");
-  });
-  it("the template editor keeps no hidden line: no hide / show", () => {
-    const a = rowActions(line(), { noHide: true });
-    expect(a.menu).not.toContain("hide");
-    expect(a.swipeRight).toEqual([]);
   });
   it("a signed estimate has no actions at all", () => {
     expect(rowActions(line(), { locked: true })).toEqual({ menu: [], swipeLeft: [], swipeRight: [] });

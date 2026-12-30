@@ -10,7 +10,7 @@ import { bottomFacts } from "./lineProfitWords";
 
 /**
  * The bottom of an estimate line, folded and open (#5146, founder 23.12: «внизу каждой позиции хочу видеть, какая маржинальность,
- * наценка»): «Прибыль $30.00 · наценка 30% · маржа 23.1%»; below the cost — «Убыток …», `warn` (rule 2). Nothing to count — what is
+ * наценка»): «Прибыль $30.00 (23%)» — the percent of the price (#5516, founder 30.12); below the cost — «Убыток −$30.00 (−19%)», `warn` (rule 2). Nothing to count — what is
  * missing instead: a folded line names it (`warn`), an open one has it at the field itself, so here only what the figures wait for.
  * The figures only for who sees costs and never on «Экран для клиента»; a hidden line says its «расход» (LineRow), not a loss.
  */

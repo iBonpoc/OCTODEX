@@ -165,7 +165,7 @@ export function PartsObject() {
         main={{ label: t("proto.est.second.signHere"), outline: true, disabled: true, onPress: () => {}, testID: "showcase-head-why-main" }}
         reason={t("est.signOnSite.afterSend")}
         // #4259: the margin — a line of the summary; not counted — warn words and «›» to the lines without a cost
-        row={{ label: t("est.marginNoCost", { n: 4 }), tone: "warn", onPress: said(t("est.marginNoCost", { n: 4 })), testID: "showcase-head-margin" }}
+        row={{ label: t("est5516.noCost", { n: 4 }), tone: "warn", onPress: said(t("est5516.noCost", { n: 4 })), testID: "showcase-head-margin" }}
         square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-why-pdf" }}
       />
       <HeadSummary testID="showcase-head-summary-done" label={t("ue.total")} figure="$772.36" square={{ icon: "doc", glyph: "PDF", a11y: t("pdf4093.open"), onPress: said(t("pdf4093.open")), testID: "showcase-head-done-pdf" }} />
@@ -227,7 +227,11 @@ export function PartsObject() {
         <T v="body" tone="mut">{t("ds.proto.detailsText")}</T>
       </Collapsible>
       {/* #5146: the heading says a loss — the tone's icon and colour */}
-      <Collapsible testID="showcase-collapsible-bad" tone="bad" title={`${t("est5146.pf.loss", { v: "$200.00" })} · ${t("est5146.pf.margin", { p: "−20" })}`}>
+      <Collapsible testID="showcase-collapsible-bad" tone="bad" title={t("est5146.pf.loss", { v: "−$200.00 (−20%)" })}>
+        <T v="body">{t("ds.proto.detailsText")}</T>
+      </Collapsible>
+      {/* #5516: the sum of what is inside stands at the heading's right */}
+      <Collapsible testID="showcase-collapsible-value" title={t("est.tot.cost")} value="−$956.00">
         <T v="body">{t("ds.proto.detailsText")}</T>
       </Collapsible>
       {/* #4022: the picture at the heading's right (a page of the drawing in an estimate), 64 × 40; the tap opens the part */}

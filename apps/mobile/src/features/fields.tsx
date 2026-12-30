@@ -121,7 +121,7 @@ export function useWrongNumbers<K extends string>() {
  *   first, and the button acted on the old value in that same press (a 150 % bill was issued);
  * - in a totals row (`row`) the kept value is shown again; the screen is told (`onTyped`) — it says what is kept and stops the send.
  */
-export function useParsedNumber<V>({ value, toText, parse, emptyValue, onChange, onBad, onTyped, row = false }: { value: V; toText: (v: V) => string; parse: (s: string) => Parsed<V>; emptyValue: V | undefined; onChange: (v: V) => void; onBad?: OnBad; onTyped?: (e: TypedEvent) => void; row?: boolean }) {
+export function useParsedNumber<V>({ value, toText, parse, emptyValue, onChange, onClear, onBad, onTyped, row = false }: { /** #5516: the field emptied by hand is «not written», not `emptyValue` */ onClear?: () => void; value: V; toText: (v: V) => string; parse: (s: string) => Parsed<V>; emptyValue: V | undefined; onChange: (v: V) => void; onBad?: OnBad; onTyped?: (e: TypedEvent) => void; row?: boolean }) {
   const [text, setText] = useState(() => toText(value));
   /** left with an unfinished «.»: said as an error only then */
   const [left, setLeft] = useState(false);
@@ -174,7 +174,13 @@ export function useParsedNumber<V>({ value, toText, parse, emptyValue, onChange,
       from.typing(text, s, value);
       setText(s);
       setLeft(false);
-      const v = typedValue(finished(s, parse), emptyValue);
+      const now = finished(s, parse);
+      if (onClear && now.state === "empty") {
+        onClear();
+        tell.current?.(typedEvent(s, parse));
+        return;
+      }
+      const v = typedValue(now, emptyValue);
       const to = v !== undefined ? { v } : from.giveBack(value);
       if (to) onChange(to.v);
       tell.current?.(typedEvent(s, parse));
@@ -191,9 +197,9 @@ export function usePercentWords() {
   return (over: boolean, maxBps?: number) => (maxBps === undefined ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t("num.bad.percent")) : t(over ? "num.bad.over" : "num.bad.percentMax", { max: maxBps / 100 }));
 }
 
-export function MoneyField({ zeroEmpty, cents, onChange, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** a new record: nothing is typed yet — the field is empty, not «0»; a typed zero stays */ zeroEmpty?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
+export function MoneyField({ zeroEmpty, cents, onChange, onClear, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** #5516: the field emptied by hand — «not written»; without it an empty field is 0 */ onClear?: () => void; /** a new record: nothing is typed yet — the field is empty, not «0»; a typed zero stays */ zeroEmpty?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
   const { t } = useI18n();
-  const f = useParsedNumber({ value: cents, toText: zeroEmpty ? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit });
+  const f = useParsedNumber({ value: cents, toText: zeroEmpty ? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onClear, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>

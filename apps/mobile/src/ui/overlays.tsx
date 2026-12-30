@@ -1195,6 +1195,8 @@ interface ToastItem {
   text: string;
   /** false: nothing could be taken back (it was changed since, #1193 п.6) — the toast then says so */
   undo?: GuardedUndo;
+  /** the word of its button when it is not «Вернуть»: «Показать» (#5516) */
+  act?: string;
   /** a refusal (DS §15.2, Н-63): the `bad` glyph by its words */
   bad?: boolean;
 }
@@ -1204,10 +1206,10 @@ interface ToastItem {
  * keyboard on «Вернуть»; with VoiceOver a toast with «Вернуть» has none); the plate is swiped away to either side, Esc on the web.
  * Nothing is written when it leaves — the action was done when it was made, so replacing or swiping loses no data.
  * `grow` — the id of the toast on screen, which then stays and takes the new text and «Вернуть» with 5 fresh seconds (a series of
- * deletions is one toast «Удалено позиций: N»). `show` returns the toast's id; `showing(id)` — is it the toast on screen;
+ * deletions is one toast «Удалено позиций: N»). `act` — the button's own word («Показать»), else «Вернуть». `show` returns the toast's id; `showing(id)` — is it the toast on screen;
  * `hide(id)` — its «Вернуть» is no longer true (something was done on top of it): it leaves, others stay.
  */
-type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad" }) => number; showing: (id: number) => boolean; hide: (id: number) => void };
+type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => number; showing: (id: number) => boolean; hide: (id: number) => void };
 const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
@@ -1278,12 +1280,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [run, set],
   );
   const show = useCallback(
-    (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad" }) => {
+    (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => {
       // ids are the moment it showed, made unique: two actions in one tick are two toasts
       const at = Math.max(Date.now(), lastId.current + 1);
       lastId.current = at;
       const before = current.current;
-      const item: ToastItem = { id: at, at, until: at + motion.toastUndoMs, text, undo, bad: opts?.tone === "bad" };
+      const item: ToastItem = { id: at, at, until: at + motion.toastUndoMs, text, undo, act: opts?.act, bad: opts?.tone === "bad" };
       const next = toastShow(before, item, { now: Date.now(), grow: opts?.grow, reader: readerRef.current, acting: acting.current !== null && acting.current === before.cur?.id });
       // with a screen reader a plain message does not take «Вернуть» away: it is only spoken
       if (next === before) AccessibilityInfo.announceForAccessibility?.(text);
@@ -1411,8 +1413,8 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
   }, [p, reduce]);
   // iOS: a toast is read out once when it comes (Android and the web: the live region)
   useEffect(() => {
-    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility?.(item.undo ? `${item.text}. ${t("common.undo")}` : item.text);
-  }, [item.text, item.undo, t]);
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility?.(item.undo ? `${item.text}. ${item.act ?? t("common.undo")}` : item.text);
+  }, [item.text, item.undo, item.act, t]);
   useEffect(() => {
     if (Platform.OS === "ios" && refusal) AccessibilityInfo.announceForAccessibility?.(refusal.text);
   }, [refusal?.id, refusal?.text]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1525,6 +1527,7 @@ function OneToast({ item, refusal, onDone, onLate, onAct, onHold, onLetGo, onFoc
             <UndoButton
               key={item.at}
               shownAt={item.at}
+              label={item.act}
               onFocus={(on) => onFocus(item.id, on)}
               onPress={() => {
                 // the second tap of the double tap that made the thing is not «Отменить» (item.at = when it showed or grew);
@@ -1569,7 +1572,7 @@ function ToastWords({ text, bad, close }: { text: string; bad?: boolean; close: 
 }
 
 /** «Отменить» — a word in `toastAction` on the plate (DS: no countdown ring — «полос и колец прогресса нет»), hit area 44 */
-function UndoButton({ onPress, shownAt, onFocus }: { onPress: () => void; shownAt: number; onFocus: (on: boolean) => void }) {
+function UndoButton({ onPress, shownAt, onFocus, label }: { label?: string; onPress: () => void; shownAt: number; onFocus: (on: boolean) => void }) {
   const { c } = useTheme();
   const { t } = useI18n();
   // not yet armed (toastArmMs after the toast showed, see toastArm.ts): said as «busy» — a screen reader and an e2e know when a
@@ -1582,10 +1585,10 @@ function UndoButton({ onPress, shownAt, onFocus }: { onPress: () => void; shownA
     return () => clearTimeout(id);
   }, [armed, shownAt]);
   return (
-    <Press onPress={onPress} onFocus={() => onFocus(true)} onBlur={() => onFocus(false)} testID="toast-undo" visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={t("common.undo")} aria-busy={!armed}>
+    <Press onPress={onPress} onFocus={() => onFocus(true)} onBlur={() => onFocus(false)} testID="toast-undo" visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={label ?? t("common.undo")} aria-busy={!armed}>
       <View style={{ minHeight: size.hitMin, justifyContent: "center", paddingHorizontal: space[3] }}>
         <T v="button" style={{ color: c.toastAction }}>
-          {t("common.undo")}
+          {label ?? t("common.undo")}
         </T>
       </View>
     </Press>
