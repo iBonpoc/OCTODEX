@@ -1,5 +1,5 @@
 /**
- * Parts of the lead card (app/lead/[id].tsx): overview sections with edit sheets, close / reopen, tasks, history.
+ * Parts of the lead card (app/lead/[id].tsx): overview sections with edit sheets, tasks, history.
  * Every edit is a store mutation with "Undo" (rule 5) and works offline (rule 6).
  */
 import { foreignLead } from "@/features/foreignDeal";
@@ -10,7 +10,7 @@ import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
-import type { ContactWay, Lead, LostReason, Person, Task, Timeframe } from "@/data/types";
+import type { ContactWay, Lead, Person, Task, Timeframe } from "@/data/types";
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet, type PeopleFocus } from "@/features/client/ClientSheets";
 import { useAgo } from "@/features/client/ClientSections";
@@ -21,15 +21,14 @@ import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
 import { CatalogPicker } from "@/features/estimatePickers";
 import {
-  canSeeLeadCost, isClosedLead, isOverdueTask, leadTimeline, openTasks, reasonsFor, sourceName, sourceOf, type TimelineEntry,
+  canSeeLeadCost, isClosedLead, isOverdueTask, leadTimeline, openTasks, sourceName, sourceOf, type TimelineEntry,
   timelineText,
 } from "@/features/leads";
 import { SourceSheet, sourceKindLabel } from "./SourcePicker";
 import { InterestPicker } from "./LeadSheets";
 import { SelectField } from "@/ui/selectField";
-import { Avatar, Button, ChoiceChips, IconButton, Segmented, StatusChip, TextField } from "@/ui/controls";
-import { ChoiceList } from "@/ui/choiceList";
-import { Anchored, useRequiredForm } from "@/ui/requiredForm";
+import { Avatar, Button, ChoiceChips, IconButton, StatusChip, TextField } from "@/ui/controls";
+import { useRequiredForm } from "@/ui/requiredForm";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
@@ -40,13 +39,12 @@ import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
-import { SHEET_REQUIRED } from "@/features/requiredFields";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
 
 /** Saved toast with Undo; offline it says "queued". */
-function useSaved() {
+export function useSaved() {
   const store = useStore();
   const toast = useToast();
   const { t } = useI18n();
@@ -426,66 +424,6 @@ function AssigneeSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onC
           </View>
         ))}
       </View>
-    </Sheet>
-  );
-}
-
-/* ======================= close (lost / declined) ======================= */
-export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
-  const store = useStore();
-  const { t } = useI18n();
-  const saved = useSaved();
-  const form = useRequiredForm(SHEET_REQUIRED.leadClose);
-  const [close, setClose] = useState<"lost" | "declined">("lost");
-  // #3603 (DS §9в, А1в; «Одна ДС» №4 02.12): the reason is chosen in a ChoiceList, none chosen at first; the red button stays
-  // pressable and says what is missing under the group (§11 п.3); «своими словами» stands under the list only for «Другое» (§11 п.19)
-  const [reason, setReason] = useState<LostReason | null>(null);
-  const [text, setText] = useState("");
-  const list = reasonsFor(close);
-  const r = reason && list.includes(reason) ? reason : null;
-  const missing = [
-    ...(r ? [] : [{ id: "closeReason", text: t("form.req.reason") }]),
-    ...(r === "other" && text.trim().length <= 2 ? [{ id: "closeReasonText", text: t("form.req.reasonText") }] : []),
-  ];
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.closeTitle")}>
-      <Segmented
-        full
-        value={close}
-        onChange={(v) => setClose(v)}
-        items={[
-          { key: "lost", label: t("lead.st.lost") },
-          { key: "declined", label: t("lead.st.declined") },
-        ]}
-      />
-      <T v="caption" tone="mut">{close === "lost" ? t("lead.lostHint") : t("lead.declinedHint")}</T>
-      <Anchored field={form.field("closeReason")} label={t("lead.closeReason")}>
-        <ChoiceList<LostReason>
-          testID="lead-close-reason"
-          label={t("lead.closeReason")}
-          value={r}
-          onChange={(k) => {
-            setReason(k);
-            form.field("closeReason").clear();
-          }}
-          items={list.map((x) => ({ key: x, title: t(`lead.reason.${x}` as DictKey) }))}
-        />
-      </Anchored>
-      {r === "other" ? <TextField type="note" value={text} onChangeText={setText} label={t("lead.reasonText")} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
-      <Button
-        label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
-        icon="close"
-        variant="primary"
-        full
-        testID="lead-close-confirm"
-        onPress={() =>
-          form.submit(missing, () => {
-            if (!r) return;
-            saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
-            onClose();
-          })
-        }
-      />
     </Sheet>
   );
 }

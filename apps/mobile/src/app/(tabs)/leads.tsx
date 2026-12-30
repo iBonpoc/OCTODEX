@@ -13,7 +13,7 @@ import { canSeeLead, canSeeLeadCost, filterLeads, isClosedLead, isOpenLead, lead
 import { leadSettingsOf } from "@/features/leadSettings";
 import { cleanPhone, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
-import { CloseSheet } from "@/features/lead/LeadParts";
+import { CloseSheet } from "@/features/lead/CloseSheet";
 import { CallResultSheet } from "@/features/lead/LeadSheets";
 import { leadRowLine, leadWaitLabel, leadWaitPlace } from "@/features/lead/leadRows";
 import { ReplySheet, useTick } from "@/features/sheets";

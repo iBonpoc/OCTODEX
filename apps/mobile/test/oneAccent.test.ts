@@ -77,7 +77,7 @@ const DEBT: Record<string, number> = {
   "features/client/ClientSheets.tsx": 2,
   "features/client/PropertySheets.tsx": 3,
   "features/estimate/OptionsCard.tsx": 2,
-  "features/lead/LeadParts.tsx": 5, // 4 + the closing sheet's one main button: it was red (`danger`), the lead opens again (founder 25.12, #5432)
+  "features/lead/LeadParts.tsx": 4,
   "features/lead/LeadSheets.tsx": 4,
 };
 
