@@ -6,7 +6,7 @@
  * - С2 the same drag without the hold (the tool «Желоб»): a new gutter as before, the first one did not move.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters, canvasAt } = require("../gutters.cjs");
+const { skipLength, enableGutters, canvasAt, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -15,6 +15,7 @@ exports.run = async (h) => {
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, a: e.geom.a, b: e.geom.b })), KEY);
   const waitRuns = (n) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === want, [KEY, n], { timeout: 8000 });
   const stroke = async (a, b2) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b2[0] - a[0]) * i) / 12, a[1] + ((b2[1] - a[1]) * i) / 12);

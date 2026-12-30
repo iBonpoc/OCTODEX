@@ -4,7 +4,7 @@
  * будет связь»; no round mark in the header row; С2 the lead's name is whole (not cut with «…», 390 too); С3 the network back — the banner
  * gone. Every view. Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4129";
 exports.run = async (h) => {
@@ -29,6 +29,7 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
   const a = [b.x + b.width * 0.15, b.y + b.height * 0.3], c = [b.x + b.width * 0.45, b.y + b.height * 0.3];
+  await pickTool(p, "line"); // a ready drawing opens for looking (#5521)
   await p.mouse.move(a[0], a[1]); await p.mouse.down();
   for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((c[0] - a[0]) * i) / 12, a[1]);
   await p.mouse.up(); await skipLength(p);

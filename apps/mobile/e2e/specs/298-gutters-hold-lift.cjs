@@ -15,6 +15,7 @@ exports.run = async (h) => {
   // the WHOLE element (geom and attrs: the side L/R, the length, the colour…), not only the ends
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, geom: e.geom, attrs: e.attrs })), KEY);
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

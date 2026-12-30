@@ -27,6 +27,7 @@ exports.run = async (h) => {
   const s = await p.getByTestId("draw-surface").boundingBox();
   const a = [s.x + s.width * 0.15, s.y + s.height * 0.35], b = [s.x + s.width * 0.85, s.y + s.height * 0.35];
   const drawRun = async (n) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1]);

@@ -6,7 +6,7 @@
  * - level and slanted strokes; the finger let go → the live chip is gone (the run's own label stays).
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -40,6 +40,7 @@ exports.run = async (h) => {
 
   /** a stroke from a to b, the finger kept down; checks the chip; lets go */
   const strokeAndCheck = async (a, b, what) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

@@ -8,7 +8,7 @@
  * 820/1280 (design-review #3300): a gutter's edit in the column on the right is kept when an end cap's window opens over it and is closed.
  * Finds things by testID; waits on what it checks.
  */
-const { canvasAt, doubleTap, pastDoubleTap, winSave, winClose, sheetGone, enableGutters, pickAttr } = require("../gutters.cjs");
+const { canvasAt, doubleTap, pastDoubleTap, winSave, winClose, sheetGone, enableGutters, pickAttr, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -24,6 +24,7 @@ exports.run = async (h) => {
   };
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run"), KEY);
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

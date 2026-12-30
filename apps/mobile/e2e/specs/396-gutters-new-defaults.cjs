@@ -10,7 +10,7 @@
  * #4793 (founder 20.12): «Для новых …» says «Настройка всего чертежа»; one gutter's window says «Только этот gutter»; one gutter changed
  * alone stays changed, the next new ones follow the drawing's setting; both kept after the drawing is opened again.
  */
-const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters, pickTool } = require("../gutters.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -90,6 +90,7 @@ exports.run = async (h) => {
   const stroke = async (y) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const a = [b.x + b.width * 0.15, b.y + b.height * y], z = [b.x + b.width * 0.55, b.y + b.height * y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, a[1]);

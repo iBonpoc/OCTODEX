@@ -8,7 +8,7 @@
  * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
  *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
  */
-const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead } = require("../gutters.cjs");
+const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead, pickTool } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const KEY = "octo.db.v5";
@@ -29,6 +29,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

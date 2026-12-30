@@ -96,6 +96,7 @@ export function ButtonsSection() {
         <View testID="showcase-btn-toolbar" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.tools")}</T>
           <Toolbar>
+            <ToolButton icon="eye" label="Look" selected={false} onPress={press} />
             <ToolButton icon="pencil" label="Line" selected onPress={press} />
             <ToolButton icon="downspout" label="Drop" selected={false} onPress={press} />
             <ToolButton body="1" label="Floor 1" ring={c.drawing.story[0]} onPress={press} />

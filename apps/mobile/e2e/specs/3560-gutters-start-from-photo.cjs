@@ -8,7 +8,7 @@
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters, pressUndo, sheetGone, openView } = require("../gutters.cjs");
+const { pickTool, enableGutters, pressUndo, sheetGone, openView } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
@@ -156,6 +156,7 @@ exports.run = async (h) => {
 
   // the wall the ruler was drawn along: a gutter over it, both say their length, and the ruler's label still opens the ruler
   await stands();
+  await pickTool(p, "line"); // opened again — for looking (#5521)
   await trace([50, 200], [50, 90]);
   await waitFor(async () => (await runs()).length === 3, "the left wall");
   await trace([50, 90], [190, 90]);

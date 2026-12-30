@@ -8,7 +8,7 @@
  * С4 (#5119) КОГДА для другого замера набран телефон этого клиента и «Тот же клиент» ТОГДА замер на его адресе, второго клиента нет.
  * By testID (rule 19): `draw-to-lead`, `draw-done`, `view-action-link`, `link-tabs`, `link-search`, `link-client-new`, `client-form`, `client-save`.
  */
-const { skipLength, enableGutters, openView, pressWhenStill } = require("../gutters.cjs");
+const { skipLength, enableGutters, openView, pressWhenStill, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -20,6 +20,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     const b = await p.getByTestId("draw-surface").locator("visible=true").first().boundingBox();
     const y = b.y + b.height * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.2, y);
     await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width * (0.2 + (0.4 * i) / 8), y);

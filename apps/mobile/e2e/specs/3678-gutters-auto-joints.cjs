@@ -9,7 +9,7 @@
  * E) С9, п.5: a tech draws from a lead → «Готово» → no estimate, no toast of one.
  * The review is waited on by its folded drawing (#4331). Finds things by testID; waits on what it checks.
  */
-const { linkToClient, skipLength, openView, sheetGone, pressWhenStill, enableGutters, freeLead } = require("../gutters.cjs");
+const { linkToClient, skipLength, openView, sheetGone, pressWhenStill, enableGutters, freeLead, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -28,6 +28,7 @@ exports.run = async (h) => {
   const drawRun = async (at) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.2, y);
     await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width * (0.2 + (0.4 * i) / 8), y);

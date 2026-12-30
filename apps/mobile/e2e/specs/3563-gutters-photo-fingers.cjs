@@ -10,7 +10,7 @@
  *   cloud refused say so with the way out.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { pickTool, enableGutters, sheetGone } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
@@ -135,6 +135,7 @@ exports.run = async (h) => {
 
   // a mouse covers nothing: no loupe
   await stands();
+  await pickTool(p, "line"); // opened again — for looking (#5521)
   const [E, F] = [await where(190, 200), await where(50, 200)];
   await p.mouse.move(...E);
   await p.mouse.down();

@@ -7,13 +7,14 @@
  * - the first thing done after that takes it away (П20.8), and it never comes back in this opening of the canvas.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { enableGutters, sheetGone, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

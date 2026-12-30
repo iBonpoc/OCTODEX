@@ -5,7 +5,7 @@
  *   «Назад» brings the corner back.
  * No fixed pauses: it waits on what it checks.
  */
-const { doubleTap, skipLength, canvasAt, enableGutters } = require("../gutters.cjs");
+const { doubleTap, skipLength, canvasAt, enableGutters, pickTool } = require("../gutters.cjs");
 const { sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -13,6 +13,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

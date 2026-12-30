@@ -4,7 +4,7 @@
  * above the chips nor the toolbar. When it goes the chips are back. A toolbar at a side (phone on its side) keeps the old lane — this spec
  * runs the bottom toolbar of every width. Finds things by testID; waits on what it checks.
  */
-const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, sheetGone, enableGutters } = require("../gutters.cjs");
+const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, sheetGone, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -12,6 +12,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const svg = () => p.getByTestId("draw-svg").first();
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

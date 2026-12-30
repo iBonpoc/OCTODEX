@@ -149,9 +149,10 @@ exports.run = async (h) => {
   const at1 = await where();
   h.expect(at0.every((x, i) => Math.abs(x - at1[i]) <= 1), `a full round of the compass: the same view (${at0} / ${at1})`);
 
-  // a mark taken by its figures: the downspout slides, no gutter is drawn or moved
+  // a mark taken by its figures: the downspout slides, no gutter is drawn or moved — the picked one (#5521)
   await fresh();
   await settle(p);
+  { const d0 = await p.locator(`[data-testid="draw-svg"]:visible [id="mark-${M}-d0"]`).first().boundingBox(); await p.mouse.click(d0.x + d0.width / 2, d0.y + d0.height / 2); await tid("draw-selected").first().waitFor({ timeout: 5000 }); await pastDoubleTap(p); await settle(p); }
   const kept = () => p.evaluate(([k, m]) => { const e = JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && !x.deletedAt); return { runs: JSON.stringify(e.filter((x) => x.kind === "run").map((x) => x.geom)), n: e.filter((x) => x.kind === "run").length, at: e.find((x) => x.id === `${m}-d0`).geom.atIn }; }, [KEY, M]);
   const was = await kept(), wideMark = await p.locator(`[data-testid="draw-svg"]:visible [id="mark-${M}-d0"]`).first().boundingBox();
   const from = [wideMark.x + wideMark.width - 4, wideMark.y + wideMark.height / 2];
