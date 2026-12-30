@@ -168,6 +168,9 @@ describe("unit:gutterPartNames5457 — only the words change", () => {
   });
   it("the whole-job removal of the old system has its name (#5491)", () => {
     const p = { key: "labor.system_removal", kind: "labor", unit: "ea", qty: "1", section: "labor", use: "estimate", attrs: { work: "system_removal", story: "1" } } as unknown as PartQty;
+    // (one of version 18 — a company's item, a sent estimate — still says its storey)
     expect([plain(partName(tFor("en"), p)), plain(partName(tFor("ru"), p))]).toEqual(["Old gutter system removal · 1st story", "Демонтаж старой системы · 1 этаж"]);
+    const now = { ...p, attrs: { work: "system_removal" } } as PartQty;
+    expect((["en", "ru", "es"] as const).map((l) => partName(tFor(l), now))).toEqual(["Old gutter system removal", "Демонтаж старой системы", "Retiro del sistema de canaletas viejo"]);
   });
 });

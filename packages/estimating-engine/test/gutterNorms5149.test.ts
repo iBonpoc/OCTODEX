@@ -26,7 +26,7 @@ const cornered = (n: number, method: MeasuredCorner["method"]): MeasurementInput
 });
 
 describe("#5149: fasteners and sealant by joint", () => {
-  it("version 18", () => expect(GUTTER_PARTS_VERSION).toBe("18"));
+  it("version 19", () => expect(GUTTER_PARTS_VERSION).toBe("19"));
   it("2 end caps → no fasteners, 2 points; with screws on the joints — none too, no line of 0", () => {
     const a = computeGutterParts(job()).parts;
     expect([q(a, RIVET), points(a), q(a, "sealant")]).toEqual([undefined, 2, "1"]);

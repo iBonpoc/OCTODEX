@@ -1,10 +1,10 @@
 /**
- * e2e 5457 — «Old gutter system removal» is one service a job (#5457, #5445; the founder 26.12). Every view.
+ * e2e 5457 — «Old gutter system removal» is one service a job (#5457, #5445; the founder 26.12: «в смете всегда ОДНА строка», «как одну позицию»). Every view.
  * A lead's measurement: the 1st storey's gutter is replaced (its old guard off too), the 2nd storey's only comes off. «Готово» → the estimate has ONE line of
- * the removal, 1 ea, at the company's price for storey 2; the company's old prices by the foot give no line and stay in its list. The price list has the four rows.
- * An estimate that already holds a second measurement (made before #5509: since then each has its own; storey 3 comes off), updated: still ONE line, by storey 3, at its price; the first counted again — one.
- * «Debris haul-away» is one line for both of them too. Then the removal is the person's own ordinary line at a price nobody can place ($440): it keeps it, the
- * line says «check the price», and one tap takes the list's.
+ * the removal, 1 ea, of no storey, at the company's own single price; its old prices by the foot and by the storey give no line and stay in its list.
+ * An estimate that already holds a second measurement (made before #5509: since then each has its own; storey 3 comes off), updated: still ONE line, where it
+ * was, at its price; the first counted again — one. «Debris haul-away» is one line for both of them too. Then the removal is the person's own ordinary line at
+ * $440 picked by an item of a storey: it is the removal — left as it is, nothing beside it, nothing asked. The drafts of version 18 — e2e 5524.
  * The measurement is put in before the app loads (h.seed). Finds things by testID and the store; waits on what it checks.
  */
 const { freeLead, autoEstimateOf, openView, enableGutters } = require("../gutters.cjs");
@@ -35,6 +35,7 @@ exports.run = async (h) => {
   st.db.catalog = [...st.db.catalog,
     labor("e2e-old-ft", "Tear-off by the foot", "ft", 200, { work: "tearoff" }),
     labor("e2e-old-guard", "Old guard off", "ft", 100, { work: "guard_remove" }),
+    labor("e2e-removal", "Old gutter system removal", "ea", 52000, { work: "system_removal" }),
     labor("e2e-removal-2", "Old gutter system removal", "ea", 45000, { work: "system_removal", story: "2" }),
     labor("e2e-removal-3", "Old gutter system removal", "ea", 60000, { work: "system_removal", story: "3" })];
   await h.seed(KEY, st);
@@ -45,8 +46,9 @@ exports.run = async (h) => {
   const eid = await autoEstimateOf(p, M);
   const lines = (await state()).db.estimates.find((e) => e.id === eid).doc.options.flatMap((o) => o.lines);
   const of = (w) => lines.filter((l) => new RegExp(`work=${w}(\\||$)`).test(l.source?.key || ""));
-  h.expect(JSON.stringify(of("system_removal").map((l) => [l.quantity, l.unit, l.unitPriceCents])) === '[["1","ea",45000]]', `one line of the removal: ${JSON.stringify(of("system_removal"))}`);
+  h.expect(JSON.stringify(of("system_removal").map((l) => [l.quantity, l.unit, l.unitPriceCents])) === '[["1","ea",52000]]', `one line of the removal: ${JSON.stringify(of("system_removal"))}`);
   h.expect(OLD.every((w) => of(w).length === 0), "nothing by the foot");
+  h.expect(of("system_removal").every((l) => !/story/.test(l.source.key) && l.name === "Old gutter system removal"), "of no storey");
   await h.go(`/estimate/${eid}`);
   const said = p.getByText("Old gutter system removal").locator("visible=true").first();
   await said.waitFor({ timeout: 8000 });
@@ -76,14 +78,14 @@ exports.run = async (h) => {
     const lines2 = (await state()).db.estimates.filter((e) => e.id === eid || e.leadId === lead.id).flatMap((e) => e.doc.options.flatMap((o) => o.lines));
     const off = lines2.filter((l) => /work=system_removal/.test(l.source?.key || ""));
     h.expect(lines2.filter((l) => /work=haul/.test(l.source?.key || "")).length === 1, `one haul for the job (${i})`);
-    h.expect(JSON.stringify(off.map((l) => [l.quantity, l.unitPriceCents, l.source.measurementId])) === JSON.stringify([["1", 60000, M2]]), `one removal for the job, storey 3 (${i}): ${JSON.stringify(off)}`);
+    h.expect(JSON.stringify(off.map((l) => [l.quantity, l.unitPriceCents, l.source.measurementId])) === JSON.stringify([["1", 52000, M]]), `one removal for the job, where it was (${i}): ${JSON.stringify(off)}`);
   }
   await h.go(`/estimate/${eid}`);
   await said.waitFor({ timeout: 8000 });
   await said.scrollIntoViewIfNeeded();
   await h.shot("estimate-two");
 
-  // the person's own line of the service, storey 2, at $440 — the drawing needs storey 3
+  // the person's own line of the service at $440, picked as the item of storey 2; the drawing takes storey 3 off
   const mine = await state();
   mine.db.moduleData.gutters.measurements.find((x) => x.id === M2).status = "draft";
   for (const o of mine.db.estimates.find((e) => e.id === eid).doc.options) {
@@ -94,37 +96,19 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/view?m=${M2}&estimate=1`);
   await tid("view-estimate-ask-action").waitFor({ timeout: 8000 });
   await tid("view-estimate-ask-action").getByRole("button").click();
-  const own = (ok) => p.waitForFunction(([k, id, price, kept]) => {
-    const l = JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === id).doc.options[0].lines.find((x) => x.id === "e2e-own");
-    return l?.unitPriceCents === price && l.source?.kept === kept && /story=3/.test(l.source?.key || "");
-  }, [KEY, eid, ...ok], { timeout: 8000 });
-  await own([44000, 44000]).catch(() => h.expect(false, "the own line is the removal now, its price kept and said"));
+  await p.waitForFunction(([k, mid]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.measurements.find((x) => x.id === mid).status === "ready", [KEY, M2], { timeout: 8000 });
+  const after = (await state()).db.estimates.find((e) => e.id === eid).doc.options[0].lines.filter((l) => l.id === "e2e-own" || /work=system_removal/.test(l.source?.key || ""));
+  h.expect(JSON.stringify(after.map((l) => [l.id, l.quantity, l.unitPriceCents, !!l.source])) === '[["e2e-own","1",44000,false]]', `the own line is the removal: ${JSON.stringify(after)}`);
   await h.go(`/estimate/new?id=${eid}`);
   await tid("est-title-e2e-own").waitFor({ timeout: 8000 });
-  await tid("ue-line-mark-priceKept-e2e-own").waitFor({ timeout: 4000 });
-  await tid("est-title-e2e-own").scrollIntoViewIfNeeded();
-  await h.shot("price-kept-folded");
-  h.expect(/Проверьте цену/.test(await tid("est-line-e2e-own").getAttribute("aria-label")), "the screen reader says it on the folded line");
-  await tid("est-title-e2e-own").click();
-  await tid("est-kept-e2e-own").waitFor({ timeout: 4000 });
-  await tid("est-kept-e2e-own").scrollIntoViewIfNeeded();
-  h.expect(/\$440\.00.*\$600\.00/s.test(await tid("est-kept-e2e-own").innerText()), "both prices are said");
-  await h.shot("price-kept");
-  await tid("est-kept-take-e2e-own").getByRole("button").click();
-  await p.getByTestId("est-kept-e2e-own").waitFor({ state: "detached", timeout: 4000 });
-  h.expect((await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "answered: no question left");
-  h.expect(/600/.test(await tid("est-price-e2e-own").locator("input").inputValue()), "the list's price is in the line");
+  h.expect((await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "nothing is asked");
 
   await h.go("/module/gutters/prices");
-  await tid("gpr-found-labor.system_removal.story2").waitFor({ timeout: 8000 });
-  for (const s of [1, 4]) h.expect((await p.getByTestId(`gpr-miss-labor.system_removal.story${s}`).locator("visible=true").count()) === 1, `storey ${s} waits for its price`);
+  await tid("gpr-found-labor.system_removal").waitFor({ timeout: 8000 });
+  h.expect((await p.locator('[data-testid*="labor.system_removal.story"]').count()) === 0, "no rows by the storey");
   h.expect((await p.locator('[data-testid*="labor.tearoff"], [data-testid*="labor.guard_remove"]').count()) === 0, "no rows by the foot");
   h.expect((await state()).db.catalog.filter((x) => /^e2e-old/.test(x.id)).length === 2, "the company's old items stay");
-  // «Create the items»: the others are made with no price — said so, never $0
-  await tid("gpr-missing-n-action").getByRole("button").click();
-  const s1 = tid("gpr-test-labor.system_removal.story1");
-  await s1.waitFor({ timeout: 8000 });
-  h.expect(/Нет цены/.test(await s1.innerText()) && !/\$0/.test(await s1.innerText()), `storey 1 made: no price (${await s1.innerText()})`);
-  await tid("gpr-found-labor.system_removal.story2").scrollIntoViewIfNeeded();
+  h.expect((await state()).db.catalog.filter((x) => /^e2e-removal-/.test(x.id)).map((x) => x.priceCents).join() === "45000,60000", "…and the prices by the storey");
+  await tid("gpr-found-labor.system_removal").scrollIntoViewIfNeeded();
   await h.shot("prices");
 };

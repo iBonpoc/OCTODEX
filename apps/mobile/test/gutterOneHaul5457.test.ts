@@ -8,7 +8,7 @@ vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
-import type { CatalogItem, Estimate, EstimateDoc, PriceHistoryEntry } from "../src/data/types";
+import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
 import { keptPrice, lineMarks, newDoc, noPriceMark } from "../src/features/estimateDoc";
 import { DOC_LANGS, tFor } from "../src/i18n/translate";
 import { DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
@@ -20,17 +20,17 @@ import { nameBefore } from "../src/modules/gutters/prices/legacyNames";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 
 const item = (id: string, priceCents: number, attributes: Record<string, string>, unit = "ea"): CatalogItem => ({ id, companyId: "c", kind: "labor", name: `Item ${id}`, unit, priceCents, attributes }) as CatalogItem;
-const catalog = [item("foot", 300, { work: "tearoff" }, "ft"), item("haul", 10000, { work: "haul" }), ...[1, 2, 3].map((s) => item(`svc${s}`, s * 10000, { work: "system_removal", story: String(s) }))];
+const catalog = [item("foot", 300, { work: "tearoff" }, "ft"), item("haul", 10000, { work: "haul" }), item("svc", 20000, { work: "system_removal" }), ...[1, 2, 3].map((s) => item(`svc${s}`, s * 10000, { work: "system_removal", story: String(s) }))];
 const name = (p: PartQty) => partName(tFor("en"), p, "ftin");
 let n = 0;
-const linesOf = (m: string, off: number[], v = "18", cat = catalog) => {
+const linesOf = (m: string, off: number[], v = "19", cat = catalog) => {
   const runs: Drawing["runs"] = [1, ...off].map((story, i) => ({ id: `${m}${i}`, a: [0, i * 600], b: [240, i * 600], lengthIn: 240, attrs: { ...DEFAULT_RUN_ATTRS, story, tearOff: i > 0, ...(i ? { install: false as const } : {}) } }));
   return linesFromParts(computeGutterParts(toMeasurement({ runs, downspouts: [] }), rulesOfVersion({}, v)).parts, cat, name, () => `l${++n}`, `rev-${m}`, m, "2026-12-26T00:00:00Z", v);
 };
 type Line = EstimateDoc["options"][number]["lines"][number];
 const src = (l: Line) => l.source as unknown as (LineSource & { was?: unknown; kept?: number }) | undefined;
-const put = (doc: EstimateDoc | undefined, m: string, off: number[], o: { cat?: CatalogItem[]; history?: PriceHistoryEntry[]; v?: string } = {}) =>
-  docWithLines(doc, linesOf(m, off, o.v, o.cat), m, () => newDoc(), o.cat ?? catalog, `Gutters ${m}`, undefined, undefined, { name: (_v, s) => `Item svc${s}`, off: () => undefined, history: o.history });
+const put = (doc: EstimateDoc | undefined, m: string, off: number[], o: { cat?: CatalogItem[]; v?: string } = {}) =>
+  docWithLines(doc, linesOf(m, off, o.v, o.cat), m, () => newDoc(), o.cat ?? catalog, `Gutters ${m}`, undefined, undefined, { name: () => "Old gutter system removal" });
 const all = (d: EstimateDoc, o = 0) => d.options[o]!.lines;
 const hauls = (d: EstimateDoc, o = 0) => all(d, o).filter((l) => /work=haul/.test(src(l)?.key ?? "") || (!src(l)?.module && (l.catalogItemId === "haul" || l.id === "own")));
 const said = (d: EstimateDoc, o = 0) => hauls(d, o).filter((l) => !src(l)?.gone).map((l) => [src(l)?.measurementId, l.quantity, l.unitPriceCents]);
@@ -38,7 +38,7 @@ const edit = (doc: EstimateDoc, f: (l: Line) => Line | null): EstimateDoc => ({ 
 const withOwn = (...ls: Line[]): EstimateDoc => ({ ...newDoc(), options: newDoc().options.map((o) => ({ ...o, lines: ls })) });
 const own = (over: Partial<Line> = {}): Line => ({ id: "own", name: "Take it away", quantity: "1", unit: "ea", group: "labor", unitPriceCents: 10000, catalogItemId: "haul", ...over }) as Line;
 const est = (doc: EstimateDoc) => ({ id: "e", status: "draft", doc }) as unknown as Estimate;
-const told = (doc: EstimateDoc, ms: Record<string, number[]>, m: string) => engineChangedFor(est(doc), m, "18", {
+const told = (doc: EstimateDoc, ms: Record<string, number[]>, m: string) => engineChangedFor(est(doc), m, "19", {
   estimates: [est(doc)], catalog,
   moduleData: { gutters: { measurements: Object.keys(ms).map((id) => ({ id, status: "ready" })), elements: Object.entries(ms).flatMap(([k, off]) => [1, ...off].map((story, i) => ({ id: `${k}${i}`, measurementId: k, kind: "run", geom: { a: [0, i * 600], b: [240, i * 600] }, attrs: { story, ...(i ? { install: false, tearOff: true } : {}) } }))) } },
 } as never);
@@ -193,7 +193,7 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
     for (const [doc, m, off] of [[left, "wing", 1], [picked, "house", 1], [old, "house", 2]] as const) {
       expect(told(doc, { [m]: [off] }, m)).toBe(true);
       const now = put(doc, m, [off]);
-      expect(said(now)).toHaveLength(1);
+      expect(all(now).filter((l) => /work=haul/.test(src(l)?.key ?? "") || (!src(l)?.module && l.catalogItemId === "haul"))).toHaveLength(1);
       expect(all(now).filter((l) => /system_removal/.test(src(l)?.key ?? "") || /^svc/.test(l.catalogItemId ?? ""))).toHaveLength(1);
       expect(told(now, { [m]: [off] }, m)).toBe(false);
     }
@@ -276,52 +276,29 @@ describe("unit:gutterOneHaul5457 — one haul for the option", () => {
 describe("unit:gutterOneHaul5457 — the person's own line and its price", () => {
   const svc = (s: number, unitPriceCents: number, over: Partial<Line> = {}) => own({ name: "Old gutter system removal", catalogItemId: `svc${s}`, unitPriceCents, ...over });
   const removal = (d: EstimateDoc) => all(d).filter((l) => l.id === "own" || /system_removal/.test(src(l)?.key ?? ""));
-  const was = (over: Partial<PriceHistoryEntry> = {}): PriceHistoryEntry => ({ id: "h", itemId: "svc1", priceCents: 10000, prevPriceCents: 9000, source: "manual", at: "2026-12-20T00:00:00Z", ...over });
 
-  it("$0 — «no price yet»: the list's, at any storey, for the haul too; the estimate says there is something to update", () => {
+  it("$0 — «no price yet»: the list's, whatever storey its item was of, for the haul too; the estimate says there is something to update", () => {
     for (const [s, off] of [[1, 1], [1, 2], [3, 2]] as const) {
       const doc0 = withOwn(svc(s, 0, { source: noPriceMark() }), ...all(put(undefined, "house", [])));
       const doc = put(doc0, "house", [off]);
-      expect(removal(doc).map((l) => [l.id, l.unitPriceCents])).toEqual([["own", off * 10000]]);
+      expect(removal(doc).map((l) => [l.id, l.unitPriceCents])).toEqual([["own", 20000]]);
       expect(lineMarks(removal(doc)[0]!)).toEqual(["module"]);
-      expect(removal(put(doc, "house", [off])).map((l) => l.unitPriceCents)).toEqual([off * 10000]);
+      expect(removal(put(doc, "house", [off])).map((l) => l.unitPriceCents)).toEqual([20000]);
     }
     expect(said(put(withOwn(own({ unitPriceCents: 0 })), "house", [1]))).toEqual([["house", "1", 10000]]);
   });
   it("…the list has none either: no price, said so; priced since — the update takes it", () => {
-    const none = catalog.map((c) => (/^svc/.test(c.id) ? { ...c, priceCents: 0, placeholder: true } : c)) as CatalogItem[];
+    const none = catalog.map((c) => (c.id === "svc" ? { ...c, priceCents: 0, placeholder: true } : c)) as CatalogItem[];
     const doc = put(withOwn(svc(1, 0)), "house", [1], { cat: none });
     expect(removal(doc).map((l) => [l.id, l.unitPriceCents, lineMarks(l).includes("noPrice")])).toEqual([["own", 0, true]]);
-    expect(removal(put(doc, "house", [1])).map((l) => l.unitPriceCents)).toEqual([10000]);
+    expect(removal(put(doc, "house", [1])).map((l) => l.unitPriceCents)).toEqual([20000]);
   });
-  it("a price the list had: not a typed one — the new storey's; no question", () => {
-    for (const history of [[was()], [was({ priceCents: 9000, prevPriceCents: 8000 })]]) {
-      const [l] = removal(put(withOwn(svc(1, 9000)), "house", [2], { history }));
-      expect([l!.unitPriceCents, keptPrice(l!)]).toEqual([20000, null]);
+  it("any price it has — of the list, typed, of another storey — is the person's: the line is left as it is, nothing is asked", () => {
+    for (const [s, cents] of [[1, 10000], [1, 9000], [3, 7]] as const) {
+      const line = svc(s, cents), doc = put(put(withOwn(line), "house", [2]), "wing", [3]);
+      expect(removal(doc)).toEqual([line]);
+      expect([lineMarks(removal(doc)[0]!), keptPrice(removal(doc)[0]!)]).toEqual([[], null]);
     }
-  });
-  it("a price nobody can place: it stays, and the line says so — until the person takes the new one, keeps the old one or types a third", () => {
-    for (const history of [undefined, [was({ itemId: "other" })]]) {
-      const doc = put(withOwn(svc(1, 9000)), "house", [2], { history });
-      const [l] = removal(doc);
-      expect(l!.unitPriceCents).toBe(9000);
-      expect(keptPrice(l!)).toEqual({ was: 9000, now: 20000 });
-      expect(lineMarks(l!)).toContain("priceKept");
-      // counted again, or by another measurement — said still
-      expect(keptPrice(removal(put(put(doc, "house", [2]), "wing", [3]))[0]!)).toEqual({ was: 9000, now: 30000 });
-      expect(lineMarks({ ...l!, unitPriceCents: 20000 })).not.toContain("priceKept");
-      const { kept: _k, ...source } = src(l!)!;
-      const settled = put(edit(doc, (x) => (x.id === "own" ? { ...x, source: source as never } : x)), "house", [2]);
-      expect([removal(settled)[0]!.unitPriceCents, keptPrice(removal(settled)[0]!)]).toEqual([9000, null]);
-    }
-    // the new storey has no price yet: nothing to ask with — asked once it has
-    const none = catalog.map((c) => (c.id === "svc2" ? { ...c, priceCents: 0, placeholder: true } : c)) as CatalogItem[];
-    const wait = put(put(withOwn(svc(1, 9000)), "house", [2], { cat: none }), "house", [2], { cat: none });
-    expect([removal(wait)[0]!.unitPriceCents, keptPrice(removal(wait)[0]!)]).toEqual([9000, null]);
-    expect(lineMarks(removal(wait)[0]!)).toEqual(["module"]);
-    expect(keptPrice(removal(put(wait, "house", [2]))[0]!)).toEqual({ was: 9000, now: 20000 });
-    // high enough: the line is the person's, nothing to ask
-    expect(lineMarks(removal(put(withOwn(svc(2, 9000)), "house", [2]))[0]!)).toEqual([]);
   });
   it("nothing comes off any more: the line is the person's ordinary one again, as it was — not gone", () => {
     const line = svc(1, 10000, { description: "All of it", sectionId: undefined, unitCostCents: undefined });
@@ -333,12 +310,12 @@ describe("unit:gutterOneHaul5457 — the person's own line and its price", () =>
       expect(removal(put(doc, "house", [3])).map((l) => l.id)).toEqual(["own"]);
     }
     const two = put(put(put(withOwn(line), "house", [2]), "wing", [3]), "wing", []);
-    expect(removal(two).map((l) => l.unitPriceCents)).toEqual([20000]);
+    expect(removal(two).map((l) => l.unitPriceCents)).toEqual([10000]);
     expect(JSON.parse(JSON.stringify(removal(put(two, "house", []))))).toEqual([clean]);
     expect(JSON.parse(JSON.stringify(hauls(put(put(withOwn(own({ unitPriceCents: 0 })), "house", [1]), "house", []))))).toEqual([JSON.parse(JSON.stringify(own({ unitPriceCents: 0 })))]);
   });
   it("…with what the person changed in it since", () => {
-    const doc = put(withOwn(svc(1, 10000)), "house", [2]);
+    const doc = put(withOwn(svc(1, 0)), "house", [2]);
     const now = put(edit(doc, (l) => (l.id === "own" ? { ...l, unitPriceCents: 55500, quantity: "2", optional: true } : l)), "house", []);
     expect(removal(now)).toMatchObject([{ id: "own", unitPriceCents: 55500, quantity: "2", optional: true, name: "Old gutter system removal", catalogItemId: "svc1" }]);
     expect(src(removal(now)[0]!)).toBeUndefined();

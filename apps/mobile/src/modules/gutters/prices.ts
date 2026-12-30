@@ -55,7 +55,9 @@ export function findItem(catalog: readonly CatalogItem[], p: Pick<PartQty, "key"
   const want = matchAttrs(p);
   // a fastener of another metal is never this one's (review PR-2 №1): an aluminum job's screw never takes the copper screw's item
   const metalOk = (it: CatalogItem) => !METAL_FALLBACK_PARTS.has(want.part ?? "") || !it.attributes?.metal || it.attributes.metal === want.metal;
-  const pool = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit && metalOk(it));
+  // #5457: the removal of the old system is of no storey — a storey's price of before (its item stays in the list) is never taken for it in silence
+  const storeyOk = (it: CatalogItem) => want.work !== "system_removal" || !!want.story || !it.attributes?.story;
+  const pool = catalog.filter((it) => live(it) && it.unit.trim().toLowerCase() === unit && metalOk(it) && storeyOk(it));
   const own = plainFirst(want, catalogMatch(pool, want));
   // #5470: a strap made of the coil sells by its own price once the company has set it; until then by the bought band's
   const band = own && !own.placeholder ? undefined : bandOf(pool, want);
@@ -290,9 +292,9 @@ export const LABOR_PARTS: readonly PartQty[] = [
   labor("labor.bend", "ea", { work: "bend" }),
   // «Пайка швов» (М7, «Расход v2» PR-2): a copper or zinc job's solder points, each
   labor("labor.solder", "ea", { work: "solder" }),
-  // the old system off: one service a job by its highest storey (#5457; three works by the foot before version 18 — a company's items of them stay in
-  // its price list and price what an older version wrote; their prices are never this one's). The haul, one a job
-  ...LABOR_STORIES.map((s) => labor(`labor.system_removal.story${s}`, "ea", { work: "system_removal", story: s })),
+  // the old system off: one service a job, of no storey (#5457; by its highest storey in version 18, three works by the foot before — a company's items of
+  // them stay in its price list and price what an older version wrote; their prices are never this one's). The haul, one a job
+  labor("labor.system_removal", "ea", { work: "system_removal" }),
   labor("labor.haul", "ea", { work: "haul" }),
   labor("labor.tile", "ft", { work: "tile" }),
   // the starter estimates (#1323): a cleaning, a downspout flush and a guard installation are priced like the rest of the labor
@@ -341,6 +343,8 @@ export function sampleJob(raw: unknown): MeasurementInput {
 export function starterWant(settings: unknown, match: Record<string, string>): Record<string, string> {
   // a labor by storey a starter names without one (the tear-off of «Замена», spec 73): the 1st storey's item first; a company's old item
   // without a storey still serves (the line's wider match), never one of another storey
+  // the removal of the old system is of no storey (#5457): an item of one (kept since before) says another thing and is not taken
+  if (match.work === "system_removal" && !match.story) return { ...match, story: "" };
   if (!match.part) return match.work && !match.story && LABOR_PARTS.some((x) => x.attrs.work === match.work && x.attrs.story) ? { ...match, story: "1" } : match;
   const row = materialRows(settings).find((r) => matchAttrs(r.part).part === match.part);
   return row ? { ...matchAttrs(row.part), ...match } : match;

@@ -110,9 +110,9 @@ describe("unit:gutterRename5487 — the whole-job removal (#5491)", () => {
   it("a line with no item, named by the module before the renaming or now, is that service: no second one beside it", () => {
     const part = (s: string) => ({ key: `labor.system_removal.story${s}`, kind: "labor", unit: "ea", qty: "1", section: "labor", use: "estimate", attrs: { work: "system_removal", story: s } }) as unknown as PartQty;
     expect(nameBefore("en", part("2"), "ftin")).toBe("Old gutter system removal · st 2");
-    for (const name of [nameBefore("en", part("2"), "ftin"), nameBefore("ru", part("2"), "ftin"), partName(en, part("2")), plain(partName(en, part("2")))]) {
+    for (const name of [nameBefore("en", part("2"), "ftin"), nameBefore("ru", part("2"), "ftin"), partName(en, part("2")), plain(partName(en, part("2"))), "Old gutter system removal", "Демонтаж старой системы"]) {
       const option = { id: "o", name: "O", sections: [], lines: [{ id: "typed", name, group: "labor", quantity: "1", unit: "ea", unitPriceCents: 10000 }] } as unknown as Parameters<typeof ownStandsFor>[0];
-      expect([ownStandsFor(option, "ea|story=2|work=system_removal", []), ownStandsFor(option, "ea|story=3|work=system_removal", [])], name).toEqual([true, false]);
+      expect(ownStandsFor(option, "ea|work=system_removal", []), name).toBe(true);
     }
   });
 });

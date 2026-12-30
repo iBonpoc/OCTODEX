@@ -63,8 +63,8 @@ describe("unit:gutterWholeFeet5457 — the estimate", () => {
 });
 
 describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", () => {
-  /** the order's lines: [item, feet or pieces, how much the drawing added since] */
-  function order(signed: never[], now: never[], v: string, agreed?: number) {
+  /** a signed job, its drawing since then and a change order of `agreed` ft */
+  function job(signed: never[], now: never[], v: string, agreed?: number) {
     const catalog = items(partsOf(now, v)), lines = linesOf(signed, v, catalog);
     const db = {
       company: { modules: { gutters: { enabled: true, unlimited: true, rowVersion: 0, settings: {} } } }, catalog, jobs: [{ id: "j", estimateId: "e" }], jobLines: [], suppliers: [],
@@ -72,6 +72,11 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
       estimates: [{ id: "e", status: "approved", approval: { optionId: "o" }, doc: { options: [{ id: "o", lines }] } }],
     };
     const mine = gutterPurchaseLines(db.jobs[0] as never, db as never, { elements: now, revisions: [{ id: "rev", measurementId: "m", revision: 1, elements: signed, parts: partsOf(signed, v), engineVersion: "0.1" }] });
+    return { catalog, db, mine, lines };
+  }
+  /** the order's lines: [item, feet or pieces, how much the drawing added since] */
+  function order(signed: never[], now: never[], v: string, agreed?: number) {
+    const { catalog, db, mine } = job(signed, now, v, agreed);
     const needs = needsOfJob(db as never, "j", mine).filter((x) => x.item.unit === "ft").map((x) => [x.item.name.split(".")[0], String(x.qty), ...(x.two ? [x.two] : [])]);
     return { ft: needs, grown: mine.filter((l) => catalog.find((c) => c.id === l.catalogItemId)?.unit === "ft" && (Number(l.grown ?? 0) !== 0 || l.adds)).map((l) => l.grown) };
   }
@@ -115,6 +120,22 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
       for (const l of order(elementsOf(...runs), elementsOf(...grown), "18", agreed).ft) whole(l, JSON.stringify([runs, grown, agreed]));
     }
   }, 60_000);
+  it("signed by version 18: the order is the one of now — version 19 changed only the removal, nothing that is bought", () => {
+    for (const [was, now] of [[[1000], [1000]], [[971], [1213]], [[1000, guard], [1010, guard]]] as [Run, Run][]) expect(order(elementsOf(was), elementsOf(now), "18", 20)).toEqual(order(elementsOf(was), elementsOf(now), GUTTER_PARTS_VERSION, 20));
+  });
+  it("signed by version 18 with the old system off, a change order to it: the removal by the storey does not come up — nothing of it is needed, grown or ordered", () => {
+    const off = (story: number) => ({ story, tearOff: true });
+    for (const story of [1, 2, 3]) for (const agreed of [undefined, 20]) {
+      const { catalog, db, mine, lines } = job(elementsOf([971, off(2)]), elementsOf([1213, off(story)]), "18", agreed), say = `${story} ${agreed}`;
+      const removal = new Set(catalog.filter((c) => c.attributes?.work === "system_removal").map((c) => c.id));
+      expect(lines.filter((l) => l.source!.key.includes("system_removal")).map((l) => l.source!.key), say).toEqual(["ea|story=2|work=system_removal"]);
+      expect(removal.size, say).toBeGreaterThan(0);
+      expect(mine.filter((l) => removal.has(l.catalogItemId)), say).toEqual([]);
+      expect(needsOfJob(db as never, "j", mine).filter((x) => removal.has(x.item.id)), say).toEqual([]);
+      expect(engineChangedFor(db.estimates[0] as never, "m", GUTTER_PARTS_VERSION, { ...db, moduleData: { gutters: { measurements: [{ id: "m", status: "ready" }], elements: elementsOf([971, off(2)]) } } } as never), say).toBe(false);
+      expect(order(elementsOf([971, off(2)]), elementsOf([1213, off(story)]), "18", agreed), say).toEqual(order(elementsOf([971, { story: 2 }]), elementsOf([1213, { story }]), "18", agreed));
+    }
+  });
   it("signed by version 17: ordered and compared as it was signed — the rounding of now adds nothing", () => {
     expect(order(elementsOf([1000]), elementsOf([1000]), "17").grown).toEqual([]);
   });

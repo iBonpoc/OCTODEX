@@ -54,6 +54,9 @@ export interface LineSource extends CoreLineSource {
   open?: string[];
   /** gone from the measurement, kept because someone changed it by hand */
   gone?: true;
+  /** #5457: the price is what stood in the line of version 18 (the removal by the storey): the price list never changes it, by itself or by a press.
+   *  `priceCents` is what version 18 wrote, so an untouched line is still an untouched one. An older app does not read it */
+  held?: true;
   /** the measurement revision the line was made from (M8b) */
   revisionId?: string;
   /** the measurement the line was made from (M8b): «Обновить смету» of that measurement finds its lines by it */
@@ -70,8 +73,8 @@ export interface LineSource extends CoreLineSource {
   /** #5314: with `els` — the line was the part's own before it took these gutters in (not a line that waited and met plain feet later): the
    *  person's «на выбор», price and name of the part stay with it when its plain feet go and come back */
   own?: true;
-  /** #5457: the one «Old gutter system removal» of the option, when several measurements take something off: each one's highest storey (`s`) and
-   *  the line's name for it (`n`), by measurement (removalLine.ts) */
+  /** #5457: the one «Old gutter system removal» of the option, when several measurements take something off: the line's name for each (`n`), by
+   *  measurement (removalLine.ts); `s` — always 1 now, its highest storey in version 18 (an older app reads it) */
   removal?: Record<string, { s: number; n: string }>;
   /** the line of such a service was the person's own, ordinary one: what it said then — it is that again once nothing in the drawings needs it */
   was?: { name: string; quantity: string; unit: string; group: CustomLine["group"]; unitPriceCents: number; description?: string; catalogItemId?: string; sectionId?: string; mark?: true };
@@ -83,7 +86,7 @@ export interface LineSource extends CoreLineSource {
 }
 export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 
-/** #5457: the key of the one service «Old gutter system removal», whatever its storey */
+/** #5457: the key of the one service «Old gutter system removal», of a storey (version 18) or of none */
 export const isRemovalKey = (key: unknown): boolean => typeof key === "string" && key.split("|").includes("work=system_removal");
 
 const isOurs = (l: ModuleLine): l is ModuleLine & { source: LineSource } => !!l.source && l.source.module === "gutters" && typeof l.source.key === "string";
@@ -189,6 +192,8 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
     other: !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
   };
 }
+/** #5457: its price is of version 18 and is nobody's to change but the person's */
+export const isHeld = (l: { unitPriceCents: number; source?: unknown }): boolean => !!(l.source as Partial<LineSource> | undefined)?.held && l.unitPriceCents > 0;
 /** a person changed something in the line */
 export const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
 
@@ -790,7 +795,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
   // #5470: the band of a draft of before version 17 is the strap of the coil now — one part under a new key: a person's price and quantity stay with it
   const strapOfBand = (l: ModuleLine & { source: LineSource }) =>
     l.source.gone ? undefined : [...nextByKey.values()].find((n) => bandKeyOf(n.source.key) === l.source.key && !oldKeys.has(n.source.key) && !seen.has(n.source.key));
-  // #5457: the old system comes off as one service — with another highest storey it is the same line: what a person typed (the price too) goes with it
+  // #5457: the removal is one line of the job — counted by the rules of version 18 (an estimate sent then) or of now, by its storey or of none
   const removalOf = (l: ModuleLine & { source: LineSource }) =>
     isRemovalKey(l.source.key) ? [...nextByKey.values()].find((n) => isRemovalKey(n.source.key) && !oldKeys.has(n.source.key) && !seen.has(n.source.key)) : undefined;
   // review №2: a line written before #4164 (parts version < 9) whose extensions were of a mill AND a coloured downspout: its quantity
@@ -834,8 +839,12 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     }
     // the old key too (#4164): a copy of this line after it is the person's, as above
     seen.add(l.source.key);
-    const ch = handChanges(l);
-    const { gone: _g, keepName: _k, ...src } = n.source!;
+    const held = isHeld(l), hand = handChanges(l);
+    const ch = held ? { ...hand, price: true } : hand;
+    const { gone: _g, keepName: _k, ...now } = n.source!;
+    // #5457: the price of version 18 stays, and the source goes on saying what that version wrote
+    const { noPrice: _np, testPrice: _tp, ...own } = now;
+    const src = held ? { ...own, priceCents: l.source.priceCents, held: true as const } : now;
     // review #2249 №2: a line of an old per-colour item keeps its name at this and every later update, and its source says that
     // name — the line is not «changed by hand» for it (else a part gone from the measurement would stay as «gone»)
     const keep = !ch.name && (onMerged(l) || !!l.source.keepName);
@@ -856,18 +865,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       else delete merged.description;
     }
     if (!ch.price) takeItem(merged, l, n, catalog, history);
-    else {
-      markCosted(merged, !!l.source.listed);
-      // #5457: a typed price goes to the other storey; the item and its cost are that storey's (#5461: a cost a person typed is theirs)
-      if (isRemovalKey(l.source.key) && l.source.key !== n.source!.key) {
-        if (n.unitCostCents !== undefined && costOfList(l, n, catalog, history)) {
-          merged.unitCostCents = n.unitCostCents;
-          markCosted(merged, true);
-        }
-        if (n.catalogItemId) merged.catalogItemId = n.catalogItemId;
-        else delete merged.catalogItemId;
-      }
-    }
+    else markCosted(merged, !!l.source.listed);
     out.push(merged);
   }
   for (const n of next) {
