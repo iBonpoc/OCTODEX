@@ -50,6 +50,8 @@ type Common = {
   /** the text is not a number now (the value is the one from before this typing): a row that holds it must not close over it; `over` —
    *  a percent past the ceiling */
   onBad?: (bad: boolean, over: boolean) => void;
+  /** #5517: the person left the field (its value is said already) */
+  onLeft?: () => void;
   /** no «$» / «%» inside the field: the unit is shown by the switch beside it (`PctUsdField`, DS §9 А1е — not twice); `unit` stays */
   bare?: boolean;
   /** #5146: the field waits for a number — the warn frame, the triangle; the words — for the screen reader (`TextField attention`, DS §11 п.2а) */
@@ -169,6 +171,7 @@ export function NumberField(props: NumberFieldProps) {
         accessoryID={Platform.OS === "ios" ? accessoryID : undefined}
         onSubmit={props.onNext ?? (() => Keyboard.dismiss())}
         onBlurText={() => {
+          props.onLeft?.();
           const p = finished(text, spec.parse);
           if (p.state === "bad") setLeft(true);
           if (p.state !== "ok") return;

@@ -37,6 +37,7 @@ import { HitBound } from "./hitBound";
 import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
+import { useOpenLayer } from "./openLayers";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -165,6 +166,7 @@ export function Menu<K extends string>({
   // web: the focus goes back to what opened the menu when it closes — Esc, a pick or a tap outside (DS А2, З6)
   const opener = useRef<Element | null>(null);
   const isOpen = visible && !!anchor;
+  useOpenLayer(isOpen);
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     if (isOpen) {
@@ -581,6 +583,7 @@ export function Sheet({
       enter.value = 1;
     };
   }, [enter, arrive]);
+  useOpenLayer(open);
   const session = useRef(0);
   const exitSpeed = useRef(0);
   const [asked, setAsked] = useState(0);
@@ -1607,6 +1610,7 @@ export function useToast() {
  * content (a light sample — "dark"). Fades in and out; every orientation. The one place a full-screen `Modal` is drawn (rule 29).
  */
 export function FullscreenOverlay({ visible, onClose, statusBar, testID, children }: { visible: boolean; onClose: () => void; statusBar?: "light" | "dark"; testID?: string; children: ReactNode }) {
+  useOpenLayer(visible);
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} supportedOrientations={ALL_ORIENTATIONS} statusBarTranslucent>
       {statusBar ? <StatusBar style={statusBar} /> : null}

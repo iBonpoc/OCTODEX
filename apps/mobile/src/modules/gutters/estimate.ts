@@ -175,15 +175,16 @@ export function measurementTotal(parts: readonly PartQty[], catalog: readonly Ca
 
 /** what a person changed in a module line since the module wrote it; a quantity that is not a number counts as changed
  *  (an update never fails on one odd line, and never overwrites it) */
-export function handChanges(l: ModuleLine & { source: LineSource }) {
-  let qty = true;
+const handQty = (own: unknown, now: unknown): boolean => {
   try {
-    qty = !dec(String(l.quantity)).eq(dec(String(l.source.qty)));
+    return !dec(String(now)).eq(dec(String(own)));
   } catch {
-    qty = true;
+    return true;
   }
+};
+export function handChanges(l: ModuleLine & { source: LineSource }) {
   return {
-    qty,
+    qty: handQty(l.source.qty, l.quantity),
     price: l.unitPriceCents !== l.source.priceCents,
     name: l.name !== l.source.name,
     // #4495: the description is the module's when it is the one the module wrote (none written — none there)
@@ -876,6 +877,12 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     let pos = out.length;
     for (let i = out.length - 1; i >= 0; i--) if (mine(out[i]!)) { pos = i + 1; break; }
     out.splice(pos, 0, n);
+  }
+  // #5517: a number «Изменить» wrote is the module's after a recount too, while it stands and the drawing says another
+  const answered = new Map(old.flatMap((l) => (l.source?.linked && !handQty(l.source.linked.qty, l.quantity) ? [[l.id, l.source.linked] as const] : [])));
+  for (const [i, l] of out.entries()) {
+    const mark = answered.get(l.id);
+    if (mark && isOurs(l) && !l.source.linked && !handQty(mark.qty, l.quantity) && handChanges(l).qty) out[i] = { ...l, source: { ...l.source, linked: mark } };
   }
   return { lines: out, recounted: settled.recounted, dropped, gone: settled.gone, hq: settled.hq, cut };
 }

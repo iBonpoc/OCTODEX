@@ -423,6 +423,12 @@ export const keptPrice = (l: CustomLine): { was: number; now: number } | null =>
   const s = l.source;
   return isSource(s) && s.kept !== undefined && s.kept === l.unitPriceCents && typeof s.priceCents === "number" && s.priceCents > 0 && s.priceCents !== s.kept ? { was: s.kept, now: s.priceCents } : null;
 };
+/** #5517: the module's own quantity of the line while a person's stands in it (the same unit) — said beside it */
+export const otherQty = (l: CustomLine): string | undefined => {
+  const s = l.source as (NonNullable<CustomLine["source"]> & { qty?: unknown; unit?: unknown }) | undefined;
+  if (!isSource(s) || s.gone || typeof s.qty !== "string" || (s.unit !== undefined && s.unit !== l.unit)) return undefined;
+  return shownQty(s.qty) === shownQty(l.quantity) ? undefined : s.qty;
+};
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
   // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0

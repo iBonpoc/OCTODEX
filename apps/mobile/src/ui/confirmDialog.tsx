@@ -18,6 +18,7 @@ import { useReducedFadeIn } from "./dissolve";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button } from "./controls";
 import { ALL_ORIENTATIONS, Glass } from "./overlays";
+import { useOpenLayer } from "./openLayers";
 import { T } from "./primitives";
 
 import { confirmLayout, type ConfirmAction, type ConfirmAsk } from "./confirmLayout";
@@ -49,6 +50,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
     document.addEventListener("keydown", onDown, true);
     return () => document.removeEventListener("keydown", onDown, true);
   }, [ask]);
+  useOpenLayer(!!ask);
   const titleId = "confirm-dialog-title";
   const textId = "confirm-dialog-text";
   return (
