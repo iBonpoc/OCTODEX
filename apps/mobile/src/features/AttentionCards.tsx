@@ -309,8 +309,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
                 statusBelow
                 actions={actions}
                 verb={v ? { label: v.label, onPress: v.onPress, a11y: `${v.label} ${name}`, testID: `triage-verb-${it.id}` } : undefined}
-                // DS §5.5: a row that only opens its screen shows «›»
-                chevron={!v && !actions.length}
+                // DS §5.5: a row that only opens its screen shows «›»; #5505: the price's row opens the price beside «Понятно»
+                chevron={it.kind === "priceRecalc" || (!v && !actions.length)}
                 wrap
                 onPress={() => router.push(attentionHref(it))}
               />

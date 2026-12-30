@@ -23,11 +23,20 @@ vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (k: string) => k, moneyWhole: (c
 vi.mock("../src/features/AttentionCards", () => ({ useAttentionVerbs: () => ({ verb: () => undefined, sheets: null }), useEnRoute: () => ({ go: () => {}, sheet: null }) }));
 
 describe("unit:homeQueueRejected5505", () => {
-  it("#5505 С5: the words of a refused change and «Разобрать» lead to the same place", () => {
-    const item: AttentionItem = { id: "rej-1", kind: "rejected", refId: "1", name: "", label: "att.rejected.estimate", params: {}, chip: "att.rejectedChip", status: "bad", score: 1, href: "/estimate/e4" };
-    const card = useHomeQueue([item]).queue[0]!;
+  const item = (n: number): AttentionItem => ({ id: `rej-${n}`, kind: "rejected", refId: `${n}`, name: "", label: "att.rejected.estimate", params: {}, chip: "att.rejectedChip", status: "bad", score: 1, href: "/estimate/e4" });
+
+  it("#5505 С5: the words of a refused change and «Разобрать» lead to the same place — to that very change", () => {
+    const card = useHomeQueue([item(1), item(2)]).queue[1]!;
     card.onPress!();
     card.main!.onPress();
-    expect(pushed).toEqual(["/triage", "/triage"]);
+    expect(pushed).toEqual(["/triage?id=rej-2", "/triage?id=rej-2"]);
+  });
+
+  it("#5505 С9: of two refused changes the asked one is on top; one that is gone changes nothing", async () => {
+    const { pinFirst } = await vi.importActual<typeof import("../src/features/attention")>("../src/features/attention");
+    const two = [item(1), item(2)];
+    expect(pinFirst(two, "rej-2").map((x) => x.id)).toEqual(["rej-2", "rej-1"]);
+    expect(pinFirst(two, "rej-9")).toBe(two);
+    expect(pinFirst(two, undefined)).toBe(two);
   });
 });

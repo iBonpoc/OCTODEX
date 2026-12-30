@@ -28,7 +28,7 @@ import { canReview, missedCount, visitMissed, visitSettings } from "./checklist"
 import { failedPhotos } from "@/data/photoUpload";
 import { moneyText, tFor } from "@/i18n/translate";
 import { listNames } from "@/features/itemName";
-import { usableItems } from "@/features/catalogMatch";
+import { mergedInto, usableItems } from "@/features/catalogMatch";
 
 /** #3867: a credit note left this many days without a move comes up again (spec 82 §15.7) */
 export const CREDIT_STALE_DAYS = 30;
@@ -190,6 +190,12 @@ export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number
   }
 }
 export const byUrgency = (a: AttentionItem, b: AttentionItem): number => attentionTier(a) - attentionTier(b) || b.score - a.score;
+
+/** #5505: «Разобрать» opened from a card of the Home stands on that reason; no such reason any more — the queue as it is */
+export function pinFirst(items: AttentionItem[], id: string | undefined): AttentionItem[] {
+  const at = id ? items.findIndex((x) => x.id === id) : -1;
+  return at > 0 ? [items[at]!, ...items.slice(0, at), ...items.slice(at + 1)] : items;
+}
 
 /** "Требует внимания" / triage queue: everything that needs a human decision now, most urgent first. */
 /** #5381: how long a changed estimate may wait for its send before it is a reason */
@@ -517,7 +523,7 @@ export const PRICE_RECALC_DAYS = 7;
  * differ by more than a cent (a rounding is nothing) and the item still has the price the server kept (any later change of
  * the price answers it). «Понятно» puts the card away for good (attentionSnooze ACKED_UNTIL); its id is the record's, so a
  * newer note of the same item is a new card. Two items of one name are told apart as the price list tells them (in English,
- * rule 7: part names).
+ * rule 7: part names). An item another took over (mergedInto) is not in the price list — no card.
  */
 /** `mode`: the store's (the screens pass it); a pure caller without one — the demo's rule */
 export function priceRecalcItems(db: Pick<DB, "priceRecalc" | "catalog" | "members" | "costsVisible">, role: Role, now: number, mode: Mode = "demo"): AttentionItem[] {
@@ -532,17 +538,19 @@ export function priceRecalcItems(db: Pick<DB, "priceRecalc" | "catalog" | "membe
     if (!had || Date.parse(r.at) > Date.parse(had.at)) last.set(r.itemId, r);
   }
   const out: AttentionItem[] = [];
-  const nameOf = listNames(usableItems(db.catalog), tFor("en"));
+  // counted only when there is a card to name: the whole price list is read for it
+  let nameOf: ReturnType<typeof listNames> | undefined;
   for (const r of last.values()) {
     const item = db.catalog.find((c) => c.id === r.itemId);
-    if (!item || item.priceCents !== r.serverCents || Math.abs(r.sentCents - r.serverCents) <= 1) continue;
-    const name = nameOf(item);
+    if (!item || mergedInto(item) || item.priceCents !== r.serverCents || Math.abs(r.sentCents - r.serverCents) <= 1) continue;
+    const name = (nameOf ??= listNames(usableItems(db.catalog), tFor("en")))(item);
     const who = (r.by && db.members.find((m) => m.id === r.by)?.name) || "";
     out.push({
       id: `recalc-${r.id}`, kind: "priceRecalc", refId: r.itemId, name,
-      label: who ? "price.recalc.att" : "price.recalc.attNoWho",
+      // the short line of the Home and of «Все» (whole on 390); why — on the card of «Разобрать» (triage.tsx)
+      label: "price.recalc.att",
       params: { name, who, sent: moneyText(r.sentCents), kept: moneyText(r.serverCents) },
-      chip: "price.recalc.chip", status: "warn", score: PRICE_RECALC_SCORE,
+      chip: "price.recalc.chip", status: "info", score: PRICE_RECALC_SCORE,
     });
   }
   return out;

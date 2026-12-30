@@ -1,11 +1,11 @@
 import { joinAddress } from "@/features/addressLine";
 import { useRef, useState, type ComponentRef } from "react";
 import { useClientResave } from "@/features/client/ClientResave";
-import { router, type Href } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
+import { attentionHref, buildAttention, pinFirst, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
 import { AttentionRows, useAttentionVerbs } from "@/features/AttentionCards";
 import { remindHref } from "@/features/attentionRemind";
@@ -36,7 +36,9 @@ export default function Triage() {
   const { verb } = useAttentionVerbs();
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
-  const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode });
+  // #5505: the reason whose card on the Home was pressed stands on top, with its own buttons
+  const { id: asked } = useLocalSearchParams<{ id?: string }>();
+  const all = pinFirst(buildAttention(db, role, undefined, { rejected: rejectedOps, mode }), asked);
   const cur = all[0];
   // #4601 C: the top card is a refused client edit — what the other phone changed and «Сохранить мои» (a hook: worked out once here)
   const curRej = cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined;
@@ -159,6 +161,11 @@ export default function Triage() {
           <T v="body" tone="mut">
             {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
+          {cur.kind === "priceRecalc" ? (
+            <T v="body" tone="mut">
+              {t(cur.params.who ? "price.recalc.whyWho" : "price.recalc.why", cur.params)}
+            </T>
+          ) : null}
           {curWho ? (
             <T v="body" tone="mut">
               {[curWho.phone, curWho.addr, curMore ? t("card.moreReasons", { n: curMore }) : ""].filter(Boolean).join(" · ")}

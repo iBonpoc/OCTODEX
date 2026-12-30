@@ -6235,9 +6235,10 @@ export const en: Dict = {
   "price.cost.rejSupplierTax": "Tax not saved: this item takes its tax from its supplier. Change the rate on the supplier",
   "att.rejected.price": "Group price not saved",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {kept} instead of {sent}. {who} set a price, but it is counted from the cost. Check the price",
-  "price.recalc.attNoWho": "{name}: {kept} instead of {sent} — the price is counted from the cost. Check the price",
-  "price.recalc.chip": "Price from cost",
+  "price.recalc.att": "{kept}, not {sent}",
+  "price.recalc.why": "Counted from cost and markup",
+  "price.recalc.whyWho": "Counted from cost and markup. {who}: {sent}",
+  "price.recalc.chip": "Price changed",
   "price.fromCost.locked": "The app counts this price from the cost. Someone who sees the cost can change it.",
   "price.quick.title": "Price",
   "price.quick.save": "Save price",

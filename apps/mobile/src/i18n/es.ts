@@ -6235,9 +6235,10 @@ export const es: Dict = {
   "price.cost.rejSupplierTax": "Impuesto no guardado: este artículo toma el impuesto de su proveedor. Cambie la tasa en el proveedor",
   "att.rejected.price": "Precio del grupo no guardado",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {kept} en lugar de {sent}. {who} puso un precio, pero se calcula del costo. Revise el precio",
-  "price.recalc.attNoWho": "{name}: {kept} en lugar de {sent} — el precio se calcula del costo. Revise el precio",
-  "price.recalc.chip": "Precio según costo",
+  "price.recalc.att": "{kept}, no {sent}",
+  "price.recalc.why": "Se calcula del costo y margen",
+  "price.recalc.whyWho": "Se calcula del costo y margen. {who}: {sent}",
+  "price.recalc.chip": "Precio cambiado",
   "price.fromCost.locked": "La app calcula este precio según el costo. Lo puede cambiar quien ve el costo.",
   "price.quick.title": "Precio",
   "price.quick.save": "Guardar precio",

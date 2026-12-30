@@ -6235,9 +6235,10 @@ export const ru = {
   "price.cost.rejSupplierTax": "Налог не сохранён: у этой позиции налог задаётся у поставщика. Измените ставку в карточке поставщика",
   "att.rejected.price": "Цена группы не сохранена",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: вместо {sent} стоит {kept}. {who} ставит свою цену, но её считает закупка. Проверьте цену",
-  "price.recalc.attNoWho": "{name}: вместо {sent} стоит {kept} — цену считает закупка. Проверьте цену",
-  "price.recalc.chip": "Цена по закупке",
+  "price.recalc.att": "{kept}, а не {sent}",
+  "price.recalc.why": "Цена считается из закупки и наценки",
+  "price.recalc.whyWho": "Цена считается из закупки и наценки. {who}: {sent}",
+  "price.recalc.chip": "Цена изменена",
   "price.fromCost.locked": "Цену считает приложение от закупки. Изменить её может тот, кто видит закупку.",
   "price.quick.title": "Цена",
   "price.quick.save": "Сохранить цену",

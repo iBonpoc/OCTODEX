@@ -79,7 +79,7 @@ describe("unit:priceFromCost — the price counted by the server (#1807)", () =>
     const items = priceRecalcItems(db(), "director", NOW);
     expect(items).toHaveLength(1);
     const it0 = items[0]!;
-    expect(it0).toMatchObject({ id: "recalc-r1", kind: "priceRecalc", refId: "m1", name: "Coil", status: "warn", label: "price.recalc.att" });
+    expect(it0).toMatchObject({ id: "recalc-r1", kind: "priceRecalc", refId: "m1", name: "Coil", status: "info", label: "price.recalc.att" });
     expect(it0.params).toMatchObject({ who: "Sam Sales", sent: "$65.00", kept: "$60.00" });
     expect(attentionHref(it0)).toBe("/catalog/m1");
     expect(buildAttention(db(), "director", NOW).some((x) => x.id === "recalc-r1")).toBe(true);
@@ -88,7 +88,7 @@ describe("unit:priceFromCost — the price counted by the server (#1807)", () =>
   it("older than 7 days — gone by itself; a sender not in the team — the words without a name", () => {
     expect(priceRecalcItems(db(), "director", NOW + PRICE_RECALC_DAYS * 864e5)).toHaveLength(0);
     const one = priceRecalcItems(db({ priceRecalc: [{ id: "r1", itemId: "m1", sentCents: 6500, serverCents: 6000, at: "2026-11-17T10:00:00Z" }] }), "dispatcher", NOW);
-    expect(one[0]!.label).toBe("price.recalc.attNoWho");
+    expect(one[0]!.params.who).toBe("");
   });
 
   it("a tech, who does not see our costs, no notes, an item gone from the list — no reason", () => {
@@ -125,10 +125,16 @@ describe("unit:priceFromCost — the price counted by the server (#1807)", () =>
     for (const x of items) expect(x.params.name).toBe(x.name);
   });
 
+  it("#5505 С8: an item another took over is not in the price list — no reason", () => {
+    const gone = [mat({ priceFromCost: true, attributes: { mergedInto: "m2" } }), mat({ id: "m2" })];
+    expect(priceRecalcItems(db({ catalog: gone }), "director", NOW)).toHaveLength(0);
+  });
+
   it("the reason's words in every language, with every place-holder", () => {
     for (const d of [ru, en, es]) {
-      for (const p of ["{name}", "{who}", "{sent}", "{kept}"]) expect(d["price.recalc.att"]).toContain(p);
-      for (const p of ["{name}", "{sent}", "{kept}"]) expect(d["price.recalc.attNoWho"]).toContain(p);
+      for (const p of ["{sent}", "{kept}"]) expect(d["price.recalc.att"]).toContain(p);
+      for (const p of ["{who}", "{sent}"]) expect(d["price.recalc.whyWho"]).toContain(p);
+      expect(d["price.recalc.why"]).toBeTruthy();
       expect(d["price.recalc.chip"]).toBeTruthy();
     }
   });
