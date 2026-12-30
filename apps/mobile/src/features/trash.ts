@@ -6,12 +6,29 @@
 import { moduleMeasured } from "@/modules/registry";
 import { meIsSub } from "@/nav/sections";
 import { shortAddress } from "@/features/shortAddress";
+import { formatPhoneUS } from "@/ui/inputFormat";
 import type { CatalogItem, Customer, DB, Estimate, Expense, ID, Lead, Property, Role, Task, TrashEntry, TrashKind } from "@/data/types";
 
 /** how long a deleted record can be brought back (spec 38 §0 п.2; the server's `app.trash_days`) */
 export const TRASH_DAYS = 30;
 
 export type TrashBlock = "signed" | "sentOnce" | "hasEstimate" | "booked" | "wasBooked" | "measured" | "hasDocs";
+
+export type ClientHas = "leads" | "visits" | "measured" | "estimates" | "jobs" | "money";
+/** what a client has that keeps him (the server's list): «Удалить нельзя» names only that */
+export function clientHas(db: DB, id: ID): ClientHas[] {
+  const has = (list: readonly { customerId?: ID }[] | undefined) => !!list?.some((x) => x.customerId === id);
+  const places = new Set(db.properties.filter((p) => p.customerId === id).map((p) => p.id));
+  const found: Record<ClientHas, boolean> = {
+    leads: has(db.leads),
+    visits: [...db.visits, ...(db.cancelledVisits ?? [])].some((v) => !!v.propertyId && places.has(v.propertyId)),
+    measured: moduleMeasured(db, { propertyIds: [...places] }),
+    estimates: has(db.estimates),
+    jobs: has(db.jobs) || has(db.cancelledJobs),
+    money: has(db.invoices) || has(db.payments),
+  };
+  return (Object.keys(found) as ClientHas[]).filter((k) => found[k]);
+}
 
 /** null — may be deleted; else the reason (spec 38 §4.3) */
 export function trashBlock(db: DB, kind: TrashKind, id: ID): TrashBlock | null {
@@ -23,10 +40,7 @@ export function trashBlock(db: DB, kind: TrashKind, id: ID): TrashBlock | null {
     return e.status !== "draft" || e.sentAt ? "sentOnce" : null;
   }
   if (kind === "customer") {
-    const has = (list: readonly { customerId?: ID }[] | undefined) => !!list?.some((x) => x.customerId === id);
-    const places = new Set(db.properties.filter((p) => p.customerId === id).map((p) => p.id));
-    const visited = [...db.visits, ...(db.cancelledVisits ?? [])].some((v) => !!v.propertyId && places.has(v.propertyId));
-    return has(db.leads) || has(db.estimates) || has(db.jobs) || has(db.cancelledJobs) || has(db.invoices) || has(db.payments) || visited || moduleMeasured(db, { propertyIds: [...places] }) ? "hasDocs" : null;
+    return clientHas(db, id).length ? "hasDocs" : null;
   }
   if (kind === "lead") {
     if (db.estimates.some((e) => e.leadId === id)) return "hasEstimate";
@@ -91,29 +105,49 @@ function entryOf(db: DB, kind: TrashKind, id: ID, at: string, role: Role): Trash
   switch (kind) {
     case "estimate": {
       const e = db.estimates.find((x) => x.id === id);
-      return e ? clean({ ...base, label: e.title || e.number || "", place: placeOf(db.properties.find((p) => p.id === e.propertyId)), customerId: e.customerId, leadId: e.leadId, kept: { estimates: [e], ...withTasks } }) : null;
+      return e ? clean({ ...base, label: e.title || e.number || "", number: e.number, amountCents: e.totalCents, place: placeOf(db.properties.find((p) => p.id === e.propertyId)), customerId: e.customerId, leadId: e.leadId, kept: { estimates: [e], ...withTasks } }) : null;
     }
     case "lead": {
       const l = db.leads.find((x) => x.id === id);
-      return l ? clean({ ...base, label: l.name, place: placeOf(l.address ? { address: l.address, city: l.city } : undefined) ?? l.city, customerId: l.customerId, kept: { leads: [l], ...withTasks } }) : null;
+      return l ? clean({ ...base, label: l.name, place: placeOf(l.address ? { address: l.address, city: l.city } : undefined) ?? l.city, phone: l.phone, customerId: l.customerId, kept: { leads: [l], ...withTasks } }) : null;
     }
     case "customer": {
       const c = db.customers.find((x) => x.id === id);
-      return c ? clean({ ...base, label: c.name, place: placeOf(places[0]), kept: { customers: [c], ...(places.length ? { properties: places } : {}), ...withTasks } }) : null;
+      return c ? clean({ ...base, label: c.name, place: placeOf(places[0]), phone: c.phone, kept: { customers: [c], ...(places.length ? { properties: places } : {}), ...withTasks } }) : null;
     }
     case "task": {
       const k = db.tasks.find((x) => x.id === id);
-      return k ? clean({ ...base, label: k.title, ...(k.subjectType === "lead" ? { leadId: k.subjectId } : k.subjectType === "customer" ? { customerId: k.subjectId } : {}), kept: { tasks: [k] } }) : null;
+      return k ? clean({ ...base, label: k.title, ...(k.subjectType === "lead" ? { leadId: k.subjectId } : k.subjectType === "customer" ? { customerId: k.subjectId } : k.subjectType === "property" ? { customerId: db.properties.find((p) => p.id === k.subjectId)?.customerId } : {}), kept: { tasks: [k] } }) : null;
     }
     case "expense": {
       const x = db.expenses.find((y) => y.id === id);
-      return x ? clean({ ...base, label: x.vendor, amountCents: x.amountCents, kept: { expenses: [x] } }) : null;
+      return x ? clean({ ...base, label: x.vendor, amountCents: x.amountCents, on: x.at, kept: { expenses: [x] } }) : null;
     }
     case "catalog_item": {
       const it = db.catalog.find((x) => x.id === id);
       return it ? clean({ ...base, label: it.name, kept: { catalog: [it] } }) : null;
     }
   }
+}
+
+/**
+ * The third line — what the record is told by (crm review of #5432): an estimate — its number, client, sum; a client and a lead — the address,
+ * else the phone; a task — whose it is; an expense — its sum and day. A name is the one this phone has now (a deleted one — its line here).
+ * An estimate's sum comes only with a record the person sees (the server's trash_list; what he deleted himself).
+ */
+export function trashFacts(db: Pick<DB, "trash" | "leads" | "customers">, x: TrashEntry, w: { money: (cents: number) => string; day: (iso: string) => string }): string | undefined {
+  const inTrash = (id?: ID) => (id ? db.trash?.find((y) => y.objectId === id)?.label : undefined);
+  const who = x.who || db.customers.find((c) => c.id === x.customerId)?.name || db.leads.find((l) => l.id === x.leadId)?.name || inTrash(x.customerId) || inTrash(x.leadId);
+  const sum = x.amountCents === undefined ? undefined : w.money(x.amountCents);
+  const parts: Record<TrashKind, (string | undefined)[]> = {
+    estimate: [x.number === x.label ? undefined : x.number, who, sum],
+    lead: [x.place || (x.phone && formatPhoneUS(x.phone))],
+    customer: [x.place || (x.phone && formatPhoneUS(x.phone))],
+    task: [who],
+    expense: [sum, x.on && w.day(x.on)],
+    catalog_item: [],
+  };
+  return parts[x.kind].filter(Boolean).join(" · ") || undefined;
 }
 
 /** what it stands on is in «Корзина» too: that one first (the server's parentDeleted) */
@@ -175,14 +209,15 @@ export function trashFromServer(data: unknown): Pick<DB, "trash" | "trashedEstim
     trashedEstimates: (Array.isArray(x.estimate_ids) ? x.estimate_ids : []).filter((v): v is string => typeof v === "string"),
     trash: items.filter((r) => typeof r.kind === "string" && KINDS.includes(r.kind) && typeof r.object_id === "string" && typeof r.deleted_at === "string").map((r) => {
       const kind = r.kind as TrashKind;
-      const customerId = kind === "task" && r.subject_type === "customer" ? str(r.subject_id) : str(r.customer_id);
+      const customerId = kind === "task" && r.subject_type === "customer" ? str(r.subject_id) : str(r.customer_id); // a task on an address — its client
       const leadId = kind === "task" && r.subject_type === "lead" ? str(r.subject_id) : str(r.lead_id);
       const label = (kind === "estimate" ? str(r.title) ?? str(r.number) : kind === "expense" ? str(r.vendor) : undefined) ?? str(r.label) ?? "";
       const place = shortAddress(str(r.address), str(r.city));
       const byName = str(r.deleted_by_name);
+      const more = { number: str(r.number), who: str(r.customer), phone: str(r.phone), on: str(r.entered_at) };
       return {
         id: trashId(r.object_id as string), kind, objectId: r.object_id as string, label, at: r.deleted_at as string, byId: str(r.deleted_by) ?? "",
-        ...(place ? { place } : {}), ...(byName ? { byName } : {}), ...(customerId ? { customerId } : {}), ...(leadId ? { leadId } : {}),
+        ...(place ? { place } : {}), ...Object.fromEntries(Object.entries(more).filter(([, v]) => v !== undefined)), ...(byName ? { byName } : {}), ...(customerId ? { customerId } : {}), ...(leadId ? { leadId } : {}),
         ...(typeof r.amount_cents === "number" ? { amountCents: r.amount_cents } : {}), ...(r.parent === "lead" || r.parent === "customer" ? { parent: r.parent } : {}),
       };
     }),

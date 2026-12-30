@@ -31615,6 +31615,13 @@ insert into public.estimates (id, company_id, customer_id, property_id, lead_id,
   (tst.co_id('822', 'c2'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), null, 'T822 tech draft', tst.co_id('822', '13')),
   (tst.co_id('822', 'c3'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), null, 'T822 old draft', tst.co_id('822', '11'));
 insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.co_id('822', 'c9'), tst.co_id('822', '01'), tst.co_id('822', 'c1'), 1);
+-- what the third line of the screen says: the sum of an estimate, the phone of a lead and a client, the day of an expense, whose the task is
+update public.estimate_versions set totals = '{"total": 54000}' where id = tst.co_id('822', 'c9');
+update public.estimates set current_version_id = tst.co_id('822', 'c9') where id = tst.co_id('822', 'c1');
+update public.leads set phone = '6265550822' where id = tst.co_id('822', 'a2');
+insert into public.contacts (id, company_id, customer_id, name, phone, is_primary) values (tst.co_id('822', 'd9'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), 'T822', '6265550823', true);
+insert into public.expenses (id, company_id, vendor, amount_cents, category, created_at, created_by) values (tst.co_id('822', 'e8'), tst.co_id('822', '01'), 'T822 Depot', 1234, 'materials', '2026-12-01 18:00+00', tst.co_id('822', '12'));
+insert into public.tasks (id, company_id, subject_type, subject_id, title, created_by) values (tst.co_id('822', 'f8'), tst.co_id('822', '01'), 'property', tst.co_id('822', 'd1'), 'T822 roof', tst.co_id('822', '12'));
 -- 1. documents: a measurement, a visit at the address
 select tst.co_as('822', '11'); set role authenticated;
 select tst.ok((select reason from public.trash_items('lead', array[tst.co_id('822', 'a1')])) = 'hasDocs', 'T822 a lead with a measurement: hasDocs');
@@ -31633,7 +31640,8 @@ select tst.co_as('822', '11'); set role authenticated;
 select public.trash_state(tst.co_id('822', '01')) as t822 \gset
 select tst.ok((select x ->> 'parent' = 'lead' and x ->> 'title' = 'T822 draft' and x ->> 'address' = 'b3 House St' and x ->> 'customer' = 'T822 Client b3' and x ->> 'lead_id' = tst.co_id('822', 'a2')::text and (x ->> 'days_left')::int = 30
                  from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c1')::text), 'T822 the screen: the estimate, its address, its lead is in the Trash too: ' || :'t822');
-select tst.ok((select x ->> 'address' = 'a2 Lead St' and x ->> 'deleted_by_name' is not null and not x ? 'parent' from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'a2')::text), 'T822 the lead: its address, who');
+select tst.ok((select x -> 'amount_cents' = '54000' from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c1')::text), 'T822 …and its sum');
+select tst.ok((select x ->> 'address' = 'a2 Lead St' and x ->> 'phone' = '6265550822' and x ->> 'deleted_by_name' is not null and not x ? 'parent' from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'a2')::text), 'T822 the lead: its address, who');
 select tst.ok((select reason from public.trash_restore('estimate', array[tst.co_id('822', 'c1')])) = 'parentDeleted', 'T822 the estimate waits for its lead');
 select tst.ok((select ok from public.trash_restore('lead', array[tst.co_id('822', 'a2')])), 'T822 the lead back');
 select tst.ok((select ok from public.trash_restore('estimate', array[tst.co_id('822', 'c1')])), 'T822 then its estimate');
@@ -31647,6 +31655,11 @@ reset role;
 select tst.ok((select bool_and(deleted_at is not null) from public.tasks where id in (tst.co_id('822', 'f3'), tst.co_id('822', 'f4'))), 'T822 with his tasks and his house''s');
 select tst.co_as('822', '12'); set role authenticated;
 select tst.ok((select x ->> 'parent' = 'customer' from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c3')::text), 'T822 the draft of a deleted client: the client first');
+select tst.ok((select x ->> 'phone' = '6265550823' from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'b3')::text), 'T822 the client: his phone, gone with him');
+select tst.ok((select ok from public.trash_items('expense', array[tst.co_id('822', 'e8')])) and (select ok from public.trash_items('task', array[tst.co_id('822', 'f8')])), 'T822 an expense, a task');
+select tst.ok((select x ->> 'entered_at' like '2026-12-01%' and x -> 'amount_cents' = '1234' from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'e8')::text), 'T822 the expense: its sum and day');
+select tst.ok((select x ->> 'customer_id' = tst.co_id('822', 'b1')::text from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'f8')::text), 'T822 the task on an address: its client');
+select tst.ok((select ok from public.trash_restore('expense', array[tst.co_id('822', 'e8')])) and (select ok from public.trash_restore('task', array[tst.co_id('822', 'f8')])), 'T822 both back');
 select tst.ok((select ok from public.trash_restore('customer', array[tst.co_id('822', 'b3')])), 'T822 the client back');
 reset role;
 select tst.ok((select bool_and(deleted_at is null) from public.tasks where id in (tst.co_id('822', 'f3'), tst.co_id('822', 'f4'))), 'T822 with them');

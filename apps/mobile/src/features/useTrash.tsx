@@ -8,7 +8,7 @@ import { canOpen } from "@/nav/roles";
 import type { MenuItem } from "@/ui/overlays";
 import { useToast } from "@/ui/overlays";
 import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
-import { canTrash, trashBlock, type TrashBlock } from "./trash";
+import { canTrash, trashBlock, type ClientHas, type TrashBlock } from "./trash";
 
 /** what the toast says after «Удалить» */
 export const TRASH_GONE = {
@@ -21,11 +21,16 @@ const NOTE = {
   signed: "c5432.note.signed", sentOnce: "c5432.note.sent", hasEstimate: "c5432.note.estimate", booked: "c5432.note.booked",
   wasBooked: "c5432.note.wasBooked", measured: "c5432.note.measured", hasDocs: "c5432.note.hasDocs",
 } as const satisfies Record<TrashBlock, DictKey>;
-/** …and what the press says */
+/** …and what the press says; what to do — the screen's `way`, or the same words */
 const WHY = {
   signed: "c5432.why.signed", sentOnce: "c5432.why.sent", hasEstimate: "c5432.why.estimate", booked: "c5432.why.booked",
-  wasBooked: "c5432.why.wasBooked", measured: "c5432.why.measured", hasDocs: "c5432.why.client",
+  wasBooked: "c5432.why.wasBooked", measured: "c5432.why.measured", hasDocs: "c5432.why.archive",
 } as const satisfies Record<TrashBlock, DictKey>;
+
+/** what a client has, one word each: «Есть лиды, сметы.» */
+export const CLIENT_HAS = {
+  leads: "c5432.has.leads", visits: "c5432.has.visits", measured: "c5432.has.measured", estimates: "c5432.has.estimates", jobs: "c5432.has.jobs", money: "c5432.has.money",
+} as const satisfies Record<ClientHas, DictKey>;
 
 export interface TrashAction {
   /** «Удалить» for «⋯»: the last, red; pale with the reason when it cannot be done now; none — not this person's to delete (DS §12.2а) */
@@ -38,10 +43,10 @@ export interface TrashAction {
 
 /**
  * #5432 (docs/specs/38-deletion.md §4.1, DS §12.2а, Б13 п.2): «Удалить» of one record — the same item, words, toast «Вернуть» and «Удалить
- * нельзя» on every screen. `after` — where the screen goes when the record is gone; `instead` — what is done with a record that cannot be deleted
- * («Закрыть лид»): the button of «Удалить нельзя» (DS §13.2, rule 33).
+ * нельзя» on every screen. `after` — where the screen goes when the record is gone; `way` — what is done with a record that cannot be deleted
+ * for this reason (DS §13.2, rule 33): the button of «Удалить нельзя» («Закрыть лид», «В архив»), the screen's own words for it.
  */
-export function useTrash(kind: TrashKind, id: ID | undefined, { after, testID, instead }: { after: () => void; testID: string; instead?: WhyNot["go"] }): TrashAction {
+export function useTrash(kind: TrashKind, id: ID | undefined, { after, testID, way }: { after: () => void; testID: string; way?: (block: TrashBlock) => Partial<Pick<WhyNot, "text" | "go">> }): TrashAction {
   const { db, role, ...store } = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -57,11 +62,12 @@ export function useTrash(kind: TrashKind, id: ID | undefined, { after, testID, i
     const words = [t(WHY[block])];
     // what to do instead (DS §13.2)
     const job = block === "signed" ? db.jobs.find((j) => j.estimateId === id) : undefined;
-    if (block === "signed") words.push(t("c5432.why.signedDo"));
+    if (job) words.push(t("c5432.why.signedDo"));
+    const own = way?.(block);
     setWhyNot({
       title: t("c5432.cant"),
-      text: words.join(" "),
-      ...(job && findJob(db, job.id) && canOpen(role, `/job/${job.id}`) ? { go: { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`) } } : instead ? { go: instead } : {}),
+      text: own?.text ?? words.join(" "),
+      ...(job && findJob(db, job.id) && canOpen(role, `/job/${job.id}`) ? { go: { label: t("card.main.open_job"), onPress: () => router.push(`/job/${job.id}`) } } : own?.go ? { go: own.go } : {}),
     });
   };
   return {

@@ -439,7 +439,17 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const footerOn = useFooterShown();
   const { device } = useDevice();
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
-  const trash = useTrash("estimate", e.id, { after: back, testID: "est-act-delete" }); // #5432
+  // #5432: a sent one not needed any more — its link is taken back; one waiting for our signature — refused
+  const trash = useTrash("estimate", e.id, {
+    after: back,
+    testID: "est-act-delete",
+    way: (block) =>
+      block === "sentOnce" && actions.some((x) => x.key === "revoke")
+        ? { text: `${t("c5432.why.sent")} ${t("c5432.why.sentDo")}`, go: { label: t("est.revoke.button"), onPress: () => act("revoke") } }
+        : countersign && manage
+        ? { text: `${t("c5432.why.signed")} ${t("c5432.why.declineDo")}`, go: { label: t("est.decline.button"), onPress: () => setAsk("decline") } }
+        : {},
+  });
   // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
   const [relOpen, setRelOpen] = useState(false);
   // #5105: the direction is picked in its own sheet — «⌄» steps aside first and comes back after (two sheets never stand together)

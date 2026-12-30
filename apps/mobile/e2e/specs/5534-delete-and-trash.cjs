@@ -1,5 +1,5 @@
 /**
- * e2e 5532 — #5432 «Удалить» and «Корзина» (docs/specs/38-deletion.md §6.6, DS Б4 · Б13 п.2). Every view, the director.
+ * e2e 5534 — #5432 «Удалить» and «Корзина» (docs/specs/38-deletion.md §6.6, DS Б4 · Б13 п.2). Every view, the director.
  * - «Удалить» is the last of «⋯», red; it goes at once, the toast has «Вернуть»; what cannot be deleted stands pale with the reason and says
  *   it by a press, with the button that does what can be done («Закрыть лид»);
  * - «Корзина» opens from «⋯» of leads and estimates and from the settings: who, when, how many days; the arrow brings it back;
@@ -31,7 +31,7 @@ exports.run = async (h) => {
   const lead0 = d.leads.find((l) => l.status === "new");
   const est0 = d.estimates.find((e) => e.status === "sent" && e.doc && !e.leadId);
   const clean = (o) => JSON.parse(JSON.stringify(o));
-  const L = "lead-5532", E = "est-5532", C = "cust-5532", P = "prop-5532", T = "task-5532", X = "exp-5532";
+  const L = "lead-5534", E = "est-5534", C = "cust-5534", P = "prop-5534", T = "task-5534", X = "exp-5534";
   const now = new Date(Date.now() - 3_600_000).toISOString();
   await h.seed("octo.db.v5", {
     ...whole,
@@ -40,7 +40,7 @@ exports.run = async (h) => {
       leads: [clean({ ...lead0, id: L, name: "Spam Lead", customerId: undefined, createdBy: d.me, createdAt: now }), ...d.leads],
       customers: [clean({ ...d.customers[0], id: C, name: "Test Twin", number: undefined, billing: undefined, people: undefined, status: "active", createdBy: d.me }), ...d.customers],
       properties: [clean({ ...d.properties[0], id: P, customerId: C, address: "77 Twin Ct" }), ...d.properties],
-      estimates: [clean({ ...est0, id: E, number: "EST-5532", title: "Wrong estimate", leadId: L, status: "draft", sentAt: undefined, viewedAt: undefined, token: undefined, approval: undefined, createdBy: d.me }), ...d.estimates],
+      estimates: [clean({ ...est0, id: E, number: "EST-5534", title: "Wrong estimate", leadId: L, status: "draft", sentAt: undefined, viewedAt: undefined, token: undefined, approval: undefined, createdBy: d.me }), ...d.estimates],
       tasks: [clean({ ...d.tasks[0], id: T, title: "Wrong task", subjectType: "customer", subjectId: C, doneAt: undefined, assigneeId: d.me, createdBy: d.me }), ...d.tasks],
       expenses: [clean({ ...d.expenses[0], id: X, vendor: "Wrong store", amountCents: 1234, memberId: d.me }), ...d.expenses],
     },

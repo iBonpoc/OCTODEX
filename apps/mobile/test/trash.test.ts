@@ -8,7 +8,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead, TrashKind } from "../src/data/types";
-import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
+import { canTrash, clientHas, trashFacts, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
 import gutters from "../src/modules/gutters/module";
 import { registerModule } from "../src/modules/registry";
 import { newEstimateId } from "../src/modules/gutters/estimateLink";
@@ -52,6 +52,48 @@ describe("unit:trash — why it cannot be deleted", () => {
     const moduleData = { gutters: { measurements: [{ id: "M", leadId: "L", propertyId: "P" }], elements: [] } };
     expect(trashBlock(base({ leads: [lead()], moduleData } as Partial<DB>), "lead", "L")).toBe("measured");
     expect(trashBlock(base({ customers: [{ ...seed.customers[0]!, id: "C" }], properties: [{ ...seed.properties[0]!, id: "P", customerId: "C" }], moduleData } as Partial<DB>), "customer", "C")).toBe("hasDocs");
+  });
+});
+
+describe("unit:trash — what a client has: «Удалить нельзя» names only that", () => {
+  const c = { ...seed.customers[0]!, id: "C" };
+  const has = (over: Partial<DB>) => clientHas(base({ customers: [c], properties: [{ ...seed.properties[0]!, id: "P", customerId: "C" }], ...over }), "C");
+  it("С7: nothing; a lead and a payment; a visit at his address", () => {
+    expect(has({})).toEqual([]);
+    expect(has({ leads: [lead({ customerId: "C" })], payments: [{ ...seed.payments[0]!, customerId: "C" }] })).toEqual(["leads", "money"]);
+    expect(has({ visits: [{ ...seed.visits[0]!, id: "V", leadId: undefined, propertyId: "P" }] })).toEqual(["visits"]);
+  });
+});
+
+describe("unit:trash — the third line of «Корзина»: what the record is told by", () => {
+  const w = { money: (c: number) => `$${(c / 100).toFixed(2)}`, day: (iso: string) => iso.slice(0, 10) };
+  const c = { ...seed.customers[0]!, id: "C", name: "Rosa", phone: "6265550100" };
+  const line = (d: DB, kind: TrashKind, id: string) => {
+    const gone = moveToTrash(d, kind, [id], AT, "director");
+    return trashFacts(gone, gone.trash![0]!, w);
+  };
+  it("С8: an estimate — its number, client, sum; a draft with no number — without it", () => {
+    const d = base({ customers: [c], estimates: [est({ number: "EST-0007", title: "Roof", customerId: "C", totalCents: 54000 })] });
+    expect(line(d, "estimate", "E")).toBe("EST-0007 · Rosa · $540.00");
+    expect(line({ ...d, estimates: [{ ...d.estimates[0]!, number: undefined }] } as unknown as DB, "estimate", "E")).toBe("Rosa · $540.00");
+  });
+  it("С8: a lead and a client — the address, else the phone", () => {
+    const l = lead({ address: "1 Main St", city: "Reno, NV", phone: "6265550101" });
+    expect(line(base({ leads: [l] }), "lead", "L")).toBe("1 Main St, Reno");
+    expect(line(base({ leads: [{ ...l, address: undefined, city: undefined } as unknown as Lead] }), "lead", "L")).toBe("(626) 555-0101");
+    expect(line(base({ customers: [c], properties: [] }), "customer", "C")).toBe("(626) 555-0100");
+  });
+  it("С8: a task — whose it is, also when that one is in «Корзина» or it is on an address; an expense — its sum and day", () => {
+    const d = base({ customers: [c], properties: [{ ...seed.properties[0]!, id: "P", customerId: "C" }], tasks: [task("T", { subjectType: "property", subjectId: "P" })] });
+    expect(line(d, "task", "T")).toBe("Rosa");
+    const gone = moveToTrash(moveToTrash(d, "task", ["T"], AT, "director"), "customer", ["C"], AT, "director");
+    expect(trashFacts(gone, gone.trash!.find((x) => x.kind === "task")!, w)).toBe("Rosa");
+    expect(line(base({ expenses: [{ ...seed.expenses[0]!, id: "X", amountCents: 1234, at: "2026-12-01T18:00:00.000Z" }] }), "expense", "X")).toBe("$12.34 · 2026-12-01");
+  });
+  it("С8: the server's line says the same", () => {
+    const r = trashFromServer({ items: [{ kind: "estimate", object_id: "E", number: "EST-1", title: "Roof", customer: "Rosa", amount_cents: 54000, deleted_at: AT }, { kind: "customer", object_id: "C", label: "Rosa", phone: "6265550100", deleted_at: AT }, { kind: "expense", object_id: "X", vendor: "Depot", amount_cents: 1234, entered_at: AT, deleted_at: AT }], estimate_ids: [] });
+    const d = { trash: r.trash, leads: [], customers: [] };
+    expect(r.trash!.map((x) => trashFacts(d, x, w))).toEqual(["EST-1 · Rosa · $540.00", "(626) 555-0100", "$12.34 · 2026-12-30"]);
   });
 });
 

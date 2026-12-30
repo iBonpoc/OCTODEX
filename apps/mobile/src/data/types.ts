@@ -1518,6 +1518,12 @@ export interface TrashEntry {
   /** the name, when the person is not in the company any more (the server's) */
   byName?: string;
   place?: string;
+  /** an estimate's number; its client's name (the server's); a lead's and a client's phone; the day of an expense */
+  number?: string;
+  who?: string;
+  phone?: string;
+  on?: string;
+  /** an expense's; an estimate's total */
   amountCents?: number;
   customerId?: ID;
   leadId?: ID;

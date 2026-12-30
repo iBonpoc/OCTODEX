@@ -4,7 +4,7 @@
 --   2. app.trash_note_row: the tasks of a lead, a client (and his addresses) or an estimate go into «Корзина» with it and come back with it,
 --      as a client's addresses and people do. A task the person deleted before stays deleted; another person's task is not a technician's to
 --      remove (tg_task_guard) — it stays.
---   3. public.trash_state: what the screen «Корзина» shows (public.trash_list with the address, the number, what it stands on) and the ids of
+--   3. public.trash_state: what the screen «Корзина» shows (public.trash_list with the address, the number, the sum, the phone, what it stands on) and the ids of
 --      ALL deleted estimates, also those older than 30 days (#4561, #5513): an estimate made of a measurement has an id counted from the
 --      measurement — the phone must take the next free one, the server keeps the deleted row for good.
 -- Nobody gets a right he did not have. Rule 16: functions only, the same signatures; no column, no data. Rule 18: revoke, then grant.
@@ -201,20 +201,24 @@ begin
           when 'estimate' then (select jsonb_build_object('number', e.number, 'title', e.title, 'customer_id', e.customer_id, 'lead_id', e.lead_id,
                                          'parent', case when c.deleted_at is not null then 'customer'
                                                         when exists (select 1 from public.leads l where l.id = e.lead_id and l.deleted_at is not null) then 'lead' end,
-                                         'address', p.address_line1, 'city', p.address_city, 'customer', c.display_name)
+                                         'address', p.address_line1, 'city', p.address_city, 'customer', c.display_name,
+                                         'amount_cents', (select v.totals -> 'total' from public.estimate_versions v where v.id = e.current_version_id and v.estimate_id = e.id))
                                   from public.estimates e left join public.properties p on p.id = e.property_id left join public.customers c on c.id = e.customer_id
                                  where e.id = t.object_id and e.company_id = p_company)
-          when 'lead' then (select jsonb_build_object('number', l.number, 'customer_id', l.customer_id, 'address', coalesce(l.address_line1, l.address_text), 'city', l.address_city,
+          when 'lead' then (select jsonb_build_object('number', l.number, 'customer_id', l.customer_id, 'address', coalesce(l.address_line1, l.address_text), 'city', l.address_city, 'phone', l.phone,
                                      'parent', case when exists (select 1 from public.customers c where c.id = l.customer_id and c.deleted_at is not null) then 'customer' end)
                               from public.leads l where l.id = t.object_id and l.company_id = p_company)
-          when 'customer' then (select jsonb_build_object('number', c.number, 'address', p.address_line1, 'city', p.address_city)
+          when 'customer' then (select jsonb_build_object('number', c.number, 'address', p.address_line1, 'city', p.address_city,
+                                         'phone', (select k.phone from public.contacts k where k.company_id = c.company_id and k.customer_id = c.id and k.deleted_at = t.deleted_at
+                                                    order by k.is_primary desc, k.created_at, k.id limit 1))
                                   from public.customers c left join lateral (select q.address_line1, q.address_city from public.properties q
                                          where q.company_id = c.company_id and q.customer_id = c.id and q.deleted_at = t.deleted_at order by q.created_at, q.id limit 1) p on true
                                  where c.id = t.object_id and c.company_id = p_company)
-          when 'expense' then (select jsonb_build_object('vendor', x.vendor, 'category', x.category, 'amount_cents', x.amount_cents, 'job_id', x.job_id,
+          when 'expense' then (select jsonb_build_object('vendor', x.vendor, 'category', x.category, 'amount_cents', x.amount_cents, 'entered_at', x.created_at, 'job_id', x.job_id,
                                         'parent', case when exists (select 1 from public.customers c where c.id = x.customer_id and c.deleted_at is not null) then 'customer' end)
                                  from public.expenses x where x.id = t.object_id and x.company_id = p_company)
           when 'task' then (select jsonb_build_object('subject_type', k.subject_type, 'subject_id', k.subject_id,
+                                     'customer_id', case when k.subject_type = 'property' then (select p.customer_id from public.properties p where p.id = k.subject_id and p.company_id = p_company) end,
                                      'parent', case
                                        when k.subject_type = 'lead' and exists (select 1 from public.leads l where l.id = k.subject_id and l.deleted_at is not null) then 'lead'
                                        when (k.subject_type = 'customer' and exists (select 1 from public.customers c where c.id = k.subject_id and c.deleted_at is not null))

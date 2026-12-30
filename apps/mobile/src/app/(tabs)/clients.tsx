@@ -173,8 +173,8 @@ export default function Clients() {
       groups={groups}
       row={row}
       // «⋯» — import from CSV: the office's (owner, admin, office), not sales (04 §14.4)
-      more={canImportClients(role) ? [{ key: "import", label: t("client.import.menu"), icon: "invoice", testID: "clients-more-import" }, { key: "imports", label: t("client.imports.menu"), icon: "history", testID: "clients-more-imports" }] : undefined}
-      onMore={(k) => router.push(k === "import" ? "/client/import" : "/client/imports")}
+      more={[...(canImportClients(role) ? [{ key: "import", label: t("client.import.menu"), icon: "invoice" as const, testID: "clients-more-import" }, { key: "imports", label: t("client.imports.menu"), icon: "history" as const, testID: "clients-more-imports" }] : []), { key: "trash", label: t("c5432.trash"), icon: "trash" as const, testID: "clients-more-trash" }]}
+      onMore={(k) => router.push(k === "trash" ? "/settings/trash" : k === "import" ? "/client/import" : "/client/imports")}
       aside={openC ? <ClientAside key={openC.id} c={openC} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
       empty={
         <Empty

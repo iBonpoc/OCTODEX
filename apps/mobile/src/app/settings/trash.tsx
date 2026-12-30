@@ -6,7 +6,7 @@ import { localUndo } from "@/data/undo";
 import type { TrashEntry, TrashKind } from "@/data/types";
 import { useHelp } from "@/features/help/useHelp";
 import { memberName } from "@/features/team";
-import { trashDaysLeft, trashShown } from "@/features/trash";
+import { trashDaysLeft, trashFacts, trashShown } from "@/features/trash";
 import { useDayWord } from "@/features/useDayWord";
 import { useI18n, type DictKey } from "@/i18n";
 import { useToast } from "@/ui/overlays";
@@ -26,7 +26,7 @@ const KINDS = {
 
 /** «Настройки → Корзина» (#5432, spec 38 §5.7): what was deleted, by whom and when, how long it can be brought back */
 export default function Trash() {
-  const { t, money } = useI18n();
+  const { t, money, day } = useI18n();
   const dayWord = useDayWord();
   const { db, role, ...store } = useStore();
   const help = useHelp("trash");
@@ -39,9 +39,9 @@ export default function Trash() {
   // the last of a kind was brought back: its chip is gone — all of them
   const chip = count(picked) ? picked : "all";
   const name = (x: TrashEntry) => [t(KINDS[x.kind].word), x.label].filter(Boolean).join(" · ");
-  const where = (x: TrashEntry) => (x.kind === "expense" && x.amountCents !== undefined ? money(x.amountCents) : x.place);
+  const facts = (x: TrashEntry) => trashFacts(db, x, { money, day });
   const need = q.trim().toLowerCase();
-  const rows = all.filter((x) => (chip === "all" || x.kind === chip) && `${name(x)} ${x.place ?? ""}`.toLowerCase().includes(need));
+  const rows = all.filter((x) => (chip === "all" || x.kind === chip) && `${name(x)} ${facts(x) ?? ""} ${x.place ?? ""}`.toLowerCase().includes(need));
   const label = (c: Chip) => [t(c === "all" ? "c5432.f.all" : KINDS[c].many), count(c) || ""].join(" ").trim();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
   const restore = (x: TrashEntry) => {
@@ -70,7 +70,7 @@ export default function Trash() {
         lead: { icon: KINDS[x.kind].icon },
         subtitle: t("c5432.meta", { who: memberName(db, x.byId, t) || x.byName || "—", when: dayWord(x.at).toLowerCase(), n: trashDaysLeft(x.at, now) }),
         subtitleLines: 2 as const,
-        extra: where(x),
+        extra: facts(x),
         // a word button does not fit beside these lines on 390 — the sign, as the phone of a lead
         actions: [{ icon: "undo" as const, a11y: `${t("common.undo")}: ${name(x)}`, testID: `trash-restore-${x.objectId}`, onPress: () => restore(x) }],
       })}

@@ -45,6 +45,7 @@ import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ReplySheet, useTick } from "@/features/sheets";
+import { canOpen } from "@/nav/roles";
 import { useTrash } from "@/features/useTrash";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
@@ -382,7 +383,12 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       }
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : void withClient("book"));
-  const trash = useTrash("lead", l.id, { after: back, testID: "lead-act-delete", instead: open ? { label: t("lead.closeTitle"), onPress: () => setSheet("close") } : undefined });
+  const trash = useTrash("lead", l.id, { after: back, testID: "lead-act-delete", way: (block) =>
+      open
+        ? { go: { label: t("lead.closeTitle"), onPress: () => setSheet("close") }, ...(block === "measured" ? { text: t("c5432.why.measured") } : {}) }
+        : isClosedLead(l)
+        ? { text: t("c5432.why.leadClosed") }
+        : { text: t("c5432.why.leadWon"), ...(l.customerId && canOpen(role, `/client/${l.customerId}`) ? { go: { label: t("card.main.open_client"), onPress: () => router.push(`/client/${l.customerId}`) } } : {}) } });
   const more: MoreAction = [
     // #5381 (rule 34): what the status badge's menu does is not said again here; the list's panel at 1280 has no head, no badge
     ...(frame && open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
@@ -418,7 +424,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         isSnoozed(l)
           ? { key: "unsnooze", title: t("lead.unsnooze"), icon: "refresh" as const, done: q(t("lead.unsnoozed")), onPress: () => store.unsnoozeLead(l.id) }
           : { key: "snooze", title: t("s5381.snooze"), icon: "clock" as const, next: true, screen: true, onPress: () => setSheet("snooze") },
-        { key: "close", title: t("s5381.close"), icon: "close" as const, next: true, screen: true, danger: true, onPress: () => setSheet("close") },
+        { key: "close", title: t("s5381.close"), icon: "close" as const, next: true, screen: true, onPress: () => setSheet("close") },
       ]
     : [];
 
