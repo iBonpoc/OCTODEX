@@ -61,6 +61,7 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
     const face = (r.mesh ? mix([8, 12], s.near) : 0) + (r.gone && r.src.work === "replace" ? 11 : 0);
     return [{ q: r.band as readonly Pt[], b: boxOf(r.band) }, ...(face ? [along(r.a, r.n, 2)].map((p) => { const t = [p, along(r.b, r.n, 2), along(r.b, r.n, face), along(r.a, r.n, face)]; return { q: t as readonly Pt[], b: boxOf(t) }; }) : [])];
   });
+  const signOf = new Set([...s.ds.map((x) => x.id), ...s.groups.map((g) => g.id)]);
   const grow = (b: SignBox, g: number) => ({ x0: b.x0 - g, y0: b.y0 - g, x1: b.x1 + g, y1: b.y1 + g });
   const off = (p: Pt, a: Pt, b: Pt) => { const v = [b[0] - a[0], b[1] - a[1]] as const, l = v[0] ** 2 + v[1] ** 2 || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / l)); return Math.hypot(p[0] - a[0] - v[0] * t, p[1] - a[1] - v[1] * t); };
   const lineOf = (w: Word) => ("line" in w ? w.line : undefined), runId = (w: Word) => ("line" in w ? w.run?.id : undefined);
@@ -116,15 +117,15 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
   };
   const size = (w: Word, f: WordForm) => ({ W: Math.max(...f.rows.map((x) => textWidth(x, w.fs, 0))) + 2 * q.padX + (w.icon ?? 0), H: Math.max(LEAST_H, (w.fs + 3) * f.rows.length) });
 
-  const nearest = (w: Word, forms: readonly WordForm[]): PlacedWord | undefined => {
+  const nearest = (w: Word, forms: readonly WordForm[], far = Infinity): PlacedWord | undefined => {
     for (const form of forms) {
       const { W, H } = size(w, form), p = places(w, W, H), at0 = p.at[0];
       if (!at0 || p.mid[0] < view.x0 || p.mid[0] > view.x1 || p.mid[1] < view.y0 || p.mid[1] > view.y1) return undefined;
       const spots: [number, number, number][] = [];
-      for (let x = view.x0 + W / 2; x <= view.x1 - W / 2; x += NET) for (let y = view.y0 + H / 2; y <= view.y1 - H / 2; y += NET) spots.push([x, y, dist([x, y], at0)]);
+      for (let x = view.x0 + W / 2; x <= view.x1 - W / 2; x += NET) for (let y = view.y0 + H / 2; y <= view.y1 - H / 2; y += NET) { const d = dist([x, y], at0); if (d <= far) spots.push([x, y, d]); }
       spots.sort((a, b) => a[2] - b[2]);
       // (gutters close by on every side: its leader may cross them, the word itself lies on none)
-      for (const anyWay of [false, true]) for (const [x, y] of spots) {
+      for (const anyWay of far < Infinity ? [false] : [false, true]) for (const [x, y] of spots) {
         const n = unit([x - p.mid[0], y - p.mid[1]]), e = Math.min(W / 2 / (Math.abs(n[0]) || 1e-6), H / 2 / (Math.abs(n[1]) || 1e-6)), lead: [Pt, Pt] = [along(p.mid, n, p.r), along([x, y], n, -e)];
         if (dist([x, y], p.mid) > e + p.r && clean(w, x, y, W, H, lead, anyWay)) return { id: w.id, x, y, w: W, h: H, form, fs: w.fs, at: -1, lead };
       }
@@ -147,7 +148,8 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
           if (clean(w, x, y, W, H, lead)) return { id: w.id, x, y, w: W, h: H, form, fs: w.fs, at: i, ...(lead ? { lead } : {}) };
         }
       }
-      if (!w.held && !q.all) return undefined;
+      // every downspout is named, however small its gutter is on the screen: the nearest clean place round about, by a leader that crosses nothing
+      if (!w.held && !q.all) return "own" in w && w.way !== "tight" && signOf.has(w.own) ? nearest(w, forms.slice(-1), FAR) : undefined;
       // in the hand and no clean place by it (its thing is at the screen's edge, others all round): the nearest clean place on the screen, by a leader — a word lies on
       // nothing even then; its thing is out of sight — nothing is said (#5521)
       if (!q.all) return nearest(w, forms);
