@@ -95,7 +95,7 @@ exports.run = async (h) => {
   await h.expectText(/Возвращено/, "said");
   await tid(`trash-restore-${E}`).click();
   await back(E);
-  await tid("toast-action").click();
+  await p.locator('[data-testid="toast-undo"]:not([aria-busy="true"])').locator("visible=true").first().click();
   await tid("estimate-screen").waitFor({ timeout: 8000 });
   h.expect((await h.db()).estimates.find((e) => e.id === E).leadId === L, "back whole, on its lead");
 

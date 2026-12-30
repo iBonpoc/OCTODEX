@@ -18,6 +18,6 @@ describe("unit:estimateAgoWords — the days of an estimate's head are words, ne
     expect(translate("es", `oc.est.noAnswer.${pluralForm("es", 1)}` as never, { n: 1 })).toBe("Sin respuesta · 1 día · sin\u00a0firmar");
   });
   it("the margin line keeps its number with the word before it (no lonely «4» on a line)", () => {
-    for (const lang of ["ru", "en", "es"] as const) expect(translate(lang, "est.marginNoCost", { n: 4 })).toMatch(/:\u00a04$/);
+    for (const lang of ["ru", "en", "es"] as const) expect(translate(lang, "est5516.noCost", { n: 4 })).toMatch(/:\u00a04$/);
   });
 });

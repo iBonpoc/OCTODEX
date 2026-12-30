@@ -54,7 +54,7 @@ exports.run = async (h) => {
   h.expect(/на языке клиента — английский/.test(text), "«на языке клиента»");
   h.expect(/Gutter clean/.test(text) && /\$100\.00/.test(await view.getByTestId("est-client-total").innerText()), "the typed line and the total");
   h.expect((await view.getByTestId(`est-client-line-${b}`).count()) === 0 && !/Haul-away/.test(text), "the hidden line is not there");
-  h.expect(!/Себестоимость|Прибыль|Маржа|Только для вас|Cost|Profit|Margin|\$40|\$30/i.test(text), "nothing of ours: no cost, no profit");
+  h.expect(!/Себестоимость|Выручка|Прибыль|Маржа|Только для вас|Cost|Profit|Margin|\$40|\$30/i.test(text), "nothing of ours: no cost, no profit");
   h.expect((await view.getByTestId("portal-sign").count()) === 1, "the signature as the client will see it");
   await view.getByTestId(`est-client-line-${a}`).click();
   h.expect(!/\$40|Cost|Себестоимость/.test(await view.innerText()), "the line opened: still no cost");

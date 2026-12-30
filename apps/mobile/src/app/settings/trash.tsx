@@ -2,6 +2,7 @@ import { useState } from "react";
 import { router, type Href } from "expo-router";
 import { trashHref } from "@/data/outboxRejected";
 import { useStore } from "@/data/store";
+import { localUndo } from "@/data/undo";
 import type { TrashEntry, TrashKind } from "@/data/types";
 import { useHelp } from "@/features/help/useHelp";
 import { memberName } from "@/features/team";
@@ -48,7 +49,8 @@ export default function Trash() {
     if (said === "lead" || said === "customer") return toast.show(t(said === "lead" ? "c5432.first.lead" : "c5432.first.customer"), undefined, { tone: "bad" });
     if (said === "gone") return;
     // the record is on this phone: the way to it; another phone's comes with the next read
-    toast.show(t("c5432.restored"), undefined, x.kept ? { action: { label: t("c5432.open"), onPress: () => router.push(trashHref(x.kind, x.objectId) as Href) } } : undefined);
+    if (!x.kept) return toast.show(t("c5432.restored"));
+    toast.show(t("c5432.restored"), localUndo(() => router.push(trashHref(x.kind, x.objectId) as Href)), { act: t("c5432.open") });
   };
   return (
     <ListScreen<TrashEntry>

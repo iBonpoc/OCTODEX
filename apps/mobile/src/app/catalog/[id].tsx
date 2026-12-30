@@ -247,7 +247,8 @@ export default function CatalogItemScreen() {
             </View>
             {it.kind === "material" || noCosts ? null : (
               <View testID="catalog-cost">
-                <MoneyField zeroEmpty={!found} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c || undefined })} label={t("cat.costOwn")} float />
+                {/* #5516: a cost of $0 written on purpose is a cost; the field left empty — none */}
+                <MoneyField zeroEmpty={it.costCents === undefined} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c })} onClear={() => set({ costCents: undefined })} label={t("cat.costOwn")} float />
               </View>
             )}
           </FieldRow>

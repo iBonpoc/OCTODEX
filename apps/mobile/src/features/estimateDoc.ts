@@ -26,7 +26,7 @@ import {
 import type { CatalogItem, Estimate, EstimateDoc } from "@/data/types";
 import { clientPages, pagesProblem } from "./docPages";
 import { cleanTerms } from "./estimateTerms";
-import { costUnknown, taxModeFor } from "@octo/estimating-engine";
+import { costUnknown, optionProfit, taxModeFor, wholePct, type OptionProfit } from "@octo/estimating-engine";
 
 /** UUID: Web Crypto when present (web, Node tests), expo-crypto on the phone. */
 export const uid = (): string => {
@@ -233,6 +233,10 @@ export function catalogUnitCost(it: CatalogItem): number | undefined {
   return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
+/** #5516: a thing with a cost and no price is what the company spends (ads, wages) — it comes into an estimate hidden from the client,
+ *  who would read «Реклама $0.00»; the cost is in the profit either way, «Показать» is on the line */
+const isExpense = (priceCents: number, costCents: number | undefined): boolean => priceCents === 0 && !!costCents;
+
 /** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
 export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1"): CustomLine[] {
   if (it.kind === "kit") {
@@ -242,15 +246,18 @@ export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = 
       return linesFromCatalog(sub, catalog, c.qty);
     });
   }
+  const price = catalogUnitPrice(it);
+  const cost = catalogUnitCost(it);
   return [
     newLine(it.kind, {
       name: it.name,
       description: it.description,
       unit: it.unit,
       quantity: qty,
-      unitPriceCents: catalogUnitPrice(it),
-      unitCostCents: catalogUnitCost(it),
+      unitPriceCents: price,
+      unitCostCents: cost,
       catalogItemId: it.id,
+      ...(isExpense(price, cost) ? { clientVisible: false } : {}),
     }),
   ];
 }
@@ -464,30 +471,53 @@ export const mayForce = (i: SendIssues): boolean => i.noPrice.length === 0 && i.
 export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n + i[k].length, 0);
 
 /**
- * #4259 (crm review PR1): «Маржа не посчитана ›» opens the editor on the first line the margin waits for — a counted line with no
- * cost (the same lines `marginView` counts); none — null.
+ * The lines as the profit reads them: one that waits for the client's choice (#5314) has no price and no cost yet — whatever stands in
+ * it is no expense; a cost typed before the name counts at once (a line with no name and no price is blank to the engine).
  */
-export function firstNoCostLine(o: Pick<CustomOption, "lines">): string | null {
-  return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && costUnknown(l))?.id ?? null;
+const forProfit = (o: CustomOption): CustomOption => ({
+  ...o,
+  lines: o.lines.map((l) => (l.unitPriceCents !== 0 ? l : lineOpen(l) ? { ...l, unitCostCents: undefined } : l.unitCostCents && !l.name.trim() ? { ...l, name: "—" } : l)),
+});
+
+/** the profit or the loss; «none» — no cost is written yet; «spend» — nothing is sold here, only spent */
+export type ProfitResult = "profit" | "loss" | "none" | "spend";
+/**
+ * What the option earns — the one rule of the editor's bottom (`ownProfit`) and of the estimate's card (`profitView`), so they never say
+ * different things (#5516). null — nothing in it yet: no «$0 cost, $0 profit».
+ */
+export function optionResult(option: CustomOption, settings: CustomSettings): { profit: OptionProfit; result: ProfitResult } | null {
+  if (!option.lines.some((l) => l.unitPriceCents !== 0 || !!l.unitCostCents)) return null;
+  const profit = optionProfit(forProfit(option), settings);
+  const { total, whole } = profit;
+  if (!total.counted) return null;
+  return { profit, result: !total.known ? "none" : total.expenseOnly && whole.revenueCents <= 0 ? "spend" : whole.profitCents < 0 ? "loss" : "profit" };
 }
 
 /**
- * The margin the office sees on the estimate screen (debt 5 of «Сметы» №1). The server's margin is gone after a tech
- * changed prices or lines (spec 19 §9.1: only who sees costs writes it): the office counts it from its own copy of the
- * document — the lines keep their costs (migration 20261108180000). A line without a cost → «not counted» with how many,
- * never an empty place. Lines with quantity 0 and add-ons the client did not take do not count. null: nothing to count.
+ * #4259 (crm review PR1): «Себестоимость не вписана ›» opens the editor on the first line the profit waits for — a counted line with no
+ * cost: the first of the lines `profitView` counts (one list, the engine's); none — null.
  */
-export type MarginView = { kind: "pct"; pct: string } | { kind: "missing"; lines: number };
-export function marginView(e: { marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): MarginView | null {
-  if (e.marginPct) return { kind: "pct", pct: e.marginPct };
-  if (!e.doc?.options.length) return null;
-  const base = (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc);
-  const o = e.approval ? withAddons(base, e.approval.addonIds) : base;
-  const counted = activeLines(o.lines).filter((l) => (!l.optional || l.selected) && !zeroQty(l));
-  const missing = counted.filter(costUnknown).length;
-  if (missing) return { kind: "missing", lines: missing };
-  const pct = counted.length ? optionTotals(e.doc, o).marginPct : null;
-  return pct ? { kind: "pct", pct } : null;
+export function firstNoCostLine(o: CustomOption): string | null {
+  return optionProfit(forProfit(o), { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } }).whole.missing[0] ?? null;
+}
+
+/**
+ * The profit the office sees on the estimate screen (#5516; debt 5 of «Сметы» №1): counted from its own copy of the document — the lines
+ * keep their costs (migration 20261108180000), a tech's change leaves the server without the share. A line without a cost → «not written»
+ * with how many, never an empty place. Lines with quantity 0 and add-ons the client did not take do not count. The document has no
+ * costs to count from — the server's share alone (`loss` — it is below zero: «<1» does not say so). No revenue left
+ * of the prices — the loss in money, no percent; nothing priced — `spend`, as the editor's bottom (`optionResult`). null: nothing to count, or the sum itself is not counted (`unsummed`).
+ */
+export type ProfitView = { kind: "profit"; cents: number | null; pct: string | null; loss?: true } | { kind: "spend"; cents: number } | { kind: "missing"; lines: number };
+export function profitView(e: { status?: Estimate["status"]; marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): ProfitView | null {
+  if (e.status && unsummed({ status: e.status, doc: e.doc })) return null;
+  const base = e.doc?.options.length ? (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc) : null;
+  const r = base ? optionResult(e.approval ? withAddons(base, e.approval.addonIds) : base, e.doc!.settings) : null;
+  const w = r?.profit.whole;
+  if (w && !w.missing.length && r.result !== "none") return r.result === "spend" ? { kind: "spend", cents: w.costCents } : { kind: "profit", cents: w.profitCents, pct: w.pct };
+  const share = e.marginPct ? Math.round(Number(e.marginPct) * 10) : null;
+  if (share !== null) return { kind: "profit", cents: null, pct: wholePct(share, 1000), ...(share < 0 ? { loss: true as const } : {}) };
+  return w?.missing.length ? { kind: "missing", lines: w.missing.length } : null;
 }
 
 /**

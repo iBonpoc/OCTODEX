@@ -92,17 +92,17 @@ exports.run = async (h) => {
   let withMargin;
   for (const e of db.estimates) {
     await h.go(`/estimate/${e.id}`);
-    if (await p.locator('[data-testid^="est-margin"]:visible').count()) { withMargin = e; break; }
+    if (await p.locator('[data-testid^="est-margin"]:visible').count()) { withMargin = e; break; } // i18n-old: ok — a testID or a note, not the label
   }
-  h.expect(withMargin, "demo has an estimate with a margin line (counted or «не посчитана») for the director");
+  h.expect(withMargin, "demo has an estimate with a margin line (counted or «не вписана») for the director"); // i18n-old: ok — a testID or a note, not the label
   await h.go(`/estimates?open=${withMargin.id}`);
-  await panel(h).locator('[data-testid^="est-margin"]').first().waitFor();
+  await panel(h).locator('[data-testid^="est-margin"]').first().waitFor(); // i18n-old: ok — a testID or a note, not the label
 
   // the technician: the estimate in the panel shows no margin, as on its screen
   await role(h, "tech");
   await h.go(`/estimates?open=${withMargin.id}`);
   await panel(h).waitFor();
-  h.expect((await panel(h).locator('[data-testid^="est-margin"]').count()) === 0, "technician: no margin in the estimate panel");
-  h.expect(!/Маржа/.test(await panel(h).innerText()), "technician: no «Маржа» text in the panel");
+  h.expect((await panel(h).locator('[data-testid^="est-margin"]').count()) === 0, "technician: no margin in the estimate panel"); // i18n-old: ok — a testID or a note, not the label
+  h.expect(!/Прибыль|Убыток|Маржа/.test(await panel(h).innerText()), "technician: no «Прибыль» text in the panel");
   await h.shot("estimates-panel-tech");
 };

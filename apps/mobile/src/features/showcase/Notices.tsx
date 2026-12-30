@@ -157,6 +157,10 @@ export function NoticesSection() {
         <View testID="showcase-note-undo">
           <Button label={t("ds.note.undoShow")} variant="secondary" onPress={() => toast.show(t("ds.note.undoText"), localUndo(() => setUndone((n) => n + 1)))} />
         </View>
+        {/* the button's own word when the thing is not taken back but shown (#5516) */}
+        <View testID="showcase-note-act">
+          <Button label={t("est5516.show")} variant="secondary" onPress={() => toast.show(t("est5516.hidden", { name: "Dumpster" }), localUndo(() => setUndone((n) => n + 1)), { act: t("est5516.show") })} />
+        </View>
         <View testID="showcase-note-undone">
           <T v="body">{t("ds.note.undone", { n: undone })}</T>
         </View>

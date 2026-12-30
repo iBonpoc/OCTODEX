@@ -3,8 +3,8 @@
  * - «⌄» of the head (#5105; before it — «Связано» of the row of actions) opens the sheet `est-fold`: the related things (the address
  *   in full, the lead), «Направление» and «Действует до» — no Контакты, no Адреса; no title repeated in it, no «Свернуть»;
  * - the contact row is the name with the circles call · SMS · route; the address is not in the row;
- * - «Маржа не посчитана ›» — a row of `est-facts` under the sum for the director; it opens the editor on the first line with
- *   no cost — its «Себестоимость» field open (crm review); the technician sees no margin at all.
+ * - «Себестоимость не вписана ›» — a row of `est-facts` under the sum for the director; it opens the editor on the first line with
+ *   no cost — its «Себестоимость» field open (crm review); the technician sees no profit at all.
  * - PR2, the job JOB-0001: «⌄» opens `job-fold` — Контакты, Адреса, «Сведения» with the team and «Тип работы · Метки · Направление»
  *   (they left the overview); the street stays under the name in the contact row (the crew checks the house); «⋯» has no number;
  *   the technician sees no profit.
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   await p.locator('[data-testid="est-contact"], [data-testid="est-bar"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   for (const c of ["call", "sms", "map"]) h.expect((await count(`est-contact-${c}`)) === 1, `the contact row: the ${c} circle`);
   if ((await count("est-contact")) > 0) h.expect(!/Ocean Park/.test(await tid("est-contact").innerText()), "the address is not in the contact row");
-  await p.locator('[data-testid="est-facts"] [data-testid="est-margin-missing"]').locator("visible=true").first().waitFor({ timeout: 5000 });
+  await p.locator('[data-testid="est-facts"] [data-testid="est-margin-missing"]').locator("visible=true").first().waitFor({ timeout: 5000 }); // i18n-old: ok — a testID or a note, not the label
   h.expect((await count("dir-row")) === 0, "«Направление» is not on the page — it is behind «⌄» (#5105)");
 
   // «⌄» → the one sheet
@@ -47,26 +47,26 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid="est-fold"] [data-testid="dir-row"]').locator("visible=true").count()) === 1, "«Направление» — a row of the sheet");
   const panel = await tid("est-fold").innerText();
   h.expect(!/Carpet, railing, bulb, haul-away/.test(panel), "the title is not repeated in «⌄»");
-  h.expect(!/Маржа/.test(panel), "no margin in «⌄»");
+  h.expect(!/Прибыль|Маржа/.test(panel), "no profit in «⌄»");
   h.expect((await count("estimate-head-collapse")) === 0, "no «Свернуть» in «⌄»");
   await h.shot("fold");
   await require("../sheet.cjs").pressEscUntilClosed(p);
   await p.getByTestId("est-fold").waitFor({ state: "detached", timeout: 5000 });
 
-  // «Маржа не посчитана ›» → the editor, the first line without a cost open (its cost field in view)
+  // «Себестоимость не вписана ›» → the editor, the first line without a cost open (its cost field in view)
   {
-    // the demo's EST-0006 has lines without a cost (the director sees «Маржа не посчитана»)
-    await tid("est-margin-missing").click();
+    // the demo's EST-0006 has lines without a cost (the director sees «Себестоимость не вписана»)
+    await tid("est-margin-missing").click(); // i18n-old: ok — a testID or a note, not the label
     await p.locator('[data-testid^="est-cost-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
     h.expect(/\/estimate\/new\?id=e6&noCost=1/.test(p.url()), `the editor of the estimate (${p.url()})`);
     await h.shot("no-cost");
   }
 
-  // the technician: no margin at all
+  // the technician: no profit at all
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e6");
   await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
-  h.expect((await p.locator('[data-testid^="est-margin"]').count()) === 0 && !/маржа/i.test(await tid("estimate-screen-subtitle").innerText()), "the technician sees no margin");
+  h.expect((await p.locator('[data-testid^="est-margin"]').count()) === 0 && !/прибыль|маржа/i.test(await tid("estimate-screen-subtitle").innerText()), "the technician sees no profit"); // i18n-old: ok — these words must be gone
 
   // PR2 — the job (director)
   await h.seed("octo.role.v1", "director");

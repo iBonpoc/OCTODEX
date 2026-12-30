@@ -161,7 +161,7 @@ export function WindowsSection() {
         <T v="caption" tone="mut">{t("ds.help.hint")}</T>
         </View>
       </Card>
-      {/* #5432 (DS Б1, Б4, Б7, Б8): «Удалить» of «⋯» — may be, may not (the reason under the word); the sheet's «⋯»; the toast with a step on */}
+      {/* #5432 (DS Б1, Б4, Б7): «Удалить» of «⋯» — may be, may not (the reason under the word); the sheet's «⋯» */}
       <Card>
         <View testID="showcase-delete" style={{ gap: space[2] }}>
           <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
@@ -169,7 +169,6 @@ export function WindowsSection() {
             <HelpButton title={t("c5432.ds.title")} text={t("c5432.ds.help")} to={{ href: "/leads", label: t("c5432.f.lead") }} also={{ href: "/estimates", label: t("c5432.f.estimate") }} testID="showcase-delete-help" />
           </RowView>
           <Button testID="showcase-delete-open" label={t("c5432.ds.open")} variant="secondary" onPress={() => setOpen("delete")} />
-          <Button testID="showcase-delete-toast" label={t("c5432.ds.toast")} variant="secondary" onPress={() => toast.show(t("c5432.restored"), undefined, { action: { label: t("c5432.open"), onPress: () => setOpen("delete") } })} />
         </View>
       </Card>
       <Sheet

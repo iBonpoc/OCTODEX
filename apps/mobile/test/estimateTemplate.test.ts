@@ -211,7 +211,7 @@ describe("unit:estimateTemplate — #1232: the hidden $0 lines and the sections 
   });
 });
 
-describe("a hidden template line that takes the catalog price (Р3 п.2)", () => {
+describe("a hidden template line whose catalog item has a price (Р3 п.2, #5516)", () => {
   const tplDoc: EstimateDoc = {
     options: [{ id: "o", name: "Good", lines: [
       { id: "h1", name: "Service call", group: "service", quantity: "1", unit: "ea", unitPriceCents: 0, catalogItemId: "svc", clientVisible: false },
@@ -219,12 +219,11 @@ describe("a hidden template line that takes the catalog price (Р3 п.2)", () =>
     ] }],
     settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" } },
   };
-  it("is shown again (priced), the id is named; a $0 hidden line stays hidden", () => {
+  it("#5516: stays hidden at $0 — the catalog's price is not shown (nor billed) to the client; nothing is «shown again»", () => {
     const r = fromTemplate(tplDoc, catalog, {}, false);
     const [a, b] = r.doc.options[0]!.lines;
-    expect(a!.unitPriceCents).toBe(15000);
-    expect(a!.clientVisible).toBeUndefined();
-    expect(r.unhidden).toEqual([a!.id]);
+    expect([a!.unitPriceCents, a!.clientVisible]).toEqual([0, false]);
     expect(b!.clientVisible).toBe(false);
+    expect(r.unhidden).toEqual([]);
   });
 });

@@ -18,7 +18,8 @@ export const collapsibleOpen = (open: boolean | undefined, own: boolean) => open
  * VoiceOver: a button with `expanded`. testIDs: `<testID>` (the heading), `<testID>-body`.
  * `preview` (#4022): a picture at the heading's right — `component.collapsible.preview` (64 × 40), clipped to `radius.tip`; it is part of
  * the heading: a tap on it opens and shuts the part, it is not a button of its own (VoiceOver hears the heading once). testID `<testID>-preview`.
- * `tone="bad"` (#5146): the heading says a status («Убыток $200.00 · маржа −20%») — the tone's icon before the words, in its colour (rule 2).
+ * `value` (#5516): the sum of what is inside («Себестоимость ˅ … −$956.00») at the heading's right end, shut and open; read aloud with the words.
+ * `tone="bad"` (#5146): the heading says a status («Убыток $200.00») — the tone's icon before the words, in its colour (rule 2).
  */
 export function Collapsible({
   title,
@@ -28,6 +29,7 @@ export function Collapsible({
   onToggle,
   children,
   preview,
+  value,
   tone,
   testID,
 }: {
@@ -39,6 +41,8 @@ export function Collapsible({
   children: ReactNode;
   /** a picture at the heading's right (a page of a drawing): 64 × 40, the tap opens the part */
   preview?: ReactNode;
+  /** the sum of the part, at the heading's right */
+  value?: string;
   tone?: "bad";
   testID: string;
 }) {
@@ -57,7 +61,7 @@ export function Collapsible({
         testID={testID}
         onPress={toggle}
         accessibilityRole="button"
-        accessibilityLabel={words}
+        accessibilityLabel={value ? `${words}, ${value}` : words}
         accessibilityState={{ expanded: isOpen }}
         // the web reads `aria-expanded` only when it is set on the element (as SelectField does; found in review, #4022)
         {...({ "aria-expanded": isOpen } as object)}
@@ -68,6 +72,11 @@ export function Collapsible({
           {words}
         </T>
         <Icon name={isOpen ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
+        {value ? (
+          <T v="body" tabular style={{ marginLeft: "auto" }}>
+            {value}
+          </T>
+        ) : null}
         {preview ? (
           <View
             testID={`${testID}-preview`}
