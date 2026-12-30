@@ -11,6 +11,7 @@ import { dsStoriesDown } from "@octo/estimating-engine";
 import type { Choices } from "../settings";
 import { DENOM } from "./format";
 import { deg1 } from "./cornerAngle";
+import { space } from "@octo/design-tokens";
 
 /** shorter than this is a slip of the finger, not a line */
 export const MIN_RUN_IN = 12;
@@ -41,9 +42,34 @@ export function endByKey(a: P, p: P, key: string | null): P {
   if (key?.startsWith("s:")) {
     const r = (Number(key.slice(2)) * Math.PI) / 180;
     const L = Math.hypot(p[0] - a[0], p[1] - a[1]);
-    if (Number.isFinite(r)) return [Math.round(a[0] + L * Math.cos(r)), Math.round(a[1] + L * Math.sin(r))];
+    if (Number.isFinite(r)) return wholeEnd(a, [a[0] + L * Math.cos(r), a[1] + L * Math.sin(r)]);
   }
-  return [Math.round(p[0]), Math.round(p[1])];
+  return wholeEnd(a, p);
+}
+/** the end on a whole inch; a line of `MIN_RUN_IN` stays one: 12″ aslant rounded to 11.3″ was no line at all (#5515) */
+function wholeEnd(a: P, p: P): P {
+  const b: P = [Math.round(p[0]), Math.round(p[1])];
+  const long = (q: P) => Math.hypot(q[0] - a[0], q[1] - a[1]);
+  if (long(b) >= MIN_RUN_IN || long(p) < MIN_RUN_IN - 1e-6) return b;
+  const out = (v: number, from: number) => (Math.abs(v - from) < 0.01 ? Math.round(v) : v > from ? Math.ceil(v - 1e-6) : Math.floor(v + 1e-6));
+  return [out(p[0], a[0]), out(p[1], a[1])];
+}
+
+/** the way after which a touch draws, px of the screen: less is a tap */
+export const DRAW_SLOP_PX = space[3];
+/**
+ * Where the line being drawn ends for the finger at `p` (#5515, founder 26.12: «должна быть минимум вообще 1 фут»; DS §19а). `px` — inches of the plan in
+ * one pixel. A finger is told from a tap only after `DRAW_SLOP_PX`, and far out these are 3 ft and more: no shorter line could be drawn. So there the line
+ * begins with `MIN_RUN_IN` and comes up to the finger by twice that way; from there on, and wherever a foot is longer than the slop, it is the finger's own
+ * place. Back at the start (half the slop) — no line.
+ */
+export function strokeEnd(a: P, p: P, px: number): P {
+  const slop = DRAW_SLOP_PX * px;
+  const d = Math.hypot(p[0] - a[0], p[1] - a[1]);
+  if (!(slop > MIN_RUN_IN) || d >= 2 * slop) return p;
+  if (d < slop / 2) return a;
+  const L = MIN_RUN_IN + (Math.max(0, d - slop) / slop) * (2 * slop - MIN_RUN_IN);
+  return [a[0] + ((p[0] - a[0]) / d) * L, a[1] + ((p[1] - a[1]) / d) * L];
 }
 
 /**

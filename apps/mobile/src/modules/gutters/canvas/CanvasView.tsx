@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "re
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { clampView, type View as PlanView, type ZoomLimits } from "./scene";
-import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, rebase, stepOf, trackpadFrame, type LiveState, type SentSettle, type Tf } from "./gestureState";
+import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, pinchLimit, rebase, stepOf, trackpadFrame, type LiveState, type SentSettle, type Tf } from "./gestureState";
 import { panIn, pinchIn, turnStep } from "./outerTurn";
 import { endRot, idleRot, rotFrame, type RotState } from "./viewRotate";
 import { WHEEL_IDLE_MS, type WheelStep } from "./wheel";
@@ -172,7 +172,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
       onUpdate: (e: Parameters<typeof pinchFrame>[1]) => {
         "worklet";
         const st = state();
-        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, trackpadFrame(e, 2, TRACKPAD)), kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined));
+        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, trackpadFrame(e, 2, TRACKPAD)), pinchLimit(kMin.value, kMax.value, vk.value)));
       },
       onDeactivate: end,
     }),
@@ -228,8 +228,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     "worklet";
     const st = state();
     if (zoom) {
-      const lim = kMax.value > 0 && vk.value > 0 ? { lo: kMin.value / vk.value, hi: kMax.value / vk.value } : undefined;
-      put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, { scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y }), lim));
+      put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, { scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y }), pinchLimit(kMin.value, kMax.value, vk.value)));
     } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers));
   };
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);

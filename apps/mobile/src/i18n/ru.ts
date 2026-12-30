@@ -5288,6 +5288,11 @@ export const ru = {
   "mod.gutters.plan.sure": "Длина верна",
   "mod.gutters.plan.ruler.doubt": "Линейка {len}: фото шириной {w}. Верно?",
   "mod.gutters.plan.ruler.wall": "Длина по фото. Верно — нажмите «Применить»",
+  // #5515: the unit of a map's bar of feet and metres
+  "mod.gutters.plan.unit.is.m": "Число {n} на этой шкале — метры, а не футы",
+  "mod.gutters.plan.unit.is.ft": "Число {n} на этой шкале — футы, а не метры",
+  "mod.gutters.plan.unit.see.m": "Если {n} — футы, второе число на шкале — {other}. Там {mine}? Тогда {n} — это метры",
+  "mod.gutters.plan.unit.see.ft": "Если {n} — метры, второе число на шкале — {other}. Там {mine}? Тогда {n} — это футы",
   "mod.gutters.plan.loading": "Фото ещё загружается",
   "mod.gutters.plan.loadingOffline": "Фото ещё не загружено — нужна связь",
   "mod.gutters.plan.walls": "Стены обведены по прежнему фото",

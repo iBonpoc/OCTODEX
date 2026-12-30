@@ -19,22 +19,28 @@ export type BarUnit = "ft" | "m";
 /** the drawing's own unit of each */
 const UNIT: Record<BarUnit, LenUnit> = { ft: "ftin", m: "m" };
 
-export function BarNumber({ last, doubt, stop, focusN, onUnit, onLength, onClose }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; onClose: () => void }) {
+export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, onClose }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** the number is (or may be) the other unit's: said once, with that unit to press; the second «Готово» takes it as it is */ other: (n: number, unit: BarUnit) => { text: string; to: BarUnit } | null; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; onClose: () => void }) {
   const { t } = useI18n();
   const [unit, setUnit] = useState<BarUnit | null>(null);
   const [text, setText] = useState("");
   const [focus, setFocus] = useState(0);
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useState<readonly string[]>([]); // what was said once: the next «Готово» goes on
   const len = unit && barLength(text, unit);
   const wrong = !!unit && !!text.trim() && len === null;
-  const odd = unit && len ? doubt(len, UNIT[unit]) : null;
+  const [sure, setSure] = useState(""); // the unit put right by the button of the note: this number is not asked about again
+  const swap = unit && len && sure !== `${unit} ${text}` ? other(unit === "ft" ? len / 12 : len * 0.0254, unit) : null;
+  const doubts = unit && len ? [swap?.text, doubt(len, UNIT[unit])].filter((x) => !!x) as string[] : [];
+  const next = doubts.find((x) => !asked.includes(x));
+  const odd = doubts.filter((x) => asked.includes(x)).pop();
+  const wrongUnit = odd && odd === swap?.text ? swap.to : null;
   const ready = !!len && !stop;
   const apply = () => {
     if (!ready || !unit) return;
-    if (odd && asked !== odd) return setAsked(odd);
+    if (next) return setAsked((x) => [...x, next]);
     onLength(len, UNIT[unit]);
     onClose();
   };
+  const pick = (u: BarUnit) => { setUnit(u); setAsked([]); onUnit(u); setFocus((n) => n + 1); };
   // (before the unit is picked the map is looked at: no keyboard over it)
   useEffect(() => { if (focusN && unit) setFocus((n) => n + 1); }, [focusN]); // eslint-disable-line react-hooks/exhaustive-deps -- an end let go
   return (
@@ -43,13 +49,13 @@ export function BarNumber({ last, doubt, stop, focusN, onUnit, onLength, onClose
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
         <T v="heading" w="semibold">{t("mod.gutters.plan.bar.title")}</T>
         <View testID="bar-number-how"><T v="body">{t(last ? "mod.gutters.plan.bar.last" : "mod.gutters.plan.bar.how")}</T></View>
-        <Segmented<BarUnit | ""> full equal radio label={t("mod.gutters.plan.bar.unit")} testID="bar-number-unit" value={unit ?? ""} onChange={(u) => { if (!u) return; setUnit(u); onUnit(u); setFocus((n) => n + 1); }} items={[{ key: "ft", label: t("mod.gutters.plan.bar.ft") }, { key: "m", label: t("mod.gutters.plan.bar.m") }]} />
+        <Segmented<BarUnit | ""> full equal radio label={t("mod.gutters.plan.bar.unit")} testID="bar-number-unit" value={unit ?? ""} onChange={(u) => { if (u) pick(u); }} items={[{ key: "ft", label: t("mod.gutters.plan.bar.ft") }, { key: "m", label: t("mod.gutters.plan.bar.m") }]} />
         <View testID="bar-number-field">
           <TextField type="number" float value={text} label={t("mod.gutters.plan.bar.number")} placeholder={t("mod.gutters.plan.bar.number")} onChangeText={setText} onSubmit={apply} focusNow={focus} invalid={wrong} selectOnFocus />
         </View>
         {wrong ? <View testID="bar-number-bad"><FieldError text={t("mod.gutters.attr.len.bad.len")} /></View> : null}
         {stop ? <StatusNote testID="bar-number-stop" tone="warn" action={{ label: stop.label, testID: "bar-number-again", onPress: onClose }}>{stop.text}</StatusNote> : null}
-        {!stop && odd && asked === odd ? <StatusNote testID="bar-number-doubt" tone="warn" action={{ label: t("mod.gutters.plan.ruler.fix"), testID: "bar-number-fix", onPress: () => setFocus((n) => n + 1) }}>{odd}</StatusNote> : null}
+        {!stop && odd ? <StatusNote testID="bar-number-doubt" tone="warn" action={{ label: t(wrongUnit ? `mod.gutters.plan.bar.${wrongUnit}` : "mod.gutters.plan.ruler.fix"), testID: "bar-number-fix", onPress: () => (wrongUnit ? (setSure(`${wrongUnit} ${text}`), pick(wrongUnit)) : setFocus((n) => n + 1)) }}>{odd}</StatusNote> : null}
         <T v="caption" tone="mut">{t("mod.gutters.plan.bar.note")}</T>
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>

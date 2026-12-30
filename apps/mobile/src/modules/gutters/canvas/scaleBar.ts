@@ -16,7 +16,7 @@
 /** a level strip of the picture, `y0` rows down from its top; RGBA */
 export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray }
 /** the bar's ends, px of the picture */
-export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number] }; /** numbers go from 0 along it: the last one is the whole length */ last?: true }
+export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true }
 
 /** the bar is looked for in this part of the picture from its top and from its bottom */
 export const STRIP_PART = 0.25;
@@ -40,6 +40,8 @@ const PAUSE = 16;
 const FT = 0.3048;
 /** how much of the longer the shorter is, and which is the longer, when both are 1, 2 or 5 and noughts: 1 m of 5 ft, 5 m of 20 ft; 1 ft of 0.5 m, 5 ft of 2 m */
 const PAIRS: readonly { part: number; long: "ft" | "m" }[] = [{ part: 0.2 / FT, long: "ft" }, { part: 0.5 / (2 * FT), long: "ft" }, { part: FT / 0.5, long: "m" }, { part: (5 * FT) / 2, long: "m" }];
+/** how many metres the bar's metres say for one foot its feet say: 5 ft and 1 m — 0.2. A part and which is the longer have one such number (10 ft and 2 m are the same) */
+const mPerFt = (part: number, long: "ft" | "m") => Math.round((long === "ft" ? part * FT : FT / part) * 100) / 100;
 /** how far the tick may be from it: less than half the way between two of them */
 const PART_OFF = 0.018;
 
@@ -146,7 +148,7 @@ function pair(l: Lum, y: number, x0: number, x1: number, pol: number, level: num
       const b = tickAt(l, Math.round(end - part * L), c, -dir, pol, level);
       if (!b || Math.abs((end - b.x) / L - part) > Math.max(PART_OFF, 1 / L) || Math.abs(a.len - b.len) > Math.max(2, 0.25 * Math.max(a.len, b.len))) continue;
       const far: [number, number] = [a.x, c], close: [number, number] = [b.x, c];
-      return { a: far, b: [end, c], from: long === "ft" ? { ft: far, m: close } : { ft: close, m: far } };
+      return { a: far, b: [end, c], from: { ...(long === "ft" ? { ft: far, m: close } : { ft: close, m: far }), mPerFt: mPerFt(part, long) } };
     }
   }
   return null;
@@ -217,7 +219,23 @@ function* barsOf(s: Strip): Generator<void, Bar[]> {
     }
   }
   const down = (q: [number, number]): [number, number] => [q[0], q[1] + s.y0];
-  return out.map((b) => ({ ...b, a: down(b.a), b: down(b.b), ...(b.from ? { from: { ft: down(b.from.ft), m: down(b.from.m) } } : null) }));
+  return out.map((b) => ({ ...b, a: down(b.a), b: down(b.b), ...(b.from ? { from: { ft: down(b.from.ft), m: down(b.from.m), mPerFt: b.from.mPerFt } } : null) }));
+}
+
+/** 1, 2 or 5 and noughts — what a map writes at its bar; null — it writes no such number */
+const round125 = (n: number): number | null => {
+  const ten = 10 ** Math.floor(Math.log10(n) + 0.005), v = [1, 2, 5, 10].map((d) => d * ten).find((q) => Math.abs(n / q - 1) < 0.01);
+  return n > 0 && v !== undefined ? Number(v.toPrecision(1)) : null;
+};
+/**
+ * The number entered on a bar of feet and metres against its other tick (#5515, founder 26.12: «написано 10 метров, но я случайно вбил 10 фут»): both of its
+ * numbers are round, so the entered one says what stands at the other tick. Null — it may only be the unit picked (or is of neither: nothing is made up).
+ * `other` — as entered, the other unit's number is this; `mine` — were it the other unit, the picked one's number is this. `other` null: it cannot be the picked unit.
+ */
+export function unitDoubt(mPerFt: number, n: number, unit: "ft" | "m"): { n: number; other: number | null; mine: number } | null {
+  const k = unit === "ft" ? mPerFt : 1 / mPerFt;
+  const own = round125(n), mine = own && round125(n / k);
+  return own && mine ? { n: own, other: round125(n * k), mine } : null;
 }
 
 /** the picture's scale bar; null — none, or not sure. Every `next()` is a few milliseconds of work */

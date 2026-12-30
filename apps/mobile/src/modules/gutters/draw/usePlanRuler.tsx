@@ -19,10 +19,11 @@ import type { History } from "../canvas/edit";
 import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced, unitTick } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
+import { unitDoubt } from "../canvas/scaleBar";
 import type { Underlay } from "../canvas/underlay";
 import { setUnderlay } from "../data";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
-import { BarNumber } from "./BarNumber";
+import { BarNumber, type BarUnit } from "./BarNumber";
 import { InputWindow } from "./InputWindow";
 import { RulerEnds } from "./RulerEnds";
 import { QuickLength } from "./LengthBody";
@@ -67,7 +68,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [found, setFound] = useState(false); // the points stand on a scale bar the program found
   const [last, setLast] = useState(false); // numbers stand all along the bar: the last one is asked
   /** the bar is feet and metres on one line: where each begins. Null — it has one unit */
-  const [from, setFrom] = useState<{ ft: P; m: P } | null>(null);
+  const [from, setFrom] = useState<{ ft: P; m: P; mPerFt: number } | null>(null);
   /** the points being put: the first one let go, and what is under the finger now */
   const [first, setFirst] = useState<P | null>(null);
   const [aim, setAim] = useState<Aim | null>(null);
@@ -165,6 +166,13 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     const w = oddWidth(plan, lengthIn, line ?? undefined);
     return w === null ? null : t("mod.gutters.plan.ruler.doubt", { len: rulerLen(t, lengthIn, by), w: fmtLen(Math.round(w), fmt) });
   };
+  /** feet and metres on one line: the number belongs to the other unit, or may (10 ft beside 2 m, or 10 m beside 50 ft) */
+  const other = (n: number, by: BarUnit) => {
+    const d = from && unitDoubt(from.mPerFt, n, by);
+    if (!d) return null;
+    const to: BarUnit = by === "ft" ? "m" : "ft";
+    return { to, text: d.other === null ? t(`mod.gutters.plan.unit.is.${to}`, { n: d.n }) : t(`mod.gutters.plan.unit.see.${to}`, { n: d.n, other: `${d.other}\u00a0${to}`, mine: `${d.mine}\u00a0${by}` }) };
+  };
   /** the points say no scale: said while they stand so, the number and the points stay */
   const stop = asked && tooClose(plan, asked) ? { text: t("mod.gutters.plan.ruler.close"), label: t("mod.gutters.plan.ruler.again") } : null;
   const close = () => { setLine(null); setFound(false); setFrom(null); setKnown(null); setFirst(null); setAim(null); setSide(null); setFix(false); setBottom(0); };
@@ -192,7 +200,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       setFound(true);
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
-      if (ft && m) setFrom({ ft, m });
+      if (ft && m && bar.from) setFrom({ ft, m, mPerFt: bar.from.mPerFt });
     });
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a photo
@@ -215,7 +223,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const window: ReactNode = (
     <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run && found ? (
-        <BarNumber last={last} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onClose={close} />
+        <BarNumber last={last} other={other} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onClose={close} />
       ) : run ? (
         <QuickLength
           run={run}
