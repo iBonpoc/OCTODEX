@@ -93,6 +93,19 @@ describe("unit:publishFlow — the order of making the link live (offline / stuc
     expect(log.at(-1)).toBe("rpc");
     expect(log.includes("nudge")).toBe(true);
   });
+  it("#5505: the save is refused while the link waits for it — «changed», no link to the other version (red before)", async () => {
+    const log: string[] = [];
+    let n = 0;
+    expect(await publishFlow(deps({ waiting: () => ({ count: n++ ? 0 : 1, stuck: false }), hold: () => (n > 1 ? "card" : null) }, log))).toEqual({ ok: false, reason: "changed" });
+    expect(log.includes("rpc")).toBe(false);
+    expect(await publishFlow(deps({ hold: () => "card" }, log))).toEqual({ ok: false, reason: "changed" });
+  });
+  it("#5505: the server's version is not read yet — waited for, then the link", async () => {
+    const log: string[] = [];
+    let n = 0;
+    expect(await publishFlow(deps({ hold: () => (n++ < 2 ? "unread" : null) }, log))).toEqual({ ok: true, token: "server-token" });
+    expect(log.filter((x) => x === "nudge").length).toBeGreaterThan(0);
+  });
   it("they do not reach the server in time: «slow», the server is not asked", async () => {
     const log: string[] = [];
     expect(await publishFlow(deps({ waiting: () => ({ count: 1, stuck: false }) }, log))).toEqual({ ok: false, reason: "slow" });

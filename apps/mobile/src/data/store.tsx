@@ -23,9 +23,10 @@ import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFil
 import { MEMBERSHIP_REREAD_MS, memberMatches } from "@/cloud/membershipSync";
 import { appRoles, loadCompanyDB, loadCompanyModule, loadCostHistory, loadCostHistoryOf, loadPriceHistory } from "@/cloud/repo";
 import { effectiveRole } from "@/nav/roles";
-import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
+import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, estimateMark, estimateOnServer, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
 import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
+import { sendHold, settleConflict, withoutSettled, type SendHold } from "./estimateConflict";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -70,7 +71,7 @@ import { jobCreditCents } from "@/features/contractKind";
 import { canCountersign, canEditMember, canGrantSign, canManageLink, canSignDraftOnSite, clientSigned, companyDeclined, companySigned, reopened, savedSignature, validUntilFor } from "@/features/estimateSign";
 import { acceptPayment, approveChangeOrderCredit, creditNoteTaxCents, invoiceOwes, sumCents } from "@octo/estimating-engine";
 import {
-  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
+  changeOrderApproveOp, changeOrderDeclineOp, changeOrderNotHis, coJobCancelled, coJobClosed, coNewInvoice, changeOrderRevokeOp, changeOrderSave, changeOrderSendOp, changeOrderTax,
   type ChangeOrderApproveRefusal, type ChangeOrderDeclineRefusal, type ChangeOrderRevokeRefusal, type ChangeOrderSaveRefusal, type ChangeOrderSendRefusal,
 } from "@/data/changeOrders";
 import { fetchChangeOrderLink } from "@/cloud/changeOrderLink";
@@ -103,6 +104,10 @@ const onceOnly = (o: OwnedItem) => isMoneyOp(o, MONEY_KINDS) || /\.(approve|sign
 const PUBLISH_WAIT_MS = 12_000;
 /** how often the company is read again while the app is open; also the most often after the canvas's strokes (#5509) */
 const POLL_MS = 30_000;
+/** #5505 п.5: back in the app — the company is read at once, unless it was read this long ago */
+const FRESH_MS = 3_000;
+/** …and while an estimate is on the screen: how often the server is asked whether it is another one there now (two tiny requests) */
+const WATCH_MS = 10_000;
 import { SEND_AFTER_MS } from "@/cloud/outboxTiming";
 import { publishEstimateLinkRpc, type PublishLink } from "@/cloud/estimateLink";
 import { publishFlow } from "@/features/publishLink";
@@ -372,6 +377,12 @@ interface StoreCtx {
    */
   copyRejectedEstimate: (id: ID) => { estimateId: ID; undo: Undo } | null;
   /**
+   * #5505 «Взять с этого телефона»: the edits kept on the card «изменили, пока ваши правки ждали» go over the version the person has just seen
+   * (`seen`): a draft only — a sent or signed estimate is never changed this way (its card makes a copy). The card goes; the undo takes both
+   * back. null — nothing done: another version came meanwhile, no such card.
+   */
+  takeRejectedEstimate: (id: ID, seen: EstimateBase) => Undo | null;
+  /**
    * #4601 «Сохранить мои»: a client's edit the server refused because another phone changed the client first
    * (client_changed_meanwhile) goes again, checked against what the server has now — knowingly over the other phone's
    * change — and the card goes; «Вернуть» takes both back (rule 5). null: no such card, it kept no edit, or there is
@@ -415,6 +426,8 @@ interface StoreCtx {
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
   publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
+  /** #5505: why this estimate must not go to the client now (data/estimateConflict.ts) — asked of the store as it is now */
+  estimateSendHold: (id: ID) => SendHold;
   /** #5330: the link to a SIGNED document for the client `seen` — after its own changes reach the server, each when its
    *  «Отменить» window has closed by itself; never sends anything */
   signedCopyLink: (doc: SignedDoc, seen: ID) => Promise<SignedCopyLink>;
@@ -640,7 +653,9 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string } }) => Undo;
+  /** #5505 п.5: an estimate is on the screen — asked now and every WATCH_MS whether the server has another one; then the company is read. Returns «stop» */
+  watchEstimate: (id: ID) => () => void;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
   /** ifNew: a module's starter (fixed id) — added once, never over the office's edits (docs/specs/07 §12 №6) */
   saveEstimateTemplate: (t: EstimateTemplate, opts?: { ifNew?: boolean; baseRowVersion?: number; clearCosts?: string[] }) => GuardedUndo;
@@ -1285,6 +1300,12 @@ export function StoreProvider({
         setDb(keepReceiptLocal(keepPhotoLocal(kept, dbRef.current), dbRef.current));
         setReadKey(cacheKeyRef.current);
         lastRead.current = mark;
+        // #5505: the edits of a card are in the estimate already — nothing to choose
+        const over = new Set(rejectedRef.current.filter((r) => !withoutSettled([r], next, sees(next)).length).map((r) => r.id));
+        if (over.size) {
+          setRejected((prev) => prev.filter((r) => !over.has(r.id)));
+          dropWaitingCards((c) => over.has(c.id));
+        }
         // the whole company read again: every module's settings are the server's now
         settingsStale.current.clear();
         readAgain.current = recountJobs.current.size > 0;
@@ -1328,6 +1349,49 @@ export function StoreProvider({
     if (again) await refreshRef.current();
   }, [company, auth.userId, setDb, setOutbox, setRejected]);
   refreshRef.current = refresh;
+  /** #5505 п.5: read now what may have changed while nobody looked; not again what was read a moment ago, nor beside a read on its way */
+  const freshen = useCallback(async () => {
+    const now = Date.now();
+    if ((reading.current && now - reading.current.at < 15_000) || now - lastRead.current.at < FRESH_MS) return;
+    await refreshRef.current();
+  }, []);
+  /** the server's answers about an estimate already acted on: a difference that a read does not settle never reads in a circle */
+  const marksSeen = useRef(new Map<ID, string>());
+  /** the app is in front (native: AppState; the web asks the document itself) */
+  const inFront = useRef(true);
+  useEffect(() => {
+    const offs = [onAppActive(() => void (inFront.current = true)), onAppLeave(() => void (inFront.current = false))];
+    return () => offs.forEach((off) => off());
+  }, []);
+  /** #5505: the cards whose edits went back into their estimate */
+  const takenCards = useRef(new Set<ID>());
+  const watchEstimate = useCallback((id: ID) => {
+    let on = true, busy = false;
+    const look = async () => {
+      // the mode is asked each time: a page opened by its link shows the estimate before the company is known
+      if (!on || busy || modeRef.current !== "cloud" || !onlineRef.current || pendingLive() || reading.current || (typeof document !== "undefined" ? document.visibilityState === "hidden" : !inFront.current)) return;
+      const here = dbRef.current.estimates.find((e) => e.id === id)?.serverVersion;
+      if (!here) return;
+      busy = true;
+      const seen = await estimateMark(id).catch(() => null);
+      busy = false;
+      if (!on || !seen) return;
+      const was = marksSeen.current.get(id);
+      marksSeen.current.set(id, seen.mark);
+      // the version is the one here (read, or saved by this very phone) and the status has not moved: nothing new
+      const status = (m: string) => m.split("|")[0];
+      if (was === seen.mark || (seen.base.versionId === here.versionId && seen.base.rowVersion === here.rowVersion && (was === undefined || status(was) === status(seen.mark)))) return;
+      // a read already on its way may be older than this answer: asked again next time
+      if (reading.current || pendingLive()) return void marksSeen.current.delete(id);
+      await refreshRef.current();
+    };
+    void look();
+    const tick = setInterval(() => void look(), WATCH_MS);
+    return () => {
+      on = false;
+      clearInterval(tick);
+    };
+  }, []);
 
   // wave 7б-2: points waiting for their visit's step to reach the server (one per visit, the newest)
   const waitingPoints = useRef<Record<string, { p: VisitPoint; source: "status_change" | "foreground" }>>({});
@@ -1814,12 +1878,58 @@ export function StoreProvider({
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
           if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e)) {
+            // #5505: a card only when two versions made by hand really differ
+            if (item.op.k === "estimate.save") {
+              // still «being sent»: nobody takes it back or folds into it while the server is asked
+              inFlight.current = item.id;
+              const theirs = item.op.auto ? null : await estimateOnServer(item.op.id).catch(() => null);
+              inFlight.current = null;
+              if (stale(gen)) return;
+              const saved = item.op.id;
+              const how = settleConflict(item.op, theirs, dbRef.current.estimates.find((x) => x.id === saved));
+              // the server's version was not read: asked again after a pause, never for ever — the last try is a card
+              if (how === "wait" && item.tries + 1 < MAX_TRIES) {
+                outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
+                setOutbox(outboxRef.current);
+                opPause.current.set(item.id, Date.now() + backoffMs(item.tries + 1));
+                failedNow.add(item.id);
+                continue;
+              }
+              if (how === "retry" && theirs) {
+                outboxRef.current = rebaseEstimateSaves(outboxRef.current, w, item.op.id, theirs.base, item.op.base);
+                setOutbox(outboxRef.current);
+                if (!still()) break;
+                continue;
+              }
+              // what is on the screen is not what the server has: nothing goes to the client until it is read
+              if (still()) {
+                dbRef.current = { ...dbRef.current, estimates: dbRef.current.estimates.map((e) => (e.id === saved ? { ...e, unread: true as const } : e)) };
+                setDb(dbRef.current);
+              }
+              // the drawing is marked as not in the estimate in the same write that takes the save out of the queue: a restart in between finds
+              // either the save (refused again) or the mark. It cannot be said (the module is off, no such measurement) — the card, never silence
+              const from = item.op.drawing;
+              if (how === "behind" && !still()) break; // another company is open: this one's data is not here — asked again when it is
+              const mark = how === "behind" && from ? moduleDef(from.module)?.behind?.(dbRef.current, from.id) : null;
+              const marked = !!mark && !!from && (valueRef.current?.moduleOp(from.module, { ...mark, now: true }) ?? null) !== null;
+              if (how === "drop" || marked) {
+                outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
+                opPause.current.delete(item.id);
+                deadOps.current.add(item.id);
+                dropped = true;
+                setOutbox(outboxRef.current);
+                continue;
+              }
+            }
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
             const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            const had = rejectedRef.current;
             if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
+            // #5505: the card this one took the place of does not come back from the queue
+            outboxRef.current = withoutCards(outboxRef.current, (c) => had.some((x) => x.id === c.id) && !rejectedRef.current.some((x) => x.id === c.id));
             setOutbox(outboxRef.current);
             continue;
           }
@@ -2016,6 +2126,14 @@ export function StoreProvider({
     if (mine(outboxRef.current).length) await flush();
   }, [mode, flush]);
 
+  /** a read on its way is enough */
+  const refreshSoon = () => {
+    if (!reading.current) void refreshRef.current();
+  };
+  const estimateSendHold = useCallback(
+    (id: ID): SendHold => (modeRef.current === "cloud" ? sendHold(dbRef.current, rejectedMine(rejectedRef.current, whoRef.current), mineOf(outboxRef.current, whoRef.current), id) : null),
+    [],
+  );
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
@@ -2037,13 +2155,15 @@ export function StoreProvider({
           const w = opsAbout(outboxRef.current, whoRef.current, id, clientOpsOf(dbRef.current, id));
           return { count: w.length, stuck: w.some((o) => !!o.stuck) };
         },
-        nudge: () => void flush(),
+        // #5505: the save was refused — the server's version first, or the person's choice
+        hold: () => estimateSendHold(id),
+        nudge: () => void (estimateSendHold(id) === "unread" ? refreshSoon() : flush()),
         rpc: () => publishEstimateLinkRpc(id, seen),
         now: () => Date.now(),
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         waitMs: PUBLISH_WAIT_MS,
       }),
-    [mode, flush, setOutbox, outboxTabs],
+    [mode, flush, setOutbox, outboxTabs, estimateSendHold],
   );
 
   // #5330: as publishEstimateLink, but nothing is forced out of the «Undo» window — opening the sheet must not take «Undo»
@@ -2097,7 +2217,8 @@ export function StoreProvider({
     // the network is back (the browser says so): no waiting out the pause — send now
     const back = () => {
       nextTry.current = 0;
-      if (mine(outboxRef.current).length) void flush();
+      // #5505: …and what the other devices did meanwhile — after my own changes went (they may read it themselves)
+      void (mine(outboxRef.current).length ? flush() : Promise.resolve()).catch(() => undefined).then(freshen);
     };
     const g = globalThis as { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void };
     g.addEventListener?.("online", back);
@@ -2108,7 +2229,7 @@ export function StoreProvider({
       g.removeEventListener?.("online", back);
       offActive();
     };
-  }, [mode, refresh, flush]);
+  }, [mode, refresh, flush, freshen]);
 
   /** an undo that runs a plan: the store's value once, then the rest — true; too late — false; nothing to take back —
    *  undefined (the toast just closes) */
@@ -2933,6 +3054,28 @@ export function StoreProvider({
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
       },
+      watchEstimate,
+      takeRejectedEstimate: (rid, seen) => {
+        // a second press before the render: the card is taken already
+        const rec = takenCards.current.has(rid) ? undefined : rejectedOps.find((x) => x.id === rid);
+        const store = valueRef.current;
+        const e = dbRef.current.estimates.find((x) => rec?.href === `/estimate/${x.id}`);
+        const edit = rec?.estimateEdit;
+        if (!edit || rec.reason !== "estimate_changed_meanwhile" || !store || e?.status !== "draft") return null;
+        if (e.serverVersion?.versionId !== seen.versionId || e.serverVersion.rowVersion !== seen.rowVersion) return null;
+        const costs = (sees() && edit.costs) || {};
+        const doc = { ...edit.doc, options: edit.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (costs[l.id] !== undefined ? { ...l, unitCostCents: costs[l.id] } : l)) })) };
+        // the client stays the one the estimate has now; the server compares the version again
+        const saved = store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: edit.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}), base: seen });
+        if (saved === NO_UNDO) return null;
+        takenCards.current.add(rid);
+        const undo = undoTogether([saved, dismissRejected(rid)]);
+        return markUndo(() => {
+          const r = undo();
+          if (r !== false) takenCards.current.delete(rid);
+          return r;
+        });
+      },
       resaveRejectedClient: (rid) => {
         const rec = rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
@@ -2954,6 +3097,7 @@ export function StoreProvider({
       refresh,
       syncNow,
       publishEstimateLink,
+      estimateSendHold,
       signedCopyLink,
       loading,
       setOnline: (v) => {
@@ -3764,7 +3908,9 @@ export function StoreProvider({
       saveChangeOrder: ({ id, jobId, lines, reason }) => {
         const d0 = dbRef.current;
         const coId = id ?? uid();
-        if (!findJob(d0, jobId)) return { ok: false, reason: "not_found" };
+        const job = findJob(d0, jobId);
+        if (!job) return { ok: false, reason: "not_found" };
+        if (coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         const cur = (d0.changeOrders ?? []).find((c) => c.id === coId);
         // the server's checks first (never queue what it is sure to refuse); no version guessed — changeOrderSave
         const r = changeOrderSave(cur, { id: coId, jobId, lines, ...(reason !== undefined ? { reason } : {}) }, changeOrderTax(d0, jobId), ownSaveWaits(coId));
@@ -3781,7 +3927,7 @@ export function StoreProvider({
         if (!job) return { ok: false, reason: "not_found" };
         // the client's signature by the link: the demo's page only — a phone of the company never signs for the client in the cloud
         if (method === "portal" && modeRef.current === "cloud") return { ok: false, reason: "locked" };
-        // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a done job
+        // the server's own refusals, never queued (rule 6; change_order_approve_as): a cancelled job takes nothing, a closed job
         // takes only the client's signature after the office's «yes»; the right (app.change_order_can_write) — always,
         // refused as the server does it («no such change order»); the client on the demo's page is no employee (as the server's
         // p_portal: the link is the right)
@@ -3789,7 +3935,7 @@ export function StoreProvider({
         if (method !== "portal" && !changeOrderWriter(d0, role, job.id)) return { ok: false, reason: "not_found" };
         const a = changeOrderApproveOp(co, method === "portal" ? "on_site" : method, svg, ownSaveWaits(id), shown);
         if (!a.ok) return a;
-        if (a.op && !a.signatureOnly && job.status === "done") return { ok: false, reason: "job_closed" };
+        if (a.op && !a.signatureOnly && coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         // approved already: a replay (nothing sent), or the client's signature after the office's «yes» — sent, the money as it is
         if (!a.op) return { ok: true, undo: NO_UNDO };
         if (a.signatureOnly) {
@@ -3898,8 +4044,8 @@ export function StoreProvider({
         const r = changeOrderSendOp(co);
         if (!r.ok) return r;
         if (!r.op) return { ok: true, undo: NO_UNDO };
-        // a done job (the server's closed): no send (change_order_job_closed)
-        if (job?.status === "done") return { ok: false, reason: "job_closed" };
+        // a closed job: no send (change_order_job_closed); a completed one — sent (#3860)
+        if (job && coJobClosed(d0, job)) return { ok: false, reason: "job_closed" };
         const next = r.next;
         return { ok: true, undo: mutate("co.send", (d) => ({ ...d, changeOrders: (d.changeOrders ?? []).map((c) => (c.id === id ? next : c)) }), r.op) };
       },
@@ -3924,7 +4070,7 @@ export function StoreProvider({
         const job = co ? findJob(dbRef.current, co.jobId) : undefined;
         if (co && !job) return { ok: false, reason: "not_found" };
         // change_order_decline_as (20261117930000): a closed or cancelled job — job_closed; the right — always
-        if (co && (coJobCancelled(dbRef.current, co.jobId) || job?.status === "done")) return { ok: false, reason: "job_closed" };
+        if (job && coJobClosed(dbRef.current, job)) return { ok: false, reason: "job_closed" };
         if (co && !changeOrderWriter(dbRef.current, role, co.jobId)) return { ok: false, reason: "not_found" };
         const r = changeOrderDeclineOp(co, reason);
         if (!r.ok) return r;
@@ -4032,7 +4178,7 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto, drawing }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
         // #5461: the app's own recount is of a draft only — a sent one never becomes a draft by itself
@@ -4069,6 +4215,7 @@ export function StoreProvider({
               // who made it (the server's created_by: a tech keeps seeing his own, estimates_select — #1138)
               createdBy: prev ? prev.createdBy : d.me,
               savedAt,
+              lastSave: undefined,
               // E3: an estimate keeps the template it was made from; a new one from a template counts one use (demo too)
               templateId: prev ? prev.templateId : templateId0,
               // «don't sign — change it»: the client signs the new version again (the old signature stays on the server)
@@ -4086,7 +4233,7 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : drawing ? { drawing } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a, seen, shown) => {

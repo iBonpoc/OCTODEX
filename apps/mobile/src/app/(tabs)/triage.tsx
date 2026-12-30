@@ -105,12 +105,13 @@ export default function Triage() {
             {/* #4601 C: «Сохранить мои» — the card's step when no estimate choice leads it (one yellow, DS §3.1 п.4) */}
             {it.id === cur?.id ? resave.button : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
-            <Button
+            {/* #5505: two versions — the choice has both ways out, here only it and «Позже» (one row) */}
+            {rej && rejChoice.two(rej) ? null : <Button
               label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
               icon={kept ? "trash" : "check"}
               variant="secondary"
               onPress={() => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(it.refId))}
-            />
+            />}
           </>
         );
       }

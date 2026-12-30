@@ -10,6 +10,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
+import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { creditAside, moneyBack } from "@/features/contractKind";
 import { canSeeProfit } from "@/nav/roles";
@@ -66,6 +67,8 @@ import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCate
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf, canSignDraftOnSite, hisWarning, mySignature } from "@/features/estimateSign";
 import { EstimateReasonSheet } from "@/features/EstimateReasonSheet";
 import { StatusNote } from "@/ui/statusNote";
+import { cardOfEstimate } from "@/data/estimateConflict";
+import { useRejectedEstimateChoice } from "./RejectedEstimateChoice";
 import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { joinAddress } from "@/features/addressLine";
@@ -119,6 +122,7 @@ type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
  * the PDF with its C5 check, «⋯»'s actions and the sheets they open (send, PDF check, «Сохранить как шаблон»).
  */
 function useEstimateCore(e: Estimate, openSend?: boolean) {
+  useWatchEstimate(e.id);
   const store = useStore();
   const { db } = store;
   const { t, tn, money: money0, day } = useI18n();
@@ -182,7 +186,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     setPdfOpen(false);
     const p = asSigned(portalFromEstimate(db, e, store.companyName ?? APP_NAME));   // #5384: signed — as it was signed
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
-    const signUrl = e.token && !e.linkRevokedAt && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
+    const signUrl = e.token && !e.linkRevokedAt && !store.estimateSendHold(e.id) && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
     saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
@@ -1166,14 +1170,18 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
  * once (MAP §13 п.1: no countdown, the press is the confirmation) and the sheet goes; the send's own toast carries «Вернуть» for a
  * draft (rule 5), so the rows carry no `done` of their own.
  */
-type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed";
+type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed" | "changed";
 
 function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
   // #4828: the client's link is made LIVE on the server when the sheet opens; the ways to send wait for it (no dead link goes out)
-  const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token;
+  // #5505: refused edits, or edits not on the server yet — the live link opens another version than the one on the screen
+  const hold = store.estimateSendHold(e.id);
+  const card = hold === "card" ? cardOfEstimate(store.rejectedOps, e.id) : undefined;
+  const choice = useRejectedEstimateChoice();
+  const needsPublish = e.status === "draft" || !!e.linkRevokedAt || !e.token || !!hold;
   const [made, setLink] = useState<{ state: "making" | "ready" | PublishFail; token?: string; of?: string }>({ of: e.customerId, state: needsPublish && store.mode === "cloud" ? "making" : "ready", ...(needsPublish ? {} : { token: e.token }) });
   useEffect(() => {
     if (!visible || !needsPublish) return;
@@ -1190,9 +1198,9 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, e.id, e.customerId, store.online]);
+  }, [visible, e.id, e.customerId, store.online, !!card]);
   // #5243: a link is of the client it was made for — another one now: not ready, never his beside the other's name
-  const link: typeof made = made.of === e.customerId ? made : { state: "making" };
+  const link: typeof made = made.of !== e.customerId ? { state: "making" } : made.state === "ready" && hold ? { state: card ? "changed" : "making" } : made;
   const { customer, notes, issues, go: send } = useSendGo(e, force, link.state === "ready" ? link.token : undefined);
   const close = () => {
     setForce(false);
@@ -1200,7 +1208,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
   };
   /** the row closes the sheet itself (ActionList); the send goes into the queue at once (rule 6) and its toast says what happened */
   const go = (how: "sms" | "email" | "copy") => {
-    if (link.state !== "ready") return;
+    if (link.state !== "ready" || store.estimateSendHold(e.id)) return;
     // #5461: the sheet is closed by now, the SMS is not open yet — no draft is counted again until the estimate is marked sent
     void heldWhile(() => send(how));
   };
@@ -1221,13 +1229,26 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
    *  NOW (#5381): the editor's `ClientView` over the estimate as it stands — `/p/<token>` of one changed and not sent again says «being
    *  updated» to everyone, its owner too. An old estimate without a document — its `/p/` page */
   const [looking, setLooking] = useState(false);
+  /** another window opens once this sheet has gone: iOS shows none over a leaving one (#5505) */
+  const afterClose = useRef<(() => void) | null>(null);
   // #5461: what goes out is what was seen when «Отправить» was pressed
   useRecountHold(visible || looking);
   const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => (e.doc ? setLooking(true) : router.push(`/p/${link.token}`)) }] : [];
   return (
     <>
       {e.doc ? <ClientView visible={looking} estimateId={e.id} existing={e} doc={e.doc} title={e.title} customer={customer} property={store.db.properties.find((p) => p.id === e.propertyId)} leadId={e.leadId} onClose={() => setLooking(false)} /> : null}
-      <Sheet visible={visible} onClose={close} title={t("ue.send")} help={{ body: t("c5280.sheet.sendEstimate") }}>
+      {choice.dialog}
+      <Sheet
+        visible={visible}
+        onClose={close}
+        onExited={() => {
+          const then = afterClose.current;
+          afterClose.current = null;
+          then?.();
+        }}
+        title={t("ue.send")}
+        help={{ body: t("c5280.sheet.sendEstimate") }}
+      >
         <View style={{ gap: space[3] }}>
           <T v="caption" tone="mut">
             {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
@@ -1265,7 +1286,25 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
               {t("est5146.var.twins", { a: twins[0].name, b: twins[1].name })}
             </StatusNote>
           ) : null}
-          {issues ? (
+          {card ? (
+            <StatusNote
+              tone="warn"
+              testID="send-changed"
+              action={{
+                label: choice.can(card) ? choice.label(card) : t("c5526.send.open"),
+                testID: "send-changed-go",
+                onPress: () => {
+                  afterClose.current = () => {
+                    if (choice.can(card)) void choice.choose(card);
+                    else router.push("/triage" as never);
+                  };
+                  close();
+                },
+              }}
+            >
+              {t("c5526.send.card")}
+            </StatusNote>
+          ) : issues ? (
             <SendCheck
               id="send-check"
               onChoose={chooseOf(estimateNotes(store.db, e), close)}

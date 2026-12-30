@@ -2,6 +2,7 @@
  * Read the company's data from the OCTODEX database and map it to the app's view model (src/data/types.ts).
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
+import { savedOnOf } from "@/data/estimateConflict";
 import { storedAddress } from "@/features/addressLine";
 import { viaStripe } from "@/features/payments/refund";
 import { invoicePaidAt } from "@/features/invoicePaidAt";
@@ -227,6 +228,12 @@ export const coHeadsOf = (rows: Row[]): Map<string, SignedHead> => {
   }
   return out;
 };
+/** #5522: the price-list item of a line (#5318), as the document keeps it; anything else — none. No item, or one the
+ *  price list has no more — the need goes by the line's name (jobNeedChanges itemOf) */
+const coItemOf = (x: unknown): Pick<ChangeOrder["lines"][number], "item"> => {
+  const i = x as { id?: unknown; unit?: unknown; out?: unknown } | null | undefined;
+  return typeof i?.id === "string" && typeof i.unit === "string" ? { item: { id: i.id, unit: i.unit, ...(i.out === true ? { out: true as const } : {}) } } : {};
+};
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
 export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map(), heads: Map<string, SignedHead> = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
@@ -240,6 +247,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
       ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
+      ...coItemOf(l.item),
     })),
     amountCents: n(r.amount_cents), taxCents: n(r.tax_cents),
     status: (["draft", "sent", "approved", "declined"].includes(s(r.status)) ? s(r.status) : "draft") as ChangeOrder["status"],
@@ -314,7 +322,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
       live<Row>("visit_assignees", "visit_id, user_id, created_at"),
       live<Row>("leads"),
       live<Row>("estimates"),
-      live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id, row_version"),
+      live<Row>("estimate_versions", "id, estimate_id, totals, sent_at, locked_at, calc_inputs, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, template_id, row_version, updated_by, updated_at"),
       live<Row>("estimate_options", "id, version_id, name, position, created_at, discount_mode, discount_value"),
       live<Row>("estimate_line_items", "id, option_id, name, quantity, line_total_cents, is_optional, client_visible, position, taxable"),
       // #5384: signed_copy is new — a server before the migration is read without it (any other failure fails the load)
@@ -833,6 +841,8 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
       ...(techVersions && s(e.created_by) !== userId && !priced.has(s(e.current_version_id)) ? { pricesHidden: true as const } : {}),
       // #795: the version a save from this phone is checked against (row_version exists since the core migration)
       ...(ver && typeof ver.row_version === "number" ? { serverVersion: { versionId: s(ver.id), rowVersion: ver.row_version } } : {}),
+      // #5505: who wrote it and when — a version of the server's own hand (no person) or one without them says nothing
+      ...(ver?.updated_by && ver.updated_at ? { lastSave: { by: s(ver.updated_by), at: s(ver.updated_at), ...(savedOnOf(ver.calc_inputs as EstimateDoc | null)?.on ? { on: savedOnOf(ver.calc_inputs as EstimateDoc | null)!.on } : {}) } } : {}),
       serviceCategoryId: (e.service_category_id as string | null) ?? undefined,
       customerId: s(e.customer_id),
       propertyId: s(e.property_id),

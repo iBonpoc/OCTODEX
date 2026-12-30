@@ -155,7 +155,7 @@ export interface ModuleEstimateStore extends ModuleStore {
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;
   /** `auto` (#5461) — the app's own save, nobody pressed: refused by the server (another phone was first) it goes without a card */
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true; /** #5505: written from the drawing, nobody typed in the estimate — another version on the server stays, no card */ drawing?: { module: string; id: string } }) => import("@/data/undo").GuardedUndo;
 }
 
 /**
@@ -306,6 +306,9 @@ export interface ModuleDef {
    *  data (DB.moduleData[key]) with that change in it, as the phone shows it. A kind it does not lay over — the data as it is. The
    *  server is not asked: what goes there is the queue's op, unchanged */
   replay?: (data: unknown, op: { kind: string; payload: Record<string, unknown>; /** when the change was made (the queue's time) */ at?: string }) => unknown;
+  /** #5505: the estimate as written from this module's `id` (a measurement) was refused — the server has another version, and it stays. The
+   *  change that says «not in the estimate» again (the queue carries it: a restart or no network never loses it); null — cannot be said */
+  behind?: (db: import("@/data/types").DB, id: string) => { kind: string; payload: Record<string, unknown>; apply: (d: import("@/data/types").DB) => import("@/data/types").DB; coalesceKey?: string; made?: string[] } | null;
   titleKey: DictKey;
   /** #3065: the module's own mark on «Компания → Модули» (not the «Настройки» gear); none — the gear */
   icon?: import("@/ui/primitives").IconKey;
