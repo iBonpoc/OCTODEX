@@ -40,8 +40,8 @@ export function completeBlock(d: Pick<DB, "visits">, j: Pick<Job, "id" | "status
   return null;
 }
 
-export function withJobDone(d: DB, jobId: string): DB {
-  return { ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, status: "done" } : j)) };
+export function withJobDone(d: DB, jobId: string, at = new Date().toISOString()): DB {
+  return { ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, status: "done", completedAt: at } : j)) };
 }
 
 /**

@@ -71,11 +71,13 @@ describe("unit:changeOrderRow", () => {
     const full: Required<ChangeOrderLine> = {
       id: "a", name: "Downspout D3", quantity: "10.5", unitPriceCents: -1480, unit: "ft", taxable: true, isOptional: true, selected: true, clientVisible: true,
       unitCostCents: 300, item: { id: "cat-1", unit: "ft", out: true },
+      made: { role: "part", module: "gutters", of: "m1", key: "ft|part=downspout", line: "l1", off: true, back: true, same: true, own: ["d3"], out: ["d3"], in: ["d10"] },
     };
     const lines: ChangeOrderLine[] = [
       { ...full, clientVisible: undefined },   // shown to the client is the default: no key of its own
       { id: "b", name: "Note", quantity: "1", unitPriceCents: 0, clientVisible: false, item: { id: "cat-2", unit: "ea" } },
       { id: "c", name: "Own line", quantity: "2", unitPriceCents: 500 },
+      { id: "discount", name: "Estimate discount 10%", quantity: "1", unitPriceCents: 1480, made: { role: "discount" } },
     ];
     expect((await save(lines)).lines).toEqual(lines);
   });

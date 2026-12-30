@@ -196,7 +196,7 @@ function lastSource(est: Estimate | undefined, id: string): Src | undefined {
   }
   return last;
 }
-function signedRevision(g: Pick<GutterData, "revisions">, est: Estimate | undefined, id: string): RevisionRow | undefined {
+export function signedRevision(g: Pick<GutterData, "revisions">, est: Estimate | undefined, id: string): RevisionRow | undefined {
   const last = lastSource(est, id);
   return last && (Array.isArray(g.revisions) ? g.revisions : []).find((r) => r.id === last.revisionId && r.measurementId === id);
 }
