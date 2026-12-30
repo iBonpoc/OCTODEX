@@ -5,10 +5,10 @@
  * - the picked downspout goes with the finger at once, another one — after a hold; the toast says how far, «Вернуть» puts it back;
  * - a second finger during the move puts the part back where it was;
  * - «Gutter» turns drawing on — the frame round the canvas, a drag draws; «Смотреть» turns it off;
- * - a new empty drawing opens for drawing at once.
+ * - a new empty drawing opens for drawing at once; one line says how, until the first gutter is there.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt } = require("../gutters.cjs");
+const { enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5532";
 
 exports.run = async (h) => {
@@ -140,5 +140,12 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await tid("draw-frame").waitFor({ timeout: 5000 });
   h.expect(await pressed("line"), "a new empty drawing opens for drawing");
+  h.expect(/^Нарисуйте gutter — проведите (пальцем|мышью) по сетке$/.test((await tid("draw-hint").first().innerText()).trim()), "…and one line says how the first gutter is drawn");
   await h.shot("empty");
+  const f = await tid("draw-surface").boundingBox(), fx = f.x + f.width * 0.2, fy = f.y + f.height * 0.25;
+  await p.mouse.move(fx, fy); await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(fx + (f.width * 0.4 * i) / 10, fy);
+  await p.mouse.up();
+  await skipLength(p);
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && /Нарисуйте gutter/.test(e.textContent)), null, { timeout: 4000 });
 };
