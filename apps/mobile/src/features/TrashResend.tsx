@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import type { ComponentProps } from "react";
 import type { Button } from "@/ui/controls";
 import { useToast } from "@/ui/overlays";
-import { trashChain, trashShown } from "./trash";
+import { resendChain } from "./trash";
 
 export function useTrashResend(r: RejectedOp | undefined, main = false): ComponentProps<typeof Button> | null {
   const { db, role, resendAfterTrash, online } = useStore();
@@ -16,7 +16,7 @@ export function useTrashResend(r: RejectedOp | undefined, main = false): Compone
   const toast = useToast();
   if (!r?.again) return null;
   const { kind, id } = r.again.parent;
-  const chain = trashChain({ ...db, trash: trashShown(db, role, Date.now()) }, { kind, id });
+  const chain = resendChain(db, role, { kind, id }, Date.now());
   if (!chain) return null;
   return {
     testID: `rejected-resend-${r.id}`,

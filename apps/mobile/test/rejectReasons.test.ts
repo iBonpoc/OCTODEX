@@ -157,6 +157,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedOf(item("q2", task), `lead_in_trash: ${P}`, NOW, me, "lead_in_trash")).toMatchObject({ labelKey: "c5432.rej.lost.task", again: { parent: { kind: "lead", id: P } } });
     expect(rejectedOf(item("q3", { k: "lead.add", id: "l1", name: "Ann" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")).toMatchObject({ form: { k: "lead.new", lead: { name: "Ann" } }, again: {} });
     expect(rejectedHint(r, "director")).toBe("c5432.rej.inTrash.customer");
+    // no button to bring him back — the words never speak of one
+    expect(rejectedHint(r, "tech", false)).toBe("c5432.rej.inTrash.customerOffice");
   });
   it("#3131: a refused «Доп. работы» op is money — a card on its job, with the reason when known, never dropped", () => {
     const save = { id: "q4", op: { k: "co.save", id: "co1", jobId: "j1", lines: [], expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;

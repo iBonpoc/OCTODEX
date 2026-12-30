@@ -207,6 +207,10 @@ export const trashDaysLeft = (at: string, now: number): number => Math.max(0, TR
 export const trashShown = (db: Pick<DB, "trash" | "me">, role: Role, now: number): TrashEntry[] =>
   (db.trash ?? []).filter((x) => trashDaysLeft(x.at, now) > 0 && (role === "director" || role === "dispatcher" || x.byId === db.me)).sort((a, b) => b.at.localeCompare(a.at));
 
+/** #5432: how this person brings the client or the lead of a refused change back (trashChain in what he sees); null — he cannot, the office does */
+export const resendChain = (db: Pick<DB, "trash" | "me" | "leads" | "customers">, role: Role, of: { kind: "customer" | "lead"; id: ID }, now: number): ID[] | null =>
+  trashChain({ ...db, trash: trashShown(db, role, now) }, of);
+
 /** #5513: the ids of estimates that are in «Корзина», as long as the server keeps them: a new estimate never takes one */
 export const trashedEstimateIds = (db: Pick<DB, "trash" | "trashedEstimates">): ID[] => [...(db.trashedEstimates ?? []), ...(db.trash ?? []).filter((x) => x.kind === "estimate").map((x) => x.objectId)];
 
