@@ -71,7 +71,7 @@ describe("unit:changeOrderRow", () => {
     const full: Required<ChangeOrderLine> = {
       id: "a", name: "Downspout D3", quantity: "10.5", unitPriceCents: -1480, unit: "ft", taxable: true, isOptional: true, selected: true, clientVisible: true,
       unitCostCents: 300, item: { id: "cat-1", unit: "ft", out: true },
-      made: { role: "part", module: "gutters", of: "m1", key: "ft|part=downspout", line: "l1", off: true, out: ["d3"], in: ["d10"] },
+      made: { role: "part", module: "gutters", of: "m1", key: "ft|part=downspout", line: "l1", off: true, back: true, same: true, own: ["d3"], out: ["d3"], in: ["d10"] },
     };
     const lines: ChangeOrderLine[] = [
       { ...full, clientVisible: undefined },   // shown to the client is the default: no key of its own

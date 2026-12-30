@@ -1273,9 +1273,10 @@ export interface ChangeOrderLine {
 /**
  * #5522: what a counted line of a change order is of. `part` — a module's: its document (`of`), the part's key in it, the signed estimate's line, `off` — less of
  * it; `out` / `in` — the things of that document (a downspout) this change order takes off and puts on, the same in each of its lines. The core reads the
- * ids only to give them back to the module. `discount`, `keep` — the document's own lines (the estimate's discount; kept for the materials).
+ * ids only to give them back to the module, and to put a thing back as it went: `own` — the ones this very line is of; `back` — a signed quantity that came
+ * back, not a new one; `same` — other things of the same parts: the pair of lines says what for what and changes no quantity. `discount`, `keep` — the document's own lines (the estimate's discount; kept for the materials).
  */
-export type ChangeOrderMade = { role: "discount" | "keep" } | { role: "part"; module: string; of: ID; key: string; line?: ID; off?: true; out?: ID[]; in?: ID[] };
+export type ChangeOrderMade = { role: "discount" | "keep" } | { role: "part"; module: string; of: ID; key: string; line?: ID; off?: true; back?: true; same?: true; own?: ID[]; out?: ID[]; in?: ID[] };
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 
 /** «Кредит-нота» (spec 82 §15, #3867, decision #3855): a change order that took more than was left to bill and unpaid on the

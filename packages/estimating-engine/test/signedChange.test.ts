@@ -81,9 +81,9 @@ describe("one part: what comes off and at which price", () => {
     expect(of(signed, [A("-3"), A("3")], "all")).toEqual([["-27", 900, true]]);
   });
   it("a thing added later comes off at its own price; a signed one — at the signed", () => {
-    expect(of(signed, [A("3", 0)], "-3", { ofAdded: "-3" })).toEqual([["-3", 0, false]]);
+    expect(of(signed, [A("3", 0)], { added: { q: "-3", things: [] } })).toEqual([["-3", 0, false]]);
     expect(of(signed, [A("3", 0)], "-3")).toEqual([["-3", 900, true]]);
-    expect(of(signed, [A("3", 0)], "-6", { ofAdded: "-3" })).toEqual([["-3", 0, false], ["-3", 900, true]]);
+    expect(of(signed, [A("3", 0)], { added: { q: "-3", things: [] }, rest: "-3" })).toEqual([["-3", 0, false], ["-3", 900, true]]);
     expect(of([], [A("2", 1200, "")], "all")).toEqual([["-2", 1200, false]]);
   });
   it("a part in two lines of the estimate, at two prices", () => {
@@ -92,7 +92,7 @@ describe("one part: what comes off and at which price", () => {
   });
   it("a thing added later, off and on again: at the price it came off at, still without a discount", () => {
     expect(of(signed, [A("3", 0), A("-3", 0, "")], "3")).toEqual([["3", 0, false]]);
-    expect(of(signed, [A("3", 0), A("-3", 0, ""), A("3", 0)], "-3", { ofAdded: "-3" })).toEqual([["-3", 0, false]]);
+    expect(of(signed, [A("3", 0), A("-3", 0, ""), A("3", 0)], { added: { q: "-3", things: [] } })).toEqual([["-3", 0, false]]);
   });
   it("whose minus comes back: told by document, of the agreed changes and of this one", () => {
     const said: string[] = [];
@@ -105,6 +105,23 @@ describe("one part: what comes off and at which price", () => {
     expect(keptBack([{ kept, off: 200, back: 200 }], { taxable: 2500, untaxed: 51 })).toEqual({ taxable: 2500, untaxed: 50 });
     expect(keptBack([{ kept, off: 200, back: 900 }, { kept, off: 0, back: 0 }, { kept, off: 5, back: 0 }], no)).toEqual(kept);
     expect(keptBack([{ kept, off: 200, back: 100 }], { taxable: 9000, untaxed: 900 })).toEqual(no);
+  });
+  it("what comes back comes as it went: the signed thing with its price and discount, the added one with its own — not the last that went", () => {
+    const at = (out: string[], inn: string[]) => ({ still: { out: new Set(out), in: new Set(inn) } });
+    const chain: AgreedChange[] = [
+      { quantity: "3", unitPriceCents: 700, id: "l", things: ["d10"], ...at([], ["d10"]) }, { ...A("-3"), doc: "a", things: ["d3"], ...at(["d3"], ["d10"]) },
+      { quantity: "-3", unitPriceCents: 700, doc: "b", things: ["d10"], ...at(["d3"], []) }];
+    const told: string[] = [], back = (m: Parameters<typeof partChange>[2], c = chain) => partChange(signed, c, m, { moved: (x) => { if (x.now) told.push(`${x.doc} ${x.how}`); } }).map((c) => [c.quantity, c.unitPriceCents, c.discounted, c.things]);
+    expect(back({ back: { q: "3", things: ["d3"] }, still: { out: new Set(), in: new Set() } })).toEqual([["3", 900, true, ["d3"]]]);
+    expect(back({ again: { q: "3", things: ["d10"] } })).toEqual([["3", 700, false, ["d10"]]]);
+    expect(told).toEqual(["a back", "b back"]);
+    // one goes, the other comes, in one change: two lines, not nothing
+    expect(back({ added: { q: "-3", things: ["d10"] }, back: { q: "3", things: ["d3"] } }, chain.slice(0, 2))).toEqual([["-3", 700, false, ["d10"]], ["3", 900, true, ["d3"]]]);
+    // a new one in the place of a signed one — the same part stays
+    expect(back({ signed: { q: "-3", things: ["d5"] }, fresh: { q: "3", things: ["d11"] } })).toEqual([]);
+  });
+  it("a line that names no thing: the last that went, and it is said", () => {
+    expect(partChange(signed, [A("-3", 500), A("-3")], { back: { q: "3", things: ["d3"] } })).toEqual([{ quantity: "3", unitPriceCents: 900, discounted: true, id: "l", things: ["d3"], guess: true }]);
   });
   it("a part the estimate had not: the price given", () => expect(of([], [], "2", { addCents: 1500 })).toEqual([["2", 1500, false]]));
 });
