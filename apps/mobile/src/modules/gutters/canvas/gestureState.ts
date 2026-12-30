@@ -38,6 +38,15 @@ export const EDGE_FREE = 0.02;
 
 /** the scale the live transform may reach, as a factor of the view on the screen (kMin / k, kMax / k); a little beyond it gives way softly */
 export interface ScaleLimit { lo: number; hi: number }
+/**
+ * The limits of a pinch as factors of the view on the screen (`k`; 0 — none yet: no limits). A view may stand past a limit already — the drawing under it
+ * is another now (#5515: the first short line on a photo): it is its own limit then, as at the commit (`clampView`'s `was`). Else the first frame of a
+ * pinch pulled it onto the limit: the photo came five times nearer at once.
+ */
+export function pinchLimit(kMin: number, kMax: number, k: number): ScaleLimit | undefined {
+  "worklet";
+  return kMax > 0 && k > 0 ? { lo: Math.min(1, kMin / k), hi: Math.max(1, kMax / k) } : undefined;
+}
 /** how far past a limit the live scale may go (a soft stop, as in Photos): a share of the limit; the commit goes back to the limit */
 export const OVERSHOOT = 0.05;
 

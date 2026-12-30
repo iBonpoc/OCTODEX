@@ -1,6 +1,6 @@
 /**
- * #5457, #5445 (the founder 26.12): «Old gutter system removal» in the app — one line of the estimate for the job, 4 prices by the storey in the price
- * list. A company's old prices by the foot are neither carried over nor deleted: the service starts with no price, and an estimate of an older version stays.
+ * #5457, #5445 (the founder 26.12): «Old gutter system removal» in the app — one line of the estimate for the job, of no storey (version 19), one
+ * row in the price list. A company's old prices by the foot are neither carried over nor deleted: the service starts with no price, and an estimate of an older version stays.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
@@ -37,16 +37,19 @@ let n = 0;
 const linesOf = (version: string, catalog: CatalogItem[]) => linesFromParts(partsOf(version), catalog, name, () => `l${++n}`, "rev", "m", "2026-12-26T00:00:00Z", version);
 const workOf = (l: ModuleLine) => /work=([a-z_]+)/.exec((l.source as LineSource).key)?.[1] ?? "";
 const off = (ls: readonly ModuleLine[]) => ls.filter((l) => ["system_removal", "tearoff", "tearoff_ds", "guard_remove"].includes(workOf(l)));
-const service = { ...item("svc2", "ea", 45000, { work: "system_removal", story: "2" }), name: "Old gutter system removal" };
+const service = { ...item("svc", "ea", 45000, { work: "system_removal" }), name: "Old gutter system removal" };
+/** the items version 18 made, by the storey: they stay in the company's list */
+const STORIES = ["1", "2", "3", "4"].map((story) => item(`svc${story}`, "ea", Number(story) * 10000, { work: "system_removal", story }));
 
 describe("unit:gutterRemoval5457 — the estimate", () => {
-  it("one line, 1 ea, by the highest storey, its own price", () => {
-    expect(off(linesOf("18", [...OLD, item("svc1", "ea", 30000, { work: "system_removal", story: "1" }), service])).map((l) => [l.name, l.quantity, l.unit, l.unitPriceCents, l.catalogItemId]))
-      .toEqual([["Old gutter system removal", "1", "ea", 45000, "svc2"]]);
+  it("one line, 1 ea, of no storey, at the company's own single price", () => {
+    expect(off(linesOf("19", [...OLD, ...STORIES, service])).map((l) => [l.name, l.quantity, l.unit, l.unitPriceCents, l.catalogItemId]))
+      .toEqual([["Old gutter system removal", "1", "ea", 45000, "svc"]]);
+    expect(off(linesOf("19", [])).map((l) => (l.source as LineSource).key)).toEqual(["ea|work=system_removal"]);
   });
-  it("no price of its own: «no price» — never $0 in silence, never the old price by the foot or another storey's", () => {
-    for (const list of [OLD, [...OLD, item("svc1", "ea", 30000, { work: "system_removal", story: "1" })]]) {
-      const lines = linesOf("18", list), [l] = off(lines);
+  it("no price of its own: «no price» — never $0 in silence, never the old price by the foot or a storey's, however many of them have one", () => {
+    for (const list of [OLD, [...OLD, STORIES[1]!], [...OLD, ...STORIES]]) {
+      const lines = linesOf("19", list), [l] = off(lines);
       expect(l).toMatchObject({ unitPriceCents: 0, source: { noPrice: true } });
       expect(l!.catalogItemId).toBeUndefined();
       expect(noPriceLines(lines).map((x) => x.id)).toContain(l!.id);
@@ -57,8 +60,11 @@ describe("unit:gutterRemoval5457 — the estimate", () => {
       expect(off(linesOf(v, OLD)).map((l) => [workOf(l), l.quantity, l.unitPriceCents]).sort(), v).toEqual([["guard_remove", "30", 100], ["tearoff", "20", 250], ["tearoff", "30", 200]]);
     }
   });
+  it("one of version 18 — by its storey, at that storey's price", () => {
+    expect(off(linesOf("18", [...OLD, ...STORIES, service])).map((l) => [(l.source as LineSource).key, l.unitPriceCents, l.catalogItemId])).toEqual([["ea|story=2|work=system_removal", 20000, "svc2"]]);
+  });
   it("«Update» of a draft of version 17: the lines by the foot go, the one service comes; one changed by hand is kept and marked", () => {
-    const catalog = [...OLD, service], old = linesOf("17", catalog), next = linesOf("18", catalog);
+    const catalog = [...OLD, service], old = linesOf("17", catalog), next = linesOf("19", catalog);
     expect(off(resyncLines(old, next, undefined, catalog)).map((l) => [workOf(l), l.quantity, l.unitPriceCents])).toEqual([["system_removal", "1", 45000]]);
     const typed = old.map((l) => (workOf(l) === "guard_remove" ? { ...l, unitPriceCents: 175 } : l));
     const out = resyncLines(typed, next, undefined, catalog);
@@ -69,23 +75,22 @@ describe("unit:gutterRemoval5457 — the estimate", () => {
 
 describe("unit:gutterRemoval5457 — the price list", () => {
   const rows = laborRows().filter((r) => r.part.attrs.work === "system_removal");
-  it("four rows by the storey, each; no row by the foot", () => {
-    expect(rows.map((r) => [r.part.attrs.story, r.part.unit])).toEqual([["1", "ea"], ["2", "ea"], ["3", "ea"], ["4", "ea"]]);
+  it("one row, each; none by the storey or by the foot", () => {
+    expect(rows.map((r) => [r.part.attrs.story, r.part.unit])).toEqual([[undefined, "ea"]]);
     expect(laborRows().filter((r) => ["tearoff", "tearoff_ds", "guard_remove"].includes(r.part.attrs.work!))).toEqual([]);
     expect(laborRows().filter((r) => r.part.attrs.work === "haul")).toHaveLength(1);
   });
   it("its name in the three languages", () => {
     const said = (["en", "ru", "es"] as const).map((l) => partName(tFor(l), rows[0]!.part, "ftin"));
-    expect(said[0]).toMatch(/^Old gutter system removal/);
-    expect(said[1]).toMatch(/^Демонтаж старой системы/);
-    expect(said[2]).toMatch(/^Retiro del sistema de canaletas viejo/);
+    expect(said).toEqual(["Old gutter system removal", "Демонтаж старой системы", "Retiro del sistema de canaletas viejo"]);
   });
-  it("«Create the items»: four with no price, marked; the company's old items stay as they are", () => {
-    const before = JSON.stringify(OLD);
-    const made = missingItems(C, rows, OLD, name);
-    expect(made.map((i) => [i.attributes!.story, i.priceCents, i.placeholder, i.unit])).toEqual([["1", 0, true, "ea"], ["2", 0, true, "ea"], ["3", 0, true, "ea"], ["4", 0, true, "ea"]]);
-    expect(JSON.stringify(OLD)).toBe(before);
-    expect(off(linesOf("18", [...OLD, ...made]))[0]).toMatchObject({ unitPriceCents: 0, source: { noPrice: true } });
-    for (const r of rows) { expect(findItem(OLD, r.part)).toBeUndefined(); expect(priceFromOtherDegree(OLD, r.part)).toBe(false); }
+  it("«Create the items»: one with no price, marked, also where the four by the storey are; the company's old items stay as they are", () => {
+    const list = [...OLD, ...STORIES], before = JSON.stringify(list);
+    const made = missingItems(C, rows, list, name);
+    expect(made.map((i) => [i.attributes, i.priceCents, i.placeholder, i.unit])).toEqual([[{ work: "system_removal" }, 0, true, "ea"]]);
+    expect(missingItems(C, rows, [...list, ...made], name)).toEqual([]);
+    expect(JSON.stringify(list)).toBe(before);
+    expect(off(linesOf("19", [...list, ...made]))[0]).toMatchObject({ unitPriceCents: 0, source: { noPrice: true } });
+    for (const r of rows) for (const list of [OLD, STORIES]) { expect(findItem(list, r.part)).toBeUndefined(); expect(priceFromOtherDegree(list, r.part)).toBe(false); }
   });
 });

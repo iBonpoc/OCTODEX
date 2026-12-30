@@ -36,7 +36,7 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   hq?: unknown;
   /** #5461: the parts rule and the company's counting settings this option's lines were last written with (`rulesMark`, estimateLink.ts) */
   rules?: unknown;
-  /** #5457: the storey this measurement takes the old system off on (`s`) and the line's name for it (`n`): the option has one line for all (removalLine.ts) */
+  /** #5457: this measurement takes the old system off (`n` — the line's name; `s` — always 1 now, a storey in version 18): the option has one line for all (removalLine.ts) */
   off?: unknown;
   /** …and that it needs the debris hauled away (the same shape) */
   haul?: unknown;

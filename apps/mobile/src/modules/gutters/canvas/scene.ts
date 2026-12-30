@@ -61,14 +61,15 @@ export function autoFitView(touched: boolean, view: View | null, fitted: View | 
 /**
  * The limits of the scale (founder 12.11, #1281): the farthest — the drawing a QUARTER of the screen each way (#1403, founder 14.11:
  * was half; ZOOM_OUT times the view that fits it), the nearest — 1″ as big as a finger's target (`hitPx`, twice the old nearest). Without limits a long pinch
- * went far away and the grid had millions of lines: the app hung.
+ * went far away and the grid had millions of lines: the app hung. `pts` — all that lies there: the gutters AND the photo under them (#5515).
  */
 export interface ZoomLimits { kMin: number; kMax: number }
 /** how far past «fits the screen» the pinch may go out (#1403, founder 14.11: «уменьшать ещё меньше»): the drawing takes a quarter of the screen each way */
 export const ZOOM_OUT = 4;
 export function zoomLimits(pts: readonly P[], vp: { w: number; h: number }, margin: number, hitPx: number): ZoomLimits {
   const kMax = hitPx;
-  const kFit = fitView(pts, vp, margin).k;
+  // never nearer than the empty sheet (40 ft): one short line on it let nobody look at more than 4 of its lengths (#5515)
+  const kFit = Math.min(fitView(pts, vp, margin).k, fitView([], vp, margin).k);
   return { kMin: Math.min(Math.max(kFit / ZOOM_OUT, Number.EPSILON), kMax), kMax };
 }
 
