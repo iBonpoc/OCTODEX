@@ -22,7 +22,7 @@ export interface JobMaterialRow extends OrderNeed {
   /** #5318: what was signed (with the approved changes) and the drawing do not agree: how much by each. No `by` — nobody said which (answerNeed): `need` is the
    *  larger one and the screen asks */
   two?: NeedTwo;
-  /** #5533: a completed job — so much of the need was neither ordered nor drafted when it was completed: not to be ordered any more */
+  /** #5533: a completed job — so much of the need was not ordered when it was completed: not to be ordered any more (a draft of then stands by itself) */
   settled?: string;
   /** what a person decided; none — the whole need is ordered */
   decision?: Decision;
@@ -101,7 +101,7 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
     const draftIds = new Set<ID>();
     const checkOrderIds = new Set<ID>();
     const check: { id: ID; qty: string }[] = [];
-    /** in the orders and drafts of before the job was completed */
+    /** in the orders of before the job was completed. A draft of then is not touched any more and counts for nothing here: sent later, it is an order */
     let earlier = dec(0);
     try {
       for (const o of orders) for (const l of o.lines) {
@@ -112,10 +112,9 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
         if (lKey !== undefined && lKey !== key) continue;
         // more than ordered came: it is here for this job, whatever the order says
         const qty = o.status === "cancelled" || Number(l.receivedQty) > Number(l.qty) ? l.receivedQty : l.qty;
-        if (late.length && lKey !== undefined && beforeDone(job!, o)) {
+        if (late.length && lKey !== undefined && o.status !== "draft" && beforeDone(job!, o)) {
           const pack = linePack(l, found.item);
-          if (o.status === "draft" && l.bomQty !== undefined) earlier = earlier.plus(l.bomQty);
-          else if (pack !== undefined) earlier = earlier.plus(packsToUnits(qty, pack));
+          if (pack !== undefined) earlier = earlier.plus(packsToUnits(qty, pack));
         }
         if (o.status === "draft") draftIds.add(o.id);
         else if (Number(qty) === 0) continue;
@@ -133,7 +132,6 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
       const need = needUnits(n);
       // «0 by the drawing» was chosen: the material stays in the list, the other number can be taken back
       if (Number(need) === 0 && !n.two) return [];
-      const skipped = decision?.skipped ?? false;
       // the answer holds for exactly what it was given about: another unclear line, one gone, another quantity in one — asked again
       const said = decision?.ordered;
       const checkBasis = answerBasis(check);
@@ -149,7 +147,9 @@ export function jobMaterialRows(db: DB, jobId: ID, moduleLines: ModulePurchaseLi
       const noLess = (q: ReturnType<typeof dec>) => (q.gt(0) ? q : dec(0));
       const lateQty = late.length ? lateOf(n) : dec(0);
       const settled = late.length ? noLess(dec(need).minus(lateQty).minus(earlier)) : dec(0);
-      const ownThen = decision && dec(decision.needSeen).lte(dec(need).minus(lateQty)) ? decision.ownQty : "0";
+      const then = !!decision && dec(decision.needSeen).lte(dec(need).minus(lateQty));
+      const ownThen = then ? decision!.ownQty : "0";
+      const skipped = !!decision?.skipped && !(then && lateQty.gt(0));
       const off = late.length ? noLess(settled.minus(ownThen)) : settled;
       return [{
         key, item: n.item, ...(n.variant ? { variant: n.variant } : {}), need, skipped, ...(n.two ? { two: n.two } : {}), ...(decision ? { decision } : {}),

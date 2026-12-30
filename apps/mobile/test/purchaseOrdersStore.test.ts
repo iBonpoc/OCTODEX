@@ -594,6 +594,19 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     root = null;
   });
 
+  it("#5533: a draft of before the job was completed is not touched: the 60 agreed since are a draft of their own, counted again and again", async () => {
+    const all = company(), jobs = all.jobs.map((j) => (j.id === JOB ? { ...j, status: "done" as const, completedAt: "2026-12-20T18:00:00Z" } : j));
+    const old = { id: "00000000-0000-4000-8000-0000000007a8", jobId: JOB, supplierId: S1, status: "draft", revision: 0, fulfillment: "pickup", printPrices: false, createdAt: "2026-12-10T10:00:00Z",
+      lines: [{ id: "00000000-0000-4000-8000-0000000007a7", position: 0, catalogItemId: ITEM, name: "Hanger (test)", qty: "2", bomQty: "65", unit: "box", itemUnit: "ea", packSize: "50", receivedQty: "0", checkPack: false }] } as unknown as PurchaseOrder;
+    const r = await signedIn({ jobs, purchaseOrders: [old], changeOrders: [{ id: "00000000-0000-4000-8000-0000000007a9", jobId: JOB, status: "approved", approvedAt: "2026-12-22T18:00:00Z", amountCents: 0, taxCents: 0, lines: [{ id: "a", name: "Hanger (test)", quantity: "60", unitPriceCents: 0, item: { id: ITEM, unit: "ea" } }] }] });
+    for (let i = 0; i < 3; i++) {
+      valueOf(r).makeJobOrders(JOB);
+      valueOf(r).syncJobDrafts(JOB);
+      await settle();
+      expect(orders(r).map((o) => [o.id === old.id, ...o.lines.map((l) => l.bomQty)]).sort()).toEqual([[false, "60"], [true, "65"]]);
+    }
+  });
+
   it("№2: the app's own change sends only the line it changed; the server's draft is another — read, and counted again from it; three times at most", async () => {
     const r = await signedIn();
     valueOf(r).makeJobOrders(JOB);

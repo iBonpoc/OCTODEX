@@ -22,7 +22,11 @@ export interface AgreedChange {
   unitPriceCents: number;
   /** the signed line it was of */
   id?: string;
+  /** the document it is of (`moved`) */
+  doc?: string;
 }
+/** what a document took off, or how much of that came back: `worth` — at the prices it came off at; `now` — by the change being counted, not by an agreed one */
+export type Moved = (m: { doc: string; how: "off" | "back"; worth: Dec; now: boolean }) => void;
 export interface PartChange {
   /** how much is taken off (< 0) or put on (> 0) now */
   quantity: string;
@@ -35,10 +39,10 @@ export interface PartChange {
 
 /**
  * One part: `change` — how much more or less of it there is («all» — nothing of it is left); `ofAdded` — so much of a minus is of things an
- * earlier change added. `addCents` — the price of what is more than signed (none — the signed one).
+ * earlier change added. `addCents` — the price of what is more than signed (none — the signed one). `moved` — told whose minus comes back.
  */
-export function partChange(signed: readonly SignedLot[], agreed: readonly AgreedChange[], change: DecLike | "all", o: { ofAdded?: DecLike; addCents?: number } = {}): PartChange[] {
-  interface Lot { q: Dec; p: number; id?: string }
+export function partChange(signed: readonly SignedLot[], agreed: readonly AgreedChange[], change: DecLike | "all", o: { ofAdded?: DecLike; addCents?: number; moved?: Moved } = {}): PartChange[] {
+  interface Lot { q: Dec; p: number; id?: string; doc?: string }
   const lots: Lot[] = signed.map((l) => ({ q: dec(l.quantity), p: l.unitPriceCents, id: l.id })).filter((l) => l.q.gt(0));
   const more: Lot[] = [];
   const off: Lot[] = [];
@@ -55,18 +59,29 @@ export function partChange(signed: readonly SignedLot[], agreed: readonly Agreed
     }
     return q;
   };
-  const back = (l: Lot, n: Dec) => { lots.find((x) => x.id === l.id)!.q = lots.find((x) => x.id === l.id)!.q.plus(n); };
+  const tell = (how: "off" | "back", l: { doc?: string; p: number }, n: Dec, now: boolean) => { if (l.doc !== undefined) o.moved?.({ doc: l.doc, how, worth: n.times(l.p), now }); };
   for (const a of agreed) {
     const q = dec(a.quantity);
     if (q.gt(0)) {
-      const left = pull(off, q, true, back);
+      const left = pull(off, q, true, (l, n) => {
+        tell("back", l, n, false);
+        // of the signed line again; a thing added since — again an added one
+        const own = lots.find((x) => x.id === l.id && l.id !== undefined);
+        if (own) own.q = own.q.plus(n);
+        else more.push({ q: n, p: a.unitPriceCents });
+      });
       if (left.gt(0)) more.push({ q: left, p: a.unitPriceCents });
     } else {
       const mine = a.id === undefined ? lots : [...lots.filter((l) => l.id === a.id), ...lots.filter((l) => l.id !== a.id)];
-      const fromSigned = (n: Dec) => pull(mine, n, false, (l, x) => off.push({ q: x, p: a.unitPriceCents, id: l.id! }));
+      const went = (l: Lot, x: Dec) => {
+        const lot: Lot = { q: x, p: a.unitPriceCents, ...(l.id !== undefined ? { id: l.id } : {}), ...(a.doc !== undefined ? { doc: a.doc } : {}) };
+        off.push(lot);
+        tell("off", lot, x, false);
+      };
+      const fromSigned = (n: Dec) => pull(mine, n, false, went);
       // a minus of a signed line is of that line; any other — of what was added
-      if (a.id === undefined) fromSigned(pull(more, q.neg(), true, () => {}));
-      else pull(more, fromSigned(q.neg()), true, () => {});
+      if (a.id === undefined) fromSigned(pull(more, q.neg(), true, went));
+      else pull(more, fromSigned(q.neg()), true, went);
     }
   }
   const take = (discounted: boolean) => (l: Lot, n: Dec) => out.push({ quantity: n.neg().toString(), unitPriceCents: l.p, discounted, ...(l.id !== undefined ? { id: l.id } : {}) });
@@ -82,7 +97,10 @@ export function partChange(signed: readonly SignedLot[], agreed: readonly Agreed
       const left = pull(more, first, true, take(false)).plus(want.minus(first));
       pull(more, pull(lots, left, false, take(true)), true, take(false));
     } else if (q.gt(0)) {
-      const left = pull(off, q, true, (l, n) => out.push({ quantity: n.toString(), unitPriceCents: l.p, discounted: true, id: l.id! }));
+      const left = pull(off, q, true, (l, n) => {
+        tell("back", l, n, true);
+        out.push({ quantity: n.toString(), unitPriceCents: l.p, discounted: l.id !== undefined, ...(l.id !== undefined ? { id: l.id } : {}) });
+      });
       if (left.gt(0)) out.push({ quantity: left.toString(), unitPriceCents: o.addCents ?? signed[0]?.unitPriceCents ?? 0, discounted: false, ...(signed[0] ? { id: signed[0].id } : {}) });
     }
   }
@@ -109,6 +127,8 @@ export interface SignedChangeTotals {
   discount: TaxSplit;
   /** «Оставить за материалы»: as asked, never more than `keepMax` */
   keep: TaxSplit;
+  /** what was kept of an earlier minus and goes back with what is put back (≤ 0) */
+  back: TaxSplit;
   /** the most that may be kept, before tax: the whole minus — the document never becomes a plus by it; 0 — the change is no minus */
   keepMax: number;
   subtotalCents: number;
@@ -119,9 +139,10 @@ export interface SignedChangeTotals {
 /**
  * The document's sums, as the server counts them (app.change_order_count: a line to the cent, the tax once): the lines, the discount's own line(s) and what
  * is kept for the materials. What is kept is taken from the taxed part of the minus first: all of it kept — $0, tax and all.
+ * `back` — how much of what was kept before is not to be kept any more (≥ 0): the client gets the part back and pays for it once.
  */
-export function signedChangeTotals(lines: readonly ChangedLine[], tax: TaxContext, discount: Discount, keepCents = 0): SignedChangeTotals {
-  if (!Number.isSafeInteger(keepCents)) throw new RangeError("signed change: whole cents only");
+export function signedChangeTotals(lines: readonly ChangedLine[], tax: TaxContext, discount: Discount, keepCents = 0, back: TaxSplit = { taxable: 0, untaxed: 0 }): SignedChangeTotals {
+  if (![keepCents, back.taxable, back.untaxed].every(Number.isSafeInteger)) throw new RangeError("signed change: whole cents only");
   const own = lines.map((l) => ({ ...l, cents: lineTotal({ name: "", quantity: l.quantity, unitPriceCents: l.unitPriceCents }) }));
   const sum = (f: (l: (typeof own)[number]) => boolean) => own.filter(f).reduce((s, l) => s + l.cents, 0);
   const pct = discount?.kind === "pct" ? bps(discountBps(discount.value)) : dec(0);
@@ -129,12 +150,24 @@ export function signedChangeTotals(lines: readonly ChangedLine[], tax: TaxContex
   const offAll = roundCents(dec(sum((l) => l.discounted)).mul(pct));
   // (never −0: JSON and === tell it from 0)
   const disc: TaxSplit = { taxable: 0 - offT || 0, untaxed: offT - offAll || 0 };
-  const netT = sum((l) => l.taxable) + disc.taxable, netU = sum((l) => !l.taxable) + disc.untaxed;
+  const netT = sum((l) => l.taxable) + disc.taxable - back.taxable, netU = sum((l) => !l.taxable) + disc.untaxed - back.untaxed;
   const totals = (t: number, u: number): OptionTotals =>
     changeOrderTotals([{ name: "", quantity: 1, unitPriceCents: t, taxable: true }, { name: "", quantity: 1, unitPriceCents: u }], tax);
   const keepMax = Math.max(0, netT < 0 ? -(netT + netU) : -totals(netT, netU).total) || 0;
   const kept = Math.min(Math.max(0, keepCents), keepMax);
   const keepT = Math.min(kept, Math.max(0, -netT));
   const end = totals(netT + keepT, netU + kept - keepT);
-  return { discount: disc, keep: { taxable: keepT, untaxed: kept - keepT }, keepMax, subtotalCents: end.subtotal || 0, taxCents: end.tax || 0, totalCents: end.total || 0 };
+  return { discount: disc, keep: { taxable: keepT, untaxed: kept - keepT }, back: { taxable: 0 - back.taxable || 0, untaxed: 0 - back.untaxed || 0 }, keepMax, subtotalCents: end.subtotal || 0, taxCents: end.tax || 0, totalCents: end.total || 0 };
+}
+
+/**
+ * What was kept for the materials (question 51) goes back with what is put back, as much of it as came back: `docs` — the agreed documents that kept
+ * something: how much, what they took off and how much of that is back, this change with it. `already` — what earlier changes gave back.
+ */
+export function keptBack(docs: readonly { kept: TaxSplit; off: DecLike; back: DecLike }[], already: TaxSplit): TaxSplit {
+  const due = (k: keyof TaxSplit) => Math.max(0, docs.reduce((s, d) => {
+    const off = dec(d.off), back = dec(d.back);
+    return !off.gt(0) || !back.gt(0) ? s : s + (back.gte(off) ? d.kept[k] : roundCents(dec(d.kept[k]).mul(back).div(off)));
+  }, 0) - already[k]);
+  return { taxable: due("taxable"), untaxed: due("untaxed") };
 }

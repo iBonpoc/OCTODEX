@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { changeOrderTotals } from "../src/changeOrder.js";
 import { computeOption, type Discount } from "../src/estimate.js";
-import { partChange, signedChangeTotals, type AgreedChange, type ChangedLine } from "../src/signedChange.js";
+import { keptBack, partChange, signedChangeTotals, type AgreedChange, type ChangedLine } from "../src/signedChange.js";
 
 const tax = { mode: "added_on_top" as const, enabled: true, rateBps: 1025, ratePpm: 102500 };
 const off = { mode: "added_on_top" as const, enabled: false, rateBps: 0 };
@@ -89,6 +89,22 @@ describe("one part: what comes off and at which price", () => {
   it("a part in two lines of the estimate, at two prices", () => {
     expect(partChange([{ id: "a", quantity: "2", unitPriceCents: 900 }, { id: "b", quantity: "25", unitPriceCents: 800 }], [], "-3")).toEqual([
       { quantity: "-2", unitPriceCents: 900, discounted: true, id: "a" }, { quantity: "-1", unitPriceCents: 800, discounted: true, id: "b" }]);
+  });
+  it("a thing added later, off and on again: at the price it came off at, still without a discount", () => {
+    expect(of(signed, [A("3", 0), A("-3", 0, "")], "3")).toEqual([["3", 0, false]]);
+    expect(of(signed, [A("3", 0), A("-3", 0, ""), A("3", 0)], "-3", { ofAdded: "-3" })).toEqual([["-3", 0, false]]);
+  });
+  it("whose minus comes back: told by document, of the agreed changes and of this one", () => {
+    const said: string[] = [];
+    partChange(signed, [{ ...A("-3"), doc: "a" }, { ...A("-3"), doc: "b" }, { ...A("1"), doc: "c" }], "4", { moved: (m) => said.push([m.doc, m.how, m.worth.toString(), m.now].join(" ")) });
+    expect(said).toEqual(["a off 2700 false", "b off 2700 false", "b back 900 false", "b back 1800 true", "a back 1800 true"]);
+  });
+  it("what was kept goes back as its parts do: a half, all, less what went back before, never more", () => {
+    const kept = { taxable: 5000, untaxed: 101 }, no = { taxable: 0, untaxed: 0 };
+    expect(keptBack([{ kept, off: 200, back: 100 }], no)).toEqual({ taxable: 2500, untaxed: 51 });
+    expect(keptBack([{ kept, off: 200, back: 200 }], { taxable: 2500, untaxed: 51 })).toEqual({ taxable: 2500, untaxed: 50 });
+    expect(keptBack([{ kept, off: 200, back: 900 }, { kept, off: 0, back: 0 }, { kept, off: 5, back: 0 }], no)).toEqual(kept);
+    expect(keptBack([{ kept, off: 200, back: 100 }], { taxable: 9000, untaxed: 900 })).toEqual(no);
   });
   it("a part the estimate had not: the price given", () => expect(of([], [], "2", { addCents: 1500 })).toEqual([["2", 1500, false]]));
 });

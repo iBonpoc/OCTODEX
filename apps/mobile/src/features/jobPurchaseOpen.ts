@@ -4,7 +4,7 @@
  * without. A closed job takes no changes and stays closed. When the job was completed is not known (an older phone's copy) — closed, as it was. Pure.
  */
 import { dec } from "@octo/estimating-engine";
-import type { DB, ID, Job } from "@/data/types";
+import type { DB, ID, Job, PurchaseOrder } from "@/data/types";
 import { needKey, type Variant } from "./jobMaterialRecord";
 import { approvedChanges, type Dec } from "./jobNeedChanges";
 
@@ -29,3 +29,13 @@ export const purchaseClosed = (db: Pick<DB, "catalog" | "changeOrders">, job: Pi
 
 /** the order (or draft) is of before the job was completed */
 export const beforeDone = (job: Pick<Job, "completedAt">, o: { createdAt: string }): boolean => !(at(o.createdAt) > at(job.completedAt));
+
+/** a draft of before the job was completed, the job bought for since: it stays as it was — the difference goes into a new one, never on top of it */
+export const keptDraft = (db: Pick<DB, "catalog" | "changeOrders" | "jobs">, o: Pick<PurchaseOrder, "jobId" | "status" | "createdAt">): boolean => {
+  const job = o.status === "draft" ? db.jobs.find((j) => j.id === o.jobId) : undefined;
+  return !!job && lateMaterials(db, job).length > 0 && beforeDone(job, o);
+};
+
+/** when a draft made now for the job is made: after the job was completed, also by a phone whose clock is behind the server's */
+export const draftMadeAt = (job: Pick<Job, "status" | "completedAt"> | undefined, now: Date): string =>
+  new Date(Math.max(now.getTime(), job?.status === "done" ? (at(job.completedAt) || 0) + 1 : 0)).toISOString();

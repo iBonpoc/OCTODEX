@@ -56,7 +56,7 @@ import { techPayVisit, visitDueCents, visitDueParts } from "@/features/visitDue"
 import { withNewJob, type NewJobInput } from "@/features/newJob";
 import { lineChangeRefusal, lineSaveUndo, taxBefore, withJobLine, withJobTax, withoutJobLine, type JobTaxSet } from "@/features/jobLines";
 import { jobStatusAfterSchedule, jobStatusAfterStep, withJobDone } from "@/features/jobDone";
-import { purchaseClosed } from "@/features/jobPurchaseOpen";
+import { draftMadeAt, purchaseClosed } from "@/features/jobPurchaseOpen";
 import { applyCustomerPatch, customerWasOf, type CustomerPatch } from "./customerPatch";
 import { statusAfterManualWin } from "@/features/clientRows";
 import { inheritCategory } from "@/features/serviceCategories";
@@ -2866,7 +2866,7 @@ export function StoreProvider({
     const undos: Undo[] = [];
     for (const g of plan.make) {
       const o: PurchaseOrder = {
-        id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: new Date().toISOString(), jobId,
+        id: uid(), status: "draft", revision: 0, fulfillment: "delivery", printPrices: false, taxRatePpm: DEFAULT_PO_TAX_PPM, createdAt: draftMadeAt(job, new Date()), jobId,
         ...(g.supplierId ? { supplierId: g.supplierId } : {}),
         ...(addr ? { deliverTo: [addr.address, addr.city].filter(Boolean).join(", ") } : {}),
         lines: g.lines.map((l, i) => ({ ...l, id: uid(), position: i })),

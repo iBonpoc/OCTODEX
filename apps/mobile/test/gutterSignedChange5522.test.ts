@@ -252,6 +252,22 @@ describe("unit:gutterSignedChange5522 — several, added, again", () => {
     expect(g.checks.map((c) => c.why)).toEqual(["by_hand"]);
     expect(said(run(world({ changeOrders: [co("26")] })))).toMatchObject({ elbow: [-1, 900] });
   });
+  it("review 2: taken off by hand and put back by hand — nothing is written off: D3 takes its 3 elbows, nothing to look at", () => {
+    const elbow = make(NINE).find((l) => /part=elbow/.test(key(l)))!;
+    const co = (id: string, q: string, out: boolean): ChangeOrder => ({ id, jobId: "J", status: "approved", amountCents: -1, taxCents: 0, lines: [{ id: "x", name: elbow.name, quantity: q, unitPriceCents: out ? -900 : 900, item: { id: elbow.catalogItemId!, unit: "ea", ...(out ? { out: true as const } : {}) } }] });
+    const g = run(world({ changeOrders: [co("h1", "26", true), co("h2", "26", false)] }));
+    expect([said(g).elbow, g.checks]).toEqual([[-3, 900], []]);
+    expect(said(run(world({ changeOrders: [co("h1", "26", true), co("h2", "1", false)] })))).toMatchObject({ elbow: [-2, 900] });
+  });
+  it("review 3: a copy of a line of another kind — the tax of its own kind, not of the first line's", () => {
+    const lines = make(NINE).flatMap((l) => (/part=elbow/.test(key(l)) ? [{ ...l, quantity: "1", group: "labor" as const }, { ...l, id: "copy", quantity: "26" }] : [l]));
+    const g = run(world({ lines, settings: { tax: NO_LABOR } })), elbows = g.lines.filter((l) => /part=elbow/.test((l.made as { key: string }).key));
+    expect(elbows.map((l) => [l.quantity, l.taxable, (l.made as { line?: string }).line === "copy"])).toEqual([["1", false, false], ["2", true, true]]);
+  });
+  it("a part the estimate has no line of, added and taken off again — taxed as it was agreed", () => {
+    const big = house(10, { 9: { size: "3x4" } }), w = world({ settings: { tax: NO_LABOR }, catalog: CATALOG.map((c) => ({ ...c, priceCents: 1234 })) }), add = run(w, [edit(big)]);
+    expect(run(agree(w, add), [edit(NINE, big)]).amountCents).toBe(-add.amountCents);
+  });
   it("a draft, sent or declined change is no agreement", () => {
     const db = world(), one = run(db);
     for (const status of ["draft", "sent", "declined"] as const) expect(run(agree(db, one, { status })).amountCents, status).toBe(-14800);
@@ -281,6 +297,37 @@ describe("unit:gutterSignedChange5522 — kept for the materials, bought already
     for (const keepCents of [13320, 14685, 1e9]) expect(run(db, D3, { keepCents })).toMatchObject({ keptCents: 13320, amountCents: 0, taxCents: 0 });
     expect(run(db, [edit(house(10))], { keepCents: 5000 })).toMatchObject({ keptCents: 0, amountCents: 16317 });
   });
+  /** a chain: each edit agreed, then the next; what the client pays for all of them */
+  const chain = (start: DB, ...steps: [DrawingEdit, number?][]) => steps.reduce((x, [e, keepCents = 0]) => { const g = run(x.db, [e], { keepCents }); return { db: agree(x.db, g), sum: x.sum + g.amountCents, tax: x.tax + g.taxCents, last: g }; }, { db: start, sum: 0, tax: 0, last: null as unknown as Got });
+  const OFF = less(NINE, "d3"), OFF2 = less(NINE, "d3", "d5");
+  it("review 1: D3 off with $50 kept, D3 back — the client pays the estimate, no more: the $50 goes back too, once", () => {
+    for (const settings of [{ tax: TAX, discount: TEN }, { tax: NO_LABOR, discount: TEN }, { tax: TAX }, {}, { tax: TAX, discount: { kind: "fixed", cents: 10000 } }] as Partial<CustomSettings>[]) for (const keep of [5000, 1, 1e9]) {
+      const x = chain(world({ settings }), [edit(OFF), keep], [edit(NINE, OFF)]);
+      expect([x.sum, x.tax], JSON.stringify([settings, keep])).toEqual([0, 0]);
+      expect(x.last.lines.filter((l) => l.made?.role === "keep").every((l) => l.unitPriceCents < 0 && /^back0?$/.test(l.id))).toBe(true);
+      // …and again from the start: nothing of the first time is left
+      expect(chain(x.db, [edit(OFF)], [edit(NINE, OFF)]).sum).toBe(0);
+      expect(chain(x.db, [edit(OFF), 700], [edit(NINE, OFF)]).sum).toBe(0);
+    }
+  });
+  it("review 1: two off with $50 kept, one back — a half of it; the other back — the rest", () => {
+    const one = chain(db, [edit(OFF2), 5000], [edit(less(NINE, "d5"), OFF2)]);
+    expect(one.last.lines.find((l) => l.id === "back")).toMatchObject({ name: "Kept for materials, credited back", unitPriceCents: -2500, taxable: true, made: { role: "keep" } });
+    const two = chain(one.db, [edit(NINE, less(NINE, "d5"))]);
+    expect(two.last.lines.find((l) => l.id === "back")).toMatchObject({ unitPriceCents: -2500 });
+    expect(Math.abs(one.sum + two.sum)).toBeLessThanOrEqual(1);
+  });
+  it("review 1: kept twice, by two changes; another downspout put on — of what was kept nothing goes back unless its parts do", () => {
+    const x = chain(db, [edit(OFF), 5000], [edit(OFF2, OFF), 3000], [edit(NINE, OFF2)]);
+    expect(x.last.lines.find((l) => l.id === "back")).toMatchObject({ unitPriceCents: -8000 });
+    expect(Math.abs(x.sum)).toBeLessThanOrEqual(1);
+    const third = run(chain(db, [edit(OFF), 5000]).db, [edit(OFF2, OFF)]);
+    expect(third.lines.some((l) => l.id === "back")).toBe(false);
+  });
+  it("review 1: a downspout added since, off with $20 kept, on again — as it was, without the estimate's discount", () => {
+    const TEN_DS = house(10), x = chain(db, [edit(TEN_DS)], [edit(NINE, TEN_DS), 2000], [edit(TEN_DS)]);
+    expect([x.sum, x.last.lines.some((l) => l.made?.role === "discount")]).toEqual([16317, false]);
+  });
   it("what is with the supplier of what comes off: all, a part, none", () => {
     const g = run(db), pipe = g.lines.find((l) => l.unit === "ft")!, item = { ...CATALOG[0]!, id: pipe.item!.id, name: "Downspout", unit: "ft" };
     const bought = (need: string, ordered: string) => boughtAlready([{ item, need, ordered }], g.lines).map((x) => [x.name, x.qty, x.unit]);
@@ -309,6 +356,7 @@ describe("unit:gutterSignedChange5522 — the server's copy (T827)", () => {
   it.each([
     ["А", () => run(world())], ["Б2", () => run(S({ tax: NO_LABOR }))], ["В", () => run(S({ tax: TAX, discount: TEN }))], ["В2", () => run(S({ tax: NO_LABOR, discount: TEN }))],
     ["К", () => run(S({ tax: TAX, discount: TEN }), D3, { keepCents: 5000 })], ["К0", () => run(S({ tax: TAX, discount: TEN }), D3, { keepCents: 1e9 })],
+    ["КВ", () => { const w = S({ tax: TAX, discount: TEN }); return run(agree(w, run(w, D3, { keepCents: 5000 })), [edit(NINE, less(NINE, "d3"))]); }],
     ["З", () => run(S({ tax: TAX, discount: TEN }), [edit(less(house(10, { 9: drain }), "d3"))])],
   ])("%s", (id, of) => { const g = of(); expect(sql).toContain(`('${id}', ${g.amountCents}, ${g.taxCents}, '${doc(g)}')`); });
 });

@@ -3,7 +3,7 @@
  * discount, the whole sum; «Оставить за материалы» is what a person puts). A module says how much more or less of each of its parts there is; here it
  * meets the signed estimate: whose price, what the client took, what was agreed since. The money is the engine's (signedChange.ts). Pure; no screen.
  */
-import { dec, lineTotal, partChange, ppmToPctText, signedChangeTotals, taxRatePpm, type CustomLine, type LineGroup, type PartChange } from "@octo/estimating-engine";
+import { dec, keptBack, lineTotal, partChange, ppmToPctText, signedChangeTotals, taxRatePpm, type CustomLine, type LineGroup, type Moved, type PartChange } from "@octo/estimating-engine";
 import { changeOrderCount, changeOrderTax, coNameOf, coUnitOf } from "@/data/changeOrders";
 import { docLanguageFor } from "@/data/people";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderMade, DB, Estimate, ID } from "@/data/types";
@@ -88,18 +88,33 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
   const taxed = (g: LineGroup) => !!settings.tax?.enabled && !!settings.tax.groups[g];
   const ids = (list: SignedEdit["out"], of: ID) => list.find((x) => x.of === of)?.ids ?? [];
 
-  /** what a person wrote off by hand since, by item and by name: how much of the item the client still owes for */
-  const byHand = (l: { catalogItemId?: ID; name: string }) => agreed.flatMap((c) => c.lines).filter((x) => !x.made && (!x.isOptional || x.selected) && (x.item?.out || x.unitPriceCents < 0)
-    && (x.item && l.catalogItemId ? x.item.id === l.catalogItemId : coNameOf(x.name) === coNameOf(l.name))).reduce((a, x) => a.plus(dec(x.quantity).abs()), dec(0));
+  /** what a person wrote off by hand since and did not put back, by item and by name: how much of the item the client still owes for */
+  const byHand = (l: { catalogItemId?: ID; name: string }) => agreed.flatMap((c) => c.lines).filter((x) => !x.made && (!x.isOptional || x.selected)
+    && (x.item && l.catalogItemId ? x.item.id === l.catalogItemId : coNameOf(x.name) === coNameOf(l.name))).reduce((a, x) => a[x.item?.out || x.unitPriceCents < 0 ? "plus" : "minus"](dec(x.quantity).abs()), dec(0));
   const room = new Map<string, ReturnType<typeof dec>>();
 
-  interface Row { p: SignedPart; c: PartChange; name: string; unit: string; group: LineGroup; itemId?: ID; cost?: number; why: SignedCheck[] }
+  interface Row { p: SignedPart; c: PartChange; name: string; unit: string; taxable: boolean; itemId?: ID; cost?: number; why: SignedCheck[] }
   const rows: Row[] = [];
   const left: SignedLeft[] = [];
   const swaps: Row[] = [];
+  type Of = Pick<SignedPart, "module" | "of" | "key">;
+  const linesOf = (p: Of) => all.filter((l) => { const s = madeOf(l); return s?.module === p.module && s.measurementId === p.of && s.key === p.key; });
+  const sinceOf = (p: Of) => agreed.flatMap((c) => c.lines.map((l) => ({ ...l, doc: c.id }))).filter((l) => isPart(l.made) && l.made.module === p.module && l.made.of === p.of && l.made.key === p.key && (!l.isOptional || l.selected));
+  const lotsOf = (mine: CustomLine[]) => mine.filter((l) => taken(l) && Number(l.quantity) > 0).map((l) => ({ id: l.id, quantity: String(l.quantity), unitPriceCents: l.unitPriceCents }));
+  const beforeOf = (since: ReturnType<typeof sinceOf>) => since.map((l) => ({
+    quantity: l.item?.out || l.unitPriceCents < 0 || (isPart(l.made) && l.made.off) ? dec(l.quantity).neg().toString() : l.quantity, unitPriceCents: Math.abs(l.unitPriceCents), doc: l.doc, ...(isPart(l.made) && l.made.line ? { id: l.made.line } : {}) }));
+
+  // what the agreed changes kept for the materials, and how much of what they took off is back
+  const keepOf = (c: ChangeOrder, sign: 1 | -1) => c.lines.filter((l) => l.made?.role === "keep" && l.unitPriceCents * sign > 0).reduce((a, l) => {
+    const cents = lineTotal({ name: "", quantity: l.quantity, unitPriceCents: l.unitPriceCents }) * sign;
+    return l.taxable ? { ...a, taxable: a.taxable + cents } : { ...a, untaxed: a.untaxed + cents };
+  }, { taxable: 0, untaxed: 0 });
+  const kept = new Map(agreed.map((c) => [c.id, { kept: keepOf(c, 1), off: dec(0), back: dec(0) }] as [ID, { kept: { taxable: number; untaxed: number }; off: ReturnType<typeof dec>; back: ReturnType<typeof dec> }]).filter(([, x]) => x.kept.taxable + x.kept.untaxed > 0));
+  const moved = (now: boolean): Moved => (m) => { const x = kept.get(m.doc); if (x && m.now === now) x[m.how] = x[m.how].plus(m.worth); };
+  if (kept.size) for (const p of new Map(agreed.flatMap((c) => c.lines).flatMap((l) => (isPart(l.made) ? [[JSON.stringify([l.made.module, l.made.of, l.made.key]), l.made] as const] : []))).values()) partChange(lotsOf(linesOf(p)), beforeOf(sinceOf(p)), "0", { moved: moved(false) });
+
   for (const p of edit.parts) {
-    const mine = all.filter((l) => { const s = madeOf(l); return s?.module === p.module && s.measurementId === p.of && s.key === p.key; });
-    const since = agreed.flatMap((c) => c.lines).filter((l) => isPart(l.made) && l.made.module === p.module && l.made.of === p.of && l.made.key === p.key && (!l.isOptional || l.selected));
+    const mine = linesOf(p), since = sinceOf(p);
     const name = coNameOf(mine[0]?.name ?? since.at(-1)?.name ?? p.fresh?.name ?? "");
     const say = (why: SignedLeft["why"]) => { if (p.change === "all" || !dec(p.change).isZero()) left.push({ name, key: p.key, why }); };
     // hidden from the client: always $0, never in his document (what is bought follows the drawing)
@@ -111,11 +126,14 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
     const unit = of?.unit ?? since.at(-1)?.item?.unit ?? since.at(-1)?.unit ?? p.fresh?.unit ?? "";
     const itemId = of?.catalogItemId ?? since.at(-1)?.item?.id ?? p.fresh?.catalogItemId;
     const cost = of ? of.unitCostCents : p.fresh?.unitCostCents;
-    const row = (c: PartChange, why: SignedCheck[]): Row => ({ p, c, name: coNameOf(all.find((l) => l.id === c.id)?.name ?? name), unit, group, ...(itemId ? { itemId } : {}), ...(cost !== undefined ? { cost } : {}), why });
-    const lots = signed.map((l) => ({ id: l.id, quantity: String(l.quantity), unitPriceCents: l.unitPriceCents }));
-    const before = since.map((l) => ({ quantity: l.item?.out || l.unitPriceCents < 0 || (isPart(l.made) && l.made.off) ? dec(l.quantity).neg().toString() : l.quantity, unitPriceCents: Math.abs(l.unitPriceCents), ...(isPart(l.made) && l.made.line ? { id: l.made.line } : {}) }));
+    // its own line of the estimate says what is taxed: a copy of a line may be of another kind; a part the estimate has no line of — as it was agreed
+    const row = (c: PartChange, why: SignedCheck[]): Row => {
+      const own = all.find((l) => l.id === c.id);
+      return { p, c, name: coNameOf(own?.name ?? name), unit, taxable: own ? taxed(own.group) : of || !since.length ? taxed(group) : !!since.at(-1)!.taxable, ...(itemId ? { itemId } : {}), ...(cost !== undefined ? { cost } : {}), why };
+    };
+    const lots = lotsOf(mine), before = beforeOf(since);
     const today = !signed.length && !since.length;
-    const got = partChange(lots, before, p.change, { ...(p.ofAdded ? { ofAdded: p.ofAdded } : {}), ...(of ? {} : { addCents: p.fresh?.unitPriceCents ?? before.at(-1)?.unitPriceCents ?? 0 }) });
+    const got = partChange(lots, before, p.change, { moved: moved(true), ...(p.ofAdded ? { ofAdded: p.ofAdded } : {}), ...(of ? {} : { addCents: p.fresh?.unitPriceCents ?? before.at(-1)?.unitPriceCents ?? 0 }) });
     const hand = byHand({ ...(itemId ? { catalogItemId: itemId } : {}), name });
     if (hand.gt(0)) {
       const k = itemId ?? name;
@@ -139,23 +157,25 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
   // other things for the same money: the client sees what for what
   const said = rows.length ? rows : swaps;
 
-  const lines: ChangeOrderLine[] = said.map(({ p, c, name, unit, group, itemId, cost }, i) => {
+  const lines: ChangeOrderLine[] = said.map(({ p, c, name, unit, taxable, itemId, cost }, i) => {
     const off = dec(c.quantity).lt(0), u = coUnitOf(unit), out = ids(edit.out, p.of), added = ids(edit.in, p.of);
     return {
       id: `p${i + 1}`, name, quantity: dec(c.quantity).abs().toString(), unitPriceCents: off ? 0 - c.unitPriceCents || 0 : c.unitPriceCents,
-      ...(u ? { unit: u } : {}), taxable: taxed(group),
+      ...(u ? { unit: u } : {}), taxable,
       ...(o.costs && cost !== undefined ? { unitCostCents: cost } : {}),
       ...(itemId ? { item: { id: itemId, unit, ...(off ? { out: true as const } : {}) } } : {}),
       made: { role: "part", module: p.module, of: p.of, key: p.key, ...(c.id !== undefined ? { line: c.id } : {}), ...(off ? { off: true as const } : {}), ...(out.length ? { out } : {}), ...(added.length ? { in: added } : {}) },
     };
   });
   const tax = changeOrderTax(db, jobId), discount = settings.discount ?? null;
-  const sums = signedChangeTotals(said.map(({ c, group }) => ({ quantity: c.quantity, unitPriceCents: c.unitPriceCents, taxable: taxed(group), discounted: c.discounted })), tax, discount, o.keepCents ?? 0);
+  // …with what earlier changes gave back of it already
+  const gave = agreed.map((c) => keepOf(c, -1)).reduce((a, x) => ({ taxable: a.taxable + x.taxable, untaxed: a.untaxed + x.untaxed }), { taxable: 0, untaxed: 0 });
+  const sums = signedChangeTotals(said.map(({ c, taxable }) => ({ quantity: c.quantity, unitPriceCents: c.unitPriceCents, taxable, discounted: c.discounted })), tax, discount, o.keepCents ?? 0, keptBack([...kept.values()], gave));
   // the document's own lines of the discount and of what is kept: two where a part of the work is not taxed
-  const extra = (role: "discount" | "keep", text: string, x: { taxable: number; untaxed: number }) => ([[x.taxable, true], [x.untaxed, false]] as const).filter(([cents]) => cents !== 0)
-    .map(([cents, taxable]): ChangeOrderLine => ({ id: taxable ? role : `${role}0`, name: taxable || !x.taxable || !tax.enabled || !taxRatePpm(tax) ? text : t("chg.signed.untaxed", { name: text }), quantity: "1", unitPriceCents: cents, taxable, made: { role } }));
+  const extra = (role: "discount" | "keep", text: string, x: { taxable: number; untaxed: number }, id: string = role) => ([[x.taxable, true], [x.untaxed, false]] as const).filter(([cents]) => cents !== 0)
+    .map(([cents, taxable]): ChangeOrderLine => ({ id: taxable ? id : `${id}0`, name: taxable || !x.taxable || !tax.enabled || !taxRatePpm(tax) ? text : t("chg.signed.untaxed", { name: text }), quantity: "1", unitPriceCents: cents, taxable, made: { role } }));
   const pct = discount?.kind === "pct" ? ppmToPctText(Math.round(dec(discount.value).mul(1_000_000).toNumber())) : "";
-  const doc = [...lines, ...extra("discount", t("chg.signed.discount", { pct }), sums.discount), ...extra("keep", t("chg.signed.keep"), sums.keep)];
+  const doc = [...lines, ...extra("discount", t("chg.signed.discount", { pct }), sums.discount), ...extra("keep", t("chg.signed.keepBack"), sums.back, "back"), ...extra("keep", t("chg.signed.keep"), sums.keep)];
   // the sum the phone says and the server checks is of the very lines
   const { amountCents, taxCents } = doc.length ? changeOrderCount(doc, tax) : { amountCents: 0, taxCents: 0 };
   const checks = said.flatMap((r, i) => r.why.map((why) => ({ lineId: `p${i + 1}`, why })));

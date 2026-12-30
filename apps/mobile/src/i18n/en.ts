@@ -7177,6 +7177,7 @@ export const en: Dict = {
   "chg.row": "Change order #{n}",
   "chg.signed.discount": "Estimate discount {pct}%",
   "chg.signed.keep": "Kept for materials",
+  "chg.signed.keepBack": "Kept for materials, credited back",
   "chg.signed.untaxed": "{name} · not taxed",
   // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
   "rec.kind.job": "Job",

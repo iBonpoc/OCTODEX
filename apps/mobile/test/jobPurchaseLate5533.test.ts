@@ -8,8 +8,8 @@ import type { CatalogItem, ChangeOrder, DB, Estimate, Job, JobMaterial, Purchase
 import { withJobDone } from "../src/features/jobDone";
 import { decide, jobMaterialRows, type Decided } from "../src/features/jobMaterials";
 import { materialsBlock, orderAfter } from "../src/features/jobMaterialsView";
-import { planJobOrders } from "../src/features/jobOrderPlan";
-import { lateMaterials, purchaseClosed } from "../src/features/jobPurchaseOpen";
+import { droppedNeeds, planJobOrders } from "../src/features/jobOrderPlan";
+import { draftMadeAt, lateMaterials, purchaseClosed } from "../src/features/jobPurchaseOpen";
 
 const DONE = "2026-12-20T18:00:00.000Z", BEFORE = "2026-12-10T10:00:00.000Z", AFTER = "2026-12-22T10:00:00.000Z";
 const item = (id: string, over: Partial<CatalogItem> = {}): CatalogItem => ({ id, name: `Item ${id}`, kind: "material", unit: "ea", priceCents: 100, supplierId: "s1", active: true, ...over }) as CatalogItem;
@@ -52,9 +52,52 @@ describe("unit:jobPurchaseLate5533", () => {
   it("a material the job had not at all", () => {
     expect(orderOf(db({ changeOrders: [co("new", "4")] }))).toEqual({ h: ["58", "0"], x: ["10", "0"], new: ["4", "4"] });
   });
-  it("a draft of before stays whole and takes the difference; more ordered then than needed goes into it", () => {
+  /** the plan done, `times` times in a row; what is made is made after the job was completed */
+  const done = (d: DB, times = 1): DB => Array.from({ length: times }).reduce<DB>((x) => {
+    const p = plan(x), by = new Map(p.change.map((c) => [c.order.id, c.order]));
+    return { ...x, purchaseOrders: [...(x.purchaseOrders ?? []).map((o) => by.get(o.id) ?? o), ...p.make.map((g) => ({ ...order("h", "0", { status: "draft", createdAt: AFTER, supplierId: g.supplierId }), lines: g.lines.map((l, i) => ({ ...l, id: `m${n++}`, position: i, receivedQty: "0" })) }) as PurchaseOrder)] };
+  }, d);
+  const qtys = (d: DB) => (d.purchaseOrders ?? []).map((o) => [o.createdAt === BEFORE ? "old" : "new", o.status, ...o.lines.map((l) => l.qty)]);
+  const send = (d: DB, which: string): DB => ({ ...d, purchaseOrders: d.purchaseOrders!.map((o) => ((o.createdAt === BEFORE) === (which === "old") ? { ...o, status: "sent" as const } : o)) });
+  it("a draft of before stays as it was, the difference is a draft of its own — counted again and again, sent in between, in any order: 20", () => {
     const d = db({ changeOrders: [co("h", "20")], purchaseOrders: [order("h", "58", { status: "draft" })] });
-    expect(plan(d).change.flatMap((c) => c.order.lines.map((l) => l.qty))).toEqual(["78"]);
+    expect(orderOf(d)).toMatchObject({ h: ["78", "20"] });
+    for (const times of [1, 2, 5]) expect(qtys(done(d, times))).toEqual([["old", "draft", "58"], ["new", "draft", "20"]]);
+    for (const steps of [["old"], ["new"], ["old", "new"], ["new", "old"]]) {
+      const end = steps.reduce((x, w) => done(send(x, w), 2), done(d));
+      expect(end.purchaseOrders!.map((o) => o.lines.map((l) => l.qty)), steps.join()).toEqual([["58"], ["20"]]);
+    }
+    // sent before the first count
+    expect(qtys(done(send(d, "old"), 3))).toEqual([["old", "sent", "58"], ["new", "draft", "20"]]);
+    // 5 more agreed: into the new draft while it is one, else another
+    const more = (x: DB): DB => ({ ...x, changeOrders: [...x.changeOrders!, co("h", "5")] });
+    expect(qtys(done(more(done(d)), 2))).toEqual([["old", "draft", "58"], ["new", "draft", "25"]]);
+    expect(qtys(done(more(send(done(d), "new")), 2))).toEqual([["old", "draft", "58"], ["new", "sent", "20"], ["new", "draft", "5"]]);
+  });
+  it("a line taken out of the old draft refuses nothing of the difference; out of the new one — the difference", () => {
+    const d = done(db({ changeOrders: [co("h", "20")], purchaseOrders: [order("h", "58", { status: "draft" })] }));
+    const [old, fresh] = d.purchaseOrders!;
+    expect(droppedNeeds(d, "J", [], old!, { ...old!, lines: [] })).toEqual([]);
+    expect(droppedNeeds(d, "J", [], fresh!, { ...fresh!, lines: [] })).toEqual([{ catalogItemId: "h" }]);
+  });
+  it("«do not order» said of the whole material before — the 20 agreed since are offered; said again since — not; of another material it stays", () => {
+    const skip: JobMaterial = { id: "J|h", jobId: "J", catalogItemId: "h", ownQty: "0", skipped: true, needSeen: "58" };
+    const d = db({ changeOrders: [co("h", "20")], jobMaterials: [skip, { ...skip, id: "J|x", catalogItemId: "x", needSeen: "10" }] });
+    expect(orderOf(d)).toEqual({ h: ["78", "20"], x: ["10", "0"] });
+    expect(jobMaterialRows(d, "J", []).map((r) => [r.item.id, r.skipped])).toEqual([["h", false], ["x", true]]);
+    expect(orderOf(put(d, decide(d, "J", [], { catalogItemId: "h" }, { skipped: true })))).toMatchObject({ h: ["78", "0"] });
+  });
+  it("our own of a material nothing was agreed of since: as it was, not too much", () => {
+    const d = db({ changeOrders: [co("h", "20")], purchaseOrders: [order("x", "6")], jobMaterials: [{ id: "J|x", jobId: "J", catalogItemId: "x", ownQty: "4", skipped: false, needSeen: "10" }] });
+    expect(jobMaterialRows(d, "J", []).find((r) => r.item.id === "x")).toMatchObject({ order: "0", over: "0" });
+  });
+  it("a draft is made after the job was completed, also by a phone whose clock is behind", () => {
+    const job = { status: "done" as const, completedAt: DONE };
+    expect(draftMadeAt(job, new Date(BEFORE))).toBe("2026-12-20T18:00:00.001Z");
+    expect(draftMadeAt(job, new Date(AFTER))).toBe(AFTER);
+    expect(draftMadeAt({ status: "in_progress" }, new Date(BEFORE))).toBe(BEFORE);
+  });
+  it("more ordered then than needed goes into it", () => {
     expect(orderOf(db({ changeOrders: [co("h", "20")], purchaseOrders: [order("h", "70")] }))).toMatchObject({ h: ["78", "8"] });
   });
   it("closed: nothing agreed since, agreed before, not agreed, a minus, a work, a closed job, not known when", () => {
