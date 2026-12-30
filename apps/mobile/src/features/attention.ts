@@ -26,7 +26,9 @@ import { copyMoves, rejectReasonKey, REJECTED_KEEP_MS, type RejectedOp } from "@
 import { canOpen } from "@/nav/roles";
 import { canReview, missedCount, visitMissed, visitSettings } from "./checklist";
 import { failedPhotos } from "@/data/photoUpload";
-import { moneyText } from "@/i18n/translate";
+import { moneyText, tFor } from "@/i18n/translate";
+import { listNames } from "@/features/itemName";
+import { usableItems } from "@/features/catalogMatch";
 
 /** #3867: a credit note left this many days without a move comes up again (spec 82 §15.7) */
 export const CREDIT_STALE_DAYS = 30;
@@ -505,12 +507,17 @@ const JOB_KINDS: ReadonlySet<AttentionKind> = new Set(["schedule", "jobDone", "j
 
 /** #1807: below an estimate without a reply (700 +) and an inspection without an estimate (680): a price, not a client */
 export const PRICE_RECALC_SCORE = 650;
-/** how long a replaced price stays a reason (no «Понятно»: it goes by itself; the item's own history keeps it) */
+/** how long a replaced price may stay a reason (the item's own history keeps it) */
 export const PRICE_RECALC_DAYS = 7;
 /**
  * #1807 (spec 53 §5.3б п.4): one reason per material whose sent price the server replaced with the one from its cost, the
  * last of the past 7 days. Only who sees our costs (the rows come only to them — catalog_price_recalc's RLS — and not to a
- * tech in any case). The words: who sent what and what stayed.
+ * tech in any case). The words: who sent what, what stayed and why.
+ * #5505 (founder 29.12: «я открываю, смотрю, и оно не исчезает»): only while there is something to decide — the two prices
+ * differ by more than a cent (a rounding is nothing) and the item still has the price the server kept (any later change of
+ * the price answers it). «Понятно» puts the card away for good (attentionSnooze ACKED_UNTIL); its id is the record's, so a
+ * newer note of the same item is a new card. Two items of one name are told apart as the price list tells them (in English,
+ * rule 7: part names).
  */
 /** `mode`: the store's (the screens pass it); a pure caller without one — the demo's rule */
 export function priceRecalcItems(db: Pick<DB, "priceRecalc" | "catalog" | "members" | "costsVisible">, role: Role, now: number, mode: Mode = "demo"): AttentionItem[] {
@@ -525,14 +532,16 @@ export function priceRecalcItems(db: Pick<DB, "priceRecalc" | "catalog" | "membe
     if (!had || Date.parse(r.at) > Date.parse(had.at)) last.set(r.itemId, r);
   }
   const out: AttentionItem[] = [];
+  const nameOf = listNames(usableItems(db.catalog), tFor("en"));
   for (const r of last.values()) {
     const item = db.catalog.find((c) => c.id === r.itemId);
-    if (!item) continue;
+    if (!item || item.priceCents !== r.serverCents || Math.abs(r.sentCents - r.serverCents) <= 1) continue;
+    const name = nameOf(item);
     const who = (r.by && db.members.find((m) => m.id === r.by)?.name) || "";
     out.push({
-      id: `recalc-${r.itemId}`, kind: "priceRecalc", refId: r.itemId, name: item.name,
+      id: `recalc-${r.id}`, kind: "priceRecalc", refId: r.itemId, name,
       label: who ? "price.recalc.att" : "price.recalc.attNoWho",
-      params: { name: item.name, who, sent: moneyText(r.sentCents), kept: moneyText(r.serverCents) },
+      params: { name, who, sent: moneyText(r.sentCents), kept: moneyText(r.serverCents) },
       chip: "price.recalc.chip", status: "warn", score: PRICE_RECALC_SCORE,
     });
   }

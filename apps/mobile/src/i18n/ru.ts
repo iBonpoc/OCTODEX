@@ -6235,8 +6235,8 @@ export const ru = {
   "price.cost.rejSupplierTax": "Налог не сохранён: у этой позиции налог задаётся у поставщика. Измените ставку в карточке поставщика",
   "att.rejected.price": "Цена группы не сохранена",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {who} — цена {sent}, оставлена {kept} по закупке",
-  "price.recalc.attNoWho": "{name}: присланная цена {sent} — оставлена {kept} по закупке",
+  "price.recalc.att": "{name}: вместо {sent} стоит {kept}. {who} ставит свою цену, но её считает закупка. Проверьте цену",
+  "price.recalc.attNoWho": "{name}: вместо {sent} стоит {kept} — цену считает закупка. Проверьте цену",
   "price.recalc.chip": "Цена по закупке",
   "price.fromCost.locked": "Цену считает приложение от закупки. Изменить её может тот, кто видит закупку.",
   "price.quick.title": "Цена",
@@ -8160,6 +8160,9 @@ export const ru = {
   "rc5461.addons": "Дополнительные строки тоже",
   "rc5461.plain": "Смета пересчитана",
   "rc5461.many": "Пересчитано смет: {n}",
+  // #5505 — «Требует действия»: the replaced price («att5505»)
+  "att5505.recalcSeen": "Убрано из «Требует действия»",
+  "att5505.openPrice": "Открыть цену",
 } as const;
 
 export type DictKey = keyof typeof ru;

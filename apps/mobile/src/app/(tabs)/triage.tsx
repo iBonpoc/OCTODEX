@@ -7,7 +7,7 @@ import { useStore, visitContext } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
-import { AttentionRows } from "@/features/AttentionCards";
+import { AttentionRows, useAttentionVerbs } from "@/features/AttentionCards";
 import { remindHref } from "@/features/attentionRemind";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
@@ -33,6 +33,7 @@ export default function Triage() {
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
+  const { verb } = useAttentionVerbs();
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
   const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode });
@@ -77,8 +78,13 @@ export default function Triage() {
       case "schedule":
         return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(`/job/schedule?jobId=${it.refId}`)} />;
       // #2066 «Клиента не было дома»: plan the visit again (a job — its planning; an inspection — its lead)
+      // #5505 «Понятно» (a replaced price) puts the card away for good; the price opens by the row «›» above
       case "visitNoShow":
-        return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(attentionHref(it) as Href)} />;
+      case "priceRecalc": {
+        const v = verb(it);
+        const seen = it.kind === "priceRecalc";
+        return v ? <Button testID={seen ? "triage-ack" : undefined} label={v.label} icon={seen ? "check" : "calendar"} onPress={v.onPress} /> : null;
+      }
       case "unassigned":
         return <Button label={t("triage.assign")} icon="userCheck" onPress={() => setAssign(it.refId)} />;
       // a money change the server refused (docs/specs/23 §3): open the record it was about
@@ -170,6 +176,11 @@ export default function Triage() {
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>
               <ListRow title={t("sync.rejected.open")} onPress={() => router.push(attentionHref(cur) as Href)} />
+            </View>
+          ) : null}
+          {cur.kind === "priceRecalc" ? (
+            <View testID="triage-price-open">
+              <ListRow title={t("att5505.openPrice")} onPress={() => router.push(attentionHref(cur) as Href)} />
             </View>
           ) : null}
           <RowView style={{ flexWrap: "wrap" }}>

@@ -6235,8 +6235,8 @@ export const es: Dict = {
   "price.cost.rejSupplierTax": "Impuesto no guardado: este artículo toma el impuesto de su proveedor. Cambie la tasa en el proveedor",
   "att.rejected.price": "Precio del grupo no guardado",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {who} puso {sent} — se mantuvo {kept} según el costo",
-  "price.recalc.attNoWho": "{name}: se envió el precio {sent} — se mantuvo {kept} según el costo",
+  "price.recalc.att": "{name}: {kept} en lugar de {sent}. {who} puso un precio, pero se calcula del costo. Revise el precio",
+  "price.recalc.attNoWho": "{name}: {kept} en lugar de {sent} — el precio se calcula del costo. Revise el precio",
   "price.recalc.chip": "Precio según costo",
   "price.fromCost.locked": "La app calcula este precio según el costo. Lo puede cambiar quien ve el costo.",
   "price.quick.title": "Precio",
@@ -8159,4 +8159,7 @@ export const es: Dict = {
   "rc5461.addons": "Los adicionales también",
   "rc5461.plain": "Presupuesto recalculado",
   "rc5461.many": "Presupuestos recalculados: {n}",
+  // #5505 — «Требует действия»: the replaced price («att5505»)
+  "att5505.recalcSeen": "Quitado de «Requiere acción»",
+  "att5505.openPrice": "Abrir el precio",
 };

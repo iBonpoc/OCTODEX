@@ -13,6 +13,7 @@ import { visitContext } from "@/data/selectors";
 import { canRetry } from "@/data/photoUpload";
 import { useI18n } from "@/i18n";
 import { attentionHref, type AttentionItem } from "./attention";
+import { ACKED_UNTIL } from "./attentionSnooze";
 import { attentionPeople, subjectOf } from "./attentionPeople";
 import { AssignSheet, ReplySheet } from "./sheets";
 import { cleanPhone, telHref } from "./contactLinks";
@@ -37,7 +38,7 @@ import { waitParams } from "./shortTime";
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
 export function useAttentionVerbs() {
-  const { db, online, reviewVisitMissed, retryPhoto, undoTogether } = useStore();
+  const { db, online, reviewVisitMissed, retryPhoto, undoTogether, snoozeAttention } = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const [reply, setReply] = useState<string | null>(null);
@@ -59,6 +60,9 @@ export function useAttentionVerbs() {
         const phone = v ? visitContext(db, v).customer?.phone?.replace(/[^\d+]/g, "") : undefined;
         return phone ? { label: t("tr5126.callClient"), onPress: () => void Linking.openURL(`tel:${phone}`).catch(() => undefined) } : undefined;
       }
+      // #5505 «Понятно»: the replaced price is seen — the card goes for good; «Вернуть» 5 s
+      case "priceRecalc":
+        return { label: t("sync.rejected.ok"), onPress: () => toast.show(online ? t("att5505.recalcSeen") : t("offline.queued"), snoozeAttention(it.id, ACKED_UNTIL)) };
       // #4989 п.3: «депозит не оплачен — свяжитесь» — a call to the estimate's client (no phone — the row opens the estimate)
       case "deposit": {
         const e = db.estimates.find((x) => x.id === it.refId);
@@ -98,6 +102,7 @@ const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
   deposit: "phone",
   visitMissed: "check",
   photoFailed: "refresh",
+  priceRecalc: "check",
 };
 
 /** one person of «Требует действия» as it stands on the Overview: who, the worst reason, the debt; the verb */
@@ -295,7 +300,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
                 titleNote={phone}
                 // the reason mostly names the person already («Просрочен счёт · David Kim») — then the name is not said twice
                 subtitle={label.includes(name) ? undefined : name}
-                lead={{ initials: initials(name) }}
+                // #5505: a material is not a person — its icon, not «O·» of its name
+                lead={it.kind === "priceRecalc" ? { icon: "box" } : { initials: initials(name) }}
                 // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8);
                 // an overview's sum — whole dollars (rule 31)
                 value={(office || it.kind === "rejected") && it.amountCents ? moneyWhole(it.amountCents) : undefined}
