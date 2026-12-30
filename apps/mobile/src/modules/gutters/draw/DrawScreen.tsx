@@ -1109,7 +1109,7 @@ function DrawCanvas() {
         }
         return;
       }
-      if (h && !liftTap.current) setHint(null); // (the lift of the line just drawn is a tap on its end on the web: it took away the hint that line brought)
+      if (h && !liftTap.current && downTime.current > drawnAt.current.at && Date.now() - drawnAt.current.at > motion.doubleTapMs) setHint(null); // (the lift of the line just drawn is a tap on its end on the web: it took away the hint that line brought)
       // a tap picks AT ONCE and never waits for a second one (spec 33 §3, #1273); what used to happen on the spot — the corner's sheet on an end,
       // the flip of a cap — is the second tap's (a double tap on the same object inside `doubleTapMs`) or a row of its sheet
       // a free end: not a corner, not butted to another gutter — and one with «без заглушки» stays one (its sheet brings the cap back)
@@ -2465,7 +2465,7 @@ function DrawCanvas() {
   const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
   const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner) : null;
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
-  const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - panelSide - covers.r - space[2], b: size.h - covers.b - space[2] };
+  const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const compassBox = compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 + (away ? space[2] + sizes.hitMin : 0) };
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
   const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;

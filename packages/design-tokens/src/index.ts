@@ -862,7 +862,7 @@ export const print = {
  *  across with four ticks `aimTick`, `aimW` thick, a dot `aimDot` across right on the point, all `drawing.photoAim.mark` with a light edge and a
  *  dark one round it, `aimEdgeW` each — the line between two aims is the same red with the same edges; over a photo every other mark has an `edgeW` edge of the theme's `bg`
  *  outside — one of the two is ≥ 3:1 over ANY photo (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo
- *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone; in the loupe of a gutter's point (#5546, #5523) — a sight of thin lines: a ring `sight` across, ticks from
+ *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone; in the loupe of a part's point (#5546, #5523) — a sight of thin lines: a ring `sight` across, ticks from
  *  `sightIn` to `sightOut` of the middle, a dot `sightDot` across, `sightW` thick with a light edge `sightEdge`. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
