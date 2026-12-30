@@ -42,7 +42,7 @@ exports.run = async (h, { seed, admin }) => {
   const save = (k, name, from, to) => ({
     id: uuid(), at: new Date(Date.now() - 60_000).toISOString(), tries: 0, owner,
     op: {
-      k: "estimate.save", id: est[k].id, versionId: uuid(), base: base[k], ...who[to], clientFrom: who[from], title: `5245 ${name} ${run}`, costs: {}, totalCents: 9900, depositCents: 0, marginPct: null,
+      k: "estimate.save", id: est[k].id, versionId: uuid(), base: base[k], ...who[to], clientFrom: who[from], title: `5245 ${name} ${run}`, costs: {}, totalCents: 9900, depositCents: 0, marginPct: null, // i18n-old: ok — a column, not the label
       doc: {
         savedAt: new Date().toISOString(),
         options: [{ id: uuid(), name: "Good", lines: [{ id: uuid(), name, group: "labor", quantity: "1", unit: "hr", unitPriceCents: 9900 }] }],

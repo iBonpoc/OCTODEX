@@ -40,7 +40,7 @@ import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
 import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
-import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
+import { applyPatch, cameHidden, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, focusedInput, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
 import { CreateButton, MoreButton } from "@/ui/templates/parts";
@@ -118,7 +118,7 @@ export default function EstimateBuilderScreen() {
   return <EstimateBuilder key={key} drafts={drafts} />;
 }
 
-type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
+type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Себестоимость не вписана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
 
 /** #5505: how often a field in hand is looked at while a newer version of the estimate waits to be shown */
 const FOLLOW_MS = 500;
@@ -432,7 +432,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // (estimates_insert asks for a visit), so no address form for him — only what to do
   const techNoAddress = store.role === "tech" && !!customer && (!property || (!hasAddress({ address: property.address, city: property.place ? property.place.city : property.city, zip: property.place?.zip }) && !canCopyRejectedEstimate(db, { role: store.role, mode: store.mode, me: db.me }, property.id)));
   const option = doc.options[Math.min(cur, doc.options.length - 1)]!;
-  // #4259 (crm review PR1): from the estimate's «Маржа не посчитана ›» — the first line the margin waits for opens, its cost field in view
+  // #4259 (crm review PR1): from the estimate's «Себестоимость не вписана ›» — the first line the profit waits for opens, its cost field in view
   const noCostDone = useRef(false);
   useEffect(() => {
     if (noCostDone.current || params.noCost !== "1") return;
@@ -719,6 +719,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setFocusRow({ id: l.id, field: "name" });
     setOpenId(l.id);
   };
+  /** #5516: an expense of the catalog comes hidden from the client — said, with the way to show it; a whole template says nothing */
+  const sayHidden = (made: CustomLine[]) => {
+    const h = cameHidden(made);
+    if (!h) return;
+    const show = localUndo(() => setOption((o) => ({ ...o, lines: h.ids.reduce((ls, id) => { const next = setHidden(ls, id, "show"); return next === "needZero" ? ls : next; }, o.lines) })));
+    toast.show(h.name === null ? t("est5516.hiddenN", { n: h.ids.length }) : t("est5516.hidden", { name: h.name }), show, { act: t("est5516.show") });
+  };
   const openCatalog = () => {
     if (leaveRow(false, () => latest.current.openCatalog())) setPicker("add");
   };
@@ -733,6 +740,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setPicker(null);
     if (!made.length) return;
     setOption((o) => ({ ...o, lines: [...o.lines, ...made] }));
+    sayHidden(made);
     // a kit comes folded (as one pick of it always did); the single things open one by one — «Кол-во», «›» to the next
     const ids = groups.filter((g) => g.length === 1).map((g) => g[0]!.id);
     if (!ids.length) return;
@@ -757,10 +765,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       setCheckPrice((ids) => ids.filter((x) => x !== target));
       setWantCatalog((ids) => ids.filter((x) => x !== target));
       if (old.clientVisible === false && replaceLine(old, made[0]!).clientVisible === undefined) toast.show(t("est.row.unhiddenToast"));
-      toast.show(t("est.row.replaced"), localUndo(() => setOption((o) => ({ ...o, lines: restoreLine(o.lines, old) }))));
+      // it became an expense hidden from the client: the same plate says so and keeps «Вернуть» of the replacement (rule 5); to show it — the row's own «Показать»
+      const h = isHidden(old) ? null : cameHidden([replaceLine(old, made[0]!)]);
+      toast.show(h ? t("est5516.hidden", { name: h.name ?? "" }) : t("est.row.replaced"), localUndo(() => setOption((o) => ({ ...o, lines: restoreLine(o.lines, old) }))));
       return;
     }
     setOption((o) => ({ ...o, lines: [...o.lines, ...made] }));
+    sayHidden(made);
     // one thing — open, the focus in the quantity; a kit comes folded
     if (made.length === 1) {
       const id = made[0]!.id;
@@ -802,7 +813,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (a === "move") return setMoveFor(id);
     if (a === "catalog") return addToCatalog(id);
     if (a === "hide" || a === "show") {
-      if (signed || tplEdit) return;
+      if (signed) return;
       const r = setHidden(option.lines, id, a);
       if (r === "needZero") return void toast.show(t("est.row.hideNeedZero"), undefined, { tone: "bad" });
       setOption((o) => {
@@ -2065,7 +2076,6 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     form={rowForm}
                     api={rowApi}
                     locked={signed}
-                    noHide={!!tplEdit}
                     unhiddenMark={unhiddenIds.includes(r.line.id)}
                     catalog={openId === r.line.id && store.role !== "tech" ? catalogStateOf(r.line) : undefined}
                     catalogAdd={store.role !== "tech" && !catalogStateOf(r.line).linked}
@@ -2205,7 +2215,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
             {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
             {!noSum && (ifAllRows.length || own) ? (
               <View style={{ padding: space[4] }}>
-                <TotalsBreakdown client={ifAllRows} own={own} testID="est-card-breakdown" />
+                <TotalsBreakdown client={ifAllRows} own={own} onLine={signed ? undefined : (id) => goProblem([{ lineId: id, optionId: option.id, optionIndex: cur, kind: "noCost" }])} testID="est-card-breakdown" />
               </View>
             ) : null}
           </ListGroup>

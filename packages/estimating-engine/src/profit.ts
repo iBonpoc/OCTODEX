@@ -26,7 +26,24 @@ export interface ProfitPart {
   expenseOnly?: true;
 }
 
+/** The estimate as «Только для вас» says it (#5516, founder 30.12: «выручка минус себестоимость, получается прибыль», the percent of the
+ *  revenue): EVERY line that counts is in the revenue, so revenue − cost = profit to the cent. */
+export interface WholeProfit {
+  /** what the client pays after the discount, without tax */
+  revenueCents: number;
+  /** the costs that are written */
+  costCents: number;
+  profitCents: number;
+  /** `wholePct` of the profit in the revenue; null while a cost is not written (the profit is above the real one) or a quantity is being typed */
+  pct: string | null;
+  /** ids of the counted lines with no cost written, in the order of the estimate */
+  missing: string[];
+  /** the cost of every line that has one, in the order of the estimate */
+  costs: { id: string; group: CustomLine["group"]; costCents: number }[];
+}
+
 export interface OptionProfit {
+  whole: WholeProfit;
   total: ProfitPart;
   /** every section that counts, a subsection too; a section holds its subsections' lines */
   bySection: Record<string, ProfitPart>;
@@ -84,6 +101,13 @@ function shareDiscount(discount: number, totals: number[], subtotal: number): nu
 const pctOf = (part: number, whole: number): string | null =>
   whole <= 0 ? null : dec(part).mul(100).div(whole).toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1);
 
+/** A share in whole percents, half up from zero: «48», «-6»; «<1» — there is a share, less than half a percent; null — nothing to take it of. */
+export function wholePct(part: number, whole: number): string | null {
+  if (whole <= 0) return null;
+  const x = dec(part).mul(100).div(whole);
+  return part !== 0 && x.abs().lt(0.5) ? "<1" : x.toDecimalPlaces(0, D.ROUND_HALF_UP).toFixed(0);
+}
+
 interface Sum { net: number; cost: number; known: number; counted: number; off: number; spend: number }
 const zero = (): Sum => ({ net: 0, cost: 0, known: 0, counted: 0, off: 0, spend: 0 });
 const spendOnly = (s: Sum): boolean => s.spend > 0 && s.spend + s.off === s.known;
@@ -121,6 +145,7 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
   const sums = new Map([...secs.keys()].map((id) => [id, zero()]));
   const total = zero();
   const unsectioned = zero();
+  const costs: WholeProfit["costs"] = [];
   let i = 0; // the place among `typed`, the order of t.lineTotals
   for (const { line, qty } of counted) {
     const at = qty === null ? -1 : i++;
@@ -128,6 +153,7 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
     const sec = sectionIdOk(line.sectionId) ? secs.get(line.sectionId) : undefined;
     const into = [total, sec ? sums.get(sec.id)! : unsectioned];
     if (sec && isSubsection(sec)) into.push(sums.get(sec.parentId!)!);
+    if (known && isKnown(line)) costs.push({ id: line.id, group: line.group, costCents: t.lineCosts[at]! });
     for (const x of into) {
       x.counted += 1;
       if (!known) continue;
@@ -138,7 +164,11 @@ export function optionProfit(o: CustomOption, s: CustomSettings): OptionProfit {
       x.cost += t.lineCosts[at]!;
     }
   }
+  const revenueCents = t.subtotal - t.discount;
+  const missing = counted.filter((x) => costUnknown(x.line)).map((x) => x.line.id);
+  const profitCents = revenueCents - total.cost;
   return {
+    whole: { revenueCents, costCents: total.cost, profitCents, pct: missing.length || typed.length < counted.length ? null : wholePct(profitCents, revenueCents), missing, costs },
     total: part(total),
     bySection: Object.fromEntries([...sums].map(([id, x]) => [id, part(x)])),
     unsectioned: part(unsectioned),

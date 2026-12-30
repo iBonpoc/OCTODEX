@@ -13,7 +13,7 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/today");
   const run = async (body) => {
-    await p.setContent(`<!doctype html><html><body style="margin:0;font:14px sans-serif">${body}</body></html>`);
+    await p.setContent(`<!doctype html><html><body style="margin:0;font:14px sans-serif">${body}</body></html>`); // i18n-old: ok — CSS
     const raw = await p.evaluate(layoutGuard.collect);
     return layoutGuard.verdict(raw, []);
   };
