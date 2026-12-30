@@ -10,6 +10,7 @@ import { space } from "@octo/design-tokens";
 import { router, type Href } from "expo-router";
 import { useStore, type StuckOp } from "@/data/store";
 import type { RejectedOp } from "@/data/outboxRejected";
+import { conflictLabel } from "@/features/estimateConflict";
 import { rejectedHint, rejectedKeepUntil, rejectedLabel, rejectedOpens } from "@/features/attention";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useTrashResend } from "@/features/TrashResend";
@@ -96,8 +97,9 @@ function StuckCard({ op }: { op: StuckOp }) {
  */
 function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof useRejectedEstimateChoice> }) {
   const { t, money, day, time } = useI18n();
-  const { dismissRejected, role } = useStore();
+  const { dismissRejected, role, db } = useStore();
   const toast = useToast();
+  const said = conflictLabel(db, r);
   // #4601 C: a refused client edit — what the other phone changed and «Сохранить мои»
   const resave = useClientResave(r);
   // #5432: his client or lead is in «Корзина»
@@ -108,7 +110,7 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
       <View testID={`rejected-${r.id}`} style={{ gap: space[2] }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[2] }}>
           <T v="body" w="semibold">
-            {t(rejectedLabel(r), r.what === "module" ? { count: r.count ?? 0 } : {})}
+            {said ? t(said.key, said.params) : t(rejectedLabel(r), r.what === "module" ? { count: r.count ?? 0 } : {})}
             {r.amountCents != null ? ` · ${money(r.amountCents)}` : ""}
           </T>
           {/* rule 2: the status is an icon and a word */}
@@ -132,12 +134,12 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
           {resave.button}
           {resend}
           {/* #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить» */}
-          <Button
+          {choice.two(r) ? null : <Button
             label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
             icon={kept ? "trash" : "check"}
             variant="ghost"
             onPress={() => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
-          />
+          />}
         </View>
       </View>
     </Card>

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, drawing, drawingPrint, houseInk, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
+import { component, drawing, drawSign, drawingPrint, houseInk, extraIcons, font, iconLayers, iconMeta, icons, motion, print, radius, rhythm, shopSheet, size, space, spaceHalf, themes, tokens, z } from "../src/index";
 
 /**
  * The founder's design system (design/gorix-ds/tokens/*.css, icons.json) is the source of truth.
@@ -87,8 +87,8 @@ describe("app tokens mirror the founder's DS css", () => {
       sheetW: px("draw-print-sheet-w"), pageW: px("draw-print-page-w"), margin: px("draw-print-margin"), runW: px("draw-print-run-w"), thinW: px("draw-print-thin-w"),
       dimOff: px("draw-print-dim-off"), dimStep: px("draw-print-dim-step"), extGap: px("draw-print-ext-gap"), tick: px("draw-print-tick"),
       numR: px("draw-print-num-r"), dsR: px("draw-print-ds-r"), font: px("draw-print-font"), fontSm: px("draw-print-font-sm"),
-      stampH: px("draw-print-stamp-h"), scalePx: px("draw-print-scale-px"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
-      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"),
+      stampH: px("draw-print-stamp-h"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
+      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"), hatch: px("draw-print-hatch"), hatchStep: px("draw-print-hatch-step"), signW: px("draw-print-sign-w"),
     });
   });
   it("the shop drawings' sheet (#1349)", () => {
@@ -107,9 +107,16 @@ describe("app tokens mirror the founder's DS css", () => {
     const at = (t: string, k: string) => ["lit", "dim"].map((e) => parseFloat(v(`house-ink-${t}-${k}-${e}`)));
     expect(houseInk).toEqual(Object.fromEntries(["dark", "light"].map((t) => [t, Object.fromEntries(["wall", "upper", "roof"].map((k) => [k, at(t, k)]))])));
   });
+  it("the signs of the drawing (#5521): far → near", () => {
+    const css = (k: string) => `draw-sign-${k.replace(/([A-Z])/g, (x) => `-${x.toLowerCase()}`)}`;
+    for (const [k, x] of Object.entries(drawSign)) {
+      if (typeof x === "number") expect(x, k).toBe(px(css(k)));
+      else expect([...x], k).toEqual([px(`${css(k)}-far`), px(`${css(k)}-near`)]);
+    }
+  });
   it("drawing canvas sizes", () => {
     expect(drawing).toEqual({ ringW: px("draw-ring-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
-      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), removeW: px("draw-remove-w"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
+      guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
       edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), aimW: px("draw-aim-w"), aimDot: px("draw-aim-dot"), aimEdgeW: px("draw-aim-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"),
       dsStripeW: px("draw-ds-stripe-w"), dsStripeGap: px("draw-ds-stripe-gap"),
       underlayOpacity: parseFloat(v("draw-underlay-opacity")), underlayOpacityDark: parseFloat(v("draw-underlay-opacity-dark")),

@@ -5,6 +5,8 @@
  */
 // due_date is the company's calendar day (features/zone.ts, docs/specs/03 П4b), not the UTC date of the phone; it is the
 // day the invoice was made (op.dueDate, set when the op is queued), not the day the op reaches the server
+import { deviceKind } from "@/data/deviceKind";
+import { withSavedOn, type TheirEstimate } from "@/data/estimateConflict";
 import { reminderMeta } from "@/features/invoiceReminders";
 import { companyToday } from "@/features/zone";
 import { cleanText, TEMPLATE_NAME_MAX } from "@/features/checklist";
@@ -176,6 +178,9 @@ export type Op =
       base?: EstimateBase;
       /** #5461: the app's own save (a draft counted again), nobody pressed: refused — no card, what the server has stays (outboxRejected) */
       auto?: true;
+      /** #5505: the lines were written from this measurement, nobody typed in the estimate: another version there — it stays, no card, and the
+       *  measurement is marked as not in it (ModuleDef.behind) */
+      drawing?: { module: string; id: string };
       customerId: string;
       propertyId: string;
       /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change
@@ -2064,7 +2069,8 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
   // pages the server would refuse are left out, the estimate itself goes (spec 33 П24.7; trigger t07_doc_pages)
   // #732: the key always goes — `[]` is «no pages on purpose», a doc without the key is an older build's (the server keeps
   // the pages it had then)
-  const sendable = withPagesKey(withSendablePages(op.doc));
+  const marked = withSavedOn(op.doc, deviceKind(), base ?? undefined, op.auto);
+  const sendable = withPagesKey(withSendablePages(marked));
   const first = await saveTx(sendable);
   let saved: unknown = null;
   // #5245: a server without the function yet — the save waits (never two requests: a repeat after a lost answer would give the first client back)
@@ -2075,7 +2081,7 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
       saved = first.data;
     } catch (e) {
       if (!(e instanceof PermanentError) || !/doc_pages:/.test(e.message) || !sendable.pages.length) throw e;
-      const again = await saveTx(withEmptyPages(op.doc));
+      const again = await saveTx(withEmptyPages(marked));
       await run(Promise.resolve(again));
       saved = again.data;
     }
@@ -2135,6 +2141,40 @@ export async function estimateBaseNow(estimateId: string): Promise<EstimateBase 
     if (!vid) return null;
     const { data: v } = await read(supabase.from("estimate_versions").select("row_version").eq("id", vid).maybeSingle());
     return v && typeof v.row_version === "number" ? { versionId: vid, rowVersion: v.row_version } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** #5505: the estimate as the server has it now, for a save it refused; null — no answer, not visible, no document */
+export async function estimateOnServer(estimateId: string): Promise<TheirEstimate | null> {
+  try {
+    const { data: e } = await read(supabase.from("estimates").select("status, title, current_version_id").eq("id", estimateId).maybeSingle());
+    const versionId = (e?.current_version_id as string | null) ?? null;
+    if (!e || !versionId) return null;
+    const { data: v } = await read(supabase.from("estimate_versions").select("row_version, calc_inputs").eq("id", versionId).maybeSingle());
+    const doc = v?.calc_inputs as EstimateDoc | null | undefined;
+    if (!v || typeof v.row_version !== "number" || !Array.isArray(doc?.options) || !doc.settings) return null;
+    const ids = doc.options.flatMap((o) => o.lines.map((l) => l.id));
+    const costs: Record<string, number> = {};
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data } = await read(supabase.from("estimate_line_costs").select("line_item_id, unit_cost_cents").in("line_item_id", ids.slice(i, i + 100)));
+      for (const c of (data ?? []) as { line_item_id: string; unit_cost_cents: number | string }[]) costs[c.line_item_id] = Number(c.unit_cost_cents);
+    }
+    return { status: String(e.status), title: String(e.title ?? ""), base: { versionId, rowVersion: v.row_version }, doc, costs };
+  } catch {
+    return null;
+  }
+}
+
+/** #5505: one small question instead of the whole company: is the estimate another one there now? «status|version|row_version»; null — not known */
+export async function estimateMark(estimateId: string): Promise<{ mark: string; base: EstimateBase } | null> {
+  try {
+    const { data: e } = await read(supabase.from("estimates").select("status, current_version_id").eq("id", estimateId).maybeSingle());
+    const versionId = (e?.current_version_id as string | null) ?? null;
+    if (!e || !versionId) return null;
+    const { data: v } = await read(supabase.from("estimate_versions").select("row_version").eq("id", versionId).maybeSingle());
+    return v && typeof v.row_version === "number" ? { mark: `${e.status}|${versionId}|${v.row_version}`, base: { versionId, rowVersion: v.row_version } } : null;
   } catch {
     return null;
   }

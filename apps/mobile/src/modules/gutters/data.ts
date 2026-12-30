@@ -199,6 +199,17 @@ export function clientStart(to: MeasureDoors, db: Pick<DB, "moduleData" | "leads
   return clientStartFor(to, gutterData(db), places);
 }
 
+/** #5505: the estimate written from this drawing was refused (another device was first): the drawing is not in it — a draft again, so
+ *  «Обновить смету» stands on the lead, the measurement and the estimate of every device (`estimateAction`, `staleMeasurements`) */
+export function behindEstimate(db: DB, id: string) {
+  const was = gutterData(db).measurements.find((m) => m.id === id);
+  if (!was) return null;
+  const m = { ...ownFields(was), status: "draft" as const };
+  return { kind: K.mSave, payload: { m }, coalesceKey: id, made: [id], apply: (d: DB) => {
+    const now = gutterData(d).measurements.find((x) => x.id === id);
+    return now ? withGutterData(d, putMeasurement({ ...now, status: "draft" })) : d;
+  } };
+}
 /** the measurement's own fields (what measurement.save writes) */
 export const ownFields = (m: MeasurementRow): MeasurementRow => ({ id: m.id, label: m.label, status: m.status, propertyId: m.propertyId, leadId: m.leadId, ...(m.accuracy ? { accuracy: m.accuracy } : {}) });
 

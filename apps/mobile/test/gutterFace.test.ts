@@ -10,8 +10,8 @@ const attrs = { profile: "k" as const, size: "6", material: "alu_032", color: "w
 const r = (id: string, a: P, b: P, o: Partial<DrawnRun> = {}): DrawnRun => ({ id, a, b, attrs, ...o });
 const ft = (n: number) => n * 12;
 const d = (runs: DrawnRun[]): Drawing => ({ runs, downspouts: [] });
-const sceneOf = (x: Drawing) =>
-  buildScene(x, { view: { k: 1, ox: 100, oy: 1000 }, viewport: { w: 2000, h: 2000 }, fontSize: 11, padX: 4, gap: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}`, cornerText: (k, s) => (s ? `${k}+sg` : k), faceOff: 8 });
+const sceneOf = (x: Drawing, more: object = {}) =>
+  buildScene(x, { ...more, view: { k: 1, ox: 100, oy: 1000 }, viewport: { w: 2000, h: 2000 }, fontSize: 11, padX: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}`, cornerText: (k, s) => (s ? `${k}+sg` : k), faceOff: 8 });
 
 // an L-shaped house, drawn round it clockwise: one inside corner (at the notch)
 const L = [
@@ -94,7 +94,9 @@ describe("corners inside / outside", () => {
     const s = sceneOf(d(L));
     expect(s.corners).toHaveLength(2);
     expect(s.caps).toHaveLength(2); // the two free ends
-    expect(s.labels.filter((l) => l.kind === "corner").map((l) => l.text).sort()).toEqual(s.corners.map((k) => (k.splash ? `${k.kind}+sg` : k.kind)).sort());
+    // the words of a corner — while it is held (a right angle is 90° in any drawing, #5149); its sign — always (#5521)
+    for (const k of s.corners) expect(sceneOf(d(L), { pickedCorner: k.id }).labels.filter((l) => l.kind === "corner").map((l) => l.text)).toEqual([k.splash ? `${k.kind}+sg` : k.kind]);
+    expect(s.signs.corners.map((k) => [!!k.mark, !!k.shield])).toEqual(s.corners.map((k) => [true, k.splash]));
   });
 });
 
@@ -148,10 +150,10 @@ describe("a downspout dragged (founder 08.11)", () => {
     expect(moveDs(x, "d1", [ft(30), 0]).downspouts[0]!.atIn).toBe(ft(20));
     expect(moveDs(x, "d1", [-50, 0]).downspouts[0]!.atIn).toBe(0);
   });
-  it("the scene: «D1» inside the mark, the fittings word over it", () => {
+  it("the scene: «D1» beside the mark (its fittings — in the window, and in words once it is picked, #5149)", () => {
     const s = sceneOf({ ...x, downspouts: [{ ...ds, elbows: [{ style: "A", qty: 2 }, { style: "B", qty: 1 }], offsets: [{ lengthIn: 4, qty: 1 }] }] });
     expect(s.ds[0]!.text).toBe("D1");
-    expect(s.labels.find((l) => l.kind === "ds")!.text).toBe("AABO⁴");
+    expect(s.labels.find((l) => l.kind === "ds")!.text).toBe("D1");
   });
 });
 

@@ -4,7 +4,7 @@
  * С1: a downspout whose gutter is gone has no number, the ones after it are not moved on one screen and not on another (before #4159
  *     the window counted every downspout, the canvas only the drawn ones — «D2» on the canvas was «Downspout 3» in the window).
  * С2: gutter № 1 taken away (and its downspout with it) — the numbers move, and move the same everywhere.
- * С4: a gutter too short on the screen for «№ 1 · 3′ 4″» keeps «3′ 4″» (the length is not lost for the number); picked — all of it.
+ * С4: far off a gutter says its length alone (#5521), near — «№ 1 · 3′ 4″»; picked — all of it at any zoom.
  * С3: the words — «Downspout D2», «Gutter № 2 · K-Style 5″ · 23′ 11″», the canvas's «№ 2 · 23′ 11″»; EN «#2».
  */
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,6 @@ import { tFor } from "../src/i18n/translate";
 import type { DocPrim } from "../src/features/docPages";
 import { partNos } from "../src/modules/gutters/canvas/partNo";
 import { buildScene, type SceneOpts } from "../src/modules/gutters/canvas/scene";
-import { labelWidth } from "../src/modules/gutters/canvas/labels";
 import { fmtLen } from "../src/modules/gutters/canvas/format";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../src/modules/gutters/geometry";
@@ -28,7 +27,7 @@ const d: Drawing = {
   runs: [run("r1", [0, 0], [ft(30), 0]), run("r2", [0, ft(15)], [ft(20), ft(15)]), run("r3", [0, ft(30)], [ft(12), ft(30)])],
   downspouts: [ds("b", "r2"), ds("a", "r1"), ds("gone", "rX"), ds("c", "r3")],
 };
-const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 900 }, fontSize: 13, padX: 4, gap: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, x) => `${x}°`, runText: (n, len) => `№${n} · ${len}` };
+const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 900 }, fontSize: 13, padX: 4, dsText: (n) => `D${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, x) => `${x}°`, runText: (n, len) => `№${n} · ${len}` };
 const t = tFor("ru");
 const stamp = { company: "Test Gutters LLC", address: "1 Main St", date: "12/11/2026", rough: true };
 const texts = (items: DocPrim[]) => items.filter((p): p is Extract<DocPrim, { t: "x" }> => p.t === "x").map((p) => p.s);
@@ -56,7 +55,9 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     // the window says the canvas's number (DrawScreen: partWindowFor(…, { n: nos.ds.get(id) }))
     expect(partTitleText(t, partWindowFor("ds", "part", { n: nos.ds.get("c")! })!)).toBe("Downspout D3");
     // the canvas's gutter label carries its number
-    expect(scene.labels.filter((l) => l.kind === "len").map((l) => [l.id, l.text])).toContainEqual(["len:r1", "№1 · 30′"]);
+    expect(scene.labels.filter((l) => l.kind === "len").map((l) => [l.id, l.text])).toContainEqual(["len:r1", "30′"]);
+    const near = buildScene(d, { ...opts, view: { k: 2, ox: -300, oy: 200 } });
+    expect(near.labels.find((l) => l.id === "len:r1")?.text).toBe("№1 · 30′");
   });
 
   it("С2: gutter № 1 taken away with its downspout — the numbers move the same on the canvas, in the list and on paper", () => {
@@ -70,12 +71,12 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect(paper).not.toContain("D3");
   });
 
-  it("#3557: a wall going down the screen at its edge keeps its number — it needs the height of the words, not their width; no room outside — inside", () => {
+  it("#3557: a wall going down the screen at its edge keeps its length — it needs the height of the words, not their width; no room outside — inside", () => {
     // a wall 40 px long, its outside is past the left edge of the screen: «№1 · 3′ 4″» is wider than 40
     const x: Drawing = { runs: [run("w", [0, 40], [0, 0])], downspouts: [] };
     for (const ox of [12, 378]) {
       const l = buildScene(x, { ...opts, view: { k: 1, ox, oy: 400 } }).labels.find((q) => q.id === "len:w")!;
-      expect(l.text).toContain("№1");
+      expect(l.text).toContain("3′ 4″");
       expect([l.x - l.w / 2 >= 0, l.x + l.w / 2 <= 390]).toEqual([true, true]);
     }
   });
@@ -88,13 +89,9 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect(tFor("en")("mod.gutters.win.ds", { n: 2 })).toBe("Downspout D2");
     expect(tFor("es")("mod.gutters.win.dsOn", { n: 2, kind: "K", len: "1′" })).toBe("Gutter n.º 2 · K · 1′");
   });
-  it("С4: a short gutter keeps its length when the number does not fit; the picked one says both", () => {
-    const len = fmtLen(40, "ftin");
-    const wBare = labelWidth(len, opts.fontSize, opts.padX), wFull = labelWidth(`№1 · ${len}`, opts.fontSize, opts.padX);
-    const k = (wBare + wFull) / 2 / 40; // on the screen: wider than the length alone, narrower than the number and the length
-    const x: Drawing = { runs: [run("s", [0, 0], [40, 0])], downspouts: [] };
-    const o: SceneOpts = { ...opts, view: { k, ox: 100, oy: 100 }, fmt: "ftin" };
-    expect(buildScene(x, o).labels.find((l) => l.id === "len:s")?.text).toBe(len);
-    expect(buildScene(x, { ...o, selected: "s" }).labels.find((l) => l.id === "len:s")?.text).toBe(`№1 · ${len}`);
+  it("С4: far off a gutter says its length alone; near — with the number; the picked one says both at any zoom", () => {
+    const len = fmtLen(40, "ftin"), x: Drawing = { runs: [run("s", [0, 0], [40, 0])], downspouts: [] };
+    const said = (k: number, more: object = {}) => buildScene(x, { ...opts, view: { k, ox: 100, oy: 100 }, fmt: "ftin", ...more }).labels.find((l) => l.id === "len:s")?.text;
+    expect([said(1), said(2), said(1, { selected: "s" })]).toEqual([len, `№1 · ${len}`, `№1 · ${len}`]);
   });
 });

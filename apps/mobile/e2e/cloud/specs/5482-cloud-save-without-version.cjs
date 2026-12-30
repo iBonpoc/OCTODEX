@@ -52,8 +52,8 @@ exports.run = async (h, { seed, admin }) => {
   // С1: the card at once, the edits kept for «Сделать копию»; the other person's document stays
   await p.getByTestId("rejected-q-5482-theirs").locator("visible=true").first().waitFor({ timeout: 30000 });
   const card = await p.getByTestId("rejected-q-5482-theirs").locator("visible=true").first().innerText();
-  h.expect(/Смету изменили на другом телефоне/.test(card), `С1 the card says who is in the way (${card})`);
-  h.expect((await p.getByTestId("rejected-choose-q-5482-theirs").locator("visible=true").count()) === 1, "С1 «Что с правками?» is there");
+  h.expect(/Смету изменили/.test(card), `С1 the card says who is in the way (${card})`);
+  h.expect((await p.getByTestId("rejected-choose-q-5482-theirs").locator("visible=true").count()) === 1, "С1 «Сравнить и выбрать» is there");
   const [ver] = await admin(`estimate_versions?id=eq.${theirs.v}&select=calc_inputs`);
   h.expect(ver?.calc_inputs?.mark === `other person ${run}`, `С1 the other person's document stays (${JSON.stringify(ver)})`);
   const [est] = await admin(`estimates?id=eq.${theirs.id}&select=title`);

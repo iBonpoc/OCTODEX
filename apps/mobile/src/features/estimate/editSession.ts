@@ -93,5 +93,5 @@ export const termsFollowed = (p: { dirty: boolean; mark?: string; live?: Pick<Es
 export const awaitChoice = (d: Pick<DB, "members">, me: ID, role: Role): { unsign: boolean; text: "k1.awaitText" | "k1.signedText" } =>
   canManageLinkAs(d, me, role) ? { unsign: true, text: "k1.awaitText" } : { unsign: false, text: "k1.signedText" };
 
-/** Р4: the conflict's answer — only «Мои правки» is mine; «Назад», Esc (null) and «Их версию» are not */
-export const takeMine = (k: string | null): boolean => k === "mine";
+/** Р4: the conflict's answer (#5505: the sheet of two versions) — only «Взять с этого устройства» is mine; «✕», Esc (null) and «Оставить» are not */
+export const takeMine = (k: string | null): boolean => k === "take";

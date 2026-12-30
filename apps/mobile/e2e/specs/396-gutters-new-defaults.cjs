@@ -237,7 +237,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   {
     const sb = await p.getByTestId("draw-surface").boundingBox();
-    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="face-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, newest.id);
+    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="run-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, newest.id);
     const [x, yy] = at ?? [sb.x + sb.width * 0.45, sb.y + sb.height * 0.45];
     await doubleTapUntil(p, x, yy, { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the gutter's own window");
   }
@@ -252,7 +252,7 @@ exports.run = async (h) => {
   // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
   const freeY = await p.evaluate((ys) => {
     const b = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
-    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     return ys.find((y) => lines.every((ly) => Math.abs(b.top + b.height * y - ly) > 48)) ?? ys[0];
   }, [0.7, 0.62, 0.78, 0.3, 0.55]);
   await stroke(freeY);
@@ -265,7 +265,7 @@ exports.run = async (h) => {
   // drawing's setting (brown, from «Новые — так же» above); both kept after the drawing is left and opened again (a reload)
   await pastDoubleTap(p);
   {
-    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="face-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, likeIt.id);
+    const at = await p.evaluate((id) => { const r = document.querySelector(`[id="run-${id}"]`)?.getBoundingClientRect(); return r ? [r.x + r.width * 0.6, r.y + r.height / 2] : null; }, likeIt.id);
     await doubleTapUntil(p, at[0], at[1], { fn: () => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), arg: null }, "the last gutter's own window");
   }
   h.expect(/^Только этот gutter, не весь чертёж/.test((await tid("attr-only-this").first().innerText()).trim()), "one gutter's window: «Только этот gutter, не весь чертёж»");
@@ -277,7 +277,7 @@ exports.run = async (h) => {
   const had2 = (await runs()).length;
   const freeY2 = await p.evaluate((ys) => {
     const b = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
-    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+    const lines = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
     return ys.find((y) => lines.every((ly) => Math.abs(b.top + b.height * y - ly) > 48)) ?? ys[0];
   }, [0.85, 0.15, 0.38, 0.52, 0.66]);
   await stroke(freeY2);

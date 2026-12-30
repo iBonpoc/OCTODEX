@@ -307,7 +307,7 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   if (op.k === "estimate.save" && (reason === "estimate_signed_meanwhile" || changed || !reason || reason === "customer_merged" || reason === "property_deleted" || reason === "lead_client_changed" || reason === "estimate_client_changed")) {
     const estimateEdit: RejectedEstimateEdit = {
       title: op.title, customerId: op.customerId, propertyId: op.propertyId, ...(op.leadId ? { leadId: op.leadId } : {}),
-      ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}),
+      ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}), ...(changed && op.base ? { base: op.base } : {}),
     };
     // #5245: another client there — the same card, its words say so
     if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
@@ -480,7 +480,10 @@ export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: 
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
   const replaced = (x: RejectedOp) => x.id === rej.id || ((!!rej.orderEdit || !!rej.orderUndone) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
-  return [...list.filter((x) => !replaced(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
+  // #5505: a later save over the same version carries the earlier one's edits too — one card. Another version under it — they are not in it: both stay
+  const [a, b] = [rej.estimateEdit?.base, (x: RejectedOp) => x.estimateEdit?.base];
+  const earlier = (x: RejectedOp) => !!a && b(x)?.versionId === a.versionId && b(x)?.rowVersion === a.rowVersion && rej.reason === "estimate_changed_meanwhile" && x.reason === rej.reason && x.href === rej.href && sameOwner(x.owner ?? null, rej.owner ?? null);
+  return [...list.filter((x) => !replaced(x) && !earlier(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const [a, b] = [old.orderUndone, rej.orderUndone];

@@ -14,7 +14,8 @@ import { computeGutterParts } from "@octo/estimating-engine";
 import type { DB, Estimate } from "../src/data/types";
 import { makeSeed } from "../src/data/seed";
 import { tFor } from "../src/i18n/translate";
-import { layoutLabels } from "../src/modules/gutters/canvas/labels";
+import { DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
+import { sceneOf } from "./fixtures/gutterCanvasView";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
 import { oddWidth, photoPoint, PHOTO_MAX_W_IN, PHOTO_MIN_W_IN, setRuler, shownPlan, tracedOver, waitingPlan } from "../src/modules/gutters/canvas/planSide";
 import type { DocPrim } from "../src/features/docPages";
@@ -151,13 +152,11 @@ describe("«Другое фото» over walls", () => {
 });
 
 describe("the ruler's word", () => {
-  const VP = { w: 390, h: 600 };
-  const want = { id: "ruler", a: [100, 200] as P, b: [300, 200] as P, w: 90, h: 20, priority: -3, clear: true };
+  const VP = { w: 390, h: 844 }, view = { k: 1, ox: 0, oy: 600 }, ruler = { a: [100, 200] as P, b: [300, 200] as P, text: "10 м" };
+  const walls = (ys: number[]): Drawing => ({ runs: ys.map((y, i) => ({ id: `w${i}`, a: [0, y], b: [390, y], attrs: DEFAULT_RUN_ATTRS })), downspouts: [] });
   it("goes past the walls beside it, never onto one; with no such place it is not drawn", () => {
-    const walls = [-22, -11, 11, 22].map((y) => ({ a: [0, 200 + y] as P, b: [390, 200 + y] as P }));
-    const [p] = layoutLabels([want], VP, 4, false, [], walls);
-    expect(p && walls.every((l) => Math.abs(l.a[1] - p.y) >= p.h / 2)).toBe(true);
-    const full = Array.from({ length: 60 }, (_, i) => ({ a: [0, i * 10] as P, b: [390, i * 10] as P }));
-    expect(layoutLabels([want], VP, 4, false, [], full)).toEqual([]);
+    const at = (d: Drawing) => { const s = sceneOf(d, view, VP, { ruler }), p = s.labels.find((l) => l.id === "ruler"); return p && { p, clear: s.runs.every((r) => Math.abs(r.a[1] - p.y) >= p.h / 2) }; };
+    expect(at(walls([178, 189, 211, 222]))?.clear).toBe(true);
+    expect(at(walls(Array.from({ length: 60 }, (_, i) => i * 10)))).toBeUndefined();
   });
 });

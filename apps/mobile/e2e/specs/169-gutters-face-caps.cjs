@@ -1,7 +1,7 @@
 /**
  * e2e 169 — лицевая сторона, заглушки L/R и углы (просьба основателя 08.11; docs/specs/33-gutters-canvas.md П20.11).
  * Every view.
- * - a gutter drawn → two end caps on the canvas, one «L» and one «R», and a face line beside the run;
+ * - a gutter drawn → two end caps on the canvas, one «L» and one «R», and the house's band beside the run: the other side is its face (#5521);
  * - a tap on a cap → both caps swap (L ↔ R);
  * - a second gutter from its end, turning → a corner (a mark and a chip), the caps where the runs meet are gone;
  * - a tap on the corner → the sheet «Угол» → the other kind → the chip says it; the caps swap with it;
@@ -9,6 +9,8 @@
  * Finds things by id / testID; waits on what it checks.
  */
 const { skipLength, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
+
+const { settle } = require("../settle.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -27,8 +29,13 @@ exports.run = async (h) => {
     await skipLength(p);
     await p.waitForTimeout(200);
   };
-  /** the caps on the canvas: id → «L» / «R» */
-  const caps = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.id, (g.textContent || "").trim()])));
+  /** the caps on the canvas: id → the side the house's band lies on, seen from its gutter's line (#5521: the letters are said only near) */
+  const caps = () => svg().evaluate((root) => Object.fromEntries([...root.querySelectorAll('[id^="cap:"]')].map((g) => {
+    const run = g.id.split(":")[1], at = (id) => { const q = root.querySelector(`[id="${id}"]`).getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2, q.width, q.height]; };
+    const [l, h] = [at(`run-${run}`), at(`house-${run}`)];
+    return [g.id, l[2] >= l[3] ? (h[1] < l[1] ? "above" : "below") : h[0] < l[0] ? "left" : "right"];
+  })));
+  const letters = () => svg().locator('[id^="lbl-cap:"]').evaluateAll((gs) => Object.fromEntries(gs.map((g) => [g.id.slice(4), (g.textContent || "").trim()])));
   const centreOf = async (loc) => {
     const bb = await loc.boundingBox();
     return [bb.x + bb.width / 2, bb.y + bb.height / 2];
@@ -48,8 +55,8 @@ exports.run = async (h) => {
   await stroke([x0, y0], [x1, y0]);
   await waitFor(async () => Object.keys(await caps()).length === 2, "two end caps");
   const c0 = await caps();
-  h.expect(Object.values(c0).sort().join() === "L,R", `one L and one R (${JSON.stringify(c0)})`);
-  h.expect((await svg().locator('[id^="face-"]').count()) === 1, "a face line beside the run");
+  h.expect(new Set(Object.values(c0)).size === 1, `the house is on one side of the gutter (${JSON.stringify(c0)})`);
+  h.expect((await svg().locator('[id^="house-"]').count()) === 1, "the house's band beside the run: the other side is its face (#5521)");
 
   // a tap on a cap picks; the second one opens its sheet, where the caps swap
   const firstCap = Object.keys(c0)[0];
@@ -119,4 +126,14 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("corner-sheet").count()) === 0, "«Не сохранять»: the window closes");
   h.expect((await openCorner()) === other, `«Не сохранять»: the corner is still ${other}`);
   await closeCorner();
+
+  // nearer, the end says its letter beside the bar (#5521)
+  const near = await centreOf(svg().locator(`[id="${firstCap}"]`));
+  await p.mouse.move(...near);
+  for (let k = 0; k < 14 && !(await letters())[firstCap]; k++) {
+    await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control");
+    await settle(p);
+  }
+  h.expect(/^[LR]$/.test((await letters())[firstCap] || ""), `zoomed in, the end cap says its side (${JSON.stringify(await letters())})`);
+  await h.shot("caps-near");
 };
