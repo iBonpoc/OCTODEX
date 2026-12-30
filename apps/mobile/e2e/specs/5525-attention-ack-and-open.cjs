@@ -5,6 +5,8 @@
  * С2. ДАНО карточка о цене не первая в очереди КОГДА смотрят строку ТОГДА в кружке значок материала, не инициалы.
  * С3. ДАНО карточка о цене КОГДА «Понятно» ТОГДА тост «Вернуть», карточки нет и после перезапуска; «Вернуть» возвращает; новая заметка о той же позиции — новая карточка.
  * С4. ДАНО карточка о цене КОГДА «Открыть цену» на «Разобрать» или карточка «Главной» ТОГДА открыта эта позиция.
+ * С6. ДАНО iPhone (шторка уходит раньше владельца) КОГДА открывают смету ТОГДА «Сведения» сами не открываются.
+ * С7. ДАНО смета в 36 строк КОГДА жмут строку внизу ТОГДА редактор сразу стоит на ней, без прокрутки всей сметы сверху.
  */
 const DB_KEY = "octo.db.v5";
 
@@ -78,4 +80,45 @@ exports.run = async (h) => {
   await h.shot("row");
   await row.getByRole("button", { name: /Понятно/ }).first().click();
   await vis("list-card").filter({ hasText: "Hanger 5525" }).first().waitFor({ state: "detached", timeout: 8000 });
+
+  // С6: the iPhone's order of a leaving sheet (ui/sheetLeave) — nothing stands open over the estimate
+  await p.addInitScript(() => { window.__octoSheetLeave = "before"; });
+  const long = JSON.parse(JSON.stringify(base));
+  const e4 = long.db.estimates.find((x) => x.id === "e4");
+  const opt = e4.doc.options[0];
+  opt.sections = [];
+  opt.lines = Array.from({ length: 36 }, (_, i) => ({ ...opt.lines[0], id: `r${i}`, name: `Line ${i}`, sectionId: undefined }));
+  e4.doc.options = [opt];
+  e4.status = "draft";
+  await h.go("/today");
+  await h.seed(DB_KEY, long);
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await h.go("/estimate/e4");
+  await tid("est-client-line-r30").waitFor({ timeout: 8000 });
+  h.expect((await p.locator('[aria-modal="true"]').count()) === 0, "no sheet over the estimate just opened");
+  await h.shot("estimate-opened");
+
+  // С7: with motion on (read at the start of the page) — the editor stands on the pressed line, no glide from the top
+  const line = tid("est-client-line-r30").getByRole("button").first();
+  await line.scrollIntoViewIfNeeded();
+  await p.evaluate(() => {
+    window.__ys = [];
+    const t0 = performance.now();
+    const tick = () => {
+      const el = document.querySelector('[data-testid="est-line-r30"]');
+      if (el) window.__ys.push(Math.round(el.getBoundingClientRect().y));
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+      else window.__done = true;
+    };
+    tick();
+  });
+  await line.click();
+  await p.waitForURL(/line=r30/, { timeout: 5000 });
+  await p.waitForFunction(() => window.__done, null, { timeout: 10000 });
+  const ys = await p.evaluate(() => [...new Set(window.__ys)]);
+  h.expect(ys.length > 0 && ys.length <= 4, `the page does not glide to the line (${ys.length} places: ${ys.slice(0, 6).join(", ")}…)`);
+  const last = ys[ys.length - 1];
+  h.expect(last > 0 && last < p.viewportSize().height, `the line is in view (${last})`);
+  await h.shot("editor-on-line");
+  await p.emulateMedia({ reducedMotion: "reduce" });
 };

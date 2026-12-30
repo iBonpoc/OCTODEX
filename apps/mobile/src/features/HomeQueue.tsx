@@ -71,11 +71,12 @@ export function useHomeQueue(items: AttentionItem[]) {
     const address = visit ? visitContext(db, visit).property?.address : s.leadId && it.kind === "lead" ? db.leads.find((l) => l.id === s.leadId)?.address : undefined;
     // a credit note's words already carry its exact sum
     const amount = role !== "tech" && it.kind !== "creditNote" && it.amountCents ? moneyWhole(it.amountCents) : undefined;
-    const open = () => router.push(attentionHref(it) as Href);
+    // #5505 п.3: a refused change is settled on «Разобрать» — the words and «Разобрать» lead to the same place
+    const open = () => router.push((it.kind === "rejected" ? "/triage" : attentionHref(it)) as Href);
     let step: { label: string; onPress: () => void } | undefined;
     let note: string | undefined;
     if (it === mineLate) step = { label: t("proto.visit.enRoute"), onPress: enRoute.go };
-    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: () => router.push("/triage") };
+    else if (it.kind === "rejected") step = { label: t("home5124.sort"), onPress: open };
     // another own late visit (or one already on the way): open it — never «call the client» as the step of my own day
     else if (visit && isAssigned(visit, db.me)) step = undefined;
     else if (it.kind === "estimate" || it.kind === "overdue") {
