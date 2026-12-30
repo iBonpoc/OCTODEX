@@ -38,8 +38,10 @@ async function nineDownspouts(browser, installClock, BASE) {
     const ds = g.elements.find((x) => x.measurementId === mid && x.kind === "downspout");
     g.elements = g.elements.filter((x) => !(x.measurementId === mid && x.kind === "downspout"));
     for (let i = 0; i < 9; i++) g.elements.push({ ...ds, id: `e2e-ds-${i}`, geom: { ...ds.geom, atIn: 12 + i * 24 }, attrs: { ...ds.attrs, dsStyle: "corrugated" } });
-    await page.goto(`${BASE}/e2e-none.txt`);
-    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(st)]);
+    // written from a page without the app (h.seed is of the spec's own page)
+    const put = `localStorage.setItem(${JSON.stringify(KEY)}, ${JSON.stringify(JSON.stringify(st)).replace(/</g, "\\u003c")})`;
+    await ctx.route(`${BASE}/e2e-seed`, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: `<script>${put}</script>` }));
+    await page.goto(`${BASE}/e2e-seed`);
     await page.goto(`${BASE}/module/gutters/view?m=${encodeURIComponent(mid)}`);
     await page.getByTestId("view-action-make").locator("visible=true").first().click({ timeout: 15000 });
     await page.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
@@ -129,7 +131,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     const q = `q-5526-${++n}`;
     const d = doc(qty);
     const item = { id: q, owner: { userId: UID, companyId: CO }, at: new Date(Date.now() - 60_000).toISOString(), tries: 0,
-      op: { k: "estimate.save", id: EST, versionId: id("9"), base: { versionId: VER, rowVersion: base }, customerId: CU, propertyId: PR, title: "Work 5526", doc: d, costs: {}, totalCents: qty * 900, depositCents: 0, marginPct: null, ...flag } };
+      op: { k: "estimate.save", id: EST, versionId: id("9"), base: { versionId: VER, rowVersion: base }, customerId: CU, propertyId: PR, title: "Work 5526", doc: d, costs: {}, totalCents: qty * 900, depositCents: 0, marginPct: null, ...flag } }; // i18n-old: ok — a field of the op, not a label
     queue = JSON.stringify([item]);
     await page.goto(BLANK);
     return q;
