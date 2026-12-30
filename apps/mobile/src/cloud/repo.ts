@@ -228,7 +228,8 @@ export const coHeadsOf = (rows: Row[]): Map<string, SignedHead> => {
   }
   return out;
 };
-/** #5522: the price-list item of a line (#5318), as the document keeps it; anything else — none (the need then goes by the name) */
+/** #5522: the price-list item of a line (#5318), as the document keeps it; anything else — none. No item, or one the
+ *  price list has no more — the need goes by the line's name (jobNeedChanges itemOf) */
 const coItemOf = (x: unknown): Pick<ChangeOrder["lines"][number], "item"> => {
   const i = x as { id?: unknown; unit?: unknown; out?: unknown } | null | undefined;
   return typeof i?.id === "string" && typeof i.unit === "string" ? { item: { id: i.id, unit: i.unit, ...(i.out === true ? { out: true as const } : {}) } } : {};

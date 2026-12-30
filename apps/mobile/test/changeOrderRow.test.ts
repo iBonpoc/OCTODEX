@@ -85,6 +85,16 @@ describe("unit:changeOrderRow", () => {
     const { changes } = approvedChanges({ catalog: [item], changeOrders: [co] }, "j1");
     expect(changes.map((c) => [c.item.id, c.qty.toString()])).toEqual([[item.id, "-10"]]);
   });
+  it("#5522. ДАНО позицию удалили из каталога и завели заново с тем же названием. КОГДА прочитали с сервера. ТОГДА закупка находит её по названию, как раньше", async () => {
+    const item = { ...makeSeed().catalog.find((c) => c.kind === "material")!, id: "made-again" };
+    const lines = (out: boolean): ChangeOrderLine[] => [{ id: "a", name: item.name, quantity: "20", unitPriceCents: out ? -500 : 500, item: { id: "deleted", unit: item.unit, ...(out ? { out: true as const } : {}) } }];
+    for (const out of [false, true]) {
+      const { changes } = approvedChanges({ catalog: [item], changeOrders: [await save(lines(out))] }, "j1");
+      expect(changes.map((c) => [c.item.id, c.qty.toString()])).toEqual([["made-again", out ? "-20" : "20"]]);
+    }
+    // two of that name — nobody can tell which: none, as before
+    expect(approvedChanges({ catalog: [item, { ...item, id: "twin" }], changeOrders: [await save(lines(false))] }, "j1").changes).toEqual([]);
+  });
   it("#5522: a broken `item` in the document is left out, the line stays", () => {
     for (const item of [null, "x", { id: 5, unit: "ft" }, { id: "x" }, {}])
       expect(changeOrderFromRow({ id: "c", job_id: "j", amount_cents: 0, tax_cents: 0, status: "draft", doc: { lines: [{ id: "a", name: "A", quantity: "1", unitPriceCents: 0, item }] } }).lines)

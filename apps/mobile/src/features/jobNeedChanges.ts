@@ -36,10 +36,12 @@ export interface NeedChange {
   qty: Dec;
 }
 
-/** the item a line of a change order is of. A line made before the item was written in it — by its name, when one item has it; never where the
+/** the item a line of a change order is of. A line made before the item was written in it, or whose item is not in the
+ *  price list any more (deleted and made again, #5522) — by its name, when one item has it; never where the
  *  prices did not come: that a line was taken out is told by its price there */
 function itemOf(db: Pick<DB, "catalog">, l: ChangeOrderLine, blind: boolean): CatalogItem | undefined {
-  if (l.item) return db.catalog.find((c) => c.id === l.item!.id);
+  const own = l.item && db.catalog.find((c) => c.id === l.item!.id);
+  if (own) return own;
   const name = blind ? "" : coNameOf(l.name);
   if (!name) return undefined;
   const found = new Map(db.catalog.filter((c) => c.kind === "material" && isItemName(c, name)).map((c) => [resolveMerged(db.catalog, c).item.id, c]));
