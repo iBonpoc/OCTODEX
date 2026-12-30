@@ -50,8 +50,9 @@ exports.run = async (h) => {
   };
   /** the place of what is drawn only (not of the bars) */
   const drawnAt = async () => {
-    const s = await settled();
-    return [s.n, Math.round(s.top), Math.round(s.low), Math.round(s.left)].join(",");
+    await settled();
+    // (the gutters themselves: a word may step to another place as the bars move, #5521)
+    return p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width + r.height > 0).flatMap((r) => [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]).join(","));
   };
   // the toolbar is moved by its grip (#2156: no «Где панель» in the menu any more; the drag as e2e 171 does it) // i18n-old: ok
   const moveToolbar = async (where) => {

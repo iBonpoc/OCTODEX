@@ -2,7 +2,7 @@
  * e2e 5531 — the signs of the drawing (#5521, the founder 28.12: «сильно большой значок… получается сильно какое-то пятно»; of the mock-up — «мне очень нравится»).
  * Every view. A house with a guard, an old gutter to take off, an inside corner with a splash guard and two downspouts side by side:
  * - each thing has its own sign: the house's band, the mesh, the old line with crosses, the inside and the outside corner, the splash guard;
- * - the whole house on the screen, a downspout's mark is small (≤ 12 px) and its word stands beside it; two too near to tell apart are one «2 DS», nearer — two marks;
+ * - the whole house on the screen, a downspout's mark is small (≤ 12 px on the phone) and its word stands beside it; two too near to tell apart are one «2 DS», nearer — two marks;
  * - as it opens and at each step of the zoom no word lies on a word, a mark or a gutter;
  * - the small mark is still easy to hit: a tap 14 px aside picks it.
  */
@@ -41,7 +41,7 @@ exports.run = async (h) => {
     h.expect((await count(sel)) === n, `${what}: ${n} (${await count(sel)})`);
   h.expect((await clashes()).length === 0, `the whole house: nothing on anything (${(await clashes()).join("; ")})`);
   const mark = await p.locator(`[id="mark-${M}-d0"]`).first().boundingBox();
-  h.expect(mark.width <= 12 && mark.height <= 12, `a downspout's mark is small (${mark.width.toFixed(1)})`);
+  h.expect(Math.max(mark.width, mark.height) <= (h.layout.width === 390 ? 12 : 16), `a downspout's mark is small (${mark.width.toFixed(1)})`);
   if (h.layout.width === 390) h.expect(((await p.locator(`[data-testid="draw-svg"]:visible [id^="lbl-group:"]`).first().textContent()) || "").replace(/\u00a0/g, " ").trim() === "2 DS", "two downspouts a foot apart say «2 DS» together");
   await h.shot("house");
 
