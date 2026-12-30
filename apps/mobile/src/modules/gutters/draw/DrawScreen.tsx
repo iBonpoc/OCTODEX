@@ -1741,10 +1741,10 @@ function DrawCanvas() {
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
   /** the storey cell's width (its word makes it wider than the others), measured where it stands natural — the carried plate's frame counts it (#4794) */
   const storyW = useRef<number>(0);
-  /** «Смотреть» beside its eye (#5521 review: an eye alone reads as «show / hide») — on a wide screen, when the row with the word still fits left of the panel */
+  /** «Смотреть» beside its eye (#5521 review: an eye alone reads as «show / hide») — on a wide screen, when the row with the word still fits */
   const lookW = useRef<number>(0);
   const lookWide = sizes.iconMd + space[1] + 2 * space[2] + textWidth(t("mod.gutters.draw.look"), font.size.caption, 0);
-  const lookFits = wide && plateBox(STORY_CELL_FALLBACK + space[2], lookWide).row.w <= win.width - ins.left - ins.right - 2 * space[3] - panelSide;
+  const lookFits = wideScreen && plateBox(STORY_CELL_FALLBACK + space[2], lookWide).row.w <= (win.width - ins.left - ins.right - 2 * space[3] - panelSide) / (flat ? 2 : 1); // (a low window: the sums stand in the same row)
   const plate = () => plateBox(storyW.current || STORY_CELL_FALLBACK, lookFits ? lookW.current || lookWide : undefined);
   /** the toolbar is being dragged by its grip: it stands out and says where to let go (founder 09.11) */
   const [gripping, setGripping] = useState(false);

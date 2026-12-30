@@ -81,7 +81,12 @@ exports.run = async (h) => {
   await tid("draw-undo").getByRole("button").click();
   await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, moved.ds.d0], { timeout: 5000 });
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length), null, { timeout: 9000 });
-  { const [x, y] = await markOf("d0"); await drag([x, y], 0, y > 300 ? -30 : 30); }
+  await pastDoubleTap(p);
+  await p.mouse.click(...(await markOf("d0")));
+  await tid("draw-selected").first().waitFor({ timeout: 4000 });
+  await pastDoubleTap(p);
+  await settle(p);
+  { const [x, y] = await markOf("d0"); await drag([x, y], -40, 0); }
   await tid("toast").first().waitFor({ timeout: 4000 });
   await pressUndo(p, "D1");
   await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, moved.ds.d0], { timeout: 5000 });
@@ -126,7 +131,7 @@ exports.run = async (h) => {
   await tid("draw-frame").waitFor({ timeout: 4000 });
   await pickTool(p, "view");
   await tid("draw-frame").waitFor({ state: "detached", timeout: 4000 });
-  if (h.layout.width >= 1280) h.expect(/^Смотреть$/.test((await tid("draw-tool-view").innerText()).trim()), "a wide screen: «Смотреть» beside its eye");
+  if (h.layout.width >= 1280) h.expect((await tid("draw-tool-view").innerText()).trim() === "Смотреть" && (await tid("draw-tool-view").getByTestId("tooltip").count()) === 0, "a wide screen: «Смотреть» beside its eye");
   else h.expect((await tid("tooltip").first().innerText()).trim() === "Смотреть", "«Смотреть» over the pressed eye");
   h.expect((await parts()).runs === 4, "opened again — for looking; «Смотреть» takes the frame off");
 
