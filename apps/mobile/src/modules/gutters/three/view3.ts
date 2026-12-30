@@ -181,8 +181,8 @@ export function pickAt(order: readonly Part[], l: Look, lens: Lens, x: number, y
       continue;
     }
     if (!within(q, x, y)) continue;
-    if (p.kind === "wall" && p.run) wall ??= { kind: "gutter", id: p.run };
-    if (p.kind === "wall" && p.thin) continue; // seen through
+    if ((p.kind === "wall" || p.kind === "eave") && p.run) wall ??= { kind: "gutter", id: p.run };
+    if ((p.kind === "wall" || p.kind === "eave") && p.thin) continue; // seen through
     break; // what is behind this face is not seen
   }
   return ds ?? gutter ?? wall;
@@ -238,9 +238,9 @@ export function behindOf(order: readonly Part[], l: Look, lens: Lens, step: numb
   // near to far: the faces met so far are those painted over this piece
   for (let i = order.length - 1; i >= 0; i--) {
     const p = order[i]!;
-    if (p.kind === "wall" || p.kind === "roof") {
+    if (p.kind === "wall" || p.kind === "roof" || p.kind === "eave") {
       const q = p.pts.map((v) => project(v, l, lens)), xs = q.map((v) => v[0]), ys = q.map((v) => v[1]);
-      faces.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), q, thin: p.kind === "wall" && !!p.thin });
+      faces.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), q, thin: p.kind !== "roof" && !!p.thin });
     }
     if (p.kind !== "gutter" && p.kind !== "ds" && p.kind !== "elbow" && p.kind !== "outlet") continue;
     const own = "id" in p ? { id: p.id, ...(p.off ? { off: true as const } : {}) } : { id: p.of };
@@ -275,7 +275,7 @@ export function seenAt(order: readonly Part[], l: Look, lens: Lens): (p: Part) =
   const drawn = new Map<Part, [number, number][]>(), on = (f: Part) => { const was = drawn.get(f) ?? f.pts.map((v) => project(v, l, lens)); drawn.set(f, was); return was; };
   return (p) => {
     const m = p.pts[0]!, n = p.pts[p.pts.length - 1]!, [x, y] = project([(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, (m[2] + n[2]) / 2], l, lens);
-    return !order.slice((at.get(p) ?? 0) + 1).some((f) => (f.kind === "wall" || f.kind === "roof") && within(on(f), x, y));
+    return !order.slice((at.get(p) ?? 0) + 1).some((f) => (f.kind === "wall" || f.kind === "roof" || f.kind === "eave") && within(on(f), x, y));
   };
 }
 
@@ -303,4 +303,4 @@ export function bestLook(parts: readonly Part[], canvasTurn = 0): Look {
 /** the shadow on the ground: every wall and slope laid down away from the light (`shadeOf`), short — a sign that the house stands, not a time of day */
 const SHADOW = [0.22, 0.32] as const;
 export const shadowOf = (parts: readonly Part[]): P3[][] =>
-  parts.filter((p) => p.kind === "wall" || p.kind === "roof").map((p) => p.pts.map(([x, y, z]): P3 => [x + z * SHADOW[0], y + z * SHADOW[1], 0]));
+  parts.filter((p) => p.kind === "wall" || p.kind === "roof" || p.kind === "eave").map((p) => p.pts.map(([x, y, z]): P3 => [x + z * SHADOW[0], y + z * SHADOW[1], 0]));
