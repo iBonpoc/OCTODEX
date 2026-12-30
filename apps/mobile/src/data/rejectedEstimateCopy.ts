@@ -9,7 +9,7 @@ import type { TaxSettings } from "@octo/estimating-engine";
 import { reIdDoc } from "@/features/estimateDoc";
 import { joinAddress } from "@/features/addressLine";
 import { canServe } from "@/features/clients";
-import type { DB, EstimateDoc, ID } from "./types";
+import type { DB, EstimateBase, EstimateDoc, ID } from "./types";
 
 export interface RejectedEstimateEdit {
   title: string;
@@ -21,6 +21,8 @@ export interface RejectedEstimateEdit {
   doc: EstimateDoc;
   /** line id → its cost, as the op sent it */
   costs?: Record<string, number>;
+  /** #5505: the version the edits were made from (the card «changed meanwhile») */
+  base?: EstimateBase;
 }
 
 /**

@@ -58,7 +58,8 @@ describe("unit:gutterExitEstimate — what leaving the canvas does (#4472)", () 
       role: "director" as const,
       moduleOp: (_m: string, c: { apply: (d: DB) => DB }) => ((store.db = c.apply(store.db)), markUndo(() => true)),
       leadEstimateTarget: () => ({ customerId: "c-new", propertyId: "p-new", undo: markUndo(() => true) }),
-      saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; leadId?: string }) => {
+      saveEstimate: ({ drawing, ...e }: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; leadId?: string; drawing?: true }) => {
+        expect(drawing).toBe(true); // #5505: nobody typed in the estimate — a refused one asks nobody
         store.db = { ...store.db, estimates: [...store.db.estimates.filter((y) => y.id !== e.id), { totalCents: 0, status: "draft", ...e } as Estimate] };
         return markUndo(() => true);
       },

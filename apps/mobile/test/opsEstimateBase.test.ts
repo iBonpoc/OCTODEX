@@ -169,7 +169,7 @@ describe("unit:opsEstimateBase — #795", () => {
     expect(rej).toMatchObject({ what: "estimate", href: "/estimate/e-1", reason: "estimate_changed_meanwhile", labelKey: "est.rej.changedMeanwhile" });
     expect(rej.estimateEdit).toMatchObject({ title: "T (test)", customerId: "c-1", propertyId: "p-1" });
     expect(canChooseSignedMeanwhile(rej, true)).toBe(true);
-    expect(rejectedHint(rej, "director")).toBe("est.rej.changed.why");
+    expect(rejectedHint(rej, "director")).toBe("c5526.why");
     expect(rejectedHint(rej, "director", false)).toBe("est.rej.changed.whyOffice");
     const ask = signedMeanwhileAsk((k) => k, "", true);
     expect([ask.title, ask.text]).toEqual(["est.rej.changed.title", "est.rej.changed.text"]);

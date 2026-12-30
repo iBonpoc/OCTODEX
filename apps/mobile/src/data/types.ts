@@ -710,6 +710,9 @@ export interface EstimateDoc {
   /** when the phone last saved this version: the server's version row has no time of its own, and estimates.updated_at moves with
    *  anything (a client's view, sending, signing) — «the last estimate» reads this (РС-7a) */
   savedAt?: string;
+  /** #5505: the save of `at` (= savedAt, else an older build saved it since and the mark is not its own): in a browser or in the app; `auto` — the
+   *  app counted it again by itself, over the version `from`. Written as it goes to the server; never sent to the client (app.client_doc) */
+  savedOn?: { at: string; on: "web" | "app"; auto?: true; from?: EstimateBase };
   /** «страницы-вложения» a module adds (a drawing of shapes, a table of words) — after the lines on /p/ and in the PDF;
    *  drawn only through features/docPages (clientPages), the server passes them through app.doc_pages (spec 33 П24.7) */
   pages?: DocAttachPage[];
@@ -796,6 +799,8 @@ export interface Estimate {
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
+  /** #5505 (cloud only): who wrote the current version, when (the server's clock) and where, as far as it is known. Gone with a save of this phone */
+  lastSave?: { by: ID; at: string; on?: "web" | "app" };
   /** #5245: this phone's own (never sent, gone with a read): the client was changed here and waits — the one the server knows */
   clientUnsent?: EstimateClientAt;
   /** who made it (server: estimates.created_by) — a tech sees his own estimate (estimates_select, #1138) */

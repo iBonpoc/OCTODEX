@@ -1,0 +1,183 @@
+/**
+ * e2e 5526 — #5505 п.1 и п.5: one person, two devices, one estimate (founder 26.12: «под своим же логином… почему он мне это говорит?»).
+ * С1. ДАНО два устройства, правки руками на обоих КОГДА второе отправляет свою ТОГДА карточка говорит «Вы изменили смету в браузере», окно —
+ *     время, обе суммы, строку, что отличается, и две кнопки в ряд; «Оставить» — на сервере ничего не меняется; «Взять с этого устройства»
+ *     — правка на сервере, поверх увиденной версии.
+ * С2. ДАНО второе устройство с той же самой правкой КОГДА отправляет ТОГДА карточки нет.
+ * С3. ДАНО запись сметы чертежом (руками ничего не вписано) КОГДА сервер уже другой ТОГДА карточки нет, на сервере правка первого.
+ * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
+ * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
+ * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
+ */
+const { settle } = require("../settle.cjs");
+const id = (a) => `${a}5526000-0000-4000-8000-000000000001`;
+const UID = id("a"), CO = id("c"), CU = id("d"), PR = id("e"), EST = id("f"), VER = id("b"), LINE = id("1"), OPT = id("2");
+const AUTH = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
+exports.allowConsole = [/Failed to load resource/];
+
+exports.run = async (h, { browser, layout, BASE, installClock }) => {
+  const p = h.page;
+  const tid = (x) => p.getByTestId(x).locator("visible=true").first();
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: UID, email: "sam@e2e.test", aud: "authenticated" };
+  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5526", user };
+  const doc = (qty) => ({
+    options: [{ id: OPT, name: "Good", lines: [{ id: LINE, name: "Labor 5526", group: "labor", quantity: String(qty), unit: "hr", unitPriceCents: 900 }] }],
+    settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" }, caHic: false },
+    savedAt: new Date().toISOString(),
+  });
+  const db = { status: "draft", title: "Work 5526", row: 1, doc: doc(80), total: 72000, at: new Date().toISOString(), sentAt: null };
+  let asked = 0;
+  const serve = (ctx) => ctx.route("**/*.supabase.co/**", async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const one = /vnd\.pgrst\.object/.test(req.headers().accept ?? "");
+    const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const rows = (list) => json(one ? list[0] ?? null : list);
+    if (u.pathname === "/auth/v1/token") return json(session);
+    if (u.pathname.startsWith("/auth/v1/user")) return json(user);
+    if (u.pathname === "/rest/v1/rpc/legal_status") return json({ ok: true });
+    if (u.pathname === "/rest/v1/rpc/save_estimate_version") {
+      const a = JSON.parse(req.postData());
+      if (a.p_base_row_version !== db.row) return json({ code: "40001", message: "the estimate was changed", hint: "row_version_conflict", details: null }, 409);
+      Object.assign(db, { row: db.row + 1, doc: a.p_version.calc_inputs, total: a.p_version.totals.total, title: a.p_title, at: new Date().toISOString() });
+      return json(db.row);
+    }
+    if (u.pathname.startsWith("/rest/v1/rpc/")) return json(null);
+    if (u.pathname === "/rest/v1/users") return rows([{ deleted_at: null, full_name: "Sam Carter", locale: "ru" }]);
+    if (u.pathname === "/rest/v1/memberships")
+      return /company_id=eq\./.test(u.search)
+        ? rows([{ user_id: UID, role: "owner", status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }])
+        : rows([{ company_id: CO, role: "owner", status: "active", created_at: "2026-11-01T00:00:00Z", companies: { name: "Sunset Gutters" } }]);
+    if (u.pathname === "/rest/v1/companies") return rows([{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
+    if (u.pathname === "/rest/v1/customers") return rows([{ id: CU, company_id: CO, display_name: "Maria Lopez", status: "active", created_at: "2026-11-02T00:00:00Z" }]);
+    if (u.pathname === "/rest/v1/properties") return rows([{ id: PR, company_id: CO, customer_id: CU, address_line1: "12 Oak St", address_city: "Pasadena", address_state: "CA", created_at: "2026-11-02T00:00:00Z" }]);
+    if (u.pathname === "/rest/v1/estimates" && req.method() === "GET") return rows([{ id: EST, company_id: CO, customer_id: CU, property_id: PR, title: db.title, status: db.status, current_version_id: VER, sent_version_id: db.sentAt ? VER : null, created_by: UID, created_at: "2026-11-03T00:00:00Z", updated_at: db.at }]);
+    if (u.pathname === "/rest/v1/estimate_versions" && req.method() === "GET") {
+      if (u.searchParams.get("select") === "row_version") asked++;
+      return rows([{ id: VER, estimate_id: EST, version_no: 1, row_version: db.row, updated_by: UID, updated_at: db.at, saved_at: db.doc.savedAt, calc_inputs: db.doc, totals: { total: db.total, deposit: 0 }, sent_at: db.sentAt, locked_at: null, tax_enabled: false }]);
+    }
+    return rows([]);
+  });
+  // a page of the same site without the app, to put the queue in from (with routes on, Playwright drops the bare /favicon.ico — e2e 53701)
+  const BLANK = `${BASE}/e2e-blank`;
+  const blank = (ctx) => ctx.route(BLANK, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>5526</p>" }));
+  const signed = (ctx) => ctx.addInitScript(([k, v]) => {
+    if (localStorage.getItem("e2e5526")) return;
+    localStorage.setItem("e2e5526", "1");
+    localStorage.setItem(k, v);
+  }, [AUTH, JSON.stringify(session)]);
+  let n = 0;
+  /** an edit made on a device over the version `base`, waiting in its queue; the page is loaded with it */
+  const edit = async (page, qty, base, flag = {}) => {
+    const q = `q-5526-${++n}`;
+    const d = doc(qty);
+    const item = { id: q, owner: { userId: UID, companyId: CO }, at: new Date(Date.now() - 60_000).toISOString(), tries: 0,
+      op: { k: "estimate.save", id: EST, versionId: id("9"), base: { versionId: VER, rowVersion: base }, customerId: CU, propertyId: PR, title: "Work 5526", doc: d, costs: {}, totalCents: qty * 900, depositCents: 0, marginPct: null, ...flag } };
+    await page.goto(BLANK);
+    await page.evaluate((x) => localStorage.setItem("octo.outbox.v1", JSON.stringify([x])), item);
+    return q;
+  };
+  const emptied = (page) => page.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]").length, null, { timeout: 30000 });
+  const refusedCards = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length);
+
+  // the first device: a context of its own, really sending its edits
+  const other = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US", timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
+  await installClock(other);
+  try {
+    await signed(other); await signed(p.context());
+    const a = await other.newPage();
+    await serve(other); await serve(p.context());
+    await blank(other); await blank(p.context());
+    const first = async (qty) => {
+      const was = db.row;
+      await edit(a, qty, was);
+      await a.goto(BASE + "/today");
+      await emptied(a);
+      h.expect(db.row === was + 1 && db.doc.options[0].lines[0].quantity === String(qty), `the first device's edit is on the server (${db.row})`);
+    };
+
+    // С5: the estimate is open here, the first device changes it
+    await h.go(`/estimate/${EST}`);
+    const sum = (s) => p.waitForFunction((x) => document.body.innerText.includes(x), s, { timeout: 40000 });
+    await sum("$720.00");
+    const seen = async (qty, s) => { await first(qty); const t = Date.now(); await sum(s); return Date.now() - t; };
+    const open = await seen(90, "$810.00");
+    console.log(`  5526 the estimate is on the screen: ${open} ms`);
+    h.expect(open < 13_000, `seen in ~10 s (${open} ms)`);
+    const show = (v) => p.evaluate((x) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => x }); document.dispatchEvent(new Event("visibilitychange")); }, v);
+    await show("hidden");
+    await first(91);
+    const quiet = asked;
+    await p.clock.fastForward(12_000); // more than one question's step
+    await settle(p);
+    h.expect(asked === quiet, `a hidden tab asks nothing (${asked - quiet})`);
+    const t1 = Date.now();
+    await show("visible");
+    await sum("$819.00");
+    console.log(`  5526 back in the tab: ${Date.now() - t1} ms`);
+    h.expect(Date.now() - t1 < 4000, `back — at once (${Date.now() - t1} ms)`);
+
+    // С1: both edited by hand
+    let base = db.row;
+    await first(100);
+    let q = await edit(p, 84, base);
+    await h.go("/triage");
+    await tid(`rejected-choose-${q}`).waitFor({ timeout: 30000 });
+    await h.expectText(/Вы изменили смету в браузере, а здесь остались другие правки/, "С1 the card says who");
+    h.expect((await p.getByTestId("triage-reject-dismiss").locator("visible=true").count()) === 0, "С1 one way in, not three buttons");
+    await settle(p);
+    await h.shot("card");
+    await tid(`rejected-choose-${q}`).click();
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await settle(p);
+    const said = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/Вы изменили смету в браузере в \d+:\d\d [AP]M/.test(said), `С1 who and when (${said})`);
+    h.expect(/\$900\.00/.test(said) && /\$756\.00/.test(said) && /Labor 5526/.test(said) && /100 hr × \$9\.00/.test(said) && /84 hr × \$9\.00/.test(said), `С1 the sums and the line (${said})`);
+    const [k, t] = [await tid("conflict-keep").boundingBox(), await tid("conflict-take").boundingBox()];
+    h.expect(Math.abs(k.y - t.y) < 2 && k.x !== t.x, `С1 two buttons in a row (${k.y} / ${t.y})`);
+    await h.shot("choice");
+    // «Оставить»
+    await tid("conflict-keep").click();
+    await tid(`rejected-choose-${q}`).waitFor({ state: "detached", timeout: 8000 });
+    await settle(p);
+    h.expect(db.doc.options[0].lines[0].quantity === "100" && (await refusedCards()) === 0, "С1 «Оставить»: the server as it was, no card");
+    // «Взять с этого устройства»
+    base = db.row;
+    await first(110);
+    q = await edit(p, 85, base);
+    await h.go("/triage");
+    await tid(`rejected-choose-${q}`).click({ timeout: 30000 });
+    await tid("conflict-take").click();
+    await tid(`rejected-choose-${q}`).waitFor({ state: "detached", timeout: 8000 });
+    await emptied(p);
+    h.expect(db.doc.options[0].lines[0].quantity === "85" && db.total === 76500, `С1 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
+
+    // С2, С3: nothing to choose — no card
+    for (const [name, qty, flag, stays] of [["С2 the same edit", 120, {}, "120"], ["С3 the drawing's write", 60, { drawing: true }, "121"]]) {
+      base = db.row;
+      await first(Number(stays));
+      await edit(p, qty, base, flag);
+      await h.go("/triage");
+      await emptied(p);
+      await settle(p);
+      h.expect((await refusedCards()) === 0, `${name}: no card`);
+      h.expect(db.doc.options[0].lines[0].quantity === stays, `${name}: the server keeps ${stays} (${db.doc.options[0].lines[0].quantity})`);
+    }
+
+    // С4: sent meanwhile
+    base = db.row;
+    Object.assign(db, { status: "sent", sentAt: new Date().toISOString(), row: db.row + 1 });
+    q = await edit(p, 70, base);
+    await h.go("/triage");
+    await tid(`rejected-choose-${q}`).click({ timeout: 30000 });
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await settle(p);
+    const sent = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/Смету отправили клиенту/.test(sent) && /Сделать копию с правками/.test(sent) && !/Взять с этого/.test(sent), `С4 a copy, never into the sent one (${sent})`);
+    await h.shot("sent");
+  } finally {
+    await other.close();
+  }
+};

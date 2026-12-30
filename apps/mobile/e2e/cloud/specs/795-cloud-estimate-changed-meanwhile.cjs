@@ -2,7 +2,7 @@
  * e2e 795 (cloud) — two phones, one estimate (#795 PR-1, #2390), against a real Supabase: the phone edited the estimate
  * without the network; another phone saved it meanwhile; the queue goes — the save made from the older version is refused
  * for good (save_estimate_version, 9 arguments: row_version_conflict), the other phone's edit stays on the server, and the
- * phone's edits are kept on a card «Смету изменили на другом телефоне…» with «Что с правками?» («Сделать копию»).
+ * phone's edits are kept on a card «Смету изменили…» with «Сравнить и выбрать» (#5505).
  * The data is this run's own (rule 19): a client, a place and an estimate of company A made through psql (DB_URL, as 2657);
  * «another phone» is a write of the version through psql (its row_version moves, as a save does).
  */
@@ -52,8 +52,8 @@ exports.run = async (h, { seed, admin }) => {
   // the card itself, by testID (CHECKS §9 №3): our words, the edits kept for «Сделать копию»
   await tid("rejected-q-795").waitFor({ timeout: 30000 });
   const card = await tid("rejected-q-795").innerText();
-  h.expect(/Смету изменили на другом телефоне/.test(card), `the card says another phone changed it (${card})`);
-  h.expect((await p.getByTestId("rejected-choose-q-795").locator("visible=true").count()) === 1, "«Что с правками?» is there: the edits can become a copy");
+  h.expect(/Смету изменили/.test(card), `the card says another phone changed it (${card})`);
+  h.expect((await p.getByTestId("rejected-choose-q-795").locator("visible=true").count()) === 1, "«Сравнить и выбрать» is there");
   await h.shot("profile");
   // the other phone's edit stays on the server; the title is not the phone's
   const [ver] = await admin(`estimate_versions?id=eq.${V}&select=calc_inputs`);

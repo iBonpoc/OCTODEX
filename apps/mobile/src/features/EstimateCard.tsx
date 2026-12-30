@@ -10,6 +10,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactElement, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, type Href } from "expo-router";
+import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { jobFigures, owedByJob, wholeFigures } from "@/features/client/nextStep";
 import { creditAside, moneyBack } from "@/features/contractKind";
 import { canSeeProfit } from "@/nav/roles";
@@ -118,6 +119,7 @@ type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
  * the PDF with its C5 check, «⋯»'s actions and the sheets they open (send, PDF check, «Сохранить как шаблон»).
  */
 function useEstimateCore(e: Estimate, openSend?: boolean) {
+  useWatchEstimate(e.id);
   const store = useStore();
   const { db } = store;
   const { t, tn, money: money0, day } = useI18n();

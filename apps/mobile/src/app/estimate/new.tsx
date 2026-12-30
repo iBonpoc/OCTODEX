@@ -1,3 +1,4 @@
+import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
@@ -161,6 +162,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [customerId, setCustomerId] = useState(editAt.customerId ?? kept?.customerId ?? params.customerId ?? leadPlan?.customerId);
   const [propertyId, setPropertyId] = useState(editAt.propertyId ?? kept?.propertyId ?? params.propertyId ?? leadPlan?.propertyId);
   const picked = isPicked(pickedId, customerId, db.customers);
+  useWatchEstimate(existing?.id);
   /** #2381: the estimate's `savedAt` when its edit began (kept in the draft): the conflict is «the store's savedAt ≠ this» */
   const [baseSavedAt, setBaseSavedAt] = useState<string | undefined>(() => (existing ? (fromEdit ? fromEdit.baseSavedAt : markOf(existing)) : undefined));
   // #795: the server's version this edit began from (kept with the edit's draft) — the save carries it, the server refuses one made

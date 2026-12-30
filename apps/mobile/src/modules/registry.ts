@@ -155,7 +155,7 @@ export interface ModuleEstimateStore extends ModuleStore {
    *  asked before anything is written for it (#1138). Missing in an older test store — then «yes». */
   mayMakeEstimateAt?: (propertyId: string | undefined) => boolean;
   /** `auto` (#5461) — the app's own save, nobody pressed: refused by the server (another phone was first) it goes without a card */
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true }) => import("@/data/undo").GuardedUndo;
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: import("@/data/types").EstimateDoc; leadId?: string; auto?: true; /** #5505: written from the drawing, nobody typed in the estimate — another version on the server stays, no card */ drawing?: true }) => import("@/data/undo").GuardedUndo;
 }
 
 /**
