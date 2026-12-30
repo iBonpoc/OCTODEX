@@ -91,7 +91,7 @@ async function unpick(p) {
     const s = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((e) => e.getClientRects().length > 0);
     if (!s) return null;
     const b = s.getBoundingClientRect();
-    const busy = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="face-"], [data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="c:"]')].map((e) => e.getBoundingClientRect());
+    const busy = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"], [data-testid="draw-svg"] [id^="mark-"], [data-testid="draw-svg"] [id^="c:"]')].map((e) => e.getBoundingClientRect());
     for (let fy = 0.3; fy <= 0.8; fy += 0.05)
       for (let fx = 0.1; fx <= 0.9; fx += 0.1) {
         const x = b.x + b.width * fx, y = b.y + b.height * fy;
@@ -261,7 +261,7 @@ async function fitAll(p) {
   // the menu picks AFTER it has closed, and the view then settles into place: wait until the drawing stops moving, so the next
   // pinch is not fighting the settle (#1273: «вписать» is a row now, it was a button in the header)
   await p.waitForFunction(() => {
-    const el = document.querySelector('[data-testid="draw-svg"] [id^="face-"], [data-testid="draw-svg"] line');
+    const el = document.querySelector('[data-testid="draw-svg"] [id^="run-"], [data-testid="draw-svg"] line');
     if (!el) return true;
     const w = Math.round(el.getBoundingClientRect().width);
     const same = globalThis.__fitW === w;

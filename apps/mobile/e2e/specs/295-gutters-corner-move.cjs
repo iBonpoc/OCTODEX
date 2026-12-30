@@ -33,9 +33,9 @@ exports.run = async (h) => {
   await stroke(right, [right[0], right[1] + 110]); // down: a corner
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="c:"]').length === 1, null, { timeout: 8000 });
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run").length === 2, KEY, { timeout: 8000 });
-  // the angle is marked with an arc across it (as in a geometry drawing); a picked gutter's joint has the ring
-  h.expect((await svg().locator('[id^="arc-c:"]').count()) === 1, "the arc of the angle is drawn");
-  h.expect((await svg().locator('[id^="handle-c:"]').count()) === 1, "the picked gutter's joint has a ring");
+  // the corner is marked by its kind (#5521); a picked gutter's joint has the handle
+  h.expect((await svg().locator('[id^="in-c:"], [id^="out-c:"]').count()) === 1, "the corner has its own sign");
+  h.expect((await svg().locator('[id^="handle-c:"]').count()) === 1, "the picked gutter's joint has a handle");
   const before = await runs();
   const corner = await svg().locator('[id^="c:"]').first().evaluate((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   const same = (u, v) => Math.abs(u[0] - v[0]) < 1.5 && Math.abs(u[1] - v[1]) < 1.5;

@@ -76,7 +76,7 @@ exports.run = async (h) => {
       const mid = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
       const lines = [...svg.querySelectorAll("line:not([id])")].map((e) => e.getBoundingClientRect());
       const bad = [];
-      for (const f of svg.querySelectorAll('[id^="face-"]')) {
+      for (const f of svg.querySelectorAll('[id^="run-"]')) {
         const id = f.id.slice(5), fr = f.getBoundingClientRect(), up = fr.height > fr.width, i = up ? 0 : 1, fm = mid(fr);
         const run = lines.filter((r) => (up ? r.height > r.width : r.width >= r.height)).sort((a, b) => Math.hypot(mid(a)[0] - fm[0], mid(a)[1] - fm[1]) - Math.hypot(mid(b)[0] - fm[0], mid(b)[1] - fm[1]))[0];
         if (!run) { bad.push(`no line of ${id}`); continue; }

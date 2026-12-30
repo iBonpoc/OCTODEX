@@ -39,7 +39,6 @@ exports.run = async (h) => {
   };
 
   /** what is written in the marks */
-  const inMarks = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"] text')].filter((e) => e.getClientRects().length).map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()));
   const dsWords = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]')].filter((e) => e.getClientRects().length).map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()).join(" · ")));
 
   // the review: what is ordered on the right, each one's length with the bends in its row
@@ -77,15 +76,16 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*50′", "the plate of a signed older estimate: 50′, as then");
-  h.expect(![...(await dsWords()), ...(await inMarks())].some((w) => /\d′/.test(w)), "…and no length at its downspouts: its feet were counted by another rule");
+  h.expect(![...(await dsWords())].some((w) => /\d′/.test(w)), "…and no length at its downspouts: its feet were counted by another rule");
   await signed(null);
 
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await says("draw-summary", "140′.*40′", "the plate: 40′ of downspout");
   // the founder 23.12: «даунспоты должны быть туда подписаны длиной» — each says its own feet; together they are the plate's 40′
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="ds-"] text')].filter((e) => /10′/.test(e.textContent || "")).length >= 4, null, { timeout: 6000 });
-  h.expect((await inMarks()).join() === "D1 · 10′,D2 · 10′,D3 · 10′,D4 · 10′" && (await dsWords()).length === 0, `every downspout says its length in its mark, no figure of it beside a line (${await inMarks()} / ${await dsWords()})`);
+  // (#5521: on a phone the whole house says the numbers alone beside the small marks, their feet — as it comes nearer or is picked)
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]').length >= 4, null, { timeout: 6000 });
+  h.expect((await dsWords()).every((w, i, all) => new RegExp(`^D${i + 1}( · 10′)?$`).test(w) && all.length === 4), `every downspout says itself beside its mark, no bare figure (${await dsWords()})`);
   const degrees = () => p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"] text').allTextContents();
   h.expect((await degrees()).length === 0, `no «90°» while nothing is picked (${await degrees()})`);
   await h.shot("canvas-lengths");
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
-  h.expect((await dsWords()).join() === "3 elbow A" && (await inMarks()).includes("D1 · 10′"), `the picked one alone says its fittings, in words (${await dsWords()} / ${await inMarks()})`);
+  h.expect((await dsWords()).filter((w) => /elbow/.test(w)).join() === "D1 · 10′ · 3 elbow A", `the picked one alone says its fittings, in words, and its feet (${await dsWords()})`);
   await h.shot("canvas-picked");
   await says("attr-ds-order", "В смету: 10 ft", "the window: 10 ft in the estimate");
   await tid("attr-ds-order").first().scrollIntoViewIfNeeded();
@@ -117,7 +117,7 @@ exports.run = async (h) => {
   await tapOn(`[id="lbl-ds:${M}-d0"]`);
   h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's «3 elbow A» opens its window");
   await fresh();
-  const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="face-${M}-w0"]`).first().boundingBox();
+  const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w0"]`).first().boundingBox();
   await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);
   await p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"]').first().waitFor({ timeout: 5000 });
   await pastDoubleTap(p);

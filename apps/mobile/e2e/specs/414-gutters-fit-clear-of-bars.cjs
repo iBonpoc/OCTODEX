@@ -20,7 +20,7 @@ exports.run = async (h) => {
     p.evaluate(() => {
       const vis = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().height > 0;
       const box = (sel) => [...document.querySelectorAll(sel)].filter(vis).map((e) => e.getBoundingClientRect());
-      const drawn = [...box('[data-testid="draw-svg"] line:not([id^="halo"])'), ...box('[data-testid="draw-svg"] [id^="face-"]'), ...box('[data-testid="draw-svg"] text')];
+      const drawn = [...box('[data-testid="draw-svg"] line:not([id^="halo"])'), ...box('[data-testid="draw-svg"] [id^="run-"]'), ...box('[data-testid="draw-svg"] text')];
       const header = box('[data-testid="draw-back"]')[0];
       const bottoms = [...box('[data-testid="draw-summary"]'), ...box('[data-testid="draw-summary-next"]')];
       const tb = box('[data-testid="draw-toolbar"]')[0];

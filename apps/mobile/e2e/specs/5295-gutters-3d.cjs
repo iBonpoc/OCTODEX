@@ -123,16 +123,15 @@ exports.run = async (h) => {
   h.expect((await count("gutter")) === 2 && (await count("ds")) === 2, `its two gutters and two downspouts (${await count("gutter")}, ${await count("ds")})`);
   await h.shot("gable");
 
-  // four storeys side by side: from the 2nd up a downspout has two stripes of the colour of the gutter it comes from, on the plan and in 3D; the 1st has none
+  // four storeys side by side: from the 2nd up a downspout has two stripes of the colour of the gutter it comes from in 3D (on the plan it is its gutter's own line that says it, #5521); the 1st has none
   await h.go("/module/gutters/draw?m=e2e3dfour");
-  await p.waitForSelector('[data-testid="draw-svg"] [id^="stripe-"]', { state: "attached", timeout: 10000 });
-  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="stripe-"]')].map((e) => [e.id.replace(/^stripe-(.*?)-(-?1)$/, "$1"), e.getAttribute("stroke")]));
-  const byDs = (l) => l.reduce((m, [id, c]) => { (m[id] ??= []).push(c); return m; }, {});
-  h.expect(Object.values(byDs(plan)).every((c) => c.length === 2 && c[0] === c[1]) && Object.keys(byDs(plan)).length === 3 && new Set(plan.map((x) => x[1])).size === 3, `the plan: 3 of 4 downspouts striped, in 3 colours (${JSON.stringify(byDs(plan))})`);
+  await p.waitForSelector('[data-testid="draw-svg"] [id^="run-"]', { state: "attached", timeout: 10000 });
+  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getAttribute("stroke")));
+  h.expect(new Set(plan).size === 4, `the plan: four storeys — four colours of the gutters (${plan})`);
   await press("draw-3d-toggle");
   await p.waitForSelector('[id^="three-stripe:"]', { state: "attached", timeout: 10000 });
   const solid = await p.evaluate(() => [...document.querySelectorAll('[id^="three-stripe:"]')].map((e) => [e.id.slice(13), e.getAttribute("stroke")]));
-  h.expect(new Set(solid.map((x) => x[0])).size === 3 && solid.every(([id, c]) => byDs(plan)[id]?.[0] === c), `3D: the same stripes (${JSON.stringify(solid)})`);
+  h.expect(new Set(solid.map((x) => x[0])).size === 3 && solid.every(([, c]) => plan.includes(c)), `3D: 3 of 4 downspouts striped in the colours of the plan's gutters (${JSON.stringify(solid)})`);
 
   // #5399: the plan is left and come back to as it was: the scale, the place, what is picked; the banner of the plan is not in the volume
   const planNow = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] path')].map((e) => e.getAttribute("d")).join("|"));

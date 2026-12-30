@@ -4,13 +4,14 @@
  * direction out of its end; the letter stands outside the gutter, inside the finger's 44 zone round the end.
  */
 import { describe, expect, it } from "vitest";
-import { drawing, size } from "@octo/design-tokens";
-import { buildScene, capLabelAt, capZoneHalf, type SceneOpts } from "../src/modules/gutters/canvas/scene";
+import { drawing, drawSign, size } from "@octo/design-tokens";
+import { HANDLE, HANDLE_END } from "../src/modules/gutters/canvas/signs";
+import { buildScene, capZoneHalf, type SceneOpts } from "../src/modules/gutters/canvas/scene";
 import { DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
 
 const run = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs: { ...DEFAULT_RUN_ATTRS } });
-const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 700 }, fontSize: 13, padX: 4, gap: 4, dsText: (n) => `DS ${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, d) => `${d}°`, lenWithStory: true };
+const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 700 }, fontSize: 13, padX: 4, dsText: (n) => `DS ${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, d) => `${d}°`, lenWithStory: true };
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]!;
 
 describe("End Cap mark: the bar across the end (#3443)", () => {
@@ -33,24 +34,19 @@ describe("End Cap mark: the bar across the end (#3443)", () => {
     });
   }
 
-  it("the letter: beyond the bar and the handle's ring, along the gutter, inside the unseen zone; the zone at least 44", () => {
-    const at: [number, number] = [100, 100];
-    const dir: [number, number] = [1, 0];
-    for (const scale of [1, drawing.liftScale]) {
-      const [x, y] = capLabelAt(at, dir, 13, scale, true);
-      expect(y).toBe(100);
-      const ring = (drawing.dsR + drawing.nodeR) * scale; // the ring a picked gutter's free end gets (SvgPainter)
-      expect(x - 100 - 13 * 0.5).toBeGreaterThanOrEqual(ring); // the letter's near edge clear of the ring
-      expect(x - 100 + 13 * 0.6).toBeLessThanOrEqual(capZoneHalf(13, scale, size.hitMin)); // its far edge within the zone
-      expect(capZoneHalf(13, scale, size.hitMin)).toBeGreaterThanOrEqual(size.hitMin / 2);
+  it("the letter: beyond the bar, along the gutter, inside the unseen zone; the zone at least 44; a picked gutter's — past its handle", () => {
+    const near = { ...opts, view: { k: 2, ox: 80, oy: 300 } }, d = { runs: [run("a", [0, 0], [110, 0])], downspouts: [] };
+    for (const selected of [null, "a"]) {
+      const s = buildScene(d, { ...near, selected });
+      for (const c of s.signs.caps) {
+        const l = s.labels.find((x) => x.id === c.id)!, k = s.caps.find((x) => x.id === c.id)!, away = (l.x - c.at[0]) * k.dir[0];
+        expect(l.text).toBe(k.side);
+        expect(l.y).toBeCloseTo(c.at[1], 6);
+        expect(away - l.w / 2).toBeGreaterThanOrEqual(selected ? HANDLE_END + HANDLE : drawSign.capW / 2);
+        if (!selected) expect(away + l.w / 2).toBeLessThanOrEqual(capZoneHalf(1, size.hitMin));
+      }
     }
-  });
-
-  it("an end without a ring: the letter right past the bar, nearer than with a ring (design-review #3443)", () => {
-    const [x] = capLabelAt([0, 0], [1, 0], 13);
-    const [xr] = capLabelAt([0, 0], [1, 0], 13, 1, true);
-    expect(x - 13 * 0.5).toBeGreaterThanOrEqual(drawing.endCapW / 2);
-    expect(x).toBeLessThan(xr);
+    for (const scale of [1, drawing.liftScale]) expect(capZoneHalf(scale, size.hitMin)).toBeGreaterThanOrEqual(size.hitMin / 2);
   });
 
   it("a gutter of no length: a direction all the same (no NaN)", () => {

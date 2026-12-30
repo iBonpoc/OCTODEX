@@ -41,7 +41,7 @@ import { buildScene, fitView } from "../src/modules/gutters/canvas/scene";
 describe("the lifted look (scene): the point itself is bigger, the free ends it can stick to are marked", () => {
   const two: Drawing = { runs: [run("a", [0, 0], [300, 0]), run("b", [500, 100], [800, 100])], downspouts: [] };
   const vp = { w: 390, h: 600 };
-  const opts = (lift: Parameters<typeof buildScene>[1]["lift"]) => ({ view: fitView(two.runs.flatMap((r) => [r.a, r.b]), vp, 40), viewport: vp, fontSize: 14, padX: 4, gap: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, lift });
+  const opts = (lift: Parameters<typeof buildScene>[1]["lift"]) => ({ view: fitView(two.runs.flatMap((r) => [r.a, r.b]), vp, 40), viewport: vp, fontSize: 14, padX: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, lift });
   it("an end held: its cap is `lifted`; the free ends of OTHER gutters are targets, its own gutter's other end is not", () => {
     const sc = buildScene(two, opts({ kind: "end", id: "a", end: 1 }));
     const by = (id: string) => sc.caps.find((c) => c.id === id)!;

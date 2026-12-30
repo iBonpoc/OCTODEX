@@ -38,7 +38,7 @@ describe("the company's own defaults of the fittings (#1974, #2664)", () => {
     const scene = readFileSync(join(__dirname, "../src/modules/gutters/canvas/scene.ts"), "utf8");
     expect(draw).toMatch(/elbowRules = useMemo\(\(\) => resolveGutterRules\(rules\.over\)/);
     expect(draw).toMatch(/buildScene\(drawing, \{[^}]*elbowRules,/);
-    expect(scene).toMatch(/dsCode\(dsById\.get\(s\.id\)!, o\.elbowRules\)/);
+    expect(scene).toMatch(/dsFittings\(raw, o\.elbowRules\)/);
     expect(panel).toMatch(/<Elbows ds=\{ds\} onAttrs=\{onAttrs\} rules=\{elbowRules\} \/>/);
     expect(panel).toMatch(/<Offsets ds=\{ds\} onAttrs=\{onAttrs\} rules=\{elbowRules\} \/>/);
   });

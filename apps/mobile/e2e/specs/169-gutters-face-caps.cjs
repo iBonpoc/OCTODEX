@@ -1,7 +1,7 @@
 /**
  * e2e 169 — лицевая сторона, заглушки L/R и углы (просьба основателя 08.11; docs/specs/33-gutters-canvas.md П20.11).
  * Every view.
- * - a gutter drawn → two end caps on the canvas, one «L» and one «R», and a face line beside the run;
+ * - a gutter drawn → two end caps on the canvas, one «L» and one «R», and the house's band beside the run: the other side is its face (#5521);
  * - a tap on a cap → both caps swap (L ↔ R);
  * - a second gutter from its end, turning → a corner (a mark and a chip), the caps where the runs meet are gone;
  * - a tap on the corner → the sheet «Угол» → the other kind → the chip says it; the caps swap with it;
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   await waitFor(async () => Object.keys(await caps()).length === 2, "two end caps");
   const c0 = await caps();
   h.expect(Object.values(c0).sort().join() === "L,R", `one L and one R (${JSON.stringify(c0)})`);
-  h.expect((await svg().locator('[id^="face-"]').count()) === 1, "a face line beside the run");
+  h.expect((await svg().locator('[id^="house-"]').count()) === 1, "the house's band beside the run: the other side is its face (#5521)");
 
   // a tap on a cap picks; the second one opens its sheet, where the caps swap
   const firstCap = Object.keys(c0)[0];

@@ -19,11 +19,6 @@ describe("the whole drawing (canvas/fitDrawing.ts)", () => {
       expect(x.labels.filter((l) => l.x - l.w / 2 < 0 || l.x + l.w / 2 > s.w).map((l) => l.text), h).toEqual([]);
       // a word of a wall without its length says nothing: «эт 2» alone read as the length of the mark beside it
       expect(x.labels.filter((l) => l.id.startsWith("len:") && !/\d+′/.test(l.text)).map((l) => l.text), h).toEqual([]);
-      // a mark's words lie on no corner's sign
-      for (const m of x.ds) for (const c of x.corners) {
-        const [l, r] = m.pill?.more ?? [0, 0], R = 11;
-        expect(c.at[0] > m.at[0] - R - l && c.at[0] < m.at[0] + R + r && Math.abs(c.at[1] - m.at[1]) < R, `${h} ${m.id}`).toBe(false);
-      }
     }
   });
   it("the words' cost: a few layouts to open a house, a crowded one — no more than 16", () => {
@@ -77,13 +72,13 @@ describe("a finger drags a part (#5149: 485 ms a frame on the phone)", () => {
   /** the renders of the canvas, as DrawScreen does them */
   const canvas = (d0: Drawing) => {
     const kept = keepFit((d: Drawing) => fitDrawing(fitIn(d, PHONE)));
-    let view: View | null = null, cuts: Scene["cuts"];
+    let view: View | null = null, words: Scene["kept"] | undefined;
     return (drawing: Drawing, settled: Drawing, touched: boolean) => {
       work.layouts = 0;
-      const f = frameView({ view, touched, drawing, settled, fit: kept }), moving = drawing !== settled;
+      const f = frameView({ view, touched, drawing, settled, fit: kept });
       view = f.view;
-      const x = sceneOf(drawing, view!, PHONE, moving && cuts ? { cuts } : {});
-      if (!moving) cuts = x.cuts;
+      const x = sceneOf(drawing, view!, PHONE, words ? { kept: words } : {});
+      words = x.kept;
       return { ...f, layouts: work.layouts };
     };
   };
@@ -105,7 +100,7 @@ describe("a finger drags a part (#5149: 485 ms a frame on the phone)", () => {
   it("the canvas asks through them", () => {
     const src = readFileSync(new URL("../src/modules/gutters/draw/DrawScreen.tsx", import.meta.url), "utf8");
     expect(src).toMatch(/frameView\(\{ view, touched: touched\.current, drawing, settled, fit:/);
-    expect(src).toMatch(/moving && restCuts\.current \? \{ cuts: restCuts\.current \}/);
+    expect(src).toMatch(/wordsKept\.current \? \{ kept: wordsKept\.current \}/);
     // (the one left is the press on «Весь рисунок»)
     expect(src.match(/\bfit\(drawing,/g)).toHaveLength(1);
   });

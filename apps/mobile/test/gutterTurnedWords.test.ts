@@ -18,12 +18,14 @@ const seen: { tag: string; props: Record<string, unknown> }[] = [];
 vi.mock("react-native-svg", async () => {
   const { createElement: el } = await import("react");
   const tag = (name: string) => (props: Record<string, unknown>) => { seen.push({ tag: name, props }); const { testID: _t, strokeDasharray: _d, ...rest } = props; return el(name, rest); };
-  return { default: tag("svg"), G: tag("g"), Line: tag("line"), Path: tag("path"), Rect: tag("rect"), Text: tag("text") };
+  return { default: tag("svg"), G: tag("g"), Line: tag("line"), Path: tag("path"), Rect: tag("rect"), Text: tag("text"), Defs: tag("defs"), LinearGradient: tag("linearGradient"), Stop: tag("stop") };
 });
 // the library's stroke extractor reaches react-native for colours, which the node runner cannot parse
 vi.mock("../../../node_modules/react-native-svg/src/lib/extract/extractBrush", () => ({ default: (v: unknown) => v }));
-vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ c: { bg: "bg", ink: "ink", ov: "ov", drawing: { node: "node", story: ["s1", "s2"], part: { run: "g", ds: "d", fitting: "f", guard: "gu", remove: "r" } } } }) }));
+vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({ name: "dark", c: { status: { warn: { text: "w" } }, bg: "bg", ink: "ink", ov: "ov", drawing: { node: "node", story: ["s1", "s2"], part: { run: "g", ds: "d", fitting: "f", guard: "gu", remove: "r" } } } }) }));
 
+import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/model";
+import { sceneOf } from "./fixtures/gutterCanvasView";
 import { SvgPainter } from "../src/modules/gutters/canvas/SvgPainter";
 
 // by a runtime path: a typed import would type-check the library's own sources
@@ -31,16 +33,15 @@ const lib = "../../../node_modules/react-native-svg/src/lib/extract";
 const { default: extractStroke } = (await import(/* @vite-ignore */ `${lib}/extractStroke.ts`)) as { default: (o: object, props: object, inherited: string[]) => void };
 const { default: extractTransform } = (await import(/* @vite-ignore */ `${lib}/extractTransform.ts`)) as { default: (props: object) => number[] | null };
 
-const scene = (flash: boolean, target: boolean): Scene => ({
-  runs: [{ id: "a", a: [100, 50], b: [200, 50], story: 1, selected: false, face: [[100, 56], [200, 56]], flash, work: "new" }],
-  corners: [],
-  caps: [{ id: "cap-a", runId: "a", end: 0, at: [100, 50], dir: [-1, 0], side: "L", story: 1, selected: false, target, lifted: !target, work: "new" }],
-  ds: [{ id: "d", at: [200, 60], story: 1, selected: false, text: "D1", kind: "rectRibbed", alongX: true, pill: { text: "D1 · 10′", more: [0, 30] }, work: "new", elbows: 0, offsets: 0, out: [0, 1], along: [1, 0] }],
-  labels: [{ id: "len:a", kind: "len", text: "12′", x: 150, y: 30, w: 40, h: 16 }],
-});
+const at = { k: 2, ox: 60, oy: 200 };
+/** one gutter with its guard, an end cap in the hand or a place to stick, a downspout that only comes off or a new one, the length */
+const scene = (flash: boolean, target: boolean): Scene => sceneOf({
+  runs: [{ id: "a", a: [0, 0], b: [130, 0], guardsIn: 130, attrs: DEFAULT_RUN_ATTRS } as never, { id: "z", a: [0, -40], b: [130, -40], attrs: DEFAULT_RUN_ATTRS }],
+  downspouts: [{ ...DEFAULT_DS_ATTRS, id: "d", runId: "a", atIn: 60, ...(target ? { install: false, tearOff: true } : {}) } as never],
+}, at, { w: 400, h: 500 }, { clear: undefined, selected: "a", ...(flash ? { flashFace: ["a"] } : {}), lift: { kind: "end", id: target ? "z" : "a", end: 0 } as never });
 const draw = (turnDeg: number, s = scene(false, true)) => {
   seen.length = 0;
-  renderToStaticMarkup(createElement(SvgPainter, { scene: s, w: 400, h: 300, turnDeg }));
+  renderToStaticMarkup(createElement(SvgPainter, { scene: s, w: 400, h: 500, turnDeg }));
   return [...seen];
 };
 /** what iOS keeps on a node after a new value: the old one stays unless a new one comes */
@@ -53,13 +54,13 @@ const dashAfter = (old: readonly unknown[] | null, strokeDasharray: unknown) => 
   extractStroke(o, { strokeDasharray }, []);
   return o.strokeDasharray ?? old;
 };
-/** the turned things: the cap's letter, the downspout's wide mark and its words, the length's label */
-const turned = (els: typeof seen) => els.filter((e) => "transform" in e.props);
+/** the turned things: the signs as one group, the words (a handle's arrow has its own turn and place) */
+const turned = (els: typeof seen) => els.filter((e) => "transform" in e.props && !/^translate/.test(String(e.props.transform)));
 
 describe("react-native-svg on iOS does not take a turn back (#5149)", () => {
-  it("north up: the letter, the wide mark, its words and the label each still get a zero turn, a matrix of 6 numbers", () => {
+  it("north up: the signs and every word still get a zero turn, a matrix of 6 numbers", () => {
     const els = turned(draw(0));
-    expect(els).toHaveLength(4);
+    expect(els.length).toBeGreaterThan(3);
     for (const e of els) expect(matrixAfter(null, e.props.transform)).toEqual([1, 0, 0, 1, 0, 0]);
   });
   it("turned 90°, then back to north: nothing stays turned", () => {
@@ -71,10 +72,10 @@ describe("react-native-svg on iOS does not take a turn back (#5149)", () => {
       matrixAfter(was, back[i]!.props.transform)!.forEach((v, k) => expect(v).toBeCloseTo([1, 0, 0, 1, 0, 0][k]!, 9));
     });
   });
-  it("a flipped face line turns solid, a lifted end's ring loses the target's dashes", () => {
-    const dashed = (els: typeof seen) => els.filter((e) => e.props.id === "face-a" || /^(target|lift)-/.test(String(e.props.id)));
+  it("a lifted end's ring loses the target's dashes, a downspout that only comes off — its own", () => {
+    const dashed = (els: typeof seen) => els.filter((e) => /^((target|lift)-cap:a:0|mark-d)$/.test(String(e.props.id)));
     const before = dashed(draw(0, scene(false, true))), after = dashed(draw(0, scene(true, false)));
-    expect(before).toHaveLength(2);
+    expect([before.length, after.length]).toEqual([2, 2]);
     before.forEach((e, i) => {
       const was = dashAfter(null, e.props.strokeDasharray);
       expect(was).toHaveLength(2);

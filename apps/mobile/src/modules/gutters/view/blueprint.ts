@@ -1,7 +1,8 @@
 /**
  * «Чертёж как на бумаге» (founder 10.11, #739; spec 33 П24.8): the measurement as a drawing sheet — white paper, thin
  * black lines, a dimension line beside every gutter (extension lines, slash ticks, the length over it), the gutter's
- * number in a circle, downspouts «D1», corners «outside 90°», end caps as a tick across the end, and a title block
+ * number in a circle, downspouts «D1», corners «outside 90°», end caps as a tick across the end, the canvas's own signs in black (#5521: slant strokes on the
+ * house's side, a guard's mesh and the old gutter with crosses on the face's, a splash guard's shield), and a title block
  * (company, address, date). No scale bar (#4333, founder 13.12: «масштаб не указывать» — the lengths are written). One sheet for «Просмотр замера», both PDFs and the estimate's
  * page: pure data — the core's attached-page shapes (features/docPages, П24.7), drawn by the core on screen and paper.
  * No prices. Sizes are tokens (drawingPrint), colours are print ink names; the storey is a word («эт 2»), never a colour.
@@ -13,9 +14,12 @@ import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import type { DocAttachPage, DocPrim } from "@/features/docPages";
-import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, splashOff, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
+import { segmentHitsBox } from "../canvas/labels";
+import { guardShare, runWork } from "../canvas/partKind";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
+import { along as step, boxOf, dist, gone, hatch, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -81,6 +85,8 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   const m = DP.margin;
   const items: DocPrim[] = [];
   const boxes: Box[] = [];
+  /** the texts alone: a leader never runs over one */
+  const words: Box[] = [];
   const line = (a: [number, number], b: [number, number], sw: number, ink: "ink" | "mut" = "ink") =>
     items.push({ t: "l", x1: r1(a[0]), y1: r1(a[1]), x2: r1(b[0]), y2: r1(b[1]), sw, ink });
   const text = (x: number, y: number, s: string, fs: number, anchor: "start" | "middle" | "end" = "middle") => {
@@ -91,7 +97,9 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     const w = textW(s, fs) + 4, h = fs * 1.3;
     items.push({ t: "r", x: r1(x - w / 2), y: r1(y - h / 2), w: r1(w), h: r1(h) });
     text(x, y + fs * 0.35, s, fs);
-    boxes.push({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
+    const b = { x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 };
+    boxes.push(b);
+    words.push(b);
   };
   const boxAt = (x: number, y: number, s: string, fs: number): Box => {
     const w = textW(s, fs) + 4, h = fs * 1.3;
@@ -215,10 +223,39 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
     // away from the house on the sheet: plan «right of a→b» is (vy, −vx); y is flipped on the sheet
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const out: [number, number] = [-u[1] * sgn, u[0] * sgn];
-    line(a, b, DP.runW);
-    obstacle(a, b);
-    return { r, n: i + 1, a, b, u, out, L };
+    const s = signLine(a, b, out);
+    return { r, n: i + 1, a, b, u, out, L, s, work: runWork(r) };
   });
+  // the signs of the canvas (canvas/signShapes.ts), black on white: under the lines — the house's side in slant strokes
+  const segs = (qs: readonly (readonly Pt[])[], sw: number) => qs.forEach((q) => q.forEach((p, i) => i && line([q[i - 1]![0], q[i - 1]![1]], [p[0], p[1]], sw)));
+  const ofRun = new Map(geo.map((g) => [g.r.id, g]));
+  const joints = found.flatMap((f) => {
+    const [p, q] = f.runs.map((x) => { const g = ofRun.get(x.id); return g && { g, d: (x.end ? [-g.u[0], -g.u[1]] : g.u) as Pt }; });
+    if (!p || !q) return [];
+    return [{ f, at: at(f.at, panelOf[p.g.n - 1]), out: mitre(p.g.out, q.g.out), d1: p.d, d2: q.d, room: Math.min(p.g.L, q.g.L) }];
+  });
+  const atCorner = (p: Pt) => joints.some((j) => dist(j.at, p) < 1);
+  /** a page takes 3000 pieces (docPages.ts): the strokes of a very long drawing stand rarer */
+  const rare = Math.max(1, geo.reduce((n, g) => n + g.L, 0) / 6000);
+  for (const g of geo) segs(hatch(g.s, DP.runW, DP.hatch, DP.hatchStep * rare), DP.signW);
+  for (const g of geo) {
+    const off = g.work === "remove", guard = guardShare(g.r);
+    line(g.a, g.b, off ? DP.thinW : DP.runW);
+    obstacle(g.a, g.b);
+    const busy = d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
+    if (guard) { const m = mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare); segs(m.ties, DP.signW); m.ties.filter((_, i) => !i || dist(m.ties[i]![0]!, m.ties[i]![1]!) > DP.tick * 2).forEach(([p, q]) => obstacle([p![0], p![1]], [q![0], q![1]])); }
+    if (g.work !== "new") { const x = gone(g.s, 0.5, off ? 0 : DP.tick * (guard ? 2.6 : 1.5)); if (!off) { segs([x.line], DP.signW); obstacle([x.line[0][0], x.line[0][1]], [x.line[1][0], x.line[1][1]]); } segs(x.crosses, DP.thinW); }
+  }
+  // corners: inside — an angle in the corner, with its splash guard a shield before it; outside — a bracket round it
+  for (const { f, at: p, out, d1, d2, room } of joints) {
+    const leg = Math.min(DP.tick * 1.6, room / 3), near = d.downspouts.some((s) => { const g = ofRun.get(s.runId); return g && f.runs.some((x) => x.id === s.runId) && dist(step(g.a, g.u, (g.L * s.atIn) / (runLengthIn(g.r) || 1)), p) < DP.dsR + leg + 1; });
+    if (leg < DP.tick / 2) continue;
+    const sg = d.corners?.[f.id]?.splashGuard ?? (f.kind === "in" && !splashOff(d, f));
+    if (f.kind === "in") {
+      if (!near) for (const k of [0.4, 0.7, 1]) { const [, x, y] = insideCorner(p, d1, d2, leg * k); segs([[x, y]], DP.thinW); }
+      if (sg) { const s = shield(p, unit([d1[0] + d2[0], d1[1] + d2[1]]), leg + DP.dsR + DP.extGap, Math.min(DP.tick * 1.6, room / 2), DP.tick); segs([[...s.q, s.q[0]]], DP.thinW); segs(s.ribs, DP.signW); boxes.push(boxOf(s.q, 1)); }
+    } else if (!near) segs([outsideCorner(p, out, d1, d2, DP.extGap, leg)], DP.thinW);
+  }
 
   // end caps: a tick across the end
   for (const g of geo) {
@@ -398,7 +435,7 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
   // downspouts (#4157): the mark of its kind on the gutter — a square or a circle, ribs inside the square or ticks round the circle
   // (canvas/dsMark.ts; the primitives of a PDF page are lines, circles and paper boxes — docPages.ts), «D1» on the house side,
   // moved along if the place is taken
-  const byId = new Map(geo.map((g) => [g.r.id, g]));
+  const byId = ofRun;
   const nos = partNos(d);
   const dsNo = nos.ds;
   /** «D5 · 20′» — none: this paper says no length (no rules named) or this downspout has none */
@@ -487,9 +524,10 @@ export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = 
       const c = Math.cos((turn * Math.PI) / 180), sn = Math.sin((turn * Math.PI) / 180);
       tries.push([p[0] + (ux * c - uy * sn) * w * r, p[1] + (ux * sn + uy * c) * w * r]);
     }
-    let q = tries.find((c) => free(boxAt(c[0], c[1], s, DP.fontSm))) ?? tries[tries.length - 1]!;
+    const open = (c: [number, number]) => free(boxAt(c[0], c[1], s, DP.fontSm)), far = (c: [number, number]) => Math.hypot(c[0] - p[0], c[1] - p[1]) > w * 1.6;
+    const q = tries.find((c) => open(c) && !(far(c) && words.some((b) => segmentHitsBox(p, c, b)))) ?? tries.find(open) ?? tries[tries.length - 1]!;
     // a word that had to move far from its corner keeps a thin leader to it
-    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > w * 1.6) {
+    if (far(q)) {
       const lx = q[0] - p[0], ly = q[1] - p[1], ll = Math.hypot(lx, ly) || 1;
       line([p[0] + (lx / ll) * DP.numR, p[1] + (ly / ll) * DP.numR], [q[0] - (lx / ll) * Math.min(textW(s, DP.fontSm) / 2, ll / 2), q[1] - (ly / ll) * DP.fontSm * 0.65], DP.thinW, "mut");
     }

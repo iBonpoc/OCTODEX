@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await check(await read(), 3);
   await h.shot("labels-zoomed-out");
   // nearer to the broken line, step by step, till a corner's word finds room
-  const knee = await p.evaluate(() => { const l = document.getElementById("face-e2e259-k4").previousElementSibling, svg = document.querySelector('[data-testid="draw-svg"]'), o = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: o.x - vb.x + +l.getAttribute("x1"), y: o.y - vb.y + +l.getAttribute("y1") }; });
+  const knee = await p.evaluate(() => { const l = document.getElementById("run-e2e259-k4"), svg = document.querySelector('[data-testid="draw-svg"]'), o = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: o.x - vb.x + +l.getAttribute("x1"), y: o.y - vb.y + +l.getAttribute("y1") }; });
   let seen = 0;
   for (let i = 0; i < 12 && !seen; i++) {
     await p.mouse.move(knee.x, knee.y);
