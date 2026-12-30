@@ -621,8 +621,13 @@ export function Sheet({
   }, [visible, drag, fade]);
   // iOS: the owner closed it (by itself, or at a moment of its own while the sheet was going out): the exit that was under
   // way is void — a late end of it asks nothing — and the owner may let the data go now (the Modal is gone at once)
+  // #5505: only a sheet that stood on the screen has left it — one mounted closed tells nobody «gone» (the estimate's and
+  // the job's «Направление» picker opened «Сведения» by itself with every opening of the screen on iPhone)
+  const wasUp = useRef(false);
   useEffect(() => {
-    if (!before || visible) return;
+    if (visible) wasUp.current = true;
+    if (!before || visible || !wasUp.current) return;
+    wasUp.current = false;
     session.current++;
     leaving.current = false;
     setGoingOut(false);

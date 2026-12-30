@@ -26,6 +26,9 @@ export const canSnoozeTo = (day: DayKey, now: number = Date.now(), tz: string = 
 /** when a reason put off to `day` comes back: 00:00 of that day in the company's zone */
 export const snoozeUntil = (day: DayKey, tz: string = getZone()): string => wallToInstant(day, 0, tz);
 
+/** #5505 «Понятно»: put off for good — the same record of the company, a day that never comes */
+export const ACKED_UNTIL = "2100-01-01T00:00:00.000Z";
+
 /** is the reason still put off now */
 export function isSnoozed(db: Pick<DB, "attentionSnoozes">, itemId: string, now: number = Date.now()): boolean {
   const s = db.attentionSnoozes?.find((x) => x.itemId === itemId);
