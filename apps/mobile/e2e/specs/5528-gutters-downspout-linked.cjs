@@ -264,7 +264,7 @@ exports.run = async (h) => {
     await typeQty(8);
     await settle(p);
     const b = await tid(`est-linked-${answer}`).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];
-    // (`delay` stands between the first tap's end and the second one too)
+    // (each tap is held for `ms`, `ms` between them: the second one of 150 begins under the leaving window and is lifted after it)
     await p.mouse.click(...at, { clickCount: 2, delay: ms });
     await gone();
     await settle(p, { quietMs: 600 });

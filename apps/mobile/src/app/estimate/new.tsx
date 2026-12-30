@@ -622,6 +622,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     later(() => setLinkedUp(true), 0);
     return true;
   };
+  /** a tap on the bottom bar that began while the answered window was leaving: the second one of a double tap on its button, lifted when the window has gone
+   *  already. When it BEGAN decides; the next tap is a press as ever */
+  const lateTap = useRef(false);
+  const onBar = (f: () => void) => () => {
+    const late = lateTap.current || !!linkedHeld.current?.answered;
+    lateTap.current = false;
+    if (!late) f();
+  };
   const answerLinked = (change: boolean) => {
     const held = linkedHeld.current;
     if (!linked || !linkedUp || !held || held.answered) return;
@@ -1116,7 +1124,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, []);
   const goProblem = (list = queue) => {
     const x = nextProblem(list, probLast, docOrder);
-    if (!x || linkedHeld.current?.answered) return;
+    if (!x) return;
     // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
     if (openId !== x.lineId && !leaveRow(false, () => afterAsk.current.goProblem(list))) return;
     setProbLast({ lineId: x.lineId, kind: x.kind });
@@ -1152,7 +1160,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // module's window; chosen — the draft is counted again and its card opens
   const hold = existing && !signed && !clientScreen && !tplEdit && openIds(doc).size ? estimateNotes(db, existing).find((n) => n.hold)?.hold : undefined;
   const problemRow = hold ? (
-      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={{ label: t("est.open.choose"), onPress: () => void save(false, undefined, hold.href) }} />
+      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={{ label: t("est.open.choose"), onPress: onBar(() => void save(false, undefined, hold.href)) }} />
     ) :
     problemFacts.length && !signed && !clientScreen ? (
       <Banner
@@ -1162,7 +1170,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         wordsInMenu
         title={problemSaid.join(" · ")}
         facts={problemFacts}
-        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: () => goProblem() }}
+        action={{ label: t(problems.noPrice.length ? "est.np.action" : "est5146.setCost"), onPress: onBar(() => goProblem()) }}
       />
     ) : null;
   const clientLocked = !tplEdit && !canChangeEstimateClient(existing?.status);
@@ -1670,7 +1678,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
-  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => linkedHeld.current?.answered ? undefined : addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
+  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: onBar(() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))), testID: "est-add", anchor: addRef };
   const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
     { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
     { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
@@ -1690,7 +1698,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const sec = id ? layoutOpt.sections?.find((x) => x.id === id) : undefined;
     return sec ? secTitle(sec) : t("est.sec.loose");
   };
-  const stepRow = tplEdit ? null : <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step} aside={aside} total={barShown ? total : null} above={barShown ? problemRow : null} />;
+  const stepRow = tplEdit ? null : (
+    <View onStartShouldSetResponderCapture={() => { lateTap.current = !!linkedHeld.current?.answered; return false; }}>
+      <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={{ ...step, onPress: onBar(step.onPress) }} aside={aside && { ...aside, onPress: onBar(aside.onPress) }} total={barShown ? total : null} above={barShown ? problemRow : null} />
+    </View>
+  );
   function onAdd(k: string) {
     if (k === "new") addNew();
     else if (k === "catalog") openCatalog();
