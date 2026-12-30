@@ -248,11 +248,6 @@ describe("row actions: menu, swipe and screen reader share one list (DS Б13, Р
   it("a module's line has «Переместить» too (#4839: inside its own section) — the gesture is a button as well", () => {
     expect(rowActions(line({ source: mark }), {}).menu).toContain("move");
   });
-  it("the template editor keeps no hidden line: no hide / show", () => {
-    const a = rowActions(line(), { noHide: true });
-    expect(a.menu).not.toContain("hide");
-    expect(a.swipeRight).toEqual([]);
-  });
   it("a signed estimate has no actions at all", () => {
     expect(rowActions(line(), { locked: true })).toEqual({ menu: [], swipeLeft: [], swipeRight: [] });
   });

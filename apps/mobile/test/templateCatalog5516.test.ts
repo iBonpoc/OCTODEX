@@ -12,12 +12,12 @@ vi.mock("expo-clipboard", () => ({}));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 
-import { DEFAULT_TAX, computeCustomOption, type CustomLine } from "@octo/estimating-engine";
+import { DEFAULT_TAX, computeCustomOption, optionProfit, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem, EstimateDoc } from "../src/data/types";
 import { editClean } from "../src/features/catalogEdit";
-import { catalogItemEconomics, clientDoc, linesFromCatalog, newLine, normalizeDoc } from "../src/features/estimateDoc";
-import { replaceLine } from "../src/features/estimateRows";
-import { fromTemplate } from "../src/features/estimateTemplate";
+import { catalogItemEconomics, clientDoc, lineMarks, linesFromCatalog, newLine, noPriceMark, normalizeDoc, sendIssues } from "../src/features/estimateDoc";
+import { cameHidden, replaceLine, rowActions, setHidden } from "../src/features/estimateRows";
+import { fromTemplate, splitCosts, templateForEdit, toTemplateDoc, validTemplateDoc } from "../src/features/estimateTemplate";
 
 const item = (id: string, x: Partial<CatalogItem>): CatalogItem => ({ id, kind: "service", name: id, unit: "ea", priceCents: 0, ...x });
 const ads = item("Ads", { costCents: 15000 });
@@ -78,6 +78,53 @@ describe("4. a cost of $0 written on purpose", () => {
     expect(catalogItemEconomics(free, [free])).toEqual({ costCents: 0, priceCents: 15000, marginPct: "100.0" });
     expect(linesFromCatalog(free, [free])[0]!.unitCostCents).toBe(0);
     expect(catalogItemEconomics(visit, [visit]).costCents).toBeNull();
+  });
+});
+
+describe("5. the review of #5516", () => {
+  it("a hidden line of a template with «нет цены»: hidden, the mark is off, the send is open; a shown one keeps the mark", () => {
+    const tpl = toTemplateDoc(doc([line("a", { unitPriceCents: 20000 }), line("h", { source: noPriceMark(), clientVisible: false }), line("hc", { catalogItemId: "Free", source: noPriceMark(), clientVisible: false }), line("s", { source: noPriceMark() })]), true);
+    const r = fromTemplate(tpl, [item("Free", {})], {}, true);
+    const [, h, hc, s] = r.doc.options[0]!.lines;
+    expect([h, hc].map((l) => [l!.clientVisible, l!.source, lineMarks(l!)])).toEqual([[false, undefined, []], [false, undefined, []]]);
+    expect(sendIssues(r.doc).noPrice.map((x) => x.lineId)).toEqual([s!.id]);
+    expect(r.checkPrice).toEqual([s!.id]);
+  });
+  it("hidden in the template's editor — kept by the save, by the server's form and by the next opening; an old shown $0 line is not hidden by itself", () => {
+    const x = { id: "t", name: "T", doc: doc([line("ads", { catalogItemId: "Ads" }), line("b")]), costs: { ads: 15000 } } as Parameters<typeof templateForEdit>[0];
+    const open = templateForEdit(x, true);
+    expect(open.options[0]!.lines.map((l) => l.clientVisible)).toEqual([undefined, undefined]);
+    expect(rowActions(open.options[0]!.lines[0]!, {}).swipeRight).toEqual(["hide"]);
+    const lines = setHidden(open.options[0]!.lines, "ads", "hide") as CustomLine[];
+    const sent = splitCosts(toTemplateDoc({ ...open, options: [{ ...open.options[0]!, lines }] }, true, false, true));
+    expect(validTemplateDoc(sent.doc, sent.costs)).toBe(true);
+    const back = JSON.parse(JSON.stringify(sent.doc)) as EstimateDoc;
+    expect(templateForEdit({ ...x, doc: back, costs: sent.costs }, true).options[0]!.lines.map((l) => l.clientVisible)).toEqual([false, undefined]);
+    expect(fromTemplate(back, [ads], sent.costs, true).doc.options[0]!.lines[0]).toMatchObject({ clientVisible: false, unitPriceCents: 0, unitCostCents: 15000 });
+  });
+  it("what came hidden from the catalog is named, so the screen can say it; nothing hidden — nothing said", () => {
+    const [a] = linesFromCatalog(ads, [ads]);
+    const [v] = linesFromCatalog(visit, [visit]);
+    expect(cameHidden([v!])).toBeNull();
+    expect(cameHidden([v!, a!])).toEqual({ ids: [a!.id], name: "Ads" });
+    const [b] = linesFromCatalog(ads, [ads]);
+    expect(cameHidden([a!, b!])).toEqual({ ids: [a!.id, b!.id], name: null });
+  });
+  it("«Заменить» a line with «нет цены» on an expense: hidden at $0 on purpose, the send is not held; the module's mark stays", () => {
+    const [free] = linesFromCatalog(ads, [ads]);
+    const module = { module: "m", key: "k", noPrice: true } as unknown as CustomLine["source"];
+    const lines = [replaceLine(line("x", { source: noPriceMark() }), free!), replaceLine(line("y", { source: module }), free!)];
+    expect(sendIssues(doc(lines)).noPrice).toEqual([]);
+    expect(lines[1]!.source).toEqual({ module: "m", key: "k" });
+    expect(replaceLine(line("y", { source: module }), linesFromCatalog(item("x", {}), [])[0]!).source).toEqual(module);
+  });
+  it("«Заменить» an add-on on an expense: no longer the client's choice, its cost is in the profit; on a priced thing — still an add-on", () => {
+    const old = line("x", { unitPriceCents: 5000, optional: true, selected: false });
+    const spent = replaceLine(old, linesFromCatalog(ads, [ads])[0]!);
+    expect(spent).toMatchObject({ clientVisible: false, unitCostCents: 15000 });
+    expect(spent.optional).toBeUndefined();
+    expect(optionProfit({ id: "o", name: "", lines: [line("a", { unitPriceCents: 20000, unitCostCents: 0 }), spent] }, doc([]).settings).whole.profitCents).toBe(5000);
+    expect(replaceLine(old, linesFromCatalog(visit, [visit])[0]!).optional).toBe(true);
   });
 });
 

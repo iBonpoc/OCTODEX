@@ -1064,7 +1064,6 @@ export const en: Dict = {
   "est.row.hide": "Hide from the client",
   "est.row.show": "Visible to the client",
   "est.row.hideNeedZero": "A line can be hidden when its price is $0",
-  "est.row.hideTpl": "Hiding a line is not kept in a template yet",
   "est.row.hidden": "Hidden from client",
   "est.row.hiddenToast": "Line hidden from the client",
   "est.row.shownToast": "Line shown to the client",
@@ -8160,6 +8159,9 @@ export const en: Dict = {
   "est5516.revenue": "Revenue",
   "est5516.spend": "Expenses",
   "est5516.noCost": "Cost not entered: {n}",
+  "est5516.hidden": "{name} — hidden from the client",
+  "est5516.hiddenN": "Hidden from the client: {n}",
+  "est5516.show": "Show",
   // #5505 — «Требует действия»: the replaced price («att5505»)
   "att5505.recalcSeen": "Removed from «Needs action»",
   "att5505.openPrice": "Open the price",

@@ -1063,7 +1063,6 @@ export const ru = {
   "est.row.hide": "Скрыть от клиента",
   "est.row.show": "Видно клиенту",
   "est.row.hideNeedZero": "Скрыть можно позицию с ценой $0",
-  "est.row.hideTpl": "В шаблоне скрытие позиции пока не сохраняется",
   "est.row.hidden": "Скрыто от клиента",
   "est.row.hiddenToast": "Позиция скрыта от клиента",
   "est.row.shownToast": "Позиция снова видна клиенту",
@@ -8161,6 +8160,9 @@ export const ru = {
   "est5516.revenue": "Выручка",
   "est5516.spend": "Расходы",
   "est5516.noCost": "Себестоимость не вписана: {n}",
+  "est5516.hidden": "{name} — скрыта от клиента",
+  "est5516.hiddenN": "Скрыты от клиента: {n}",
+  "est5516.show": "Показать",
   // #5505 — «Требует действия»: the replaced price («att5505»)
   "att5505.recalcSeen": "Убрано из «Требует действия»",
   "att5505.openPrice": "Открыть цену",

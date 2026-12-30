@@ -99,8 +99,6 @@ export interface LineRowProps {
   /** #3854: a line that takes work away (a change order's «Убрать из работ»): its sum in the open row with a minus, as the
    *  folded row's `total` (the price is typed as it is; the estimate never passes it) */
   minus?: boolean;
-  /** the template editor: a hidden line is not kept in a template yet (the server does not take it) — no «Скрыть» */
-  noHide?: boolean;
   /** the open row's place in the catalog (not for the tech): in it already, or the choice to save it and what the engine says */
   catalog?: { linked: boolean };
   /** «Добавить в каталог» is in the «⋯» (not the tech's; not for a line that is in the catalog already) */
@@ -202,7 +200,7 @@ function LineRowView(p: LineRowProps) {
   const marks = lineMarks(l);
   const kept = keptPrice(l);
   // one list of what can be done: the «⋯» menu, the swipe and the screen reader's actions all take it (DS Б13, Р2)
-  const acts = rowActions(l, { locked: p.locked, noHide: p.noHide, catalog: p.catalogAdd });
+  const acts = rowActions(l, { locked: p.locked, catalog: p.catalogAdd });
   const META: Record<RowAct, { label: string; icon: IconKey }> = {
     replace: { label: t("est.row.replace"), icon: "refresh" },
     duplicate: { label: t("est.row.duplicate"), icon: "copy" },
@@ -491,11 +489,6 @@ function LineRowView(p: LineRowProps) {
       </View>
       {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the swipe and «⋯ → Скрыть от
           клиента» (a priced one: the item is pale, a press says «Скрыть можно позицию с ценой $0») */}
-      {p.noHide ? (
-        <T v="caption" tone="mut">
-          {t("est.row.hideTpl")}
-        </T>
-      ) : null}
       {p.catalog?.linked ? (
         <>
           <Divider />

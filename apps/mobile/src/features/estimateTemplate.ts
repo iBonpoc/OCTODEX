@@ -174,7 +174,8 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       const id = uid();
       const { unitCostCents: _c, ...rest } = l;
       const line: CustomLine = { ...rest, id, selected: l.optional ? false : l.selected };
-      const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents;
+      // a line hidden from the client is $0 on purpose: «нет цены» is not for it, and it does not hold the send (#5516)
+      const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents && !markedHidden(l);
       const mark = noPriceMark();
       if (l.catalogItemId) {
         const it = catalog.find((x) => x.id === l.catalogItemId);
