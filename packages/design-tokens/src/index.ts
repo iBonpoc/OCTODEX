@@ -868,7 +868,7 @@ export const print = {
 export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
- *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least, `dsHeld` in the hand); `tight` two marks nearer than this stand in one frame;
+ *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `tight` two marks nearer than this stand in one frame;
  *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `hatch` how far the slant strokes on the
  *  house's side reach (#5537: white on a dark edge — seen over any roof, by day and by night), `hatchOff` from the line, one every `hatchStep`, `hatchSlant` along it, `hatchW`
  *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a line's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
@@ -876,7 +876,7 @@ export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR:
  *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
 export const drawSign = {
   near: [11, 17], dsNear: [4, 16],
-  ds: [7, 14], dsMin: 4, dsHeld: 28, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
+  ds: [7, 14], dsMin: 4, flagPole: 64, flagSide: 40, flagW: 1.5, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
   run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
   hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
   mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],

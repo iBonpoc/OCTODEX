@@ -75,6 +75,8 @@ import type { GutterProfile } from "@octo/estimating-engine";
 import { dsKindWords, runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
+import { DsFlag } from "./DsFlag";
+import { flagWay } from "./flagAt";
 import { haptics } from "@/ui/haptics";
 import { markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
@@ -2458,6 +2460,22 @@ function DrawCanvas() {
     return [o.x, o.y];
   };
   const gAo = gA ? outerPt(gA) : null;
+  /** #5546: what the flag of the downspout in the hand says and where it may stand */
+  const flag = (() => {
+    const s = lifted?.kind === "ds" ? drawing.downspouts.find((x) => x.id === lifted.id) : undefined, run = s && drawing.runs.find((x) => x.id === s.runId);
+    if (!s || !run || !view || !size.w) return null;
+    const L = runLengthIn(run), on = (q: P) => outerPt(toScreen(view, q)), a = on(run.a), b = on(run.b), k = L ? s.atIn / L : 0;
+    const way = flagWay(a, b, s.atIn, L), len = way.near.map((x) => `${run.byPhoto ? ABOUT : ""}${fmtLen(x, ch.lenFormat)}`);
+    const name = s.outletOnly ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: nos.ds.get(s.id) ?? 1 });
+    const from = dragRef.current?.kind === "ds" ? dragRef.current.before.downspouts.find((x) => x.id === s.id)?.runId : undefined;
+    return {
+      at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as const,
+      free: { l: covers.l + space[2], t: covers.t + space[2], r: size.w - panelSide - covers.r - space[2], b: size.h - covers.b - space[2] },
+      not: compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 },
+      name: from !== undefined && from !== s.runId ? `${name} · Gutter № ${nos.run.get(s.runId) ?? ""}` : name,
+      far: [`${way.arrows[0]} ${len[0]}`, `${len[1]} ${way.arrows[1]}`] as const,
+    };
+  })();
   // #4094 (founder, #4092): the window of a line never moves the drawing — the view before it opened is the view after it closed.
   // The shift of #4068 (spec 33 П41) is gone: a vertical line never fits above the window, and the person lost the place they were at
   const gBo = gB ? outerPt(gB) : null;
@@ -2676,6 +2694,9 @@ function DrawCanvas() {
 
       {/* the angle beside a free end being swung (#818): «90°» when it is held at a step */}
       {swing && view ? <SwingChip swing={swing} view={view} box={{ w: size.w, h: size.h, top: ins.top + space[8] + space[6] }} gap={dt.labelGap + dt.runWSel} out={outerPt} /> : null}
+
+      {/* a downspout or an outlet in the hand: its flag (#5546) */}
+      {flag ? <DsFlag {...flag} /> : null}
 
       {/* bottom: the toolbar (bottom / right hand / left hand) and the $ — always at the bottom */}
       {/* the word of the grip (founder 09.11): in the middle of the screen, where no edge's frame stands (#4794: at the bottom it lay over the frame) */}

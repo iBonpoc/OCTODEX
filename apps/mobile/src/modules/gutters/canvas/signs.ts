@@ -87,7 +87,7 @@ export function buildSigns(q: SignsIn): Signs {
   const runOf = new Map(runs.map((r) => [r.id, r]));
   const ds: SignDs[] = q.ds.flatMap((x) => {
     const run = runOf.get(homes.get(x.id) ?? "");
-    return run ? [{ id: x.id, src: x, at: outP(x.at), run, size: x.lifted ? S.dsHeld : Math.max(S.dsMin, Math.min(base * (x.outlet ? S.outlet : 1), run.L / 3)) }] : [];
+    return run ? [{ id: x.id, src: x, at: outP(x.at), run, size: Math.max(S.dsMin, Math.min(base * (x.outlet ? S.outlet : 1), run.L / 3)) }] : [];
   });
   const free = ds.filter((x) => !x.src.lifted);
   for (const x of free) for (const o of free) if (o !== x) x.size = Math.max(S.dsMin, Math.min(x.size, dist(x.at, o.at) - S.pick));
@@ -104,7 +104,7 @@ export function buildSigns(q: SignsIn): Signs {
     groups.push({ id, of, one, box, at: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2] });
   }
   /** the marks that are drawn, as boxes */
-  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected && !x.src.lifted ? S.ring / 2 + 1 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
+  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected || x.src.lifted ? S.ring / 2 + 1 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
   const offMarks = (b: SignBox) => !taken.some((m) => boxesMeet(b, boxAt(m.p, m.r * 2, m.r * 2), 0.5));
 
   for (const r of runs) {

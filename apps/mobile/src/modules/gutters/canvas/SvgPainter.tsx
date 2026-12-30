@@ -114,11 +114,11 @@ const CapMark = memo(function CapMark({ k, color, look }: { k: SignCap; color: s
 
 /** a downspout's mark: a small square or disc by its kind (#4157), ribs inside; e2e find it by `ds-<id>`, `mark-<id>` */
 const DsMark = memo(function DsMark({ d, color, look }: { d: SignDs; color: string; look: Look }) {
-  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet || src.lifted, dashed = off && !src.lifted, ring = size + S.ring;
+  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet, dashed = off, ring = size + S.ring;
   return (
     <G id={`ds-${d.id}`}>
-      {src.selected && !src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.lifted || src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
+      {src.selected || src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
+      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
       <Path id={`ribs-${d.id}`} d={dsRibsPath(src.kind, x, y, size) || "M0 0"} stroke={hollow ? color : look.bg} strokeWidth={S.dsRibW} fill="none" />
     </G>
   );

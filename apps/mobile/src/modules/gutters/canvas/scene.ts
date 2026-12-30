@@ -320,7 +320,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     if (x && z > SAY_SPLASH) for (const c of signs.corners) if (c.shield) say({ id: `splash:${c.id}`, forms: forms(x.splash), fs, rank: 15e3, at: c.shield.c, r: 9, out: unit([c.shield.c[0] - c.at[0], c.shield.c[1] - c.at[1]]), own: `splash:${c.id}`, gid: c.src.runId, way: "ring" }, { kind: "splash", ink: "ink" });
     const dsById = new Map(d.downspouts.map((s) => [s.id, s]));
     for (const s of signs.ds) {
-      if (s.group || s.src.lifted) continue; // (in the hand: the finger is on it, its place is said by the chip)
+      if (s.group || s.src.lifted) continue; // (in the hand: its flag says its name and its place, draw/DsFlag.tsx)
       const raw = dsById.get(s.id)!, run = byId.get(raw.runId)!, held = s.src.selected, b = raw.bottom, no = s.src.text;
       const to = !x || z <= SAY_BOTTOM || s.src.outlet ? "" : b?.kind === "drain" ? ` · ${x.drain}` : b?.kind === "extension" ? ` · ${x.ext(b.lengthIn ? fmtLen(b.lengthIn, o.fmt) : "")}`.trimEnd() : "";
       const len0 = s.src.outlet ? undefined : o.dsLenText?.(raw, run.attrs), len = len0 && (z > SAY_LEN || held) ? ` · ${len0}` : "";
