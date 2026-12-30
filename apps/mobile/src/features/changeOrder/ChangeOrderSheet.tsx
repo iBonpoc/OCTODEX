@@ -288,7 +288,8 @@ export function ChangeOrderSheet({
                         : t(kindLabel(it.kind))
                     }
                     onPress={() => {
-                      const got = linesFromCatalog(it, db.catalog);
+                      // a change order keeps no hidden line: what is added is what the client signs
+                      const got = linesFromCatalog(it, db.catalog).map(({ clientVisible: _hidden, ...l }) => l);
                       setLines((ls) => [...ls, ...got]);
                       setOpen(null);
                       linesField.clear();

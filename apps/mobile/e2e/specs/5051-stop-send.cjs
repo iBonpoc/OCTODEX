@@ -143,6 +143,9 @@ exports.run = async (h) => {
       for (const pause of [120, 300, 500]) {
         await typeOver("est-discount-pct", "150");
         await tid("est-discount-bad").waitFor({ timeout: 3000 });
+        // from 820 the buttons stand in the page: the whole button on the screen first, or the stop scrolls to the field and the second tap of
+        // the SAME place falls beside the button (#5516: the totals' card is taller)
+        await tid(btn).evaluate((e) => e.scrollIntoView({ block: "center" }));
         const b = await tid(btn).boundingBox();
         await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
         await p.mouse.down();

@@ -243,11 +243,12 @@ export function ChoiceSection() {
         />
         {/* #5146: the facts that must be read whole — what does not fit goes to a line of its own (the bottom of an estimate line) */}
         <T v="caption" tone="mut">{t("ds.ch.facts.hint")}</T>
-        <FactLine testID="showcase-fact-line" facts={[t("est5146.pf.profit", { v: "$30.00" }), t("est5146.pf.markup", { p: "30" }), t("est5146.pf.margin", { p: "23.1" })]} v="caption" tone="mut" tabular />
+        <FactLine testID="showcase-fact-line" facts={[t("est5146.pf.profit", { v: "$30.00 (23%)" }), t("est5146.own.cost", { v: "$100.00" })]} v="caption" tone="mut" tabular />
         {/* #5161: «word — sum»; the line the block is for is strong */}
         <SumRow testID="showcase-sum-row" label={t("c5161.next.take")} value="−$500.00" />
         <SumRow testID="showcase-sum-row-strong" strong label={t("inv.balance")} value="$300.00" />
-        <StatusNote tone="warn" testID="showcase-fact-line-loss" facts={[t("est5146.pf.loss", { v: "$30.00" }), t("est5146.pf.markup", { p: "−15.8" }), t("est5146.pf.margin", { p: "−18.8" })]} />
+        <SumRow testID="showcase-sum-row-loss" strong tone="bad" label={t("est5146.own.loss")} value="−$114.00 (−6%)" />
+        <StatusNote tone="warn" testID="showcase-fact-line-loss" facts={[t("est5146.pf.loss", { v: "−$30.00 (−19%)" }), t("est5146.own.cost", { v: "$190.00" })]} />
       </Card>
       <Card>
         <T v="heading">{t("ds.ch.done.title")}</T>
