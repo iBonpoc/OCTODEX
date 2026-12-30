@@ -44,7 +44,7 @@ describe("unit:opsTrash — #5432", () => {
     expect(isTrashRefusal(e)).toBe(true);
     expect(isTrashRefusal({ hint: "trash_refused" })).toBe(false);
   });
-  it("a save of an estimate that is in «Корзина»: refused with its own reason, no version is written", async () => {
+  it("С5: a save of an estimate that is in «Корзина»: refused with its own reason, no version is written", async () => {
     estimate = { status: "draft", current_version_id: "v0", customer_id: "c1", property_id: "p1", deleted_at: "2026-12-30T00:00:00Z" };
     const doc = { options: [{ id: "o1", name: "A", lines: [] }], settings: { tax: { enabled: false, rateBps: 0, groups: {} }, deposit: { kind: "none" }, discount: null } };
     const op = { k: "estimate.save", id: "e-1", versionId: "v-1", customerId: "c1", propertyId: "p1", title: "T", doc, costs: {}, totalCents: 0, depositCents: 0, marginPct: null } as unknown as Op;

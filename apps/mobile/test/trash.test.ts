@@ -57,7 +57,7 @@ describe("unit:trash — why it cannot be deleted", () => {
 
 describe("unit:trash — who may delete", () => {
   const d = base({ leads: [lead({ createdBy: "other" })], estimates: [est()], tasks: [task("T", {})], catalog: seed.catalog });
-  it("the owner and the office — any; the others — their own; nobody's catalog but the office's", () => {
+  it("С6: the owner and the office — any; the others — their own; nobody's catalog but the office's", () => {
     for (const role of ["director", "dispatcher"] as const) expect(canTrash(d, role, "lead", "L")).toBe(true);
     for (const role of ["sales", "tech"] as const) {
       expect(canTrash(d, role, "lead", "L")).toBe(false);
@@ -88,7 +88,7 @@ describe("unit:trash — into «Корзина» and back", () => {
     const d = base({ estimates: [est({ status: "sent" })] });
     expect(moveToTrash(d, "estimate", ["E"], AT, "director")).toBe(d);
   });
-  it("the parent in «Корзина» — that one first", () => {
+  it("С3: the parent in «Корзина» — that one first", () => {
     const x = { id: trashId("E"), kind: "estimate" as const, objectId: "E", label: "", at: AT, byId: "me", leadId: "L", kept: { estimates: [est({ leadId: "L" })] } };
     const d = base({ trash: [x, { id: trashId("L"), kind: "lead", objectId: "L", label: "", at: AT, byId: "me", kept: { leads: [lead()] } }] });
     expect(trashParent(d, x)).toBe("lead");
@@ -122,7 +122,7 @@ describe("unit:trash — the server's list", () => {
 });
 
 describe("unit:trash — #5513: a new estimate never takes the id of one in «Корзина»", () => {
-  it("the drawing's estimate gets the next id", () => {
+  it("С5: the drawing's estimate gets the next id", () => {
     const d = base();
     const M = "11111111-1111-4111-8111-111111111111";
     const first = newEstimateId(d, M);

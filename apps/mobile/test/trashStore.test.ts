@@ -158,7 +158,7 @@ describe("unit:trashStore — #5432", () => {
     expect(st(r).db.estimates.some((e) => e.id === sent.id)).toBe(true);
     expect(server.sends).toEqual([]);
   });
-  it("the server refuses (a visit was booked on another phone): a card with the reason, the record is back with the read", async () => {
+  it("С4: the server refuses (a visit was booked on another phone): a card with the reason, the record is back with the read", async () => {
     const r = await signedIn(mine());
     del(r);
     await tick();

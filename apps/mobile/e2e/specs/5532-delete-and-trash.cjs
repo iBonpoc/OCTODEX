@@ -46,20 +46,20 @@ exports.run = async (h) => {
     },
   });
 
-  // 1) a lead with an estimate: pale, the reason under the word; the press explains and leads to «Закрыть лид»
+  // С2 — 1) a lead with an estimate: pale, the reason under the word; the press explains and leads to «Закрыть лид»
   await h.go(`/lead/${L}`);
   const said = await objMoreText(p, "lead-screen", "lead-act-delete");
   h.expect(/Удалить[\s\S]*Есть смета/.test(said), `the pale item names the reason (${said})`);
   await objMore(p, "lead-screen", "lead-act-delete", { confirm: false });
   await h.sheet().waitFor({ timeout: 5000 });
-  h.expect(/Удалить нельзя[\s\S]*Есть смета — лид можно только закрыть/.test(await h.sheet().innerText()), "why, and what can be done");
+  h.expect(/Удалить нельзя[\s\S]*Есть смета — лид можно только закрыть/.test(await h.sheet().innerText()), "С2 why, and what can be done");
   await h.shot("why-not");
   await tid("why-not-go").click();
   await h.sheet().filter({ hasText: "Причина" }).first().waitFor({ timeout: 5000 });
   await pressEscUntilClosed(p);
   h.expect((await h.db()).leads.some((l) => l.id === L), "nothing is deleted");
 
-  // 2) its draft estimate: at once, last in «⋯», the screen closes, «Вернуть» brings it back; then for good
+  // С1 — 2) its draft estimate: at once, last in «⋯», the screen closes, «Вернуть» brings it back; then for good
   const removeEst = async () => {
     await h.go(`/estimate/${E}`);
     await objMore(p, "estimate-screen", "est-act-delete", { confirm: false });
@@ -71,7 +71,7 @@ exports.run = async (h) => {
   await h.shot("toast");
   await tid("toast-undo").click();
   await back(E);
-  h.expect((await h.db()).estimates.some((e) => e.id === E), "«Вернуть» of the toast");
+  h.expect((await h.db()).estimates.some((e) => e.id === E), "С1 «Вернуть» of the toast");
   await removeEst();
 
   // 3) the lead now: nothing on it — deleted
@@ -79,7 +79,7 @@ exports.run = async (h) => {
   await objMore(p, "lead-screen", "lead-act-delete", { confirm: false });
   await inTrash(L);
 
-  // 4) «Корзина» from «⋯» of the leads: both; the estimate waits for its lead
+  // С3 — 4) «Корзина» from «⋯» of the leads: both; the estimate waits for its lead
   await h.go("/leads");
   h.expect((await count(`lead-row-${L}`)) === 0, "not in the list any more");
   await objMore(p, "leads", "leads-more-trash", { confirm: false });
@@ -88,7 +88,7 @@ exports.run = async (h) => {
   h.expect(/Смета · Wrong estimate/.test(row) && /сегодня · ещё 30 дн\./.test(row), `what, when, how long (${row})`);
   await h.shot("trash");
   await tid(`trash-restore-${E}`).click();
-  await h.expectText(/Сначала верните лид/, "the lead first");
+  await h.expectText(/Сначала верните лид/, "С3 the lead first");
   h.expect((await h.db()).trash.length === 2, "nothing moved");
   await tid(`trash-restore-${L}`).click();
   await back(L);
