@@ -74,8 +74,8 @@ describe("unit:trash — the third line of «Корзина»: what the record i
   };
   it("С8: an estimate — its number, client, sum; a draft with no number — without it", () => {
     const d = base({ customers: [c], estimates: [est({ number: "EST-0007", title: "Roof", customerId: "C", totalCents: 54000 })] });
-    expect(line(d, "estimate", "E")).toBe("EST-0007 · Rosa · $540.00");
-    expect(line({ ...d, estimates: [{ ...d.estimates[0]!, number: undefined }] } as unknown as DB, "estimate", "E")).toBe("Rosa · $540.00");
+    expect(line(d, "estimate", "E")).toBe("EST-0007 · Rosa · $540");
+    expect(line({ ...d, estimates: [{ ...d.estimates[0]!, number: undefined }] } as unknown as DB, "estimate", "E")).toBe("Rosa · $540");
   });
   it("С8: a lead and a client — the address, else the phone", () => {
     const l = lead({ address: "1 Main St", city: "Reno, NV", phone: "6265550101" });
