@@ -126,12 +126,13 @@ exports.run = async (h) => {
   // four storeys side by side: from the 2nd up a downspout has two stripes of the colour of the gutter it comes from in 3D (on the plan it is its gutter's own line that says it, #5521); the 1st has none
   await h.go("/module/gutters/draw?m=e2e3dfour");
   await p.waitForSelector('[data-testid="draw-svg"] [id^="run-"]', { state: "attached", timeout: 10000 });
-  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getAttribute("stroke")));
-  h.expect(new Set(plan).size === 4, `the plan: four storeys — four colours of the gutters (${plan})`);
+  const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => [e.id.slice(4), e.getAttribute("stroke")]));
+  const ofRun = Object.fromEntries(plan);
+  h.expect(new Set(Object.values(ofRun)).size === 4 && Object.keys(ofRun).length === 4, `the plan: four storeys — four colours of the gutters (${plan})`);
   await press("draw-3d-toggle");
   await p.waitForSelector('[id^="three-stripe:"]', { state: "attached", timeout: 10000 });
   const solid = await p.evaluate(() => [...document.querySelectorAll('[id^="three-stripe:"]')].map((e) => [e.id.slice(13), e.getAttribute("stroke")]));
-  h.expect(new Set(solid.map((x) => x[0])).size === 3 && solid.every(([, c]) => plan.includes(c)), `3D: 3 of 4 downspouts striped in the colours of the plan's gutters (${JSON.stringify(solid)})`);
+  h.expect(new Set(solid.map((x) => x[0])).size === 3 && solid.every(([id, c]) => ofRun[id.replace(/-d(\d)/, "-0-$1").replace(/:.*$/, "")] === c), `3D: 3 of 4 downspouts, each striped in the colour of its OWN gutter on the plan (${JSON.stringify(solid)})`);
 
   // #5399: the plan is left and come back to as it was: the scale, the place, what is picked; the banner of the plan is not in the volume
   const planNow = () => p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] path')].map((e) => e.getAttribute("d")).join("|"));

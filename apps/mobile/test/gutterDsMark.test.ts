@@ -44,7 +44,7 @@ describe("the mark of a downspout by its kind (#4157)", () => {
     const bp = src("src/modules/gutters/view/blueprint.ts");
     expect(bp).toContain("dsMarkKind(s.shape, s.dsStyle, s.chain)");
   });
-  it("С4. the PDF drawing: a square (a paper box and four lines) or a circle; ribs — two lines inside the square, ticks round the circle", () => {
+  it("С4. the PDF drawing: a filled square (its outline and strokes inside, #5521) or a circle; ribs — two white slits in the square, ticks round the circle", () => {
     const one = (shape: "rect" | "round", dsStyle: "plain" | "corrugated"): DocPrim[] => {
       const d: Drawing = { runs: [{ id: "a", a: [0, 0], b: [240, 0], attrs: DEFAULT_RUN_ATTRS }], downspouts: [{ ...DEFAULT_DS_ATTRS, shape, dsStyle, id: "d1", runId: "a", atIn: 120 }] };
       return blueprint(d, tFor("en"), { company: "Test Gutters LLC", address: "1 Main St", date: "12/11/2026", rough: true }).items;
@@ -56,7 +56,9 @@ describe("the mark of a downspout by its kind (#4157)", () => {
     // the rest of the sheet (title block, dimension lines) is the same for all four: compare with the plain circle
     expect([circles(op), circles(or), circles(rp), circles(rr)]).toEqual([1, 1, 0, 0]);
     expect([sq(rp) - sq(op), sq(rr) - sq(op), sq(or) - sq(op)]).toEqual([4, 4, 0]);
-    expect([thin(rp) - thin(op), thin(rr) - thin(op), thin(or) - thin(op)]).toEqual([0, 2, 8]);
+    expect([thin(rp) - thin(op), thin(rr) - thin(op), thin(or) - thin(op)]).toEqual([0, 0, 8]);
+    const slits = (xs: DocPrim[]) => xs.filter((p) => p.t === "r" && p.w === DP.thinW).length;
+    expect([slits(rp), slits(rr)]).toEqual([0, 2]);
     // only the primitives a PDF page takes (the server checks the same list)
     for (const items of [rp, rr, op, or]) expect(pagesProblem([{ id: "gutters:x", title: "x", w: 800, h: 800, items }])).toBeNull();
   });

@@ -21,6 +21,13 @@ export const endsOf = (d: Pick<Drawing, "runs">, except?: string): P[] => d.runs
 /** where a line starts: on an existing end if the finger is near one */
 export const startAt = (d: Drawing, p: P, tolIn: number): P => snapPoint(p, endsOf(d), tolIn);
 
+/** where a new gutter starts for a finger that took `h` (canvas/touch.ts): from an end — that very end, wherever on its handle the finger is (the handle stands up to
+ *  30 px off the end, farther than an end is looked for: a gutter drawn from it came off the corner, #5521); else as `startAt` */
+export function strokeStart(d: Drawing, h: Hit | null, p: P, tolIn: number): P {
+  const r = h?.kind === "end" ? d.runs.find((x) => x.id === h.id) : undefined;
+  return r && h?.kind === "end" ? (h.end ? r.b : r.a) : startAt(d, p, tolIn);
+}
+
 /** where a line being drawn ends: an existing end wins, else the direction snaps to 45° steps */
 export function endAt(d: Drawing, a: P, p: P, tolIn: number, except?: string): P {
   const ends = endsOf(d, except).filter((e) => e[0] !== a[0] || e[1] !== a[1]);

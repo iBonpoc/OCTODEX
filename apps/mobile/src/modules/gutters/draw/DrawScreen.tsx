@@ -47,7 +47,7 @@ import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
 import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { labelTurnDeg, toInner, toOuter, turned, turnPad, type ScreenBox } from "../canvas/outerTurn";
-import { dsGrab, underFinger } from "../canvas/touch";
+import { dsGrab, dsOfLabel, underFinger } from "../canvas/touch";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
@@ -68,7 +68,7 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -823,7 +823,7 @@ function DrawCanvas() {
       // on an end with «Водосток». «Выбрать» (a quick drag that moved an end) is gone (#687): the length is changed by
       // its label or «Свойства»; handles on the ends of the picked gutter come with #682
       if (tl === "line") {
-        const a = startAt(d, p0, tolIn());
+        const a = strokeStart(d, h, p0, tolIn());
         // on the picked gutter's ring (a free end): along the gutter it is a pull, across it a new gutter (decided on the first move)
         const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && runEnds(d, findCorners(d))[h.id]?.[h.end]?.kind === "cap";
         dragRef.current = { kind: "line", a, from: p0, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
@@ -848,13 +848,14 @@ function DrawCanvas() {
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
         const far = Math.hypot(p[0] - (g.from ?? g.a)[0], p[1] - (g.from ?? g.a)[1]) > tolIn();
-        if (run && far && alongAxis(run, g.a, p, tolIn())) {
+        const from = g.from ?? g.a; // (the finger may hold the handle, off the end: the end goes by its MOVE)
+        if (run && far && alongAxis(run, from, p, tolIn())) {
           // along its own line: the end is taken and follows the finger (it may then leave the line: it swings, #818)
-          dragRef.current = { kind: "pull", ...g.pullable, fromLine: true, from: g.a, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
+          dragRef.current = { kind: "pull", ...g.pullable, fromLine: true, from, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
           takeTick({ kind: "end", id: g.pullable.id, end: g.pullable.end }); // picked up (the «Желоб» stroke turned into a pull)
           setGhost(null);
           setSelected(g.pullable.id);
-          const sw = swingEnd(g.pullable.before, g.pullable.id, g.pullable.end, grabbedEnd(g.pullable.before, g.pullable.id, g.pullable.end, g.a, p), HELD_ORIGINAL, snapIn(), null, why);
+          const sw = swingEnd(g.pullable.before, g.pullable.id, g.pullable.end, grabbedEnd(g.pullable.before, g.pullable.id, g.pullable.end, from, p), HELD_ORIGINAL, snapIn(), null, why);
           if (sw) setDrawing(sw.drawing);
           sayAlong();
           return;
@@ -1007,7 +1008,7 @@ function DrawCanvas() {
       const th = live.r.value;
       const lab = cur.current.canSave ? sceneRef.current?.labels.find((l) => { const q = th ? toOuter(th, l.x, l.y, ex, ey) : { x: ex, y: ey }; return Math.abs(q.x - l.x) <= l.w / 2 && Math.abs(q.y - l.y) <= l.h / 2; }) : undefined;
       // (the lift of a drag is a tap on the spot on the web: it opens no label it ended over — a downspout dragged under its own word, spec 170)
-      if ((lab?.id.startsWith("len:") || lab?.id.startsWith("ds:")) && liftTap.current) return;
+      if ((lab?.id.startsWith("len:") || dsOfLabel(lab?.id)) && liftTap.current) return;
       if (lab?.id === "ruler") return liftTap.current ? undefined : ruler.current.press();
       if (lab?.id.startsWith("len:")) {
         setSelected(lab.id.slice(4));
@@ -1025,7 +1026,7 @@ function DrawCanvas() {
         return;
       }
       // the words of the PICKED one open its window (#5149); «D1» beside a small mark (#5521) is the downspout itself: one tap picks it, as any part
-      if (lab?.id.startsWith("ds:") && cur.current.selected === lab.id.slice(3)) {
+      if (dsOfLabel(lab?.id) && cur.current.selected === dsOfLabel(lab?.id)) {
         setDsBrief(null); // a drawn downspout's own window — all of it (spec 72 С1; code-review #3300)
         setSheet(true);
         return;

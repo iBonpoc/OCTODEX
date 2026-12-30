@@ -290,7 +290,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     });
   }
   const looks = new Map<string, Pick<SceneLabel, "kind" | "ink"> & Partial<Pick<SceneLabel, "story" | "plate" | "edit">>>();
-  const signs = buildSigns({ d, runs, corners, caps, ds, k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), ...(noDs ? { noDs } : {}) });
+  const signs = buildSigns({ d, runs, corners, caps, ds, k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}) });
   const placed = placeWords({ signs, words: words(), viewport: o.viewport, padX: o.padX, ...(o.clear ? { clear: o.clear } : {}), ...(o.kept ? { kept: o.kept } : {}), ...(o.keepAll ? { all: true } : {}) });
   // back into the layer's frame: the painter draws a word at its centre there, turned back about it — level on the screen where it was placed
   const labels = placed.map((p): SceneLabel => {
@@ -325,7 +325,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
       const to = !x || z <= SAY_BOTTOM || s.src.outlet ? "" : b?.kind === "drain" ? ` · ${x.drain}` : b?.kind === "extension" ? ` · ${x.ext(b.lengthIn ? fmtLen(b.lengthIn, o.fmt) : "")}`.trimEnd() : "";
       const len0 = s.src.outlet ? undefined : o.dsLenText?.(raw, run.attrs), len = len0 && (z > SAY_LEN || held) ? ` · ${len0}` : "";
       const more = held && o.fittingText && !s.src.outlet ? dsFittings(raw, o.elbowRules).map(o.fittingText) : [];
-      say({ id: `${s.src.outlet ? "out" : "ds"}:${s.id}`, forms: forms(...(more.length ? [[no + len + to, ...more]] : []), no + len + to, no + to, no), fs, rank: held ? 2e5 : 600 - (s.run.L < 60 ? 50 : 0), at: s.at, r: s.size / 2 + (held ? 6 : 0), out: s.run.n, own: s.id, gid: s.run.id, way: "ring", ...(held ? { held } : {}) }, { kind: "ds", ink: s.src.outlet ? "ink" : "ds", ...(held ? { plate: true } : {}) });
+      say({ id: `${s.src.outlet ? "out" : "ds"}:${s.id}`, forms: forms(...(more.length ? [[no + len + to, ...more]] : []), no + len + to, no + to, no), fs, /* by a short gutter there is one place for two words: the downspout's goes first (its own length is then said from aside, or nearer) */ rank: held ? 2e5 : s.run.L < 60 ? 1001 + s.run.L : 600, at: s.at, r: s.size / 2 + (held ? 6 : 0), out: s.run.n, own: s.id, gid: s.run.id, way: "ring", ...(held ? { held } : {}) }, { kind: "ds", ink: s.src.outlet ? "ink" : "ds", ...(held ? { plate: true } : {}) });
     }
     for (const g of signs.groups) say({ id: g.id, forms: forms(x ? x.group(g.of.length) : `${g.of.length}`), fs, rank: 1150, at: g.at, r: g.one ? ONE : Math.min(g.box.x1 - g.box.x0, g.box.y1 - g.box.y0) / 2, out: g.of[0]!.run.n, own: g.id, gid: g.of[0]!.run.id, way: "lead" }, { kind: "ds", ink: "ds" });
     if (near) for (const c of signs.caps) say({ id: c.id, forms: forms(c.src.side), fs: small, rank: 100, at: c.at, r: 3 + (c.src.selected ? HANDLE_END + HANDLE : 0), out: outV(c.src.dir), own: c.id, way: "tight" }, { kind: "cap", ink: "story", story: c.src.story });

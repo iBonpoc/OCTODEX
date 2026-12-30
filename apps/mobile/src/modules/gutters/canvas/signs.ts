@@ -6,8 +6,10 @@
  */
 import { drawSign as S } from "@octo/design-tokens";
 import type { Drawing } from "../geometry";
+import { dryChains } from "./checks";
+import { clipSegment } from "./labels";
 import type { Scene, SceneCap, SceneCorner, SceneDs, SceneRun } from "./scene";
-import { along, boxAt, boxesMeet, boxOf, dist, gone, insideCorner, mesh, mitre, mix, outsideCorner, polyMeetsBox, shadeBand, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
+import { along, boxAt, boxesMeet, boxOf, dist, gone, insideCorner, mesh, mitre, mix, outsideCorner, shadeBand, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
 
 export interface SignRun extends SignLine {
   id: string; src: SceneRun; w: number;
@@ -32,11 +34,9 @@ export interface Signs {
   flow: Pt[][];
 }
 /** half of a handle's square, the gap from the end to its middle: a free end, a corner */
-export const HANDLE = 8, HANDLE_END = 18, HANDLE_CORNER = 21;
+export const HANDLE = S.handle, HANDLE_END = S.handleEnd;
 /** half of the one mark of two downspouts that stand on each other */
-export const ONE = 4.5;
-/** a mark smaller than this says nothing: it waits for the zoom */
-const LEAST = 2.4;
+export const ONE = S.one;
 
 export interface SignsIn extends Pick<Scene, "runs" | "corners" | "caps" | "ds"> {
   d: Drawing;
@@ -46,6 +46,8 @@ export interface SignsIn extends Pick<Scene, "runs" | "corners" | "caps" | "ds">
   k: number;
   /** a point of the layer on the screen */
   outP: (p: [number, number]) => [number, number];
+  /** the screen and as much round it (a drag shows it before the next scene): no stroke is made farther */
+  seen?: SignBox;
   /** the downspouts' layer is off: nothing is said of what is hidden */
   noDs?: boolean;
 }
@@ -68,7 +70,6 @@ export function buildSigns(q: SignsIn): Signs {
     const way = (x: typeof p): Pt => (x.end ? [-x.l.u[0], -x.l.u[1]] : x.l.u);
     return [{ c, at: outP(c.at), out, d1: way(p), d2: way(o), room: Math.min(p.l.L, o.l.L), two: twoOf(p.r) || twoOf(o.r) }];
   });
-  const inCorner = new Set(joints.flatMap((j) => (q.joints.get(j.c.id) ?? []).map((x) => x.id)));
   const cornerAt = (p: Pt) => joints.find((j) => dist(j.at, p) < 1);
 
   // the downspouts: never more than a third of their gutter, never on a neighbour
@@ -92,19 +93,20 @@ export function buildSigns(q: SignsIn): Signs {
     const of = [x];
     for (const o of of) for (const y of pipes) if (!y.group && !of.includes(y) && dist(o.at, y.at) < S.tight) of.push(y);
     if (of.length < 2) continue;
-    const far = Math.max(...of.map((o) => dist(x.at, o.at))), one = far < 8;
-    const box = boxOf(of.map((o) => o.at), one ? 3.5 : Math.max(...of.map((o) => o.size)) / 2 + 4), id = `group:${x.id}`;
-    for (const o of of) { o.group = id; if (one) o.hidden = true; else o.size = Math.min(o.size, mix([5, 7], smooth(far, [10, 26]))); }
+    const far = Math.max(...of.map((o) => dist(x.at, o.at))), one = far < S.oneFar;
+    const box = boxOf(of.map((o) => o.at), one ? S.one - 1 : Math.max(...of.map((o) => o.size)) / 2 + S.framePad), id = `group:${x.id}`;
+    for (const o of of) { o.group = id; if (one) o.hidden = true; else o.size = Math.min(o.size, mix(S.frameDs, smooth(far, S.frameFar))); }
     groups.push({ id, of, one, box, at: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2] });
   }
   /** the marks that are drawn, as boxes */
-  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected && !x.src.lifted ? 6 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
+  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected && !x.src.lifted ? S.ring / 2 + 1 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
   const offMarks = (b: SignBox) => !taken.some((m) => boxesMeet(b, boxAt(m.p, m.r * 2, m.r * 2), 0.5));
 
   for (const r of runs) {
+    const cut = q.seen && clipSegment([...r.a], [...r.b], q.seen), seen: Pt = q.seen ? (cut ? [dist(r.a, cut[0]), dist(r.a, cut[1])] : [0, 0]) : [0, Infinity];
     const { src } = r, from = half(src) + 1.2, busy = ds.filter((x) => x.run === r).map((x) => [(x.at[0] - r.a[0]) * r.u[0] + (x.at[1] - r.a[1]) * r.u[1], x.size / 2 + S.pick] as const);
-    if (src.guard) r.mesh = mesh(r, near, from, r.L * src.guard, [!!cornerAt(r.a), !!cornerAt(r.b)], busy);
-    if (src.work !== "new") r.gone = gone(r, near, src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff);
+    if (src.guard) r.mesh = mesh(r, near, from, r.L * src.guard, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen);
+    if (src.work !== "new") r.gone = gone(r, near, src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff, 1, seen);
   }
 
   const corners = joints.map(({ c, at, out, d1, d2, room, two }): SignCorner => {
@@ -112,17 +114,18 @@ export function buildSigns(q: SignsIn): Signs {
     const gap = Math.min(...taken.map((m) => dist(m.p, at) - m.r - 1), 99);
     if (c.kind === "in") {
       const leg = Math.min(mix(S.cornerIn, near), room / 3, gap);
-      if (leg >= LEAST) made.mark = insideCorner(at, d1, d2, leg);
+      if (leg >= S.least) made.mark = insideCorner(at, d1, d2, leg);
       if (c.splash) {
-        const into = unit([d1[0] + d2[0], d1[1] + d2[1]]), m0 = Math.max(Math.max(leg, 0) * 0.71 + mix([6, 14], near), 10.5), h = mix(S.shieldH, near);
-        for (let i = 0, l = mix(S.shield, near); i < 14; i++, l = Math.max(4.6, l - 0.7)) {
-          const t = shield(at, into, m0 + i * 1.2, l, h), b = boxOf(t.q, 1);
-          if (offMarks(b) && !groups.some((g) => polyMeetsBox(t.q, g.box))) { made.shield = t; break; }
+        const into = unit([d1[0] + d2[0], d1[1] + d2[1]]), m0 = Math.max(Math.max(leg, 0) * Math.SQRT1_2 + mix(S.shieldOff, near), S.shieldFrom), h = mix(S.shieldH, near);
+        // (it lies over the filling of «2 DS» — the frame is only a ground; off the marks themselves)
+        for (let i = 0, l = mix(S.shield, near); i < 20; i++, l = Math.max(S.shieldLeast, l - S.shieldStep)) {
+          const t = shield(at, into, m0 + i * S.shieldStep, l, h);
+          if (offMarks(boxOf(t.q, 1))) { made.shield = t; break; }
         }
       }
     } else {
-      const leg = Math.min(mix(S.cornerOut, near), room / 3), t = outsideCorner(at, out, d1, d2, (two ? S.run2 : 4) / 2 + mix([2.6, 3.4], near), leg);
-      if (leg >= LEAST && offMarks(boxOf(t, 1))) made.mark = t;
+      const leg = Math.min(mix(S.cornerOut, near), room / 3), t = outsideCorner(at, out, d1, d2, (two ? S.run2 : 4) / 2 + mix(S.cornerGap, near), leg);
+      if (leg >= S.least && offMarks(boxOf(t, 1))) made.mark = t;
     }
     return made;
   });
@@ -139,24 +142,26 @@ export function buildSigns(q: SignsIn): Signs {
     for (const end of [0, 1] as const) {
       const from = end ? r.b : r.a, j = cornerAt(from), dir = j ? unit(j.c.kind === "in" ? [-(j.d1[0] + j.d2[0]), -(j.d1[1] + j.d2[1])] : j.out) : end ? r.u : ([-r.u[0], -r.u[1]] as const);
       const sit = q.corners.some((c) => c.lifted) || q.caps.some((c) => c.lifted);
-      if (!sit) handles.push({ id: j ? j.c.id : `cap:${r.id}:${end}`, runId: r.id, end, from, at: along(from, dir, j ? HANDLE_CORNER : HANDLE_END), deg: (Math.atan2(dir[1], dir[0]) * 180) / Math.PI });
+      if (!sit) handles.push({ id: j ? j.c.id : `cap:${r.id}:${end}`, runId: r.id, end, from, at: along(from, dir, j ? S.handleCorner : HANDLE_END), deg: (Math.atan2(dir[1], dir[0]) * 180) / Math.PI });
     }
     const own = ds.filter((x) => x.run === r);
     if (!own.length || r.src.work === "remove") continue;
-    const n = Math.floor(r.L / Math.max(40, r.L / 5)), off = r.src.work === "replace" || r.src.guard ? 15 : 10;
+    const n = Math.floor(r.L / Math.max(S.flowStep, r.L / 5)), off = r.src.work === "replace" || r.src.guard ? S.flowOff[1] : S.flowOff[0];
     for (let i = 0; i < n; i++) {
       const p = along(r.a, r.u, ((i + 0.5) * r.L) / n), to = own.reduce((a, b) => (dist(a.at, p) < dist(b.at, p) ? a : b)), dd = (to.at[0] - p[0]) * r.u[0] + (to.at[1] - p[1]) * r.u[1];
       if (Math.abs(dd) < HANDLE_END) continue;
       const g = Math.sign(dd), o = along(p, r.n, off), back = along(o, r.u, -g * 1.6);
-      flow.push([along(back, r.n, 4), along(o, r.u, g * 4), along(back, r.n, -4)]);
+      flow.push([along(back, r.n, S.flow), along(o, r.u, g * S.flow), along(back, r.n, -S.flow)]);
     }
   }
 
-  // a gutter with no downspout and no neighbour to take its water — once the drawing has a downspout at all, and nobody said «Оставить так»
-  const warns = q.noDs || !q.ds.length ? [] : runs.filter((r) => r.src.work !== "remove" && !r.src.lifted && !inCorner.has(r.id) && !ds.some((x) => x.run === r) && !q.d.runs.find((x) => x.id === r.id)?.attrs.checkOk?.some((k) => k.startsWith("no_ds:")))
-    .map((r) => ({ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(mix(S.shade, smooth(z, [4, 22])) + 15)) }));
+  // gutters joined end to end with no downspout: the check's own list (checks.ts), one triangle a chain — by its longest gutter; once the drawing has a downspout at all
+  const warns = q.noDs || !q.ds.length ? [] : dryChains(q.d).flatMap((chain) => {
+    const r = chain.map((x) => runOf.get(x.id)!).reduce((a, b) => (b.L > a.L ? b : a));
+    return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(mix(S.shade, smooth(z, [4, 22])) + S.warnOff)) }];
+  });
   return { near, runs, corners, caps, ds, groups, handles, warns, flow };
 }
 
 /** the ends of the finger's reach on a handle: its square and a little */
-export const handleAt = (s: Signs | undefined, p: Pt): SignHandle | undefined => s?.handles.find((h) => Math.abs(p[0] - h.at[0]) <= HANDLE + 4 && Math.abs(p[1] - h.at[1]) <= HANDLE + 4);
+export const handleAt = (s: Signs | undefined, p: Pt): SignHandle | undefined => s?.handles.find((h) => Math.abs(p[0] - h.at[0]) <= HANDLE + S.reach && Math.abs(p[1] - h.at[1]) <= HANDLE + S.reach);

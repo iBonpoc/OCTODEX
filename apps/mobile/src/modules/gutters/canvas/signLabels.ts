@@ -30,7 +30,7 @@ export interface LabelsIn {
 }
 
 /** the least height of a plate: its corners stay corners, not a capsule (DS §2.2а) */
-const EDGE = 2, GAP = 2, LEAST_H = 4 * radius.canvasLabel;
+const FAR = 120, NET = 16, EDGE = 2, GAP = 2, LEAST_H = 4 * radius.canvasLabel;
 const RUN_AT = [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9], TURNS = [0, 30, -30, 60, -60, 180, 150, -150, 120, -120];
 const RING = [0, 45, -45, 90, -90, 25, -25, 70, -70, 135, -135, 180], RING_LEAD = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180], GROUP = [45, -45, 90, -90, 70, -70, 135, -135, 180, 25, -25];
 /** a gutter shorter than this may be named from aside, by a leader */
@@ -39,14 +39,14 @@ const SHORT = 60;
 /** the boxes no word may touch, by the sign they are of */
 function obstacles({ corners, caps, ds, groups, handles, warns, flow }: Signs): (SignBox & { own: string; id: string })[] {
   return [
-    ...ds.filter((x) => !x.hidden).map((x) => ({ ...boxAt(x.at, x.size + (x.src.selected ? 12 : 0), x.size + (x.src.selected ? 12 : 0)), id: x.id, own: x.group ?? x.id })),
+    ...ds.filter((x) => !x.hidden).map((x) => ({ ...boxAt(x.at, x.size + (x.src.selected ? S.ring + 2 : 0), x.size + (x.src.selected ? S.ring + 2 : 0)), id: x.id, own: x.group ?? x.id })),
     ...groups.map((g) => ({ ...g.box, id: g.id, own: g.id })),
     ...corners.flatMap((c) => [
       ...(c.mark ? [{ ...boxOf(c.mark, 1), id: c.id, own: c.id }] : []), ...(c.shield ? [{ ...boxOf(c.shield.q, 1), id: `splash-${c.id}`, own: `splash:${c.id}` }] : []),
-      ...(c.src.picked || c.src.lifted ? [{ ...boxAt(c.at, 30, 30), id: c.id, own: c.id }] : []),
+      ...(c.src.picked || c.src.lifted ? [{ ...boxAt(c.at, 2 * S.zone + 4, 2 * S.zone + 4), id: c.id, own: c.id }] : []),
     ]),
     ...caps.map((c) => ({ ...boxOf(c.bar, 1.5), id: c.id, own: c.id })),
-    ...handles.map((h) => ({ ...boxAt(h.at, 18, 18), id: `handle-${h.id}`, own: h.runId })),
+    ...handles.map((h) => ({ ...boxAt(h.at, 2 * S.handle + 2, 2 * S.handle + 2), id: `handle-${h.id}`, own: h.runId })),
     ...warns.map((w) => ({ ...boxAt(w.at, 2 * S.warn, 2 * S.warn), id: `warn-${w.id}`, own: "" })),
     ...flow.map((q) => ({ ...boxOf(q, 1), id: "flow", own: "" })),
   ];
@@ -65,7 +65,8 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
   const off = (p: Pt, a: Pt, b: Pt) => { const v = [b[0] - a[0], b[1] - a[1]] as const, l = v[0] ** 2 + v[1] ** 2 || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / l)); return Math.hypot(p[0] - a[0] - v[0] * t, p[1] - a[1] - v[1] * t); };
   const lineOf = (w: Word) => ("line" in w ? w.line : undefined), runId = (w: Word) => ("line" in w ? w.run?.id : undefined);
 
-  const clean = (w: Word, x: number, y: number, W: number, H: number, lead?: [Pt, Pt]): boolean => {
+  const clean = (w: Word, x: number, y: number, W: number, H: number, lead?: [Pt, Pt], anyWay = false): boolean => {
+    work.tries++;
     const b = boxAt([x, y], W, H), own = "own" in w ? w.own : undefined, line = lineOf(w), id = runId(w);
     if (b.x0 < view.x0 || b.y0 < view.y0 || b.x1 > view.x1 || b.y1 > view.y1) return false;
     if (out.some((o) => boxesMeet(b, boxAt([o.x, o.y], o.w, o.h), GAP))) return false;
@@ -80,6 +81,7 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
       else if ("at" in w) { const d = dist([x, y], w.at); if (s.ds.some((o) => o.id !== own && o.group !== own && !o.hidden && dist(o.at, [x, y]) < d)) return false; }
       return true;
     }
+    if (anyWay) return true;
     if (out.some((o) => segmentHitsBox([...lead[0]], [...lead[1]], boxAt([o.x, o.y], o.w, o.h)))) return false;
     if (boxes.some((o) => o.own !== own && !(id && s.ds.some((d) => d.id === o.id && d.run.id === id)) && segmentHitsBox([...lead[0]], [...lead[1]], grow(o, 1)))) return false;
     if (leads.some((l) => crosses(l[0], l[1], lead[0], lead[1]))) return false;
@@ -101,7 +103,7 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
         at.push([a[0] + (b[0] - a[0]) * t + v[0] * k, a[1] + (b[1] - a[1]) * t + v[1] * k]);
       }
       const from = at.length, mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if (r && L < SHORT) ring(mid, Math.atan2(n[1], n[0]), [14, 24, 36], TURNS);
+      if (r && L < SHORT) ring(mid, Math.atan2(n[1], n[0]), [14, 24, 36, 52], TURNS);
       return { at, from, mid, r: 4 };
     }
     const a0 = Math.atan2(w.out[1], w.out[0]);
@@ -109,17 +111,35 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
     else if (w.way === "lead") ring(w.at, a0, [12, 20, 30, 42].map((g) => g + w.r), GROUP);
     else ring(w.at, a0, [4, 9].map((g) => g + w.r), RING);
     const from = w.way === "lead" ? 0 : at.length;
-    if (w.way === "ring") ring(w.at, a0, [16, 26, 38].map((g) => g + w.r), RING_LEAD);
+    if (w.way === "ring") ring(w.at, a0, [16, 26, 38, 52, 68].map((g) => g + w.r), RING_LEAD);
     return { at, from, mid: w.at, r: w.r };
   };
   const size = (w: Word, f: WordForm) => ({ W: Math.max(...f.rows.map((x) => textWidth(x, w.fs, 0))) + 2 * q.padX + (w.icon ?? 0), H: Math.max(LEAST_H, (w.fs + 3) * f.rows.length) });
 
+  const nearest = (w: Word, forms: readonly WordForm[]): PlacedWord | undefined => {
+    for (const form of forms) {
+      const { W, H } = size(w, form), p = places(w, W, H), at0 = p.at[0];
+      if (!at0 || p.mid[0] < view.x0 || p.mid[0] > view.x1 || p.mid[1] < view.y0 || p.mid[1] > view.y1) return undefined;
+      const spots: [number, number, number][] = [];
+      for (let x = view.x0 + W / 2; x <= view.x1 - W / 2; x += NET) for (let y = view.y0 + H / 2; y <= view.y1 - H / 2; y += NET) spots.push([x, y, dist([x, y], at0)]);
+      spots.sort((a, b) => a[2] - b[2]);
+      // (gutters close by on every side: its leader may cross them, the word itself lies on none)
+      for (const anyWay of [false, true]) for (const [x, y] of spots) {
+        const n = unit([x - p.mid[0], y - p.mid[1]]), e = Math.min(W / 2 / (Math.abs(n[0]) || 1e-6), H / 2 / (Math.abs(n[1]) || 1e-6)), lead: [Pt, Pt] = [along(p.mid, n, p.r), along([x, y], n, -e)];
+        if (dist([x, y], p.mid) > e + p.r && clean(w, x, y, W, H, lead, anyWay)) return { id: w.id, x, y, w: W, h: H, form, fs: w.fs, at: -1, lead };
+      }
+    }
+    return undefined;
+  };
+
   for (const w of [...q.words].sort((a, b) => b.rank - a.rank)) {
     const group = "line" in w ? w.storeyOf : undefined, forms = group === undefined ? w.forms : w.forms.filter((f) => !f.storey || !said.has(group));
+    // (its thing is far past the screen: no place is even tried)
+    if ("at" in w && !q.all && (w.at[0] < view.x0 - FAR || w.at[0] > view.x1 + FAR || w.at[1] < view.y0 - FAR || w.at[1] > view.y1 + FAR)) continue;
     const put = (): PlacedWord | undefined => {
       for (const form of forms) {
         const { W, H } = size(w, form), p = places(w, W, H), order = [...p.at.keys()], was = q.kept?.get(w.id);
-        if (was !== undefined && was < order.length) { order.splice(was, 1); order.unshift(was); }
+        if (was !== undefined && was >= 0 && was < order.length) { order.splice(was, 1); order.unshift(was); }
         for (const i of order) {
           const [x, y] = p.at[i]!;
           let lead: [Pt, Pt] | undefined;
@@ -128,7 +148,9 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
         }
       }
       if (!w.held && !q.all) return undefined;
-      // in the hand and no clean place: by its own thing, inside the screen
+      // in the hand and no clean place by it (its thing is at the screen's edge, others all round): the nearest clean place on the screen, by a leader — a word lies on
+      // nothing even then; its thing is out of sight — nothing is said (#5521)
+      if (!q.all) return nearest(w, forms);
       const form = forms[0]!, { W, H } = size(w, form), at0 = places(w, W, H).at[0], fit = (v: number, a: number, b: number) => (a > b ? v : Math.min(b, Math.max(a, v)));
       if (!at0) return undefined;
       return { id: w.id, x: fit(at0[0], view.x0 + W / 2, view.x1 - W / 2), y: fit(at0[1], view.y0 + H / 2, view.y1 - H / 2), w: W, h: H, form, fs: w.fs, at: 0 };

@@ -112,7 +112,11 @@ exports.run = async (h) => {
   // «Назад» / «Вперёд»: the kind picked above goes back first (a plain one is bent on site: its 3 bends «AAA» stay over it,
   // «Расход v2»), then the downspout
   await tid("draw-undo").getByRole("button").click();
-  await waitFor(async () => (await els()).some((e) => e.kind === "downspout" && e.attrs?.dsStyle !== "corrugated") && (await svg().locator('[id^="lbl-ds:"] text').allTextContents()).some((w) => /^D1( · 10′)?$/.test(w)), "«Назад»: the kind goes back, its word stays (#5149; far out — the number alone, #5521)");
+  await waitFor(async () => (await els()).some((e) => e.kind === "downspout" && e.attrs?.dsStyle !== "corrugated") && (await svg().locator('[id^="lbl-ds:"] text').allTextContents()).length === 1, "«Назад»: the kind goes back, its word stays (#5149)");
+  // its feet are said while it is picked or from 13 px to a foot on (DS §19а, #5521); farther — the number alone
+  const run = (await els()).find((e) => e.kind === "run"), wide13 = (await svg().locator(`[id="run-${run.id}"]`).first().boundingBox()).width / (Math.hypot(run.geom.b[0] - run.geom.a[0], run.geom.b[1] - run.geom.a[1]) / 12) > 13, held = /downspout/i.test((await tid("draw-selected").count()) ? await tid("draw-selected").first().innerText() : "");
+  const word = (await svg().locator('[id^="lbl-ds:"] text').allTextContents()).join(" · ").replace(/\u00a0/g, " ");
+  h.expect(wide13 || held ? word.startsWith("D1 · 10′") : word === "D1", `…with its length where it is near or picked (${wide13}, ${held}: «${word}»)`);
   await tid("draw-undo").getByRole("button").click();
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 0, "«Назад»: the downspout goes");
   await tid("draw-redo").getByRole("button").click();

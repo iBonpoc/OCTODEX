@@ -85,7 +85,19 @@ exports.run = async (h) => {
   // the founder 23.12: «даунспоты должны быть туда подписаны длиной» — each says its own feet; together they are the plate's 40′
   // (#5521: on a phone the whole house says the numbers alone beside the small marks, their feet — as it comes nearer or is picked)
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]').length >= 4, null, { timeout: 6000 });
-  h.expect((await dsWords()).every((w, i, all) => new RegExp(`^D${i + 1}( · 10′)?$`).test(w) && all.length === 4), `every downspout says itself beside its mark, no bare figure (${await dsWords()})`);
+  /** px to a foot: the 40-ft wall on the screen (DS §19а: the feet are said from 13 on) */
+  const scale = () => p.evaluate((id) => { const e = [...document.querySelectorAll(`[data-testid="draw-svg"] [id="${id}"]`)].find((x) => x.getClientRects().length).getBoundingClientRect(); return e.width / 40; }, `run-${M}-w0`);
+  const far = (await scale()) <= 13;
+  h.expect((await dsWords()).join() === [1, 2, 3, 4].map((i) => `D${i}${far ? "" : " · 10′"}`).join(), `${(await scale()).toFixed(1)} px to a foot: every downspout says ${far ? "its number" : "its feet"} beside its mark (${await dsWords()})`);
+  if (far) {
+    // nearer — its feet
+    const m = await p.getByTestId("draw-svg").first().locator(`[id="mark-${M}-d0"]`).first().boundingBox();
+    await p.mouse.move(m.x + m.width / 2, m.y + m.height / 2);
+    for (let i = 0; i < 20 && (await scale()) <= 13.5; i++) { await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control"); await settle(p); }
+    h.expect((await dsWords()).includes("D1 · 10′") && (await dsWords()).every((w) => /^D\d · 10′$/.test(w)), `nearer (${(await scale()).toFixed(1)} px to a foot): each with its feet (${await dsWords()})`);
+    await h.go(`/module/gutters/draw?m=${M}`);
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-ds:"]').length >= 4, null, { timeout: 6000 });
+  }
   const degrees = () => p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"] text').allTextContents();
   h.expect((await degrees()).length === 0, `no «90°» while nothing is picked (${await degrees()})`);
   await h.shot("canvas-lengths");

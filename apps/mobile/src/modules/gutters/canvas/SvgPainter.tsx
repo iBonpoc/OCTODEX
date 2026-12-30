@@ -18,6 +18,7 @@ import { mix, pathOf, type Pt } from "./signShapes";
 const FS = font.size.caption;
 export const LABEL_FONT = FS;
 const NO_DASH: number[] = [];
+const CUT: number[] = [...S.cutDash];
 /** half of the ring round a lifted end and of the square of a place to stick (#1272) */
 export const DS_MARK_R = drawing.dsR + drawing.nodeR;
 export const CAP_HALF = drawing.dsR;
@@ -37,7 +38,7 @@ const Band = memo(function Band({ r, look, uid }: { r: SignRun; look: Look; uid:
       <Defs>
         <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]}>
           <Stop offset={0} stopColor={look.shade} stopOpacity={near} />
-          <Stop offset={0.55} stopColor={look.shade} stopOpacity={near / 2} />
+          <Stop offset={S.fade} stopColor={look.shade} stopOpacity={near / 2} />
           <Stop offset={1} stopColor={look.shade} stopOpacity={far} />
         </LinearGradient>
       </Defs>
@@ -79,13 +80,13 @@ const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; ne
 
 /** a corner: inside — a filled angle, with its splash guard a shield before it; outside — a bracket round it. Its box is centred on the corner (e2e and the eye find it by it) */
 const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignCorner; near: number; color: string; look: Look }) {
-  const { src, at: [x, y] } = k, R = drawing.dsR * 2 * (src.lifted ? drawing.liftScale : 1), w = mix(S.cornerW, near), box = 13;
+  const { src, at: [x, y] } = k, R = drawing.dsR * 2 * (src.lifted ? drawing.liftScale : 1), w = mix(S.cornerW, near), box = S.zone;
   return (
     <G id={k.id}>
       <Rect id={`zone-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} fill="none" stroke="none" />
       {src.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={look.node} strokeWidth={drawing.labelGap} /> : null}
       {src.picked ? <Rect id={`picked-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} rx={radius.badge} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      {!k.mark ? null : src.kind === "in" ? <Path id={`in-${k.id}`} d={`${pathOf([k.mark])}Z`} fill={color} stroke={look.bg} strokeWidth={0.5} /> : (
+      {!k.mark ? null : src.kind === "in" ? <Path id={`in-${k.id}`} d={`${pathOf([k.mark])}Z`} fill={color} stroke={look.bg} strokeWidth={S.frameW / 2} /> : (
         <>
           {look.photo ? <Path d={pathOf([k.mark])} stroke={look.bg} strokeWidth={w + EDGE} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
           <Path id={`out-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -118,11 +119,11 @@ const CapMark = memo(function CapMark({ k, color, look }: { k: SignCap; color: s
 
 /** a downspout's mark: a small square or disc by its kind (#4157), ribs inside; e2e find it by `ds-<id>`, `mark-<id>` */
 const DsMark = memo(function DsMark({ d, color, look }: { d: SignDs; color: string; look: Look }) {
-  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet || src.lifted, dashed = off && !src.lifted, ring = size + 10;
+  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet || src.lifted, dashed = off && !src.lifted, ring = size + S.ring;
   return (
     <G id={`ds-${d.id}`}>
       {src.selected && !src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.lifted || src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? "3 2" : NO_DASH} strokeLinejoin="round" />
+      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.lifted || src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
       <Path id={`ribs-${d.id}`} d={dsRibsPath(src.kind, x, y, size) || "M0 0"} stroke={hollow ? color : look.bg} strokeWidth={S.dsRibW} fill="none" />
     </G>
   );
@@ -173,7 +174,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
       <G transform={`rotate(${tr} ${w / 2} ${h / 2})`}>
         {s.runs.map((r) => <Band key={r.id} r={r} look={look} uid={uid} />)}
         {/* two downspouts nearer than a finger tells apart: one frame, its word «2 DS» */}
-        {s.groups.map((g) => (g.one ? null : <Rect key={g.id} id={g.id} x={g.box.x0} y={g.box.y0} width={g.box.x1 - g.box.x0} height={g.box.y1 - g.box.y0} rx={radius.canvasLabel} fill={part.ds} fillOpacity={0.16} stroke={part.ds} strokeWidth={1} />))}
+        {s.groups.map((g) => (g.one ? null : <Rect key={g.id} id={g.id} x={g.box.x0} y={g.box.y0} width={g.box.x1 - g.box.x0} height={g.box.y1 - g.box.y0} rx={radius.canvasLabel} fill={part.ds} fillOpacity={S.frameFill} stroke={part.ds} strokeWidth={S.frameW} />))}
         {s.runs.map((r) => <RunLine key={r.id} r={r} near={s.near} color={of(ofStory(r.src.story), r.src)} look={look} />)}
         {s.flow.length ? <Path id="flow" d={pathOf(s.flow)} stroke={c.ink} strokeWidth={drawing.edgeW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
         {s.corners.map((k) => <CornerMark key={k.id} k={k} near={s.near} color={of(part.fitting, k.src)} look={look} />)}
@@ -188,7 +189,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
             <Path d={`M${x} ${y - S.warn * 0.35}v${S.warn * 0.5}M${x} ${y + S.warn * 0.5}v0.6`} stroke={c.bg} strokeWidth={S.crossW} strokeLinecap="round" />
           </G>
         ))}
-        {scene.labels.map((l) => (l.lead ? <Path key={l.id} id={`lead-${l.id}`} d={pathOf([l.lead])} stroke={inkOf(l)} strokeWidth={1} fill="none" /> : null))}
+        {scene.labels.map((l) => (l.lead ? <Path key={l.id} id={`lead-${l.id}`} d={pathOf([l.lead])} stroke={inkOf(l)} strokeWidth={S.leadW} fill="none" /> : null))}
       </G>
       {scene.labels.map((l) => (
         <Label key={l.id} l={l} plate={overPhoto || l.plate ? c.ov : c.bg} ink={inkOf(l)} tr={tr} />

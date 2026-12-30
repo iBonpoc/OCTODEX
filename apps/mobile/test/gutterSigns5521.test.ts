@@ -5,9 +5,12 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { computeGutterParts } from "@octo/estimating-engine";
-import { drawingPrint as DP, drawSign as S } from "@octo/design-tokens";
-import { overlaps, segmentHitsBox, type Box } from "../src/modules/gutters/canvas/labels";
-import { toScreen, type Scene, type View } from "../src/modules/gutters/canvas/scene";
+import { drawingPrint as DP, drawSign as S, size as sizes } from "@octo/design-tokens";
+import { drawingChecks, waterChains } from "../src/modules/gutters/canvas/checks";
+import { strokeStart } from "../src/modules/gutters/canvas/edit";
+import { crosses, overlaps, segmentHitsBox, work, type Box } from "../src/modules/gutters/canvas/labels";
+import { dsOfLabel, underFinger } from "../src/modules/gutters/canvas/touch";
+import { fitView, toPlan, toScreen, zoomLimits, type Scene, type View } from "../src/modules/gutters/canvas/scene";
 import { boxOf as signBox } from "../src/modules/gutters/canvas/signShapes";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { blueprint, sheetPage } from "../src/modules/gutters/view/blueprint";
@@ -51,6 +54,17 @@ describe("nothing lies on anything (#5521)", () => {
   });
   it.each(SCALES)("15 houses, %d px to a foot: 0", (z) => {
     for (const h of DEMO_HOUSES) { const d = demoHouseOf(h); for (const v of walk(d, z)) expect(clashes(sceneOf(d, v, PHONE)), `${h} ${v.ox} ${v.oy}`).toEqual([]); }
+  });
+  it.each(SCALES)("with each part picked, %d px to a foot: its word lies on nothing either, though it stands at the screen's edge", (z) => {
+    for (const id of [...SIGNS_HOUSE.runs, ...SIGNS_HOUSE.downspouts].map((x) => x.id)) for (const v of walk(SIGNS_HOUSE, z)) expect(clashes(sceneOf(SIGNS_HOUSE, v, PHONE, { selected: id })), `${id} ${v.ox} ${v.oy}`).toEqual([]);
+  });
+  it.each(SCALES)("%d px to a foot: every downspout has its word or its group's, every inside corner with a splash guard — its shield", (z) => {
+    // the whole house on one very large screen: nothing is out of sight
+    const s = sceneOf(SIGNS_HOUSE, { k: z / 12, ox: 10 * z, oy: 48 * z }, { w: 90 * z, h: 60 * z }, { clear: { t: 0, r: 0, b: 0, l: 0 } }), said = new Set(s.labels.map((l) => l.id));
+    for (const x of s.signs.ds) expect(said.has(x.group ?? `${x.src.outlet ? "out" : "ds"}:${x.id}`), x.id).toBe(true);
+    const guarded = s.signs.corners.filter((c) => c.src.splash);
+    expect(guarded.length).toBeGreaterThan(1);
+    for (const c of guarded) expect(!!c.shield, c.id).toBe(true);
   });
   it("a turned screen: the same", () => {
     for (const deg of [30, 90, 200]) for (const z of SCALES) for (const v of walk(SIGNS_HOUSE, z)) {
@@ -96,7 +110,88 @@ describe("the signs", () => {
   });
 });
 
+describe("the finger (review of PR A)", () => {
+  const view = (z: number): View => ({ k: z / 12, ox: 20 * z, oy: 50 * z }), vp = (z: number) => ({ w: 110 * z, h: 70 * z }), scene = (z: number, more = {}) => sceneOf(SIGNS_HOUSE, view(z), vp(z), { clear: { t: 0, r: 0, b: 0, l: 0 }, ...more });
+  it("a new gutter drawn from any point of a handle starts at that very end: the corner stays joined", () => {
+    let n = 0;
+    for (const z of SCALES) for (const r of SIGNS_HOUSE.runs) for (const h of scene(z, { selected: r.id }).signs.handles) for (const dx of [-11, 0, 11]) for (const dy of [-11, 0, 11]) {
+      const at: [number, number] = [h.at[0] + dx, h.at[1] + dy], p = toPlan(view(z), at), tol = 22 / view(z).k, hit = underFinger(SIGNS_HOUSE, scene(z, { selected: r.id }), at, at, p, tol);
+      expect(strokeStart(SIGNS_HOUSE, hit, p, tol), `${z} ${h.id} ${dx},${dy}`).toEqual(h.end ? r.b : r.a);
+      n++;
+    }
+    expect(n).toBeGreaterThan(200);
+  });
+  it("the word of a downspout is the downspout all over, before the end of its gutter (D9)", () => {
+    for (const z of SCALES) { const s = scene(z); for (const l of s.labels) { const id = dsOfLabel(l.id); if (!id) continue; for (const kx of [-0.45, 0, 0.45]) for (const ky of [-0.4, 0, 0.4]) {
+      const at: [number, number] = [l.x + kx * l.w, l.y + ky * l.h], got = underFinger(SIGNS_HOUSE, s, at, at, toPlan(view(z), at), 22 / view(z).k);
+      expect(got?.kind, `${z} ${l.id} ${kx},${ky}: ${JSON.stringify(got)}`).toBe("ds");
+    } } }
+  });
+  it("«O1» is a word as «D1»: a press on it opens the outlet's window", () => {
+    expect([dsOfLabel("ds:d1"), dsOfLabel("out:o1"), dsOfLabel("len:a"), dsOfLabel("group:d1"), dsOfLabel(undefined)]).toEqual(["d1", "o1", undefined, undefined, undefined]);
+  });
+  it("the triangle is the check «no downspout», chain by chain", () => {
+    for (const d0 of [SIGNS_HOUSE, ...DEMO_HOUSES.map(demoHouseOf)]) for (let i = 0; i < d0.runs.length; i++) {
+      // a chain left without its downspouts, one after another
+      const chain = waterChains(d0.runs).find((c) => c.some((r) => r.id === d0.runs[i]!.id)); if (!chain) continue;
+      const d = { ...d0, downspouts: d0.downspouts.filter((x) => !chain.some((r) => r.id === x.runId)) };
+      if (!d.downspouts.length) continue;
+      const said = drawingChecks(d, 50).filter((h) => h.code === "no_ds"), warns = sceneOf(d, fitOf(d, DESK), DESK).signs.warns;
+      expect(warns.length).toBe(said.length);
+      for (const h of said) expect(warns.filter((w) => h.runIds.includes(w.id))).toHaveLength(1);
+    }
+    const g2 = SIGNS_HOUSE.runs.find((r) => r.id === "g2")!, left = { ...SIGNS_HOUSE, runs: SIGNS_HOUSE.runs.map((r) => (r === g2 ? { ...r, attrs: { ...r.attrs, checkOk: ["no_ds:g2"] } } : r)) };
+    expect(sceneOf(left, fitOf(left, DESK), DESK).signs.warns).toEqual([]);
+  });
+});
+
+describe("#1681 the work does not grow with the scale (a count, not a clock)", () => {
+  it("the places tried and the strokes made at the farthest and the nearest scale: about as at the fitted one", () => {
+    const d: Drawing = { ...SIGNS_HOUSE, runs: SIGNS_HOUSE.runs.map((r) => ({ ...r, attrs: { ...r.attrs, guardsIn: 1e4, tearOff: true } })) }, pts = d.runs.flatMap((r) => [r.a, r.b]), lim = zoomLimits(pts, PHONE, 32, sizes.hitMin), fit = fitView(pts, PHONE, 32);
+    const count = (v: View, selected: string | null) => { work.tries = 0; const s = sceneOf(d, v, PHONE, { selected }); return { tries: work.tries, strokes: s.signs.runs.reduce((n, r) => n + (r.mesh?.ties.length ?? 0) + (r.gone?.crosses.length ?? 0), 0) }; };
+    for (const sel of [null, "f2", "d3"]) {
+      const was = count(fit, sel);
+      expect(was.strokes).toBeGreaterThan(100);
+      for (const v of [{ k: lim.kMin, ox: 195, oy: 422 }, { k: lim.kMax, ox: 195 - 37 * 12 * lim.kMax, oy: 422 - 3 * 12 * lim.kMax }]) { const n = count(v, sel); expect(n.tries, `${sel} ${v.k}`).toBeLessThan(5 * was.tries); expect(n.strokes, `${sel} ${v.k}`).toBeLessThan(3 * was.strokes); }
+    }
+  });
+});
+
 describe("on paper: the same signs in black", () => {
+  /** the dimensions of a sheet: each its line (its ends are two slant ticks), the extension lines at the ticks, its length */
+  const dims = (items: readonly DocPrim[]) => {
+    const ls = items.filter((p): p is L => p.t === "l"), mid = (l: L) => [(l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2] as [number, number], ticks = ls.filter((l) => l.sw === DP.thinW * 1.5 && Math.abs(Math.hypot(l.x2 - l.x1, l.y2 - l.y1) - 2 * Math.SQRT2 * DP.tick) < 0.4).map(mid);
+    const at = (x: number, y: number, r: number) => ticks.some((q) => Math.hypot(q[0] - x, q[1] - y) < r);
+    return ls.filter((l) => l.sw === DP.thinW && l.ink === "ink" && at(l.x1, l.y1, 0.3) && at(l.x2, l.y2, 0.3)).map((main) => ({ main, ext: ls.filter((l) => l.ink === "mut" && [[main.x1, main.y1], [main.x2, main.y2]].some(([x, y]) => Math.abs(Math.hypot(l.x2 - x!, l.y2 - y!) - DP.extGap) < 0.3)) }));
+  };
+  it("the dimension lines of two gutters never cross, no length lies on another's line — the crew cuts by them", () => {
+    const { items } = blueprint(SIGNS_HOUSE, tFor("en"), { rough: false, rules: {} }), all = dims(items), out: string[] = [];
+    expect(all.length).toBeGreaterThan(10);
+    const lens = items.flatMap((p, i) => { const q = items[i - 1]; return p.t === "x" && p.fs === DP.font && /′/.test(p.s) && q?.t === "r" ? [{ s: p.s, b: { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h } }] : []; });
+    expect(lens.length).toBe(all.length);
+    const pt = (l: L) => [[l.x1, l.y1], [l.x2, l.y2]] as [[number, number], [number, number]], short = (l: L): [[number, number], [number, number]] => { const [a, b] = pt(l), n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; return [[a[0] + u[0]!, a[1] + u[1]!], [b[0] - u[0]!, b[1] - u[1]!]]; };
+    all.forEach((p, i) => all.slice(i + 1).forEach((q) => { for (const a of [p.main, ...p.ext]) for (const b of [q.main, ...q.ext]) if (crosses(...short(a), ...short(b)) && (a === p.main || b === q.main)) out.push(`${pt(a)} × ${pt(b)}`); }));
+    for (const l of lens) expect(all.filter((q) => segmentHitsBox(...pt(q.main), l.b)).length, l.s).toBeLessThanOrEqual(1);
+    expect(out).toEqual([]);
+  });
+  it("a storey up is a double line, a word tells what a stroke cannot, a downspout is black", () => {
+    const { items } = blueprint(SIGNS_HOUSE, tFor("en"), { rough: false, rules: {} }), said = items.flatMap((p) => (p.t === "x" ? [p.s] : []));
+    expect(items.filter((p) => p.t === "l" && p.sw === DP.runW).length).toBe(SIGNS_HOUSE.runs.filter((r) => r.attrs.story === 1).length);
+    for (const w of ["22′ · st 1 · guard", "14′ · st 1 · remove old", "D3 · 10′ · drain", "D2 · 10′ · ext 4′", "#2"]) expect(said).toContain(w);
+    expect(blueprint(SIGNS_HOUSE, tFor("ru"), { rough: false, rules: {} }).items.some((p) => p.t === "x" && p.s === "№2")).toBe(true);
+  });
+  it.each([DP.sheetW, DP.pageW])("a sheet of %d: every downspout says its length", (w) => {
+    const said = blueprint(SIGNS_HOUSE, tFor("en"), { rough: false, rules: {} }, w).items.flatMap((p) => (p.t === "x" && /^D\d+/.test(p.s) ? [p.s] : []));
+    expect(said).toHaveLength(9);
+    for (const s of said) expect(s).toMatch(/^D\d+ · \d+′/);
+  });
+  it.each([DP.sheetW, DP.pageW])("52 gutters with everything on them, a sheet of %d: the page is not lost — its strokes stand rarer", (w) => {
+    const four = (x: number, y: number, k: number) => [[[x, y], [x + 480, y]], [[x + 480, y], [x + 480, y + 240]], [[x + 480, y + 240], [x, y + 240]], [[x, y + 240], [x, y]]].map(([a, b], i) => ({ ...SIGNS_HOUSE.runs[0]!, id: `r${k}-${i}`, a, b, attrs: { ...SIGNS_HOUSE.runs[0]!.attrs, story: 1 + (k % 2), guardsIn: 480, tearOff: true } }) as never);
+    const runs = Array.from({ length: 13 }, (_, k) => four((k % 4) * 620, Math.floor(k / 4) * 380, k)).flat() as Drawing["runs"], d: Drawing = { runs, downspouts: runs.map((r, i) => ({ ...SIGNS_HOUSE.downspouts[0]!, id: `d${i}`, runId: r.id, atIn: 60 })) };
+    const page = sheetPage("gutters:x", "x", blueprint(d, tFor("en"), { rough: false, rules: {} }, w));
+    expect(pagesProblem([page])).toBeNull();
+    expect(page.items.filter((p) => p.t === "l" && p.sw === DP.signW).length).toBeGreaterThan(300);
+  });
   type L = Extract<DocPrim, { t: "l" }>;
   const lines = (d: Drawing, sw: number) => blueprint(d, tFor("en"), { rough: false, rules: {} }).items.filter((p): p is L => p.t === "l" && p.sw === sw);
   const one = (attrs: object, more: object = {}): Drawing => ({ runs: [{ ...SIGNS_HOUSE.runs[0]!, attrs: { ...SIGNS_HOUSE.runs[0]!.attrs, ...attrs }, ...more } as never], downspouts: [] });

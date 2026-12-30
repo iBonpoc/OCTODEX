@@ -2,7 +2,7 @@
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** how many times the words were laid out, for the speed tests (a count does not depend on the machine): a frame of a drag is one (#5149) */
-export const work = { layouts: 0 };
+export const work = { layouts: 0, /** the places tried for the words (signLabels.ts) */ tries: 0 };
 export const overlaps = (p: Box, q: Box) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
 
 /** the part of the segment a–b inside the box (Liang–Barsky, as `segmentHitsBox`); none — null (a broken point too) */

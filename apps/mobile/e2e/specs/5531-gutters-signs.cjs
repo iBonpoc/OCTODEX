@@ -7,7 +7,7 @@
  * - the small mark is still easy to hit: a tap 14 px aside picks it.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5531";
 
 exports.run = async (h) => {
@@ -52,6 +52,25 @@ exports.run = async (h) => {
   await p.waitForFunction((ms) => { const w = (globalThis.__t5531 ??= performance.now()); return performance.now() - w > ms; }, 700, { timeout: 4000 });
   if (h.layout.width === 390) h.expect((await tid("attr-panel").count()) === 0, "…and only picks it: «D1» beside the mark opens no window at the first tap");
   await h.shot("picked");
+
+  // a new gutter from the handle of a picked one, the finger on the handle's far side: it starts at the corner itself (review of PR A)
+  const wall = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w3"]`).first().boundingBox();
+  await p.mouse.click(wall.x + wall.width / 2, wall.y + wall.height * 0.35);
+  await p.locator('[data-testid="draw-svg"]:visible [id^="handle-"]').first().waitFor({ timeout: 4000 });
+  await p.waitForFunction((ms) => { const w = (globalThis.__u5531 ??= performance.now()); return performance.now() - w > ms; }, 700, { timeout: 4000 });
+  const runsNow = () => p.evaluate(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === m && e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, a: e.geom.a, b: e.geom.b })), [KEY, M]);
+  const before = (await runsNow()).map((r) => r.id), grip = await p.locator(`[data-testid="draw-svg"]:visible [id^="handle-"] rect`).last().boundingBox();
+  await pickTool(p, "line");
+  const from = [grip.x + grip.width - 1, grip.y + grip.height - 1];
+  await p.mouse.move(...from); await p.mouse.down(); await p.mouse.move(from[0] - 20, from[1] - 25, { steps: 4 }); await p.mouse.move(from[0] - 45, from[1] - 60, { steps: 6 }); await p.mouse.up();
+  await p.waitForFunction(([k, m, n]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === m && e.kind === "run" && !e.deletedAt).length > n, [KEY, M, before.length], { timeout: 4000 });
+  const made = (await runsNow()).find((r) => !before.includes(r.id)), corners = pts.map((q) => q.map((x) => x * 12).join());
+  h.expect(!!made && [made.a, made.b].some((q) => corners.includes(q.join())), `a gutter drawn from the edge of a handle starts at the corner (${JSON.stringify(made)})`);
+  await h.shot("from-handle");
+  await h.seed(KEY, st);
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 });
+  await settle(p);
 
   // nearer and nearer to the two side by side: never a heap, and in the end two marks with their own words
   const at = async () => { const q = await p.locator(`[id="mark-${M}-d2"], [data-testid="draw-svg"]:visible path[id^="group:"]`).first().boundingBox(); return [q.x + q.width / 2, q.y + q.height / 2]; };

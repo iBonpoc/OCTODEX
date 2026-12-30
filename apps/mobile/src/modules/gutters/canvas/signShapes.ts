@@ -53,9 +53,12 @@ export function hatch(l: SignLine, from: number, w: number, step: number): Pt[][
   return out;
 }
 
+/** the part of a line that is drawn, px along it from its start: `seen` of `mesh` and `gone` — a near canvas has miles of a gutter past the screen, no strokes are made there */
+const ALL: Pt = [0, Infinity];
+
 /** a guard along the face: an outer line and ties to the gutter — a mesh, never strokes across the line (they read as «crossed out», the founder 28.12). It keeps
  *  off a corner and is broken round a downspout (`busy`: where along the gutter, half its size). `end` — how far along it is guarded; `rare` — ties so many times rarer (a paper of a very long drawing) */
-export function mesh(l: SignLine, near: number, from: number, end: number, corner: readonly [boolean, boolean], busy: readonly (readonly [number, number])[], rare = 1): { ties: Pt[][]; mid: Pt[][] } {
+export function mesh(l: SignLine, near: number, from: number, end: number, corner: readonly [boolean, boolean], busy: readonly (readonly [number, number])[], rare = 1, seen: Pt = ALL): { ties: Pt[][]; mid: Pt[][] } {
   const h = mix(S.mesh, near), step = mix(S.meshStep, near) * rare, off = mix(S.oldOffMesh, near);
   let parts: [number, number][] = [[corner[0] ? off : 5, Math.min(end, l.L - (corner[1] ? off : 5))]];
   for (const [t, r] of busy) parts = parts.flatMap(([a, b]): [number, number][] => (t + r <= a || t - r >= b ? [[a, b]] : [[a, t - r], [t + r, b]]));
@@ -63,16 +66,16 @@ export function mesh(l: SignLine, near: number, from: number, end: number, corne
   for (const [a, b] of parts) if (b - a > 5) {
     const n = Math.max(1, Math.round((b - a) / step));
     ties.push([at(a, 1), at(b, 1)]);
-    for (let i = 0; i <= n; i++) { const t = a + ((b - a) * i) / n; ties.push([at(t, 0), at(t, 1)]); }
+    for (let i = Math.max(0, Math.floor(((seen[0] - a) * n) / (b - a))); i <= Math.min(n, Math.ceil(((seen[1] - a) * n) / (b - a))); i++) { const t = a + ((b - a) * i) / n; ties.push([at(t, 0), at(t, 1)]); }
     mid.push([at(a, 0.5), at(b, 0.5)]);
   }
   return { ties, mid };
 }
 
 /** what comes off: a thin line `off` px from the gutter's own, on its face's side, with a «×» every `crossStep` */
-export function gone(l: SignLine, near: number, off: number): { line: [Pt, Pt]; crosses: Pt[][] } {
-  const A = along(l.a, l.n, off), B = along(l.b, l.n, off), n = Math.max(1, Math.round(l.L / mix(S.crossStep, near))), h = mix(S.cross, near), crosses: Pt[][] = [];
-  for (let i = 0; i < n; i++) { const [x, y] = along(A, l.u, ((i + 0.5) * l.L) / n); crosses.push([[x - h, y - h], [x + h, y + h]], [[x + h, y - h], [x - h, y + h]]); }
+export function gone(l: SignLine, near: number, off: number, rare = 1, seen: Pt = ALL): { line: [Pt, Pt]; crosses: Pt[][] } {
+  const A = along(l.a, l.n, off), B = along(l.b, l.n, off), n = Math.max(1, Math.round(l.L / (mix(S.crossStep, near) * rare))), h = mix(S.cross, near), crosses: Pt[][] = [];
+  for (let i = Math.max(0, Math.floor((seen[0] * n) / l.L) - 1); i < Math.min(n, Math.ceil((seen[1] * n) / l.L) + 1); i++) { const [x, y] = along(A, l.u, ((i + 0.5) * l.L) / n); crosses.push([[x - h, y - h], [x + h, y + h]], [[x + h, y - h], [x - h, y + h]]); }
   return { line: [A, B], crosses };
 }
 
