@@ -85,7 +85,7 @@ export interface RequiredForm {
 
 /** the web would scroll the page by itself to the focused field — our own smooth scroll has already done it */
 /** the text field that has the focus now (null: none) — the web: the page's focused input; a phone: TextInput's own */
-function focusedInput(): unknown {
+export function focusedInput(): unknown {
   if (Platform.OS === "web") {
     const a = typeof document !== "undefined" ? document.activeElement : null;
     return a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") ? a : null;

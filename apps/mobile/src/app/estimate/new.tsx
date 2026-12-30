@@ -4,7 +4,7 @@ import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
-import { Linking, Platform, TextInput, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
 import { router, type Href, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -41,7 +41,7 @@ import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
 import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
 import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
-import { FieldError, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
+import { FieldError, focusedInput, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
 import { CreateButton, MoreButton } from "@/ui/templates/parts";
 import type { MainAction } from "@/ui/templates";
@@ -1152,7 +1152,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const nowMark = markOf(existing);
   const follow = useRef<() => boolean>(() => false);
   follow.current = () => {
-    if (savingRef.current || draftSnapshot(held) !== opened.snapshot || badFields.current.size || Object.values(typed.rows).some(Boolean) || TextInput.State.currentlyFocusedInput?.()) return false;
+    if (savingRef.current || draftSnapshot(held) !== opened.snapshot || badFields.current.size || Object.values(typed.rows).some(Boolean) || focusedInput()) return false;
     resetToSaved(true);
     return true;
   };
