@@ -40,7 +40,7 @@ async function stripsOf(uri: string, on: () => boolean): Promise<{ w: number; h:
 }
 
 /** the bar's ends as parts of the photo, and where feet and metres begin when both are on it (0..1 across and down — `planSide.photoPoint`); null — none, not sure, or not read. `on` — is it still wanted */
-export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt; from?: { ft: Pt; m: Pt }; last?: true } | null> {
+export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt; from?: { ft: Pt; m: Pt; mPerFt: number }; last?: true } | null> {
   try {
     const p = await stripsOf(uri, on);
     if (!p) return null;
@@ -49,7 +49,7 @@ export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt;
       const r = work.next();
       if (r.done) {
         const at = (q: readonly [number, number]): Pt => [q[0] / p.w, q[1] / p.h], b = r.value;
-        return b && { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m) } } : null), ...(b.last ? { last: b.last } : null) };
+        return b && { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } } : null), ...(b.last ? { last: b.last } : null) };
       }
       if (Date.now() - from >= SLICE_MS) { await rest(); from = Date.now(); }
     }
