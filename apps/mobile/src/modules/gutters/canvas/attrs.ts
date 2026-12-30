@@ -20,7 +20,8 @@ export type DsAttrs = Omit<DrawnDownspout, "id" | "runId" | "atIn"> & {
   chosen?: string;
 };
 
-export const PROFILES: readonly GutterProfile[] = ["k", "half_round", "fascia", "box", "euro"];
+/** #5538: the order they are offered in — K-Style, Fascia, Half Round, Traditional Box */
+export const PROFILES: readonly GutterProfile[] = ["k", "fascia", "half_round", "box", "euro"];
 /** #5538 (the founder 30.12): what is offered for a new gutter and in the settings. «Euro» is not — a drawn one stays, is counted and is shown
  *  as its gutter's own choice (`withCurrent`) */
 export const OFFERED_PROFILES: readonly GutterProfile[] = PROFILES.filter((p) => p !== "euro");

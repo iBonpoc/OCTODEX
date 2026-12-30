@@ -26,7 +26,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-ask").waitFor({ timeout: 15000 });
   const gutters = (await attrKeys(p, "open-profile")).filter((k) => k !== "@later");
-  h.expect(gutters.join() === "k,half_round,fascia,box", `С1: four gutter kinds, no Euro: ${gutters.join()}`);
+  h.expect(gutters.join() === "k,fascia,half_round,box", `С1: four gutter kinds, no Euro: ${gutters.join()}`);
   h.expect(/Traditional Box/.test(await tid("open-profile-box").innerText()), "С1: the box gutter is «Traditional Box»");
   for (const [field, n] of [["open-profile", 4], ["open-ds-kind", 4]]) {
     const d = await drawings(field);
@@ -69,7 +69,7 @@ exports.run = async (h) => {
   await tid("attr-kind-page").first().waitFor({ timeout: 10000 });
   await tid("attr-profile").first().waitFor({ timeout: 10000 });
   const offered = await attrKeys(p, "attr-profile");
-  h.expect(offered.join() === "k,half_round,fascia,box,euro", `С2: its own Euro is offered next to the four: ${offered.join()}`);
+  h.expect(offered.join() === "k,fascia,half_round,box,euro", `С2: its own Euro is offered next to the four: ${offered.join()}`);
   await p.locator('[data-testid="attr-profile-euro"][aria-checked="true"]').locator("visible=true").first().waitFor({ timeout: 10000 }); // Euro is the chosen one
   h.expect((await runs()).every((r) => r.attrs.profile === "euro"), "С2: opening it changes nothing");
   await require("../settle.cjs").settle(p, { quietMs: 400 });

@@ -100,7 +100,7 @@ function Tiles<K extends string>({ label, testID, items, more, moreLabel, value,
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
-      <OptionTiles label={label} testID={testID} items={items} {...(more?.length ? { more, ...(moreLabel ? { moreLabel } : {}) } : {})} value={value} onChange={onChange} />
+      <OptionTiles picture label={label} testID={testID} items={items} {...(more?.length ? { more, ...(moreLabel ? { moreLabel } : {}) } : {})} value={value} onChange={onChange} />
     </View>
   );
 }

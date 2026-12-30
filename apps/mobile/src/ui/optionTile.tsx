@@ -21,7 +21,10 @@ function Tile({
   disabled,
   dense,
   low,
+  picture,
 }: {
+  /** #5538: the drawing IS the choice — a large one (`optionTile.picture`), the tile taller (`pictureH`) */
+  picture?: boolean;
   /** #5314: the low row under the tiles (44): the icon beside the word — an answer that is not one of the kinds («Решим позже») */
   low?: boolean;
   /** a row of four or more: the smaller word (#3051) */
@@ -38,12 +41,13 @@ function Tile({
   const { c } = useTheme();
   const on = !!selected && !action;
   const web = Platform.OS === "web";
+  const h = picture ? component.optionTile.pictureH : component.optionTile.h;
   return (
     <Press
       testID={testID}
       onPress={onPress}
       disabled={disabled}
-      visibleHeight={low ? size.hitMin : component.optionTile.h}
+      visibleHeight={low ? size.hitMin : h}
       containerStyle={{ flexGrow: 1 }}
       accessibilityRole={action ? "button" : "radio"}
       accessibilityState={action ? { disabled: !!disabled } : { selected: on, disabled: !!disabled }}
@@ -52,7 +56,7 @@ function Tile({
       style={{
         // fills its cell: every tile of a row is as tall as the tallest (a name on two lines, a larger text size) — #3051
         flexGrow: 1,
-        minHeight: low ? size.hitMin : component.optionTile.h,
+        minHeight: low ? size.hitMin : h,
         borderRadius: nestInner,
         borderWidth: component.hairline,
         borderColor: c.bdField,
@@ -67,7 +71,7 @@ function Tile({
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >
-      <Icon name={icon} s={size.iconMd} color={c.ink} />
+      <Icon name={icon} s={picture ? component.optionTile.picture : size.iconMd} color={c.ink} />
       {/* a row of 4–5 (a trade module's window): `micro`, so the longest word of the supplier's chart («Corrugated») reads whole in the
           side panel's 360 too (#3051) */}
       <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: c.ink }} center numberOfLines={2}>
@@ -91,8 +95,11 @@ export function OptionTiles<K extends string>({
   more,
   moreLabel,
   low,
+  picture,
   testID,
 }: {
+  /** #5538 (DS §А2б «рисунок и есть выбор»): the kinds told apart by their drawing (a trade module's gutter and downspout) */
+  picture?: boolean;
   /** #5314: an answer that is not one of the kinds («Решим позже») — a low row the whole width under the tiles, the same `radiogroup` */
   low?: { key: K; label: string; icon: IconKey };
   /** what the group is a choice of — read with it («Угол») */
@@ -129,7 +136,7 @@ export function OptionTiles<K extends string>({
         <View style={{ flexDirection: "row", gap: space[2] }}>
           {items.map((it) => (
             <View key={it.key} style={{ flex: 1 }}>
-              <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} />
+              <Tile picture={picture} dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} />
             </View>
           ))}
         </View>
@@ -140,7 +147,7 @@ export function OptionTiles<K extends string>({
           <View testID={testID ? `${testID}-more` : undefined} style={{ flexDirection: "row", gap: space[2] }}>
             {Array.from({ length: Math.max(n, more.length) }, (_, i) => more[i]).map((it, i) => (
               <View key={it?.key ?? `empty-${i}`} style={{ flex: 1 }}>
-                {it ? <Tile dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} /> : null}
+                {it ? <Tile picture={picture} dense={n >= 4} testID={testID ? `${testID}-${it.key}` : undefined} label={it.label} icon={it.icon} selected={it.key === value} disabled={ro} onPress={() => onChange(it.key)} /> : null}
               </View>
             ))}
           </View>

@@ -17,6 +17,7 @@ type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 const BEFORE: Record<DocLang, Record<string, string>> = {
   en: {
     "mod.gutters.pr.prof.box": "Box",
+    "mod.gutters.open.w.profile": "profile",
     "mod.gutters.pr.dsKind.rectCorrugated": "Square Corrugated",
     "mod.gutters.pr.dsKind.roundCorrugated": "Round Corrugated",
     "mod.gutters.story": "st {n}",
@@ -46,6 +47,7 @@ const BEFORE: Record<DocLang, Record<string, string>> = {
   },
   ru: {
     "mod.gutters.pr.prof.box": "Box",
+    "mod.gutters.open.w.profile": "профиль",
     "mod.gutters.pr.dsKind.rectCorrugated": "Square Corrugated",
     "mod.gutters.pr.dsKind.roundCorrugated": "Round Corrugated",
     "mod.gutters.pr.v.guard.micromesh": "Микросетка",
@@ -82,6 +84,7 @@ const BEFORE: Record<DocLang, Record<string, string>> = {
   },
   es: {
     "mod.gutters.pr.prof.box": "Box",
+    "mod.gutters.open.w.profile": "perfil",
     "mod.gutters.pr.dsKind.round": "redondo",
     "mod.gutters.pr.dsKind.rect": "cuadrado",
     "mod.gutters.pr.dsKind.roundCorrugated": "redondo corrugado",
@@ -239,7 +242,7 @@ export function nameBefore(lang: DocLang, p: PartQty, fmt: LenFormat): string {
 /** #5538: the words between #5457 and #5538 — today's, but the box gutter is «Box» */
 function boxEraTr(lang: DocLang): Tr {
   const now = tFor(lang) as Tr;
-  return (key, params) => (key === "mod.gutters.pr.prof.box" ? "Box" : now(key, params));
+  return (key, params) => (key === "mod.gutters.pr.prof.box" || key === "mod.gutters.open.w.profile" ? BEFORE[lang][key]! : now(key, params));
 }
 /** a part's name and properties as the module said them then — for the papers of an estimate written then (docAppendix.ts) */
 export function partViewBoxEra(lang: DocLang) {

@@ -71,15 +71,23 @@ describe("unit:gutterTraditionalBox5538 — the name", () => {
   });
 });
 
+describe("unit:gutterTraditionalBox5538 — the field's word", () => {
+  it("«Вид» / «Style» / «Tipo», never «Профиль», in the gutters' own words", async () => {
+    expect((["ru", "en", "es"] as const).map((l) => tFor(l)("mod.gutters.attr.profile"))).toEqual(["Вид", "Style", "Tipo"]);
+    const dicts = [(await import("../src/i18n/ru")).ru, (await import("../src/i18n/en")).en, (await import("../src/i18n/es")).es];
+    for (const d of dicts) expect(Object.entries(d).filter(([k, v]) => k.startsWith("mod.gutters.") && /рофил|profile|perfil/i.test(v))).toEqual([]);
+  });
+});
+
 describe("unit:gutterTraditionalBox5538 — Euro is not offered", () => {
   it("not in what is offered, not a company's default; a drawn one stays itself and is counted", () => {
-    expect(MODULE_OFFER.profiles).toEqual(["k", "half_round", "fascia", "box"]);
+    expect(MODULE_OFFER.profiles).toEqual(["k", "fascia", "half_round", "box"]);
     const ch = choicesFor({ run: { profile: "euro" } });
-    expect(ch.offer.profiles).toEqual(["k", "half_round", "fascia", "box"]);
+    expect(ch.offer.profiles).toEqual(["k", "fascia", "half_round", "box"]);
     expect(ch.run.profile).toBe("k");
     const drawn = { ...newRunAttrs(ch), profile: "euro" as const, size: "6" };
     expect(changeRun(drawn, { color: "brown" }, ch).profile).toBe("euro");
-    expect(withCurrent(ch.offer.profiles, "euro")).toEqual(["k", "half_round", "fascia", "box", "euro"]);
+    expect(withCurrent(ch.offer.profiles, "euro")).toEqual(["k", "fascia", "half_round", "box", "euro"]);
     expect(tFor("en")("mod.gutters.attr.p.euro")).toBe("Euro");
     const job = sampleJob({});
     const euro = computeGutterParts({ ...job, runs: job.runs.map((r) => ({ ...r, profile: "euro" as const })) }).parts;
