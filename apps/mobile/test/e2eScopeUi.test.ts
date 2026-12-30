@@ -76,7 +76,7 @@ describe("e2eScope #3807: decide with a changed shared component", () => {
   });
   it("more than UI_WIDE specs — the full matrix; unknown — the full matrix", () => {
     const many = Array.from({ length: S.UI_WIDE + 1 }, (_, i) => `${i}-x.cjs`);
-    expect(S.decide({ ...pr, changedSpecs: [], uiSpecs: many })).toMatchObject({ mode: "full", parts: [1, 2] });
+    expect(S.decide({ ...pr, changedSpecs: [], uiSpecs: many })).toMatchObject({ mode: "full", parts: [1, 2, 3] });
     expect(S.decide({ ...pr, changedSpecs: [], uiSpecs: S.UI_WIDE === 0 ? [] : many.slice(0, S.UI_WIDE) }).mode).toBe("changed");
     expect(S.decide({ ...pr, changedSpecs: [], uiSpecs: null }).mode).toBe("full");
   });

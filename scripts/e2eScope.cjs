@@ -1,7 +1,7 @@
 /**
  * Which e2e a Checks run does (rule 26 stop of 18.11: 9 PRs × the full matrix held every runner, merging waited over an hour).
  * - push to main, the nightly run, a manual run, and a PR labelled «к-влитию»: the FULL matrix — every spec at all 3 widths ×
- *   2 themes, each view in 2 parts.
+ *   2 themes, each view in 3 parts.
  * - a PR without the label: only the specs the PR added or changed (e2e/specs/*.cjs), at all 6 views in ONE job
  *   (run.cjs --all-layouts); none changed — no e2e at all. A changed e2e helper (e2e/*.cjs outside specs/: run.cjs, helpers)
  *   reaches every spec, so it gets the full matrix. Types, unit and database tests run as always.
@@ -171,7 +171,7 @@ function uiReach({ changedUi, sources, specs }) {
  *   PR (#4711): no e2e, but the web build still runs (checks.yml build-web)
  */
 function decide({ event, labels, changedSpecs, helper = false, draft = false, uiSpecs = [], fast = FAST_MODE, paths = null, i18nRead = [] }) {
-  const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2], specs: [], draft: false, message: `full e2e matrix: ${why}` });
+  const full = (why) => ({ mode: "full", views: ALL_VIEWS, parts: [1, 2, 3], specs: [], draft: false, message: `full e2e matrix: ${why}` });
   if (event === "push" && fast) {
     // fast mode (#3220), queue stop 20.12 (#4881, lead's decision on the founder's «почему так долго»): a push to main runs ONE smoke job —
     // the main path (estimate builder, invoice and payments, lead → estimate) at 390 light, ≤ 5 min. The specs a commit changed already ran on its
