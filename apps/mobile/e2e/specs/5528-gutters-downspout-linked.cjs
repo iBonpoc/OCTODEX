@@ -12,6 +12,7 @@
  * С10. ДАНО «Готово», «Изменить» и вопрос об убытке КОГДА «Назад» ТОГДА «Вернуть» на экране возвращает всё разом; «Готово» работает снова
  * С11. ДАНО число изменено КОГДА открывают «⋯» ТОГДА окно ждёт, пока меню закроют; КОГДА «×» ТОГДА сначала окно, потом «Сохранить правки?»
  * С12. ДАНО «Готово» с ответом «Изменить» КОГДА «Вернуть» на карточке сметы ТОГДА вся смета как была
+ * С13. ДАНО окно КОГДА «Изменить» или «Оставить» нажаты дважды подряд (через 20 и 150 мс) ТОГДА второе касание не уходит в «Отправить» и «Готово» под окном; окно ушло — «Готово» работает сразу
  */
 const line = require("../estimateLine.cjs");
 const { settle } = require("../settle.cjs");
@@ -256,4 +257,21 @@ exports.run = async (h) => {
   await tid("toast-undo").waitFor({ timeout: 8000 });
   await line.save(h);
   await saved4(21);
+
+  // С13
+  for (const [answer, ms] of [["change", 20], ["change", 150], ["keep", 20], ["keep", 150]]) {
+    await reset();
+    await typeQty(8);
+    await settle(p);
+    const b = await tid(`est-linked-${answer}`).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];
+    await p.mouse.click(...at);
+    await new Promise((ok) => setTimeout(ok, ms));
+    await p.mouse.click(...at);
+    await gone();
+    await settle(p, { quietMs: 600 });
+    h.expect(/\/estimate\/new/.test(p.url()) && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", `С13: ${answer}, the second tap after ${ms} ms saves and sends nothing`);
+    await line.save(h);
+    await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
+    await saved4(answer === "change" ? 24 : 27);
+  }
 };

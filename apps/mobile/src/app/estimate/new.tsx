@@ -606,7 +606,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   const holdLinked = (then?: () => unknown, leaves = false): boolean => {
     if (linkedHeld.current) {
-      if (then) Object.assign(linkedHeld.current, { then, leaves });
+      // answered, the window is on its way out: a second tap on its button falls through onto the bar under it — not a press of «Отправить» or «Готово»
+      if (then && !linkedHeld.current.answered) Object.assign(linkedHeld.current, { then, leaves });
       return true;
     }
     const at = qtyAsked.current, l = at && option.lines.find((x) => x.id === at.id);
@@ -1115,7 +1116,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   }, []);
   const goProblem = (list = queue) => {
     const x = nextProblem(list, probLast, docOrder);
-    if (!x) return;
+    if (!x || linkedHeld.current?.answered) return;
     // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
     if (openId !== x.lineId && !leaveRow(false, () => afterAsk.current.goProblem(list))) return;
     setProbLast({ lineId: x.lineId, kind: x.kind });
@@ -1669,7 +1670,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
-  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
+  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: () => linkedHeld.current?.answered ? undefined : addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h })), testID: "est-add", anchor: addRef };
   const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
     { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
     { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
