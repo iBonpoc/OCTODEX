@@ -59,7 +59,7 @@ describe("#869 the fields use the shared reading (source guard)", () => {
   it("MoneyField and PctField do not parse with the engine's en-US parsers", () => {
     expect(fields).not.toMatch(/parseMoneyToCents/);
     expect(fields).not.toMatch(/parsePctToBps/);
-    expect(fields).toMatch(/useParsedNumber\(\{ value: cents, toText: zeroEmpty \? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onBad, onTyped, row: unit \}\)/);
+    expect(fields).toMatch(/useParsedNumber\(\{ value: cents, toText: zeroEmpty \? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onClear, onBad, onTyped, row: unit \}\)/);
     expect(fields).toMatch(/parseBpsUpTo\(s, maxBps\)/);
   });
   it("#5065: the sheets that record money ask their number before anything they do; the button is on and leads to the field (DS §11 п.3)", () => {

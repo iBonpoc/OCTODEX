@@ -233,6 +233,10 @@ export function catalogUnitCost(it: CatalogItem): number | undefined {
   return catalogPrice(it.costCents, it.kind === "material" ? (it.vendorTaxBps ?? 0) : 0, 0);
 }
 
+/** #5516: a thing with a cost and no price is what the company spends (ads, wages) — it comes into an estimate hidden from the client,
+ *  who would read «Реклама $0.00»; the cost is in the profit either way, «Показать» is on the line */
+const isExpense = (priceCents: number, costCents: number | undefined): boolean => priceCents === 0 && !!costCents;
+
 /** Lines from a catalog item; a kit expands into its components (each lands in its own group). */
 export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = "1"): CustomLine[] {
   if (it.kind === "kit") {
@@ -242,15 +246,18 @@ export function linesFromCatalog(it: CatalogItem, catalog: CatalogItem[], qty = 
       return linesFromCatalog(sub, catalog, c.qty);
     });
   }
+  const price = catalogUnitPrice(it);
+  const cost = catalogUnitCost(it);
   return [
     newLine(it.kind, {
       name: it.name,
       description: it.description,
       unit: it.unit,
       quantity: qty,
-      unitPriceCents: catalogUnitPrice(it),
-      unitCostCents: catalogUnitCost(it),
+      unitPriceCents: price,
+      unitCostCents: cost,
       catalogItemId: it.id,
+      ...(isExpense(price, cost) ? { clientVisible: false } : {}),
     }),
   ];
 }

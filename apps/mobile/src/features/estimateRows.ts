@@ -41,8 +41,8 @@ export function replaceLine(old: CustomLine, from: CustomLine): CustomLine {
   if (old.sectionId !== undefined) keep.sectionId = old.sectionId;
   if (old.source !== undefined) keep.source = old.source;
   if (old.optional) keep.optional = old.optional;
-  // a hidden line is shown again when the new one has a price (the founder's #1100)
-  const hidden = old.clientVisible === false && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
+  // a hidden line is shown again when the new one has a price (the founder's #1100); an expense of the catalog comes hidden (#5516)
+  const hidden = (old.clientVisible === false || _hidden === false) && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
   return { ...rest, ...keep, ...hidden };
 }
 
