@@ -26,7 +26,7 @@ import { effectiveRole } from "@/nav/roles";
 import { applyOp, cleanMethodLabel, estimateBaseAfter, estimateBaseNow, estimateMark, estimateOnServer, catalogCostChange, catalogItemChange, renewSession, sendVisitPoint, withCostsSeen, type Op, type OutboxItem } from "@/cloud/ops";
 import { changesClient, clientOfSave, dropClientSave, unsentClient, withFirstClient, withSentClient } from "./estimateClient";
 import { isUnreadOrder, laterOrderOps, withUnreadOrder, type PoOp } from "./purchaseOrderVersion";
-import { settleConflict, withoutSettled } from "./estimateConflict";
+import { sendHold, settleConflict, withoutSettled, type SendHold } from "./estimateConflict";
 import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, withEstimateBase } from "./estimateBase";
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
@@ -426,6 +426,8 @@ interface StoreCtx {
    * waiting ops leave their «Отменить» window first (the estimate must be on the server), the call waits for them, then asks the server.
    */
   publishEstimateLink: (id: ID, seen: ID) => Promise<PublishLink>;
+  /** #5505: why this estimate must not go to the client now (data/estimateConflict.ts) — asked of the store as it is now */
+  estimateSendHold: (id: ID) => SendHold;
   /** #5330: the link to a SIGNED document for the client `seen` — after its own changes reach the server, each when its
    *  «Отменить» window has closed by itself; never sends anything */
   signedCopyLink: (doc: SignedDoc, seen: ID) => Promise<SignedCopyLink>;
@@ -1890,6 +1892,12 @@ export function StoreProvider({
                 if (!still()) break;
                 continue;
               }
+              // what is on the screen is not what the server has: nothing goes to the client until it is read
+              if (still()) {
+                const gone = item.op.id;
+                dbRef.current = { ...dbRef.current, estimates: dbRef.current.estimates.map((e) => (e.id === gone ? { ...e, unread: true as const } : e)) };
+                setDb(dbRef.current);
+              }
               // the drawing is marked as not in the estimate in the same write that takes the save out of the queue: a restart in between finds
               // either the save (refused again) or the mark. It cannot be said (the module is off, no such measurement) — the card, never silence
               const from = item.op.drawing;
@@ -2110,6 +2118,14 @@ export function StoreProvider({
     if (mine(outboxRef.current).length) await flush();
   }, [mode, flush]);
 
+  /** a read on its way is enough */
+  const refreshSoon = () => {
+    if (!reading.current) void refreshRef.current();
+  };
+  const estimateSendHold = useCallback(
+    (id: ID): SendHold => (modeRef.current === "cloud" ? sendHold(dbRef.current, rejectedMine(rejectedRef.current, whoRef.current), mineOf(outboxRef.current, whoRef.current), id) : null),
+    [],
+  );
   // #4828: the link is made on the server when the «Send» sheet opens (see the type)
   const publishEstimateLink = useCallback(
     (id: ID, seen: ID): Promise<PublishLink> =>
@@ -2131,13 +2147,15 @@ export function StoreProvider({
           const w = opsAbout(outboxRef.current, whoRef.current, id, clientOpsOf(dbRef.current, id));
           return { count: w.length, stuck: w.some((o) => !!o.stuck) };
         },
-        nudge: () => void flush(),
+        // #5505: the save was refused — the server's version first, or the person's choice
+        hold: () => estimateSendHold(id),
+        nudge: () => void (estimateSendHold(id) === "unread" ? refreshSoon() : flush()),
         rpc: () => publishEstimateLinkRpc(id, seen),
         now: () => Date.now(),
         sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
         waitMs: PUBLISH_WAIT_MS,
       }),
-    [mode, flush, setOutbox, outboxTabs],
+    [mode, flush, setOutbox, outboxTabs, estimateSendHold],
   );
 
   // #5330: as publishEstimateLink, but nothing is forced out of the «Undo» window — opening the sheet must not take «Undo»
@@ -3071,6 +3089,7 @@ export function StoreProvider({
       refresh,
       syncNow,
       publishEstimateLink,
+      estimateSendHold,
       signedCopyLink,
       loading,
       setOnline: (v) => {

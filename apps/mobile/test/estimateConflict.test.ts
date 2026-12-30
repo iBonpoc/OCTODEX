@@ -3,7 +3,7 @@
  * (data/estimateConflict.ts), and the words of the choice say only what the server knows (features/estimateConflict.ts).
  */
 import { describe, expect, it } from "vitest";
-import { conflictOf, diffEstimates, sameEstimate, savedOnOf, settleConflict, withoutSettled, withSavedOn, type TheirEstimate } from "../src/data/estimateConflict";
+import { conflictOf, diffEstimates, sameEstimate, savedOnOf, sendHold, settleConflict, withoutSettled, withSavedOn, type TheirEstimate } from "../src/data/estimateConflict";
 import { conflictLabel, conflictView, type Fmt } from "../src/features/estimateConflict";
 import type { RejectedOp } from "../src/data/outboxRejected";
 import type { DB, EstimateBase, EstimateDoc } from "../src/data/types";
@@ -30,6 +30,9 @@ describe("the refused save: silently, again, or a card", () => {
     // it is in the estimate already; only the app's recount is there — the drawing goes over it
     expect(settleConflict(o, theirs(doc()))).toBe("drop");
     expect(settleConflict(o, theirs(withSavedOn(doc([line({ quantity: "90" })]), "web", V1, true)))).toBe("retry");
+  });
+  it("the drawing over an estimate the client signed meanwhile: a card (its copy), never «behind» in silence (red before)", () => {
+    for (const status of ["approved", "awaiting_countersign"]) expect(settleConflict(op(doc(), { drawing }), theirs(doc([line({ quantity: "90" })]), { status }))).toBe("card");
   });
   it("never «the same»: a page's text, a line with no price, its price list item, two lines of one name the other way round (red before)", () => {
     const card = (a: EstimateDoc, b: EstimateDoc) => expect([settleConflict(op(a), theirs(b)), settleConflict(op(b), theirs(a))]).toEqual(["card", "card"]);
@@ -114,6 +117,20 @@ describe("the words", () => {
     const v = view(est(doc(), { status: "sent", sentAt: NOW, lastSave: { by: "u1", at: NOW, on: "web" } }));
     expect([v.title, v.takes, v.take]).toEqual(["Смету отправили клиенту в 3:42 PM", false, "Сделать копию с правками"]);
   });
+  it("signed meanwhile: said so, a copy (red before: «отправили»)", () => {
+    for (const status of ["approved", "awaiting_countersign"]) {
+      const v = view(est(doc(), { status, approval: { at: NOW }, sentAt: NOW }));
+      expect([v.title, v.takes, v.take]).toEqual(["Клиент подписал смету в 3:42 PM", false, "Сделать копию с правками"]);
+    }
+  });
+  it("what holds the send: my refused edits, a version not read, my save on its way; nothing of another estimate", () => {
+    const save = (id: string) => ({ op: op(doc(), { id }) });
+    expect(sendHold(db(est(doc())), [], [], "e1")).toBeNull();
+    expect(sendHold(db(est(doc())), [card(doc(), { href: "/estimate/other" })], [save("other"), { op: { k: "estimate.send", id: "e1" } as never }], "e1")).toBeNull();
+    expect(sendHold(db(est(doc())), [], [save("e1")], "e1")).toBe("queue");
+    expect(sendHold(db(est(doc(), { unread: true })), [], [save("e1")], "e1")).toBe("unread");
+    expect(sendHold(db(est(doc(), { unread: true })), [card(doc())], [], "e1")).toBe("card");
+  });
   it("the card's line says who; without prices — no sums", () => {
     const e = est(doc(), { lastSave: { by: "u2", at: NOW } });
     expect(conflictLabel(db(e), card(doc()))).toEqual({ key: "c5526.card.name", params: { who: "Anna Lee" } });
@@ -127,6 +144,8 @@ describe("the words", () => {
     expect(conflictOf(db(e), r, true)).toBeNull();
     expect(withoutSettled([r], db(e), true)).toHaveLength(1);
     expect(conflictOf(db(est(doc())), r, true)).not.toBeNull();
+    // the phone read a later version before its save was refused: on the screen are still the edits themselves (red before: «the same»)
+    expect(conflictOf(db(est(doc(), { unread: true })), r, true)).toBeNull();
   });
   it("С7 after a read: a card whose edits are in the estimate already goes; another one, a deleted estimate — stays", () => {
     const list = [card(doc()), card(doc([line({ quantity: "84" })]), { id: "r2" }), card(doc(), { id: "r3", href: "/estimate/gone" })];

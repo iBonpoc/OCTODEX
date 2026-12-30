@@ -23,10 +23,11 @@ const auth = { ready: true, session: null as object | null, company: null as obj
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
 type SaveOp = { k: string; id: string; base?: object; doc: EstimateDoc; auto?: true; drawing?: { module: string; id: string } };
 /** the server: what it has, what it answers, what it was asked */
-const server = { db: null as unknown as DB, theirs: null as unknown, mark: null as unknown, loads: 0, marks: 0, sent: [] as SaveOp[], refuse: 0, /** ops of this kind get no answer */ hold: "" };
+const server = { db: null as unknown as DB, theirs: null as unknown, mark: null as unknown, loads: 0, marks: 0, sent: [] as SaveOp[], refuse: 0, /** ops of this kind get no answer */ hold: "", /** the company cannot be read */ down: false };
 vi.mock("@/cloud/repo", async (orig) => ({ ...(await orig<object>()), loadCompanyDB: async () => {
     server.loads++;
     await new Promise((r) => setTimeout(r, 100));
+    if (server.down) throw new Error("503");
     return structuredClone(server.db);
   } }));
 vi.mock("@/cloud/ops", async (orig) => ({
@@ -45,6 +46,8 @@ vi.mock("@/cloud/ops", async (orig) => ({
   renewSession: async () => {},
   sendVisitPoint: () => new Promise(() => {}),
 }));
+const links: string[] = [];
+vi.mock("@/cloud/estimateLink", () => ({ publishEstimateLinkRpc: async (id: string) => (links.push(id), { ok: true, token: "k".repeat(48) }) }));
 vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: () => true }));
 const active = { on: [] as (() => void)[], off: [] as (() => void)[], cb: () => active.on.forEach((f) => f()), leave: () => active.off.forEach((f) => f()) };
 vi.mock("@/data/appActive", () => ({ onAppActive: (cb: () => void) => (active.on.push(cb), () => {}), onAppLeave: (cb: () => void) => (active.off.push(cb), () => {}) }));
@@ -72,6 +75,9 @@ type Value = {
   saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; auto?: true; drawing?: { module: string; id: string } }) => () => boolean;
   takeRejectedEstimate: (id: string, seen: EstimateBase) => (() => boolean) | null;
   watchEstimate: (id: string) => () => void;
+  publishEstimateLink: (id: string, seen: string) => Promise<{ ok: boolean; reason?: string }>;
+  estimateSendHold: (id: string) => string | null;
+  dismissRejected: (id: string) => () => void;
 };
 const valueOf = (r: Root<{ children: null }>) => (r.out as { props: { value: Value } }).props.value;
 const V1 = { versionId: "v1", rowVersion: 3 }, V2 = { versionId: "v1", rowVersion: 4 };
@@ -91,10 +97,11 @@ const settle = () => wait(200);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+  links.length = 0;
   storage.clear();
   active.on = [];
   active.off = [];
-  Object.assign(server, { theirs: null, mark: null, loads: 0, marks: 0, sent: [], refuse: 0, hold: "" });
+  Object.assign(server, { theirs: null, mark: null, loads: 0, marks: 0, sent: [], refuse: 0, hold: "", down: false });
   server.db = { ...makeSeed(), me: "u1", costsVisible: true } as DB;
   ID = server.db.estimates.find((e) => e.doc?.options[0]?.lines.length)!.id;
   put({ status: "draft", serverVersion: V1 });
@@ -259,6 +266,52 @@ describe("unit:estimateConflictStore — a refused save", () => {
     expect(valueOf(r).takeRejectedEstimate(id, V2)).not.toBeNull();
     await wait(2000);
     expect(server.sent.length - was).toBe(1);
+  });
+  /** saved and «Отправить» at once, the save is refused under the open sheet */
+  const sendRefused = async (flag: object = {}) => {
+    const r = await opened();
+    const e = here(r);
+    const their = qty(e.doc!, "9");
+    put({ doc: their, serverVersion: V2 });
+    server.theirs = { status: "draft", title: e.title, base: V2, doc: their };
+    server.refuse = 1;
+    valueOf(r).saveEstimate({ id: ID, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: qty(e.doc!, "7"), ...flag });
+    await wait(50);
+    expect(valueOf(r).estimateSendHold(ID)).toBe("queue");
+    let got: unknown;
+    void valueOf(r).publishEstimateLink(ID, e.customerId).then((x) => (got = x));
+    await wait(5000);
+    return { r, got };
+  };
+  it("«Отправить», and the save is refused: no link to the other version till he has chosen; then the link (red before: it went under his sum)", async () => {
+    const { r, got } = await sendRefused();
+    expect([got, links, valueOf(r).estimateSendHold(ID)]).toEqual([{ ok: false, reason: "changed" }, [], "card"]);
+    valueOf(r).dismissRejected(valueOf(r).rejectedOps[0]!.id);
+    await settle();
+    expect(valueOf(r).estimateSendHold(ID)).toBeNull();
+    expect(await valueOf(r).publishEstimateLink(ID, here(r).customerId)).toMatchObject({ ok: true });
+  });
+  it("the drawing's write refused, no card: the link only when the server's version is on the screen", async () => {
+    withDrawing();
+    const { r, got } = await sendRefused({ drawing });
+    expect([got, links.length, cards(r), String(here(r).doc!.options[0]!.lines[0]!.quantity), valueOf(r).estimateSendHold(ID)]).toEqual([expect.objectContaining({ ok: true }), 1, 0, "9", null]);
+  });
+  it("a refused save whose version is not read (no network since, the app closed): nothing goes, also after a restart", async () => {
+    server.refuse = 1;
+    server.theirs = null;
+    withDrawing();
+    const r = await opened();
+    const e = here(r);
+    server.down = true;
+    valueOf(r).saveEstimate({ id: ID, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: qty(e.doc!, "7"), drawing });
+    await wait(3000);
+    expect(valueOf(r).estimateSendHold(ID)).toBe("unread");
+    root!.unmount();
+    const r2 = await opened();
+    expect(valueOf(r2).estimateSendHold(ID)).toBe("unread");
+    server.down = false;
+    await wait(31_000);
+    expect(valueOf(r2).estimateSendHold(ID)).toBeNull();
   });
   it("sent meanwhile: the edits are not taken into it", async () => {
     const r = await refused("7", qty(estNow().doc!, "9"));

@@ -3,7 +3,7 @@
  * version is there. A card asks the person only when two versions made by hand really differ:
  * - the app's own recount — the server's version stays, no card (the recount runs again over it);
  * - a write of the drawing (nobody typed a thing in the estimate) — the server's version stays, no card, but the drawing is NOT in it: `behind`,
- *   the measurement is marked so (ModuleDef.behind) and «Обновить смету» stands on every device until it is pressed;
+ *   the measurement is marked so (ModuleDef.behind) and «Обновить смету» stands on every device until it is pressed; signed meanwhile — a card;
  * - the same estimate on both sides — no card;
  * - the server has only the app's recount over the very version this edit was made from — the edit goes over it (the recount runs again).
  * Also what differs between two versions, for the choice. Pure: test/estimateConflict.test.ts.
@@ -42,7 +42,9 @@ export const withSavedOn = (doc: Doc, on: DeviceKind, base: EstimateBase | undef
  *  server's version stays and the drawing is marked as not in it; `card` — the person chooses */
 export function settleConflict(op: SaveOp, theirs: TheirEstimate | null): "drop" | "retry" | "behind" | "card" {
   if (op.auto) return "drop";
-  const ask = op.drawing ? "behind" : "card";
+  // signed meanwhile: «Обновить смету» does nothing to a signed estimate — the card, with the copy
+  const signed = theirs?.status === "approved" || theirs?.status === "awaiting_countersign";
+  const ask = op.drawing && !signed ? "behind" : "card";
   if (!theirs?.doc) return ask;
   const mark = savedOnOf(theirs.doc);
   if (theirs.status === "draft" && mark?.auto && sameBase(mark.from, op.base)) return "retry";
@@ -120,7 +122,7 @@ type Card = Pick<RejectedOp, "reason" | "href" | "estimateEdit">;
 /** the server's version is not read yet: the phone still has the one the edits were made from (or the edits themselves) — nothing to compare or name */
 export function unreadVersion(db: Pick<DB, "estimates">, r: Card): boolean {
   const e = r.reason === "estimate_changed_meanwhile" ? db.estimates.find((x) => r.href === `/estimate/${x.id}`) : undefined;
-  return !!e && sameBase(r.estimateEdit?.base, e.serverVersion);
+  return !!e && (!!e.unread || sameBase(r.estimateEdit?.base, e.serverVersion));
 }
 
 /** the card «изменили, пока ваши правки ждали» of an estimate that is on the phone: its two versions; null — another card, or nothing to compare with */
@@ -140,3 +142,14 @@ export function withoutSettled(list: readonly RejectedOp[], db: Pick<DB, "estima
   };
   return list.some(over) ? list.filter((r) => !over(r)) : list;
 }
+
+/** #5505: why the estimate must not go to the client now: `card` — the person's edits were refused and he has not chosen yet; `unread` — a save
+ *  was refused and the server's version is not on the screen yet; `queue` — his save is not on the server. The link opens the SERVER's version:
+ *  sent now, the client would get another estimate than the sum the person sees. null — send. `queued`, `cards` — this person's own */
+export type SendHold = "card" | "unread" | "queue" | null;
+export function sendHold(db: Pick<DB, "estimates">, cards: readonly RejectedOp[], queued: readonly { op: Op }[], id: string): SendHold {
+  if (cardOfEstimate(cards, id)) return "card";
+  if (db.estimates.find((e) => e.id === id)?.unread) return "unread";
+  return queued.some((x) => x.op.k === "estimate.save" && x.op.id === id) ? "queue" : null;
+}
+export const cardOfEstimate = (cards: readonly RejectedOp[], id: string) => cards.find((r) => r.kind === "estimate.save" && !!r.estimateEdit && r.href === `/estimate/${id}`);

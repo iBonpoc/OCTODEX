@@ -13,8 +13,9 @@ type T = (k: DictKey, p?: Record<string, string | number>) => string;
 export interface Fmt { t: T; money: (cents: number) => string; time: (iso: string) => string; day: (iso: string) => string; today: (iso: string) => boolean }
 
 /** the author, when he is known and what he made is still what is there: a sent version was written once more by the sending */
-type Who = { kind: "youWeb" | "youApp" | "you" | "none" | "sent" } | { kind: "name"; who: string };
+type Who = { kind: "youWeb" | "youApp" | "you" | "none" | "sent" | "signed" } | { kind: "name"; who: string };
 export function whoChanged(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "status" | "lastSave">): Who {
+  if (e.status === "approved" || e.status === "awaiting_countersign") return { kind: "signed" };
   if (e.status !== "draft") return { kind: "sent" };
   const s = e.lastSave;
   if (!s) return { kind: "none" };
@@ -32,9 +33,9 @@ export function conflictLabel(db: Pick<DB, "me" | "members" | "estimates">, r: R
 }
 
 /** «Вы изменили смету в браузере в 3:42 PM»; `editing` — said in the open editor (its edits do not wait to be sent) */
-export function changedTitle(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "status" | "lastSave" | "sentAt">, f: Fmt, editing = false): string {
+export function changedTitle(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "status" | "lastSave" | "sentAt" | "approval">, f: Fmt, editing = false): string {
   const w = whoChanged(db, e);
-  const at = w.kind === "sent" ? e.sentAt : w.kind === "none" ? undefined : e.lastSave?.at;
+  const at = w.kind === "sent" ? e.sentAt : w.kind === "signed" ? e.approval?.at : w.kind === "none" ? undefined : e.lastSave?.at;
   const when = !at ? "" : f.today(at) ? f.t("c5526.when.today", { time: f.time(at) }) : f.t("c5526.when.day", { day: f.day(at), time: f.time(at) });
   const key = w.kind === "none" && editing ? "c5526.title.open" : `c5526.title.${w.kind}`;
   return f.t(key as DictKey, { when, ...(w.kind === "name" ? { who: w.who } : {}) }).replace(/ +/g, " ").replace(/ ([:,.])/g, "$1").trim();
@@ -85,7 +86,7 @@ export function conflictView(db: Pick<DB, "me" | "members" | "estimates">, r: Re
     })),
     more: Math.max(0, c.diff.lines.length - ROWS_MAX),
     ...(c.diff.other.length ? { other: t("c5526.other", { what: c.diff.other.map((x) => t(OTHER[x])).join(", ") }) } : {}),
-    after: t(!takes ? "c5526.afterSent" : e.status === "draft" ? "c5526.after" : "c5526.afterNew"),
+    after: t(!takes ? (w.kind === "signed" ? "c5526.afterSigned" : "c5526.afterSent") : e.status === "draft" ? "c5526.after" : "c5526.afterNew"),
     keep: t(`c5526.keep.${theirPlace}` as DictKey),
     take: takes ? t(here === "app" ? "c5526.take.phone" : "c5526.take.device") : t("c5526.copy"),
   };

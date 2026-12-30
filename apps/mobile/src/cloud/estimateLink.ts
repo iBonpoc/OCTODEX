@@ -8,7 +8,7 @@ import { supabase } from "./client";
 /** how long the server may think before «Сервер не ответил» */
 export const RPC_TIMEOUT_MS = 10_000;
 
-export type PublishLink = { ok: true; token: string } | { ok: false; reason: "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed" };
+export type PublishLink = { ok: true; token: string } | { ok: false; reason: "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed" | "changed" };
 
 /** `customerId` — whom the person sees on the sheet (#5243): the estimate given to another client meanwhile — no link, «client_changed» */
 export async function publishEstimateLinkRpc(id: string, customerId: string): Promise<PublishLink> {

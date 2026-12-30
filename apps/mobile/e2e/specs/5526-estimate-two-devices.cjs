@@ -10,6 +10,9 @@
  *     с правками — строка «Вы изменили смету в …», а «Готово» открывает то же окно сравнения: «✕» оставляет правки, «Взять» — их на сервере.
  * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
  * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
+ * С7. ДАНО «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
+ * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА способов отправки нет, ссылка не делается, а кнопка ведёт в сравнение.
+ * С9. ДАНО курсор стоит в поле, правок нет КОГДА пришла версия ТОГДА тихая строка; вышел из поля — версия на месте.
  * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
  */
 const { settle } = require("../settle.cjs");
@@ -32,6 +35,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
   });
   const db = { status: "draft", title: "Work 5526", row: 1, doc: doc(80), total: 72000, at: new Date().toISOString(), sentAt: null };
   let asked = 0;
+  let bump = 0, links = 0;
   const drawing = { status: "ready", saves: 0 };
   const serve = (ctx) => ctx.route("**/*.supabase.co/**", async (route) => {
     const req = route.request();
@@ -44,10 +48,14 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     if (u.pathname === "/rest/v1/rpc/legal_status") return json({ ok: true });
     if (u.pathname === "/rest/v1/rpc/save_estimate_version") {
       const a = JSON.parse(req.postData());
+      // another device is first at this very moment
+      if (bump) Object.assign(db, { row: db.row + 1, doc: doc(bump), total: bump * 900, at: new Date().toISOString() });
+      bump = 0;
       if (a.p_base_row_version !== db.row) return json({ code: "40001", message: "the estimate was changed", hint: "row_version_conflict", details: null }, 409);
       Object.assign(db, { row: db.row + 1, doc: a.p_version.calc_inputs, total: a.p_version.totals.total, title: a.p_title, at: new Date().toISOString() });
       return json(db.row);
     }
+    if (u.pathname === "/rest/v1/rpc/publish_estimate_link_to") return links++, json("k".repeat(48));
     if (u.pathname.startsWith("/rest/v1/rpc/")) return json(null);
     if (u.pathname === "/rest/v1/users") return rows([{ deleted_at: null, full_name: "Sam Carter", locale: "ru" }]);
     if (u.pathname === "/rest/v1/memberships")
@@ -219,6 +227,67 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
     for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "77"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(db.doc.options[0].lines[0].quantity === "77" && db.total === 69300, `С6 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
+
+    // С9: the cursor in a field, nothing typed
+    const box = (v) => qtyBox().and(p.locator("input")).evaluateAll((els, x) => els.findIndex((e) => e.value === x), v).then((i) => qtyBox().nth(i));
+    const openLine = async (v) => {
+      await h.go(`/estimate/new?id=${EST}`);
+      await p.getByText("Labor 5526").locator("visible=true").first().click();
+      await field(v);
+      await settle(p);
+    };
+    await openLine("77");
+    await (await box("77")).focus();
+    await first(141);
+    await tid("k1-changed").waitFor({ timeout: 30000 });
+    await field("77");
+    h.expect((await p.getByTestId("k1-unsaved").count()) === 0, "С9 said, and the field is left alone");
+    await (await box("77")).blur();
+    await field("141");
+    await p.getByTestId("k1-changed").waitFor({ state: "detached", timeout: 8000 });
+
+    // С7: one more version under the question about the loss
+    await (await box("141")).fill("50");
+    await p.locator('[data-testid^="est-cost-"] input').locator("visible=true").first().fill("20");
+    await tid("k1-unsaved").waitFor({ timeout: 8000 });
+    await first(142);
+    await tid("k1-changed").waitFor({ timeout: 30000 });
+    await tid("ue-save").click();
+    await tid("conflict-take").click({ timeout: 8000 });
+    await tid("est-loss-go").waitFor({ timeout: 8000 });
+    await first(150);
+    await p.waitForFunction(() => Object.values(localStorage).some((v) => /"quantity":"150"/.test(v)), null, { timeout: 30000 });
+    await tid("est-loss-go").click();
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
+    await emptied(p);
+    await settle(p);
+    h.expect((await refusedCards()) === 1 && db.doc.options[0].lines[0].quantity === "150", `С7 the third version is whole, the edits are on a card (${db.doc.options[0].lines[0].quantity}, ${await refusedCards()})`);
+    await h.go("/triage");
+    await p.locator('[data-testid^="rejected-choose-"]').locator("visible=true").first().click({ timeout: 30000 });
+    await tid("conflict-keep").click({ timeout: 8000 });
+    await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length, null, { timeout: 8000 });
+
+    // С8: «Отправить», the save is refused
+    await openLine("150");
+    await (await box("150")).fill("51");
+    await tid("k1-unsaved").waitFor({ timeout: 8000 });
+    [bump, links] = [160, 0];
+    await tid("est-bar-send").click();
+    await tid("send-changed").waitFor({ timeout: 20000 });
+    await settle(p);
+    h.expect(links === 0 && (await p.getByTestId("send-copy").locator("visible=true").count()) === 0, `С8 no way to send, no link made (${links})`);
+    await h.shot("send-changed");
+    await tid("send-changed-go").click();
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await settle(p);
+    const held = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/\$1,440\.00/.test(held) && /\$459\.00/.test(held), `С8 the two versions (${held})`);
+    await tid("conflict-keep").click();
+    await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
+    await tid("est-send").click();
+    await tid("send-copy").waitFor({ timeout: 20000 });
+    for (let i = 0; i < 50 && !links; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
+    h.expect(links === 1 && (await p.getByTestId("send-changed").count()) === 0, `С8 chosen: it can be sent (${links})`);
 
     // С4: sent meanwhile
     base = db.row;

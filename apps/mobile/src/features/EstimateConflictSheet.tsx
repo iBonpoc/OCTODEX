@@ -118,7 +118,8 @@ const asCard = (id: string, x: EditedVersion): RejectedOp => ({
   id: `edit-${id}`, kind: "estimate.save", what: "estimate", href: `/estimate/${id}`, at: "", error: "", reason: "estimate_changed_meanwhile", estimateEdit: { ...x, costs: costsIn(x.doc) },
 });
 
-export type VersionAnswer = "keep" | "take" | "same" | null;
+/** `seen` — the version there at the press, the one the sheet showed: a save after «Взять» goes over it and over no later one */
+export interface VersionAnswer { k: "keep" | "take" | "same" | null; seen: Est | undefined }
 /** the same sheet over the editor. null — «✕», the edits stay as they were; "same" — the estimate is already what the edits make it, nothing to
  *  ask; nothing there to compare with, or only the client differs — "take": what the person did is never dropped in silence */
 export function useVersionChoice(): [ReactNode, (e: Est, x: EditedVersion) => Promise<VersionAnswer>] {
@@ -126,14 +127,14 @@ export function useVersionChoice(): [ReactNode, (e: Est, x: EditedVersion) => Pr
   const fmt = useConflictFmt();
   const [open, setOpen] = useState<{ id: string; x: EditedVersion; answer: (a: VersionAnswer) => void } | null>(null);
   const held = useHeldSheet(open);
-  const settled = (e: Est | undefined, x: EditedVersion): VersionAnswer | undefined => {
+  const settled = (e: Est | undefined, x: EditedVersion): "take" | "same" | undefined => {
     const c = e && conflictOf(db, asCard(e.id, x), keepCosts(db));
     if (!c) return "take";
     if (!sameEstimate(c.diff)) return undefined;
     return e.customerId === x.customerId && e.propertyId === x.propertyId ? "same" : "take";
   };
-  const answer = (a: VersionAnswer) => {
-    open?.answer(a);
+  const answer = (k: VersionAnswer["k"], seen?: Est) => {
+    open?.answer({ k, seen });
     setOpen(null);
     return true;
   };
@@ -144,10 +145,10 @@ export function useVersionChoice(): [ReactNode, (e: Est, x: EditedVersion) => Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone]);
   return [
-    <VersionSheet key="versions" v={held.value ? conflictView(db, asCard(held.value.id, held.value.x), deviceKind(), keepCosts(db), fmt, true) : null} visible={held.visible} onClose={() => answer(null)} onExited={held.onExited} onKeep={() => answer("keep")} onTake={() => answer("take")} />,
+    <VersionSheet key="versions" v={held.value ? conflictView(db, asCard(held.value.id, held.value.x), deviceKind(), keepCosts(db), fmt, true) : null} visible={held.visible} onClose={() => answer(null)} onExited={held.onExited} onKeep={() => answer("keep")} onTake={(v) => answer("take", v.e)} />,
     (e, x) => {
       const a = settled(e, x);
-      return a !== undefined ? Promise.resolve(a) : new Promise((done) => setOpen({ id: e.id, x, answer: done }));
+      return a !== undefined ? Promise.resolve({ k: a, seen: e }) : new Promise((done) => setOpen({ id: e.id, x, answer: done }));
     },
   ];
 }

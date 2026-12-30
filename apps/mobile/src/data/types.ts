@@ -799,6 +799,8 @@ export interface Estimate {
   /** #795 (cloud only): the version this phone last read or saved — a save carries it, the server refuses one made from an older
    *  version (row_version_conflict) instead of writing over it. None: made on this phone and never read back (no check) */
   serverVersion?: EstimateBase;
+  /** #5505: a save of it was refused, and the server's version is not read yet (any read of the company takes this off) — not sent to the client */
+  unread?: true;
   /** #5505 (cloud only): who wrote the current version, when (the server's clock) and where, as far as it is known. Gone with a save of this phone */
   lastSave?: { by: ID; at: string; on?: "web" | "app" };
   /** #5245: this phone's own (never sent, gone with a read): the client was changed here and waits — the one the server knows */
