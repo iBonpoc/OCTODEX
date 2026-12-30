@@ -98,7 +98,7 @@ export function OptionTiles<K extends string>({
   picture,
   testID,
 }: {
-  /** #5538 (DS §А2б «рисунок и есть выбор»): the kinds told apart by their drawing (a trade module's gutter and downspout) */
+  /** #5538 (DS §А2б «рисунок и есть выбор»): the kinds told apart by their drawing (a trade module's kinds) */
   picture?: boolean;
   /** #5314: an answer that is not one of the kinds («Решим позже») — a low row the whole width under the tiles, the same `radiogroup` */
   low?: { key: K; label: string; icon: IconKey };
