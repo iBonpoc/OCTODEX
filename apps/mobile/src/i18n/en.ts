@@ -5301,6 +5301,13 @@ export const en: Dict = {
   "mod.gutters.plan.sure": "Length is right",
   "mod.gutters.plan.ruler.doubt": "Ruler {len}: the photo is {w} wide. Is that right?",
   "mod.gutters.plan.ruler.wall": "Length from the photo. If it is right, press “Apply”",
+  // #5515: the unit of a map's bar of feet and metres
+  "mod.gutters.plan.unit.see.m": "Does the scale say {mine}? Then {n} is meters",
+  "mod.gutters.plan.unit.see.ft": "Does the scale say {mine}? Then {n} is feet",
+  "mod.gutters.plan.unit.its.m": "It’s meters",
+  "mod.gutters.plan.unit.its.ft": "It’s feet",
+  "mod.gutters.plan.unit.keep.ft": "Keep feet",
+  "mod.gutters.plan.unit.keep.m": "Keep meters",
   "mod.gutters.plan.loading": "The photo is still loading",
   "mod.gutters.plan.loadingOffline": "The photo is not loaded yet — a connection is needed",
   "mod.gutters.plan.walls": "The walls were traced from the previous photo",
