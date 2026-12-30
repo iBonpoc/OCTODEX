@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { router, type Href } from "expo-router";
+import { trashHref } from "@/data/outboxRejected";
+import { useStore } from "@/data/store";
+import type { TrashEntry, TrashKind } from "@/data/types";
+import { useHelp } from "@/features/help/useHelp";
+import { memberName } from "@/features/team";
+import { trashDaysLeft, trashShown } from "@/features/trash";
+import { useDayWord } from "@/features/useDayWord";
+import { useI18n, type DictKey } from "@/i18n";
+import { useToast } from "@/ui/overlays";
+import type { IconKey } from "@/ui/primitives";
+import { Empty } from "@/ui/surfaces";
+import { ListScreen } from "@/ui/templates";
+
+type Chip = "all" | TrashKind;
+const KINDS = {
+  estimate: { word: "c5432.kind.estimate", many: "c5432.f.estimate", icon: "invoice" },
+  lead: { word: "c5432.kind.lead", many: "c5432.f.lead", icon: "leads" },
+  customer: { word: "c5432.kind.customer", many: "c5432.f.customer", icon: "user" },
+  task: { word: "c5432.kind.task", many: "c5432.f.task", icon: "checklist" },
+  expense: { word: "c5432.kind.expense", many: "c5432.f.expense", icon: "receipt" },
+  catalog_item: { word: "c5432.kind.catalog", many: "c5432.f.catalog", icon: "box" },
+} as const satisfies Record<TrashKind, { word: DictKey; many: DictKey; icon: IconKey }>;
+
+/** «Настройки → Корзина» (#5432, spec 38 §5.7): what was deleted, by whom and when, how long it can be brought back */
+export default function Trash() {
+  const { t, money } = useI18n();
+  const dayWord = useDayWord();
+  const { db, role, ...store } = useStore();
+  const help = useHelp("trash");
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [picked, setChip] = useState<Chip>("all");
+  const now = Date.now();
+  const all = trashShown(db, role, now);
+  const count = (c: Chip) => all.filter((x) => c === "all" || x.kind === c).length;
+  // the last of a kind was brought back: its chip is gone — all of them
+  const chip = count(picked) ? picked : "all";
+  const name = (x: TrashEntry) => [t(KINDS[x.kind].word), x.label].filter(Boolean).join(" · ");
+  const where = (x: TrashEntry) => (x.kind === "expense" && x.amountCents !== undefined ? money(x.amountCents) : x.place);
+  const need = q.trim().toLowerCase();
+  const rows = all.filter((x) => (chip === "all" || x.kind === chip) && `${name(x)} ${x.place ?? ""}`.toLowerCase().includes(need));
+  const label = (c: Chip) => [t(c === "all" ? "c5432.f.all" : KINDS[c].many), count(c) || ""].join(" ").trim();
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
+  const restore = (x: TrashEntry) => {
+    const said = store.restoreTrash(x.objectId);
+    if (said === "lead" || said === "customer") return toast.show(t(said === "lead" ? "c5432.first.lead" : "c5432.first.customer"), undefined, { tone: "bad" });
+    if (said === "gone") return;
+    // the record is on this phone: the way to it; another phone's comes with the next read
+    toast.show(t("c5432.restored"), undefined, x.kept ? { action: { label: t("c5432.open"), onPress: () => router.push(trashHref(x.kind, x.objectId) as Href) } } : undefined);
+  };
+  return (
+    <ListScreen<TrashEntry>
+      testID="trash"
+      title={t("c5432.trash")}
+      back={back}
+      separate
+      help={help}
+      search={{ placeholder: t("c5432.search"), value: q, onChange: setQ }}
+      chips={all.length ? { items: (["all", ...Object.keys(KINDS)] as Chip[]).filter((c) => c === "all" || count(c)).map((c) => ({ key: c, label: label(c) })), value: chip, onChange: (k) => setChip(k as Chip) } : undefined}
+      groups={[{ key: "trash", rows }]}
+      row={(x) => ({
+        key: x.id,
+        testID: `trash-row-${x.objectId}`,
+        title: name(x),
+        wrap: true,
+        lead: { icon: KINDS[x.kind].icon },
+        subtitle: t("c5432.meta", { who: memberName(db, x.byId, t) || x.byName || "—", when: dayWord(x.at).toLowerCase(), n: trashDaysLeft(x.at, now) }),
+        subtitleLines: 2 as const,
+        extra: where(x),
+        // a word button does not fit beside these lines on 390 — the sign, as the phone of a lead
+        actions: [{ icon: "undo" as const, a11y: `${t("common.undo")}: ${name(x)}`, testID: `trash-restore-${x.objectId}`, onPress: () => restore(x) }],
+      })}
+      empty={<Empty icon="trash" title={t("c5432.empty")} hint={t("c5432.emptyHint")} />}
+    />
+  );
+}

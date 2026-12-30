@@ -45,6 +45,7 @@ import { isOpenVisit, liveAssignees } from "@/features/schedule";
 import { memberLabel } from "@/features/team";
 import { NotesBlock } from "@/features/NotesBlock";
 import { ReplySheet, useTick } from "@/features/sheets";
+import { useTrash } from "@/features/useTrash";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
 import { ModulePlaces } from "@/modules/ModulePlaces";
 import { moduleLeadStep } from "@/modules/registry";
@@ -381,6 +382,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       }
     : undefined;
   const onCreate = (k: string) => (k === "estimate" ? makeEstimate() : k === "task" ? newTask() : void withClient("book"));
+  const trash = useTrash("lead", l.id, { after: back, testID: "lead-act-delete", instead: open ? { label: t("lead.closeTitle"), onPress: () => setSheet("close") } : undefined });
   const more: MoreAction = [
     // #5381 (rule 34): what the status badge's menu does is not said again here; the list's panel at 1280 has no head, no badge
     ...(frame && open && office ? [{ key: "won", label: t("lead.makeClient"), icon: "userCheck" as const, testID: "lead-act-client" }] : []),
@@ -390,10 +392,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
     ...(main0?.key === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
-    // #4102 п.4: as «Отменить работу» and «Аннулировать» — last, red, after the line (DS Б4); its sheet asks for the reason itself
+    // #5432 (founder 25.12): «Закрыть лид» is not red — the lead stays and opens again; red is «Удалить» alone, last (DS Б13 п.2)
     // lost / declined: «Вернуть в работу» is here (no main button — SPEC, design review #4851)
     ...(!open && isClosedLead(l) ? [{ key: "reopen", label: t("lead.reopen"), icon: "refresh" as const, testID: "lead-act-reopen" }] : []),
-    ...(frame && open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, destructive: true, ownAsk: true, testID: "lead-act-close" }] : []),
+    ...(frame && open ? [{ key: "close", label: t("lead.closeTitle"), icon: "close" as const, testID: "lead-act-close" }] : []),
+    ...trash.items,
   ];
   const onMore = (k: string) => {
     if (k === "answered" && src?.kind === "marketplace") {
@@ -404,6 +407,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     if (k === "reopen") return toast.show(q(t("lead.reopened", { name: l.name })), store.reopenLead(l.id));
     if (k === "missedIn") return toast.show(q(t("lead.call.inMissedToast")), store.logCall({ subjectType: "lead", subjectId: l.id, outcome: "no_answer", direction: "in" }));
     if (k === "won") return void withClient("won");
+    if (k === "trash") return trash.run();
     setSheet(k as SheetName);
   };
 
@@ -525,6 +529,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       {match.sheet}
       <SnoozeSheet key={`snooze-${openSnooze}`} l={l} visible={sheet === "snooze"} onClose={() => setSheet(null)} />
       <LostOrWaitSheet l={l} visible={sheet === "low"} onClose={() => setSheet(null)} />
+      {trash.sheet}
       <CloseSheet key={`close-${openClose}`} l={l} visible={sheet === "close"} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === "won"} onClose={() => setSheet(null)} title={t("lead.makeClient")}>
         <T v="caption" tone="mut">{t("lead.makeClientHint")}</T>

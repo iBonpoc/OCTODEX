@@ -20,6 +20,8 @@ import { T } from "@/ui/primitives";
 import { FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { MAX_BPS } from "@/ui/numberInput";
 import { useToast } from "@/ui/overlays";
+import { EditorScreen } from "@/ui/templates";
+import { useTrash } from "@/features/useTrash";
 import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
 import { Card, Divider, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
@@ -161,10 +163,7 @@ export default function CatalogItemScreen() {
     toast.show(t("cat.saved", { name: clean.name }), off || on ? store.undoTogether([off, saved, on]) : saved);
     back();
   };
-  const remove = () => {
-    toast.show(t("cat.removed", { name: it.name }), store.removeCatalogItem(it.id));
-    back();
-  };
+  const trash = useTrash("catalog_item", found?.id, { after: back, testID: "catalog-act-delete" }); // #5432
 
   // what a unit leaves: the same line as at the bottom of an estimate's position (engine `lineFigures`)
   const profit = (
@@ -185,7 +184,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <Screen form title={found ? t("cat.edit") : t("cat.new")} help={help} back={back}>
+    <EditorScreen big dirty={false} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
@@ -469,7 +468,6 @@ export default function CatalogItemScreen() {
         {/* always there to press (DS §11 п.3, #1728): an item without a name or a price says so */}
         <Button label={t("ue.save")} icon="check" full onPress={() => form.submit(wrong(), () => (ok ? save() : setNeed(true)))} />
       </View>
-      {found ? <Button label={t("cat.remove")} icon="trash" variant="ghost" full onPress={remove} /> : null}
       <SupplierPicker
         visible={pickSup}
         onClose={() => setPickSup(false)}
@@ -528,6 +526,6 @@ export default function CatalogItemScreen() {
           setPick(false);
         }}
       />
-    </Screen>
+    </EditorScreen>
   );
 }

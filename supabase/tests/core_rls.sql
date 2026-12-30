@@ -22235,6 +22235,7 @@ reset role; reset request.jwt.claim.sub;
 select tst.ok(app.client_error_route('/change-order/3f2a1b4c-0000-4000-8000-000000000001') = '/change-order/[id]'
               and app.client_error_route('/job/123/change-order/abc') = '/job/[id]/change-order/[id]',
               'T568 /change-order/<id> is kept as /change-order/[id] in an error report');
+select tst.ok(app.client_error_route('/settings/trash') = '/settings/trash', 'T822 the screen «Корзина» keeps its word in an error report (#5432)');
 \echo 'T568 the change order screen in error reports ok'
 -- T569–T572 (#3754): a change order's line keeps its unit («1 ea», «2 sq ft»); none or null — as before (old builds); a unit
 -- that is not a short text — change_order_bad_doc; the client's page shows it

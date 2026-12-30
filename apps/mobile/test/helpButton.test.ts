@@ -60,7 +60,7 @@ describe("«?» — next to its words, with the way to where it is set (DS Б7)"
   it("the way to a setting is a link (`to`), never the old words «Где настроить» (`where`)", () => {
     const src = readFileSync(join(ROOT, "ui", "overlays.tsx"), "utf8");
     expect(src).toMatch(/to\?: \{ href: Href; label\?: string \}/);
-    expect(src).toMatch(/router\.push\(to\.href\)/);
+    expect(src).toMatch(/router\.push\(way\.current\)/);
     expect(Object.keys(ru).some((k) => k === "common.whereToSet")).toBe(false);
     for (const f of files) expect(readFileSync(f, "utf8"), relative(ROOT, f)).not.toMatch(/<HelpButton[^>]*\bwhere=/);
   });

@@ -230,3 +230,17 @@ end;
 $$;
 revoke all on function public.trash_state(uuid) from public, anon;
 grant execute on function public.trash_state(uuid) to authenticated;
+
+-- the new screen /settings/trash: its word joins the ones a client error report keeps (the list of 20261118020000 plus 'trash';
+-- the guard apps/mobile/test/errorReport.test.ts compares it to the app's routes)
+create or replace function app.client_error_route_words()
+returns text[] language sql immutable set search_path = '' as $$
+  select array['+not-found', 'auth', 'callback', 'calls', 'catalog', 'change-order', 'checklist', 'checklists', 'client', 'clients',
+               'company', 'credit-note', 'delete-account', 'design-system', 'edit', 'estimate', 'estimates', 'expense', 'f', 'figures', 'files',
+               'finance', 'help', 'import', 'imports', 'inbox', 'intake', 'invite', 'invoice', 'job', 'jobs', 'lead', 'leads',
+               'legal', 'messages', 'module', 'modules', 'money', 'more', 'new', 'notifications', 'p', 'payments', 'plan',
+               'profile', 'property', 'purchase-order', 'purchase-orders', 'receipt', 'reports', 'schedule', 'search', 'settings',
+               'sign-in', 'signature', 'suppliers', 'tasks', 'team', 'templates', 'terms', 'today', 'trade', 'trash', 'triage', 'visit',
+               'visits', 'customer', 'customers', 'index']
+$$;
+revoke all on function app.client_error_route_words() from public, anon, authenticated;

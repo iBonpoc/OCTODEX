@@ -97,6 +97,13 @@ export function AppSettingsSections() {
         <Button label={t("more.showHints")} icon="help" variant="secondary" onPress={hints.reset} />
       </Card>
 
+      {/* #5432 (spec 38 §5.7): «Корзина» — everyone brings back what they deleted */}
+      <SectionTitle title={t("c5432.data")} />
+      <Card>
+        <View testID="settings-trash">
+          <ListRow title={t("c5432.trash")} subtitle={t("c5432.trashRow")} lines={0} onPress={() => router.push("/settings/trash")} />
+        </View>
+      </Card>
       {/* «Уведомления» (spec 27 §5, push №1): its own group, shown only where the switch works */}
       <PushSettingsSection />
       {/* «О приложении»: the logo, the version once, the update; the documents and help — «Помощь и поддержка» (spec 87 §3) */}

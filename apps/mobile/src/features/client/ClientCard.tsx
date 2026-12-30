@@ -47,6 +47,7 @@ import { fabItems } from "@/nav/sections";
 import type { StatusMenuItem } from "@/ui/statusMenu";
 import { Sheet, useToast } from "@/ui/overlays";
 import { useConfirm } from "@/ui/confirmDialog";
+import { useTrash } from "@/features/useTrash";
 import { MetaTag } from "@/ui/controls";
 import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -279,6 +280,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     if (k === "measure" && measureAct) return measure.press(measureAct);
     if (k === "measureNew" && measureNew) return measure.press(measureNew);
   };
+  // #5432 (spec 38 §4.1): a client with nothing on him (a mistake, a double); else pale, the press says why
+  const trash = useTrash("customer", c.id, { after: back, testID: "client-act-delete" });
   const more: MoreAction = [
     ...(office
       ? [
@@ -289,10 +292,12 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       : []),
     ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
     ...lookItems(look, t, "client"),
+    ...trash.items,
   ];
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
+    if (k === "trash") return trash.run();
     if (k === "tags" || k === "people") setSheet(k);
   };
 

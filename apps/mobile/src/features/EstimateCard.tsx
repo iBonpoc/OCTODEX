@@ -87,6 +87,7 @@ import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { initialsOf } from "@/features/invoice/moneySummary";
 import { canOpen } from "@/nav/roles";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
+import { useTrash } from "@/features/useTrash";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
@@ -437,6 +438,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const footerOn = useFooterShown();
   const { device } = useDevice();
   const [ask, setAsk] = useState<"reopen" | "decline" | null>(null);
+  const trash = useTrash("estimate", e.id, { after: back, testID: "est-act-delete" }); // #5432
   // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
   const [relOpen, setRelOpen] = useState(false);
   // #5105: the direction is picked in its own sheet — «⌄» steps aside first and comes back after (two sheets never stand together)
@@ -571,10 +573,12 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
     // #3131 В3а (spec 82 §7): the approved estimate's «Доп. работы» — they belong to its job: the job opens with the sheet
     ...(e.status === "approved" && job && !foreignJob(db, job.id) && canWriteChangeOrder(db, store.role, job.id) ? [{ key: "changeOrder", label: t("chg.fab"), icon: "hammer" as const, testID: "est-act-change-order" }] : []),
     ...(countersign && manage ? [{ key: "reopen", label: t("est.reopen.button"), icon: "pencil" as const, testID: "est-act-reopen" }, { key: "decline", label: t("est.decline.button"), icon: "close" as const, testID: "est-act-decline" }] : []),
+    ...(foreign ? [] : trash.items),
   ];
   const onMore = (k: string) => {
     const key = k as EstMore;
     if (key === "reopen" || key === "decline") return setAsk(key);
+    if (k === "trash") return trash.run();
     if (key === "changeOrder") {
       if (job) router.push(`/job/${job.id}?co=1`);
       return;
@@ -865,6 +869,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {sheets}
       <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} onExited={() => setRelOpen(true)} />
       {countersign ? <ReasonSheets e={e} sheet={ask} onClose={() => setAsk(null)} /> : null}
+      {trash.sheet}
     </>
   );
 }

@@ -28,7 +28,7 @@ import { photoFailOf, storageNotNow, tooBig } from "@/data/photoUpload";
 import { companyModulesFromRows, moduleDef, moduleState, moduleUsable } from "@/modules/registry";
 import { photoFileUri } from "@/data/photoPath";
 import { webPhotosReady } from "@/data/webPhotos";
-import { LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
+import { ESTIMATE_IN_TRASH, LEAD_ASSIGNEE_GONE, MODULE_INACTIVE, unknownOp } from "@/data/outboxRetry";
 import { withSendablePages } from "@/features/docPages";
 import { versionRows } from "./estimateRows";
 import { consentArgs, rpcShown } from "./consentShown";
@@ -397,6 +397,9 @@ export type Op =
    *  One value at a time: two phones writing two colours never erase each other */
   | { k: "catalog.variant"; itemId: string; attr: string; value: string; data: { sku?: string; supplierId?: string; purchaseUnit?: string; packSize?: string } | null }
   | { k: "catalog.remove"; id: string }
+  /** #5432: into «Корзина» and back (public.trash_items / trash_restore — the server decides, one reason per record) */
+  | { k: "trash.put"; kind: import("@/data/types").TrashKind; ids: string[] }
+  | { k: "trash.restore"; kind: import("@/data/types").TrashKind; ids: string[] }
   | { k: "notice.read"; ids: string[] }
   /** sent: the estimate was already sent when the client signed on the phone (#1126; an older app's op has none);
    *  totalCents: the total the client saw — the server refuses another (#1147; an older app's op has none) */
@@ -1691,6 +1694,14 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       }
       return;
     }
+    case "trash.put":
+    case "trash.restore": {
+      const { data } = await read(supabase.rpc(op.k === "trash.put" ? "trash_items" : "trash_restore", { p_kind: op.kind, p_ids: op.ids }));
+      // several records: what the server could do is done; the first refusal is the card's
+      const no = ((data ?? []) as { ok: boolean; reason: string | null }[]).find((r) => !r.ok);
+      if (no) throw new PermanentError(`trash: ${no.reason ?? "refused"}`, 409, "23514", `trash_${no.reason ?? "refused"}`);
+      return;
+    }
     case "catalog.remove":
       return run(supabase.from("catalog_items").update({ deleted_at: new Date().toISOString(), is_active: false }).eq("id", op.id));
     case "notice.read": {
@@ -1945,7 +1956,7 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
     ins("estimates", { id: op.id, company_id: c, customer_id: op.customerId, property_id: op.propertyId, lead_id: op.leadId ?? null, title: op.title, created_via: op.templateId ? "template" : "manual", number: "" }),
   );
   // the connection dropped after the insert: «try later», never «not visible» (that would drop the estimate, review #244)
-  const now = async () => (await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id").eq("id", op.id).maybeSingle())).data;
+  const now = async () => (await read(supabase.from("estimates").select("status, current_version_id, customer_id, property_id, deleted_at").eq("id", op.id).maybeSingle())).data;
   // #5245: an estimate the phone had before is looked for first — an insert that names the client its lead has left is refused (t02_left_client)
   let est = op.clientFrom || op.auto ? await now() : null;
   if (!est && !op.auto) {
@@ -1953,6 +1964,9 @@ async function saveEstimate(op: Extract<Op, { k: "estimate.save" }>, c: string, 
     est = await now();
   }
   if (!est) throw new PermanentError("estimate is not visible");
+  // #4561, #5513: it is in «Корзина» (deleted on another phone, or an id taken by a deleted one): nothing is written into it — the card keeps
+  // what was typed, a copy of it is a new estimate
+  if (est.deleted_at) throw new PermanentError("the estimate is in the trash", 409, "23514", ESTIMATE_IN_TRASH);
   // #5461: the app's own recount waited in the queue while the draft was sent or signed (from another phone too): nothing is written
   if (op.auto && est.status !== "draft") throw new PermanentError("the estimate is not a draft any more", 409, "40001", "row_version_conflict");
   // #2643: the client / property chosen for a draft after its first sync (the insert above leaves an existing row as it

@@ -18,7 +18,9 @@ import { Button, IconButton, Stepper, labelInside, TextField } from "@/ui/contro
 import { SelectField } from "@/ui/selectField";
 import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
+import { useTrash } from "@/features/useTrash";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
+import { MoreButton } from "@/ui/templates/parts";
 import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { SUBJECT_KIND, subjectLink, taskAssignees, taskPlaces, taskSubject } from "./tasks";
 import { goneId } from "@/features/team";
@@ -113,13 +115,14 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
     toast.show(t(draft.doneAt ? "task.reopened" : "task.doneToast"), r.undo);
     onClose();
   };
+  const trash = useTrash("task", value.id, { after: onClose, testID: "task-act-delete" }); // #5432
   const s = draft.subjectId ? taskSubject(db, draft) : undefined;
   // #3210: a new task, or the screen the form is on — the row stays put (no closing, nothing typed lost)
   const go = subjectLink(s?.href, { saved: !!value.id, here });
   const places = draft.subjectId ? [] : taskPlaces(db, role, placeQuery).slice(0, 20);
 
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={value.id ? t("task.edit") : t("task.new")} dirty={dirty} onSave={trySave}>
+    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={value.id ? t("task.edit") : t("task.new")} dirty={dirty} onSave={trySave} more={trash.items.length ? <MoreButton items={trash.items} onMore={trash.run} testID="task-more" /> : undefined}>
       <View style={{ gap: space[3] }}>
         <Field label={t("w6.task.subject")}>
           <FieldAnchor field={form.field("subject")} testID="task-subject">

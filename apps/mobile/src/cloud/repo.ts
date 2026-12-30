@@ -28,6 +28,7 @@ import type { SignedHead, ChangeOrder, CostHistoryEntry, CreditApplication, Cred
 import { priceHistoryFromRow } from "@/features/catalogCard";
 import { roleSeesCosts } from "@/features/access";
 import { noticeRead } from "./noticeRead";
+import { trashFromServer } from "@/features/trash";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -628,6 +629,8 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
   }));
   const jobLineRows = techLines ?? await live<Row>("job_line_items", "id, job_id, position, name, description, catalog_item_id, quantity, unit_price_cents, taxable, line_total_cents").catch(() => [] as Row[]);
   mergeForeign(jobLineRows, fJobLines!);
+  // #5432: «Корзина» and the ids of deleted estimates. A failed read, a server before the migration (PGRST202) — none: the store keeps what it had
+  const trashRead = Promise.resolve(supabase.rpc("trash_state", { p_company: companyId })).then((r) => (r.error || !r.data ? null : trashFromServer(r.data)), () => null);
   const [companyRows, secrets, licenseRows, contactRows, noteRows, leadCosts, leadBudgets, leadContacts, taskRows, activityRows, tagRows, customerTagRows, phoneRows, emailRows, catRows, gateRows, costSettings] = await Promise.all([
     q<Row>(supabase.from("companies").select("*").eq("id", companyId)),
     // EIN: owner/admin only — others get nothing
@@ -642,7 +645,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     live<Row>("lead_budgets", "lead_id, budget_cents", key("lead_id")).catch((e) => (orNoTable(e), null)),
     live<Row>("lead_contacts", "id, lead_id, name, role, phone, email").catch(() => [] as Row[]),
     // wave П-2b: the time of a task is new — without the migration the old columns are read
-    live<Row>("tasks", "id, subject_type, subject_id, title, due_at, assignee_id, done_at, starts_at, ends_at, all_day, description")
+    live<Row>("tasks", "id, subject_type, subject_id, title, due_at, assignee_id, done_at, starts_at, ends_at, all_day, description, created_by")
       .catch(() => live<Row>("tasks", "id, subject_type, subject_id, title, due_at, assignee_id, done_at"))
       .catch(() => [] as Row[]),
     // wave П-1: contact_id is new — without the migration the feed is read without it, not dropped
@@ -1081,7 +1084,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
       id: s(r.id), subjectType: s(r.subject_type) as Task["subjectType"], subjectId: s(r.subject_id), title: s(r.title),
       dueAt: (r.due_at as string | null) ?? undefined, assigneeId: (r.assignee_id as string | null) ?? undefined, doneAt: (r.done_at as string | null) ?? undefined,
       startsAt: (r.starts_at as string | null) ?? undefined, endsAt: (r.ends_at as string | null) ?? undefined,
-      allDay: r.all_day == null ? undefined : !!r.all_day, description: (r.description as string | null) ?? undefined,
+      allDay: r.all_day == null ? undefined : !!r.all_day, description: (r.description as string | null) ?? undefined, createdBy: (r.created_by as string | null) ?? undefined,
     })),
     activities: activityRows.map((r) => ({
       id: s(r.id), subjectType: s(r.subject_type) as Activity["subjectType"], subjectId: s(r.subject_id), kind: s(r.kind) as Activity["kind"],
@@ -1195,6 +1198,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     jobMaterials: (jobMaterialRead ?? []).map(jobMaterialFromRow),
     ...(jobMaterialRead ? {} : { jobMaterialsLegacy: true }),
     costHistory: [],
+    ...((await trashRead) ?? {}),
     ...(supplierRows ? {} : { suppliersLegacy: true }),
     notes: noteRows.map((r) => ({
       id: s(r.id), subjectType: s(r.subject_type) as Note["subjectType"], subjectId: s(r.subject_id), body: s(r.body),

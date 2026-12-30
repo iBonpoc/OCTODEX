@@ -81,6 +81,10 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       job_done: "job.cancel.rej.done",
       // #1913: a price group has at most 200 items (migration 20261117210000, db T362)
       price_group_full: "price.group.rejFull",
+      // #5432: «Удалить» and «Вернуть» (public.trash_items / trash_restore, db T822)
+      trash_noRight: "c5432.rej.noRight", trash_notYours: "c5432.rej.noRight", trash_signed: "c5432.why.signed", trash_sentOnce: "c5432.why.sent",
+      trash_hasDocs: "c5432.rej.hasDocs", trash_expired: "c5432.rej.expired", trash_parentDeleted: "c5432.rej.parent",
+      trash_doNotService: "c5432.rej.doNotService", trash_refused: "c5432.rej.again",
     });
     for (const key of Object.values(REJECT_REASONS))
       for (const dict of [ru, en, es] as Record<string, string>[]) expect(dict[key], key).toMatch(/\S/);

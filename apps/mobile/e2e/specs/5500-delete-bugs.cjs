@@ -128,6 +128,6 @@ exports.run = async (h) => {
   await p.mouse.up();
   await h.shot("debtor-menu");
   await tid(`client-row-swipe-archive-${debtor.id}-menu`).click();
-  await h.expectText(/Должен \$[\d,.]+ — неактивным после оплаты/, "the reason is told");
+  await h.expectText(/Должен \$[\d,.]+ — в архив после оплаты/, "the reason is told");
   h.expect(((await h.db()).customers.find((c) => c.id === debtor.id).status ?? "active") === "active", "the debtor stays active");
 };

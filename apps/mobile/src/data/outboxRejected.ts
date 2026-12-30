@@ -124,6 +124,16 @@ export const REJECT_REASONS = {
   // #3371 PR-D1 (migration 20261118170000, #4675: PT402 hint tariff): the company plan is not paid — the change waits, it is
   // saved after the payment (spec 44 §7.0 п.5); the card's words when the store shows it (D2)
   tariff: "plan.rej.notPaid",
+  // #5432 (public.trash_items / trash_restore, the server's reasons with «trash_»): what was deleted on the phone is back in its list
+  trash_noRight: "c5432.rej.noRight",
+  trash_notYours: "c5432.rej.noRight",
+  trash_signed: "c5432.why.signed",
+  trash_sentOnce: "c5432.why.sent",
+  trash_hasDocs: "c5432.rej.hasDocs",
+  trash_expired: "c5432.rej.expired",
+  trash_parentDeleted: "c5432.rej.parent",
+  trash_doNotService: "c5432.rej.doNotService",
+  trash_refused: "c5432.rej.again",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
@@ -304,6 +314,9 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   if (op.k === "lead.move") return { ...base, what: "change", href: `/lead/${op.leadId}`, labelKey: "leadMove.rej.title", ...(reason ? { reason } : {}) };
   // …and what this phone still wrote for the client the lead has left (a booking, an inspection)
   if (reason === "lead_client_changed" && "leadId" in op && op.leadId) return { ...base, what: "change", href: `/lead/${op.leadId}`, reason };
+  // #5432: «Удалить» or «Вернуть» the server did not take — the record is back where it was (the next read), the card says why
+  if (op.k === "trash.put" || op.k === "trash.restore")
+    return { ...base, what: "change", href: op.k === "trash.put" ? trashHref(op.kind, op.ids[0]!) : "/settings/trash", labelKey: op.k === "trash.put" ? "c5432.rej.put" : "c5432.rej.restore", ...(reason ? { reason } : {}) };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
@@ -354,6 +367,9 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
 export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind", "me.locale"]);
 /** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
 const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
+/** #5432: the page of a record of «Корзина» */
+export const trashHref = (kind: import("./types").TrashKind, id: string): string =>
+  kind === "estimate" ? `/estimate/${id}` : kind === "lead" ? `/lead/${id}` : kind === "customer" ? `/client/${id}` : kind === "expense" ? `/expense/${id}` : kind === "catalog_item" ? `/catalog/${id}` : "/tasks";
 /** where a subject (a note, a task, a message) lives */
 const subjectHref = (type: string, id: string): string | undefined =>
   type === "customer" ? `/client/${id}` : type === "lead" ? `/lead/${id}` : type === "job" ? `/job/${id}` : type === "estimate" ? `/estimate/${id}` : type === "property" ? `/property/${id}` : undefined;
@@ -396,6 +412,8 @@ export function changeHref(op: Op): string {
     case "task.save": return subjectHref(op.task.subjectType, op.task.subjectId) ?? "/tasks";
     case "activity.message": case "activity.call": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
     case "co.save": case "co.approve": case "co.delete": case "co.send": case "co.revoke": case "co.decline": return `/job/${op.jobId}`;
+    case "trash.put": return trashHref(op.kind, op.ids[0]!);
+    case "trash.restore": return "/settings/trash";
     case "company.visitSettings": return "/company/schedule";
     case "company.save": case "license.save": case "license.remove": case "contact.save": case "contact.remove": case "company.materialMarkup":
       return "/company";
