@@ -90,19 +90,24 @@ exports.run = async (h) => {
   await h.expectText(/Нужна сеть/, "offline: says the network is needed");
   h.expect(await p.getByRole("button", { name: "Импортировать (2)" }).isDisabled(), "offline: the import button is off");
 
-  // sales: no «…» any more (was: everyone but the tech; 04 §14.4)
+  // #5432: «⋯» of the clients has «Корзина» for everyone; the import is not there for sales and the tech (04 §14.4)
+  const noImport = async (who) => {
+    await p.getByTestId("clients-more").locator("visible=true").first().getByRole("button").first().click();
+    await p.getByTestId("clients-more-trash").locator("visible=true").first().waitFor({ timeout: 5000 });
+    h.expect((await p.getByTestId("clients-more-import").count()) + (await p.getByTestId("clients-more-imports").count()) === 0, `${who}: no import in «⋯» of the clients`);
+  };
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
   await h.go("/clients");
   await p.getByTestId("clients-chips").locator("visible=true").first().waitFor();
-  h.expect((await p.getByTestId("clients-more").locator("visible=true").count()) === 0, "sales: no «…» on the clients");
+  await noImport("sales");
   await h.go("/client/import");
   h.expect((await p.getByRole("button", { name: "Выбрать файл CSV" }).count()) === 0, "sales: the import does not open");
 
-  // the tech: no «…», no import by address
+  // the tech: no import, by address too
   await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("tech")));
   await h.go("/clients");
   await p.getByTestId("clients-groups").locator("visible=true").first().waitFor();
-  h.expect((await p.getByTestId("clients-more").locator("visible=true").count()) === 0, "tech: no «…» on the clients");
+  await noImport("tech");
   await h.go("/client/import");
   h.expect((await p.getByRole("button", { name: "Выбрать файл CSV" }).count()) === 0, "tech: the import does not open");
 };
