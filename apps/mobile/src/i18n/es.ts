@@ -8218,7 +8218,7 @@ export const es: Dict = {
   "c5526.title.signed": "El cliente firmó el presupuesto {when}",
   "c5526.card.signed": "El cliente firmó el presupuesto y aquí quedaron sus cambios",
   "c5526.afterSigned": "El presupuesto firmado no cambia. Con sus cambios puede hacer una copia: un borrador nuevo.",
-  "c5526.send.card": "Sus cambios no entraron en el presupuesto. Primero elija qué versión recibe el cliente.",
+  "c5526.send.card": "Sus cambios no entraron en el presupuesto. Primero elija qué versión enviar.",
   "c5526.send.open": "Abrir los cambios",
   "c5526.afterNew": "Queda la versión que elija. Si usa sus cambios, será una versión nueva: envíela de nuevo al cliente.",
   "c5526.why": "Compare las dos versiones y elija cuál queda.",
