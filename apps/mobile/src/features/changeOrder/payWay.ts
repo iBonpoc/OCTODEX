@@ -23,8 +23,8 @@ export type PayWay = { kind: "final" | "new" | "credit" | "finalCredit" | "rest"
  */
 export function approvalNow(d: Pick<DB, "jobs" | "invoices" | "creditNotes" | "pendingPayments"> & Pick<Partial<DB>, "changeOrders">, co: ChangeOrder, today?: string) {
   const job = d.jobs.find((j) => j.id === co.jobId);
-  // a closed job takes no change order (the store refuses: job_closed) — nothing to promise
-  if (!job || job.status === "done") return null;
+  // a closed job takes no change order (the store refuses: job_closed) — nothing to promise; a completed one does (#3860)
+  if (!job || job.closed) return null;
   // the notes of the minuses approved offline count as the earlier ones, what they pay at once is paid (#5093)
   const before = missingCredit(d, job);
   let left = before.appliedCents;

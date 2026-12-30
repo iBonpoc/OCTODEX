@@ -31750,4 +31750,36 @@ select tst.ok(not has_function_privilege('anon', 'public.trash_state(uuid)', 'EX
 rollback;
 \echo 'T822 the Trash of the app: documents, tasks, the screen, the taken ids ok'
 
+-- ---------------------------------------------------------------- T826 (#5522, no migration): a COMPLETED job takes change orders (#3860) — save,
+-- send, approve, decline; its paid final and the payment stay, the money goes by a new invoice, a minus by a credit note; the job stays
+-- completed. The line's price-list item (#5318) is kept in the document as it was sent.
+begin;
+select tst.co_fix('826', true, 120000);
+select tst.co_inv('826', 'final', 120000, 120000) as t826_fin \gset
+set local session_replication_role = replica;   -- the job's state as a fixture, past its own triggers
+update public.jobs set status = 'completed', completed_at = now() where id = tst.co_id('826', '31');
+set local session_replication_role = origin;
+select tst.co_as('826', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('826', 'a1'), tst.co_id('826', '31'),
+         tst.co_doc(tst.co_line('a', '5', 9000) || '{"item": {"id": "cat-1", "unit": "ea"}}'::jsonb), null, 45000);
+select public.change_order_save(tst.co_id('826', 'a2'), tst.co_id('826', '31'),
+         tst.co_doc(tst.co_line('a', '1', -14800) || '{"item": {"id": "cat-2", "unit": "ft", "out": true}}'::jsonb), null, -14800);
+select public.change_order_save(tst.co_id('826', 'a3'), tst.co_id('826', '31'), tst.co_doc(tst.co_line('a', '1', 700)), null, 700);
+select tst.ok((select array_agg(doc -> 'lines' -> 0 -> 'item' order by id) from public.change_orders where id in (tst.co_id('826', 'a1'), tst.co_id('826', 'a2')))
+              = array['{"id": "cat-1", "unit": "ea"}', '{"id": "cat-2", "unit": "ft", "out": true}']::jsonb[], 'T826 the item of a line is kept as it was sent');
+select tst.ok(public.change_order_approve(tst.co_id('826', 'a1'), 'manual', null, false, 45000, tst.co_ver(tst.co_id('826', 'a1'))) ->> 'status' = 'approved',
+              'T826 a completed job: the client agreed');
+select tst.ok((select i.kind = 'progress' and i.status = 'sent' and i.total_cents = 45000 and i.paid_cents = 0
+                 from public.invoices i join public.change_orders c on c.billed_invoice_id = i.id where c.id = tst.co_id('826', 'a1')), 'T826 a new invoice of the sum');
+select tst.ok(public.change_order_approve(tst.co_id('826', 'a2'), 'manual', null, false, -14800, tst.co_ver(tst.co_id('826', 'a2'))) ->> 'status' = 'approved',
+              'T826 a completed job: a minus');
+select tst.ok((select amount_cents from public.credit_notes where change_order_id = tst.co_id('826', 'a2')) = 14800, 'T826 a paid job: the minus is a credit note');
+select tst.ok(public.send_change_order(tst.co_id('826', 'a3')) ->> 'status' = 'sent', 'T826 a completed job: the link is sent');
+select tst.ok(public.decline_change_order(tst.co_id('826', 'a3'), 'no') ->> 'status' = 'declined', 'T826 a completed job: a decline');
+reset role;
+select tst.ok((select total_cents = 120000 and paid_cents = 120000 from public.invoices where id = :'t826_fin'), 'T826 the paid final is not changed');
+select tst.ok((select status = 'completed' and contract_total_cents = 150200 from public.jobs where id = tst.co_id('826', '31')), 'T826 the job: its new sum, still completed');
+rollback;
+\echo 'T826 a completed job takes change orders ok'
+
 \echo 'ALL TESTS PASSED'
