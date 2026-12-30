@@ -63,9 +63,10 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
   const p = h.page;
   const tid = (x) => p.getByTestId(x).locator("visible=true").first();
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  // the page lives at noon in Los Angeles, hours from the real time: a sign-in of one hour is over there already, and the app renews it without end
+  const exp = Math.floor(Date.now() / 1000) + 2 * 86400;
   const user = { id: UID, email: "sam@e2e.test", aud: "authenticated" };
-  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5526", user };
+  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 2 * 86400, expires_at: exp, refresh_token: "r5526", user };
   const doc = (qty) => ({
     options: [{ id: OPT, name: "Good", lines: [{ id: LINE, name: "Labor 5526", group: "labor", quantity: String(qty), unit: "hr", unitPriceCents: 900 }] }],
     settings: { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: true, labor: true, material: true } }, deposit: { kind: "none" }, caHic: false },
