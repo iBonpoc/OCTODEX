@@ -5,8 +5,8 @@
  * #5149: `transform` and `strokeDasharray` are never `undefined` here — react-native-svg on iOS does not take a removed one back
  * (the old turn or dashes stay on the node). No turn is «rotate(0 …)», no dashes are `NO_DASH`.
  */
-import { memo, useId } from "react";
-import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
+import { memo } from "react";
+import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { drawing, drawSign as S, font, iconMeta, icons, radius, size as sizes, space, themes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { dsMarkPath, dsRibsPath } from "./dsMark";
@@ -26,23 +26,18 @@ const EDGE = 2 * drawing.edgeW;
 /** the way of a handle: two arrow heads on a line, inside its square */
 const PULL = "M-5 0H5M-2.8 -2.4L-5.2 0L-2.8 2.4M2.8 -2.4L5.2 0L2.8 2.4";
 
-interface Look { bg: string; node: string; guard: string; old: string; ds: string; fitting: string; /** the colour of the house's band and how strong it is at the line and by the house */ shade: string; shadeAt: Pt; /** over a photo (#3557): every line has an edge of the canvas's ground — it is seen over any roof */ photo: boolean }
+interface Look { bg: string; ink: string; node: string; guard: string; old: string; ds: string; fitting: string; /** over a photo (#3557): every line has an edge of the canvas's ground — it is seen over any roof */ photo: boolean }
 
-/** the house's side: a soft band beside the gutter — the other side is its face (the founder 28.12: «чтобы было понятно, где лицевая сторона») */
-const Band = memo(function Band({ r, look, uid }: { r: SignRun; look: Look; uid: string }) {
-  const d = `${pathOf([r.band])}Z`, id = `${uid}-${r.id}`, [p, q] = r.fade, [near, far] = look.shadeAt;
+/** the house's side: slant strokes to the house — the other side is the gutter's face (#5537, the founder 30.12: «Давай штрихи к дому»). The same strokes everywhere;
+ *  over a photo — light on a dark edge in either theme, so one of the two stands out from any roof; on the canvas's own ground — its ink (a light stroke there is a double line) */
+const House = memo(function House({ r, w, edge, look }: { r: SignRun; w: number; edge: number; look: Look }) {
+  const d = pathOf(r.hatch) || "M0 0";
   return (
     <G>
       {/* just flipped (#3830 п.4): the new side of the house is lit for a moment in the ring's colour */}
-      {r.src.flash ? <Path id={`flash-${r.id}`} d={d} fill={look.node} /> : null}
-      <Defs>
-        <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]}>
-          <Stop offset={0} stopColor={look.shade} stopOpacity={near} />
-          <Stop offset={S.fade} stopColor={look.shade} stopOpacity={near / 2} />
-          <Stop offset={1} stopColor={look.shade} stopOpacity={far} />
-        </LinearGradient>
-      </Defs>
-      <Path id={`house-${r.id}`} d={d} fill={`url(#${id})`} />
+      {r.src.flash ? <Path id={`flash-${r.id}`} d={`${pathOf([r.band])}Z`} fill={look.node} /> : null}
+      <Path d={d} stroke={look.photo ? themes.dark.bg : look.bg} strokeOpacity={S.hatchDark} strokeWidth={w + edge} fill="none" />
+      <Path id={`house-${r.id}`} d={d} stroke={look.photo ? themes.dark.ink : look.ink} strokeWidth={w} fill="none" />
     </G>
   );
 });
@@ -159,12 +154,12 @@ const Label = memo(function Label({ l, plate, ink, tr = 0 }: { l: SceneLabel; pl
 });
 
 export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhoto = false }: { /** a photo lies under the drawing */ overPhoto?: boolean; scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the signs and the words are turned back by it */ turnDeg?: number }) {
-  const { c, name } = useTheme();
-  const uid = useId().replace(/[^\w-]/g, "");
+  const { c } = useTheme();
   const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
   const tr = turnDeg ? -turnDeg : 0, s = scene.signs;
-  const look: Look = { bg: c.bg, node: c.drawing.node, guard: part.guard, old: part.remove, ds: part.ds, fitting: part.fitting, photo: overPhoto, shade: overPhoto ? themes.dark.ink : c.ink, shadeAt: overPhoto ? [S.shadePhoto, S.shadePhoto / 5] : [name === "light" ? S.shadeInkLight : S.shadeInk, 0] };
+  const look: Look = { bg: c.bg, ink: c.ink, node: c.drawing.node, guard: part.guard, old: part.remove, ds: part.ds, fitting: part.fitting, photo: overPhoto };
+  const hatchW = mix(S.hatchW, s.nearHouse), hatchEdge = mix(S.hatchEdge, s.nearHouse);
   const inkOf = (l: SceneLabel) => (l.ink === "ds" ? part.ds : l.ink === "story" ? ofStory(l.story ?? 1) : c.ink);
   // the finger is the surface's: a mark under it goes last in the picture once it is picked, and a browser cancels the drag of a node that moved (e2e 5149)
   return (
@@ -172,7 +167,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
     <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={{ pointerEvents: "none", ...(pad ? { position: "absolute" as const, left: -pad, top: -pad } : {}) }} testID={testID}>
       <G transform={`rotate(${tr} ${w / 2} ${h / 2})`}>
-        {s.runs.map((r) => <Band key={r.id} r={r} look={look} uid={uid} />)}
+        {s.runs.map((r) => <House key={r.id} r={r} w={hatchW} edge={hatchEdge} look={look} />)}
         {/* two downspouts nearer than a finger tells apart: one frame, its word «2 DS» */}
         {s.groups.map((g) => (g.one ? null : <Rect key={g.id} id={g.id} x={g.box.x0} y={g.box.y0} width={g.box.x1 - g.box.x0} height={g.box.y1 - g.box.y0} rx={radius.canvasLabel} fill={part.ds} fillOpacity={S.frameFill} stroke={part.ds} strokeWidth={S.frameW} />))}
         {s.runs.map((r) => <RunLine key={r.id} r={r} near={s.near} color={of(ofStory(r.src.story), r.src)} look={look} />)}

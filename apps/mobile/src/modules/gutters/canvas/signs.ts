@@ -9,11 +9,11 @@ import type { Drawing } from "../geometry";
 import { dryChains } from "./checks";
 import { clipSegment } from "./labels";
 import type { Scene, SceneCap, SceneCorner, SceneDs, SceneRun } from "./scene";
-import { along, boxAt, boxesMeet, boxOf, dist, gone, insideCorner, mesh, mitre, mix, outsideCorner, shadeBand, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
+import { along, boxAt, boxesMeet, boxOf, dist, gone, hatch, hatchEnd, houseBand, insideCorner, mesh, mitre, mix, outsideCorner, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
 
 export interface SignRun extends SignLine {
   id: string; src: SceneRun; w: number;
-  band: [Pt, Pt, Pt, Pt]; /** the way of the band's fading, from the line to the house */ fade: [Pt, Pt];
+  /** the house's side: where its strokes lie (no word goes there), the strokes */ band: [Pt, Pt, Pt, Pt]; hatch: Pt[][];
   mesh?: { ties: Pt[][]; mid: Pt[][] };
   /** what comes off: beside the new gutter, or in its own place («Только снять»: there is no other line then) */
   gone?: { line: [Pt, Pt]; crosses: Pt[][] };
@@ -26,6 +26,8 @@ export interface SignHandle { id: string; runId: string; end: 0 | 1; from: Pt; a
 export interface Signs {
   /** 0 — far, 1 — near: how much of the fine detail is seen */
   near: number;
+  /** how near for the strokes to the house: they are full-size sooner than the rest */
+  nearHouse: number;
   runs: SignRun[]; corners: SignCorner[]; caps: SignCap[]; ds: SignDs[]; groups: SignGroup[];
   handles: SignHandle[];
   /** a gutter with nowhere for its water */
@@ -75,9 +77,12 @@ export function buildSigns(q: SignsIn): Signs {
   // the downspouts: never more than a third of their gutter, never on a neighbour
   const base = mix(S.ds, smooth(z, S.dsNear));
   const homes = new Map(q.d.downspouts.map((x) => [x.id, x.runId]));
+  const nh = smooth(z, S.hatchNear), deep = mix(S.hatch, nh);
+  /** the strokes to the house start here: past the line, past the ring of a picked one and the «×» of what only comes off */
+  const hatchFrom = (r: SceneRun) => (r.work === "remove" ? mix(S.cross, near) + S.crossW / 2 : half(r)) + S.hatchOff + (r.selected || r.lifted ? S.halo / 2 : 0);
   const runs: SignRun[] = q.runs.map((r) => {
-    const { l } = lines.get(r.id)!, from = half(r) + 0.8, w = mix(S.shade, smooth(z, [4, 22]));
-    return { ...l, id: r.id, src: r, w: 2 * half(r), band: shadeBand(l, from, w), fade: [along(l.a, l.n, -from), along(l.a, l.n, -from - w)] };
+    const { l } = lines.get(r.id)!;
+    return { ...l, id: r.id, src: r, w: 2 * half(r), band: houseBand(l, hatchFrom(r), deep + mix(S.hatchEdge, nh) / 2), hatch: [] };
   });
   const runOf = new Map(runs.map((r) => [r.id, r]));
   const ds: SignDs[] = q.ds.flatMap((x) => {
@@ -105,6 +110,13 @@ export function buildSigns(q: SignsIn): Signs {
   for (const r of runs) {
     const cut = q.seen && clipSegment([...r.a], [...r.b], q.seen), seen: Pt = q.seen ? (cut ? [dist(r.a, cut[0]), dist(r.a, cut[1])] : [0, 0]) : [0, Infinity];
     const { src } = r, from = half(src) + 1.2, busy = ds.filter((x) => x.run === r).map((x) => [(x.at[0] - r.a[0]) * r.u[0] + (x.at[1] - r.a[1]) * r.u[1], x.size / 2 + S.pick] as const);
+    // the strokes to the house keep off every mark by the gutter, its own or a neighbour's, and off the frame of «2 DS»
+    const line = boxOf(r.band), inWay = [...taken.map((m) => boxAt(m.p, 2 * m.r, 2 * m.r)), ...groups.map((g) => g.box)].filter((b) => boxesMeet(b, line, S.pick)).map((b) => {
+      const c: Pt = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+      return [(c[0] - r.a[0]) * r.u[0] + (c[1] - r.a[1]) * r.u[1], (Math.abs(r.u[0]) * (b.x1 - b.x0) + Math.abs(r.u[1]) * (b.y1 - b.y0)) / 2 + S.pick] as const;
+    });
+    const hf = hatchFrom(src), endOf = (p: Pt) => { const j = cornerAt(p); if (!j) return S.hatchEnd; const mine: Pt = p === r.a ? r.u : [-r.u[0], -r.u[1]], other = j.d1[0] === mine[0] && j.d1[1] === mine[1] ? j.d2 : j.d1; return hatchEnd(r, mine, other, hf + deep, S.hatchEnd); };
+    r.hatch = hatch(r, { from: hf, w: deep, step: mix(S.hatchStep, nh), slant: mix(S.hatchSlant, nh) }, [endOf(r.a), endOf(r.b)], inWay, seen);
     if (src.guard) r.mesh = mesh(r, near, from, r.L * src.guard, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen);
     if (src.work !== "new") r.gone = gone(r, near, src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff, 1, seen);
   }
@@ -158,9 +170,9 @@ export function buildSigns(q: SignsIn): Signs {
   // gutters joined end to end with no downspout: the check's own list (checks.ts), one triangle a chain — by its longest gutter; once the drawing has a downspout at all
   const warns = q.noDs || !q.ds.length ? [] : dryChains(q.d).flatMap((chain) => {
     const r = chain.map((x) => runOf.get(x.id)!).reduce((a, b) => (b.L > a.L ? b : a));
-    return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(mix(S.shade, smooth(z, [4, 22])) + S.warnOff)) }];
+    return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(hatchFrom(r.src) + deep + S.warnOff)) }];
   });
-  return { near, runs, corners, caps, ds, groups, handles, warns, flow };
+  return { near, nearHouse: nh, runs, corners, caps, ds, groups, handles, warns, flow };
 }
 
 /** the ends of the finger's reach on a handle: its square and a little */
