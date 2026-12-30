@@ -19,7 +19,7 @@ import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
-import { along as step, boxOf, dist, gone, hatch, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
+import { along as step, boxOf, dist, gone, hatch, hatchEnd, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -279,13 +279,15 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
     if (!p || !q) return [];
     return [{ f, at: at(f.at, panelOf[p.g.n - 1]), out: mitre(p.g.out, q.g.out), d1: p.d, d2: q.d, room: Math.min(p.g.L, q.g.L) }];
   });
+  /** where its downspouts stand along a gutter: the strokes and the guard are broken there */
+  const busyOn = (g: (typeof geo)[number]) => d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
   const atCorner = (p: Pt) => joints.some((j) => dist(j.at, p) < 1);
   /** the strokes of every gutter, `rare` times rarer: of the house's side, of the guard, of the old one */
   const strokes = (rare: number) => geo.map((g) => {
     const off = g.work === "remove", guard = guardShare(g.r);
-    const busy = guard ? d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const) : [];
+    const from = off ? DP.tick : DP.runW, busy = busyOn(g), end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, DP.extGap) : DP.extGap; };
     return {
-      side: hatch(g.s, DP.runW, DP.hatch, DP.hatchStep * rare),
+      side: hatch(g.s, { from, w: DP.hatch, step: DP.hatchStep * rare, slant: DP.hatchSlant }, [end(g.a, g.u), end(g.b, [-g.u[0], -g.u[1]])], busy),
       ties: guard ? mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare).ties : [],
       old: g.work === "new" ? undefined : gone(g.s, 0.5, off ? 0 : DP.tick * (guard ? 2.6 : 1.5), rare),
     };

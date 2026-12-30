@@ -5,13 +5,13 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));
 import { computeGutterParts } from "@octo/estimating-engine";
-import { drawingPrint as DP, drawSign as S, size as sizes } from "@octo/design-tokens";
+import { drawingPrint as DP, drawSign as S, size as sizes, themes } from "@octo/design-tokens";
 import { drawingChecks, waterChains } from "../src/modules/gutters/canvas/checks";
 import { strokeStart } from "../src/modules/gutters/canvas/edit";
 import { crosses, overlaps, segmentHitsBox, work, type Box } from "../src/modules/gutters/canvas/labels";
 import { dsOfLabel, underFinger } from "../src/modules/gutters/canvas/touch";
 import { fitView, toPlan, toScreen, zoomLimits, type Scene, type View } from "../src/modules/gutters/canvas/scene";
-import { boxOf as signBox } from "../src/modules/gutters/canvas/signShapes";
+import { boxOf as signBox, hatch, signLine } from "../src/modules/gutters/canvas/signShapes";
 import { toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
 import { blueprint, sheetPage, sheetWork } from "../src/modules/gutters/view/blueprint";
 import { pagesProblem, type DocPrim } from "../src/features/docPages";
@@ -104,9 +104,35 @@ describe("the signs", () => {
     expect(at(14, 26, 0).signs.corners.filter((c) => c.shield).map((c) => c.src.kind)).toEqual(expect.arrayContaining(["in"]));
     for (const c of s.signs.corners) expect(!!c.shield && c.src.kind === "out").toBe(false);
   });
-  it("the house's band lies on the house's side: the other side of a gutter is its face", () => {
+  it("the house's side lies on the house's side: the other side of a gutter is its face", () => {
     const s = at(8, 36, 18);
     for (const r of s.signs.runs) { const m = r.band.reduce((q, p) => [q[0] + p[0] / 4, q[1] + p[1] / 4], [0, 0]), c = [(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]; expect((m[0]! - c[0]!) * r.n[0] + (m[1]! - c[1]!) * r.n[1], r.id).toBeLessThan(0); }
+  });
+  it("#5537: strokes to the house by every gutter — on its side only, off the corners, the downspouts and the triangle, whichever way it was drawn", () => {
+    for (const z of SCALES) for (const d of [SIGNS_HOUSE, demoHouseOf(DEMO_HOUSES[0]!)]) {
+      const s = sceneOf(d, { k: z / 12, ox: 20 * z, oy: 50 * z }, { w: 110 * z, h: 70 * z }).signs, all = s.runs.flatMap((r) => r.hatch.map((q) => ({ r, q, b: signBox(q) })));
+      for (const r of s.runs) {
+        expect(r.hatch.length, `${z} ${r.id}`).toBeGreaterThan(0);
+        for (const q of r.hatch) for (const p of q) { const h = (p[0] - r.a[0]) * r.n[0] + (p[1] - r.a[1]) * r.n[1], t = (p[0] - r.a[0]) * r.u[0] + (p[1] - r.a[1]) * r.u[1]; expect(h).toBeLessThanOrEqual(-r.w / 2); expect(h).toBeGreaterThan(-20); expect(t).toBeGreaterThanOrEqual(0); expect(t).toBeLessThanOrEqual(r.L); }
+      }
+      const marks = [...s.ds.filter((x) => !x.hidden).map((x) => ({ x0: x.at[0] - x.size / 2, y0: x.at[1] - x.size / 2, x1: x.at[0] + x.size / 2, y1: x.at[1] + x.size / 2 })), ...s.groups.map((g) => g.box)];
+      for (const h of all) for (const m of marks) expect(overlaps(h.b, m), `${z} ${h.r.id} × a downspout`).toBe(false);
+      for (const h of all) for (const o of all) if (o.r !== h.r) expect(crosses(h.q[0]!, h.q[1]!, o.q[0]!, o.q[1]!), `${z} ${h.r.id} × ${o.r.id}: they meet in the corner and do not cross`).toBe(false);
+      for (const w of s.warns) for (const h of all) if (h.r.id === w.id) expect(overlaps(h.b, { x0: w.at[0] - S.warn, y0: w.at[1] - S.warn, x1: w.at[0] + S.warn, y1: w.at[1] + S.warn })).toBe(false);
+    }
+    const q = { from: 3, w: 8, step: 8, slant: 6 }, there = hatch(signLine([0, 0], [100, 0], [0, -1]), q, [4, 4], []), back = hatch(signLine([100, 0], [0, 0], [0, -1]), q, [4, 4], []), key = (l: typeof there) => l.map((x) => x.flat().map((v) => v.toFixed(3)).join()).sort();
+    expect(key(there)).toEqual(key(back));
+  });
+  it("#5537: no stroke is made past the screen: a gutter of a mile costs what is seen of it", () => {
+    const l = signLine([-50000, 0], [50000, 0], [0, -1]), q = { from: 3, w: 8, step: 8, slant: 6 }, seen = hatch(l, q, [4, 4], [], [50000, 50400]);
+    expect(seen.length).toBeGreaterThan(45); expect(seen.length).toBeLessThan(60);
+    expect(hatch(l, q, [4, 4], [], [0, 0])).toEqual([]);
+  });
+  it("#5537: over any roof the stroke or its edge stands out by 3 : 1 — the two of them, and one of them from any grey", () => {
+    const lum = (rgb: number[]) => { const [r, g, b] = rgb.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+    const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), ratio = (p: number[], q: number[]) => { const [x, y] = [lum(p), lum(q)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+    const ink = hex(themes.dark.ink), dark = hex(themes.dark.bg);
+    for (let g = 0; g <= 255; g += 5) { const under = [g, g, g], edge = dark.map((v) => v * S.hatchDark + g * (1 - S.hatchDark)); expect(Math.max(ratio(ink, under), ratio(edge, under)), `grey ${g}`).toBeGreaterThanOrEqual(3); expect(ratio(ink, edge), `the stroke on its edge, grey ${g}`).toBeGreaterThanOrEqual(3); }
   });
   it("a gutter without a downspout is told only when the drawing has some already, and never one that hangs on a corner of another", () => {
     expect(at(6, 36, 18).signs.warns.map((w) => w.id)).toEqual(["g2"]);
