@@ -7175,6 +7175,10 @@ export const es: Dict = {
   "chg.newInvoiceNoSum": "Habrá una nueva factura",
   "chg.newInvoiceClient": "La empresa le enviará la factura por {amount}",
   "chg.row": "Orden de cambio n.º {n}",
+  "chg.signed.discount": "Descuento del presupuesto {pct}%",
+  "chg.signed.keep": "Retenido por materiales",
+  "chg.signed.keepBack": "Retenido por materiales, devuelto",
+  "chg.signed.untaxed": "{name} · sin impuesto",
   // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
   "rec.kind.job": "Trabajo",
   "rec.kind.estimate": "Presupuesto",

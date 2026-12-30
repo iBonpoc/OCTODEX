@@ -234,6 +234,14 @@ const coItemOf = (x: unknown): Pick<ChangeOrder["lines"][number], "item"> => {
   const i = x as { id?: unknown; unit?: unknown; out?: unknown } | null | undefined;
   return typeof i?.id === "string" && typeof i.unit === "string" ? { item: { id: i.id, unit: i.unit, ...(i.out === true ? { out: true as const } : {}) } } : {};
 };
+/** #5522: what a counted line is of (types.ts ChangeOrderMade), as the document keeps it; anything else — none */
+const coMadeOf = (x: unknown): Pick<ChangeOrder["lines"][number], "made"> => {
+  const m = x as Record<string, unknown> | null | undefined;
+  if (m?.role === "discount" || m?.role === "keep") return { made: { role: m.role } };
+  if (m?.role !== "part" || typeof m.module !== "string" || typeof m.of !== "string" || typeof m.key !== "string") return {};
+  const ids = (k: "own" | "out" | "in") => { const a = m[k]; return Array.isArray(a) && a.length && a.every((i) => typeof i === "string") ? { [k]: a as string[] } : {}; };
+  return { made: { role: "part", module: m.module, of: m.of, key: m.key, ...(typeof m.line === "string" ? { line: m.line } : {}), ...(m.off === true ? { off: true as const } : {}), ...(m.back === true ? { back: true as const } : {}), ...(m.same === true ? { same: true as const } : {}), ...ids("own"), ...ids("out"), ...ids("in") } };
+};
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
 export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map(), heads: Map<string, SignedHead> = new Map()): ChangeOrder {
   const costOf = new Map(costs.filter((c) => s(c.change_order_id) === s(r.id)).map((c) => [s(c.line_id), n(c.unit_cost_cents)]));
@@ -247,7 +255,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
       ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
-      ...coItemOf(l.item),
+      ...coItemOf(l.item), ...coMadeOf(l.made),
     })),
     amountCents: n(r.amount_cents), taxCents: n(r.tax_cents),
     status: (["draft", "sent", "approved", "declined"].includes(s(r.status)) ? s(r.status) : "draft") as ChangeOrder["status"],
@@ -1021,6 +1029,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     taxRatePpm: j.tax_rate_ppm == null ? undefined : n(j.tax_rate_ppm),
     status: jobStatus[s(j.status)] ?? "scheduled",
     ...(s(j.status) === "closed" ? { closed: true } : {}),
+    ...(j.completed_at && jobStatus[s(j.status)] === "done" ? { completedAt: s(j.completed_at) } : {}),
     ...(jobDbCancelled.includes(s(j.status)) ? { cancelReason: s(j.cancel_reason) || undefined, cancelledAt: s(j.cancelled_at) || s(j.updated_at) || undefined } : {}),
     amountCents: n(j.contract_total_cents),
     ...(techJobs ? { amountHidden: true as const } : {}),

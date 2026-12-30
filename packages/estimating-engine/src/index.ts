@@ -8,6 +8,7 @@ export * from "./custom.js";
 export * from "./profit.js";
 export * from "./contract.js";
 export * from "./changeOrder.js";
+export * from "./signedChange.js";
 export * from "./creditNote.js";
 export * from "./reports.js";
 export * from "./jobLines.js";

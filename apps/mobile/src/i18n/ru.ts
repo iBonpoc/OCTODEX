@@ -7176,6 +7176,10 @@ export const ru = {
   "chg.newInvoiceNoSum": "Будет новый счёт",
   "chg.newInvoiceClient": "Счёт на {amount} пришлёт компания",
   "chg.row": "Изменение заказа №{n}",
+  "chg.signed.discount": "Скидка по смете {pct} %",
+  "chg.signed.keep": "Оставлено за материалы",
+  "chg.signed.keepBack": "Оставленное за материалы, возврат",
+  "chg.signed.untaxed": "{name} · без налога",
   // #3850: the record's kind over its name (DS §12.13 «Строка вида»)
   "rec.kind.job": "Работа",
   "rec.kind.estimate": "Смета",
