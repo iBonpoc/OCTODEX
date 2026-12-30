@@ -7,6 +7,7 @@
  * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
  * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
  * С6. ДАНО мастер или «Как увидит клиент» ТОГДА ни выручки, ни прибыли, ни «не вписана».
+ * С7. ДАНО выручки нет, а себестоимость $60.00 ТОГДА карточка говорит «Убыток −$60», без процента; «Сумма не посчитана» — прибыли рядом нет.
  */
 const KEY = "octo.db.v5";
 
@@ -30,6 +31,8 @@ exports.run = async (h) => {
     return { ...base, id, number: `EST-${id.slice(1)}`, title: "Front of the house", status: "draft", approval: undefined, countersign: undefined, token: undefined, sentAt: undefined, viewedAt: undefined, marginPct: null, totalCents: 192199, depositCents: undefined, createdBy: raw.db.me, doc, ...more }; // i18n-old: ok — a testID or a note, not the label
   };
   raw.db.estimates.push(make("e5529", lines(15000)), make("e5530", lines(undefined)), make("e5531", lines(115000)), make("e5532", lines(15000), { status: "approved", approval: { optionId: "e5532-o", addonIds: [], name: "Rosa", at: "2026-12-05T17:00:00Z" } }));
+  const undecided = { source: { module: "gutters", key: "k5534", hash: "h", open: ["color"] } };
+  raw.db.estimates.push(make("e5533", [L("w", "service", "Wages", 0, 6000, hid)], { totalCents: 0 }), make("e5534", [L("g", "material", "Gutter", 65000, 39000), L("d", "material", "Downspout", 19200, 11600, undecided)], { marginPct: "40.0" })); // i18n-old: ok — a field, not a word
   await h.seed(KEY, raw);
 
   // С1
@@ -83,6 +86,19 @@ exports.run = async (h) => {
   await tid("est-own").click();
   await tid("est-own-cost-w").waitFor({ timeout: 3000 });
   h.expect((await tid("est-own-cost-w").getAttribute("role")) !== "button", "С5: a signed estimate's lines do not open");
+
+  // С7
+  const card = async (id) => {
+    await h.go(`/estimate/${id}`);
+    await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
+    return (await h.text()).replace(/\s+/g, " ");
+  };
+  const free = await card("e5533");
+  h.expect(/Убыток −\$60(?!\.?\d)/.test(free) && !/Убыток −\$60 \(/.test(free), "С7: no revenue — the loss in money, no percent");
+  await h.shot("no-revenue");
+  const open = await card("e5534");
+  h.expect(/Сумма не посчитана/.test(open) && !/Прибыль|Убыток/.test(open), "С7: the sum is not counted — no profit beside it");
+  await h.shot("not-counted");
 
   // С6
   await h.go("/estimate/new?id=e5530");

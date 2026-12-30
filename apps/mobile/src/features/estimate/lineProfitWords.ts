@@ -30,7 +30,7 @@ export function profitFacts(
 export function profitWords(v: Extract<ProfitView, { kind: "profit" }>, t: Parameters<typeof profitFacts>[1], money: (cents: number) => string): string {
   if (v.cents !== null) return profitFacts({ profit: v.cents, pct: v.pct }, t, money)!.facts[0]!;
   const p = v.pct ?? "0";
-  return t(p.startsWith("-") ? "est5146.pf.loss" : "est5146.pf.profit", { v: `${pct(p)}%` });
+  return t(v.loss ? "est5146.pf.loss" : "est5146.pf.profit", { v: `${pct(p)}%` });
 }
 
 /**

@@ -24,11 +24,33 @@ describe("profitView", () => {
     expect(profitView({ marginPct: null, doc: d })).toEqual({ kind: "profit", cents: 5000, pct: "50" });
     expect(profitView({ marginPct: null, doc: d, approval: { optionId: "o", addonIds: ["l2"] } })).toEqual({ kind: "missing", lines: 1 });
   });
+  it("no revenue and a written cost: the loss in money, no percent — never empty, never the server's share", () => {
+    const loss = { kind: "profit", cents: -6000, pct: null };
+    expect(profitView({ marginPct: null, doc: doc([{ unitPriceCents: 0, unitCostCents: 6000, clientVisible: false }]) })).toEqual(loss);
+    expect(profitView({ marginPct: "12.0", doc: doc([{ unitPriceCents: 0, unitCostCents: 6000 }]) })).toEqual(loss);
+    const free = doc([{ unitPriceCents: 10000, unitCostCents: 6000 }]);
+    free.settings = { ...free.settings, discount: { kind: "fixed", cents: 10000 } };
+    expect(profitView({ marginPct: null, doc: free })).toEqual(loss);
+  });
+  it("the server's share below zero, less than half a percent, is a loss", () => {
+    expect(profitView({ marginPct: "-0.3" })).toEqual({ kind: "profit", cents: null, pct: "<1", loss: true });
+    expect(profitView({ marginPct: "-6.2" })).toEqual({ kind: "profit", cents: null, pct: "-6", loss: true });
+  });
+  it("«Сумма не посчитана»: no profit beside it; once signed — counted", () => {
+    const d = doc([{ unitPriceCents: 10000, unitCostCents: 6000 }, { unitPriceCents: 5000, unitCostCents: 1000, source: { module: "m", key: "k", open: ["x"] } }]);
+    expect(profitView({ status: "draft", marginPct: "50.0", doc: d })).toBeNull();
+    expect(profitView({ status: "approved", marginPct: null, doc: d })).toMatchObject({ kind: "profit", cents: 8000 });
+  });
+  it("the line that opens is one of the N: a quantity the document stores as 0 is not", () => {
+    const d = doc([{ unitPriceCents: 10000, quantity: "0.00001" }, { unitPriceCents: 500 }]);
+    expect(profitView({ marginPct: null, doc: d })).toEqual({ kind: "missing", lines: 1 });
+    expect(firstNoCostLine(d.options[0]!)).toBe("l1");
+  });
   it("nothing to count: no document, no lines", () => {
     expect(profitView({ marginPct: null })).toBeNull();
     expect(profitView({ marginPct: null, doc: doc([]) })).toBeNull();
   });
-  it("a discount row (a price below zero, no cost) costs $0 — one rule everywhere (#5146, #5156): the margin, «first with no cost», the saved margin", () => {
+  it("a discount row (a price below zero, no cost) costs $0 — one rule everywhere (#5146, #5156): the profit, «first with no cost», the saved margin", () => {
     const d = doc([{ unitPriceCents: 10000, unitCostCents: 5000 }, { unitPriceCents: -2000 }]);
     expect(profitView({ marginPct: null, doc: d })).toEqual({ kind: "profit", cents: 3000, pct: "38" });
     expect(firstNoCostLine(d.options[0]!)).toBeNull();

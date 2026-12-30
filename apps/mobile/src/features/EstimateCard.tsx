@@ -622,7 +622,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const np = !foreign && universal && e.doc && (e.status === "draft" || e.status === "sent") ? estimateNoPrice(e.doc, a?.optionId) : null;
   const held = !!np && np.all > 0;
   const openN = e.doc ? openIds(e.doc).size : 0; // #5314
-  // #5314: the price waits for a choice — no sum, no deposit, no margin; the one step is the choice
+  // #5314: the price waits for a choice — no sum, no deposit, no profit; the one step is the choice
   const wait = !hidden && (e.status === "draft" || e.status === "sent") ? notes.find((n) => n.hold?.stops)?.hold : undefined;
   const noSum = !hidden && (!!wait || unsummed(e));
   const shown = np ? totalShown({ totalCents: e.totalCents, noPrice: np.noPrice, lines: np.lines }) : null;
@@ -635,7 +635,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const owed = job && figs ? owedByJob(db, job) : null;
   const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;
   const tax = e.doc && docOption ? optionTotals(e.doc, withAddons(docOption, a?.addonIds ?? [])).tax : 0;
-  const marginLine = margin?.kind === "profit" ? profitWords(margin, t, moneyWhole) : undefined;
+  const marginLine = margin?.kind === "profit" && !noSum ? profitWords(margin, t, moneyWhole) : undefined;
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
   const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
