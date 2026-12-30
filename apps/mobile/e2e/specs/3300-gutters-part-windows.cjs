@@ -140,7 +140,7 @@ exports.run = async (h) => {
   await h.shot("end-cap");
   // #3830 п.1: «Сменить сторону лица» — at once: the window closes, the caps swap, the toast says the side; then «Удалить End Cap» from
   // the window opened again: «Вернуть» puts back the cap only, on its flipped side
-  const sidesNow = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => `${g.id}=${g.textContent.trim()}`).sort().join(",")); // each cap by its id: the line's two caps swap L ↔ R
+  const sidesNow = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => `${g.id}=${g.getAttribute("d")}`).sort().join(",")); // the house's band goes over to the other side with the caps' L ↔ R (#5521)
   const sides0 = await sidesNow();
   await tid("end-flip").click();
   await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830 п.1: «Сменить сторону лица» closes the window at once");

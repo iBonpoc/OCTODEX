@@ -35,7 +35,7 @@ const d: Drawing = {
   runs: [run("up", [0, 0], [ft(20), 0]), run("low", [0, ft(15)], [ft(30), ft(15)])],
   downspouts: [ds("a", "low", 6), ds("o", "up", ft(19), { outletOnly: true }), ds("b", "low", ft(29))],
 };
-const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 900 }, fontSize: 13, padX: 4, gap: 4, dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, x) => `${x}°`, runText: (n, len) => `№${n} · ${len}` };
+const opts: SceneOpts = { view: { k: 1, ox: 50, oy: 50 }, viewport: { w: 390, h: 900 }, fontSize: 13, padX: 4, dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, x) => `${x}°`, runText: (n, len) => `№${n} · ${len}` };
 const ru = tFor("ru");
 
 describe("#4160 PR-B: outlet only on the screens", () => {
@@ -49,11 +49,11 @@ describe("#4160 PR-B: outlet only on the screens", () => {
     expect(back.outlet.size).toBe(0);
   });
 
-  it("С8: the canvas — the small mark, no words inside, «O1» beside it, no fittings word", () => {
+  it("С8: the canvas — the small mark, «O1» beside it, no fittings word", () => {
     const s = buildScene(d, opts);
     const o = s.ds.find((x) => x.id === "o")!;
     expect(o.outlet).toBe(true);
-    expect(o.text).toBe("");
+    expect(o.text).toBe("O1");
     expect(s.ds.find((x) => x.id === "b")!.text).toBe("D2");
     expect(s.labels.find((l) => l.id === "out:o")?.text).toBe("O1");
     expect(s.labels.some((l) => l.id === "ds:o")).toBe(false);

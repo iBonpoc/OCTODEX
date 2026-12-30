@@ -1,6 +1,6 @@
 /**
  * #5149 (the founder 23.12: «даунспоты должны быть туда подписаны длиной»; 24.12: «сделать, чтобы в процессе чертёж не был бы захламлён цифрами,
- * названиями»): «D5 · 20′» inside every downspout's mark on the canvas where there is room, its fittings and the right angles only at what is picked; «D5 · 20′» on paper. The
+ * названиями»): «D5 · 20′» beside every downspout's mark on the canvas where there is room (#5521: a small mark, the words off it), its fittings and the right angles only at what is picked; «D5 · 20′» on paper. The
  * feet are the ESTIMATE's (`downspoutOrderIn`): the sum of the labels is what `computeGutterParts` counts; nothing is said where that rule says
  * nothing (an outlet only, a Rain Chain, an estimate sent before 10 ft a storey).
  */
@@ -9,13 +9,15 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 import { computeGutterParts, type GutterRulesOverride } from "@octo/estimating-engine";
 import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
-import { boxToSegment, crosses, onSegment, overlaps, segmentHitsBox } from "../src/modules/gutters/canvas/labels";
-import { buildScene, fitView, pillAt, zoomAt, type Story } from "../src/modules/gutters/canvas/scene";
+import { crosses, overlaps, segmentHitsBox } from "../src/modules/gutters/canvas/labels";
+import { buildScene, fitView, zoomAt, type Story } from "../src/modules/gutters/canvas/scene";
+import { underFinger } from "../src/modules/gutters/canvas/touch";
 import { fitTurned, LABELS_LEAVE } from "../src/modules/gutters/canvas/outerTurn";
 import { rulesOfVersion } from "../src/modules/gutters/settings";
 import { blueprint } from "../src/modules/gutters/view/blueprint";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 import { tFor } from "../src/i18n/translate";
+import { boxToSegment, onSegment } from "./fixtures/gutterCanvasView";
 
 const ft = (n: number) => n * 12;
 const run = (id: string, a: P, b: P, story: number): DrawnRun => ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", color: "white", story, hanger: "hidden" } as DrawnRun["attrs"] });
@@ -34,9 +36,9 @@ const vp = { w: 390, h: 640 };
 const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1, more: Partial<Parameters<typeof buildScene>[1]> = {}) => {
   const v = fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 60);
   return buildScene(d, {
-    view: zoomAt(v, zoom, vp.w / 2, vp.h / 2), viewport: vp, fontSize: 13, padX: 4, gap: 4, apart: 16, selected: null, dsPad: 12, lenWithStory: true,
+    view: zoomAt(v, zoom, vp.w / 2, vp.h / 2), viewport: vp, fontSize: 13, padX: 4, selected: null, dsPad: 12, lenWithStory: true,
     dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n: Story) => `${n}`, runText: (n, len) => `№ ${n} · ${len}`,
-    brief: true, faceOff: 8, cornerText: (_k, _s, a) => `${a}°`,
+    cornerText: (_k, _s, a) => `${a}°`,
     dsLenText: (x, s) => { const f = dsLabelFt(x, s, over); return f > 0 ? `${f}′` : undefined; },
     ...more,
   } as Parameters<typeof buildScene>[1]);
@@ -45,13 +47,15 @@ const scene = (d: Drawing, over: GutterRulesOverride = {}, zoom = 1, more: Parti
 const sq: P[] = [[0, 0], [ft(40), 0], [ft(40), ft(30)], [0, ft(30)]];
 const box4: Drawing = { runs: sq.map((p, i) => run(`w${i}`, p, sq[(i + 1) % 4]!, 1)), downspouts: sq.map((_, i) => ds(`d${i}`, `w${i}`, 60, { dsStyle: "plain" })) };
 const box = (l: { x: number; y: number; w: number; h: number }) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
-/** what is written inside the marks */
-const dsSaid = (s: ReturnType<typeof scene>) => Object.fromEntries(s.ds.filter((x) => x.pill).map((x) => [x.id, x.pill!.text]));
-const words = (s: ReturnType<typeof scene>) => Object.fromEntries(s.labels.filter((l) => l.id.startsWith("ds:")).map((l) => [l.id.slice(3), l.text]));
-/** the box of a mark (12 — `dsPad`), wide when its length is in it */
-const markBox = (x: ReturnType<typeof scene>["ds"][number], r = 12) => ({ x0: x.at[0] - r - (x.pill?.more[0] ?? 0), x1: x.at[0] + r + (x.pill?.more[1] ?? 0), y0: x.at[1] - r, y1: x.at[1] + r });
-/** what the length adds to the mark: the parts to its left and right */
-const added = (x: ReturnType<typeof scene>["ds"][number]) => { const b = markBox(x); return [{ ...b, x1: x.at[0] - 12 }, { ...b, x0: x.at[0] + 12 }].filter((q) => q.x1 - q.x0 > 0.5); };
+/** what is said of the downspouts, beside their marks (the first row — the number and the length) */
+const dsSaid = (s: ReturnType<typeof scene>) => Object.fromEntries(s.labels.filter((l) => l.id.startsWith("ds:")).map((l) => [l.id.slice(3), (l.rows ?? [l.text])[0]!]));
+/** the ones that say their length */
+const dsLens = (s: ReturnType<typeof scene>) => Object.keys(dsSaid(s)).filter((id) => /\d′/.test(dsSaid(s)[id]!));
+/** the box of a downspout's mark as it is drawn */
+const markBox = (x: ReturnType<typeof scene>["signs"]["ds"][number]) => ({ x0: x.at[0] - x.size / 2, x1: x.at[0] + x.size / 2, y0: x.at[1] - x.size / 2, y1: x.at[1] + x.size / 2 });
+/** centred on a plan point, near enough to read everything */
+const over = (p: P, k = 3, big = { w: 390, h: 640 }) => ({ k, ox: big.w / 2 - p[0] * k, oy: big.h / 2 + p[1] * k });
+const placeOf = (d: Drawing, m: DrawnDownspout): P => { const r = d.runs.find((q) => q.id === m.runId)!, L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); return [r.a[0] + ((r.b[0] - r.a[0]) * m.atIn) / L, r.a[1] + ((r.b[1] - r.a[1]) * m.atIn) / L]; };
 
 describe("unit:gutterDsLenLabel5149", () => {
   it("10 ft a storey to the ground, a storey less onto the lower roof, a typed length in 10 ft pieces; an outlet — none", () => {
@@ -68,63 +72,55 @@ describe("unit:gutterDsLenLabel5149", () => {
   it("an estimate sent before 10 ft a storey (version 15): no length said", () => {
     const old = rulesOfVersion({}, "15");
     expect(house.downspouts.map((x) => dsLabelFt(x, runOf(house, x), old))).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(dsSaid(scene(house, old))).toEqual({});
+    expect(dsLens(scene(house, old))).toEqual([]);
   });
-  it("the canvas at 390: every downspout says its length alone, no word on another", () => {
-    const s = scene(house);
-    expect(dsSaid(s)).toEqual({ d1: "D1 · 10′", d2: "D2 · 20′", d3: "D3 · 30′", d4: "D4 · 10′", d5: "D5 · 20′" });
-    expect(words(s)).toEqual({}); // no figure of a downspout by itself beside a line
-    for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
+  it("the canvas at 390: every downspout says its number, near by its length too; no word on another", () => {
+    expect(dsSaid(scene(house))).toEqual({ d1: "D1", d2: "D2", d3: "D3", d4: "D4", d5: "D5" });
+    const all = Object.assign({}, ...house.downspouts.map((m) => dsSaid(scene(house, {}, 1, { view: over(placeOf(house, m), 1.5) })))) as Record<string, string>;
+    expect(all).toEqual({ d1: "D1 · 10′", d2: "D2 · 20′", d3: "D3 · 30′", d4: "D4 · 10′", d5: "D5 · 20′" });
+    for (const z of [1, 2, 4]) { const s = scene(house, {}, z); for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false); }
   });
   it("the picked one alone says its fittings, in words, beside its mark", () => {
     const fittingText = (f: { what: string; qty: number; of: string }) => `${f.qty} ${f.what} ${f.of}`;
     const s = scene(box4, {}, 1, { selected: "d1", fittingText });
-    expect(dsSaid(s)).toEqual({ d0: "D1 · 10′", d1: "D2 · 10′", d2: "D3 · 10′", d3: "D4 · 10′" });
-    expect(words(s)).toEqual({ d1: "3 elbow A" });
-    const l = s.labels.find((x) => x.id === "ds:d1")!, m = s.ds.find((x) => x.id === "d1")!;
-    expect(overlaps(box(l), markBox(m, 11))).toBe(false);
+    const l = s.labels.find((x) => x.id === "ds:d1")!, m = s.signs.ds.find((x) => x.id === "d1")!;
+    expect(l.rows).toEqual(["D2 · 10′", "3 elbow A"]);
+    expect(s.labels.filter((x) => x.id.startsWith("ds:") && x.rows).map((x) => x.id)).toEqual(["ds:d1"]);
+    expect(overlaps(box(l), markBox(m))).toBe(false);
     // two kinds — one under the other
     const two = { ...box4, downspouts: [ds("d0", "w0", 60, { elbows: [{ style: "A", qty: 2 }, { style: "B", qty: 1 }] as never, offsets: [{ style: "A", lengthIn: 4, qty: 1 }] as never })] };
-    expect(scene(two, {}, 1, { selected: "d0", fittingText }).labels.find((x) => x.id === "ds:d0")!.rows).toEqual(["2 elbow A", "1 elbow B", "1 offset 4″"]);
+    expect(scene(two, {}, 1, { selected: "d0", fittingText }).labels.find((x) => x.id === "ds:d0")!.rows).toEqual(["D1 · 10′", "2 elbow A", "1 elbow B", "1 offset 4″"]);
     // no length to say (an old estimate): the fittings alone
     const old = scene(box4, rulesOfVersion({}, "15"), 1, { selected: "d1", fittingText });
-    expect([dsSaid(old), words(old)]).toEqual([{}, { d1: "3 elbow A" }]);
+    expect([dsLens(old), old.labels.find((x) => x.id === "ds:d1")!.rows]).toEqual([[], ["D2", "3 elbow A"]]);
   });
-  it("a right angle nobody holds is not written, nor its arc; its gutter, the corner or its point in the hand — it is", () => {
-    const degs = (more: Partial<Parameters<typeof buildScene>[1]>) => { const s = scene(box4, {}, 1, more); return [s.labels.filter((l) => l.id.startsWith("corner:")).map((l) => l.text), s.corners.filter((k) => k.arc).length]; };
-    expect(degs({})).toEqual([[], 0]);
-    expect(degs({ selected: "w0" })).toEqual([["90°", "90°"], 2]);
-    expect(degs({ selected: "d1" })).toEqual([[], 0]);
+  it("a right angle nobody holds is not written; its gutter, the corner or its point in the hand — it is", () => {
+    const degs = (more: Partial<Parameters<typeof buildScene>[1]>) => scene(box4, {}, 1, more).labels.filter((l) => l.id.startsWith("corner:")).map((l) => l.text);
+    expect(degs({})).toEqual([]);
+    expect(degs({ selected: "w0" })).toEqual(["90°", "90°"]);
+    expect(degs({ selected: "d1" })).toEqual([]);
     const id = scene(box4).corners[0]!.id;
-    expect(degs({ pickedCorner: id })).toEqual([["90°"], 1]);
-    expect(degs({ lift: { kind: "corner", id: "w0", cornerId: id } as never })).toEqual([["90°"], 1]);
-    // the corner itself — its mark, its kind — is there as before
-    expect(scene(box4).corners).toHaveLength(4);
+    expect(degs({ pickedCorner: id })).toEqual(["90°"]);
+    expect(degs({ lift: { kind: "corner", id: "w0", cornerId: id } as never })).toEqual(["90°"]);
+    // the corner itself — its sign, its kind — is there as before
+    expect(scene(box4).signs.corners.filter((k) => k.mark)).toHaveLength(4);
   });
-  it("an angle that is not 90° is always written", () => {
+  it("an angle that is not 90° is written with nothing in the hand, once there is room to read it (#5521: from 7 px to a foot)", () => {
     const c: P[] = [[0, 0], [ft(40), 0], [ft(52), ft(12)], [ft(52), ft(36)], [0, ft(36)]];
-    const s = scene({ runs: c.map((p, i) => run(`w${i}`, p, c[(i + 1) % 5]!, 1)), downspouts: [] });
+    const s = scene({ runs: c.map((p, i) => run(`w${i}`, p, c[(i + 1) % 5]!, 1)), downspouts: [] }, {}, 1, { viewport: { w: 1280, h: 900 }, view: over([ft(30), ft(18)], 1) });
     expect(s.labels.filter((l) => l.id.startsWith("corner:")).map((l) => l.text)).toEqual(["135°", "135°"]);
-    expect(s.corners.filter((k) => k.arc)).toHaveLength(2);
   });
-  it("only what is shown: without `brief` every word is as it was", () => {
-    const s = scene(box4, {}, 1, { brief: false });
-    expect(words(s)).toEqual({ d0: "AAA", d1: "AAA", d2: "AAA", d3: "AAA" });
-    expect(s.labels.filter((l) => l.text === "90°")).toHaveLength(4);
-  });
-  it("two storeys, 24 downspouts at 390: less words than before, none on another, and none over a gutter's line", () => {
+  it("two storeys, 24 downspouts at 390: no word on another, and none over a gutter's line", () => {
     const L: P[] = [[0, 0], [ft(60), 0], [ft(60), ft(24)], [ft(36), ft(24)], [ft(36), ft(48)], [0, ft(48)]];
     const up: P[] = L.map(([x, y]) => [x * 0.6 + ft(6), y * 0.6 + ft(6)]);
     const runs = [...L.map((p, i) => run(`a${i}`, p, L[(i + 1) % 6]!, 1)), ...up.map((p, i) => run(`b${i}`, p, up[(i + 1) % 6]!, 2))];
     const d: Drawing = { runs, downspouts: runs.flatMap((r, i) => [ds(`p${i}`, r.id, 36, { dsStyle: "plain" }), ds(`q${i}`, r.id, 110, { dsStyle: "plain" })]) };
-    const s = scene(d), was = scene(d, {}, 1, { brief: false });
-    expect(s.labels.length).toBeLessThan(was.labels.length);
+    const s = scene(d);
     for (const [i, p] of s.labels.entries()) for (const q of s.labels.slice(i + 1)) expect(overlaps(box(p), box(q)), `${p.text} / ${q.text}`).toBe(false);
-    for (const x of s.ds) for (const q of added(x)) for (const r of s.runs) if (r.id !== d.downspouts.find((o) => o.id === x.id)!.runId) expect(segmentHitsBox(r.a, r.b, q), `${x.id} over ${r.id}`).toBe(false);
+    for (const l of s.labels) for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)), `${l.id} over ${r.id}`).toBe(false);
     // a downspout's length is the first to give way; zoomed in, it is there
-    expect(Object.keys(dsSaid(scene(d, {}, 4))).length).toBeGreaterThan(0);
-    const lens = (x: typeof s) => x.labels.filter((l) => l.id.startsWith("len:")).length;
-    expect(lens(s)).toBeGreaterThanOrEqual(lens(was));
+    expect(dsLens(scene(d, {}, 4)).length).toBeGreaterThan(0);
+    expect(s.labels.filter((l) => l.id.startsWith("len:")).length).toBeGreaterThanOrEqual(6);
   });
   describe("a word stands by its own thing or is not shown (the founder 24.12)", () => {
     // the house of the shots: two storeys one inside the other, a diagonal, 14 downspouts
@@ -140,17 +136,16 @@ describe("unit:gutterDsLenLabel5149", () => {
       const s = st(z);
       expect(s.labels.length).toBeGreaterThan(0);
       for (const l of s.labels) {
-        const id = l.id.slice(l.id.indexOf(":") + 1), k = l.id.split(":")[0], mark = s.ds.find((x) => x.id === id), c = s.corners.find((x) => x.id === id);
+        const id = l.id.slice(l.id.indexOf(":") + 1), k = l.id.split(":")[0], mark = s.signs.ds.find((x) => x.id === id && k === "ds"), c = s.corners.find((x) => x.id === id);
         const own = k === "len" ? s.runs.filter((r) => r.id === id) : k === "ds" ? s.runs.filter((r) => r.id === dense.downspouts.find((x) => x.id === id)!.runId) : [];
-        // (the last place of a wall's length — on its own line, as a road's name; never on another's)
-        for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)) && !(own.includes(r) && /^\d+′$/.test(l.text)), `${l.id} on ${r.id}`).toBe(false);
-        for (const m of s.ds) expect(overlaps(box(l), markBox(m)), `${l.id} on ${m.id}`).toBe(false);
-        if (c) continue;
+        for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)), `${l.id} on ${r.id}`).toBe(false);
+        for (const m of s.signs.ds) if (!m.hidden) expect(overlaps(box(l), markBox(m)), `${l.id} on ${m.id}`).toBe(false);
+        if (c || k === "group" || l.lead) continue; // (one with a leader stands off its own thing: the thin line says whose it is)
         const [a, b] = mark ? [mark.at, mark.at] : [own[0]!.a, own[0]!.b];
         const d = boxToSegment(box(l), a, b);
-        expect(d, `${l.id} close`).toBeLessThanOrEqual(mark ? 12 * Math.SQRT2 + 8 : 8 + 4 + 1 + l.h); // (right by it, or a row farther)
+        expect(d, `${l.id} close`).toBeLessThanOrEqual(mark ? 7 + 9 + 1 : 13 + 7 + 1 + l.h); // (right by it, or a row farther)
         for (const r of s.runs) if (!own.includes(r)) {
-          expect(boxToSegment(box(l), r.a, r.b), `${l.id} by ${r.id}`).toBeGreaterThan(d - (mark ? 12 : 0));
+          expect(boxToSegment(box(l), r.a, r.b), `${l.id} by ${r.id}`).toBeGreaterThan(d - (mark ? 12 : l.h));
           expect(crosses([l.x, l.y], onSegment([l.x, l.y], a, b), r.a, r.b), `${l.id} behind ${r.id}`).toBe(false);
         }
       }
@@ -170,55 +165,51 @@ describe("unit:gutterDsLenLabel5149", () => {
     it("С6: a downspout's length never stays by a wall whose own length is hidden (the designer's review of #5234)", () => {
       for (const z of [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, ...zooms]) for (const sel of [null, "d13", "d6", "a5"]) {
         const s = st(z, { selected: sel });
-        // an old picture said it beside the mark («ds:»), now it is in it
-        const said = [...Object.keys(dsSaid(s)), ...s.labels.filter((l) => l.id.startsWith("ds:") && /\d′/.test(l.text)).map((l) => l.id.slice(3))];
-        for (const id of said) { const r = dense.downspouts.find((x) => x.id === id)!.runId; expect(s.labels.some((l) => l.id === `len:${r}`), `zoom ${z}, picked ${sel}: ${id} without ${r}`).toBe(true); }
+        const said = dsLens(s).filter((id) => id !== sel); // (the picked one says its own whatever is hidden)
+        const inside = new Set(s.runs.filter((r) => [r.a, r.b].every(([x, y]) => x > 0 && x < vp.w && y > 0 && y < vp.h)).map((r) => r.id)); // (a wall that leaves the screen is not «hidden»: its middle is elsewhere)
+        for (const id of said) { const r = dense.downspouts.find((x) => x.id === id)!.runId; if (inside.has(r)) expect(s.labels.some((l) => l.id === `len:${r}`), `zoom ${z}, picked ${sel}: ${id} without ${r}`).toBe(true); }
       }
     });
     it("the whole house at 390, as it opens: every wall says its length — 24′ on both sides inside, 12′ between D6 and D7", () => {
       const s = st(1);
       expect(dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)).map((r) => r.id)).toEqual([]);
     });
-    it("the length inside a mark lies on nothing: no word, no other mark, no corner, no line but its own gutter's; taps on it are the downspout's", () => {
+    it("a downspout's word lies on nothing: no word, no mark, no corner's sign, no line; taps on it are the downspout's", () => {
       let n = 0;
       for (const z of zooms) {
         const s = st(z);
-        for (const x of s.ds.filter((q) => q.pill)) {
+        for (const l of s.labels.filter((q) => q.id.startsWith("ds:"))) {
           n++;
-          for (const q of added(x)) {
-            for (const l of s.labels) expect(overlaps(q, box(l)), `${z}: ${x.id} on ${l.id}`).toBe(false);
-            for (const m of s.ds) if (m !== x) expect(overlaps(q, markBox(m)), `${z}: ${x.id} on ${m.id}`).toBe(false);
-            for (const k of s.corners) expect(overlaps(q, { x0: k.at[0] - 8, x1: k.at[0] + 8, y0: k.at[1] - 8, y1: k.at[1] + 8 }), `${z}: ${x.id} on ${k.id}`).toBe(false);
-            for (const r of s.runs) if (r.id !== dense.downspouts.find((o) => o.id === x.id)!.runId) for (const [a, b] of [[r.a, r.b], r.face]) expect(segmentHitsBox(a!, b!, q), `${z}: ${x.id} on ${r.id}`).toBe(false);
-          }
-          const far = x.pill!.more[1] > x.pill!.more[0] ? x.at[0] + 11 + x.pill!.more[1] : x.at[0] - 11 - x.pill!.more[0];
-          expect(pillAt(s.ds, far, x.at[1], 12)).toBe(x.id);
+          for (const k of s.signs.corners) for (const [x, y] of [...(k.mark ?? []), ...(k.shield?.q ?? [])]) expect(overlaps(box(l), { x0: x, x1: x, y0: y, y1: y }), `${z}: ${l.id} on ${k.id}`).toBe(false);
+          const id = l.id.slice(3), far: P = [l.x, l.y], v = zoomAt(fitView(dense.runs.flatMap((r) => [r.a, r.b]), vp, 60), z, vp.w / 2, vp.h / 2);
+          expect(underFinger(dense, s, far, far, [(far[0] - v.ox) / v.k, (v.oy - far[1]) / v.k], 1), `${z}: ${id}`).toEqual({ kind: "ds", id });
         }
       }
       expect(n).toBeGreaterThan(20);
     });
-    it("two downspouts by one corner stand along their own gutters, off its diamond and off each other: both say their lengths", () => {
+    it("two downspouts by one corner: apart — each says its length; too near to tell — one frame, «2 DS», and near again", () => {
       const two: Drawing = { runs: box4.runs, downspouts: [ds("p", "w1", ft(28), { dsStyle: "plain" }), ds("q", "w2", ft(2), { dsStyle: "plain" }), ds("far", "w0", ft(20), { dsStyle: "plain" })] };
-      const s = scene(two), c = s.corners.find((k) => Math.hypot(k.at[0] - s.ds[0]!.at[0], k.at[1] - s.ds[0]!.at[1]) < 40)!;
-      expect(Object.keys(dsSaid(s)).sort()).toEqual(["far", "p", "q"]);
-      for (const m of s.ds) expect(overlaps(markBox(m), { x0: c.at[0] - 8, x1: c.at[0] + 8, y0: c.at[1] - 8, y1: c.at[1] + 8 }), m.id).toBe(false);
-      expect(overlaps(markBox(s.ds[0]!), markBox(s.ds[1]!))).toBe(false);
-      // in the hand it is where the finger is
-      expect(scene(two, {}, 1, { lift: { kind: "ds", id: "q" } as never }).ds[1]!.at).toEqual(scene(two, {}, 1, { brief: false }).ds[1]!.at);
-      expect(dsSaid(scene(two, {}, 1, { selected: "q" })).q).toBe("D2 · 10′");
-      expect(Object.keys(dsSaid(scene(two, {}, 1, { viewport: { w: 1280, h: 900 }, view: fitView(two.runs.flatMap((r) => [r.a, r.b]), { w: 1280, h: 900 }, 60) }))).sort()).toEqual(["far", "p", "q"]);
+      const signText = { guard: "", splash: "", old: "", remove: "", drain: "", ext: () => "", group: (n: number) => `${n} DS` }, s = scene(two, {}, 1, { signText }), g = s.signs.groups[0]!;
+      expect([s.signs.groups.length, g.of.map((x) => x.id).sort(), s.labels.find((l) => l.id === g.id)?.text]).toEqual([1, ["p", "q"], "2 DS"]);
+      expect(Object.keys(dsSaid(s))).toEqual(["far"]);
+      const near = scene(two, {}, 1, { signText, view: over([ft(39), ft(29)], 1.6) });
+      expect(near.signs.groups).toEqual([]);
+      expect(dsLens(near).sort()).toEqual(["p", "q"]);
+      // the marks are where the downspouts are — never moved aside
+      for (const x of s.signs.ds) expect(x.at).toEqual(s.ds.find((o) => o.id === x.id)!.at);
+      // a picked one is out of the frame, with its own words
+      expect(dsSaid(scene(two, {}, 1, { signText, selected: "q" })).q).toBe("D2 · 10′");
     });
     it("what is hidden is said when picked, and when zoomed in", () => {
-      const s = st(0.6), hidden = dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)), dsHidden = dense.downspouts.filter((x) => !s.ds.find((q) => q.id === x.id)!.pill);
+      const s = st(0.6), hidden = dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)), dsHidden = dense.downspouts.filter((x) => !dsLens(s).includes(x.id));
       expect(hidden.length + dsHidden.length).toBeGreaterThan(3);
       for (const r of hidden) expect(st(0.6, { selected: r.id }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
-      for (const x of dsHidden) expect(st(0.6, { selected: x.id }).ds.find((q) => q.id === x.id)!.pill?.text.endsWith(` · ${dsLabelFt(x, runOf(dense, x))}′`), x.id).toBe(true);
+      for (const x of dsHidden) expect(st(0.6, { selected: x.id }).labels.find((q) => q.id === `ds:${x.id}`)?.text, x.id).toMatch(/^D\d+/);
       const corner = s.corners.find((k) => k.angleDeg !== 90)!;
       expect(st(0.6, { pickedCorner: corner.id }).labels.some((l) => l.id === `corner:${corner.id}`)).toBe(true);
       // zoomed in on each one: its word is there, whole
-      const big = { w: 390, h: 640 }, near = (p: P) => ({ k: 3, ox: big.w / 2 - p[0] * 3, oy: big.h / 2 + p[1] * 3 });
-      for (const r of dense.runs) expect(st(1, { view: near([(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]) }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
-      for (const m of dense.downspouts) { const r = dense.runs.find((q) => q.id === m.runId)!, L = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]); expect(st(1, { view: near([r.a[0] + ((r.b[0] - r.a[0]) * m.atIn) / L, r.a[1] + ((r.b[1] - r.a[1]) * m.atIn) / L]) }).ds.find((q) => q.id === m.id)!.pill, m.id).toBeTruthy(); }
+      for (const r of dense.runs) expect(st(1, { view: over([(r.a[0] + r.b[0]) / 2, (r.a[1] + r.b[1]) / 2]) }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
+      for (const m of dense.downspouts) expect(dsLens(st(1, { view: over(placeOf(dense, m)) })), m.id).toContain(m.id);
     });
     it("no word under what lies over the canvas (the header, the plate): it stands on the part that is seen, or waits", () => {
       const clear = { t: 120, r: 0, b: 200, l: 0 };
@@ -247,7 +238,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     const n = 14;
     const dense: Drawing = { runs: Array.from({ length: n }, (_, i) => run(`r${i}`, [0, i * 36], [ft(30), i * 36], 2)), downspouts: Array.from({ length: n }, (_, i) => ds(`d${i}`, `r${i}`, ft(15))) };
     const s = scene(dense);
-    for (const x of s.ds) for (const q of added(x)) for (const r of s.runs) if (r.id !== `r${x.id.slice(1)}`) expect(segmentHitsBox(r.a, r.b, q), `${x.id} over ${r.id}`).toBe(false);
+    for (const l of s.labels) for (const r of s.runs) expect(segmentHitsBox(r.a, r.b, box(l)), `${l.id} over ${r.id}`).toBe(false);
     expect(Object.values(dsSaid(scene(dense, {}, 6))).some((x) => / · 20′$/.test(x))).toBe(true);
   });
   it("on paper, in the client's words; rules not named — the number alone, no length guessed", () => {

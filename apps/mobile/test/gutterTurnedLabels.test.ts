@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { font } from "@octo/design-tokens";
 import { buildScene, type SceneLabel } from "../src/modules/gutters/canvas/scene";
 import { fitTurned, toOuter } from "../src/modules/gutters/canvas/outerTurn";
-import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
+import { findCorners, type Drawing, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
 const attrs = { profile: "k" as const, size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden" as const };
 const run = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs: { ...attrs } });
@@ -17,7 +17,7 @@ const margin = { t: 72, r: 16, b: 112, l: 16 };
 
 const sceneAt = (vp: { w: number; h: number }, th: number, turn = th) => {
   const view = fitTurned(L.runs.flatMap((r) => [r.a, r.b]), vp, margin, th);
-  return buildScene(L, { view, viewport: vp, turn, fontSize: font.size.caption, padX: 4, gap: 4, dsText: (n) => `DS ${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, deg) => `${deg}°` });
+  return buildScene(L, { view, viewport: vp, turn, pickedCorner: findCorners(L)[0]!.id, fontSize: font.size.caption, padX: 4, dsText: (n) => `DS ${n}`, storyText: (n) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k, _s, deg) => `${deg}°` });
 };
 /** a label's box on the screen: its centre turned with the layer, its size level (the painter turns the words back) */
 const onScreen = (l: SceneLabel, vp: { w: number; h: number }, th: number) => {
@@ -32,7 +32,7 @@ describe("a turned canvas lays its labels out on the screen it shows (#4246)", (
       const th = (deg * Math.PI) / 180;
       it(`${vp.w}×${vp.h}, turned ${deg}°: both lengths and the angle are written, inside the screen, none on another`, () => {
         const s = sceneAt(vp, th);
-        expect(s.labels.map((l) => l.kind).sort()).toEqual(["corner", "len", "len"]);
+        expect(s.labels.map((l) => l.kind).filter((k) => k !== "cap").sort()).toEqual(["corner", "len", "len"]);
         const boxes = s.labels.map((l) => onScreen(l, vp, th));
         for (const b of boxes) {
           expect(b.x0).toBeGreaterThanOrEqual(-0.01);
@@ -46,7 +46,7 @@ describe("a turned canvas lays its labels out on the screen it shows (#4246)", (
   it("not turned: the layout is the same as without the option (θ = 0 changes nothing)", () => {
     const vp = { w: 820, h: 1000 };
     const view = fitTurned(L.runs.flatMap((r) => [r.a, r.b]), vp, margin, 0);
-    const o = { view, viewport: vp, fontSize: font.size.caption, padX: 4, gap: 4, dsText: (n: number) => `DS ${n}`, storyText: (n: number) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k: string, _s: boolean, deg: number) => `${deg}°` };
+    const o = { view, viewport: vp, fontSize: font.size.caption, padX: 4, dsText: (n: number) => `DS ${n}`, storyText: (n: number) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k: string, _s: boolean, deg: number) => `${deg}°` };
     expect(buildScene(L, { ...o, turn: 0 }).labels).toEqual(buildScene(L, o).labels);
   });
 });

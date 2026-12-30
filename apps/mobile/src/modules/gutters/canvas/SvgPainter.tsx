@@ -1,146 +1,155 @@
 /**
- * The painter (docs/specs/33-gutters-canvas.md П20.1): draws a Scene with react-native-svg, nothing else. Every element
- * is memoised on plain props, so moving one point redraws that line and its labels only. Colours: themes[t].drawing.part
- * (#5149, the founder 24.12: a gutter in its storey's colour, a downspout green, the storey is also the word «эт 2»), labels in ink on the overlay colour.
+ * The painter (docs/specs/33-gutters-canvas.md П20.1): draws a Scene with react-native-svg, nothing else — the signs (canvas/signs.ts, DS §19а «Знаки чертежа», #5521) in the
+ * screen's frame, so the group of them is turned back about the canvas's centre, and the words over them. Colours: themes[t].drawing (#5149: a gutter in its storey's
+ * colour, a downspout green, the storey is also the word «эт 2»).
  * #5149: `transform` and `strokeDasharray` are never `undefined` here — react-native-svg on iOS does not take a removed one back
  * (the old turn or dashes stay on the node). No turn is «rotate(0 …)», no dashes are `NO_DASH`.
  */
-import { memo } from "react";
-import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { drawing, font, iconMeta, icons, radius, size as sizes, space } from "@octo/design-tokens";
+import { memo, useId } from "react";
+import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
+import { drawing, drawSign as S, font, iconMeta, icons, radius, size as sizes, space, themes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { dsMarkPath, guardTicks, OUTLET, SQUARE } from "./dsMark";
+import { dsMarkPath, dsRibsPath } from "./dsMark";
 import type { PartWork } from "./partKind";
-import { capLabelAt, capZoneHalf, kneePoints, LABEL_ICON, type Scene, type SceneCap, type SceneCorner, type SceneDs, type SceneLabel, type SceneRun } from "./scene";
+import { capZoneHalf, LABEL_ICON, type Scene, type SceneLabel } from "./scene";
+import { HANDLE, ONE, type SignCap, type SignCorner, type SignDs, type SignHandle, type SignRun } from "./signs";
+import { mix, pathOf, type Pt } from "./signShapes";
 
 const FS = font.size.caption;
+export const LABEL_FONT = FS;
 const NO_DASH: number[] = [];
+const CUT: number[] = [...S.cutDash];
+/** half of the ring round a lifted end and of the square of a place to stick (#1272) */
+export const DS_MARK_R = drawing.dsR + drawing.nodeR;
+export const CAP_HALF = drawing.dsR;
+const EDGE = 2 * drawing.edgeW;
+/** the way of a handle: two arrow heads on a line, inside its square */
+const PULL = "M-5 0H5M-2.8 -2.4L-5.2 0L-2.8 2.4M2.8 -2.4L5.2 0L2.8 2.4";
 
-/** the dashes of what only comes off, on the plan and in the volume */
-export const REMOVE_DASH = `${drawing.removeDash} ${drawing.removeGap}`;
-const RunLine = memo(function RunLine({ r, color, halo, guard, old, edge }: { r: SceneRun; color: string; halo: string; guard: string; /** over a photo (#3557): an `edgeW` edge of the canvas's ground — the line or its edge is seen over any roof */ edge?: string; /** the old gutter's colour («Замена») */ old: string }) {
-  const w = r.selected ? drawing.runWSel : drawing.runW;
-  const off = r.work === "remove";
-  // the old gutter beside the new one, on the house's side (DS §19а «Замена»)
-  const was = r.work === "replace" ? r.face.map((f, i) => { const p = i ? r.b : r.a; return `${2 * p[0] - f[0]} ${2 * p[1] - f[1]}`; }) : null;
+interface Look { bg: string; node: string; guard: string; old: string; ds: string; fitting: string; /** the colour of the house's band and how strong it is at the line and by the house */ shade: string; shadeAt: Pt; /** over a photo (#3557): every line has an edge of the canvas's ground — it is seen over any roof */ photo: boolean }
+
+/** the house's side: a soft band beside the gutter — the other side is its face (the founder 28.12: «чтобы было понятно, где лицевая сторона») */
+const Band = memo(function Band({ r, look, uid }: { r: SignRun; look: Look; uid: string }) {
+  const d = `${pathOf([r.band])}Z`, id = `${uid}-${r.id}`, [p, q] = r.fade, [near, far] = look.shadeAt;
   return (
     <G>
-      {/* a path, not a <line>: e2e count the gutters' lines */}
-      {edge ? <Path id={`edge-${r.id}`} d={`M${r.a[0]} ${r.a[1]}L${r.b[0]} ${r.b[1]}`} stroke={edge} strokeWidth={(r.selected || r.lifted ? w + drawing.labelGap : w) + 2 * drawing.edgeW} strokeLinecap="round" fill="none" /> : null}
-      {/* picked up whole (#4099): the picked halo grows by the lift's scale, as a lifted end or downspout grows (#1272) */}
-      {r.selected || r.lifted ? <Line id={`halo-${r.id}`} x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={halo} strokeWidth={(w + drawing.labelGap) * (r.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
-      <Line x1={r.a[0]} y1={r.a[1]} x2={r.b[0]} y2={r.b[1]} stroke={color} strokeWidth={w} strokeLinecap={off ? "butt" : "round"} strokeDasharray={off ? REMOVE_DASH : NO_DASH} />
-      {r.guard ? <Path id={`guard-${r.id}`} d={guardTicks(r.a, r.b, r.guard)} stroke={guard} strokeWidth={drawing.guardTickW} fill="none" /> : null}
-      {was ? <Path id={`old-${r.id}`} d={`M${was[0]}L${was[1]}`} stroke={old} strokeWidth={drawing.removeW} strokeDasharray={REMOVE_DASH} fill="none" /> : null}
-      {/* the face (founder 08.11): a thin dashed path on the side away from the house — a path, not a line (e2e counts lines) */}
-      {/* just flipped (#3830 п.4): the face line in the ring's colour (`drawing.node`, no new colour), solid and as thick as the run — the eye finds the new side */}
-      {/* nothing goes up where a gutter only comes off — it has no face */}
-      {off ? null : <Path id={`face-${r.id}`} d={`M${r.face[0][0]} ${r.face[0][1]}L${r.face[1][0]} ${r.face[1][1]}`} stroke={r.flash ? halo : color} strokeWidth={r.flash ? drawing.runW : drawing.runW / 2} strokeDasharray={r.flash ? NO_DASH : `${drawing.runW} ${drawing.runW}`} fill="none" />}
+      {/* just flipped (#3830 п.4): the new side of the house is lit for a moment in the ring's colour */}
+      {r.src.flash ? <Path id={`flash-${r.id}`} d={d} fill={look.node} /> : null}
+      <Defs>
+        <LinearGradient id={id} gradientUnits="userSpaceOnUse" x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]}>
+          <Stop offset={0} stopColor={look.shade} stopOpacity={near} />
+          <Stop offset={S.fade} stopColor={look.shade} stopOpacity={near / 2} />
+          <Stop offset={1} stopColor={look.shade} stopOpacity={far} />
+        </LinearGradient>
+      </Defs>
+      <Path id={`house-${r.id}`} d={d} fill={`url(#${id})`} />
     </G>
   );
 });
 
-/** a downspout's mark (spec 33 П20.8): the downspouts' colour with «D1» inside in the background's colour; a plain dot was missed.
- *  The shape is the downspout's kind (#4157, variant Б′, canvas/dsMark.ts): a rounded square or a disc, ribs — notches or teeth on its
- *  own edge. Picked: a thick outline in the ring's colour. e2e find it by `ds-<id>` (a square is no <circle>) */
-export const DS_MARK_R = drawing.dsR + drawing.nodeR;
-const DsMark = memo(function DsMark({ d, color, fill, word, halo, elbow, stripe, tr = 0 }: { d: SceneDs; elbow: string; /** its storey's colour, from the 2nd up: a stripe on each side (the founder 24.12) */ stripe?: string; color: string; fill: string; /** its number and length: `surf` — ≥ 4.5:1 on every storey (`bg` on the light storey 2 is 4.49) */ word: string; halo: string; /** the counter-turn of the words (#2988), degrees */ tr?: number }) {
-  const [x, y] = d.at;
-  // picked up (#1272): the mark itself is bigger; an outlet only (#4160) — the same shape, small, its «O1» a label beside it
-  const r = (d.lifted ? DS_MARK_R * drawing.liftScale : DS_MARK_R) * (d.outlet ? OUTLET : 1);
-  // #5149: with its length inside («D9 · 20′») the mark is wider and level on the screen, as the words in it
-  const p = d.pill ?? (d.bare ? { more: [d.bare, d.bare] as [number, number], text: d.text } : undefined), tx = p ? x + (p.more[1] - p.more[0]) / 2 : x;
-  // «D12» fills the small mark: written small, inside its edge
-  const fs = !d.pill && d.text.length > 2 ? font.size.micro : FS;
-  const off = d.work === "remove";
-  const hollow = d.dim || off, edge = d.selected || d.dim || d.lifted, dash = off && !edge ? REMOVE_DASH : NO_DASH;
+const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; near: number; color: string; look: Look }) {
+  const { src, a, b, w } = r, off = src.work === "remove", line = pathOf([[a, b]]), x = r.gone && pathOf(r.gone.crosses), guard = r.mesh && pathOf(r.mesh.ties);
+  const held = src.selected || src.lifted;
+  return (
+    <G>
+      {/* paths, not <line>: e2e count the gutters' lines */}
+      {look.photo ? <Path id={`edge-${r.id}`} d={line} stroke={look.bg} strokeWidth={(held ? w + S.halo : w) + EDGE} strokeLinecap="round" fill="none" /> : null}
+      {/* picked up whole (#4099): the halo grows by the lift's scale, as a lifted end grows (#1272) */}
+      {held ? <Line id={`halo-${r.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={look.node} strokeWidth={(w + S.halo) * (src.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
+      {/* what only comes off: the thin line of the old one is the whole gutter */}
+      <Line id={`run-${r.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={off ? S.oldW : w} strokeLinecap={off ? "butt" : "round"} />
+      {/* from the 2nd storey up — a double line: the colour is not the only sign */}
+      {src.story > 1 && !off ? <Path id={`two-${r.id}`} d={line} stroke={look.bg} strokeWidth={S.run2Gap} fill="none" /> : null}
+      {r.mesh && guard ? (
+        <G id={`guard-${r.id}`}>
+          {look.photo ? <Path d={guard} stroke={look.bg} strokeWidth={EDGE} strokeLinecap="round" fill="none" /> : null}
+          <Path d={guard} stroke={look.guard} strokeWidth={mix(S.meshW, near)} strokeLinecap="round" fill="none" />
+          <Path d={pathOf(r.mesh.mid)} stroke={look.guard} strokeWidth={S.meshW[0]} strokeOpacity={near} fill="none" />
+        </G>
+      ) : null}
+      {r.gone && x ? (
+        <G id={`${off ? "off" : "old"}-${r.id}`}>
+          {look.photo ? <Path d={(off ? "" : pathOf([r.gone.line])) + x} stroke={look.bg} strokeWidth={S.crossW + EDGE} strokeLinecap="round" fill="none" /> : null}
+          {off ? null : <Path d={pathOf([r.gone.line])} stroke={look.old} strokeWidth={S.oldW} fill="none" />}
+          <Path d={x} stroke={look.old} strokeWidth={S.crossW} strokeLinecap="round" fill="none" />
+        </G>
+      ) : null}
+    </G>
+  );
+});
+
+/** a corner: inside — a filled angle, with its splash guard a shield before it; outside — a bracket round it. Its box is centred on the corner (e2e and the eye find it by it) */
+const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignCorner; near: number; color: string; look: Look }) {
+  const { src, at: [x, y] } = k, R = drawing.dsR * 2 * (src.lifted ? drawing.liftScale : 1), w = mix(S.cornerW, near), box = S.zone;
+  return (
+    <G id={k.id}>
+      <Rect id={`zone-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} fill="none" stroke="none" />
+      {src.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={look.node} strokeWidth={drawing.labelGap} /> : null}
+      {src.picked ? <Rect id={`picked-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} rx={radius.badge} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
+      {!k.mark ? null : src.kind === "in" ? <Path id={`in-${k.id}`} d={`${pathOf([k.mark])}Z`} fill={color} stroke={look.bg} strokeWidth={S.frameW / 2} /> : (
+        <>
+          {look.photo ? <Path d={pathOf([k.mark])} stroke={look.bg} strokeWidth={w + EDGE} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
+          <Path id={`out-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </>
+      )}
+      {k.shield ? (
+        <G id={`splash-${k.id}`}>
+          <Path d={`${pathOf([k.shield.q])}Z`} fill={look.bg} stroke={color} strokeWidth={mix(S.shieldW, near)} strokeLinejoin="round" />
+          <Path d={pathOf(k.shield.ribs)} stroke={color} strokeWidth={S.dsRibW} strokeOpacity={near} fill="none" />
+        </G>
+      ) : null}
+    </G>
+  );
+});
+
+/** an end cap (#3443; founder 02.12, #3429): a short bar ACROSS the gutter's end, its storey's colour; «L» / «R» — a word beside it (signLabels.ts) */
+const CapMark = memo(function CapMark({ k, color, look }: { k: SignCap; color: string; look: Look }) {
+  const { src, at: [x, y] } = k, s = src.lifted ? drawing.liftScale : 1, ring = DS_MARK_R * s, zone = capZoneHalf(s, sizes.hitMin), bar = pathOf([k.bar]);
+  return (
+    <G id={k.id}>
+      {/* picked up (#1272) — a ring; a free end the lifted one can stick to — a dashed one */}
+      {src.lifted || src.target ? <Rect id={`${src.lifted ? "lift" : "target"}-${k.id}`} x={x - ring} y={y - ring} width={ring * 2} height={ring * 2} rx={radius.chip} fill="none" stroke={look.node} strokeWidth={src.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={src.target ? `${drawing.runW} ${drawing.runW}` : NO_DASH} /> : null}
+      {/* the finger's zone, unseen («Одна ДС» №4, #3443): a square of at least `hitMin` 44 round the end — the mark's box is centred on the end */}
+      <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
+      {look.photo ? <Path d={bar} stroke={look.bg} strokeWidth={S.capW + EDGE} strokeLinecap="round" fill="none" /> : null}
+      <Path id={`bar-${k.id}`} d={bar} stroke={color} strokeWidth={S.capW * s} strokeLinecap="round" fill="none" />
+    </G>
+  );
+});
+
+/** a downspout's mark: a small square or disc by its kind (#4157), ribs inside; e2e find it by `ds-<id>`, `mark-<id>` */
+const DsMark = memo(function DsMark({ d, color, look }: { d: SignDs; color: string; look: Look }) {
+  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet || src.lifted, dashed = off && !src.lifted, ring = size + S.ring;
   return (
     <G id={`ds-${d.id}`}>
-      {d.elbows + d.offsets && !d.noKnee ? <Path id={`elbow-${d.id}`} d={kneePoints(d, r, (-tr * Math.PI) / 180).map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join("")} stroke={elbow} strokeWidth={drawing.runW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
-      <Path id={`mark-${d.id}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={dsMarkPath(d.kind, x, y, r, d.alongX, p?.more)} fill={hollow ? fill : color} stroke={edge ? halo : off ? color : fill} strokeWidth={edge ? drawing.labelGap : drawing.runW / 2} strokeDasharray={dash} strokeLinejoin="round" />
-      {stripe && !d.outlet ? [-1, 1].map((s) => {
-        const u = x + s * (r + drawing.dsStripeGap + drawing.dsStripeW / 2) + (s < 0 ? -(p?.more[0] ?? 0) : p?.more[1] ?? 0);
-        return <Path key={s} id={`stripe-${d.id}-${s}`} transform={`rotate(${p ? tr : 0} ${x} ${y})`} d={`M${u} ${y - r * SQUARE}V${y + r * SQUARE}`} stroke={hollow ? color : stripe} strokeWidth={drawing.dsStripeW} fill="none" />;
-      }) : null}
-      {/* «D1» inside (founder 08.11): the number, not an arrow */}
-      {d.outlet ? null : <SvgText x={tx} y={y + fs * 0.35} fontSize={fs} fontFamily={font.families.semibold} fill={hollow ? color : word} textAnchor="middle" transform={`rotate(${tr} ${x} ${y})`}>
-        {p?.text ?? d.text}
-      </SvgText>}
+      {src.selected && !src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
+      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.lifted || src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
+      <Path id={`ribs-${d.id}`} d={dsRibsPath(src.kind, x, y, size) || "M0 0"} stroke={hollow ? color : look.bg} strokeWidth={S.dsRibW} fill="none" />
     </G>
   );
 });
 
-/**
- * An end cap (#3443; founder 02.12, #3429: «эндкапы и даунспоты одинаково на чертеже обозначаются»; DS §19а, spec 77 §4.6; «Одна ДС» №4 —
- * variant А): a short bar ACROSS the gutter's end, as a closed end is drawn in a building drawing — `drawing.endCapLen` long, `endCapW`
- * thick, the storey's colour; «L» / «R» beyond the bar along the gutter, the storey's colour. A downspout is a square or a disc by its kind with its number (#4157),
- * a corner a diamond. Not a <circle> (e2e count the downspouts' circles). The finger's zone is the canvas's own (`hitMin` 44 round the end).
- */
-export const CAP_HALF = drawing.dsR;
-const CapMark = memo(function CapMark({ k, color, halo, tr = 0 }: { k: SceneCap; color: string; halo: string; tr?: number }) {
-  const [x, y] = k.at;
-  // picked up (#1272): the bar itself is bigger; a free end it can stick to has a dashed ring, a picked gutter's free end a ring (the handle, #504)
-  const s = k.lifted ? drawing.liftScale : 1;
-  const [nx, ny] = [-k.dir[1], k.dir[0]]; // across the gutter
-  const ring = CAP_HALF + drawing.nodeR;
-  // a ringed end (picked gutter's handle, lifted, a place to stick): the bar spans the ring in the ring's colour — on the picked gutter's
-  // thick line of the same storey colour it was lost (design-review #3443); an open end has the ring only, so a cap still reads as a cap
-  const ringed = !!(k.selected || k.lifted || k.target);
-  const half = ringed ? ring * s : (drawing.endCapLen * s) / 2;
-  const bar = ringed ? halo : color;
-  const [lx, ly] = capLabelAt(k.at, k.dir, FS, s, ringed);
-  const zone = capZoneHalf(FS, s, sizes.hitMin);
+/** the end of a picked gutter is pulled by it (#504, #818): a square off the end — the finger does not cover what it pulls */
+const Handle = memo(function Handle({ h, look }: { h: SignHandle; look: Look }) {
+  const [x, y] = h.at;
   return (
-    <G id={k.id}>
-      {k.lifted || k.target ? <Rect id={`${k.lifted ? "lift" : "target"}-${k.id}`} x={x - ring * s} y={y - ring * s} width={ring * s * 2} height={ring * s * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={k.lifted ? drawing.labelGap : drawing.runW / 2} strokeDasharray={k.target ? `${drawing.runW} ${drawing.runW}` : NO_DASH} /> : null}
-      {/* a picked gutter's free end is a handle (#504): a ring round the end — a rect, not a circle (e2e count circles) */}
-      {k.selected ? <Rect id={`handle-${k.id}`} x={x - ring} y={y - ring} width={ring * 2} height={ring * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
-      {/* the finger's zone, unseen («Одна ДС» №4, #3443): a square of at least `hitMin` 44 round the end with the letter inside — the
-          mark's box is centred on the end (the canvas finds the end by distance, `FINGER` = hitMin / 2) */}
-      <Rect id={`zone-${k.id}`} x={x - zone} y={y - zone} width={zone * 2} height={zone * 2} fill="none" stroke="none" />
-      {/* a path, not a <line>: e2e count the gutters' lines */}
-      <Path id={`bar-${k.id}`} d={`M${x - nx * half} ${y - ny * half}L${x + nx * half} ${y + ny * half}`} stroke={bar} strokeWidth={drawing.endCapW * s} strokeLinecap="round" fill="none" />
-      <SvgText x={lx} y={ly + FS * 0.35} fontSize={FS} fontFamily={font.families.semibold} fill={color} textAnchor="middle" transform={`rotate(${tr} ${lx} ${ly})`}>
-        {k.side}
-      </SvgText>
+    <G id={`handle-${h.id}`}>
+      <Path d={pathOf([[h.from, h.at]])} stroke={look.node} strokeWidth={drawing.edgeW} fill="none" />
+      <Rect x={x - HANDLE} y={y - HANDLE} width={HANDLE * 2} height={HANDLE * 2} rx={radius.canvasLabel} fill={look.node} stroke={look.bg} strokeWidth={drawing.edgeW} />
+      <G transform={`translate(${x} ${y}) rotate(${h.deg})`}><Path d={PULL} stroke={look.bg} strokeWidth={drawing.edgeW} strokeLinecap="round" strokeLinejoin="round" fill="none" /></G>
     </G>
   );
 });
 
-/** the angle marked as in a drawing: a dash-dot arc across it (founder 12.11); its chip says the words and the degrees. Under the downspouts' marks: it crossed «D6» (#5149) */
-const CornerArc = memo(function CornerArc({ id, arc, color }: { id: string; arc: NonNullable<SceneCorner["arc"]>; color: string }) {
-  return <Path id={`arc-${id}`} d={`M${arc.from[0]} ${arc.from[1]}A${arc.r} ${arc.r} 0 0 ${arc.sweep} ${arc.to[0]} ${arc.to[1]}`} fill="none" stroke={color} strokeWidth={drawing.runW / 4} strokeDasharray={`${drawing.runW} ${drawing.runW / 2} ${drawing.runW / 4} ${drawing.runW / 2}`} />;
-});
-
-/** a corner: a diamond — filled inside, hollow outside (its chip says it in words) */
-const CornerMark = memo(function CornerMark({ k, color, fill, halo }: { k: SceneCorner; color: string; fill: string; halo: string }) {
-  const [x, y] = k.at;
-  const r = drawing.dsR * (k.lifted ? drawing.liftScale : 1); // picked up (#1272): the mark itself is bigger
-  const R = r * 2;
-  return (
-    <G id={k.id}>
-      {k.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
-      {/* a splash guard (founder 09.11: seen on the drawing): a dashed square round the corner's mark */}
-      {k.splash ? <Path id={`splash-${k.id}`} d={`M${x} ${y - R}L${x + R} ${y}L${x} ${y + R}L${x - R} ${y}Z`} fill="none" stroke={color} strokeWidth={drawing.runW / 2} strokeDasharray={`${drawing.runW} ${drawing.runW}`} /> : null}
-      {/* a picked gutter's joint is a handle (#818): a ring round the mark, a rect like the caps' */}
-      {k.handle ? <Rect id={`handle-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
-      {/* the corner itself picked (#3066, #3071 design №7): a ROUND ring a step wider — «picked», not the square ring of a handle to drag
-          (DS §15); a Rect rounded to a circle, never a <circle> (e2e count the downspouts' circles) */}
-      {k.picked ? <Rect id={`picked-${k.id}`} x={x - R - drawing.labelGap} y={y - R - drawing.labelGap} width={(R + drawing.labelGap) * 2} height={(R + drawing.labelGap) * 2} rx={R + drawing.labelGap} fill="none" stroke={halo} strokeWidth={drawing.labelGap} /> : null}
-      <Path d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`} fill={k.kind === "in" ? color : fill} stroke={color} strokeWidth={drawing.runW / 2} />
-    </G>
-  );
-});
-
-const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: string; ink: string; tr?: number }) {
-  const rows = l.rows ?? [l.text], fs = l.kind === "corner" ? font.size.micro : FS;
+const Label = memo(function Label({ l, plate, ink, tr = 0 }: { l: SceneLabel; plate: string; ink: string; tr?: number }) {
+  const rows = l.rows ?? [l.text];
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
-      <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={bg} />
-      {/* a corner's degrees are small (founder 12.11: «маленькими буквами», #1275); a downspout's fittings — one under the other (#5149) */}
+      {/* on the canvas's own ground (the grid does not run through the words); a plate — in the hand, off its sign, over a photo */}
+      <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={plate} />
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + fs * 0.35} fontSize={fs} fontFamily={font.families.medium} fill={ink} textAnchor="middle">
+        <SvgText key={i} x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + l.fs * 0.35} fontSize={l.fs} fontFamily={l.kind === "len" ? font.families.medium : font.families.semibold} fill={ink} textAnchor="middle">
           {row}
         </SvgText>
       ))}
@@ -149,35 +158,41 @@ const Label = memo(function Label({ l, bg, ink, tr = 0 }: { l: SceneLabel; bg: s
   );
 });
 
-export const LABEL_FONT = FS;
-
-export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhoto = false }: { /** a photo lies under the drawing */ overPhoto?: boolean; scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the words are turned back by it */ turnDeg?: number }) {
-  const { c } = useTheme();
+export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhoto = false }: { /** a photo lies under the drawing */ overPhoto?: boolean; scene: Scene; w: number; h: number; testID?: string; /** the drawing reaches this far past the canvas on each side (#2988: a turned canvas shows its corners) */ pad?: number; /** the canvas layer's turn, degrees: the signs and the words are turned back by it */ turnDeg?: number }) {
+  const { c, name } = useTheme();
+  const uid = useId().replace(/[^\w-]/g, "");
   const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
-  const tr = turnDeg ? -turnDeg : 0;
+  const tr = turnDeg ? -turnDeg : 0, s = scene.signs;
+  const look: Look = { bg: c.bg, node: c.drawing.node, guard: part.guard, old: part.remove, ds: part.ds, fitting: part.fitting, photo: overPhoto, shade: overPhoto ? themes.dark.ink : c.ink, shadeAt: overPhoto ? [S.shadePhoto, S.shadePhoto / 5] : [name === "light" ? S.shadeInkLight : S.shadeInk, 0] };
+  const inkOf = (l: SceneLabel) => (l.ink === "ds" ? part.ds : l.ink === "story" ? ofStory(l.story ?? 1) : c.ink);
   // the finger is the surface's: a mark under it goes last in the picture once it is picked, and a browser cancels the drag of a node that moved (e2e 5149)
   return (
     // the grid is not here (#1434): its own screen-sized layer under this one (GridLayer). With `pad` the sheet is bigger by it on every
     // side and its coordinates the same (the viewBox starts at −pad): a turned canvas has no empty corners
     <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={pad ? `${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}` : undefined} style={{ pointerEvents: "none", ...(pad ? { position: "absolute" as const, left: -pad, top: -pad } : {}) }} testID={testID}>
-      {scene.runs.map((r) => (
-        <RunLine key={r.id} r={r} color={of(ofStory(r.story), r)} halo={c.drawing.node} guard={part.guard} old={part.remove} edge={overPhoto ? c.bg : undefined} />
-      ))}
-      {scene.corners.map((k) => (k.arc ? <CornerArc key={k.id} id={k.id} arc={k.arc} color={of(part.fitting, k)} /> : null))}
-      {/* the picked one last: its length lies over a neighbour's mark, not under it (#5234) */}
-      {[...scene.ds].sort((a, b) => +a.selected - +b.selected).map((d) => (
-        <DsMark key={d.id} d={d} color={of(d.outlet ? part.fitting : part.ds, d)} elbow={part.fitting} {...(d.story > 1 ? { stripe: ofStory(d.story) } : {})} fill={c.bg} word={c.surf} halo={c.drawing.node} tr={tr} />
-      ))}
-      {/* over the downspouts' marks: one put 2 ft from a corner hid the corner's diamond (#5149) */}
-      {scene.corners.map((k) => (
-        <CornerMark key={k.id} k={k} color={of(part.fitting, k)} fill={c.bg} halo={c.drawing.node} />
-      ))}
-      {scene.caps.map((k) => (
-        <CapMark key={k.id} k={k} color={of(ofStory(k.story), k)} halo={c.drawing.node} tr={tr} />
-      ))}
+      <G transform={`rotate(${tr} ${w / 2} ${h / 2})`}>
+        {s.runs.map((r) => <Band key={r.id} r={r} look={look} uid={uid} />)}
+        {/* two downspouts nearer than a finger tells apart: one frame, its word «2 DS» */}
+        {s.groups.map((g) => (g.one ? null : <Rect key={g.id} id={g.id} x={g.box.x0} y={g.box.y0} width={g.box.x1 - g.box.x0} height={g.box.y1 - g.box.y0} rx={radius.canvasLabel} fill={part.ds} fillOpacity={S.frameFill} stroke={part.ds} strokeWidth={S.frameW} />))}
+        {s.runs.map((r) => <RunLine key={r.id} r={r} near={s.near} color={of(ofStory(r.src.story), r.src)} look={look} />)}
+        {s.flow.length ? <Path id="flow" d={pathOf(s.flow)} stroke={c.ink} strokeWidth={drawing.edgeW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
+        {s.corners.map((k) => <CornerMark key={k.id} k={k} near={s.near} color={of(part.fitting, k.src)} look={look} />)}
+        {s.caps.map((k) => <CapMark key={k.id} k={k} color={of(ofStory(k.src.story), k.src)} look={look} />)}
+        {s.handles.map((x) => <Handle key={`${x.id}:${x.end}`} h={x} look={look} />)}
+        {/* the picked one last: it lies over a neighbour's mark, not under it (#5234) */}
+        {[...s.ds].sort((a, b) => +a.src.selected - +b.src.selected).map((d) => (d.hidden ? null : <DsMark key={d.id} d={d} color={of(d.src.outlet ? part.fitting : part.ds, d.src)} look={look} />))}
+        {s.groups.map((g) => (g.one ? <Path key={g.id} id={g.id} d={dsMarkPath(g.of[0]!.src.kind, g.at[0], g.at[1], ONE * 2 - 1)} fill={part.ds} stroke={c.bg} strokeWidth={S.dsEdge / 2} /> : null))}
+        {s.warns.map(({ id, at: [x, y] }) => (
+          <G key={id} id={`warn-${id}`}>
+            <Path d={`M${x} ${y - S.warn}L${x + S.warn} ${y + S.warn * 0.8}H${x - S.warn}Z`} fill={c.status.warn.text} stroke={c.bg} strokeWidth={S.dsEdge / 2} strokeLinejoin="round" />
+            <Path d={`M${x} ${y - S.warn * 0.35}v${S.warn * 0.5}M${x} ${y + S.warn * 0.5}v0.6`} stroke={c.bg} strokeWidth={S.crossW} strokeLinecap="round" />
+          </G>
+        ))}
+        {scene.labels.map((l) => (l.lead ? <Path key={l.id} id={`lead-${l.id}`} d={pathOf([l.lead])} stroke={inkOf(l)} strokeWidth={S.leadW} fill="none" /> : null))}
+      </G>
       {scene.labels.map((l) => (
-        <Label key={l.id} l={l} bg={c.ov} ink={c.ink} tr={tr} />
+        <Label key={l.id} l={l} plate={overPhoto || l.plate ? c.ov : c.bg} ink={inkOf(l)} tr={tr} />
       ))}
     </Svg>
   );

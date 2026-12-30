@@ -83,7 +83,7 @@ describe("#495 а PR-2: a rain chain (П49)", () => {
     expect(dsKindOfDs(pipe).key).toBe("rectPlain");
     expect(dsMarkKind("round", "corrugated", true)).toBe("chain");
     // r = 10: half width 7.8, the straight sides ±3.4 from the centre (11.2 − 7.8)
-    expect(dsMarkPath("chain", 0, 0, 10)).toBe("M7.8 -3.4V3.4a7.8 7.8 0 0 1 -15.6 0V-3.4a7.8 7.8 0 0 1 15.6 0Z");
+    expect(dsMarkPath("chain", 0, 0, 20)).toBe("M7.8 -3.4V3.4a7.8 7.8 0 0 1 -15.6 0V-3.4a7.8 7.8 0 0 1 15.6 0Z");
   });
   it("the review «Что на доме»: a chain is its own card (Rain Chain, its length and storey), never a pipe with elbows", () => {
     const d = withDs({ ...pipe }, chainOf(), "d2", [200, 0]);

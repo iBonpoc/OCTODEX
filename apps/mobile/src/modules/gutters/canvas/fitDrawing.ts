@@ -25,9 +25,8 @@ export interface FitIn {
   /** the words are shown (the layer is on): the view is judged by them */
   words: boolean;
   scene: (d: Drawing, v: View, s: Size, turn?: number) => Scene;
-  /** px of a wall's length with its «эт 2» (the number is not counted: it never costs the house its size), of a downspout's «D5 · 10′» (none — it says no length) */
+  /** px of a wall's length with its «эт 2» (the number is not counted: it never costs the house its size) */
   lenW: (r: Drawing["runs"][number]) => number;
-  dsW: (x: Drawing["downspouts"][number], r: Drawing["runs"][number], no: string) => number | undefined;
   /** half of a downspout's mark; the size of the words */
   dsR: number;
   font: number;
@@ -69,20 +68,12 @@ export function fitDrawing(q: FitIn): View {
   // the labels are counted once, at the plain fit: their offsets are px, the same at any scale
   const v0 = fitView(pts, s, insets), sc = scene(d, v0, s);
   const lenW = new Map(d.runs.map((r) => [`len:${r.id}`, q.lenW(r)]));
-  // #5149: the wide marks («D5 · 10′») and the caps' letters are counted too, so all of it stands `space[3]` off the edge
-  const c0 = Math.cos(th), s0 = Math.sin(th), upright = (r: Drawing["runs"][number]) => { const x = r.b[0] - r.a[0], y = r.a[1] - r.b[1]; return Math.abs(s0 * x + c0 * y) > Math.abs(c0 * x - s0 * y); };
+  // the downspouts' words and the caps' letters are counted too, so all of it stands `space[3]` off the edge (#5149)
   const lengths = (x: Scene, v: View, only: (id: string) => boolean = () => true) => fitLabels({ ...x, labels: x.labels.filter((l) => only(l.id)).map((l) => ({ ...l, w: Math.min(l.w, lenW.get(l.id) ?? l.w) })) }, d, v, { th, gap: dt.labelGap, dsPad: q.dsR });
-  const words: FitLabel[] = [
-    ...lengths(sc, v0, (id) => !id.startsWith("corner:")), // (the degrees find a place or wait: they cost the house no size)
-    ...sc.caps.map((x): FitLabel => ({ at: toPlan(v0, x.at), off: [x.dir[0] * q.font, x.dir[1] * q.font], w: q.font, h: q.font })),
-  ];
-  // a mark as wide as its words, with its knee
-  const marks = sc.ds.flatMap((x): FitLabel[] => {
-    const own = d.downspouts.find((y) => y.id === x.id), run = own && d.runs.find((r) => r.id === own.runId), w = run && !x.outlet ? q.dsW(own, run, x.text) : undefined;
-    if (w === undefined) return [];
-    const knee = x.elbows + x.offsets ? q.dsR + space[2] : 0, up = upright(run!);
-    return [{ at: toPlan(v0, x.at), off: [0, 0], w: up ? w + 2 * knee : w, h: 2 * q.dsR + (up ? 0 : 2 * knee) }];
-  });
+  const caps = sc.caps.map((x): FitLabel => ({ at: toPlan(v0, x.at), off: [x.dir[0] * q.font, x.dir[1] * q.font], w: q.font, h: q.font }));
+  const isLen = (id: string) => id.startsWith("len:"), isDs = (id: string) => /^(ds|out|group):/.test(id);
+  // (the degrees and the splash guards find a place or wait: they cost the house no size)
+  const words: FitLabel[] = [...lengths(sc, v0, isLen), ...caps], marks = lengths(sc, v0, isDs);
   const made = (more: number, ls: readonly FitLabel[]) => clear((m0) => { const m = { ...m0, l: m0.l + more, r: m0.r + more }; return ls.length ? fitTurned(pts, s, m, th, ls) : fitView(pts, s, m); });
   // a view is judged by what it says: the walls' lengths, nothing cut by the edge, their «эт 2», then the bigger house
   const judge = (v: View) => {
@@ -91,18 +82,17 @@ export function fitDrawing(q: FitIn): View {
     const have = new Set(x.labels.filter((l) => l.id.startsWith("len:") && /\d/.test(l.text)).map((l) => l.id));
     const xOf = (p: Pt) => (th ? toOuter(th, s.w / 2, s.h / 2, p[0], p[1]).x : p[0]);
     const inside = (at: number, l: number, r: number) => at - l >= off && at + r <= s.w - off;
-    const kneeAt = (y: Scene["ds"][number], way: 1 | -1) => (y.elbows + y.offsets && Math.round(th ? toOuter(th, 0, 0, y.out[0], y.out[1]).x : y.out[0]) === way ? q.dsR + dt.runW : 0);
-    const marked = x.ds.filter((y) => y.pill && inside(xOf(y.at), q.dsR + y.pill.more[0], q.dsR + y.pill.more[1])).length;
+    const marked = x.labels.filter((l) => isDs(l.id) && inside(xOf([l.x, l.y]), l.w / 2, l.w / 2)).length;
     const at: [number, number, number][] = [
       ...x.labels.map((l): [number, number, number] => [xOf([l.x, l.y]), l.w / 2, l.w / 2]),
-      ...x.ds.map((y): [number, number, number] => [xOf(y.at), q.dsR + (y.pill?.more[0] ?? 0) + kneeAt(y, -1), q.dsR + (y.pill?.more[1] ?? 0) + kneeAt(y, 1)]),
+      ...x.signs.ds.map((y): [number, number, number] => [y.at[0], y.size / 2, y.size / 2]),
       ...x.caps.map((k): [number, number, number] => [xOf([k.at[0] + k.dir[0] * q.font, k.at[1] + k.dir[1] * q.font]), q.font / 2, q.font / 2]),
     ];
     // what the edge cuts, and what stands too near it
     const cut = at.filter(([c, l, r]) => c - l < 0 || c + r > s.w).length, close = at.filter((a) => !inside(...a)).length - cut;
     const storeys = x.labels.filter((l) => l.id.startsWith("len:") && l.storey).length;
-    // a downspout's length is the first to give way: all of them are worth a quarter of the house's size, a word near the edge — a thirtieth
-    const worth = Math.log(v.k) + (marks.length ? marked / marks.length / 4 : 0) - close / 30;
+    // a downspout's word is the first to give way: all of them are worth a quarter of the house's size, a word near the edge — a thirtieth
+    const worth = Math.log(v.k) + (d.downspouts.length ? marked / d.downspouts.length / 4 : 0) - close / 30;
     return { v, have, cut, storeys, marked, close: close + cut, worth };
   };
   type Judged = ReturnType<typeof judge>;

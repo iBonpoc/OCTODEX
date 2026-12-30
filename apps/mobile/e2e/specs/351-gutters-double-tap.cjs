@@ -66,7 +66,7 @@ exports.run = async (h) => {
   const capAt = await centre(svg().locator(`[id="${capIds[1]}"]`));
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  const sides = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => g.textContent));
+  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => g.getAttribute("d"))); // (#5521: the side is the house's band)
   const s0 = await sides();
   await p.mouse.click(...capAt);
   await frames();
@@ -188,13 +188,13 @@ exports.run = async (h) => {
   await svg().locator('[id^="c:"]').first().waitFor({ timeout: 5000 });
 
   // — the empty place: two taps show the whole drawing
-  const width = async () => (await svg().locator('[id^="halo-"], [id^="face-"]').first().boundingBox()).width;
+  const width = async () => (await svg().locator('[id^="halo-"], [id^="run-"]').first().boundingBox()).width;
   const w0 = await width();
   const empty = [b.x + b.width * 0.85, b.y + b.height * 0.75];
   await pastDoubleTap(p);
   await canvasAt(p, empty[0], empty[1]);
   await doubleTap(p, empty[0], empty[1]);
-  await p.waitForFunction(([w0]) => { const e = document.querySelector('[data-testid="draw-svg"] [id^="face-"]'); return !!e && e.getBoundingClientRect().width !== w0; }, [w0], { timeout: 5000 });
+  await p.waitForFunction(([w0]) => { const e = document.querySelector('[data-testid="draw-svg"] [id^="run-"]'); return !!e && e.getBoundingClientRect().width !== w0; }, [w0], { timeout: 5000 });
   // …and the same is a row of «⋯»
   await fitAll(p);
   h.expect((await tid("draw-surface").count()) === 1, "«Весь рисунок» in «⋯»: the canvas is still there");
@@ -204,7 +204,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   await pickTool(p, "ds");
   const before = (await els()).filter((e) => e.kind === "downspout").length;
-  const run1 = await svg().locator('[id^="halo-"], [id^="face-"]').first().boundingBox();
+  const run1 = await svg().locator('[id^="halo-"], [id^="run-"]').first().boundingBox();
   const at = [run1.x + run1.width * 0.3, run1.y + run1.height / 2];
   await canvasAt(p, at[0], at[1]);
   await doubleTap(p, at[0], at[1]);
