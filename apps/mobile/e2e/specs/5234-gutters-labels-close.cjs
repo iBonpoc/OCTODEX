@@ -37,8 +37,8 @@ exports.run = async (h) => {
   // (a wall says its length when the FEET are in its words: «эт 2» alone says nothing of it)
   const said = async () => [...(await labels()).filter((l) => l.id.startsWith("len:") && /\d+′/.test(l.text)), ...(await labels()).filter((l) => l.id.startsWith("ds:") && / · \d+′/.test(l.text))];
   const has = (id) => waited(p.waitForFunction((i) => [...document.querySelectorAll(`[id="lbl-${i}"]`)].some((e) => e.getClientRects().length && /^D\d+/.test(e.textContent)), id, { timeout: 4000 }));
-  /** a downspout's length by a wall that does not say its own (the designer's review of #5234) */
-  const stray = (ls) => ls.filter((l) => l.id.startsWith("ds:")).filter((l) => !ls.some((q) => q.id === `len:${M}-${ds[+l.id.split("-d")[1]][0]}`)).map((l) => l.id);
+  /** a downspout's length without its number: a bare figure could be read as the wall's (the designer's review of #5234) */
+  const stray = (ls) => ls.filter((l) => l.id.startsWith("ds:") && !/^D\d+ · /.test(l.text)).map((l) => l.id);
   const open = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 }); };
 
   await open(M);
@@ -49,7 +49,7 @@ exports.run = async (h) => {
   const open0 = await said(), walls = [low, up].flatMap((r, s) => r.map((_, i) => `len:${M}-${s}-${i}`));
   const mute = walls.filter((w) => !open0.some((l) => l.id === w));
   h.expect(mute.length === 0, `every wall says its length as the house opens (${mute})`);
-  h.expect(stray(open0).length === 0, `no downspout's length by a wall that hides its own (${stray(open0)})`);
+  h.expect(stray(open0).length === 0, `no downspout's length without its number (${stray(open0)})`);
   // the colour says the part (the founder 24.12): a gutter — its storey's, every downspout — one green
   const col = await p.evaluate((m) => {
     const at = (i) => [...document.querySelectorAll(`[id="${i}"]`)].find((e) => e.closest('[data-testid="draw-svg"]'));
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const zoom = async (by, n) => { await p.keyboard.down("Control"); for (let i = 0; i < n; i++) { await p.mouse.wheel(0, by); await settle(p, { quietMs: 40, maxMs: 1000 }); } await p.keyboard.up("Control"); await settle(p); };
   let far = new Set();
-  for (let i = 0; i < 8; i++) { await zoom(60, 2); const now = await said(); h.expect(stray(now).length === 0, `zoomed out: no downspout's length by a wall that hides its own (${stray(now)})`); far = new Set(now.map((l) => l.id)); if (parts.some((x) => !far.has(x.id))) break; }
+  for (let i = 0; i < 8; i++) { await zoom(60, 2); const now = await said(); h.expect(stray(now).length === 0, `zoomed out: no downspout's length without its number (${stray(now)})`); far = new Set(now.map((l) => l.id)); if (parts.some((x) => !far.has(x.id))) break; }
   const hidden = parts.filter((x) => !far.has(x.id));
   h.expect(hidden.length > 0, `zoomed out, some words are hidden (${parts.length - hidden.length} of ${parts.length} shown)`);
   await h.shot("far");

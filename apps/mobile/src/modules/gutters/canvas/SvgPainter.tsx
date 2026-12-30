@@ -163,7 +163,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
   const part = c.drawing.part, ofStory = (n: number) => c.drawing.story[n - 1] ?? c.drawing.story[0];
   const of = (color: string, x: { work: PartWork }) => (x.work === "remove" ? part.remove : color);
   const tr = turnDeg ? -turnDeg : 0, s = scene.signs;
-  const look: Look = { bg: c.bg, node: c.drawing.node, guard: part.guard, old: part.remove, ds: part.ds, fitting: part.fitting, photo: overPhoto, shade: overPhoto ? themes.light.drawing.photoAim.edge : c.ink, shadeAt: overPhoto ? [S.shadePhoto, S.shadePhoto / 5] : [name === "light" ? S.shadeInkLight : S.shadeInk, 0] };
+  const look: Look = { bg: c.bg, node: c.drawing.node, guard: part.guard, old: part.remove, ds: part.ds, fitting: part.fitting, photo: overPhoto, shade: overPhoto ? themes.dark.ink : c.ink, shadeAt: overPhoto ? [S.shadePhoto, S.shadePhoto / 5] : [name === "light" ? S.shadeInkLight : S.shadeInk, 0] };
   const inkOf = (l: SceneLabel) => (l.ink === "ds" ? part.ds : l.ink === "story" ? ofStory(l.story ?? 1) : c.ink);
   // the finger is the surface's: a mark under it goes last in the picture once it is picked, and a browser cancels the drag of a node that moved (e2e 5149)
   return (

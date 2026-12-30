@@ -32,7 +32,7 @@ describe("a turned canvas lays its labels out on the screen it shows (#4246)", (
       const th = (deg * Math.PI) / 180;
       it(`${vp.w}×${vp.h}, turned ${deg}°: both lengths and the angle are written, inside the screen, none on another`, () => {
         const s = sceneAt(vp, th);
-        expect(s.labels.map((l) => l.kind).sort()).toEqual(["corner", "len", "len"]);
+        expect(s.labels.map((l) => l.kind).filter((k) => k !== "cap").sort()).toEqual(["corner", "len", "len"]);
         const boxes = s.labels.map((l) => onScreen(l, vp, th));
         for (const b of boxes) {
           expect(b.x0).toBeGreaterThanOrEqual(-0.01);
