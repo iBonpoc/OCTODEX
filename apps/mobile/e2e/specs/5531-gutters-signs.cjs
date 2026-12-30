@@ -1,13 +1,16 @@
 /**
  * e2e 5531 — the signs of the drawing (#5521, the founder 28.12: «сильно большой значок… получается сильно какое-то пятно»; of the mock-up — «мне очень нравится»).
  * Every view. A house with a guard, an old gutter to take off, an inside corner with a splash guard and two downspouts side by side:
- * - each thing has its own sign: the house's band, the mesh, the old line with crosses, the inside and the outside corner, the splash guard;
+ * - each thing has its own sign: the strokes to the house (#5537), the mesh, the old line with crosses, the inside and the outside corner, the splash guard;
  * - the whole house on the screen, a downspout's mark is small (≤ 12 px on the phone) and its word stands beside it; two too near to tell apart are one «2 DS», nearer — two marks;
  * - as it opens and at each step of the zoom no word lies on a word, a mark or a gutter;
  * - the small mark is still easy to hit: a tap 14 px aside picks it.
+ * - #5537: over a dark roof and over a light yard the strokes to the house are seen — 3 : 1 to what is under them.
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters, pickTool } = require("../gutters.cjs");
+const { photoKit } = require("../photoKit.cjs");
+const { halvesPng } = require("../roofPng.cjs");
 const KEY = "octo.db.v5", M = "e2e5531";
 
 exports.run = async (h) => {
@@ -37,7 +40,7 @@ exports.run = async (h) => {
     const words = box("text"), rest = [...box('[id^="mark-"]'), ...box('[id^="run-"]'), ...box('[id^="splash-"]')], hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     return words.flatMap((w, i) => [...words.slice(i + 1), ...rest].filter((o) => hit(w.r, { left: o.r.left - 1, right: o.r.right + 1, top: o.r.top - 1, bottom: o.r.bottom + 1 })).map((o) => `${w.id} × ${o.id}`));
   });
-  for (const [sel, n, what] of [['[id^="house-"]', 6, "the house's band by every gutter"], ['[id^="guard-"]', 1, "the guard's mesh"], ['[id^="old-"]', 1, "the old gutter"], ['[id^="in-c:"]', 1, "the inside corner"], ['[id^="splash-c:"]', 1, "its splash guard"], ['[id^="out-c:"]', 5, "the outside corners"]])
+  for (const [sel, n, what] of [['[id^="house-"]', 6, "the strokes to the house by every gutter"], ['[id^="guard-"]', 1, "the guard's mesh"], ['[id^="old-"]', 1, "the old gutter"], ['[id^="in-c:"]', 1, "the inside corner"], ['[id^="splash-c:"]', 1, "its splash guard"], ['[id^="out-c:"]', 5, "the outside corners"]])
     h.expect((await count(sel)) === n, `${what}: ${n} (${await count(sel)})`);
   h.expect((await clashes()).length === 0, `the whole house: nothing on anything (${(await clashes()).join("; ")})`);
   const mark = await p.locator(`[id="mark-${M}-d0"]`).first().boundingBox();
@@ -84,4 +87,35 @@ exports.run = async (h) => {
   h.expect((await count('[id^="lbl-ds:e2e5531-d2"]')) === 1 && (await count('[id^="lbl-ds:e2e5531-d3"]')) === 1 && (await count('[id^="lbl-group:"]')) === 0, "nearer, the two downspouts are told apart");
   h.expect((await count('[id^="lbl-len:"]')) > 0, "…and the gutter says its length");
   await h.shot("near");
+
+  // #5537: the strokes to the house over a photo — the left half a dark roof, the right one a light yard; one gutter across both
+  const k = photoKit(h, { name: "halves.png", mimeType: "image/png", buffer: halvesPng([52, 40, 36], [232, 226, 212]) });
+  await h.go("/module/gutters/draw");
+  await k.tid("draw-plan-start").waitFor({ timeout: 8000 });
+  await k.pickShot();
+  await k.stands();
+  await k.trace([50, 120], [190, 120]); // the ruler: the first line over a photo
+  await k.enter("60");
+  await k.stands();
+  await k.trace([50, 260], [190, 260]);
+  await k.waitFor(async () => (await count('[id^="house-"]')) === 1, "the gutter over the photo has its strokes");
+  await settle(p);
+  const png = (await p.screenshot()).toString("base64");
+  const seen = await p.evaluate(async (b64) => {
+    const im = new Image(); im.src = `data:image/png;base64,${b64}`; await im.decode();
+    const cv = Object.assign(document.createElement("canvas"), { width: im.width, height: im.height }), g = cv.getContext("2d"), kx = im.width / innerWidth; g.drawImage(im, 0, 0);
+    const svg = [...document.querySelectorAll('[data-testid="draw-svg"]')].find((e) => e.getClientRects().length > 0), path = svg.querySelector('[id^="house-"]'), m = path.getScreenCTM(), n = path.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+    const lum = (d) => { const [r, q, b] = [0, 1, 2].map((i) => { const x = d[i] / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * q + 0.0722 * b; };
+    const out = [];
+    for (let i = 0; i < n.length; i += 4) {
+      const mid = [(n[i] + n[i + 2]) / 2, (n[i + 1] + n[i + 3]) / 2], [x, y] = [m.a * mid[0] + m.c * mid[1] + m.e, m.b * mid[0] + m.d * mid[1] + m.f];
+      const box = g.getImageData(Math.round((x - 4) * kx), Math.round((y - 3) * kx), Math.round(8 * kx), Math.round(6 * kx)).data, l = []; for (let j = 0; j < box.length; j += 4) l.push(lum(box.slice(j, j + 3)));
+      out.push({ x, light: Math.max(...l), dark: Math.min(...l) });
+    }
+    return out.sort((a, b) => a.x - b.x);
+  }, png);
+  h.expect(seen.length > 6, `strokes along the whole gutter (${seen.length})`);
+  const poor = seen.filter((q) => (q.light + 0.05) / (q.dark + 0.05) < 3);
+  h.expect(poor.length === 0, `each stands out by 3 : 1, over the roof and over the yard (${JSON.stringify(poor)})`);
+  await h.shot("photo");
 };

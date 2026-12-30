@@ -869,21 +869,22 @@ export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelG
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
  *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least, `dsHeld` in the hand); `tight` two marks nearer than this stand in one frame;
- *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `shade` the soft band on the house's side, `shadeInk` /
- *  `shadeInkLight` / `shadePhoto` — how strong at the line; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
+ *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `hatch` how far the slant strokes on the
+ *  house's side reach (#5537: white on a dark edge — seen over any roof, by day and by night), `hatchOff` from the line, one every `hatchStep`, `hatchSlant` along it, `hatchW`
+ *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a gutter's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
  *  `crossStep`, `oldOff` from the new line (past a guard — `oldOffMesh`); `cornerIn` / `cornerOut` the legs of an inside and an outside corner; `shield` half of a splash
  *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
 export const drawSign = {
   near: [11, 17], dsNear: [4, 16],
   ds: [7, 14], dsMin: 4, dsHeld: 28, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
   run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
-  shade: [6, 13], shadeInk: 0.36, shadeInkLight: 0.34, shadePhoto: 0.62,
+  hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
   mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],
   cross: [2.8, 3.8], crossStep: [20, 34], crossW: 1.8, oldW: 1.2, oldOff: 7.5, oldOffMesh: [11, 15],
   cornerIn: [6, 11], cornerOut: [6, 10], cornerW: [1.6, 2],
   shield: [5.2, 11], shieldH: [4.4, 7], shieldW: [1.5, 2],
   cap: [4, 7], capW: 2.8, warn: 7, pick: 2.5,
-  handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [2.6, 3.4], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], fade: 0.55, leadW: 1, oneFar: 8,
+  handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [2.6, 3.4], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], leadW: 1, oneFar: 8,
 } as const;
 /** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
  *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
@@ -899,7 +900,7 @@ export const houseInk = {
 export const drawingPrint = {
   sheetW: 800, pageW: 420, margin: 24, runW: 2.5, thinW: 1, dimOff: 30, dimStep: 18, extGap: 4, tick: 5, numR: 10, dsR: 6, font: 13, fontSm: 11, stampH: 76, panelMin: 120, panelGap: 28, insetFrac: 0.1, insetW: 190, insetH: 96, insetSheetFrac: 0.5,
   guardTickStep: 4, guardTickW: 0.75, guardTickLen: 6, removeDash: 4, removeGap: 3, endCapLen: 9, endCapW: 1.5,
-  hatch: 9, hatchStep: 11, signW: 0.7,
+  hatch: 8, hatchStep: 9, hatchSlant: 6, signW: 0.7,
 } as const;
 
 /**
