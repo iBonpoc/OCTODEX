@@ -111,11 +111,11 @@ export function measureSpec(drawn: Drawing, parts: readonly PartQty[], opts: { r
   const mDs = new Map((mm?.downspouts ?? []).map((x) => [x.id, x]));
   const nos = partNos(d); // #4159: the canvas's and the windows' numbers
   const nOf = nos.run;
-  const runs = d.runs.map((r, i): SpecRun => {
+  const runs = d.runs.map((r): SpecRun => {
     // a gutter's cut with every corner it has (both ends count) — the same numbers the corner sheet shows
     const cut = cornerCut(d, { runs: [{ id: r.id, end: 0 }, { id: r.id, end: 0 }] }, all).runs[0]!;
     return {
-      n: i + 1,
+      n: nOf.get(r.id)!,
       id: r.id,
       backIn: cut.backIn,
       frontIn: cut.frontIn,

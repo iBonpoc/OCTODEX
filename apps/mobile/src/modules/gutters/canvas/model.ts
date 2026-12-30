@@ -7,6 +7,7 @@ import { DEFAULT_HANGER_BY_MOUNT } from "@octo/estimating-engine";
 import type { Drawing, DrawnDownspout, DrawnRun, P } from "../geometry";
 import { DENOM } from "./format";
 import { inOrder, seqOf } from "./seq";
+import { keptNoOf } from "./partNo";
 import { fromStored, toStored } from "./undecided";
 import type { Underlay } from "./underlay";
 import type { NewDefaults } from "./toolDefaults";
@@ -67,7 +68,7 @@ export function toElements(d: Drawing, measurementId: string): ElementRow[] {
     kind: "run",
     geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}), ...(r.byPhoto ? { byPhoto: true } : {}), ...(r.ph ? { ph: r.ph } : {}) },
     // #4230 Б: the ordinal goes with the element's attrs (none — an old drawing not yet numbered: nothing written for it)
-    attrs: { ...toStored(r.attrs), ...(r.seq !== undefined ? { seq: r.seq } : {}) },
+    attrs: { ...toStored(r.attrs), ...(r.seq !== undefined ? { seq: r.seq } : {}), ...(r.no ? { no: r.no } : {}) },
     confidence: r.lengthIn !== undefined ? "taped" : "drawn",
   }));
   const ds: ElementRow[] = d.downspouts.map(({ id, runId, atIn, ...attrs }) => ({ id, measurementId, kind: "downspout", geom: { runId, atIn: int(atIn) }, attrs: { ...toStored(attrs) }, confidence: "drawn" }));
@@ -92,13 +93,13 @@ const phField = (v: unknown): Pick<DrawnRun, "ph"> => {
   return x && typeof x.p === "string" && isPt(x.a) && isPt(x.b) && typeof x.k === "number" && x.k > 0 ? { ph: { p: x.p, a: x.a, b: x.b, k: x.k } } : {};
 };
 
-const seqField = (v: unknown): { seq?: number } => {
-  const n = seqOf(v);
-  return n === undefined ? {} : { seq: n };
+const numbers = (a: { seq?: unknown; no?: unknown }): Pick<DrawnRun, "seq" | "no"> => {
+  const seq = seqOf(a.seq), no = keptNoOf(a.no);
+  return { ...(seq === undefined ? {} : { seq }), ...(no ? { no } : {}) };
 };
-const withoutSeq = <T extends object>(a: T): T => {
-  if (!("seq" in a)) return a;
-  const { seq: _s, ...rest } = a as T & { seq?: unknown };
+const withoutNumbers = <T extends object>(a: T): T => {
+  if (!("seq" in a) && !("no" in a)) return a;
+  const { seq: _s, no: _n, ...rest } = a as T & { seq?: unknown; no?: unknown };
   return rest as T;
 };
 
@@ -109,14 +110,14 @@ export function fromElements(rows: readonly ElementRow[]): Drawing {
   for (const e of rows) {
     if (e.kind === "run" && isPt(e.geom.a) && isPt(e.geom.b)) {
       const g = e.geom as { a: P; b: P; lengthIn?: number; houseSide?: "L" | "R"; noCap?: [boolean, boolean]; unit?: unknown; byPhoto?: unknown; ph?: unknown };
-      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...(g.byPhoto === true ? { byPhoto: true as const } : {}), ...phField(g.ph), ...seqField(e.attrs.seq), attrs: { ...RUN_BASE, ...fromStored(withoutSeq(e.attrs as Partial<DrawnRun["attrs"]>), "run") } });
+      runs.push({ id: e.id, a: g.a, b: g.b, ...(typeof g.lengthIn === "number" ? { lengthIn: g.lengthIn } : {}), ...(g.houseSide ? { houseSide: g.houseSide } : {}), ...(g.noCap ? { noCap: g.noCap } : {}), ...(g.unit === "in" || g.unit === "m" || g.unit === "cm" || g.unit === "mm" ? { unit: g.unit } : {}), ...(g.byPhoto === true ? { byPhoto: true as const } : {}), ...phField(g.ph), ...numbers(e.attrs), attrs: { ...RUN_BASE, ...fromStored(withoutNumbers(e.attrs as Partial<DrawnRun["attrs"]>), "run") } });
     }
   }
   const runIds = new Set(runs.map((r) => r.id));
   for (const e of rows) {
     const g = e.geom as { runId?: unknown; atIn?: unknown };
     if (e.kind === "downspout" && typeof g.runId === "string" && runIds.has(g.runId) && typeof g.atIn === "number")
-      downspouts.push({ ...DS_BASE, ...fromStored(withoutSeq(e.attrs as object), "ds"), ...seqField(e.attrs.seq), id: e.id, runId: g.runId, atIn: g.atIn } as DrawnDownspout);
+      downspouts.push({ ...DS_BASE, ...fromStored(withoutNumbers(e.attrs as object), "ds"), ...numbers(e.attrs), id: e.id, runId: g.runId, atIn: g.atIn } as DrawnDownspout);
   }
   // #4230 Б: the server gives the rows by their random id — the parts' order is their ordinal's (canvas/seq.ts), the same on every phone
   return { runs: inOrder(runs), downspouts: inOrder(downspouts) };

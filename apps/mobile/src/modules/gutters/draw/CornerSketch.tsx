@@ -16,6 +16,7 @@ import { RowView } from "@/ui/surfaces";
 import { asFields, tapeIn } from "../canvas/attrs";
 import { DENOM, fmtLen, fracLabel, type LenFormat } from "../canvas/format";
 import { labelWidth } from "../canvas/labels";
+import { partNos } from "../canvas/partNo";
 import { degIn, lenFields, MARK_IN, measuredAngle, WAYS, type Len as TriLen, type Way } from "./triangleCount";
 import { SelectField } from "@/ui/selectField";
 import { angleArc, cutPoint } from "../canvas/cornerPlan";
@@ -95,7 +96,7 @@ export function CornerSketch({ d, f, cut, w, angleDeg, fmt = "ftin" }: { d: Draw
               <Path d={`M${geo.corner[0]} ${geo.corner[1]}L${l.far[0]} ${l.far[1]}`} stroke={c.ink} strokeWidth={dt.runW} strokeLinecap="round" fill="none" />
               <Path d={`M${geo.m[0]} ${geo.m[1]}L${l.far[0] + l.n[0]} ${l.far[1] + l.n[1]}`} stroke={c.ink} strokeWidth={dt.runW / 2} strokeDasharray={`${dt.runW} ${dt.runW}`} fill="none" />
               {/* the gutter's number past its end, level (#3078, design review №15): its lengths are in «Раскрой» under the drawing, «Gutter N» */}
-              {chip(l.far[0] + l.u[0] * (th / 2 + space[2]), l.far[1] + l.u[1] * (th / 2 + space[2]), String(d.runs.findIndex((r) => r.id === l.id) + 1), true, `n${i}`)}
+              {chip(l.far[0] + l.u[0] * (th / 2 + space[2]), l.far[1] + l.u[1] * (th / 2 + space[2]), String(partNos(d).run.get(l.id) ?? 0), true, `n${i}`)}
             </G>
           );
         })}

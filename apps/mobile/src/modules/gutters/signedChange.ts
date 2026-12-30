@@ -33,8 +33,9 @@ export interface GutterSignedChange extends SignedChangeDoc {
 
 const idsOf = (d: Drawing) => [...d.runs, ...d.downspouts].map((x) => x.id);
 const without = (d: Drawing, ids: ReadonlySet<ID>): Drawing => ({ ...d, runs: d.runs.filter((r) => !ids.has(r.id)), downspouts: d.downspouts.filter((x) => !ids.has(x.id) && !ids.has(x.runId)) });
+/** (its place in the count is not the part itself) */
 const alike = (a: unknown, b: unknown): boolean => a === b || (!!a && !!b && typeof a === "object" && typeof b === "object"
-  && [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])));
+  && [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === "seq" || k === "no" || alike((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])));
 const NS = "0f0f3b0e-5522-4c51-9a51-000000005522";
 
 /**

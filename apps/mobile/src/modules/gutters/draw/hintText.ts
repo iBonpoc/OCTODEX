@@ -22,13 +22,15 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
   const small = (inches: number) => fmtLen(inches, fmt === "ftin" ? "in" : fmt);
   const no = (id: string | undefined) => (id ? d.runs.findIndex((r) => r.id === id) : -1);
   const i = h.runIds.length ? no(h.runIds[0]) : -1;
-  const whereOne = i >= 0 ? t(k("where"), { n: i + 1, len: len(runLengthIn(d.runs[i]!)) }) : t(k("whereDs"));
+  /** its number (canvas/partNo.ts), not its place: they part once the client signed */
+  const nos = partNos(d), m = i >= 0 ? nos.run.get(d.runs[i]!.id)! : 0;
+  const whereOne = i >= 0 ? t(k("where"), { n: m, len: len(runLengthIn(d.runs[i]!)) }) : t(k("whereDs"));
   // code review #4177: every code says its own words — a new one never falls into another's («Downspout не стоит на gutter»)
   switch (h.code) {
     case "no_ds": return { title: t(k("no_ds")), where: whereOne };
     case "far_ds": return { title: t(k("far_ds"), { len: len(h.lengthIn ?? 0), max: len(h.limitIn ?? 0) }), where: whereOne };
     // #5149: the number is the whole joined line's — a line of several gutters says so, or «Gutter 1 · 54′ · 1 из 3» reads as a mistake
-    case "ds_short": return { title: t(k("ds_short"), { have: h.have ?? 0, need: h.need ?? 0 }), where: h.runIds.length > 1 && i >= 0 ? t(k("whereLine"), { n: i + 1, len: len(h.lengthIn ?? 0) }) : whereOne };
+    case "ds_short": return { title: t(k("ds_short"), { have: h.have ?? 0, need: h.need ?? 0 }), where: h.runIds.length > 1 && i >= 0 ? t(k("whereLine"), { n: m, len: len(h.lengthIn ?? 0) }) : whereOne };
     case "near_corner": return { title: t(k("near_corner"), { gap: small(h.gapIn ?? 0) }), where: whereOne };
     case "ds_off_run": {
       // #4251: a downspout whose gutter is gone has no number (#4159: it is on no canvas and no paper) — it is told by its kind and size,
@@ -40,30 +42,30 @@ export function hintText(t: (key: DictKey, p?: Record<string, string | number>) 
     case "ds_bottom_no_len": {
       // #4189: the bottom's own name (English, rule 7) and the downspout's number as on the canvas and its window («Downspout № 2», as the window's head)
       const x = d.downspouts.find((y) => y.id === h.downspoutId);
-      const n = h.downspoutId ? partNos(d).ds.get(h.downspoutId) : undefined;
+      const n = h.downspoutId ? nos.ds.get(h.downspoutId) : undefined;
       return {
         title: t(k("ds_bottom_no_len"), { b: x ? t(`mod.gutters.attr.b.${x.bottom.kind}` as DictKey) : "" }),
-        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
+        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m }) : whereOne,
         est: t(k("ds_bottom_no_lenEst")),
       };
     }
     case "ds_roof_first": {
       const x = d.downspouts.find((y) => y.id === h.downspoutId);
-      const n = h.downspoutId ? partNos(d).ds.get(h.downspoutId) : undefined;
+      const n = h.downspoutId ? nos.ds.get(h.downspoutId) : undefined;
       return {
         title: t(k("ds_roof_first")),
-        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m: i + 1 }) : whereOne,
+        where: n !== undefined && i >= 0 ? t(k("ds_bottom_no_lenWhere"), { n, m }) : whereOne,
         est: t(k("ds_roof_firstEst"), { ft: x ? dsLengthLine(x, Number(d.runs[i]?.attrs.story) || 1).orderFt : 0 }),
       };
     }
     case "outlet_nowhere": {
       // #4197 PR-2a: the outlet's own number («O1», its window «Outlet № 1») and its gutter's
-      const n = h.downspoutId ? partNos(d).outlet.get(h.downspoutId) : undefined;
-      return { title: t(k("outlet_nowhere")), where: n !== undefined && i >= 0 ? t(k("outlet_nowhereWhere"), { n, m: i + 1 }) : whereOne };
+      const n = h.downspoutId ? nos.outlet.get(h.downspoutId) : undefined;
+      return { title: t(k("outlet_nowhere")), where: n !== undefined && i >= 0 ? t(k("outlet_nowhereWhere"), { n, m }) : whereOne };
     }
     case "ds_load":
       // #4221: the gutter the water from above falls on, and its downspouts against what its water wants
-      return { title: t(k("ds_load")), where: i >= 0 ? t(k("ds_loadWhere"), { m: i + 1, have: h.have ?? 0, need: h.need ?? 0 }) : whereOne };
+      return { title: t(k("ds_load")), where: i >= 0 ? t(k("ds_loadWhere"), { m, have: h.have ?? 0, need: h.need ?? 0 }) : whereOne };
     case "along_run": {
       // #1330 (rule 33): what is wrong — the two gutters and their common stretch; what to do — one line under it
       const j = no(h.runIds[1]);

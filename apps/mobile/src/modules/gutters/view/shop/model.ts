@@ -5,6 +5,7 @@
  * `undefined` here and «TBD» / «VERIFY» on the sheet.
  */
 import { bendOf, defaultElbowsFor, dsStoryOf, defaultOffsetsFor, fieldBendOf, resolveGutterRules, typedHeightIn, type GutterRulesOverride } from "@octo/estimating-engine";
+import { partNos } from "../../canvas/partNo";
 import { capSide, cornerChoiceOf, findCorners, houseSides, runEnds, runLengthIn, withoutDuplicates, type CornerChoice, type Drawing, type DrawnRun, type FoundCorner, type P } from "../../geometry";
 import { openForCount } from "../../canvas/undecided";
 import { deg1 } from "../../canvas/cornerAngle";
@@ -162,7 +163,7 @@ export function shopModel(drawn: Drawing, storyFt?: number, corner: CornerChoice
   for (const s of all) for (const e of s.ends) e.tag = e.kind === "cap" ? (e.hand === "L" ? "A" : "B") : e.kind === "corner" ? tagOf("miter", e.cornerKind, e.angleDeg).tag : undefined;
 
   // a downspout whose gutter is gone is not on the sheet; the rest are numbered in a row — the pipes «DS1…», an outlet only «O1…» (#4160)
-  let pipes = 0, outlets = 0;
+  const nos = partNos(d);
   const ds: ShopDs[] = d.downspouts.filter((x) => all.some((s) => s.id === x.runId)).map((x): ShopDs => {
     const seg = all.find((s) => s.id === x.runId)!;
     const along = Math.min(seg.lengthIn, Math.max(0, seg.forward ? x.atIn : seg.lengthIn - x.atIn));
@@ -171,15 +172,15 @@ export function shopModel(drawn: Drawing, storyFt?: number, corner: CornerChoice
     const at: P = [seg.a[0] + (seg.b[0] - seg.a[0]) * t, seg.a[1] + (seg.b[1] - seg.a[1]) * t];
     const fromEndIn = Math.min(along, seg.lengthIn - along);
     if (x.outletOnly) {
-      const n = ++outlets;
+      const n = nos.outlet.get(x.id)!;
       return { n, tag: `O${n}`, seg, at, fromEndIn, size: String(x.size), color: x.color, material: x.material, outlet: true, elbows: [], offsets: [] };
     }
     if (x.chain) {
-      const n = ++pipes;
+      const n = nos.ds.get(x.id)!;
       const len = typedHeightIn(x) ?? (storyFt ? dsStoryOf(x, seg.story) * storyFt * 12 : undefined);
       return { n, tag: `DS${n}`, seg, at, fromEndIn, size: "", chain: true, elbows: [], offsets: [], ...(len !== undefined ? { dropIn: len } : {}) };
     }
-    const n = ++pipes;
+    const n = nos.ds.get(x.id)!;
     return {
       n, tag: `DS${n}`, seg, at,
       fromEndIn, size: String(x.size), color: x.color, material: x.material,

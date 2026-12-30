@@ -17,6 +17,7 @@ import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView } from "@/ui/surfaces";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { cutDeg } from "../canvas/cornerAngle";
+import { partNos } from "../canvas/partNo";
 import { runLengthIn, type CornerCutRun, type Drawing, type FoundCorner } from "../geometry";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 
@@ -97,7 +98,7 @@ export function CornerSheet({ d, f, cut, fmt, tape, splashOn, onKind, onSplash, 
           {/* a card for each piece: along the wall · along the face · the cut */}
           {cut.runs.map((r) => (
             <View key={r.id} testID={`corner-cut-${r.id}`}><Card inner style={{ gap: space[2] }}>
-              <T v="caption" w="semibold">{t("mod.gutters.draw.cutRun", { n: d.runs.findIndex((x) => x.id === r.id) + 1 })}</T>
+              <T v="caption" w="semibold">{t("mod.gutters.draw.cutRun", { n: partNos(d).run.get(r.id) ?? 0 })}</T>
               <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
                 <View style={{ flex: 1 }}>
                   <T v="caption" tone="mut">{t("mod.gutters.draw.cutWallCol")}</T>

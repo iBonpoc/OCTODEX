@@ -44,7 +44,7 @@ const num = (q: unknown): number | undefined => {
 };
 /** the downspout but its place: two of one kind take the same parts */
 const kindOf = (x: DrawnDownspout, d: Drawing) => {
-  const { id: _i, runId, atIn: _a, along: _l, seq: _s, auto: _u, checkOk: _c, ...own } = x, r = d.runs.find((y) => y.id === runId);
+  const { id: _i, runId, atIn: _a, along: _l, seq: _s, no: _n, auto: _u, checkOk: _c, ...own } = x, r = d.runs.find((y) => y.id === runId);
   return JSON.stringify([Object.entries(own).sort(([a], [b]) => (a < b ? -1 : 1)), Object.entries(r?.attrs ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
 };
 /** every way to take `sum` of these, each at most `max` times */

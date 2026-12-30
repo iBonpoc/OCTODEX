@@ -250,6 +250,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   const ends = runEnds(d, found);
 
   // the gutters: the line itself first (their boxes keep texts off them)
+  const nos = partNos(d);
   const geo = d.runs.map((r, i) => {
     const a = at(r.a, panelOf[i]), b = at(r.b, panelOf[i]);
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -258,7 +259,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
     const sgn = sideOf(r) === "L" ? 1 : -1;
     const out: [number, number] = [-u[1] * sgn, u[0] * sgn];
     const s = signLine(a, b, out);
-    return { r, n: i + 1, a, b, u, out, L, s, work: runWork(r) };
+    return { r, i, n: nos.run.get(r.id)!, a, b, u, out, L, s, work: runWork(r) };
   });
   // the signs of the canvas (canvas/signShapes.ts), black on white: under the lines — the house's side in slant strokes
   const segs = (qs: readonly (readonly Pt[])[], sw: number) => qs.forEach((q) => q.forEach((p, i) => i && line([q[i - 1]![0], q[i - 1]![1]], [p[0], p[1]], sw)));
@@ -266,7 +267,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   const joints = found.flatMap((f) => {
     const [p, q] = f.runs.map((x) => { const g = ofRun.get(x.id); return g && { g, d: (x.end ? [-g.u[0], -g.u[1]] : g.u) as Pt }; });
     if (!p || !q) return [];
-    return [{ f, at: at(f.at, panelOf[p.g.n - 1]), out: mitre(p.g.out, q.g.out), d1: p.d, d2: q.d, room: Math.min(p.g.L, q.g.L) }];
+    return [{ f, at: at(f.at, panelOf[p.g.i]), out: mitre(p.g.out, q.g.out), d1: p.d, d2: q.d, room: Math.min(p.g.L, q.g.L) }];
   });
   /** where its downspouts stand along a gutter: the strokes and the guard are broken there */
   const busyOn = (g: (typeof geo)[number]) => d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
@@ -311,7 +312,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   // a gutter drawn tiny next to the biggest of its panel is shown in an inset in a big scale (#1190): its dimension line and its
   // corners' words go there, a leader joins it to the gutter. Where there is no room for the frame it stays as it was.
   const panelMax = panels.map((g) => Math.max(0, ...g.map((i) => geo[i]!.L)));
-  const tiny = geo.filter((g) => g.L < inner * DP.insetFrac && g.L * 3 < panelMax[panelOf[g.n - 1]!]!);
+  const tiny = geo.filter((g) => g.L < inner * DP.insetFrac && g.L * 3 < panelMax[panelOf[g.i]!]!);
   const tinySet = new Set(tiny);
 
   /** a gutter's length as the sheet says it: with the storey when there are several (the crew needs it) */
@@ -424,7 +425,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   /** the corners whose word is already in an inset: each corner is said once on the sheet */
   const shown = new Set<string>();
   for (const g of tiny) {
-    const pi = panelOf[g.n - 1]!;
+    const pi = panelOf[g.i]!;
     const mid: [number, number] = [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2];
     // the words of the corners at its ends (left end by its place on the sheet); a corner already said in another inset is not said again
     const left = g.a[0] < g.b[0] || (g.a[0] === g.b[0] && g.a[1] <= g.b[1]) ? 0 : 1;
@@ -543,7 +544,6 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   // (canvas/dsMark.ts; the primitives of a PDF page are lines, circles and paper boxes — docPages.ts), «D1» on the house side,
   // moved along if the place is taken
   const byId = ofRun;
-  const nos = partNos(d);
   const dsNo = nos.ds;
   /** «D5 · 20′» — none: this paper says no length (no rules named) or this downspout has none */
   const dsLen = (s: DrawnDownspout, run: DrawnRun["attrs"], n: number): string | null => {

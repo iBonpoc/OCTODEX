@@ -26,6 +26,8 @@ export interface DrawnRun {
   houseSide?: "L" | "R";
   /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
   seq?: number;
+  /** #5522: its number since the client signed (canvas/partNo.ts keepNos) — never the engine's. Rule 16: optional, attrs.no */
+  no?: KeptNo;
   attrs: Omit<MeasuredRun, "id" | "lengthIn" | "ends" | "houseSide"> & {
     /** how the corner at this run's start (a) / end (b) is made (M7c, spec 33 П22.2 №15); none — the company's default */
     cornerMethod?: { a?: CornerChoice["method"]; b?: CornerChoice["method"] };
@@ -69,6 +71,8 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   along?: number;
   /** #4230 Б: the downspout's ordinal (attrs.seq, canvas/seq.ts) — never the engine's */
   seq?: number;
+  /** #5522: its number since the client signed (canvas/partNo.ts keepNos) — never the engine's. Rule 16: optional, attrs.no */
+  no?: KeptNo;
   /** put by the program (spec 33-gutters-ds-auto, #1246), not by hand: it is recounted when the chain changes; moved or edited by hand — it is yours */
   auto?: true;
   /** «Так задумано» on the drawing's checks (spec 79 §5.2) for a downspout off every gutter */
@@ -86,6 +90,8 @@ export interface CornerChoice {
   splashGuard?: boolean;
 }
 
+/** a part's number that stays: `n`; `tops` — the last numbers given to a gutter, a downspout, an outlet; `o` — it is an outlet's */
+export interface KeptNo { n: number; tops: [number, number, number]; o?: true }
 export interface Drawing {
   runs: DrawnRun[];
   downspouts: DrawnDownspout[];
@@ -530,7 +536,7 @@ export function toMeasurement(drawn: Drawing, defaultCorner: CornerChoice = { me
     ...(x.tearOff ? { tearOff: true } : {}), ...(x.install === false ? { install: false as const } : {}),
   }));
   const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
-    const { atIn: _at, along: _al, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, tbd: _tbd, ...x } = x0;
+    const { atIn: _at, along: _al, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, no: _no, tbd: _tbd, ...x } = x0;
     const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
     return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
   });
