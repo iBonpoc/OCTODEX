@@ -91,7 +91,8 @@ export function ToolButton({
       <View
         style={[
           { minWidth: s, height: s, paddingHorizontal: body ? space[1] : word ? space[2] : 0, flexDirection: "row", gap: space[1], borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" },
-          selected ? fillStyle(c) : ring ? { borderWidth: drawing.ringW, borderColor: ring } : null,
+          // (a cell with its word is as wide as what is in it: the frame's room is kept, or the chosen one would push its neighbours from under the second tap)
+          selected ? fillStyle(c) : ring ? { borderWidth: drawing.ringW, borderColor: ring } : word ? { borderWidth: component.selectedBorder, borderColor: "transparent" } : null,
           disabled ? { opacity: component.dimOpacity } : null,
         ]}
       >
