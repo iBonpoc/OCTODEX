@@ -10,7 +10,7 @@
  */
 import type { Op } from "@/cloud/ops";
 import type { DeviceKind } from "./deviceKind";
-import type { DB, EstimateBase, EstimateDoc } from "./types";
+import type { DB, Estimate, EstimateBase, EstimateDoc } from "./types";
 import type { RejectedOp } from "./outboxRejected";
 
 type SaveOp = Extract<Op, { k: "estimate.save" }>;
@@ -39,13 +39,15 @@ export const withSavedOn = (doc: Doc, on: DeviceKind, base: EstimateBase | undef
 };
 
 /** what is done with a refused save: `drop` — the server's version stays, nothing said; `retry` — again, over the version there; `behind` — the
- *  server's version stays and the drawing is marked as not in it; `card` — the person chooses */
-export function settleConflict(op: SaveOp, theirs: TheirEstimate | null): "drop" | "retry" | "behind" | "card" {
+ *  server's version stays and the drawing is marked as not in it; `wait` — the drawing's save, and the server's version is not read yet: asked
+ *  again (a few times — the caller's count — then a card); `card` — the person chooses. `here` — the estimate as this phone has it */
+export function settleConflict(op: SaveOp, theirs: TheirEstimate | null, here?: { status: Estimate["status"]; sentAt?: string | undefined; lastSentAt?: string | undefined }): "drop" | "retry" | "behind" | "wait" | "card" {
   if (op.auto) return "drop";
   // signed meanwhile: «Обновить смету» does nothing to a signed estimate — the card, with the copy
   const signed = theirs?.status === "approved" || theirs?.status === "awaiting_countersign";
   const ask = op.drawing && !signed ? "behind" : "card";
-  if (!theirs?.doc) return ask;
+  // not known what is there. The client has had it — it may be signed by now, «behind» would say nothing: the card
+  if (!theirs?.doc) return op.drawing && here?.status === "draft" && !here.sentAt && !here.lastSentAt ? "wait" : "card";
   const mark = savedOnOf(theirs.doc);
   if (theirs.status === "draft" && mark?.auto && sameBase(mark.from, op.base)) return "retry";
   return sameEstimate(diffEstimates({ title: op.title, doc: op.doc, costs: op.costs }, { title: theirs.title, doc: theirs.doc, costs: theirs.costs })) ? "drop" : ask;

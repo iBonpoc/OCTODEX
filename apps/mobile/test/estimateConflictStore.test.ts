@@ -213,6 +213,50 @@ describe("unit:estimateConflictStore — a refused save", () => {
   it("С1 the module cannot say it (off, or no such drawing): a card — never in silence", async () => {
     expect(cards(await refused("7", qty(estNow().doc!, "9"), { drawing }))).toBe(1);
   });
+  describe("the server's version is not read after the refusal of a drawing's write", () => {
+    const saves = () => server.sent.filter((x) => x.k === "estimate.save").length;
+    const blind = async (x: Partial<Estimate> = {}) => {
+      const { sentAt: _s, lastSentAt: _l, ...never } = estNow();
+      server.db = { ...server.db, estimates: server.db.estimates.map((e) => (e.id === ID ? { ...never, ...x } : e)) };
+      withDrawing();
+      const r = await opened();
+      const e = here(r);
+      put({ doc: qty(e.doc!, "9"), serverVersion: V2 });
+      server.refuse = 99;
+      valueOf(r).saveEstimate({ id: ID, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: qty(e.doc!, "7"), drawing });
+      return r;
+    };
+    it("it waits and is asked again: read at last — settled as ever, no card (red before)", async () => {
+      const r = await blind();
+      await wait(1000);
+      expect([saves(), cards(r), measured(r), valueOf(r).estimateSendHold(ID)]).toEqual([1, 0, "ready", "queue"]);
+      server.theirs = { status: "approved", title: here(r).title, base: V2, doc: estNow().doc };
+      await wait(5000);
+      expect([saves(), cards(r), measured(r)]).toEqual([2, 1, "ready"]); // signed there: the card, not «behind»
+    });
+    it("never read: five tries, then a card — the queue does not wait for ever (red before)", async () => {
+      const r = await blind();
+      await wait(60_000);
+      expect([saves(), cards(r), measured(r), valueOf(r).estimateSendHold(ID)]).toEqual([5, 1, "ready", "card"]);
+    });
+    it("the client has had it: the card at once; signed on this phone while it waited — at the next try (red before: nothing said)", async () => {
+      const sent = await blind({ lastSentAt: "2026-12-29T00:00:00Z" });
+      await wait(1000);
+      expect([saves(), cards(sent), measured(sent)]).toEqual([1, 1, "ready"]);
+      for (const status of ["approved", "awaiting_countersign"] as const) {
+        root!.unmount();
+        storage.clear();
+        Object.assign(server, { sent: [], refuse: 0 });
+        put({ serverVersion: V1 });
+        const r = await blind();
+        await wait(1000);
+        expect([saves(), cards(r)]).toEqual([1, 0]);
+        here(r).status = status;
+        await wait(2000);
+        expect([saves(), cards(r), measured(r)]).toEqual([2, 1, "ready"]);
+      }
+    });
+  });
   it("С2 the same edit made on both devices: no card (red before)", async () => {
     expect(cards(await refused("9", qty(estNow().doc!, "9")))).toBe(0);
   });
@@ -298,10 +342,10 @@ describe("unit:estimateConflictStore — a refused save", () => {
   });
   it("a refused save whose version is not read (no network since, the app closed): nothing goes, also after a restart", async () => {
     server.refuse = 1;
-    server.theirs = null;
     withDrawing();
     const r = await opened();
     const e = here(r);
+    server.theirs = { status: "draft", title: e.title, base: V2, doc: qty(e.doc!, "9") };
     server.down = true;
     valueOf(r).saveEstimate({ id: ID, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: qty(e.doc!, "7"), drawing });
     await wait(3000);

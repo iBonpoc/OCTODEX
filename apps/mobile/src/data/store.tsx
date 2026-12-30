@@ -1885,7 +1885,16 @@ export function StoreProvider({
               const theirs = item.op.auto ? null : await estimateOnServer(item.op.id).catch(() => null);
               inFlight.current = null;
               if (stale(gen)) return;
-              const how = settleConflict(item.op, theirs);
+              const saved = item.op.id;
+              const how = settleConflict(item.op, theirs, dbRef.current.estimates.find((x) => x.id === saved));
+              // the server's version was not read: asked again after a pause, never for ever — the last try is a card
+              if (how === "wait" && item.tries + 1 < MAX_TRIES) {
+                outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
+                setOutbox(outboxRef.current);
+                opPause.current.set(item.id, Date.now() + backoffMs(item.tries + 1));
+                failedNow.add(item.id);
+                continue;
+              }
               if (how === "retry" && theirs) {
                 outboxRef.current = rebaseEstimateSaves(outboxRef.current, w, item.op.id, theirs.base, item.op.base);
                 setOutbox(outboxRef.current);
@@ -1894,8 +1903,7 @@ export function StoreProvider({
               }
               // what is on the screen is not what the server has: nothing goes to the client until it is read
               if (still()) {
-                const gone = item.op.id;
-                dbRef.current = { ...dbRef.current, estimates: dbRef.current.estimates.map((e) => (e.id === gone ? { ...e, unread: true as const } : e)) };
+                dbRef.current = { ...dbRef.current, estimates: dbRef.current.estimates.map((e) => (e.id === saved ? { ...e, unread: true as const } : e)) };
                 setDb(dbRef.current);
               }
               // the drawing is marked as not in the estimate in the same write that takes the save out of the queue: a restart in between finds

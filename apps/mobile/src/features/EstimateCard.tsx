@@ -1229,6 +1229,8 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
    *  NOW (#5381): the editor's `ClientView` over the estimate as it stands — `/p/<token>` of one changed and not sent again says «being
    *  updated» to everyone, its owner too. An old estimate without a document — its `/p/` page */
   const [looking, setLooking] = useState(false);
+  /** another window opens once this sheet has gone: iOS shows none over a leaving one (#5505) */
+  const afterClose = useRef<(() => void) | null>(null);
   // #5461: what goes out is what was seen when «Отправить» was pressed
   useRecountHold(visible || looking);
   const look: ActionItem[] = link.state === "ready" && link.token ? [{ key: "look", title: t("ue.sendWays.preview"), icon: "eye", next: true, screen: true, onPress: () => (e.doc ? setLooking(true) : router.push(`/p/${link.token}`)) }] : [];
@@ -1236,7 +1238,17 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
     <>
       {e.doc ? <ClientView visible={looking} estimateId={e.id} existing={e} doc={e.doc} title={e.title} customer={customer} property={store.db.properties.find((p) => p.id === e.propertyId)} leadId={e.leadId} onClose={() => setLooking(false)} /> : null}
       {choice.dialog}
-      <Sheet visible={visible} onClose={close} title={t("ue.send")} help={{ body: t("c5280.sheet.sendEstimate") }}>
+      <Sheet
+        visible={visible}
+        onClose={close}
+        onExited={() => {
+          const then = afterClose.current;
+          afterClose.current = null;
+          then?.();
+        }}
+        title={t("ue.send")}
+        help={{ body: t("c5280.sheet.sendEstimate") }}
+      >
         <View style={{ gap: space[3] }}>
           <T v="caption" tone="mut">
             {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}
@@ -1282,9 +1294,11 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
                 label: choice.can(card) ? choice.label(card) : t("c5526.send.open"),
                 testID: "send-changed-go",
                 onPress: () => {
+                  afterClose.current = () => {
+                    if (choice.can(card)) void choice.choose(card);
+                    else router.push("/triage" as never);
+                  };
                   close();
-                  if (choice.can(card)) void choice.choose(card);
-                  else router.push("/triage" as never);
                 },
               }}
             >

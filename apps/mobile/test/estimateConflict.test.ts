@@ -22,10 +22,9 @@ describe("the refused save: silently, again, or a card", () => {
   it("С1 the app's own recount: nobody typed — the server's version stays, whatever differs", () => {
     expect(settleConflict(op(doc(), { auto: true }), theirs(doc([line({ quantity: "90" })])))).toBe("drop");
   });
-  it("С1 a write of the drawing over another version: that version stays, but the drawing is said to be NOT in it — also with no answer, over a sent one (red before: dropped in silence)", () => {
+  it("С1 a write of the drawing over another version: that version stays, but the drawing is said to be NOT in it — also over a sent one (red before: dropped in silence)", () => {
     const o = op(doc(), { drawing });
     expect(settleConflict(o, theirs(doc([line({ quantity: "90" })])))).toBe("behind");
-    expect(settleConflict(o, null)).toBe("behind");
     expect(settleConflict(o, theirs(doc([line({ quantity: "90" })]), { status: "sent" }))).toBe("behind");
     // it is in the estimate already; only the app's recount is there — the drawing goes over it
     expect(settleConflict(o, theirs(doc()))).toBe("drop");
@@ -33,6 +32,12 @@ describe("the refused save: silently, again, or a card", () => {
   });
   it("the drawing over an estimate the client signed meanwhile: a card (its copy), never «behind» in silence (red before)", () => {
     for (const status of ["approved", "awaiting_countersign"]) expect(settleConflict(op(doc(), { drawing }), theirs(doc([line({ quantity: "90" })]), { status }))).toBe("card");
+  });
+  it("the drawing, and the server's version is not read: asked again while the estimate never went to the client; else the card (red before: «behind» in silence)", () => {
+    const o = op(doc(), { drawing });
+    expect(settleConflict(o, null, { status: "draft" })).toBe("wait");
+    for (const here of [{ status: "approved" }, { status: "awaiting_countersign" }, { status: "sent" }, { status: "draft", sentAt: "x" }, { status: "draft", lastSentAt: "x" }] as const) expect(settleConflict(o, null, here)).toBe("card");
+    expect([settleConflict(o, null), settleConflict(op(doc()), null, { status: "draft" })]).toEqual(["card", "card"]);
   });
   it("never «the same»: a page's text, a line with no price, its price list item, two lines of one name the other way round (red before)", () => {
     const card = (a: EstimateDoc, b: EstimateDoc) => expect([settleConflict(op(a), theirs(b)), settleConflict(op(b), theirs(a))]).toEqual(["card", "card"]);

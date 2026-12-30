@@ -13,6 +13,8 @@
  * С7. ДАНО «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
  * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА способов отправки нет, ссылка не делается, а кнопка ведёт в сравнение.
  * С9. ДАНО курсор стоит в поле, правок нет КОГДА пришла версия ТОГДА тихая строка; вышел из поля — версия на месте.
+ * С10 (стык с #5517). ДАНО раскрыта строка downspout из замера, 9 шт. КОГДА с другого устройства встала версия с 8 и строку закрывают ТОГДА окна про elbow
+ *     нет (число меняли не здесь); КОГДА здесь вписали 7 — окно есть.
  * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
  */
 const { settle } = require("../settle.cjs");
@@ -20,6 +22,40 @@ const id = (a) => `${a}5526000-0000-4000-8000-000000000001`;
 const UID = id("a"), CO = id("c"), CU = id("d"), PR = id("e"), EST = id("f"), VER = id("b"), LINE = id("1"), OPT = id("2"), DRAW = id("3");
 const AUTH = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
 exports.allowConsole = [/Failed to load resource/];
+
+/** the demo's measurement with nine downspouts and the estimate made of it: the lines as the app writes them */
+async function nineDownspouts(browser, installClock, BASE) {
+  const KEY = "octo.db.v5";
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US", timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
+  await installClock(ctx);
+  try {
+    await ctx.addInitScript(() => localStorage.setItem("octo.e2e.moduleDemo.v1", "on"));
+    const page = await ctx.newPage();
+    const state = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    await page.goto(BASE + "/today");
+    await page.waitForFunction((k) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.moduleData?.gutters?.measurements || []).length > 0, KEY, { timeout: 15000 });
+    const st = await state(), g = st.db.moduleData.gutters, mid = g.measurements[0].id;
+    const ds = g.elements.find((x) => x.measurementId === mid && x.kind === "downspout");
+    g.elements = g.elements.filter((x) => !(x.measurementId === mid && x.kind === "downspout"));
+    for (let i = 0; i < 9; i++) g.elements.push({ ...ds, id: `e2e-ds-${i}`, geom: { ...ds.geom, atIn: 12 + i * 24 }, attrs: { ...ds.attrs, dsStyle: "corrugated" } });
+    await page.goto(`${BASE}/e2e-none.txt`);
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(st)]);
+    await page.goto(`${BASE}/module/gutters/view?m=${encodeURIComponent(mid)}`);
+    await page.getByTestId("view-action-make").locator("visible=true").first().click({ timeout: 15000 });
+    await page.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
+    const eid = new URL(page.url()).searchParams.get("id");
+    await page.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, eid], { timeout: 8000 });
+    const after = (await state()).db, made = after.estimates.find((e) => e.id === eid);
+    return {
+      settings: after.company?.modules?.gutters?.settings ?? {},
+      total: made.totalCents,
+      doc: JSON.parse(JSON.stringify(made.doc).split(mid).join(DRAW)),
+      elements: g.elements.filter((x) => x.measurementId === mid).map((x) => ({ id: x.id, measurement_id: DRAW, kind: x.kind, geom: x.geom, attrs: x.attrs, confidence: x.confidence ?? null })),
+    };
+  } finally {
+    await ctx.close();
+  }
+}
 
 exports.run = async (h, { browser, layout, BASE, installClock }) => {
   const p = h.page;
@@ -36,7 +72,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
   const db = { status: "draft", title: "Work 5526", row: 1, doc: doc(80), total: 72000, at: new Date().toISOString(), sentAt: null };
   let asked = 0;
   let bump = 0, links = 0;
-  const drawing = { status: "ready", saves: 0 };
+  const drawing = { status: "ready", saves: 0, elements: [], settings: {} };
   const serve = (ctx) => ctx.route("**/*.supabase.co/**", async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -63,7 +99,8 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
         ? rows([{ user_id: UID, role: "owner", status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }])
         : rows([{ company_id: CO, role: "owner", status: "active", created_at: "2026-11-01T00:00:00Z", companies: { name: "Sunset Gutters" } }]);
     if (u.pathname === "/rest/v1/companies") return rows([{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
-    if (u.pathname === "/rest/v1/company_modules") return rows([{ module_key: "gutters", enabled: true, trial_ends_at: "2099-01-01T00:00:00Z", paid_until: null, settings: {}, row_version: 1 }]);
+    if (u.pathname === "/rest/v1/company_modules") return rows([{ module_key: "gutters", enabled: true, trial_ends_at: "2099-01-01T00:00:00Z", paid_until: null, settings: drawing.settings, row_version: 1 }]);
+    if (u.pathname === "/rest/v1/gutter_measurement_elements") return rows(drawing.elements);
     if (u.pathname === "/rest/v1/gutter_measurements") {
       if (req.method() === "POST") Object.assign(drawing, { status: [JSON.parse(req.postData())].flat()[0].status, saves: drawing.saves + 1 });
       return rows([{ id: DRAW, property_id: PR, lead_id: null, label: null, status: drawing.status, accuracy: "tape", updated_at: "2026-11-02T00:00:00Z" }]);
@@ -277,8 +314,15 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await settle(p);
     h.expect(links === 0 && (await p.getByTestId("send-copy").locator("visible=true").count()) === 0, `С8 no way to send, no link made (${links})`);
     await h.shot("send-changed");
+    // iOS shows no window over one that is still leaving
+    await p.evaluate(() => {
+      window.e2eBoth = false;
+      const has = (x) => !!document.querySelector(`[data-testid="${x}"]`);
+      new MutationObserver(() => { if (has("estimate-conflict") && has("send-changed")) window.e2eBoth = true; }).observe(document.body, { childList: true, subtree: true });
+    });
     await tid("send-changed-go").click();
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    h.expect(!(await p.evaluate(() => window.e2eBoth)), "С8 the two versions open once «Отправить» has gone");
     await settle(p);
     const held = (await h.sheet().innerText()).replace(/\s+/g, " ");
     h.expect(/\$1,440\.00/.test(held) && /\$459\.00/.test(held), `С8 the two versions (${held})`);
@@ -288,6 +332,39 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await tid("send-copy").waitFor({ timeout: 20000 });
     for (let i = 0; i < 50 && !links; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(links === 1 && (await p.getByTestId("send-changed").count()) === 0, `С8 chosen: it can be sent (${links})`);
+
+    // С10: the number of downspouts came from the other device
+    const nine = await nineDownspouts(browser, installClock, BASE);
+    Object.assign(drawing, { status: "ready", elements: nine.elements, settings: nine.settings });
+    const work = nine.doc.options[0].lines.find((l) => l.source && /work=downspout(\||$)/.test(l.source.key));
+    h.expect(work?.quantity === "9", `С10 nine downspouts (${work?.quantity})`);
+    const there = (n) => {
+      const d = JSON.parse(JSON.stringify({ ...nine.doc, savedAt: new Date().toISOString() }));
+      d.options[0].lines.find((l) => l.id === work.id).quantity = String(n);
+      Object.assign(db, { row: db.row + 1, doc: d, total: nine.total, at: d.savedAt });
+    };
+    there(9);
+    await h.go(`/estimate/new?id=${EST}`);
+    const downspouts = p.locator(`[data-testid="est-qty-${work.id}"] input`).locator("visible=true").first();
+    const has = (n) => p.waitForFunction(([i, v]) => [...document.querySelectorAll(`[data-testid="est-qty-${i}"] input`)].some((x) => x.offsetParent && x.value === v), [work.id, String(n)], { timeout: 30000 });
+    await tid(`est-line-${work.id}`).click({ timeout: 30000 });
+    await has(9);
+    await settle(p);
+    there(8);
+    await has(8);
+    // the row is left: another one opens
+    const other = nine.doc.options[0].lines.find((l) => l.id !== work.id && l.source && /part=elbow(\||$)/.test(l.source.key));
+    await tid(`est-line-${other.id}`).click();
+    await settle(p, { quietMs: 600 });
+    h.expect((await p.getByTestId("est-linked").count()) === 0, "С10 nobody changed it here — nothing is asked");
+    await p.locator(`[data-testid="est-qty-${other.id}"] input`).locator("visible=true").first().waitFor({ timeout: 8000 });
+    await tid(`est-line-${work.id}`).click();
+    await has(8);
+    await downspouts.fill("7");
+    await downspouts.blur();
+    await tid("est-linked").waitFor({ timeout: 8000 });
+    await tid("est-linked-keep").click();
+    await p.getByTestId("est-linked").waitFor({ state: "hidden", timeout: 8000 });
 
     // С4: sent meanwhile
     base = db.row;
