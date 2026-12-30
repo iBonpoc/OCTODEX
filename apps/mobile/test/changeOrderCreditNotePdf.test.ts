@@ -364,6 +364,9 @@ describe("unit:changeOrderCreditNotePdf — #4918 how the difference is paid (th
     expect(changeOrderPayWay(db, cut, "2026-12-20")).toMatchObject({ kind: "final", minus: true });
     expect(text(changeOrderHtml(db, cut, companyForPortal(db, "Acme"), { lang: "en" }))).toContain("If approved, the difference is paid: taken off the final invoice INV-0010");
     db.jobs = db.jobs.map((x) => (x.id === co.jobId ? { ...x, status: "done" as const } : x));
+    // #5522: a completed job takes it (#3860) — the money is told as before; a closed one takes none
+    expect(changeOrderPayWay(db, cut, "2026-12-20")).toMatchObject({ kind: "final", minus: true });
+    db.jobs = db.jobs.map((x) => (x.id === co.jobId ? { ...x, closed: true } : x));
     expect(changeOrderPayWay(db, cut, "2026-12-20")).toBeNull();
   });
 });
