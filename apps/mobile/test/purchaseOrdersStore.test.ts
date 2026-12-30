@@ -580,6 +580,20 @@ describe("unit:purchaseOrdersStore — spec 37 SUP2", () => {
     }
   });
 
+  it("#5533: a completed job, 60 more agreed since: the order is of these 60; agreed before it was completed — nothing", async () => {
+    const all = company(), jobs = all.jobs.map((j) => (j.id === JOB ? { ...j, status: "done" as const, completedAt: "2026-12-20T18:00:00Z" } : j));
+    const late = (approvedAt: string) => [{ id: "00000000-0000-4000-8000-0000000007a9", jobId: JOB, status: "approved" as const, approvedAt, amountCents: 0, taxCents: 0, lines: [{ id: "a", name: "Hanger (test)", quantity: "60", unitPriceCents: 0, item: { id: ITEM, unit: "ea" } }] }];
+    for (const [at, want] of [["2026-12-22T18:00:00Z", { made: 1 }], ["2026-12-19T18:00:00Z", { made: 0, reason: "job_closed" }]] as const) {
+      storage.clear();
+      const r = await signedIn({ jobs, changeOrders: late(at) });
+      expect(valueOf(r).makeJobOrders(JOB)).toMatchObject(want);
+      await settle();
+      expect(orders(r).flatMap((o) => o.lines.map((l) => [l.qty, l.bomQty]))).toEqual(want.made ? [["2", "60"]] : []);
+      r.unmount();
+    }
+    root = null;
+  });
+
   it("№2: the app's own change sends only the line it changed; the server's draft is another — read, and counted again from it; three times at most", async () => {
     const r = await signedIn();
     valueOf(r).makeJobOrders(JOB);
