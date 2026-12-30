@@ -1,13 +1,13 @@
 import { joinAddress } from "@/features/addressLine";
 import { useRef, useState, type ComponentRef } from "react";
 import { useClientResave } from "@/features/client/ClientResave";
-import { router, type Href } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
 import { useI18n } from "@/i18n";
-import { attentionHref, buildAttention, type AttentionItem } from "@/features/attention";
+import { attentionHref, buildAttention, pinFirst, type AttentionItem } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
-import { AttentionRows } from "@/features/AttentionCards";
+import { AttentionRows, useAttentionVerbs } from "@/features/AttentionCards";
 import { remindHref } from "@/features/attentionRemind";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
@@ -33,9 +33,12 @@ export default function Triage() {
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
+  const { verb } = useAttentionVerbs();
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
-  const all = buildAttention(db, role, undefined, { rejected: rejectedOps, mode });
+  // #5505: the reason whose card on the Home was pressed stands on top, with its own buttons
+  const { id: asked } = useLocalSearchParams<{ id?: string }>();
+  const all = pinFirst(buildAttention(db, role, undefined, { rejected: rejectedOps, mode }), asked);
   const cur = all[0];
   // #4601 C: the top card is a refused client edit — what the other phone changed and «Сохранить мои» (a hook: worked out once here)
   const curRej = cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined;
@@ -77,8 +80,13 @@ export default function Triage() {
       case "schedule":
         return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(`/job/schedule?jobId=${it.refId}`)} />;
       // #2066 «Клиента не было дома»: plan the visit again (a job — its planning; an inspection — its lead)
+      // #5505 «Понятно» (a replaced price) puts the card away for good; the price opens by the row «›» above
       case "visitNoShow":
-        return <Button label={t("sch.title")} icon="calendar" onPress={() => router.push(attentionHref(it) as Href)} />;
+      case "priceRecalc": {
+        const v = verb(it);
+        const seen = it.kind === "priceRecalc";
+        return v ? <Button testID={seen ? "triage-ack" : undefined} label={v.label} icon={seen ? "check" : "calendar"} onPress={v.onPress} /> : null;
+      }
       case "unassigned":
         return <Button label={t("triage.assign")} icon="userCheck" onPress={() => setAssign(it.refId)} />;
       // a money change the server refused (docs/specs/23 §3): open the record it was about
@@ -153,6 +161,11 @@ export default function Triage() {
           <T v="body" tone="mut">
             {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
+          {cur.kind === "priceRecalc" ? (
+            <T v="body" tone="mut">
+              {t(cur.params.who ? "price.recalc.whyWho" : "price.recalc.why", cur.params)}
+            </T>
+          ) : null}
           {curWho ? (
             <T v="body" tone="mut">
               {[curWho.phone, curWho.addr, curMore ? t("card.moreReasons", { n: curMore }) : ""].filter(Boolean).join(" · ")}
@@ -170,6 +183,11 @@ export default function Triage() {
           {cur.kind === "rejected" && canOpen(role, attentionHref(cur)) ? (
             <View testID={`rejected-open-${cur.refId}`}>
               <ListRow title={t("sync.rejected.open")} onPress={() => router.push(attentionHref(cur) as Href)} />
+            </View>
+          ) : null}
+          {cur.kind === "priceRecalc" ? (
+            <View testID="triage-price-open">
+              <ListRow title={t("att5505.openPrice")} onPress={() => router.push(attentionHref(cur) as Href)} />
             </View>
           ) : null}
           <RowView style={{ flexWrap: "wrap" }}>

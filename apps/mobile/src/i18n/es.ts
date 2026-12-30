@@ -6239,9 +6239,10 @@ export const es: Dict = {
   "price.cost.rejSupplierTax": "Impuesto no guardado: este artículo toma el impuesto de su proveedor. Cambie la tasa en el proveedor",
   "att.rejected.price": "Precio del grupo no guardado",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {who} puso {sent} — se mantuvo {kept} según el costo",
-  "price.recalc.attNoWho": "{name}: se envió el precio {sent} — se mantuvo {kept} según el costo",
-  "price.recalc.chip": "Precio según costo",
+  "price.recalc.att": "{kept}, no {sent}",
+  "price.recalc.why": "Se calcula del costo y margen",
+  "price.recalc.whyWho": "Se calcula del costo y margen. {who}: {sent}",
+  "price.recalc.chip": "Precio cambiado",
   "price.fromCost.locked": "La app calcula este precio según el costo. Lo puede cambiar quien ve el costo.",
   "price.quick.title": "Precio",
   "price.quick.save": "Guardar precio",
@@ -8159,4 +8160,7 @@ export const es: Dict = {
   "est5516.revenue": "Ingresos",
   "est5516.spend": "Gastos",
   "est5516.noCost": "Costo sin escribir: {n}",
+  // #5505 — «Требует действия»: the replaced price («att5505»)
+  "att5505.recalcSeen": "Quitado de «Requiere acción»",
+  "att5505.openPrice": "Abrir el precio",
 };
