@@ -1,3 +1,4 @@
+import { conflictLabel } from "./estimateConflict";
 import type { Mode } from "@/data/store";
 import { estimateCents } from "./estimate/sumText";
 import { estimateWaitOf } from "./estimateRemind";
@@ -126,7 +127,7 @@ export const rejectedHint = (r: Pick<RejectedOp, "what" | "href"> & { kind?: Rej
   // copy (a tech where he is not assigned, #2674 Б2′) is told the office does
   r.reason === "estimate_signed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.choice.why" : "est.rej.choice.whyOffice") :
   // #795: another phone saved or sent it first — the edits kept here the same way
-  r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "est.rej.changed.why" : "est.rej.changed.whyOffice") :
+  r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? (mayCopy ? "c5526.why" : "est.rej.changed.whyOffice") :
   // #5152: the estimate is not on the server, all of it is kept here; no client or address to put it to — how to get one
   // #5245: …or it has another client there
   copyMoves(r) && r.estimateEdit ? (mayCopy && r.reason === "estimate_client_changed" ? "est.rej.clientChanged.why" : mayCopy ? (r.labelKey === "est.rej.editsNotSaved" ? "est.rej.editsNotSaved.why" : "est.rej.notSaved.why") : role === "tech" ? "est.rej.notSaved.whyOffice" : "est.rej.notSaved.whyPlace") :
@@ -208,10 +209,12 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const pairedLeads = new Set<string>();
   // a money change the server refused (the store's list — the signed-in person's own): first, the phone showed it as done
   for (const r of extra.rejected ?? []) {
+    // #5505: who changed the estimate, as far as it is known
+    const said = conflictLabel(db, r);
     out.push({
       // the right to copy is the role's alone (access.canCopyRejectedEstimate looks at the role and his visits, never at the mode), so «cloud» here
       // gives the same answer as the window's `store.mode` (#2674 Ж2)
-      id: `rej-${r.id}`, kind: "rejected", refId: r.id, name: "", label: rejectedLabel(r), params: r.what === "module" ? { count: r.count ?? 0 } : {}, chip: "att.rejectedChip",
+      id: `rej-${r.id}`, kind: "rejected", refId: r.id, name: "", label: said?.key ?? rejectedLabel(r), params: r.what === "module" ? { count: r.count ?? 0 } : { ...said?.params }, chip: "att.rejectedChip",
       status: "bad", amountCents: r.amountCents, score: REJECTED_SCORE, href: r.href, ...(r.what === "module" || r.reason ? { hint: rejectedHint(r, role, r.estimateEdit ? mayCopyRejected(db, { role, mode: "cloud", me: db.me }, r, now) : true) } : {}),
       ...(r.estimateEdit && rejectedKeepUntil(r.at) != null ? { hintUntil: rejectedKeepUntil(r.at)! } : {}),
     });
