@@ -88,7 +88,7 @@ describe("app tokens mirror the founder's DS css", () => {
       dimOff: px("draw-print-dim-off"), dimStep: px("draw-print-dim-step"), extGap: px("draw-print-ext-gap"), tick: px("draw-print-tick"),
       numR: px("draw-print-num-r"), dsR: px("draw-print-ds-r"), font: px("draw-print-font"), fontSm: px("draw-print-font-sm"),
       stampH: px("draw-print-stamp-h"), panelMin: px("draw-print-panel-min"), panelGap: px("draw-print-panel-gap"), insetFrac: px("draw-print-inset-frac"), insetW: px("draw-print-inset-w"), insetH: px("draw-print-inset-h"), insetSheetFrac: px("draw-print-inset-sheet-frac"),
-      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"), hatch: px("draw-print-hatch"), hatchStep: px("draw-print-hatch-step"), signW: px("draw-print-sign-w"),
+      guardTickStep: px("draw-print-guard-tick-step"), guardTickW: px("draw-print-guard-tick-w"), guardTickLen: px("draw-print-guard-tick-len"), removeDash: px("draw-print-remove-dash"), removeGap: px("draw-print-remove-gap"), endCapLen: px("draw-print-end-cap-len"), endCapW: px("draw-print-end-cap-w"), hatch: px("draw-print-hatch"), hatchStep: px("draw-print-hatch-step"), hatchSlant: px("draw-print-hatch-slant"), signW: px("draw-print-sign-w"),
     });
   });
   it("the shop drawings' sheet (#1349)", () => {

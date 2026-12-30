@@ -41,4 +41,10 @@ function roofPng(w = 240, h = 520, S = 3, bar = null) {
   }
   return rgbPng(W, H, px);
 }
-module.exports = { roofPng };
+/** the left half one colour, the right half another: a dark roof and a light yard, for what must be seen over both (#5537) */
+function halvesPng(left, right, w = 240, h = 520) {
+  const px = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < w * h; i++) px.set(i % w < w / 2 ? left : right, i * 3);
+  return rgbPng(w, h, px);
+}
+module.exports = { roofPng, halvesPng };

@@ -45,16 +45,33 @@ export function signLine(a: Pt, b: Pt, toFace: Pt): SignLine {
 export const mitre = (p: Pt, q: Pt): Pt => { const k = Math.max(1 + p[0] * q[0] + p[1] * q[1], 0.35); return [(p[0] + q[0]) / k, (p[1] + q[1]) / k]; };
 
 /** the band on the house's side of a gutter, from `from` px off its line, `w` wide; it meets its neighbour's in a corner */
-export const shadeBand = (l: SignLine, from: number, w: number): [Pt, Pt, Pt, Pt] => [along(l.a, l.oa, -from), along(l.b, l.ob, -from), along(l.b, l.ob, -from - w), along(l.a, l.oa, -from - w)];
-/** the same side on paper: short slant strokes, every `step` */
-export function hatch(l: SignLine, from: number, w: number, step: number): Pt[][] {
-  const out: Pt[][] = [];
-  for (let t = step / 2; t < l.L - 2; t += step) { const p = along(along(l.a, l.u, t), l.n, -from); out.push([p, along(along(p, l.n, -w * 0.75), l.u, -w * 0.5)]); }
-  return out;
-}
-
+export const houseBand = (l: SignLine, from: number, w: number): [Pt, Pt, Pt, Pt] => [along(l.a, l.oa, -from), along(l.b, l.ob, -from), along(l.b, l.ob, -from - w), along(l.a, l.oa, -from - w)];
 /** the part of a line that is drawn, px along it from its start: `seen` of `mesh` and `gone` — a near canvas has miles of a gutter past the screen, no strokes are made there */
 const ALL: Pt = [0, Infinity];
+
+/** the house's side of a gutter: short slant strokes to the house (#5537, the founder 30.12: «Давай штрихи к дому» — over a photo of a roof a soft shade was not seen).
+ *  From `from` px off the line, `w` deep, one every `step`, leaning by `slant` — the same way round the whole house, whichever way a gutter was drawn. They keep
+ *  `ends` px off the ends and are broken round what stands on the line (`busy`: where along it, half its size). A small gutter has small strokes, at least one */
+export function hatch(l: SignLine, q: { from: number; w: number; step: number; slant: number }, ends: Pt, busy: readonly (readonly [number, number])[], seen: Pt = ALL): Pt[][] {
+  const k = clamp(l.L / HATCH_FULL, 0.4, 1), w = q.w * k, lean = q.slant * k * (l.n[0] * l.u[1] - l.n[1] * l.u[0] < 0 ? -1 : 1), half = Math.abs(lean) / 2, out: Pt[][] = [];
+  const a = ends[0] * k + half, room = l.L - ends[1] * k - half - a, n = Math.max(1, Math.floor(room / q.step) + 1), gap = n > 1 ? room / (n - 1) : 0;
+  for (let i = gap ? Math.max(0, Math.floor((seen[0] - a) / gap)) : 0; i < n && (!gap || a + (i - 1) * gap <= seen[1]); i++) {
+    const t = gap ? a + i * gap : l.L / 2;
+    if (seen[1] <= seen[0] || busy.some(([c, r]) => Math.abs(t - c) < r + half)) continue;
+    out.push([along(along(l.a, l.u, t - lean / 2), l.n, -q.from), along(along(l.a, l.u, t + lean / 2), l.n, -q.from - w)]);
+  }
+  // a wall of three feet with a downspout in the middle of it: an upright stroke on each side of the mark — it says where the house is too
+  if (!out.length && l.L < 2 * HATCH_FULL && seen[1] > seen[0]) for (const t of [l.L / 6, (l.L * 5) / 6]) if (!busy.some(([c, r]) => Math.abs(t - c) < r)) out.push([along(along(l.a, l.u, t), l.n, -q.from), along(along(l.a, l.u, t), l.n, -q.from - w)]);
+  return out;
+}
+/** a gutter shorter than this has smaller strokes, px */
+const HATCH_FULL = 32;
+/** how far from a corner the strokes of a gutter start: `other` — the way along the other gutter. The house inside the corner — each keeps to its half of it, `deep` px deep */
+export function hatchEnd(l: SignLine, way: Pt, other: Pt, deep: number, least: number): number {
+  if (l.n[0] * other[0] + l.n[1] * other[1] > -0.05) return least;
+  const c = clamp(way[0] * other[0] + way[1] * other[1], -0.99, 0.99);
+  return Math.max(least, Math.min(deep * 2.5, deep * Math.sqrt((1 + c) / (1 - c)) + least / 2));
+}
 
 /** a guard along the face: an outer line and ties to the gutter — a mesh, never strokes across the line (they read as «crossed out», the founder 28.12). It keeps
  *  off a corner and is broken round a downspout (`busy`: where along the gutter, half its size). `end` — how far along it is guarded; `rare` — ties so many times rarer (a paper of a very long drawing) */
