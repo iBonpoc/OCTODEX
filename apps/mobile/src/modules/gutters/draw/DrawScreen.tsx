@@ -736,6 +736,7 @@ function DrawCanvas() {
     minDistance: DRAW_SLOP_PX,
     simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: (e) => {
+      if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; } // #5535: a new touch — a pinch, a line from this end, a label — comes instead of the window a tap was about to open
       setTouching(true);
       downAt.current = pt(e);
       downTime.current = Date.now();

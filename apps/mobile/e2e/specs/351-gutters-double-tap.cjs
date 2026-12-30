@@ -109,6 +109,19 @@ exports.run = async (h) => {
 
   // #1855 (founder 16.11: «выбираю End Cap и нажимаю удалить — удаляется весь желоб»): one tap on a cap picks the cap — the chip
   // says «End cap» — and 🗑 takes the cap off; the gutter stays; «Отменить» puts the cap back
+  // #5535: a finger that comes down again before the window is there (a line from this end, a hold, a pinch) comes instead of it
+  await pastDoubleTap(p);
+  await canvasAt(p, capAt[0], capAt[1]);
+  const down0 = Date.now();
+  await p.mouse.click(...capAt);
+  await p.mouse.down();
+  const quick = Date.now() - down0 < 250; // a loaded machine was too slow for the second press: nothing to say
+  await p.waitForFunction((t0) => performance.now() - t0 > 380, await p.evaluate(() => performance.now()), { polling: 20 });
+  h.expect(!quick || (await tid("end-sheet").count()) === 0, "#5535: a new touch within the double-tap time: no window under the finger");
+  await p.mouse.up();
+  await pastDoubleTap(p);
+  if (await tid("end-sheet").count()) await closeSheet();
+
   const runsN = (await els()).filter((e) => e.kind === "run").length;
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
