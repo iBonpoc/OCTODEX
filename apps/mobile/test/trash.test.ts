@@ -8,7 +8,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead, TrashKind } from "../src/data/types";
-import { canTrash, clientHas, trashFacts, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
+import { canTrash, newerEstimate, trashChain, clientHas, trashFacts, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
 import gutters from "../src/modules/gutters/module";
 import { registerModule } from "../src/modules/registry";
 import { newEstimateId } from "../src/modules/gutters/estimateLink";
@@ -66,7 +66,7 @@ describe("unit:trash — what a client has: «Удалить нельзя» name
 });
 
 describe("unit:trash — the third line of «Корзина»: what the record is told by", () => {
-  const w = { money: (c: number) => `$${(c / 100).toFixed(2)}`, day: (iso: string) => iso.slice(0, 10) };
+  const w = { money: (c: number) => `$${(c / 100).toFixed(2)}`, moneyWhole: (c: number) => `$${Math.round(c / 100)}`, day: (iso: string) => iso.slice(0, 10) };
   const c = { ...seed.customers[0]!, id: "C", name: "Rosa", phone: "6265550100" };
   const line = (d: DB, kind: TrashKind, id: string) => {
     const gone = moveToTrash(d, kind, [id], AT, "director");
@@ -93,7 +93,26 @@ describe("unit:trash — the third line of «Корзина»: what the record i
   it("С8: the server's line says the same", () => {
     const r = trashFromServer({ items: [{ kind: "estimate", object_id: "E", number: "EST-1", title: "Roof", customer: "Rosa", amount_cents: 54000, deleted_at: AT }, { kind: "customer", object_id: "C", label: "Rosa", phone: "6265550100", deleted_at: AT }, { kind: "expense", object_id: "X", vendor: "Depot", amount_cents: 1234, entered_at: AT, deleted_at: AT }], estimate_ids: [] });
     const d = { trash: r.trash, leads: [], customers: [] };
-    expect(r.trash!.map((x) => trashFacts(d, x, w))).toEqual(["EST-1 · Rosa · $540.00", "(626) 555-0100", "$12.34 · 2026-12-30"]);
+    expect(r.trash!.map((x) => trashFacts(d, x, w))).toEqual(["EST-1 · Rosa · $540", "(626) 555-0100", "$12.34 · 2026-12-30"]);
+  });
+});
+
+describe("unit:trash — what comes back with it (К1 review)", () => {
+  it("С9: a lead whose client is in «Корзина» too: the client first; there already — nothing; not in it — no way", () => {
+    const at = "2026-12-30T10:00:00.000Z";
+    const x = (kind: "lead" | "customer", objectId: string, more = {}) => ({ id: `t-${objectId}`, kind, objectId, label: "", at, byId: "u", ...more });
+    const d = base({ leads: [], customers: [], trash: [x("lead", "L", { customerId: "C" }), x("customer", "C")] as DB["trash"] });
+    expect(trashChain(d, { kind: "lead", id: "L" })).toEqual(["C", "L"]);
+    expect(trashChain({ ...d, customers: [{ ...seed.customers[0]!, id: "C" }] }, { kind: "customer", id: "C" })).toEqual([]);
+    expect(trashChain(d, { kind: "lead", id: "nobody" })).toBeNull();
+  });
+  it("С10: an old draft is back and its measurement has a newer estimate — that one is named; an older or a declined one is not", () => {
+    const e = (id: string, number: string, status = "draft") => ({ ...seed.estimates[0]!, id, number, status }) as DB["estimates"][number];
+    const things = (x: { id: string }) => (x.id === "other" ? ["m2"] : ["m1"]);
+    const find = (...list: DB["estimates"]) => newerEstimate({ estimates: list }, "old", things as never)?.id;
+    expect(find(e("old", "EST-0009"), e("new", "EST-0010"), e("other", "EST-0011"))).toBe("new");
+    expect(find(e("old", "EST-0009"), e("a", "EST-0008"), e("b", "EST-0012", "declined"))).toBeUndefined();
+    expect(newerEstimate({ estimates: [e("old", "EST-0009"), e("new", "EST-0010")] }, "old", () => [])).toBeUndefined();
   });
 });
 

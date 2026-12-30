@@ -12,6 +12,7 @@ import { useStore, type StuckOp } from "@/data/store";
 import type { RejectedOp } from "@/data/outboxRejected";
 import { rejectedHint, rejectedKeepUntil, rejectedLabel, rejectedOpens } from "@/features/attention";
 import { ExpenseRejected } from "@/features/ExpenseRejected";
+import { useTrashResend } from "@/features/TrashResend";
 import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { useI18n } from "@/i18n";
 import { stuckKindKey } from "@/data/syncLink";
@@ -99,6 +100,9 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
   const toast = useToast();
   // #4601 C: a refused client edit — what the other phone changed and «Сохранить мои»
   const resave = useClientResave(r);
+  // #5432: his client or lead is in «Корзина»
+  const resend = useTrashResend(r);
+  const kept = !!r.estimateEdit || !!r.clientEdit || !!r.again;
   return (
     <Card status="bad">
       <View testID={`rejected-${r.id}`} style={{ gap: space[2] }}>
@@ -126,12 +130,13 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
           {/* #2715: first, but grey — «Профиль и аккаунт» lists the cards: one yellow on a screen (DS §3.1 п.4); yellow in «Требует внимания» only */}
           {choice.can(r) ? <Button testID={`rejected-choose-${r.id}`} label={choice.label(r)} variant="secondary" onPress={() => void choice.choose(r)} /> : null}
           {resave.button}
+          {resend}
           {/* #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить» */}
           <Button
-            label={t(r.estimateEdit || r.clientEdit ? "est.rej.choice.reset" : "sync.rejected.ok")}
-            icon={r.estimateEdit || r.clientEdit ? "trash" : "check"}
+            label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
+            icon={kept ? "trash" : "check"}
             variant="ghost"
-            onPress={() => toast.show(t(r.estimateEdit || r.clientEdit ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
+            onPress={() => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
           />
         </View>
       </View>

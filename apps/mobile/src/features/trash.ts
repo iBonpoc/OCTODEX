@@ -135,10 +135,10 @@ function entryOf(db: DB, kind: TrashKind, id: ID, at: string, role: Role): Trash
  * else the phone; a task — whose it is; an expense — its sum and day. A name is the one this phone has now (a deleted one — its line here).
  * An estimate's sum comes only with a record the person sees (the server's trash_list; what he deleted himself).
  */
-export function trashFacts(db: Pick<DB, "trash" | "leads" | "customers">, x: TrashEntry, w: { money: (cents: number) => string; day: (iso: string) => string }): string | undefined {
+export function trashFacts(db: Pick<DB, "trash" | "leads" | "customers">, x: TrashEntry, w: { money: (cents: number) => string; /** a list: whole dollars (rule 31); an expense — as on its receipt */ moneyWhole: (cents: number) => string; day: (iso: string) => string }): string | undefined {
   const inTrash = (id?: ID) => (id ? db.trash?.find((y) => y.objectId === id)?.label : undefined);
   const who = x.who || db.customers.find((c) => c.id === x.customerId)?.name || db.leads.find((l) => l.id === x.leadId)?.name || inTrash(x.customerId) || inTrash(x.leadId);
-  const sum = x.amountCents === undefined ? undefined : w.money(x.amountCents);
+  const sum = x.amountCents === undefined ? undefined : (x.kind === "estimate" ? w.moneyWhole : w.money)(x.amountCents);
   const parts: Record<TrashKind, (string | undefined)[]> = {
     estimate: [x.number === x.label ? undefined : x.number, who, sum],
     lead: [x.place || (x.phone && formatPhoneUS(x.phone))],
@@ -156,6 +156,26 @@ export function trashParent(db: Pick<DB, "trash" | "leads" | "customers">, x: Tr
   if (there(x.customerId) || (x.parent === "customer" && !db.customers.some((c) => c.id === x.customerId))) return "customer";
   if (there(x.leadId) || (x.parent === "lead" && !db.leads.some((l) => l.id === x.leadId))) return "lead";
   return null;
+}
+
+/** #5432: what to bring back, in its order, so that this client or lead is in the lists again: [] — it is there already; null — not in this «Корзина» */
+export function trashChain(db: Pick<DB, "trash" | "leads" | "customers">, of: { kind: "customer" | "lead"; id: ID }): ID[] | null {
+  if ((of.kind === "lead" ? db.leads : db.customers).some((x) => x.id === of.id)) return [];
+  const x = db.trash?.find((y) => y.kind === of.kind && y.objectId === of.id);
+  if (!x) return null;
+  const first = trashParent(db, x);
+  if (!first) return [x.objectId];
+  const up = first === "customer" && x.customerId ? trashChain(db, { kind: "customer", id: x.customerId }) : null;
+  return up ? [...up, x.objectId] : null;
+}
+
+/** the measurement of a draft that came back has another estimate made after it (#5432): both stay, the person is told of the newer one */
+export function newerEstimate(db: Pick<DB, "estimates">, id: ID, thingsOf: (e: Estimate) => readonly string[]): Estimate | undefined {
+  const e = db.estimates.find((x) => x.id === id);
+  const things = new Set(e ? thingsOf(e) : []);
+  if (!e || !things.size) return undefined;
+  const later = (a: Estimate, b: Estimate) => (!a.number ? 1 : !b.number ? -1 : a.number.localeCompare(b.number, "en", { numeric: true }));
+  return db.estimates.filter((x) => x.id !== id && x.status !== "declined" && thingsOf(x).some((k) => things.has(k)) && later(x, e) > 0).sort(later).at(-1);
 }
 
 /** back in its place; an entry read from the server has no record here — it only leaves «Корзина», the record comes with the next read */

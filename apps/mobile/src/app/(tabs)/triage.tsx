@@ -1,6 +1,7 @@
 import { joinAddress } from "@/features/addressLine";
 import { useRef, useState, type ComponentRef } from "react";
 import { useClientResave } from "@/features/client/ClientResave";
+import { useTrashResend } from "@/features/TrashResend";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { Linking } from "react-native";
 import { useStore, visitContext } from "@/data/store";
@@ -44,6 +45,7 @@ export default function Triage() {
   const curRej = cur?.kind === "rejected" ? rejectedOps.find((x) => x.id === cur.refId) : undefined;
   // its one step when nothing else leads the card (no estimate choice): yellow here (crm-review)
   const resave = useClientResave(curRej, !!curRej && !rejChoice.can(curRej));
+  const resend = useTrashResend(curRej, !!curRej && !rejChoice.can(curRej));
   // the top card also shows how to reach the client and how many other reasons this client has (spec 06, PR7)
   const curSubject = cur ? subjectOf(db, cur) : {};
   const curC = curSubject.customerId ? db.customers.find((c) => c.id === curSubject.customerId) : undefined;
@@ -97,13 +99,14 @@ export default function Triage() {
         const choose = !!rej && rejChoice.can(rej);
         // #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить»
         // #4601 C (crm-review): a client's edit is kept on the card too — «Сбросить правки», not «Понятно»
-        const kept = !!rej?.estimateEdit || !!rej?.clientEdit;
+        const kept = !!rej?.estimateEdit || !!rej?.clientEdit || !!rej?.again;
         return (
           <>
             {/* #2715 Ж5: the main step is what to do with the edits (the estimate it opens is signed and has none of them) */}
             {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={rejChoice.label(rej)} onPress={() => void rejChoice.choose(rej)} /> : null}
             {/* #4601 C: «Сохранить мои» — the card's step when no estimate choice leads it (one yellow, DS §3.1 п.4) */}
             {it.id === cur?.id ? resave.button : null}
+            {it.id === cur?.id ? resend : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
             <Button
               label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}

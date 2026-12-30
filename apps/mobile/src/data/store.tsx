@@ -46,7 +46,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { refreshDemoDates } from "./demoDates";
-import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashParent } from "@/features/trash";
+import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashChain, trashParent } from "@/features/trash";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -81,7 +81,7 @@ import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePers
 import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, isTrashRefusal, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
+import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, isParentInTrash, isTrashRefusal, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 /** #5387: how often a card the device refused is written again */
@@ -373,6 +373,9 @@ interface StoreCtx {
    * null: no such refusal or it kept no edits.
    */
   copyRejectedEstimate: (id: ID) => { estimateId: ID; undo: Undo } | null;
+  /** #5432: «Вернуть клиента» on the card of a change made for a client or a lead that is in «Корзина»: he (and his own client) comes back and the
+   *  change goes again behind him through the queue; the card goes. False — not in this person's «Корзина» and not in the lists: nothing is done */
+  resendAfterTrash: (rejectedId: ID) => boolean;
   /**
    * #4601 «Сохранить мои»: a client's edit the server refused because another phone changed the client first
    * (client_changed_meanwhile) goes again, checked against what the server has now — knowingly over the other phone's
@@ -1820,7 +1823,7 @@ export function StoreProvider({
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
-          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e) || (item.op.k === "estimate.save" || item.op.k === "trash.put" || item.op.k === "trash.restore") && isTrashRefusal(e)) {
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e) || (item.op.k === "estimate.save" || item.op.k === "trash.put" || item.op.k === "trash.restore") && isTrashRefusal(e) || isParentInTrash(e)) {
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
@@ -2939,6 +2942,21 @@ export function StoreProvider({
         if (!dbRef.current.estimates.some((e) => e.id === estimateId)) return null;
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
+      },
+      resendAfterTrash: (rid) => {
+        const rec = rejectedOps.find((x) => x.id === rid);
+        const store = valueRef.current;
+        if (!rec?.again || !store) return false;
+        const { parent, op } = rec.again;
+        const chain = trashChain(dbRef.current, parent);
+        if (!chain) return false;
+        for (const id of chain) if (store.restoreTrash(id) !== "back") return false;
+        // what it makes comes with the read after it, as a restored record of another phone
+        mutate("trash.resend", (d) => ({ ...d }), op);
+        const people = op.k === "lead.add" && rec.form?.k === "lead.new" ? rec.form.people : undefined;
+        if (op.k === "lead.add" && people) mutate("trash.resend", (d) => ({ ...d }), { k: "lead.people", id: op.id, people });
+        dismissRejected(rid);
+        return true;
       },
       resaveRejectedClient: (rid) => {
         const rec = rejectedOps.find((x) => x.id === rid);

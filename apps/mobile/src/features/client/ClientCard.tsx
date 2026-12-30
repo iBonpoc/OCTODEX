@@ -396,6 +396,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     <>
       {enRoute.sheet}
       {dialog}
+      {trash.sheet}
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"

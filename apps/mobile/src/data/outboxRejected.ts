@@ -134,6 +134,9 @@ export const REJECT_REASONS = {
   trash_parentDeleted: "c5432.rej.parent",
   trash_doNotService: "c5432.rej.doNotService",
   trash_refused: "c5432.rej.again",
+  // …and what was made for a client or a lead that went to «Корзина» meanwhile (app.tg_parent_in_trash): kept on the card, sent again after he is back
+  customer_in_trash: "c5432.rej.inTrash.customer",
+  lead_in_trash: "c5432.rej.inTrash.lead",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
@@ -179,6 +182,8 @@ export interface RejectedOp {
   receiptUri?: string;
   /** #5387: …its original instead, not prepared yet: the cloud never gets it as it is (#1558) */
   receiptRaw?: string;
+  /** #5432: refused because this client or lead is in «Корзина»: the change itself, whole — «Вернуть клиента» sends it again (store.resendAfterTrash) */
+  again?: { parent: { kind: "customer" | "lead"; id: string }; op: Op };
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
   /** #5387: what was typed — a new lead or its edit, a new client, a new expense (rejectedForm.ts): the form opens with it */
@@ -247,6 +252,18 @@ const CO_REJ_TITLE = {
   "co.send": "co.rej.sendTitle", "co.revoke": "co.rej.revokeTitle", "co.decline": "co.rej.declineTitle",
 } as const;
 
+/** #5432: what cannot be made while its client or lead is in «Корзина» */
+const AGAIN_TITLE = {
+  "estimate.add": "c5432.rej.lost.estimate", "estimate.save": "c5432.rej.lost.estimate", "task.save": "c5432.rej.lost.task", "lead.add": "c5432.rej.lost.lead",
+  "lead.update": "c5432.rej.lost.leadEdit", "lead.link": "c5432.rej.lost.leadEdit", "lead.convert": "c5432.rej.lost.leadEdit", "lead.book": "c5432.rej.lost.leadEdit",
+} as const;
+/** the server names the parent in its message («customer_in_trash: <id>») */
+function againOf(op: Op, error: string, hint: unknown): RejectedOp["again"] {
+  const id = /_in_trash: ([0-9a-f-]{36})/i.exec(error)?.[1];
+  if ((hint !== "customer_in_trash" && hint !== "lead_in_trash") || !id || !(op.k in AGAIN_TITLE)) return undefined;
+  return { parent: { kind: hint === "lead_in_trash" ? "lead" : "customer", id }, op };
+}
+
 /**
  * a refused op → what to keep about it; null when it is not money. Whose: the op's owner, else the person signed in
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
@@ -263,6 +280,11 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   const op = item.op;
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
+  const again = againOf(op, error, hint);
+  if (again) {
+    const own = op.k === "estimate.save" || op.k === "estimate.add" ? `est-${op.id}` : op.k === "task.save" ? `task-${op.task.id}` : item.id;
+    return { ...base, id: `trash-${owner?.userId ?? "x"}-${own}`, what: "change", href: "/settings/trash", labelKey: AGAIN_TITLE[op.k as keyof typeof AGAIN_TITLE], reason: hint as RejectReason, again };
+  }
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
   const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)

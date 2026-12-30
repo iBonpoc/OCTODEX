@@ -149,6 +149,31 @@ describe("unit:trashStore — #5432", () => {
     expect(server.sends.map((x) => x.op).at(-1)).toMatchObject({ k: "trash.restore", kind: "lead", ids: [L] });
     expect((st(r).restoreTrash as (id: string) => string)("nobody")).toBe("gone");
   });
+  it("С9: a task made for a lead deleted on another phone — «Вернуть лид» on its card brings the lead back and sends the task again", async () => {
+    const LID = "c5432000-0000-4000-8000-0000000000aa";
+    const d = mine();
+    const r = await signedIn({ ...d, leads: d.leads!.map((l) => (l.id === L ? { ...l, id: LID } : l)), tasks: [] });
+    const save = st(r).saveTask as unknown as (t: object) => void;
+    save({ id: "task-new", subjectType: "lead", subjectId: LID, title: "Call back" });
+    await tick();
+    const at = server.sends.findIndex((x) => x.op.k === "task.save");
+    expect(at).toBeGreaterThanOrEqual(0);
+    server.sends[at]!.d.reject(new PermanentError(`lead_in_trash: ${LID}`, 409, "22023", "lead_in_trash"));
+    await settle();
+    await tick();
+    const entry = { id: "tr1", kind: "lead", objectId: LID, label: "Spam Lead", at: new Date().toISOString(), byId: "u1" } as TrashEntry;
+    server.loads.splice(0).forEach((x) => x.resolve({ ...company(), leads: company().leads, tasks: [], trash: [entry], trashedEstimates: [] }));
+    await settle();
+    const card = (st(r).rejectedOps as { id: string; reason?: string }[]).find((x) => x.reason === "lead_in_trash")!;
+    expect(card).toBeTruthy();
+    const n = server.sends.length;
+    expect((st(r).resendAfterTrash as (id: string) => boolean)(card.id)).toBe(true);
+    await tick();
+    server.sends[n]!.d.resolve();
+    await tick();
+    expect(server.sends.slice(n).map((x) => x.op)).toMatchObject([{ k: "trash.restore", kind: "lead", ids: [LID] }, { k: "task.save", task: { id: "task-new", title: "Call back" } }]);
+    expect((st(r).rejectedOps as { id: string }[]).some((x) => x.id === card.id)).toBe(false);
+  }, 30_000);
   it("what cannot be deleted and another person's record are not touched", async () => {
     const d = company();
     const sent = d.estimates.find((e) => e.status !== "draft")!;

@@ -57,6 +57,8 @@ export const isTrashRefusal = (e: unknown) => {
   const hint = field(e, "hint");
   return hint === ESTIMATE_IN_TRASH || (typeof hint === "string" && hint.startsWith("trash_") && hint !== "trash_refused");
 };
+/** #5432: …and what was made for a client or a lead that is there (app.tg_parent_in_trash) — any change */
+export const isParentInTrash = (e: unknown) => ["customer_in_trash", "lead_in_trash"].includes(String(field(e, "hint")));
 /** #1633 A2: the server's «no rights» (42501) — not a module that is off (its own card) */
 export const isAccessDenied = (e: unknown) => String(field(e, "code") ?? "") === "42501" && !isModuleInactive(e) && field(e, "hint") !== LEAD_ASSIGNEE_GONE;
 /** the hint of a refused module.op whose module is not active on the server (cloud/ops.ts; spec 33 П21.1) */
