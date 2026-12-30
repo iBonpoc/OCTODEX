@@ -100,7 +100,7 @@ describe("a finger drags a part (#5149: 485 ms a frame on the phone)", () => {
   it("the canvas asks through them", () => {
     const src = readFileSync(new URL("../src/modules/gutters/draw/DrawScreen.tsx", import.meta.url), "utf8");
     expect(src).toMatch(/frameView\(\{ view, touched: touched\.current, drawing, settled, fit:/);
-    expect(src).toMatch(/wordsKept\.current \? \{ kept: wordsKept\.current \}/);
+    expect(src).toMatch(/keptHere \? \{ kept: keptHere\.words \}/);
     // (the one left is the press on «Весь рисунок»)
     expect(src.match(/\bfit\(drawing,/g)).toHaveLength(1);
   });
