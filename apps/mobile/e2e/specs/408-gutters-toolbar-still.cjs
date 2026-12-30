@@ -69,7 +69,7 @@ exports.run = async (h) => {
   // the toolbar on a side: the chip stays in the bottom corner (not over the toolbar's top, mid-screen), the toolbar keeps its place
   const firstRun = (await els()).find((e) => e.kind === "run");
   const pickFirst = async () => {
-    const fb = await p.locator(`[id="face-${firstRun.id}"]`).first().boundingBox();
+    const fb = await p.locator(`[id="run-${firstRun.id}"]`).first().boundingBox();
     await p.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
     await tid("draw-selected").waitFor({ timeout: 3000 });
   };
@@ -128,7 +128,7 @@ exports.run = async (h) => {
   h.expect(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid="draw-tool-ds"]'), at), "the «Водосток» cell is over the gutter");
   // …and the gutter really runs under that point: a tap that got through would find it
   const under = (await els()).filter((e) => e.kind === "run").find((e) => e.id !== firstRun.id);
-  const ub = await p.locator(`[id="face-${under.id}"]`).first().boundingBox();
+  const ub = await p.locator(`[id="run-${under.id}"]`).first().boundingBox();
   h.expect(!!ub && ub.x <= at[0] && ub.x + ub.width >= at[0] && Math.abs(ub.y + ub.height / 2 - at[1]) <= 12, `the second gutter passes under the cell (${JSON.stringify(ub)}, cell centre ${at})`);
   const before = await kinds();
 
@@ -158,7 +158,7 @@ exports.run = async (h) => {
   // a sentinel, so the check above is not read too early: a tap on the FIRST gutter puts its downspout — taps are handled in order,
   // so once it is there every tap on the cell was handled too; still one downspout, and on the first gutter
   const first = firstRun; // the one drawn first, high on the canvas
-  const fb = await p.locator(`[id="face-${first.id}"]`).first().boundingBox();
+  const fb = await p.locator(`[id="run-${first.id}"]`).first().boundingBox();
   await p.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "downspout"), KEY, { timeout: 5000 }).catch(() => h.expect(false, "the sentinel tap on the first gutter puts a downspout"));
   const dss = (await els()).filter((e) => e.kind === "downspout");

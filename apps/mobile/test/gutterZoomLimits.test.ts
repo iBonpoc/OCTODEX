@@ -61,7 +61,7 @@ describe("commitView / clampView: the committed view is inside the limits", () =
 describe("the time of a scene at the extreme scales (the speed bench's idea, in units: a big drawing, the farthest and the nearest)", () => {
   const big: Drawing = { runs: Array.from({ length: 60 }, (_, i) => ({ id: `r${i}`, a: [i * 100, 0] as P, b: [i * 100 + 90, 400] as P, attrs })), downspouts: [] };
   const lim = zoomLimits(big.runs.flatMap((r) => [r.a, r.b]), vp, 32, sizes.hitMin);
-  const opts = (view: View) => ({ view, viewport: vp, fontSize: 14, padX: 4, gap: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}` });
+  const opts = (view: View) => ({ view, viewport: vp, fontSize: 14, padX: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}` });
   // machine-independent (#1680): not a clock threshold (it flaked on a loaded GitHub runner — 214 ms > 160 in #1674) but
   // the extreme scales against the fitted view on the same machine, in the same run. Each is warmed once, then the best of
   // 5 (a slow moment of the machine only adds time, the best is the work itself). Today the nearest is ~9× the fitted

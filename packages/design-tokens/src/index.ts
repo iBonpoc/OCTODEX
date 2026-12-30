@@ -855,7 +855,7 @@ export const print = {
 /** sizes on the drawing canvas (design/gorix-ds/tokens/foundation.css --draw-*): line widths, a downspout, a node,
  *  the gap between a length label and its line; colours are themes[t].drawing;
  *  a run's guard (a module's drawing, #3352): cross ticks of `part.guard` every `guardTickStep`, `guardTickW` thick, `guardTickLen` long;
- *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off, `removeW` thick;
+ *  a part to remove / the old part of a replacement: a dashed line `removeDash` on, `removeGap` off;
  *  in 3D (#5149) what stands behind the house is seen through it in its own colour by a thin fine dash (`behindW`, `behindDash` / `behindGap`);
  *  an end cap (#3443, spec 77): a short bar across the run's end, `endCapLen` long, `endCapW` thick, the run's own colour — a downspout stays a circle/square (`dsR`);
  *  «Обвести по фото» (#3557, DS §19а): the photo's ruler — a thin straight line `rulerW`; a point put on the photo — an aim: a ring `aim`
@@ -865,7 +865,26 @@ export const print = {
  *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, removeW: 2, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+/** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
+ *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
+ *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least, `dsHeld` in the hand); `tight` two marks nearer than this stand in one frame;
+ *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `shade` the soft band on the house's side, `shadeInk` /
+ *  `shadeInkLight` / `shadePhoto` — how strong at the line; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
+ *  `crossStep`, `oldOff` from the new line (past a guard — `oldOffMesh`); `cornerIn` / `cornerOut` the legs of an inside and an outside corner; `shield` half of a splash
+ *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
+export const drawSign = {
+  near: [11, 17], dsNear: [4, 16],
+  ds: [7, 14], dsMin: 4, dsHeld: 28, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
+  run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
+  shade: [6, 13], shadeInk: 0.36, shadeInkLight: 0.34, shadePhoto: 0.62,
+  mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],
+  cross: [2.8, 3.8], crossStep: [20, 34], crossW: 1.8, oldW: 1.2, oldOff: 7.5, oldOffMesh: [11, 15],
+  cornerIn: [6, 11], cornerOut: [6, 10], cornerW: [1.6, 2],
+  shield: [5.2, 11], shieldH: [4.4, 7], shieldW: [1.5, 2],
+  cap: [4, 7], capW: 2.8, warn: 7, pick: 2.5,
+  handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [2.6, 3.4], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], fade: 0.55, leadW: 1, oneFar: 8,
+} as const;
 /** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
  *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.
  *  The colours of `drawing` stand out from every shade of them by 3 : 1, a wall — from the ground (tested by the module) */
@@ -878,8 +897,9 @@ export const houseInk = {
  *  `pageW`: the estimate's page — one sheet for the phone (/p/) and the paper, so built for the narrow one;
  *  `panelMin`: a contour drawn smaller than this on the shared scale gets its own panel and scale (#1091), `panelGap`: between panels; `insetFrac`: a section drawn shorter than this part of the panel's width gets an enlarged inset (#1190), `insetW` × `insetH`: its frame, `insetSheetFrac`: at most this part of a narrow sheet's width (wider only for long words) */
 export const drawingPrint = {
-  sheetW: 800, pageW: 420, margin: 24, runW: 2.5, thinW: 1, dimOff: 30, dimStep: 18, extGap: 4, tick: 5, numR: 10, dsR: 6, font: 13, fontSm: 11, stampH: 76, scalePx: 120, panelMin: 120, panelGap: 28, insetFrac: 0.1, insetW: 190, insetH: 96, insetSheetFrac: 0.5,
+  sheetW: 800, pageW: 420, margin: 24, runW: 2.5, thinW: 1, dimOff: 30, dimStep: 18, extGap: 4, tick: 5, numR: 10, dsR: 6, font: 13, fontSm: 11, stampH: 76, panelMin: 120, panelGap: 28, insetFrac: 0.1, insetW: 190, insetH: 96, insetSheetFrac: 0.5,
   guardTickStep: 4, guardTickW: 0.75, guardTickLen: 6, removeDash: 4, removeGap: 3, endCapLen: 9, endCapW: 1.5,
+  hatch: 9, hatchStep: 11, signW: 0.7,
 } as const;
 
 /**
@@ -914,5 +934,5 @@ export function statusGlyph(status: StatusName, draft?: boolean): "ok" | "info" 
 /** Estimate follow-up thresholds. Lead thresholds are company settings (apps/mobile/src/features/leadSettings.ts), not tokens. */
 export const timing = { estimateWarnDays: 2, estimateBadDays: 5 } as const;
 
-export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, highContrast, statusIcon, timing, print, drawing, drawingPrint, shopSheet } as const;
+export const tokens = { font, space, spaceHalf, rhythm, radius, size, motion, z, component, breakpoint, layout, themes, highContrast, statusIcon, timing, print, drawing, drawSign, drawingPrint, shopSheet } as const;
 export type Tokens = typeof tokens;

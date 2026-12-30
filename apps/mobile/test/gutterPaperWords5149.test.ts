@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawingPrint as DP } from "@octo/design-tokens";
+import { SQUARE } from "../src/modules/gutters/canvas/dsMark";
 import { blueprint } from "../src/modules/gutters/view/blueprint";
 import { tFor } from "../src/i18n/translate";
 import { DEMO_HOUSES, demoHouseOf } from "./fixtures/gutterHouses";
@@ -10,7 +11,9 @@ const hit = (a: Box, b: Box) => a.x0 < b.x1 - 0.5 && b.x0 < a.x1 - 0.5 && a.y0 <
 const sheet = (h: (typeof DEMO_HOUSES)[number], w: number, lang: "en" | "ru" | "es", rules: object | null = {}) => {
   const d = demoHouseOf(h), items = blueprint(d, tFor(lang), { company: "C", address: "1 Main", date: "1/1/2026", rough: false, rules }, w).items;
   const texts = items.flatMap((i) => { if (i.t !== "x") return []; const W = i.s.length * i.fs * 0.55, x0 = i.anchor === "middle" ? i.x - W / 2 : i.anchor === "end" ? i.x - W : i.x; return [{ s: i.s, box: { x0, x1: x0 + W, y0: i.y - i.fs * 0.72, y1: i.y } }]; });
-  const marks = items.flatMap((i) => (i.t === "r" && Math.abs(i.w - i.h) < 0.2 && i.w <= 2 * DP.dsR ? [{ x0: i.x, y0: i.y, x1: i.x + i.w, y1: i.y + i.h }] : []));
+  // (a downspout's square is filled, #5521: four strokes of its outline, one after another)
+  const edge = items.flatMap((i) => (i.t === "l" && i.ink === "ink" && i.sw === DP.thinW * 1.5 && Math.abs(Math.hypot(i.x2 - i.x1, i.y2 - i.y1) - 2 * DP.dsR * SQUARE) < 0.3 && (i.x1 === i.x2 || i.y1 === i.y2) ? [i] : []));
+  const marks = edge.flatMap((_, k) => { if (k % 4) return []; const q = edge.slice(k, k + 4), xs = q.flatMap((l) => [l.x1, l.x2]), ys = q.flatMap((l) => [l.y1, l.y2]); return [{ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }]; });
   const circles = items.flatMap((i) => (i.t === "c" ? [{ x0: i.cx - i.r, y0: i.cy - i.r, x1: i.cx + i.r, y1: i.cy + i.r }] : []));
   return { d, texts, marks, circles };
 };

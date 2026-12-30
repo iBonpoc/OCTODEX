@@ -1,12 +1,9 @@
 /**
  * The mark of a downspout by its kind (#4157, founder 10.12: «пусть они будут отмечены так же, как и значки — или круглые, или
  * квадратные, или круглые с рёбрами, или квадратные с рёбрами»; variant Б′ by design- and crm-review): a rounded square for a
- * rectangular downspout, a disc for a round one; ribs are the shape's own edge — notches on the sides of the square, teeth round the
- * disc (as the kind icons `dsRectRibbed` / `dsRoundRibbed`), not a dashed ring: the dash on the canvas is taken (a place to stick,
- * the splash of a corner, the face). The same size as the old disc (`DS_MARK_R`), so «D1» fits inside. Pure: the canvas draws the
- * path, the PDF drawing (view/blueprint.ts) the same outline from its own primitives.
- *
- * Every proportion is of the mark's radius (`drawing.dsR + drawing.nodeR`), no size of its own (rule 1).
+ * rectangular downspout, a disc for a round one; ribs — two strokes inside it. Since #5521 the mark is small and «D1» stands beside it (the
+ * founder 28.12: «сильно большой значок… получается какое-то пятно»): its size is `drawSign.ds`, px on the screen. Pure: the canvas draws
+ * the path, the PDF drawing (view/blueprint.ts) the same outline from its own primitives.
  */
 import { drawing } from "@octo/design-tokens";
 import { dsKindOfDs, type DsKindKey } from "./attrs";
@@ -15,20 +12,11 @@ export type DsMarkKind = DsKindKey;
 /** #495 а PR-2: a chain (`chain`) has its own mark whatever pipe is stored under it */
 export const dsMarkKind = (shape: string | undefined, style: string | undefined, chain?: true): DsMarkKind => dsKindOfDs({ shape: shape ?? "rect", ...(style ? { dsStyle: style } : {}), ...(chain ? { chain } : {}) }).key;
 
-/** an outlet only (#4160; leader's decision 11.12, design-review — variant (3)): the same shape, this part of the mark's radius, no number
- *  inside — its «O1» stands beside it in the canvas's own labels; small, as an outlet is a hole in the gutter, not a pipe down the wall */
+/** the PAPER's own proportions (view/blueprint.ts): an outlet alone is this part of the mark; half the side of the square, of its radius */
 export const OUTLET = 0.6;
-/** half the side of the square: a little under the radius, so the square looks as big as the disc */
 export const SQUARE = 0.95;
-/** the square's corner radius, of its half side */
-export const SQUARE_ROUND = 0.3;
-/** a notch of a ribbed square: how deep, and half how tall, of its half side (one in the middle of the left and the right side) */
-export const NOTCH_DEPTH = 0.28;
-export const NOTCH_HALF = 0.28;
-/** the teeth of a ribbed disc: how many, and how far out and in of the radius */
-export const TEETH = 14;
-export const TOOTH_OUT = 1.08;
-export const TOOTH_IN = 0.9;
+/** the square's corner on the canvas, of its side (never more than 2 px) */
+const SQUARE_ROUND = 0.18;
 
 /** the PDF drawing (black on paper, the name beside the mark): a ribbed square has two ribs inside, as the icon `dsRectRibbed` —
  *  at this part of the half side across, this part along; a ribbed disc — short ticks out of the circle, this many, this long of r */
@@ -38,7 +26,7 @@ export const PRINT_TEETH = 8;
 export const PRINT_TOOTH = 1.4;
 
 /** #495 а PR-2 (П49): a rain chain — an upright capsule (a link of the chain, as the icon `dsChain`): this part of the radius across, this
- *  part along; «D1» still fits inside. On paper (view/blueprint.ts) — the disc and a small link over and under it, of `PRINT_LINK` of r */
+ *  part along. On paper (view/blueprint.ts) — the disc and a small link over and under it, of `PRINT_LINK` of r */
 export const CHAIN_HALF_W = 0.78;
 export const CHAIN_HALF_H = 1.12;
 export const PRINT_LINK = 0.4;
@@ -48,55 +36,24 @@ const n = (v: number) => Math.round(v * 100) / 100;
 export const isSquare = (k: DsMarkKind) => k === "rectPlain" || k === "rectRibbed";
 export const isRibbed = (k: DsMarkKind) => k === "rectRibbed" || k === "roundRibbed";
 
-/** the outline of a ribbed disc: points out and in in turn, starting at 3 o'clock */
-export function teethPoints(cx: number, cy: number, r: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (let k = 0; k < TEETH * 2; k++) {
-    const a = (Math.PI * k) / TEETH;
-    const rr = r * (k % 2 ? TOOTH_IN : TOOTH_OUT);
-    out.push([n(cx + rr * Math.cos(a)), n(cy + rr * Math.sin(a))]);
-  }
-  return out;
-}
-
-/**
- * The SVG path of the mark centred at (cx, cy) with the radius r. `alongX` — the gutter runs more across than up the screen: the notches
- * of a ribbed square go on the top and the bottom, the sides the gutter does not enter (on the left and the right the gutter's own line
- * filled them — the 820 shots of #4157, the crm-review's risk); a gutter up the screen — on the left and the right.
- * `more` — the same mark made wider by so many px on the left and on the right (#5149: «D9 · 20′» inside it): the ends keep the shape of the kind.
- */
-export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, r: number, alongX = false, more: readonly [number, number] = [0, 0]): string {
-  const [mL, mR] = more;
-  if (kind === "roundPlain" && mL + mR > 0) return `M${n(cx - mL)} ${n(cy - r)}H${n(cx + mR)}a${n(r)} ${n(r)} 0 0 1 0 ${n(2 * r)}H${n(cx - mL)}a${n(r)} ${n(r)} 0 0 1 0 ${n(-2 * r)}Z`;
-  if (kind === "roundPlain") return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
+/** the outline of the mark in a square `size` across round (cx, cy): a square for a rectangular downspout, a disc for a round one, a capsule for a chain */
+export function dsMarkPath(kind: DsMarkKind, cx: number, cy: number, size: number): string {
+  const r = size / 2;
   if (kind === "chain") {
     // two half-circles joined by the straight sides, clockwise from the top of the right side
-    const w = r * CHAIN_HALF_W;
-    const h = r * CHAIN_HALF_H - w;
+    const w = r * CHAIN_HALF_W, h = r * CHAIN_HALF_H - w;
     return `M${n(cx + w)} ${n(cy - h)}V${n(cy + h)}a${n(w)} ${n(w)} 0 0 1 ${n(-2 * w)} 0V${n(cy - h)}a${n(w)} ${n(w)} 0 0 1 ${n(2 * w)} 0Z`;
   }
-  if (kind === "roundRibbed") return "M" + (mL + mR > 0 ? teethPoints(cx, cy, r).flatMap(([x, y]) => (Math.abs(x - cx) < 0.01 ? (y > cy ? [[n(x + mR), y], [n(x - mL), y]] : [[n(x - mL), y], [n(x + mR), y]]) : [[n(x + (x > cx ? mR : -mL)), y]])) : teethPoints(cx, cy, r)).map(([x, y]) => `${x} ${y}`).join("L") + "Z";
-  const R = r * SQUARE;
-  const q = R * SQUARE_ROUND;
-  const [x0, x1, y0, y1] = [cx - R - mL, cx + R + mR, cy - R, cy + R];
-  const rib = kind === "rectRibbed";
-  const d = R * NOTCH_DEPTH;
-  const h = R * NOTCH_HALF;
-  // the notch stays on the mark when it stands aside of its point (a corner is there)
-  const nx = Math.min(Math.max(cx, x0 + q + h), x1 - q - h);
-  // clockwise from the top-left: top (→), right (↓), bottom (←), left (↑); a notch in the middle of a side goes inwards
-  const top = rib && alongX ? `H${n(nx - h)}v${n(d)}h${n(2 * h)}v${n(-d)}` : "";
-  const right = rib && !alongX ? `V${n(cy - h)}h${n(-d)}v${n(2 * h)}h${n(d)}` : "";
-  const bottom = rib && alongX ? `H${n(nx + h)}v${n(-d)}h${n(-2 * h)}v${n(d)}` : "";
-  const left = rib && !alongX ? `V${n(cy + h)}h${n(d)}v${n(-2 * h)}h${n(-d)}` : "";
-  return (
-    `M${n(x0 + q)} ${n(y0)}${top}H${n(x1 - q)}Q${n(x1)} ${n(y0)} ${n(x1)} ${n(y0 + q)}${right}V${n(y1 - q)}` +
-    `Q${n(x1)} ${n(y1)} ${n(x1 - q)} ${n(y1)}${bottom}H${n(x0 + q)}Q${n(x0)} ${n(y1)} ${n(x0)} ${n(y1 - q)}${left}V${n(y0 + q)}` +
-    `Q${n(x0)} ${n(y0)} ${n(x0 + q)} ${n(y0)}Z`
-  );
+  if (!isSquare(kind)) return `M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z`;
+  const q = Math.min(2, size * SQUARE_ROUND), side = size - 2 * q;
+  return `M${n(cx - r + q)} ${n(cy - r)}h${n(side)}a${n(q)} ${n(q)} 0 0 1 ${n(q)} ${n(q)}v${n(side)}a${n(q)} ${n(q)} 0 0 1 ${n(-q)} ${n(q)}h${n(-side)}a${n(q)} ${n(q)} 0 0 1 ${n(-q)} ${n(-q)}v${n(-side)}a${n(q)} ${n(q)} 0 0 1 ${n(q)} ${n(-q)}Z`;
 }
+/** the ribs of a corrugated one — two strokes inside the mark; a mark this small says its shape only */
+export const RIBS_FROM = 7;
+export const dsRibsPath = (kind: DsMarkKind, cx: number, cy: number, size: number): string =>
+  isRibbed(kind) && size > RIBS_FROM ? [-1, 1].map((k) => `M${n(cx + k * size * 0.165)} ${n(cy - size * 0.31)}v${n(size * 0.62)}`).join("") : "";
 
-/** the ticks of a gutter guard across a line on the screen, `share` of it from its start (DS §19а, `drawing.guardTick*`) */
+/** the ticks of a gutter guard in 3D (three/; the plan and the paper draw a mesh — canvas/signShapes.ts): across a line on the screen, `share` of it from its start (DS §19а, `drawing.guardTick*`) */
 export function guardTicks(a: readonly [number, number], b: readonly [number, number], share = 1): string {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
   if (!(share > 0) || !(L > 0)) return "";

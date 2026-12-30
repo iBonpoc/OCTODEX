@@ -21,7 +21,7 @@ const old = (): Drawing => ({
   downspouts: [ds("d1", "w0", 24), ds("d2", "u0", 340), ds("d3", "w1", 200, { outletOnly: true })] as Drawing["downspouts"],
 });
 const opts = (d: Drawing) => ({
-  view: fitView(d.runs.flatMap((r) => [r.a, r.b]), { w: 390, h: 700 }, 24), viewport: { w: 390, h: 700 }, fontSize: 13, padX: 4, gap: 4, selected: null, faceOff: 8, dsPad: 12, brief: true, lenWithStory: true,
+  view: fitView(d.runs.flatMap((r) => [r.a, r.b]), { w: 390, h: 700 }, 24), viewport: { w: 390, h: 700 }, fontSize: 13, padX: 4, selected: null, faceOff: 8, dsPad: 12, brief: true, lenWithStory: true,
   dsText: (n: number) => `D${n}`, outletText: (n: number) => `O${n}`, dsLenText: () => "20′", storyText: (n: number) => `эт ${n}`, cornerText: (_k: string, _s: boolean, a: number) => `${a}°`,
 });
 

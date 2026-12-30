@@ -152,6 +152,15 @@ export function waterChains(runs: readonly DrawnRun[]): DrawnRun[][] {
   return out;
 }
 
+/** the chains the check says «no downspout» of (`no_ds`): the water has nowhere to go; «Снять» takes none; «Оставить так» ones are left out. The canvas's triangle (signs.ts,
+ *  #5521) is this very list — the sign and the check never part */
+export function dryChains(d: Pick<Drawing, "runs" | "downspouts">): DrawnRun[][] {
+  const wet = new Set(d.downspouts.filter((x) => x.install !== false).map((x) => x.runId)), ok = okOf(d);
+  return waterChains(d.runs).filter((c) => !c.some((r) => wet.has(r.id)) && !ok.has(noDsKey(c)));
+}
+const headOf = (chain: readonly DrawnRun[]) => chain.map((r) => r.id).sort()[0]!;
+const noDsKey = (chain: readonly DrawnRun[]) => `no_ds:${headOf(chain)}`;
+
 /**
  * The water's longest path in a chain to its nearest downspout, inches, and the gutter it starts on. A graph: the runs' ends
  * (joined ends are one node) and the downspouts on the runs; shortest distance from any downspout to every node (Dijkstra); on a
@@ -278,12 +287,12 @@ export function drawingChecks(d: Pick<Drawing, "runs" | "downspouts">, runPerDsF
   const inflow = inflowByChain(d, chainsW.map((c) => c.map((r) => r.id)));
   chainsW.forEach((chain, ci) => {
     const ids = chain.map((r) => r.id);
-    const head = [...ids].sort()[0]!;
+    const head = headOf(chain);
     // #4197: a downspout that only comes off («Только снять») drains nothing — the engine drops it (`goneDs`)
     const path = waterPath(chain, d.downspouts.filter((x) => x.install !== false));
     const own = chain.reduce((s, r) => s + runLengthIn(r), 0);
     if (!path) {
-      out.push({ code: "no_ds", key: `no_ds:${head}`, holder: head, runIds: ids, lengthIn: own });
+      out.push({ code: "no_ds", key: noDsKey(chain), holder: head, runIds: ids, lengthIn: own });
       return;
     }
     const sp = runPerDsFt * 12;

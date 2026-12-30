@@ -15,14 +15,14 @@ const run = (id: string, a: P, b: P): DrawnRun => ({ id, a, b, attrs: { ...attrs
 // the L of e2e 4161: a long gutter across, a short one down from its right end; a downspout near the short one's free end
 const L = { runs: [run("a", [0, 0], [600, 0]), run("b", [600, 0], [600, -360])], downspouts: [{ id: "d1", runId: "b", atIn: 300, shape: "rect", size: "2x3", material: "aluminum", elbows: [{ style: "A", qty: 3 }] }] } as unknown as Drawing;
 const margin = { t: 72, r: 32, b: 112, l: 32 };
-const base = { fontSize: font.size.caption, padX: 4, gap: DT.labelGap, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k: string, _s: boolean, deg: number) => `${deg}°` };
+const base = { fontSize: font.size.caption, padX: 4, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, dsPad: 10, faceOff: 8, cornerText: (_k: string, _s: boolean, deg: number) => `${deg}°` };
 const pts = L.runs.flatMap((r) => [r.a, r.b]);
 
 /** the fit as the canvas does it: the plain fit, its scene, the labels where they want to stand (or where they stand, the old way) */
 const fitted = (vp: { w: number; h: number }, th: number, want: boolean): Scene => {
   const v0 = fitTurned(pts, vp, margin, th);
   const s0 = buildScene(L, { ...base, view: v0, viewport: vp, turn: th });
-  const ls = fitLabels(s0, L, v0, want ? { th, gap: base.gap, dsPad: base.dsPad } : undefined);
+  const ls = fitLabels(s0, L, v0, want ? { th, gap: 4, dsPad: base.dsPad } : undefined);
   const v = fitTurned(pts, vp, margin, th, ls);
   return buildScene(L, { ...base, view: v, viewport: vp, turn: th });
 };
@@ -56,20 +56,4 @@ describe("a length stands outside from the house by the edge too (#4248)", () =>
     const l = s.labels.find((q) => q.id === "len:b")!;
     expect(sideOf(s, "b", l.x, l.y)).toBe(-1);
   });
-});
-
-import { layoutLabels } from "../src/modules/gutters/canvas/labels";
-describe("labels of different kinds keep apart (#4248: «AAA» beside a length read as one label)", () => {
-  // a length placed first at (100, 100); a word wanting a place 8 px to its right
-  const len = { id: "len:a", a: [100, 100] as [number, number], b: [100, 100] as [number, number], w: 60, h: 18, priority: 2, first: [[100, 100]] as [number, number][], kind: "len" };
-  const word = (kind: string) => ({ id: "ds:d", a: [168, 100] as [number, number], b: [168, 100] as [number, number], w: 0, h: 18, priority: 1, first: [[138, 100], [172, 100]] as [number, number][], kind });
-  const gapX = (apart: number, kind: string) => {
-    const w = { ...word(kind), w: 8 };
-    const out = layoutLabels([len, w], { w: 400, h: 400 }, 4, false, [], [], apart);
-    const a = out.find((p) => p.id === "len:a")!, b = out.find((p) => p.id === "ds:d")!;
-    return b.x - b.w / 2 - (a.x + a.w / 2);
-  };
-  it("a word of another kind goes to a place at least `apart` px off the length", () => expect(gapX(16, "ds")).toBeGreaterThanOrEqual(16));
-  it("without `apart` it stands at its first place (as before)", () => expect(gapX(0, "ds")).toBeLessThan(16));
-  it("labels of the same kind are not pushed apart", () => expect(gapX(16, "len")).toBeLessThan(16));
 });

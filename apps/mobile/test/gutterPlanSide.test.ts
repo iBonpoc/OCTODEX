@@ -271,7 +271,7 @@ describe("over the photo", () => {
     expect(anchor({ runs: [run("x", [0, 0], [100, 0])], downspouts: [] }, EMPTY, undefined, true).runs[0]!.byPhoto).toBeUndefined();
   });
   it("only the canvas says «≈»; the ruler's length is a label of its own", () => {
-    const o = { view: { k: 0.4, ox: 20, oy: 200 }, viewport: { w: 390, h: 800 }, fontSize: 12, padX: 4, gap: 4, dsText: (n: number) => `В${n}`, storyText: (n: number) => `эт ${n}` };
+    const o = { view: { k: 0.4, ox: 20, oy: 200 }, viewport: { w: 390, h: 800 }, fontSize: 12, padX: 4, dsText: (n: number) => `В${n}`, storyText: (n: number) => `эт ${n}` };
     const d = add(EMPTY, u, TOP);
     const texts = (x: object) => buildScene(d, { ...o, ...x } as never).labels.map((l) => [l.id, l.text.includes("≈")]);
     expect(texts({})).toEqual([["len:top", false]]);

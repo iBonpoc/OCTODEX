@@ -14,7 +14,7 @@ const d: Drawing = {
   downspouts: [{ id: "d1", runId: "a", atIn: 300, shape: "rect", size: "2x3", material: "aluminum", elbows: [{ style: "A", qty: 1 }] } as never],
 };
 const vp = { w: 390, h: 600 };
-const base = { view: fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 40), viewport: vp, fontSize: 14, padX: 4, gap: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, cornerText: () => "наруж. 90°", lenWithStory: true };
+const base = { view: fitView(d.runs.flatMap((r) => [r.a, r.b]), vp, 40), viewport: vp, fontSize: 14, padX: 4, dsPad: 7, dsText: (n: number) => `D${n}`, storyText: (n: number) => `эт ${n}`, cornerText: () => "наруж. 90°", lenWithStory: true };
 
 describe("layers", () => {
   // the grid is its own layer since #1434 (GridLayer, test/gutterGrid.test.ts): the scene has no grid, «grid off» changes nothing in it
