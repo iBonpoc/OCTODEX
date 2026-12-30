@@ -8,7 +8,7 @@ export type Pt = readonly [number, number];
 export interface FlagBox { l: number; t: number; r: number; b: number }
 export interface FlagPlace { left: number; top: number; /** the stick: from the edge of the mark (its ring) to the flag */ from: Pt; to: Pt; way: "up" | "side" | "down" }
 
-const meets = (a: FlagBox, b: FlagBox) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+export const meets = (a: FlagBox, b: FlagBox) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
 /** `free` — the canvas less what lies over it; `not` — a thing standing inside it (the compass); `pole` — from the mark to the flag, `side` — past the finger sideways, `mark` — half of the mark with its ring */
 export function flagAt(at: Pt, flag: { w: number; h: number }, free: FlagBox, pole: number, side: number, mark: number, not?: FlagBox | null): FlagPlace {

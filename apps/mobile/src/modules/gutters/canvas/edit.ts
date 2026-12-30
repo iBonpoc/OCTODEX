@@ -338,15 +338,16 @@ export const SNAP_TOL_DEFAULT_IN = 50;
  * The width of a magnet's window — and, over a photo (#3557), its narrower angle too: a house stands on the picture at any angle, and a side
  * traced along its edge must keep to the edge, not to a step 5° off it.
  */
-export type Tol = number | { in: number; deg: number };
+export type Tol = number | { in: number; deg: number; /** #5546: the width across a direction, where it is less than that of another gutter's end: held on a direction over a photo the end stood up to 16 px off the point the finger put it on */ ray?: number };
 export const SNAP_PHOTO_DEG = 2.5;
 const widthOf = (t: Tol): number => (typeof t === "number" ? t : t.in);
+const rayOf = (t: Tol): number => (typeof t === "number" ? t : t.ray ?? t.in);
 
 /** the finger `dist` from the standing end, `diff` rad off a magnet's direction: inside its window? (`leave`: it is held already) */
 export function inWindow(diff: number, dist: number, tolIn: Tol, leave = false): boolean {
   if (diff > Math.PI / 2) return false;
   const k = leave ? SNAP_LEAVE_RATIO : 1;
-  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= widthOf(tolIn) * k;
+  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= rayOf(tolIn) * k;
 }
 
 /**

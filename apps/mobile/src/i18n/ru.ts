@@ -4220,6 +4220,7 @@ export const ru = {
   "mod.gutters.draw.capRemoved": "End Cap удалена",
   "mod.gutters.draw.capPut": "End Cap поставлена",
   "mod.gutters.draw.faceFlipped": "Лицевая сторона: {s}",
+  "mod.gutters.draw.magnetEnd": "К концу №\u00a0{n}",
   "mod.gutters.draw.faceTurned": "Лицевая сторона повёрнута",
   "mod.gutters.draw.deleted": "Удалено",
   "mod.gutters.draw.story": "Этаж {n}",

@@ -75,8 +75,10 @@ import type { GutterProfile } from "@octo/estimating-engine";
 import { dsKindWords, runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
 import { ghostChipAt } from "./ghostChip";
+import { HandLoupe, MagnetWord } from "./HandPoint";
+import { lineDeg, loupeBy, pointInHand } from "./pointInHand";
 import { DsFlag } from "./DsFlag";
-import { flagWay } from "./flagAt";
+import { type FlagBox, flagWay } from "./flagAt";
 import { haptics } from "@/ui/haptics";
 import { markShown, saveMark } from "./saveMark";
 import { InputWindow } from "./InputWindow";
@@ -168,25 +170,6 @@ const EMPTY: Drawing = { runs: [], downspouts: [] };
 const dsSizeText = sizeText; // one format everywhere (#1916)
 
 const NO_VIEW: PlanView = { k: 1, ox: 0, oy: 0 };
-
-/** the chip with the angle beside a swung end: the same look and place as the live length of a new gutter */
-function SwingChip({ swing, view, box, gap, out = (q) => q }: { swing: { a: P; b: P; deg: number }; view: PlanView; box: { w: number; h: number; top: number }; gap: number; /** a point of the (maybe turned) canvas on the screen (#2988) */ out?: (q: [number, number]) => [number, number] }) {
-  const [chip, setChip] = useState({ w: 0, h: 0 });
-  const a = out(toScreen(view, swing.a)), b = out(toScreen(view, swing.b));
-  return (
-    <View
-      pointerEvents="none"
-      testID="draw-swing-chip"
-      onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout;
-        if (width !== chip.w || height !== chip.h) setChip({ w: width, h: height });
-      }}
-      style={{ position: "absolute", opacity: chip.w ? 1 : 0, ...ghostChipAt(a, b, chip, box, gap) }}
-    >
-      <StatusChip status="neutral" label={`${swing.deg}°`} />
-    </View>
-  );
-}
 
 /**
  * #2273: an old link «Смета из замера» to the canvas (estimate=1 with a measurement) goes to the review at once — the canvas never
@@ -324,7 +307,8 @@ function DrawCanvas() {
   const [ghost, setGhost] = useState<{ a: P; b: P } | null>(null);
   const [ghostChip, setGhostChip] = useState({ w: 0, h: 0 });
   // a free end being swung (#818): the standing end, the end under the finger and the angle between — the chip beside it
-  const [swing, setSwing] = useState<{ a: P; b: P; deg: number } | null>(null);
+  /** the point in the hand and what holds it: `a` — the standing end, `b` — the point; `held` — a step of an angle, another gutter's end, nothing */
+  const [swing, setSwing] = useState<{ a: P; b: P; deg: number; held: "deg" | "end" | null } | null>(null);
   /** 390: the attribute sheet is open (820/1280 show the panel whenever something is picked) */
   const [sheet, setSheet] = useState(false);
   /** the properties of NEW gutters / downspouts of this drawing (#1563 PR B): set by two taps on a tool; none — the company's defaults */
@@ -665,14 +649,16 @@ function DrawCanvas() {
   const tolIn = () => FINGER / (cur.current.view?.k ?? 1);
   /** the width of a magnet's window in plan inches (pixels, not degrees: the same on a 3 ft and a 30 ft gutter) */
   const overPhoto = useRef(false); // a photo lies under the hand: a house at an angle is followed by its edge (#3557)
-  const snapIn = (): Tol => { const w = SNAP_PX / (cur.current.view?.k ?? 1); return overPhoto.current ? { in: w, deg: SNAP_PHOTO_DEG } : w; };
-  const snapDeg = () => (overPhoto.current ? SNAP_PHOTO_DEG : undefined);
+  const snapIn = (): Tol => { const w = SNAP_PX / (cur.current.view?.k ?? 1); return overPhoto.current ? { in: w, deg: SNAP_PHOTO_DEG, ray: w / 2 } : w; };
+  /** …of a line being drawn: as narrow across as a pulled end's, however long the line */
+  const snapDeg = (a: P, b: P) => (overPhoto.current ? Math.min(SNAP_PHOTO_DEG, (Math.asin(Math.min(1, SNAP_PX / 2 / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]) * (cur.current.view?.k ?? 1)))) * 180) / Math.PI) : undefined);
   /** #3557: the picture waits for its ruler — the next line, whatever the tool, is the ruler (usePlanRuler.tsx) */
   const ruler = useRef<Pick<ReturnType<typeof usePlanRuler>, "waits" | "ready" | "touch" | "press" | "shown">>({ waits: false, ready: false, touch: () => {}, press: () => {}, shown: null });
   const holdSaid = useRef(false); // «подержите его полсекунды» was said on this opening
   const rulerHeld = useRef<boolean | null>(null); // a finger puts a point of the ruler; true — it stood still first
   /** the glass beside the finger — only while it puts a point of the ruler (#5546, the founder 30.12: «при перетаскивании downspout появляется увеличительное стекло… это не надо») */
   const finger = (e: { pointerType?: PointerType }, at: [number, number]) => { if (rulerHeld.current !== null && e.pointerType !== PointerType.MOUSE) loupe.current?.show(at); };
+  const handAt = useRef<[number, number] | null>(null); // where a finger (not a mouse: it covers nothing) is on the canvas
   const ofPhoto = (id: string) => !!cur.current.drawing.runs.find((x) => x.id === id)?.ph;
   const plan = (x: number, y: number): P => (cur.current.view ? toPlan(cur.current.view, [x, y]) : [0, 0]);
 
@@ -756,6 +742,7 @@ function DrawCanvas() {
       if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; } // #5535: a new touch — a pinch, a line from this end, a label — comes instead of the window a tap was about to open
       setTouching(true);
       downAt.current = pt(e);
+      handAt.current = e.pointerType === PointerType.MOUSE ? null : pt(e);
       downTime.current = Date.now();
       threeShown.current = false;
       alongShown.current = false;
@@ -866,6 +853,7 @@ function DrawCanvas() {
         panAt.current = [e.absoluteX, e.absoluteY];
         return canvas.mouse.drag(e.absoluteX - x, e.absoluteY - y);
       }
+      if (handAt.current) handAt.current = pt(e);
       finger(e, pt(e));
       if (rulerHeld.current !== null) return ruler.current.touch("move", plan(...pt(e)), rulerHeld.current);
       const g = dragRef.current;
@@ -900,8 +888,10 @@ function DrawCanvas() {
       if (g.kind === "line") {
         // a tick on every snap on entering it: another gutter's end, a step of 45° (DS §15.6); #1258: the ghost by the same decision
         const end = strokeEnd(g.a, p, 1 / (cur.current.view?.k ?? 1), g.from);
-        const key = drawSnap(d, g.a, end, tolIn(), undefined, lineSnap.current, snapDeg());
-        setGhost({ a: g.a, b: endByKey(g.a, end, key) });
+        const key = drawSnap(d, g.a, end, tolIn(), undefined, lineSnap.current, snapDeg(g.a, end));
+        const b = endByKey(g.a, end, key);
+        setGhost({ a: g.a, b });
+        setSwing(key ? { a: g.a, b, deg: lineDeg(d, g.a, b), held: key.startsWith("e:") ? "end" : "deg" } : null);
         if (drawTick(key, lineSnap.current)) haptics.selection();
         lineSnap.current = key;
       }
@@ -913,7 +903,7 @@ function DrawCanvas() {
           setDrawing(mv.drawing);
           const f = findCorners(mv.drawing).find((c) => c.id === g.cornerId);
           const fixed = f ? f.runs.map((x) => mv.drawing.runs.find((r) => r.id === x.id)!).map((r, i) => (f.runs[i]!.end === 0 ? r.b : r.a)) : null;
-          if (f && fixed) setSwing({ a: fixed[0]!, b: f.at, deg: mv.deg });
+          if (f && fixed) setSwing({ a: fixed[0]!, b: f.at, deg: mv.deg, held: mv.end ? "end" : mv.held.some(Boolean) ? "deg" : null });
           // a tick on EVERY snap on entering it: a side onto a step / its own direction, the joint onto another gutter's end (DS §15.6, table «место → вибрация» in spec 33)
           if (cornerTick(mv, g)) haptics.selection();
           g.held = mv.keys; // #1258: which magnet holds each side, not only «held»
@@ -949,8 +939,8 @@ function DrawCanvas() {
         if (sw) {
           setDrawing(sw.drawing);
           const mv = sw.drawing.runs.find((x) => x.id === g.id);
-          if (mv && sw.step !== HELD_ORIGINAL) setSwing({ a: g.end === 0 ? mv.b : mv.a, b: g.end === 0 ? mv.a : mv.b, deg: sw.deg });
-          else setSwing(null);
+          // (held in its own direction too: over a photo the point stands off the finger's way, and why is said, #5546)
+          if (mv) setSwing({ a: g.end === 0 ? mv.b : mv.a, b: g.end === 0 ? mv.a : mv.b, deg: sw.deg, held: sw.end ? "end" : sw.snapped ? "deg" : null });
           // a tick on EVERY snap on entering it (a step of 45°, the gutter's own direction, another gutter's end), not on every move at its edge
           if (pullTick(sw, g)) haptics.selection();
           g.held = sw.step;
@@ -972,6 +962,7 @@ function DrawCanvas() {
       const g = dragRef.current;
       dragRef.current = null;
       setGhost(null);
+      setSwing(null);
       if (panAt.current) {
         panAt.current = null;
         return canvas.mouse.dragEnd();
@@ -982,14 +973,13 @@ function DrawCanvas() {
         liftTap.current = true;
         return ruler.current.touch(e.canceled ? "cancel" : "up", plan(...pt(e)), held);
       }
-      setSwing(null);
       if (!g) return;
       // the final point is the lift itself; a cancelled stroke (a second finger came) keeps nothing
       const d = cur.current.drawing;
       const id = Crypto.randomUUID();
       // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
       const lift = g.kind === "line" ? strokeEnd(g.a, plan(...pt(e)), 1 / (cur.current.view?.k ?? 1), g.from) : plan(...pt(e)); // where the ghost ended
-      const endKey = g.kind === "line" ? drawSnap(d, g.a, lift, tolIn(), undefined, lineSnap.current, snapDeg()) : undefined;
+      const endKey = g.kind === "line" ? drawSnap(d, g.a, lift, tolIn(), undefined, lineSnap.current, snapDeg(g.a, lift)) : undefined;
       const next = finishStroke(g, d, lift, tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
       if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint" || g.kind === "run") {
         if (e.canceled) {
@@ -2460,6 +2450,33 @@ function DrawCanvas() {
     return [o.x, o.y];
   };
   const gAo = gA ? outerPt(gA) : null;
+  const ghostBox = { w: size.w, h: size.h, top: ins.top + space[8] + space[6] };
+  /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
+  const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
+  const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
+  /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
+  const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - panelSide - covers.r - space[2], b: size.h - covers.b - space[2] };
+  const compassBox = compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 + (away ? space[2] + sizes.hitMin : 0) };
+  /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
+  const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;
+  const handPx = inHand && view ? toScreen(view, inHand) : null;
+  const handLoupe = handPx && planNode && handAt.current && !planRuler.waits
+    ? { at: handPx, on: outerPt(handPx), by: loupeBy(outerPt(handPx), outerPt(handAt.current), dt.loupe / 2, sizes.hitMin / 2 + dt.loupeGap, open2, compassBox) }
+    : null;
+  /** the number of the gutter whose end holds the point */
+  const endOwner = (p: P) => nos.run.get(drawing.runs.find((r) => r.id !== (lifted && "id" in lifted ? lifted.id : "") && [r.a, r.b].some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1.5))?.id ?? "") ?? "";
+  /** what the magnet's word may not lie on: the words of the drawing, the live length, the finger, the loupe, the compass */
+  const wordsBy = (): FlagBox[] => {
+    const f = handAt.current && outerPt(handAt.current), r = sizes.hitMin / 2, R = dt.loupe / 2;
+    const len = gAo && gBo && ghostChip.w ? ghostChipAt(gAo, gBo, ghostChip, ghostBox, dt.labelGap + dt.runWSel) : null;
+    return [
+      ...(scene?.labels ?? []).map((l) => { const [x, y] = outerPt([l.x, l.y]); return { l: x - l.w / 2, t: y - l.h / 2, r: x + l.w / 2, b: y + l.h / 2 }; }),
+      ...(len ? [{ l: len.left, t: len.top, r: len.left + ghostChip.w, b: len.top + ghostChip.h }] : []),
+      ...(f ? [{ l: f[0] - r, t: f[1] - r, r: f[0] + r, b: f[1] + r }] : []),
+      ...(handLoupe ? [{ l: handLoupe.by[0] - R, t: handLoupe.by[1] - R, r: handLoupe.by[0] + R, b: handLoupe.by[1] + R }] : []),
+      ...(compassBox ? [compassBox] : []),
+    ];
+  };
   /** #5546: what the flag of the downspout in the hand says and where it may stand */
   const flag = (() => {
     const s = lifted?.kind === "ds" ? drawing.downspouts.find((x) => x.id === lifted.id) : undefined, run = s && drawing.runs.find((x) => x.id === s.runId);
@@ -2470,8 +2487,8 @@ function DrawCanvas() {
     const from = dragRef.current?.kind === "ds" ? dragRef.current.before.downspouts.find((x) => x.id === s.id)?.runId : undefined;
     return {
       at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as const,
-      free: { l: covers.l + space[2], t: covers.t + space[2], r: size.w - panelSide - covers.r - space[2], b: size.h - covers.b - space[2] },
-      not: compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 },
+      free: open2,
+      not: compassBox,
       name: from !== undefined && from !== s.runId ? `${name} · Gutter № ${nos.run.get(s.runId) ?? ""}` : name,
       far: [`${way.arrows[0]} ${len[0]}`, `${len[1]} ${way.arrows[1]}`] as const,
     };
@@ -2479,9 +2496,6 @@ function DrawCanvas() {
   // #4094 (founder, #4092): the window of a line never moves the drawing — the view before it opened is the view after it closed.
   // The shift of #4068 (spec 33 П41) is gone: a vertical line never fits above the window, and the person lost the place they were at
   const gBo = gB ? outerPt(gB) : null;
-  /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
-  const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
-  const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
   // no line and no plan yet: «Обвести по фото» stands beside «Как рисовать» — the row of «⋯», the same step (#3557)
   const planStart = canSave && m && !planU?.scale ? <PlanStart onPress={() => onWho("plan")} /> : undefined;
   const rulerSeen = planRuler.aim ?? (planNode ? rulerNow : null);
@@ -2686,14 +2700,15 @@ function DrawCanvas() {
             const { width, height } = e.nativeEvent.layout;
             if (width !== ghostChip.w || height !== ghostChip.h) setGhostChip({ w: width, h: height });
           }}
-          style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gAo!, gBo!, ghostChip, { w: size.w, h: size.h, top: ins.top + space[8] + space[6] }, dt.labelGap + dt.runWSel) }}
+          style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gAo!, gBo!, ghostChip, ghostBox, dt.labelGap + dt.runWSel) }}
         >
           <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}><T v="caption" w="semibold">{`${planNode ? ABOUT : ""}${fmtLen(ghostLen, ch.lenFormat)}`}</T></View>
         </View>
       ) : null}
 
-      {/* the angle beside a free end being swung (#818): «90°» when it is held at a step */}
-      {swing && view ? <SwingChip swing={swing} view={view} box={{ w: size.w, h: size.h, top: ins.top + space[8] + space[6] }} gap={dt.labelGap + dt.runWSel} out={outerPt} /> : null}
+      {/* by the point in the hand (#5546): the photo there, larger; the angle, or the end that holds it (#818) */}
+      {handLoupe ? <HandLoupe {...handLoupe} of={loupeOf} /> : null}
+      {swing && view ? <MagnetWord from={outerPt(toScreen(view, swing.a))} at={outerPt(toScreen(view, swing.b))} word={swing.held === "end" ? t("mod.gutters.draw.magnetEnd", { n: endOwner(swing.b) }) : `${swing.deg}°`} held={!!swing.held} free={open2} taken={wordsBy()} /> : null}
 
       {/* a downspout or an outlet in the hand: its flag (#5546) */}
       {flag ? <DsFlag {...flag} /> : null}

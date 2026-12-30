@@ -4220,6 +4220,7 @@ export const en: Dict = {
   "mod.gutters.draw.capRemoved": "End Cap removed",
   "mod.gutters.draw.capPut": "End Cap put back",
   "mod.gutters.draw.faceFlipped": "Face side: {s}",
+  "mod.gutters.draw.magnetEnd": "To the end of №\u00a0{n}",
   "mod.gutters.draw.faceTurned": "Face side flipped",
   "mod.gutters.draw.deleted": "Deleted",
   "mod.gutters.draw.story": "Story {n}",
