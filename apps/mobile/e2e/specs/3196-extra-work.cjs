@@ -183,12 +183,10 @@ exports.run = async (h) => {
   await openPlus();
   h.expect((await p.getByTestId("job-create-changeOrder").locator("visible=true").count()) === 1, "С18: a completed job — «＋ → Изменить заказ» is there");
   // #5522 — …and the client's «yes» passes: the final is paid — a new invoice; the final and the job's status as they were
-  const paid = await p.evaluate(() => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.invoices = raw.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: i.totalCents } : i));
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-    return { fin: raw.db.invoices.find((i) => i.id === "i2").totalCents, sum: raw.db.jobs.find((j) => j.id === "j4").amountCents, ids: raw.db.changeOrders.map((c) => c.id) };
-  });
+  const raw4 = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw4.db.invoices = raw4.db.invoices.map((i) => (i.id === "i2" ? { ...i, paidCents: i.totalCents } : i));
+  await h.seed("octo.db.v5", raw4);
+  const paid = { fin: raw4.db.invoices.find((i) => i.id === "i2").totalCents, sum: raw4.db.jobs.find((j) => j.id === "j4").amountCents, ids: raw4.db.changeOrders.map((c) => c.id) };
   await h.go("/job/j4");
   await tid("job-screen-create").waitFor({ timeout: 8000 });
   await openPlus();
