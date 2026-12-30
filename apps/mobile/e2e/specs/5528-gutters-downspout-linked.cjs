@@ -264,9 +264,8 @@ exports.run = async (h) => {
     await typeQty(8);
     await settle(p);
     const b = await tid(`est-linked-${answer}`).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];
-    await p.mouse.click(...at);
-    await new Promise((ok) => setTimeout(ok, ms));
-    await p.mouse.click(...at);
+    // (`delay` stands between the first tap's end and the second one too)
+    await p.mouse.click(...at, { clickCount: 2, delay: ms });
     await gone();
     await settle(p, { quietMs: 600 });
     h.expect(/\/estimate\/new/.test(p.url()) && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", `С13: ${answer}, the second tap after ${ms} ms saves and sends nothing`);
