@@ -23,7 +23,7 @@ import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, removalStorey, serviceAt, servicesBehind, type ServicesPlan, type ServiceSay } from "./removalLine";
+import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
 import { costOfList, heldByOwn, linesFromParts, linesOfAll, markCosted, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
@@ -210,13 +210,11 @@ function writtenQty(lines: readonly { source?: unknown }[], measurementId: strin
   const plain = new Set<string>();
   for (const l of lines) {
     const s = sourceOf(l);
-    // #5457: the option's one removal is of every measurement that takes something off — by the measurement's own storey
-    const job = s && !s.gone && !ofMeasurement(l, measurementId) && countsIn(l, measurementId) ? s.removal![measurementId]! : undefined;
-    if (job && typeof s?.key === "string") {
-      const key = s.key.replace(/story=\d+/, `story=${job.s}`);
-      out.set(key, String(s.qty));
+    // #5457: the option's one removal is of every measurement that takes something off
+    if (s && !s.gone && typeof s.key === "string" && !ofMeasurement(l, measurementId) && countsIn(l, measurementId)) {
+      out.set(s.key, String(s.qty));
       // (its own one a person switched off is not a second)
-      plain.add(key);
+      plain.add(s.key);
     }
     if (!ofMeasurement(l, measurementId) || !s || s.gone || typeof s.key !== "string") continue;
     // #5314: a part may stand in several lines (the gutters of a line that waited, the rest of the part): together they are what was written;
@@ -723,9 +721,7 @@ export function makeEstimate(store: ModuleEstimateStore, x: MakeInput): MakeResu
   const taxFree = db.customers.find((c) => c.id === target?.customerId)?.taxExempt;
   const fresh = () => exemptDoc(newDoc(db.company?.estimate?.depositBps, e ? undefined : companyTax(db.company)), taxFree);
   const withLines = docWithLines(e?.doc, lines, x.m.id, fresh, x.catalog, x.section, (r) => void recounted.push(...r), countOfDrawing(drawnNow(x.m, x.elements), db.company?.modules?.gutters?.settings), {
-    name: (v, s) => serviceAt(v, s, x.catalog, x.name, x.autoNamed),
-    history: db.priceHistory,
-    off: (id) => removalStorey(linesNowOf(db, id).keys()),
+    name: (v) => serviceName(v, x.catalog, x.name, x.autoNamed),
   }, db.costHistory);
   // the drawing of this revision goes with the estimate (S6g): the client sees on /p/ and in the PDF what it was counted from
   const withDrawing = x.page ? withMeasurementPage(withLines, x.m.id, x.page) : withLines;
@@ -774,7 +770,8 @@ export function detachDoc(doc: EstimateDoc, measurementId: string, catalog: read
     return { ...o, lines: o.lines.map((l) => {
       if (!ofMeasurement(l, measurementId)) return l;
       changed = true;
-      const { source, ...rest } = l as typeof l & { source?: Partial<LineSource> };
+      const { source, ...rest0 } = l as typeof l & { source?: Partial<LineSource> };
+      const rest = isServiceOf(REMOVAL, l) ? { ...rest0, name: withoutStorey(rest0.name) } : rest0;
       // #5314: a line nobody has priced stays «нет цены» (the core's own mark, no module): the client never gets it as $0
       return (l.unitPriceCents === 0 && (source?.noPrice || source?.open?.length) ? { ...rest, source: noPriceMark() } : rest) as typeof l;
     }) };

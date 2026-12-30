@@ -16,7 +16,7 @@ import {
   ANCHORS,
   DEFAULT_SPIKE_LENGTH_IN,
   KITS_BEFORE_17,
-  RULES_BEFORE_17, RULES_BEFORE_18,
+  RULES_BEFORE_17, RULES_BEFORE_18, RULES_BEFORE_19,
   SPIKE_LENGTHS,
   WOOD_SCREW,
   WOOD_SCREWS,
@@ -645,6 +645,10 @@ export const DS_PER_STORY = 16;
 export const COUNTS_5457 = 17;
 /** the first version of the old system's removal as one service a job (#5457) */
 export const ONE_REMOVAL = 18;
+/** the first version of that service of no storey (#5457) */
+export const PLAIN_REMOVAL = 19;
+/** the parts that are bought are counted now just as this version counted them (19 changed a work only): raise it with the next rule that changes them */
+export const BOUGHT_SINCE = 18;
 /** #5457: the feet of a line are whole, up — since the same version; none said — the count of now */
 export const wholeFeet = (version: unknown): boolean => version === undefined || Number(version) >= ONE_REMOVAL;
 /** the default norms before it: fasteners and sealant points a joint, points a tube */
@@ -661,7 +665,8 @@ const NORMS_BEFORE_5149 = {
  */
 export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
   const v = Number(version);
-  if (v >= ONE_REMOVAL) return toRulesOverride(raw);
+  if (v >= PLAIN_REMOVAL) return toRulesOverride(raw);
+  if (v >= ONE_REMOVAL) return { ...toRulesOverride(raw), ...RULES_BEFORE_19 };
   if (v >= COUNTS_5457) return { ...toRulesOverride(raw), ...RULES_BEFORE_18 };
   if (v >= DS_PER_STORY) return before17(raw);
   // before 10 ft a storey: the downspouts as they were signed — the feet, the sticks, the joints

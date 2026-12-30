@@ -15,7 +15,7 @@
  * revision its lines name), both counted by the rules of now — a setting changed since recounts nothing that is signed (`boughtParts`). A part without an item is left out,
  * as the core does. Each line notes where its number comes from, in the supplier's language (en, rule 7): the runs, the waste, the corners.
  */
-import { computeGutterParts, dec, GUTTER_PARTS_VERSION, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, dec, type GutterRulesOverride, type MeasurementInput, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
 import { resolveMerged } from "@/features/catalogMatch";
 import { needKey, normVariant } from "@/features/jobMaterialRecord";
@@ -31,7 +31,7 @@ import type { GutterData, RevisionRow } from "./data";
 import { toMeasurement, type Drawing } from "./geometry";
 import { bandKeyOf, findPriced, matchKey, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
-import { readRules, rulesOfVersion, wholeFeet } from "./settings";
+import { BOUGHT_SINCE, readRules, rulesOfVersion, wholeFeet } from "./settings";
 
 const en = tFor("en");
 /** the order's quantities: no float tails (12.000000001 ft) */
@@ -349,7 +349,7 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
     const rev = signedRevision(all, written, id);
     const was = rev && countSigned(rev, d, over, method);
     const then = was?.parts;
-    const sameRule = String(linesVersion(written, id)) === GUTTER_PARTS_VERSION;
+    const sameRule = Number(linesVersion(written, id)) >= BOUGHT_SINCE;
     const near = new Set(d.runs.filter((r) => r.byPhoto).map((r) => r.id));
     const v17 = over.counts17 !== false;
     const bought = (x: Counted) => purchaseLinesOf(boughtParts(x.parts, then, was?.kept, sameRule), x.m, db.catalog, over.splashCoilIn ?? 0, near, v17);

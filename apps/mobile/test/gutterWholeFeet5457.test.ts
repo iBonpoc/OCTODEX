@@ -115,6 +115,9 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
       for (const l of order(elementsOf(...runs), elementsOf(...grown), "18", agreed).ft) whole(l, JSON.stringify([runs, grown, agreed]));
     }
   }, 60_000);
+  it("signed by version 18: the order is the one of now — version 19 changed only the removal, nothing that is bought", () => {
+    for (const [was, now] of [[[1000], [1000]], [[971], [1213]], [[1000, guard], [1010, guard]]] as [Run, Run][]) expect(order(elementsOf(was), elementsOf(now), "18", 20)).toEqual(order(elementsOf(was), elementsOf(now), GUTTER_PARTS_VERSION, 20));
+  });
   it("signed by version 17: ordered and compared as it was signed — the rounding of now adds nothing", () => {
     expect(order(elementsOf([1000]), elementsOf([1000]), "17").grown).toEqual([]);
   });

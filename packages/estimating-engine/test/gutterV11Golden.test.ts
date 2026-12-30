@@ -28,9 +28,9 @@ type Part = { key: string; unit: string; qty: string };
 const flexByPiece = (out: { parts: Part[] }) => ({ ...out, parts: out.parts.map((p) => (p.key.startsWith("bottom.flex.") ? { ...p, unit: "ea", qty: "1" } : p)) });
 
 describe("unit:gutterV11Golden — no estimate changes without the switch (#4197 PR-2b)", () => {
-  it("the frozen parts are version 11's, the engine is 17 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
+  it("the frozen parts are version 11's, the engine is 19 (#4704, #5149: new defaults, the goldens run on the v13 ones)", () => {
     expect(frozen.version).toBe("11");
-    expect(GUTTER_PARTS_VERSION).toBe("18");
+    expect(GUTTER_PARTS_VERSION).toBe("19");
     expect(Object.keys(frozen.parts).sort()).toEqual(Object.keys(GOLDEN).sort());
   });
   for (const [name, input] of Object.entries(GOLDEN)) {

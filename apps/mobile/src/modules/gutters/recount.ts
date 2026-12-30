@@ -12,7 +12,7 @@ import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { gutterData } from "./data";
 import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { costOfList, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
@@ -42,8 +42,8 @@ function asPriced(l: Ours, b: Ours): ModuleLine {
 /**
  * A line with a price is not replaced by one without (the second review А): the sum would fall in silence. The old lines stay as they were, with the
  * version that wrote them, the new one waits until the price list has its price — then the next arrival writes it.
- * The old system off (#5457) is one service of the whole option, whatever measurements it is of (removalLine.ts): it takes in the works by the foot, a
- * person's ordinary line of it, another storey's price. The debris haul-away is the same: a line of each measurement became one. With no price for the
+ * The old system off (#5457) is one service of the whole option, whatever measurements it is of (removalLine.ts): it takes in the works by the foot and a
+ * person's ordinary line of it. The debris haul-away is the same: a line of each measurement became one. With no price for the
  * service none of that is done, and the option keeps what it had.
  * Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
  */
@@ -61,8 +61,10 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     const ours = next.filter((l) => isOf(v, l) && !l.source?.gone);
     const service = ours.find(counts) ?? ours[0] ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
     const was = service && before.get(service.id), taken = went.filter((l) => isOf(v, l) || (v === REMOVAL && isByFoot(l)));
-    // (a line of the module that only moved to a storey with no price keeps its price by itself — `asPriced`)
-    if (!service || !bare(service) || !(taken.some(billed) || (!!was && !isOurs(was) && billed(was)))) continue;
+    // (the service's own line keeps its price by itself — `resyncAll`; a person's with a price is the service and is left alone)
+    // The old system's works (by the foot, by the storey) beside such a line of the person's were billed with it: by itself the sum does not fall — a press takes them out
+    const beside = !!service && !isOurs(service) && taken.some((l) => (isByFoot(l) || isRemovalKey(l.source.key)) && billed(l));
+    if (!service || !(bare(service) || beside) || !taken.some(billed)) continue;
     putBack.push(v);
     taken.forEach((l) => back.add(l));
     if (was) back.add(was);
@@ -121,6 +123,8 @@ export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: Rea
     return { ...o, lines: (o.lines as ModuleLine[]).map((l) => {
       const b = was.get(l.id);
       if (!b || b === l || !isOurs(b) || !isOurs(l)) return l;
+      // #5457: the removal by the storey is of no storey now: its price and cost stayed, and they are the person's — not the list's to be taken back
+      if (b.unitPriceCents > 0 && isRemovalKey(b.source.key) && b.source.key !== l.source.key) return l;
       return unknown.has(l.id) || (b.unitPriceCents > 0 && l.unitPriceCents <= 0) ? asPriced(l, b) : l;
     }) as typeof o.lines };
   }) };

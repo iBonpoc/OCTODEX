@@ -49,8 +49,8 @@ describe("С5: a storey's tear-off and the company's old item without a storey",
   it("its own storey's item is not borrowed", () => {
     expect(priceFromOtherDegree([item({ id: "s2", attributes: { work: "tearoff", story: "2" } })], t2)).toBe(false);
   });
-  it("«Замена» asks the 1st storey's removal first; a labor without storeys or with its own storey is left as is", () => {
-    expect(starterWant({}, { work: "system_removal" })).toEqual({ work: "system_removal", story: "1" });
+  it("«Замена» asks the removal of no storey (#5457: an item of one is not it); a labor without storeys or with its own storey is left as is", () => {
+    expect(starterWant({}, { work: "system_removal" })).toEqual({ work: "system_removal", story: "" });
     expect(starterWant({}, { work: "system_removal", story: "3" })).toEqual({ work: "system_removal", story: "3" });
     expect(starterWant({}, { work: "cleaning" })).toEqual({ work: "cleaning" });
   });
