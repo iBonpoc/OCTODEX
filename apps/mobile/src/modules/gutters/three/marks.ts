@@ -38,7 +38,7 @@ export function houseMarks({ order, behind, shadow, look, lens, eye, c, name, li
     }
     was = p;
     if (p.kind === "edge") { marks.push(stroke(undefined, linePath(q), q, c.mut, dt.edgeW, "round")); continue; }
-    if (p.kind === "wall" || p.kind === "roof") { marks.push(face(q, faceColor(name, p.kind === "wall" && p.upper ? "upper" : p.kind, c.bg, c.ink, shadeOf(p.pts, eye)))); continue; }
+    if (p.kind === "wall" || p.kind === "roof" || p.kind === "eave") { marks.push(face(q, faceColor(name, p.kind === "wall" ? (p.upper ? "upper" : "wall") : "roof", c.bg, c.ink, shadeOf(p.pts, eye)))); continue; }
     // something picked: it alone is bright (with its elbows, its guard), the other parts step back
     const own = "id" in p ? p.id : p.of, ink = (color: string) => dimmed(own, color), [a, b] = q as [[number, number], [number, number]];
     if (p.kind === "guard") marks.push(stroke(`three-guard:${own}`, guardTicks(a, b), q, ink(part.guard), dt.guardTickW, undefined, undefined, dt.guardTickLen / 2 + dt.guardTickW));
