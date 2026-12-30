@@ -281,6 +281,21 @@ export interface StarterEstimate {
   }[];
 }
 
+/** #5517: a person changed the quantity of a module's line — the other lines of its thing that go with it, counted by the module. Asked in one window */
+export interface LinkedQty {
+  titleKey: DictKey;
+  /** what the new quantity is, and that the module's own thing (the drawing) stays */
+  noteKey: DictKey;
+  params: Record<string, string | number>;
+  change: { id: string; name: string; unit: string; from: string; to: string }[];
+  /** a person's own numbers: said, never changed; `to` — what they would be (more than one: it depends) */
+  byHand: { id: string; name: string; unit: string; from: string; to: string[] }[];
+  /** the words the module wrote under the changed line and these, by the new number («9 × 10′ lengths» → «8 × …»); no `to` — none now */
+  words: { id: string; from?: string; to?: string }[];
+  /** what cannot be told: the numbers it may be */
+  depends: { id: string; name: string; unit: string; from: string; to: string[] }[];
+}
+
 export interface ModuleDef {
   /** = company_modules.module_key: ^[a-z][a-z0-9_]{1,30}$ */
   key: string;
@@ -349,6 +364,8 @@ export interface ModuleDef {
   recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
   /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
   recountAsks?: (db: import("@/data/types").DB) => string[];
+  /** #5517: the option's lines as they are now, the line changed and its quantity before; null — nothing to ask */
+  linkedQty?: (db: import("@/data/types").DB, lines: readonly import("@octo/estimating-engine").CustomLine[], lineId: string, was: string) => LinkedQty | null;
   /**
    * S11g (docs/specs/37 §3): what this trade adds to a job's supplier order — parts bought but not on the client's
    * estimate, its own quantities. A line for an item the core also has REPLACES the core's; `packed` — already in packs.
@@ -591,6 +608,13 @@ export function variantWordOf(db: import("@/data/types").DB, attr: string, t: (k
     if (w) return w;
   }
   return attr;
+}
+
+/** #5517: the usable module's lines that go with this one; only in an estimate nobody was sent (a sent or signed one is as it went) */
+export function linkedQtyOf(db: import("@/data/types").DB, e: Pick<import("@/data/types").Estimate, "status"> | undefined, lines: readonly import("@octo/estimating-engine").CustomLine[], lineId: string, was: string, now = Date.now()): LinkedQty | null {
+  if (e && e.status !== "draft") return null;
+  const module = (lines.find((l) => l.id === lineId)?.source as { module?: unknown } | undefined)?.module;
+  return activeModules(db.company, now).find((d) => d.key === module)?.linkedQty?.(db, lines, lineId, was) ?? null;
 }
 
 /** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
