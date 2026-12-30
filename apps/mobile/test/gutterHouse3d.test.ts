@@ -6,9 +6,10 @@ import { DEMO_HOUSES, demoHouseOf, type DemoHouse } from "./fixtures/gutterHouse
 import { drawingChecks } from "../src/modules/gutters/canvas/checks";
 import { dsLabelFt } from "../src/modules/gutters/canvas/dsLength";
 import { fromStored, toStored } from "../src/modules/gutters/canvas/undecided";
-import { guardFeet, runWork } from "../src/modules/gutters/canvas/partKind";
+import { fittingsOf, guardFeet, runWork } from "../src/modules/gutters/canvas/partKind";
 import { gutterFeet } from "../src/modules/gutters/draw/summary";
 import { hipRoof, roofOver, type P3 } from "../src/modules/gutters/three/roof";
+import { FASCIA_IN, OVERHANG_IN, wallsUnder } from "../src/modules/gutters/three/overhang";
 import { houseOf, ROOF_RISE, STORY_IN, type Part } from "../src/modules/gutters/three/house";
 import { crosses, plateAt, type Seg } from "../src/modules/gutters/three/plate";
 import { drawing, themes } from "@octo/design-tokens";
@@ -218,7 +219,7 @@ describe("the word of what is picked (plate.ts)", () => {
       }
     }
     // (a crowded house has a wall or two with no free place near: h14)
-    expect([all, apart >= 172, clean >= 150]).toEqual([181, true, true]);
+    expect([all, apart >= 229, clean >= 195]).toEqual([241, true, true]);
   });
 });
 
@@ -244,11 +245,11 @@ describe("a gutter not on every side", () => {
   const top = (h: { parts: Part[] }) => Math.max(...of(h, "roof").flatMap((p) => p.pts.map((q) => q[2])));
   const roofArea = (h: { parts: Part[] }) => of(h, "roof").reduce((s, p) => s + planArea(p.pts), 0) / 144;
   const house = (...runs: Drawing["runs"]) => houseOf({ runs, downspouts: [] });
-  /** a house has no hole: under each edge of the roof that is not shared by two slopes stands a wall to the same height */
+  /** a house has no hole: each edge of the roof that is not shared by two slopes has its board, and a wall stands under it, in from it by the overhang (#5536) */
   const whole = (h: { parts: Part[] }) => {
     const key = (p: P3) => p.map((v) => Math.round(v)).join();
     const walls = of(h, "wall").map((w) => w.pts);
-    const roofs = of(h, "roof").map((r) => r.pts);
+    const roofs = of(h, "roof").map((r) => r.pts), boards = of(h, "eave").map((b) => b.pts);
     const used = new Map<string, number>();
     const sides = roofs.flatMap((r) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as const)).filter(([p, q]) => key(p) !== key(q));
     for (const [p, q] of sides) { const k = [key(p), key(q)].sort().join("|"); used.set(k, (used.get(k) ?? 0) + 1); }
@@ -256,11 +257,16 @@ describe("a gutter not on every side", () => {
       if (used.get([key(p), key(q)].sort().join("|")) !== 1) continue;
       for (const t of [0.1, 0.5, 0.9]) {
         const m = p.map((v, i) => v + (q[i]! - v) * t) as P3;
-        // on a wall: in its plan line, not over its top there
+        const board = boards.some((b) => {
+          const [a, c] = [b[3]!, b[2]!], L2 = (c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2 || 1, s = ((m[0] - a[0]) * (c[0] - a[0]) + (m[1] - a[1]) * (c[1] - a[1])) / L2;
+          return s > -0.01 && s < 1.01 && Math.hypot(...a.map((v, i) => v + (c[i]! - v) * s - m[i]!)) < 0.1;
+        });
+        expect(board, `the board of ${p} – ${q}`).toBe(true);
+        // a wall along it, the overhang in, up to the board
         const under = walls.some((w) => {
           const [a, b] = [w[0]!, w[1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
           const s = (m[0] - a[0]) * ux + (m[1] - a[1]) * uy, off = Math.abs((m[0] - a[0]) * uy - (m[1] - a[1]) * ux);
-          return off < 0.1 && s > -0.1 && s < L + 0.1 && Math.max(...w.map((x) => x[2])) >= m[2] - 0.1;
+          return Math.abs(off - OVERHANG_IN) < 0.1 && s > -OVERHANG_IN * 2 && s < L + OVERHANG_IN * 2 && Math.max(...w.map((x) => x[2])) >= m[2] - FASCIA_IN - 0.1;
         });
         expect(under, `${p} – ${q}`).toBe(true);
       }
@@ -335,7 +341,7 @@ describe("a gutter not on every side", () => {
       const h = house(...runs);
       expect([of(h, "roof").length, front(h).length, h.open]).toEqual([3, 1, false]);
       expect(roofArea(h)).toBeCloseTo(44 * 28, 3);
-      expect(front(h)[0]!.pts.every((q) => Math.abs(q[0] - 528) < 1e-6)).toBe(true);
+      expect(front(h)[0]!.pts.every((q) => Math.abs(q[0] - (528 - OVERHANG_IN)) < 1e-6)).toBe(true);
       whole(h);
     }
     // short legs: the slopes do not meet, the open side is cut flat
@@ -454,7 +460,7 @@ describe("С2: a look only: the drawing, the measurement and the estimate stay a
 describe("h14 — everything in one drawing (the founder 24.12: «с эркерами… не со всех сторон были гаттерсы… с демонтажом, с частичным. И с частичными фильтрами»)", () => {
   const d = demoHouseOf("h14"), h = houseOf(d);
   it("our own check finds nothing in it", () => expect(drawingChecks(d)).toEqual([]));
-  it("every gutter is of a house and hangs over its wall, a foot out at most", () => {
+  it("every gutter is of a house and hangs on its roof's edge, that much out over its wall", () => {
     const walls = of(h, "wall").flatMap((w) => (w.kind === "wall" && w.run ? [w] : []));
     expect(walls.length).toBe(d.runs.length);
     expect(walls.some((w) => w.thin)).toBe(false);
@@ -462,11 +468,11 @@ describe("h14 — everything in one drawing (the founder 24.12: «с эркер�
       if (g.kind !== "gutter") continue;
       const w = walls.find((x) => x.run === g.id)!;
       const [a, b] = [w.pts[0]!, w.pts[1]!], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (const p of g.pts) { expect(Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L).toBeLessThanOrEqual(12); expect(p[2]).toBe(w.pts[2]![2]); }
+      for (const p of g.pts) { expect(Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L).toBeLessThanOrEqual(OVERHANG_IN + 6.01); expect(p[2]).toBe(w.pts[2]![2] + FASCIA_IN); }
     }
   });
   it("what it is for: a wall past the gutter's end, guards on a half, one side replaced, one only taken down, a pipe from the 2nd to the ground and one onto the low roof", () => {
-    const bare = of(h, "wall").filter((w) => w.kind === "wall" && !w.run && w.pts.length === 4 && w.pts[2]![2] === 240);
+    const bare = of(h, "eave").filter((w) => w.kind === "eave" && !w.run && w.pts[2]![2] === 240 && w.pts[3]![2] === 240);
     expect(bare.some((w) => Math.abs(Math.hypot(w.pts[1]![0] - w.pts[0]![0], w.pts[1]![1] - w.pts[0]![1]) - 192) < 1)).toBe(true);
     const share = guardFeet(d.runs) / gutterFeet(d);
     expect(share).toBeGreaterThan(0.35);
@@ -619,5 +625,93 @@ describe("looking at it", () => {
     const big = houseOf({ runs: [...ring(SHAPES.cut!), ...ring(ft([[8, 8], [44, 8], [44, 32], [8, 32]]), 2, "u")], downspouts: [] });
     const sum = (ps: Part[]) => ps.filter((p) => p.kind === "roof").reduce((s, p) => s + planArea(p.pts), 0);
     expect(sum(farToNear(treeOf(big.parts), [0, 0, 1]))).toBeCloseTo(sum(big.parts), 0);
+  });
+});
+
+/** #5536, the founder 30.12: «крыша относительно стены выступает на 12 инчей, тогда переходники будет нормально видно» */
+describe("the roof goes out over the wall", () => {
+  const off = (p: readonly number[], a: readonly number[], b: readonly number[]) => ((b[0]! - a[0]!) * (p[1]! - a[1]!) - (b[1]! - a[1]!) * (p[0]! - a[0]!)) / Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
+  const wallOf = (h: { parts: Part[] }, id: string) => h.parts.find((p) => p.kind === "wall" && p.run === id)!.pts;
+  const elbows = (h: { parts: Part[] }) => of(h, "elbow").length;
+
+  it("every shape, both ways round: the wall a foot in from its gutter's line, its corners closed, the house as it was drawn", () => {
+    for (const [name, ps] of Object.entries(SHAPES)) for (const o of [ps, [...ps].reverse()]) {
+      const rs = ring(o), h = houseOf({ runs: rs, downspouts: [] }), inside = area(o) > 0 ? rs.map((r) => wallOf(h, r.id)) : [];
+      const turn = Math.sign(o.reduce((s, p, i) => { const q = o[(i + 1) % o.length]!; return s + p[0] * q[1] - p[1] * q[0]; }, 0));
+      rs.forEach((r, i) => {
+        const w = inside[i]!, next = inside[(i + 1) % rs.length]!;
+        for (const p of [w[0]!, w[1]!]) expect(off(p, r.a, r.b) * turn, `${name} ${r.id}`).toBeCloseTo(OVERHANG_IN, 6);
+        for (const k of [0, 1]) expect(w[1]![k]).toBeCloseTo(next[0]![k]!, 6);
+        expect([w[0]![2], w[2]![2]]).toEqual([0, STORY_IN - FASCIA_IN]);
+      });
+      // the roof still covers the outline of the gutters
+      expect(of(h, "roof").reduce((s, f) => s + planArea(f.pts), 0)).toBeCloseTo(area(o), -1);
+      expect(of(h, "eave")).toHaveLength(rs.length);
+    }
+  });
+  it("a side shorter than two overhangs has less of it: no wall turns round, crosses another or is gone", () => {
+    for (const d of [6, 12, 18, 23, 30]) for (const ps of [
+      [[0, 0], [400, 0], [400, 300], [200, 300], [200, 300 + d], [0, 300 + d]], // a step
+      [[0, 0], [150, 0], [150, -d], [150 + d * 2, -d], [150 + d * 2, 0], [400, 0], [400, 300], [0, 300]], // a chimney
+      [[0, 0], [400, 0], [400, d], [0, d]], // narrow all along
+    ] as P[][]) for (const o of [ps, [...ps].reverse()]) {
+      const rs = ring(o), h = houseOf({ runs: rs, downspouts: [] }), ws = rs.map((r) => wallOf(h, r.id));
+      rs.forEach((r, i) => {
+        const [a, b] = [ws[i]![0]!, ws[i]![1]!], L = runLengthIn(r);
+        expect(((b[0] - a[0]) * (r.b[0] - r.a[0]) + (b[1] - a[1]) * (r.b[1] - r.a[1])) / L, `${d} ${r.id}`).toBeGreaterThanOrEqual(L / 2 - 0.01);
+      });
+      expect(area(ws.map((w): P => [w[0]![0], w[0]![1]]))).toBeGreaterThan(0);
+    }
+    // the far sides of the step's house keep the whole overhang
+    expect(wallsUnder([{ a: [0, 0], b: [400, 0], out: [0, -1] }])[0]).toEqual({ a: [0, 12], b: [400, 12], w: OVERHANG_IN });
+  });
+  it("a gable: its wall stands in too, up to the slopes; two storeys: each house by itself", () => {
+    const h = houseOf({ runs: [run("s", [0, 0], [480, 0]), run("n", [0, 336], [480, 336])], downspouts: [] });
+    const xs = new Set(of(h, "wall").filter((w) => w.kind === "wall" && !w.run).flatMap((w) => w.pts.map((p) => Math.round(p[0]))));
+    expect(xs).toEqual(new Set([12, 468]));
+    expect(new Set(of(h, "roof").flatMap((w) => w.pts.map((p) => Math.round(p[0]))))).toEqual(new Set([0, 480]));
+    const two = houseOf({ runs: [...ring(SHAPES.box!), ...ring(ft([[8, 8], [32, 8], [32, 22], [8, 22]]), 2, "u")], downspouts: [] });
+    expect(wallOf(two, "u0").slice(0, 2)).toEqual([[108, 108, 0], [372, 108, 0]]);
+    expect(wallOf(two, "u0")[2]![2]).toBe(2 * STORY_IN - FASCIA_IN);
+  });
+  it("a line that is no house: its wall stands in, under a strip of the roof; still no roof made up", () => {
+    const h = houseOf({ runs: [run("a", [0, 0], [480, 0])], downspouts: [] }), top = STORY_IN + OVERHANG_IN * ROOF_RISE, w = wallOf(h, "a");
+    expect(w.map((p) => Math.abs(p[1]))).toEqual([12, 12, 12, 12]);
+    expect([w[2]![2], of(h, "eave").length, h.roof]).toEqual([top, 2, false]);
+    expect(of(h, "gutter")[0]!.pts.every((p) => p[2] === STORY_IN && Math.sign(p[1]) !== Math.sign(w[0]![1]))).toBe(true);
+  });
+  it("a downspout: out of the gutter, under the roof's edge, in by an elbow, down the wall by the other; as many elbows as counted", () => {
+    for (const story of [1, 2]) for (const n of [0, 1, 2, 3, 4]) {
+      const d = { ...ds("d", "w0", 240), elbows: n ? [{ style: "A", qty: n }] : [], offsets: [] } as never, runs = ring(SHAPES.box!, story);
+      const h = houseOf({ runs, downspouts: [d] }), pipe = of(h, "ds").map((p) => p.pts), counted = fittingsOf(d, runs[0]!).elbows;
+      expect(counted).toBe(n);
+      expect(elbows(h), `${n} elbows`).toBe([0, 2, 4, 6, 7][n]); // two pieces each; one past the two at the top — a short jog
+      const long = pipe.reduce((m, p) => (p[0]![2] - p[1]![2] > m[0]![2] - m[1]![2] ? p : m));
+      // on the wall — or, with no elbow at the top, straight down from the gutter
+      expect(long[0]![1]).toBe(counted > 1 ? OVERHANG_IN - 2 : -5);
+      expect(long[1]![1]).toBe(long[0]![1]);
+      if (counted < 3) continue;
+      const slant = of(h, "elbow").map((p) => p.pts).find((p) => p[0]![1] !== p[1]![1])!;
+      expect(slant.every((p) => p[2] < story * STORY_IN - FASCIA_IN)).toBe(true); // under the board, seen
+      expect(slant[0]![2]).toBeGreaterThan(slant[1]![2]);
+    }
+  });
+  it("a pipe close to a corner stays on its wall", () => {
+    for (const at of [0, 3, 477, 480]) {
+      const h = houseOf({ runs: ring(SHAPES.box!), downspouts: [ds("d", "w0", at, { elbows: [{ style: "A", qty: 3 }] })] as never }), w = wallOf(h, "w0");
+      const xs = of(h, "ds").flatMap((p) => (p.pts[0]![1] === p.pts[1]![1] ? [p.pts[0]![0]] : []));
+      expect(xs.length).toBeGreaterThan(0);
+      for (const x of xs) expect(x > w[0]![0] && x < w[1]![0], `${at}: ${x}`).toBe(true);
+    }
+  });
+  it("the fifteen houses: every number is a number, the gutters are where they were drawn", () => {
+    for (const id of DEMO_HOUSES) {
+      const h = houseOf(demoHouseOf(id));
+      expect(h.parts.every((p) => p.pts.flat().every(Number.isFinite)), id).toBe(true);
+      for (const w of h.parts) if (w.kind === "wall" && w.run) {
+        const r = demoHouseOf(id).runs.find((x) => x.id === w.run)!, [a, b] = [w.pts[0]!, w.pts[1]!];
+        expect((b[0] - a[0]) * (r.b[0] - r.a[0]) + (b[1] - a[1]) * (r.b[1] - r.a[1]), `${id} ${r.id}`).toBeGreaterThan(0);
+      }
+    }
   });
 });
