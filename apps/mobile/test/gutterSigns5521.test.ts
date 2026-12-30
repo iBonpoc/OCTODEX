@@ -58,10 +58,11 @@ describe("nothing lies on anything (#5521)", () => {
   it.each(SCALES)("with each part picked, %d px to a foot: its word lies on nothing either, though it stands at the screen's edge", (z) => {
     for (const id of [...SIGNS_HOUSE.runs, ...SIGNS_HOUSE.downspouts].map((x) => x.id)) for (const v of walk(SIGNS_HOUSE, z)) expect(clashes(sceneOf(SIGNS_HOUSE, v, PHONE, { selected: id })), `${id} ${v.ox} ${v.oy}`).toEqual([]);
   });
-  it("the whole house as each screen opens it: every downspout has its word or its group's (D1 on its 3′ was silent on the phone)", () => {
+  it("the whole house as each screen opens it: every downspout has its word or its group's, every gutter its length (D1 on its 3′ was silent on the phone)", () => {
     for (const s of [PHONE, { w: 375, h: 667 }, { w: 820, h: 1180 }, DESK]) for (const more of [1, 0.85, 0.7]) {
       const v0 = fitOf(SIGNS_HOUSE, s), v: View = { k: v0.k * more, ox: s.w / 2 - (s.w / 2 - v0.ox) * more, oy: s.h / 2 - (s.h / 2 - v0.oy) * more }, sc = sceneOf(SIGNS_HOUSE, v, s), said = new Set(sc.labels.map((l) => l.id));
       expect(sc.signs.ds.filter((x) => !said.has(x.group ?? `${x.src.outlet ? "out" : "ds"}:${x.id}`)).map((x) => x.id), `${s.w} × ${more}`).toEqual([]);
+      if (more === 1) expect(SIGNS_HOUSE.runs.filter((r) => !said.has(`len:${r.id}`)).map((r) => r.id), `${s.w} × ${more}: every length`).toEqual([]);
       expect(clashes(sc), `${s.w} × ${more}`).toEqual([]);
     }
   });

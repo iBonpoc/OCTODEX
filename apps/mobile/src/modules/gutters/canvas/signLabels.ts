@@ -62,6 +62,7 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
     return [{ q: r.band as readonly Pt[], b: boxOf(r.band) }, ...(face ? [along(r.a, r.n, 2)].map((p) => { const t = [p, along(r.b, r.n, 2), along(r.b, r.n, face), along(r.a, r.n, face)]; return { q: t as readonly Pt[], b: boxOf(t) }; }) : [])];
   });
   const signOf = new Set([...s.ds.map((x) => x.id), ...s.groups.map((g) => g.id)]);
+  const named = (w: Word) => ("own" in w ? w.way !== "tight" && signOf.has(w.own) : !!w.run && dist(w.line.a, w.line.b) < SHORT);
   const grow = (b: SignBox, g: number) => ({ x0: b.x0 - g, y0: b.y0 - g, x1: b.x1 + g, y1: b.y1 + g });
   const off = (p: Pt, a: Pt, b: Pt) => { const v = [b[0] - a[0], b[1] - a[1]] as const, l = v[0] ** 2 + v[1] ** 2 || 1, t = Math.min(1, Math.max(0, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / l)); return Math.hypot(p[0] - a[0] - v[0] * t, p[1] - a[1] - v[1] * t); };
   const lineOf = (w: Word) => ("line" in w ? w.line : undefined), runId = (w: Word) => ("line" in w ? w.run?.id : undefined);
@@ -148,8 +149,8 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
           if (clean(w, x, y, W, H, lead)) return { id: w.id, x, y, w: W, h: H, form, fs: w.fs, at: i, ...(lead ? { lead } : {}) };
         }
       }
-      // every downspout is named, however small its gutter is on the screen: the nearest clean place round about, by a leader that crosses nothing
-      if (!w.held && !q.all) return "own" in w && w.way !== "tight" && signOf.has(w.own) ? nearest(w, forms.slice(-1), FAR) : undefined;
+      // every downspout is named, and a short gutter says its length, however small they are on the screen: the nearest clean place round about, by a leader that crosses nothing
+      if (!w.held && !q.all) return named(w) ? nearest(w, forms.slice(-1), FAR) : undefined;
       // in the hand and no clean place by it (its thing is at the screen's edge, others all round): the nearest clean place on the screen, by a leader — a word lies on
       // nothing even then; its thing is out of sight — nothing is said (#5521)
       if (!q.all) return nearest(w, forms);
