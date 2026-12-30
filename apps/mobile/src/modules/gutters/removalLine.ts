@@ -2,7 +2,7 @@
  * #5457 (the founder 26.12: «в смете всегда ОДНА строка», «не может быть 1, 2, 3, 4 этаж… одну позицию»): «Old gutter system removal» is one line of an
  * OPTION of the estimate, not of a measurement — 1 ea, of no storey, its price is the person's. The line is of one of the measurements that take something
  * off (`source.measurementId`: its section); the others are kept in it (`source.removal`), so the update of any of them, or a measurement deleted, leaves
- * the line to the rest without counting their drawings again. A line of version 18 was of the highest storey: `resyncAll` makes it this one, its price stays.
+ * the line to the rest without counting their drawings again. A line of version 18 was of the highest storey: `noStorey` makes it this one, its price stays.
  * «Debris haul-away» is the same: one trip a job, one line an option. Pure.
  */
 import type { PartQty } from "@octo/estimating-engine";
@@ -79,6 +79,24 @@ const withJobs = (l: Ours, jobs: Jobs, from: Ours = l): Ours => {
 /** the line's name: the item's, else the part's in the client's language */
 export const serviceName = (v: Service, catalog: readonly CatalogItem[], name: (p: PartQty) => string, autoNamed?: AutoNamed): string =>
   linesFromParts([partOf(v)], catalog, name, () => "", undefined, undefined, undefined, undefined, undefined, autoNamed)[0]?.name ?? "";
+
+/**
+ * The lines version 18 wrote by the storey — every one of them, a copy a person made and one switched off too — are of no storey: the key, the module's
+ * name, the item. The price and the cost are what they were, and nobody's but the person's to change (`held`): the sum of a draft does not move.
+ */
+function noStorey<O extends Option>(o: O, catalog: readonly CatalogItem[], word?: string): O {
+  const old = (l: Line) => isOf(REMOVAL, l) && l.source !== undefined && sourceOf(l)!.key !== matchKey(partOf(REMOVAL));
+  if (!o.lines.some(old)) return o;
+  const item = linesFromParts([partOf(REMOVAL)], catalog, () => "", () => "")[0]?.catalogItemId;
+  return { ...o, lines: o.lines.map((x) => {
+    if (!old(x)) return x;
+    const { catalogItemId: _i, ...l } = x as Ours;
+    const { noPrice, testPrice: _t, ...source } = l.source;
+    const name = word || withoutStorey(source.name);
+    return { ...l, name: l.name === source.name ? name : withoutStorey(l.name), ...(item ? { catalogItemId: item } : {}),
+      source: { ...source, key: matchKey(partOf(REMOVAL)), name, ...(l.unitPriceCents > 0 ? { held: true as const } : noPrice ? { noPrice } : {}) } };
+  }) as O["lines"] };
+}
 
 /** the line of measurement `to` now: a person's changes stay, the price of the list is the list's of now; it stands with that measurement's lines */
 function handOver<O extends Option>(v: Service, o: O, line: Ours, jobs: Jobs, to: string, catalog: readonly CatalogItem[], stay = false): O {
@@ -234,6 +252,7 @@ const deletedByHand = (v: Service, o: Option): boolean => !o.lines.some((l) => i
 /**
  * The module's lines of the service, one a measurement (an estimate counted before the one line had one for each): which stays and which go. One a person
  * changed stays; two of them changed — both are the person's decisions, none goes. A second line of the same measurement is the person's copy.
+ * Of two nobody changed the dearer removal stays (of version 18: the higher storey's), whatever their order.
  * One a person switched off (an add-on not chosen, quantity 0, hidden) stays as it is, but never stands for the service while another is in the sum.
  */
 function linesOf(v: Service, o: Option, measurementId: string, catalog: readonly CatalogItem[], costs: readonly CostHistoryEntry[] = []): { live?: Ours; extra: Ours[]; off: Ours[] } {
@@ -241,7 +260,9 @@ function linesOf(v: Service, o: Option, measurementId: string, catalog: readonly
   const seen = new Set<unknown>();
   const lines = o.lines.filter((l) => isOf(v, l) && !sourceOf(l)?.gone) as Ours[], paid = lines.filter(counts);
   const all = (paid.length ? paid : lines).filter((l) => !seen.has(l.source.measurementId) && !!seen.add(l.source.measurementId));
-  const live = all.find((l) => typed(l) && l.source.measurementId === measurementId) ?? all.find(typed) ?? all.find((l) => l.source.was) ?? all.find((l) => l.source.measurementId === measurementId) ?? all[0];
+  const dear = v === REMOVAL ? Math.max(...all.map((l) => l.unitPriceCents)) : undefined;
+  const best = all.filter((l) => dear === undefined || l.unitPriceCents === dear);
+  const live = all.find((l) => typed(l) && l.source.measurementId === measurementId) ?? all.find(typed) ?? all.find((l) => l.source.was) ?? best.find((l) => l.source.measurementId === measurementId) ?? best[0];
   return { ...(live ? { live } : {}), extra: paid.length ? all.filter((l) => l !== live && !typed(l)) : [], off: paid.length ? lines.filter((l) => !counts(l)) : [] };
 }
 
@@ -275,6 +296,8 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
   const mine = next.find((l) => isOf(v, l)) as Ours | undefined;
   const job = mine ? jobOf(mine.source.name) : undefined;
   const without = next.filter((l) => l !== mine);
+  // (never by lines counted by the storey: an older version's are not of now)
+  if (v === REMOVAL && (!mine || mine.source.key === matchKey(partOf(v)))) o0 = noStorey(o0, catalog, say?.name(v));
   const { live, extra, off } = linesOf(v, o0, measurementId, catalog, costs);
   // the ones switched off are not counted: this measurement's is only said to be of the count of now (or in its drawing no more)
   const offIds = new Set(off.map((l) => l.id));
@@ -330,7 +353,7 @@ function planService<O extends Option>(v: Service, o0: O, measurementId: string,
     const lines: Option["lines"] = o.lines.flatMap((l, i): Option["lines"] => (l.id === line!.id ? (last < 0 ? [taken] : []) : i === last ? [l, taken] : [l]));
     return plan({ option: { ...o, lines }, after: write });
   }
-  const moves = !!take || line.source.gone || line.source.measurementId !== to || line.source.key !== matchKey(partOf(v));
+  const moves = !!take || line.source.gone || line.source.measurementId !== to;
   return plan({ option: o, next: without, other: (l) => isOf(v, l), after: (x) => (moves ? over(x) : write(x)) });
 }
 
@@ -367,7 +390,8 @@ const passMemory = <O extends Option>(v: Service, o: O, measurementId: string): 
 };
 /** «Удалить замер»: the line stays with the measurements that need the service still */
 export function leaveServices<O extends Option>(o0: O, measurementId: string, catalog: readonly CatalogItem[]): O {
-  return SERVICES.reduce((o, v) => {
+  return SERVICES.reduce((o1, v) => {
+    const o = v === REMOVAL ? noStorey(o1, catalog) : o1;
     // deleted by a person for every measurement: the ones that stay remember it now
     if (deletedByHand(v, o)) return passMemory(v, o, measurementId);
     const { live, extra } = linesOf(v, o, measurementId, catalog);

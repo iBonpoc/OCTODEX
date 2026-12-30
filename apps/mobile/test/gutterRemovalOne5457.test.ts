@@ -158,6 +158,41 @@ describe("unit:gutterRemovalOne5457 — a draft of version 18 (by the storey)", 
     expect(linesOf("house", [2], v18).filter(isOff).map((l) => [l.source!.key, l.unitPriceCents])).toEqual([["ea|story=2|work=system_removal", 20000]]);
     expect(told(old, { house: [2] }, "house")).toBe(true);
   });
+  /** a line of version 18 of this measurement, as a second one in the option */
+  const second = (d: EstimateDoc, m: string, storey: number, over: object = {}) => {
+    const { removal: _r, ...source } = offOf(d)[0]!.source as LineSource & { removal?: unknown }, name = `Old gutter system removal\u00a0· ${["1st", "2nd"][storey - 1]} story`;
+    return { ...offOf(d)[0]!, id: `old-${m}`, sectionId: sectionIdOf(m), name, unitPriceCents: storey * 10000, ...over, source: { ...source, name, measurementId: m, key: `ea|story=${storey}|work=system_removal`, priceCents: storey * 10000 } } as unknown as Line;
+  };
+  const withLines = (d: EstimateDoc, ls: Line[]): EstimateDoc => ({ ...d, options: d.options.map((o) => ({ ...o, lines: [...o.lines.filter((l) => !isOff(l)), ...ls] })) });
+  it("two untouched lines, $100 and $200: a press leaves the dearer, whatever their order and whichever measurement is pressed; a typed one of the two — the typed", () => {
+    const two = two18();
+    for (const cat of [byStorey, bare, priced]) for (const m of ["house", "wing"]) for (const turned of [false, true]) {
+      const ls = [second(two, "house", 1), second(two, "wing", 2)], say = `${m} ${turned}`;
+      const doc = put(withLines(two, turned ? ls.reverse() : ls), m, [m === "house" ? 1 : 2], { cat });
+      expect(said(doc).map((x) => x[2]), say).toEqual([20000]);
+      const typed = [second(two, "house", 1, { unitPriceCents: 5000 }), second(two, "wing", 2)];
+      expect(said(put(withLines(two, turned ? typed.reverse() : typed), m, [m === "house" ? 1 : 2], { cat })).map((x) => x[2]), say).toEqual([5000]);
+    }
+  });
+  it("nobody touched it, and the drawing takes nothing off any more: it goes, as any untouched line; a price typed since — it is kept «not in the measurement»", () => {
+    for (const cat of [byStorey, bare, priced]) {
+      const now = put(old, "house", [2], { cat });
+      expect(offOf(put(now, "house", [], { cat }))).toEqual([]);
+      expect(offOf(put(old, "house", [], { cat }))).toEqual([]);
+      expect(offOf(put(type(now, 33300), "house", [], { cat })).map((l) => [l.source.gone, l.unitPriceCents])).toEqual([[true, 33300]]);
+    }
+  });
+  it("a copy the person made of the line: its price stays, no storey in its name either", () => {
+    const copied = withLines(old, [second(old, "house", 2), second(old, "house", 2, { id: "copy" }), second(old, "house", 2, { id: "copy2", name: "Shed, 2nd story", unitPriceCents: 7000 })]);
+    let now = copied;
+    for (let i = 0; i < 2; i++) {
+      now = put(now, "house", [2], { cat: priced });
+      expect(offOf(now).map((l) => [l.id, l.source.key, l.unitPriceCents])).toEqual([["old-house", KEY, 20000], ["copy", KEY, 20000], ["copy2", KEY, 7000]]);
+      expect(offOf(now).slice(0, 2).map((l) => l.name)).toEqual(["Old gutter system removal", "Old gutter system removal"]);
+      expect(offOf(now)[2]!.name).toBe("Shed, 2nd story"); // the person's own words
+      expect(total(now)).toBe(total(copied));
+    }
+  });
   it("an older app counted it by the storey again: the line of no storey once more, and the price stays", () => {
     const now = type(put(old, "house", [2]), 77700);
     const back = put(now, "house", [3], v18);

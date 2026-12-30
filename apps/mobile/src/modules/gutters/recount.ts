@@ -12,7 +12,7 @@ import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { gutterData } from "./data";
 import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { costOfList, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
@@ -61,11 +61,12 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     const ours = next.filter((l) => isOf(v, l) && !l.source?.gone);
     const service = ours.find(counts) ?? ours[0] ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
     const was = service && before.get(service.id), taken = went.filter((l) => isOf(v, l) || (v === REMOVAL && isByFoot(l)));
-    // (the service's own line keeps its price by itself — `resyncAll`; a person's with a price is the service and is left alone)
-    // The old system's works (by the foot, by the storey) beside such a line of the person's were billed with it: by itself the sum does not fall — a press takes them out
-    const beside = !!service && !isOurs(service) && taken.some((l) => (isByFoot(l) || isRemovalKey(l.source.key)) && billed(l));
+    // Two removals of the old system, or works by the foot beside the person's own line of it, were billed together: by itself the sum does not fall — all
+    // of them wait as they were, and a press leaves one
+    const beside = !!service && taken.some((l) => (isRemovalKey(l.source.key) || (isByFoot(l) && !isOurs(service))) && billed(l));
     if (!service || !(bare(service) || beside) || !taken.some(billed)) continue;
     putBack.push(v);
+    if (beside) old.filter((l) => isOf(v, l)).forEach((l) => back.add(l));
     taken.forEach((l) => back.add(l));
     if (was) back.add(was);
     else drop.add(service);
@@ -123,8 +124,8 @@ export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: Rea
     return { ...o, lines: (o.lines as ModuleLine[]).map((l) => {
       const b = was.get(l.id);
       if (!b || b === l || !isOurs(b) || !isOurs(l)) return l;
-      // #5457: the removal by the storey is of no storey now: its price and cost stayed, and they are the person's — not the list's to be taken back
-      if (b.unitPriceCents > 0 && isRemovalKey(b.source.key) && b.source.key !== l.source.key) return l;
+      // #5457: the price and the cost of version 18 are in the line already
+      if (isHeld(l)) return l;
       return unknown.has(l.id) || (b.unitPriceCents > 0 && l.unitPriceCents <= 0) ? asPriced(l, b) : l;
     }) as typeof o.lines };
   }) };
@@ -135,7 +136,7 @@ function unjudged(db: DB, e: Estimate): Ours[] {
   if (notOurs(e) || !e.doc) return [];
   const ms = measurementsOfEstimate(db.moduleData?.[KEY], e).filter((m) => m.status === "ready" && estimateOfMeasurement(db, m.id)?.id === e.id);
   return (e.doc.options.flatMap((o) => o.lines) as ModuleLine[]).filter(isOurs).filter((l) => {
-    if (l.source.gone || !l.catalogItemId || !ms.some((m) => m.id === l.source.measurementId)) return false;
+    if (l.source.gone || isHeld(l) || !l.catalogItemId || !ms.some((m) => m.id === l.source.measurementId)) return false;
     const now = pricesNowOf(db, l.source.measurementId!), n = now.get(l.source.key) ?? [...now.values()].find((x) => bandKeyOf(x.source.key) === l.source.key);
     return !costOfList(l, n ?? { ...l, unitCostCents: undefined }, db.catalog, db.costHistory);
   });

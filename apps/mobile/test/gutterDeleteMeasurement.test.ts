@@ -147,14 +147,15 @@ function withLine(e: Estimate, status: Estimate["status"], sentAt?: string, srcE
   return { ...e, status, ...(sentAt ? { sentAt } : { sentAt: undefined }), doc: { ...doc, options: [{ ...o, lines: [...o.lines, line] }, ...doc.options.slice(1)], pages: [{ id: `gutters:${MID}`, kind: "image", title: "Drawing", svg: "<svg/>" }] as unknown as Estimate["doc"] extends infer D ? D extends { pages?: infer P } ? P : never : never } };
 }
 /** the module's data around the measurement (С6, С2): its status, something drawn, the engine version on its line, more measurements */
-type G = { mStatus?: "draft" | "ready"; run?: boolean; engineVersion?: string; more?: string[] };
+type G = { mStatus?: "draft" | "ready"; run?: boolean; engineVersion?: string; more?: string[]; /** the line's own source and name */ src?: Record<string, unknown>; name?: string };
 async function startWith(status: Estimate["status"], sentAt?: string, g: G = {}) {
   signIn("u1", "c1", "owner");
   const r = (root = render(StoreProvider as (p: P) => unknown, { children: null }));
   await settle();
   const seed = makeSeed();
   const e0 = seed.estimates.find((e) => e.doc?.options?.[0]?.lines?.length)!;
-  const est = withLine(e0, status, sentAt, g.engineVersion ? { engineVersion: g.engineVersion } : {});
+  const made = withLine(e0, status, sentAt, { ...(g.engineVersion ? { engineVersion: g.engineVersion } : {}), ...g.src });
+  const est = g.name ? { ...made, doc: { ...made.doc!, options: made.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id === "l-2013" ? { ...l, name: g.name!, quantity: "1" } : l)) })) } } : made;
   const ms = [MID, ...(g.more ?? [])].map((id) => ({ id, label: null, status: id === MID ? (g.mStatus ?? "ready") : "ready", propertyId: est.propertyId, leadId: null }));
   const elements = g.run ? [{ id: `run-${MID}`, measurementId: MID, kind: "run", geom: {}, attrs: {}, confidence: "drawn" }] : [];
   const moduleData = { ...(seed.moduleData ?? {}), gutters: { measurements: ms, elements, revisions: [] } };
@@ -206,6 +207,21 @@ describe("unit:gutterDeleteMeasurement — #2013 (spec 33-gutters-workflow «У�
     const mOps = sent.filter((o) => JSON.stringify(o).includes(MID) && o.k !== "estimate.save");
     const lastM = mOps[mOps.length - 1];
     expect(mOps.length === 0 || !/remove/i.test(String(lastM?.kind ?? (lastM?.payload as { kind?: string } | undefined)?.kind ?? JSON.stringify(lastM)))).toBe(true);
+  });
+
+  it("#5457: демонтаж версии 18 на два замера — удалён тот, в чьей строке он стоит: строка у второго, цена та же, без этажа; «Вернуть» — смета в точности прежняя", async () => {
+    const name = "Old gutter system removal\u00a0· 2nd story", need = { s: 1, n: name };
+    const { v, eid } = await startWith("draft", undefined, { engineVersion: "18", more: ["m-b"], src: { key: "ea|story=2|work=system_removal", name, priceCents: 800, qty: "1", unit: "ea", removal: { [MID]: need, "m-b": need } }, name });
+    const at = () => v().db.estimates.find((x) => x.id === eid)!, before = structuredClone(at());
+    const undo = removeMeasurementDetached(v() as unknown as ModuleEstimateStore, MID)!;
+    await settle();
+    const lines = at().doc!.options[0]!.lines.filter((l) => /system removal/i.test(l.name)) as unknown as { name: string; unitPriceCents: number; source?: { measurementId?: string; key?: string } }[];
+    expect(lines.map((l) => [l.name, l.unitPriceCents, l.source?.measurementId, l.source?.key])).toEqual([["Old gutter system removal", 800, "m-b", "ea|work=system_removal"]]);
+    expect(at().totalCents).toBe(summarize(before.doc!).totalCents);
+    undo();
+    await settle();
+    expect(at().doc).toEqual(before.doc);
+    expect(gutterData(v().db).measurements.map((m) => m.id).sort()).toEqual([MID, "m-b"].sort());
   });
 
   it("С1а: отправленная смета не меняется — статус «отправлена», sentAt, строки и сумма те же; замер удалён", async () => {

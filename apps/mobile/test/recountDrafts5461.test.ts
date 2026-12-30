@@ -755,6 +755,55 @@ describe("the old system off: three works by the foot became one service (К1 se
       expect(h.est().totalCents, say).toBe(total);
     }
   });
+  /** the module's line of version 18 for this measurement and storey, from the draft's own one */
+  const lineOf18 = (h: ReturnType<typeof make>, m: string, storey: number, over: object = {}) => {
+    const [l] = off(h), { removal: _r, ...source } = l!.source! as unknown as Record<string, unknown>, name = `Old gutter system removal\u00a0· ${storey === 1 ? "1st" : "2nd"} story`;
+    return { ...l!, id: `old-${m}-${storey}`, name, unitPriceCents: storey * 10000, sectionId: `gutters:${m}`, ...over, source: { ...source, measurementId: m, name, priceCents: storey * 10000, key: `ea|story=${storey}|work=system_removal` } } as unknown as CustomLine;
+  };
+  const isService = (l: CustomLine) => work(l as ModuleLine) === SERVICE;
+  it("two untouched lines of version 18, $100 and $200, in either order: by itself nothing of them changes, and the estimate goes on saying the count did", () => {
+    for (const turned of [false, true]) for (const single of [0, 45000]) {
+      const h = of18(20000, [row("m1"), row("m2")], [100, 30]), two = [lineOf18(h, "m1", 1), lineOf18(h, "m2", 2)];
+      if (turned) two.reverse();
+      options(h, (o) => [{ ...o, lines: [...o.lines.filter((l) => !isService(l)), ...two] }]);
+      if (single) price(h, single, "none");
+      const total = h.est().totalCents, say = `${turned} ${single}`, places = off(h).map((l) => l.id);
+      recountDraft(h.store, none);
+      expect(off(h), say).toEqual(two);
+      expect(off(h).map((l) => l.id), say).toEqual(places);
+      expect(h.est().totalCents, say).toBe(total);
+      expect(["m1", "m2"].some((m) => engineChangedFor(h.est(), m, GUTTER_PARTS_VERSION, h.store.db)), say).toBe(true);
+      quiet(h, say);
+    }
+  });
+  it("one switched off (an add-on not chosen, quantity 0) beside the paid one: its price stays, whatever the list says; no storey in its name", () => {
+    for (const how of [{ optional: true, selected: false }, { quantity: "0" }]) for (const single of [0, 45000]) {
+      const h = of18(20000, [row("m1"), row("m2")], [100, 30]), paid = off(h)[0]!.source!.measurementId!, other = paid === "m1" ? "m2" : "m1";
+      options(h, (o) => [{ ...o, lines: [...o.lines, lineOf18(h, other, 1, how)] }]);
+      if (single) price(h, single, "none");
+      const total = h.est().totalCents, say = `${JSON.stringify(how)} ${single}`;
+      const plain = h.store.db.catalog.find((c) => c.attributes?.work === SERVICE && !c.attributes.story)!.name;
+      recountDraft(h.store, none);
+      expect(off(h).map((l) => [l.name, l.unitPriceCents, l.source!.key]), say).toEqual([[plain, 20000, "ea|work=system_removal"], [plain, 10000, "ea|work=system_removal"]]);
+      expect(off(h)[1], say).toMatchObject(how);
+      expect(h.est().totalCents, say).toBe(total);
+      quiet(h, say);
+    }
+  });
+  it("the list's single price is the line's own by chance, and moves later: the line does not follow it, and nothing asks for new prices", () => {
+    const h = of18(20000), total = h.est().totalCents;
+    price(h, 20000, "none");
+    recountDraft(h.store, none);
+    price(h, 60000, "none");
+    expect(recountDraft(h.store, none)).toEqual([]);
+    expect(off(h).map((l) => l.unitPriceCents)).toEqual([20000]);
+    expect(h.est().totalCents).toBe(total);
+    expect(stalePriceCount(h.store.db, h.est())).toBe(0);
+    // a price the person types over it is theirs, as any
+    options(h, (o) => [{ ...o, lines: o.lines.map((l) => (isService(l) ? { ...l, unitPriceCents: 33300 } : l)) }]);
+    recountDraft(h.store, none);
+    expect(off(h).map((l) => l.unitPriceCents)).toEqual([33300]);
+  });
   it("…with no price: no price still, of no storey; the company's own single price said — it takes it", () => {
     const h = of18(0), total = h.est().totalCents;
     recountDraft(h.store, none);
