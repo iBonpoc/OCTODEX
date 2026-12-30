@@ -52,6 +52,7 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 
 import { render, settle, type Root } from "./support/miniReact";
 import { TECH_PRICES } from "../src/data/techCache";
+import { DEMO_CO_PREFIX, localChangeOrderPortal } from "../src/cloud/changeOrderPortal";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import type { ChangeOrderLine, DB } from "../src/data/types";
@@ -500,7 +501,7 @@ describe("unit:changeOrderStore — #3131", () => {
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).toMatchObject({ status: "sent" });
     expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)).not.toHaveProperty("declinedReason");
   });
-  it("#3131 (ревью #3771). ДАНО работа закрыта (done). КОГДА одобрить или записать отказ. ТОГДА job_closed до очереди; подпись клиента после устного «да» и удаление черновика — проходят (как сервер)", async () => {
+  it("#3131 (ревью #3771). ДАНО работа закрыта на сервере (closed). КОГДА сохранить, одобрить или записать отказ. ТОГДА job_closed до очереди; подпись клиента после устного «да» и удаление черновика — проходят (как сервер)", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
     const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
@@ -512,8 +513,9 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     root!.unmount();
     const d = valueOf(r).db;
-    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const } : j)) }));
+    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const, closed: true } : j)) }));
     const q = valueOf(r2).queue.length;
+    expect(valueOf(r2).saveChangeOrder({ jobId: job.id, lines: [line("1", 500)] })).toEqual({ ok: false, reason: "job_closed" });
     expect(valueOf(r2).approveChangeOrder(draft, "manual")).toEqual({ ok: false, reason: "job_closed" });
     expect(valueOf(r2).approveChangeOrder(sent, "on_site", "<svg/>")).toEqual({ ok: false, reason: "job_closed" });
     expect(valueOf(r2).declineChangeOrder(sent, "no")).toEqual({ ok: false, reason: "job_closed" });
@@ -553,14 +555,14 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r2).db.changeOrders!.find((c) => c.id === sent)).toMatchObject({ status: "approved", approvalMethod: "portal" });
   });
-  it("#3131 (отправка, после #3792). ДАНО работа закрыта (done) или продавец без сделки этой работы. КОГДА отправить доп. работу клиенту. ТОГДА отказ до очереди, как у сервера (job_closed / not_found), черновик остаётся черновиком", async () => {
+  it("#3131 (отправка, после #3792). ДАНО работа закрыта на сервере (closed) или продавец без сделки этой работы. КОГДА отправить доп. работу клиенту. ТОГДА отказ до очереди, как у сервера (job_closed / not_found), черновик остаётся черновиком", async () => {
     const r = await open(withJob);
     const job = valueOf(r).db.jobs[0]!;
     const draft = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
     await settle();
     root!.unmount();
     const d = valueOf(r).db;
-    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const } : j)) }));
+    const r2 = await open(() => ({ ...d, jobs: d.jobs.map((j) => (j.id === job.id ? { ...j, status: "done" as const, closed: true } : j)) }));
     const q2 = valueOf(r2).queue.length;
     expect(valueOf(r2).sendChangeOrder(draft)).toEqual({ ok: false, reason: "job_closed" });
     await settle();
@@ -575,6 +577,80 @@ describe("unit:changeOrderStore — #3131", () => {
     await settle();
     expect(valueOf(r3).queue.length).toBe(q3);
     expect(valueOf(r3).db.changeOrders!.find((c) => c.id === draft)!.status).toBe("draft");
+  });
+  // #3860 (the founder, 03.12.2026): a completed job takes change orders — the server's «completed», told apart from «closed»
+  const completed = (paidCents: number) => (d: DB): DB => {
+    const x = withJob(d);
+    return {
+      ...x,
+      jobs: x.jobs.map((j) => (j.id === d.jobs[0]!.id ? { ...j, status: "done" as const } : j)),
+      invoices: x.invoices.map((i) => (i.id === "fin" ? { ...i, paidCents } : i)),
+    };
+  };
+  it("#5522, #3860. ДАНО работа завершена, итоговый $1,080.00 оплачен. КОГДА «Клиент согласился» на +$450.00. ТОГДА новый счёт $450.00, итоговый и его оплата прежние, работа $1,650.00 и осталась завершённой; «Вернуть» возвращает всё", async () => {
+    const r = await open(completed(108000));
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    const before = valueOf(r).db;
+    const res = valueOf(r).approveChangeOrder(id, "manual");
+    expect(res).toMatchObject({ ok: true });
+    await settle();
+    const d = valueOf(r).db;
+    const co = d.changeOrders!.find((c) => c.id === id)!;
+    expect(co).toMatchObject({ status: "approved", approvalMethod: "manual" });
+    expect(d.invoices.find((i) => i.id === "fin")).toEqual(before.invoices.find((i) => i.id === "fin"));
+    expect(d.invoices.find((i) => i.id === co.billedInvoiceId)).toMatchObject({ jobId: job.id, kind: "progress", totalCents: 45000, paidCents: 0 });
+    expect(d.jobs.find((j) => j.id === job.id)).toMatchObject({ status: "done", amountCents: 165000 });
+    expect(d.payments).toEqual(before.payments);
+    res.undo!();
+    await settle();
+    expect(valueOf(r).db.invoices).toEqual(before.invoices);
+    expect(valueOf(r).db.jobs).toEqual(before.jobs);
+    expect(valueOf(r).db.changeOrders!.find((c) => c.id === id)!.status).toBe("draft");
+  });
+  it("#5522. ДАНО работа завершена, итоговый $1,080.00 не оплачен. КОГДА подпись на +$450.00. ТОГДА растёт итоговый, второго счёта нет; работа завершена", async () => {
+    const r = await open(completed(0));
+    const job = valueOf(r).db.jobs[0]!;
+    const n = valueOf(r).db.invoices.length;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("5", 9000)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "on_site", "<svg/>").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.invoices.find((i) => i.id === "fin")!.totalCents).toBe(153000);
+    expect(d.invoices.length).toBe(n);
+    expect(d.jobs.find((j) => j.id === job.id)).toMatchObject({ status: "done", amountCents: 165000 });
+  });
+  it("#5522. ДАНО работа завершена и оплачена. КОГДА согласовали −$148.00. ТОГДА кредит-нота $148.00, итоговый и оплата прежние", async () => {
+    const r = await open((d) => {
+      const x = completed(108000)(d);
+      return { ...x, jobs: x.jobs.map((j) => (j.id === d.jobs[0]!.id ? { ...j, amountCents: 108000 } : j)) };
+    });
+    const job = valueOf(r).db.jobs[0]!;
+    const id = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", -14800)] }).id!;
+    await settle();
+    expect(valueOf(r).approveChangeOrder(id, "manual").ok).toBe(true);
+    await settle();
+    const d = valueOf(r).db;
+    expect(d.creditNotes!.find((x) => x.changeOrderId === id)).toMatchObject({ amountCents: 14800, status: "open" });
+    expect(d.invoices.find((i) => i.id === "fin")).toMatchObject({ totalCents: 108000, paidCents: 108000 });
+    expect(d.jobs.find((j) => j.id === job.id)).toMatchObject({ status: "done", amountCents: 93200 });
+  });
+  it("#5522. ДАНО работа завершена. КОГДА отправить ссылку, записать отказ, подписать на странице клиента. ТОГДА проходит, как на сервере", async () => {
+    const r = await open(completed(108000));
+    const job = valueOf(r).db.jobs[0]!;
+    const a = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 700)] }).id!;
+    const b = valueOf(r).saveChangeOrder({ jobId: job.id, lines: [line("1", 800)] }).id!;
+    await settle();
+    expect(valueOf(r).sendChangeOrder(a).ok).toBe(true);
+    expect(valueOf(r).sendChangeOrder(b).ok).toBe(true);
+    await settle();
+    expect(valueOf(r).declineChangeOrder(a, "no").ok).toBe(true);
+    expect(localChangeOrderPortal(valueOf(r).db, `${DEMO_CO_PREFIX}${b}`, "Acme", true)).toMatchObject({ status: "sent", amountCents: 800 });
+    expect(valueOf(r).approveChangeOrder(b, "portal", "M0 0 L10 10").ok).toBe(true);
+    await settle();
+    expect(valueOf(r).db.changeOrders!.filter((c) => c.id === a || c.id === b).map((c) => c.status).sort()).toEqual(["approved", "declined"]);
   });
   it("#3754. ДАНО строка с единицей «sq ft». КОГДА сохранить. ТОГДА единица в доп. работах; единица, которую сервер не примет, — bad_doc до очереди", async () => {
     const r = await open(withJob);
