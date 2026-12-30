@@ -2,19 +2,21 @@
  * #5457: the names the module gave BEFORE the founder's renaming (25.12) — frozen. A price-list item and a draft's line keep their name
  * as a text; one that reads exactly as the module named it then is not a person's own name and takes the new one (autoNames.ts).
  * Never change this file with the names: it is what the data on the phones says. Older builds write nothing else.
+ * #5538: «Box» became «Traditional Box», so there are two former wordings: this one, and the one of #5457 with «Box» (`boxEraTr`).
  */
 import type { PartQty } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
 import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "../canvas/format";
 import { openInPart } from "../canvas/undecided";
-import { attrText, humanRank, matchAttrs, partWord, WORK_WORDS } from "../prices";
+import { attrText, humanRank, matchAttrs, partName, partView, partWord, WORK_WORDS } from "../prices";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
 /** the words that changed, as they were */
 const BEFORE: Record<DocLang, Record<string, string>> = {
   en: {
+    "mod.gutters.pr.prof.box": "Box",
     "mod.gutters.pr.dsKind.rectCorrugated": "Square Corrugated",
     "mod.gutters.pr.dsKind.roundCorrugated": "Round Corrugated",
     "mod.gutters.story": "st {n}",
@@ -43,6 +45,7 @@ const BEFORE: Record<DocLang, Record<string, string>> = {
     "mod.gutters.pr.w.haul": "Debris haul-away",
   },
   ru: {
+    "mod.gutters.pr.prof.box": "Box",
     "mod.gutters.pr.dsKind.rectCorrugated": "Square Corrugated",
     "mod.gutters.pr.dsKind.roundCorrugated": "Round Corrugated",
     "mod.gutters.pr.v.guard.micromesh": "Микросетка",
@@ -78,6 +81,7 @@ const BEFORE: Record<DocLang, Record<string, string>> = {
     "mod.gutters.pr.w.haul": "Вывоз мусора",
   },
   es: {
+    "mod.gutters.pr.prof.box": "Box",
     "mod.gutters.pr.dsKind.round": "redondo",
     "mod.gutters.pr.dsKind.rect": "cuadrado",
     "mod.gutters.pr.dsKind.roundCorrugated": "redondo corrugado",
@@ -231,3 +235,16 @@ export function nameBefore(lang: DocLang, p: PartQty, fmt: LenFormat): string {
   const v = partViewBefore(lang)(tFor(lang) as Tr, p, fmt);
   return [v.title, ...v.props].join(" · ");
 }
+
+/** #5538: the words between #5457 and #5538 — today's, but the box gutter is «Box» */
+function boxEraTr(lang: DocLang): Tr {
+  const now = tFor(lang) as Tr;
+  return (key, params) => (key === "mod.gutters.pr.prof.box" ? "Box" : now(key, params));
+}
+/** a part's name and properties as the module said them then — for the papers of an estimate written then (docAppendix.ts) */
+export function partViewBoxEra(lang: DocLang) {
+  const t = boxEraTr(lang);
+  return (_t: Tr, p: PartQty, fmt: LenFormat, opts?: { side?: boolean }) => partView(t, p, fmt, opts);
+}
+/** the one-line name of a part as the module said it then */
+export const nameBoxEra = (lang: DocLang, p: PartQty, fmt: LenFormat): string => partName(boxEraTr(lang), p, fmt);

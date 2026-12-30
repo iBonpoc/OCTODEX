@@ -1,5 +1,6 @@
 /**
- * #5457 (the founder 25.12: «я тебя просил переименовать названия позиций прайса для деталей»): names the module wrote BEFORE the renaming.
+ * #5457 (the founder 25.12: «я тебя просил переименовать названия позиций прайса для деталей»), #5538 («Box» → «Traditional Box»): names the
+ * module wrote BEFORE a renaming.
  * Only words change — never a quantity, a price, a key, an id. A name a person typed is theirs: a name is taken as the module's only when
  * it reads exactly as the module said this very part then (`legacyNames.ts`).
  * - a price-list item: shown with the new name (`autoItemName`, the core asks through `ModuleDef.itemName`); nothing is written until a
@@ -14,14 +15,14 @@ import { DOC_LANGS, tFor, type DocLang } from "@/i18n/translate";
 import { LEN_FORMATS, type LenFormat } from "./canvas/format";
 import type { LineSource, ModuleLine } from "./estimate";
 import { gaugeText, partName } from "./prices";
-import { nameBefore } from "./prices/legacyNames";
+import { nameBefore, nameBoxEra } from "./prices/legacyNames";
 import { sizeText } from "./sizeText";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
 /** the language and length format the module said this name in, if it is the module's own old name of the part */
 function saidBefore(name: string, p: PartQty): { lang: DocLang; fmt: LenFormat } | undefined {
-  for (const lang of DOC_LANGS) for (const fmt of LEN_FORMATS) if (nameBefore(lang, p, fmt).slice(0, 200) === name) return { lang, fmt };
+  for (const was of [nameBefore, nameBoxEra]) for (const lang of DOC_LANGS) for (const fmt of LEN_FORMATS) if (was(lang, p, fmt).slice(0, 200) === name) return { lang, fmt };
   return undefined;
 }
 
@@ -37,7 +38,7 @@ function partOfItem(it: CatalogItem): PartQty | undefined {
 export function autoItemNames(it: CatalogItem): string[] {
   const p = partOfItem(it);
   if (!p) return [];
-  return [...new Set(DOC_LANGS.flatMap((lang) => LEN_FORMATS.flatMap((fmt) => [nameBefore(lang, p, fmt).slice(0, 200), partName(tFor(lang), p, fmt).slice(0, 200)])))];
+  return [...new Set(DOC_LANGS.flatMap((lang) => LEN_FORMATS.flatMap((fmt) => [nameBefore, nameBoxEra, (l: DocLang, x: PartQty, f: LenFormat) => partName(tFor(l), x, f)].map((say) => say(lang, p, fmt).slice(0, 200)))))];
 }
 
 /** what tells two parts of one name apart, in this order: the thickness, the size, the style, a ready elbow's A or B (`ModuleDef.apart`) */
@@ -82,12 +83,20 @@ function partOfLine(s: LineSource): PartQty {
   return partOf(attrs, attrs.work && !attrs.part ? "labor" : "material", unit ?? "");
 }
 
-/** the estimate's lines are written with the names of now — else it is one of before the renaming, and its papers keep its words */
-export function writtenNow(lines: readonly CustomLine[]): boolean {
-  return lines.some((l) => {
+/**
+ * Whose words the estimate's lines are written with — its papers keep them: of now, of before #5538 («box»: a box gutter still «Box»), or of
+ * before the renaming of #5457 («before», also when no line says).
+ */
+export function wordsOf(lines: readonly CustomLine[]): "now" | "box" | "before" {
+  const said = lines.flatMap((l) => {
     const s = (l as ModuleLine).source;
-    if (!s || s.module !== "gutters" || typeof s.key !== "string" || typeof s.name !== "string") return false;
-    const p = partOfLine(s);
-    return DOC_LANGS.some((lang) => LEN_FORMATS.some((fmt) => partName(tFor(lang), p, fmt).slice(0, 200) === s.name && nameBefore(lang, p, fmt).slice(0, 200) !== s.name));
+    if (!s || s.module !== "gutters" || typeof s.key !== "string" || typeof s.name !== "string") return [];
+    const p = partOfLine(s), name = s.name;
+    return DOC_LANGS.flatMap((lang) => LEN_FORMATS.map((fmt) => {
+      const is = (x: string) => x.slice(0, 200) === name;
+      return { now: is(partName(tFor(lang), p, fmt)), box: is(nameBoxEra(lang, p, fmt)), before: is(nameBefore(lang, p, fmt)) };
+    }));
   });
+  if (said.some((x) => x.box && !x.now && !x.before)) return "box";
+  return said.some((x) => x.now && !x.before) ? "now" : "before";
 }

@@ -23,7 +23,7 @@ import {
 } from "@octo/estimating-engine";
 import { moduleUsable, type ModuleAccess } from "@/modules/registry";
 import { isLenFormat, type LenFormat } from "./canvas/format";
-import { COLORS, DEFAULT_SIZE, usualDsSize, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
+import { COLORS, DEFAULT_SIZE, usualDsSize, DS_BOTTOMS, DS_SHAPES, DS_SIZES, DS_STYLES, GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, OFFERED_PROFILES, PROFILES, SIZES_BY_PROFILE, WALL_KITS_BY_WALL, wallValue, WALLS, type Wall } from "./canvas/attrs";
 
 export type DsShape = (typeof DS_SHAPES)[number];
 
@@ -128,7 +128,7 @@ export const familyOf = (profile: string): "k" | "half_round" => (roundFamily(pr
 export const familyKits = (profile: string, kits: readonly string[] = ALL_HANGERS) => kits.filter((id) => id.startsWith("hr_") === roundFamily(profile));
 
 export const MODULE_OFFER: Offer = {
-  profiles: [...PROFILES],
+  profiles: [...OFFERED_PROFILES],
   sizes: Object.fromEntries(PROFILES.map((p) => [p, [...SIZES_BY_PROFILE[p]]])) as Record<GutterProfile, string[]>,
   materials: [...MATERIALS],
   gauges: Object.fromEntries(Object.entries(GAUGES_BY_MATERIAL).map(([m, g]) => [m, [...g]])),
@@ -201,7 +201,7 @@ function readOffer(raw: Record<string, unknown>): Offer {
   const ga = obj(o.gauges);
   const ds = obj(o.dsSizes);
   return {
-    profiles: subset(o.profiles, PROFILES),
+    profiles: subset(o.profiles, OFFERED_PROFILES),
     sizes: Object.fromEntries(PROFILES.map((p) => [p, subset(sz[p], SIZES_BY_PROFILE[p])])) as Record<GutterProfile, string[]>,
     materials: subset(o.materials, MATERIALS),
     // a material without thicknesses (zinc) stays empty: there is nothing to choose
@@ -360,7 +360,7 @@ export function setPath(raw: unknown, path: readonly string[], value: unknown): 
 
 /** the groups of «what we install» and the module's values of each (by sub-group: a profile, a material, a shape) */
 export const OFFER_GROUPS = {
-  profiles: () => PROFILES,
+  profiles: () => OFFERED_PROFILES,
   sizes: (p: string) => SIZES_BY_PROFILE[p as GutterProfile] ?? [],
   materials: () => MATERIALS,
   gauges: (m: string) => GAUGES_BY_MATERIAL[m] ?? [],
