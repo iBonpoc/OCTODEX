@@ -7,7 +7,8 @@
 --   3. public.trash_state: what the screen «Корзина» shows (public.trash_list with the address, the number, the sum, the phone, what it stands on) and the ids of
 --      ALL deleted estimates, also those older than 30 days (#4561, #5513): an estimate made of a measurement has an id counted from the
 --      measurement — the phone must take the next free one, the server keeps the deleted row for good.
--- Nobody gets a right he did not have. Rule 16: functions only, the same signatures; no column, no data. Rule 18: revoke, then grant.
+--   4. app.tg_parent_in_trash (t03 on estimates, leads, tasks): nothing new is added to a client or a lead that is in the Trash.
+-- Nobody gets a right he did not have. Rule 16: functions and three triggers, the same signatures; no column, no data. Rule 18: revoke, then grant.
 -- Tests: core_rls.sql T822.
 
 create or replace function app.gutters_client_measured(p_customer_id uuid)
@@ -16,14 +17,6 @@ returns boolean language sql stable security definer set search_path = '' as $$
                   where p.customer_id = p_customer_id and m.deleted_at is null);
 $$;
 revoke all on function app.gutters_client_measured(uuid) from public, anon, authenticated;
-
-/* is the task about this record (a client — also about one of his addresses) */
-create or replace function app.trash_task_of(p_kind text, p_id uuid, p_subject_type text, p_subject_id uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select (p_subject_type = p_kind and p_subject_id = p_id)
-      or (p_kind = 'customer' and p_subject_type = 'property' and exists (select 1 from public.properties p where p.id = p_subject_id and p.customer_id = p_id));
-$$;
-revoke all on function app.trash_task_of(text, uuid, text, uuid) from public, anon, authenticated;
 
 create or replace function app.trash_reason(p_kind text, p_id uuid, p_deleting boolean)
 returns text language plpgsql stable security definer set search_path = '' as $$
@@ -163,8 +156,10 @@ begin
     end if;
     -- #5432: the tasks of what is deleted go with it (else they stay in «Задачи» with no name)
     if p_kind in ('customer', 'lead', 'estimate') then
+      -- by tasks_subject_idx: the record's own tasks, a client's — of his addresses too
       update public.tasks k set deleted_at = v_del
-       where k.company_id = v_company and k.deleted_at is null and app.trash_task_of(p_kind, p_id, k.subject_type, k.subject_id)
+        from (select p_kind as t, p_id as id union all select 'property', p.id from public.properties p where p_kind = 'customer' and p.company_id = v_company and p.customer_id = p_id) o
+       where k.company_id = v_company and k.subject_type = o.t and k.subject_id = o.id and k.deleted_at is null
          and (app.is_staff(v_company) or k.created_by = auth.uid());
     end if;
   else
@@ -173,11 +168,17 @@ begin
     returning deleted_at into v_old;
     if p_kind = 'customer' and v_old is not null then
       update public.properties set deleted_at = null where company_id = v_company and customer_id = p_id and deleted_at = v_old;
-      update public.contacts set deleted_at = null where company_id = v_company and customer_id = p_id and deleted_at = v_old;
+      -- while he was away a form still open on another phone gave him a new main person (update_customer_checked): that one stays main, the
+      -- returning one comes back beside it (contacts_one_primary_idx; else he could never be brought back)
+      update public.contacts k
+         set deleted_at = null,
+             is_primary = k.is_primary and not exists (select 1 from public.contacts x where x.customer_id = p_id and x.is_primary and x.deleted_at is null)
+       where k.company_id = v_company and k.customer_id = p_id and k.deleted_at = v_old;
     end if;
     if p_kind in ('customer', 'lead', 'estimate') and v_old is not null then
       update public.tasks k set deleted_at = null
-       where k.company_id = v_company and k.deleted_at = v_old and app.trash_task_of(p_kind, p_id, k.subject_type, k.subject_id)
+        from (select p_kind as t, p_id as id union all select 'property', p.id from public.properties p where p_kind = 'customer' and p.company_id = v_company and p.customer_id = p_id) o
+       where k.company_id = v_company and k.subject_type = o.t and k.subject_id = o.id and k.deleted_at = v_old
          and not exists (select 1 from public.trash_entries t where t.company_id = v_company and t.kind = 'task' and t.object_id = k.id and t.restored_at is null);
     end if;
   end if;
@@ -185,15 +186,66 @@ end;
 $$;
 revoke all on function app.trash_note_row(text, uuid) from public, anon, authenticated;
 
+-- A new estimate, lead or task of a client or a lead that is in «Корзина» (a phone that has not read it yet, a queue made with no network):
+-- refused with its own hint, else the row stays with nobody to open it from. 22023 — a refusal for good of this one change (never 42501: «no
+-- rights» in the whole company): a released app takes it out of the queue and shows a card. The message carries the parent's id — the
+-- card brings it back and sends the change again. Only a parent in the Trash: one taken away by an import's undo or a merge — as before.
+-- An upsert of a row already there fires as an insert too: only a new parent counts.
+create or replace function app.tg_parent_in_trash()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_new jsonb := to_jsonb(new); v_was jsonb; v_customer uuid; v_lead uuid;
+begin
+  if auth.uid() is null or new.deleted_at is not null or not app.is_member(new.company_id) then return new; end if;
+  if tg_op = 'UPDATE' then v_was := to_jsonb(old);
+  elsif tg_table_name = 'estimates' then select to_jsonb(x) into v_was from public.estimates x where x.id = new.id;
+  elsif tg_table_name = 'leads' then select to_jsonb(x) into v_was from public.leads x where x.id = new.id;
+  else select to_jsonb(x) into v_was from public.tasks x where x.id = new.id;
+  end if;
+  if tg_table_name = 'tasks' then
+    if v_was is not null and v_was -> 'subject_type' = v_new -> 'subject_type' and v_was -> 'subject_id' = v_new -> 'subject_id' then return new; end if;
+    case v_new ->> 'subject_type'
+      when 'customer' then v_customer := (v_new ->> 'subject_id')::uuid;
+      when 'property' then select p.customer_id into v_customer from public.properties p where p.id = (v_new ->> 'subject_id')::uuid and p.company_id = new.company_id;
+      when 'lead' then v_lead := (v_new ->> 'subject_id')::uuid;
+      else return new;
+    end case;
+  else
+    if v_was is null or v_was ->> 'customer_id' is distinct from v_new ->> 'customer_id' then v_customer := (v_new ->> 'customer_id')::uuid; end if;
+    if tg_table_name = 'estimates' and (v_was is null or v_was ->> 'lead_id' is distinct from v_new ->> 'lead_id') then v_lead := (v_new ->> 'lead_id')::uuid; end if;
+  end if;
+  -- the lock its foreign key takes anyway: a deletion at this moment (public.trash_items, for update) is waited for and seen
+  if v_customer is not null then
+    perform 1 from public.customers c where c.id = v_customer and c.company_id = new.company_id for key share;
+    if exists (select 1 from public.customers c join public.trash_entries t on t.company_id = c.company_id and t.kind = 'customer' and t.object_id = c.id and t.restored_at is null
+                where c.id = v_customer and c.company_id = new.company_id and c.deleted_at is not null) then
+      raise exception 'customer_in_trash: %', v_customer using errcode = '22023', hint = 'customer_in_trash';
+    end if;
+  end if;
+  if v_lead is not null then
+    perform 1 from public.leads l where l.id = v_lead and l.company_id = new.company_id for key share;
+    if exists (select 1 from public.leads l join public.trash_entries t on t.company_id = l.company_id and t.kind = 'lead' and t.object_id = l.id and t.restored_at is null
+                where l.id = v_lead and l.company_id = new.company_id and l.deleted_at is not null) then
+      raise exception 'lead_in_trash: %', v_lead using errcode = '22023', hint = 'lead_in_trash';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_parent_in_trash() from public, anon, authenticated;
+create or replace trigger t03_parent_in_trash before insert or update of customer_id, lead_id on public.estimates for each row execute function app.tg_parent_in_trash();
+create or replace trigger t03_parent_in_trash before insert or update of customer_id on public.leads for each row execute function app.tg_parent_in_trash();
+create or replace trigger t03_parent_in_trash before insert or update of subject_type, subject_id on public.tasks for each row execute function app.tg_parent_in_trash();
+
 -- Who sees what — public.trash_list (called, not copied): the owner, the admin, the office — the company's; the others — what they
 -- deleted; no name — nothing more about it either. The ids of deleted estimates: the staff — the company's (as estimates_select), a
--- technician — those he made; ids only.
+-- technician — those he made and those of his addresses and leads (he may draw there, and the id is counted from the drawing); ids only.
 create or replace function public.trash_state(p_company uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_uid uuid := auth.uid(); v_staff boolean;
+declare v_uid uuid := auth.uid(); v_staff boolean; v_tech boolean;
 begin
   if v_uid is null or not app.is_member(p_company) then return jsonb_build_object('items', '[]'::jsonb, 'estimate_ids', '[]'::jsonb); end if;
   v_staff := app.is_staff(p_company);
+  v_tech := app.has_role(p_company, array['tech']);
   return jsonb_build_object(
     'items', coalesce((
       select jsonb_agg(jsonb_strip_nulls(to_jsonb(t) || case when t.label is null then '{}'::jsonb else coalesce(
@@ -201,9 +253,11 @@ begin
           when 'estimate' then (select jsonb_build_object('number', e.number, 'title', e.title, 'customer_id', e.customer_id, 'lead_id', e.lead_id,
                                          'parent', case when c.deleted_at is not null then 'customer'
                                                         when exists (select 1 from public.leads l where l.id = e.lead_id and l.deleted_at is not null) then 'lead' end,
-                                         'address', p.address_line1, 'city', p.address_city, 'customer', c.display_name,
-                                         'amount_cents', (select v.totals -> 'total' from public.estimate_versions v where v.id = e.current_version_id and v.estimate_id = e.id))
+                                         'address', case when see.it then p.address_line1 end, 'city', case when see.it then p.address_city end, 'customer', case when see.it then c.display_name end,
+                                         'amount_cents', case when see.it then (select v.totals -> 'total' from public.estimate_versions v where v.id = e.current_version_id and v.estimate_id = e.id) end)
                                   from public.estimates e left join public.properties p on p.id = e.property_id left join public.customers c on c.id = e.customer_id
+                                       -- the client, his address and the sum: the staff, or who sees this client now (customers_select)
+                                       cross join lateral (select v_staff or (v_tech and c.deleted_at is null and (app.is_customer_assignee(c.id) or app.tech_added(c.id, p_company))) as it) see
                                  where e.id = t.object_id and e.company_id = p_company)
           when 'lead' then (select jsonb_build_object('number', l.number, 'customer_id', l.customer_id, 'address', coalesce(l.address_line1, l.address_text), 'city', l.address_city, 'phone', l.phone,
                                      'parent', case when exists (select 1 from public.customers c where c.id = l.customer_id and c.deleted_at is not null) then 'customer' end)
@@ -229,7 +283,7 @@ begin
     'estimate_ids', coalesce((
       select jsonb_agg(e.id order by e.id) from public.estimates e
        where e.company_id = p_company and e.deleted_at is not null
-         and (v_staff or (app.has_role(p_company, array['tech']) and e.created_by = v_uid))), '[]'::jsonb));
+         and (v_staff or (v_tech and (e.created_by = v_uid or app.is_property_assignee(e.property_id) or (e.lead_id is not null and app.can_see_lead(e.lead_id)))))), '[]'::jsonb));
 end;
 $$;
 revoke all on function public.trash_state(uuid) from public, anon;

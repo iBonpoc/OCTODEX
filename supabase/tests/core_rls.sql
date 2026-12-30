@@ -31683,12 +31683,70 @@ select tst.fails($q$select public.save_estimate_version(tst.co_id('822', 'c1'), 
 select tst.blocked($q$update public.estimates set title = 'T822 second' where id = tst.co_id('822', 'c1')$q$, 'T822 nor directly');
 reset role;
 select tst.ok((select title = 'T822 draft' and deleted_at is not null from public.estimates where id = tst.co_id('822', 'c1')), 'T822 the deleted estimate is as it was');
--- 5. nobody else
+-- 5. while a client is in the Trash another phone gives him an e-mail: a new main person. He still comes back, with both people (К1 review №1)
+insert into public.customers (id, company_id, display_name) values (tst.co_id('822', 'b5'), tst.co_id('822', '01'), 'T822 Client b5');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values (tst.co_id('822', 'd5'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), 'b5 House St', 'Pasadena');
+insert into public.contacts (id, company_id, customer_id, name, phone, is_primary) values (tst.co_id('822', 'd7'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), 'T822 Ann', '6265550825', true);
+insert into public.leads (id, company_id, source_id, contact_name, created_by) select tst.co_id('822', x), tst.co_id('822', '01'), (select id from public.lead_sources where company_id = tst.co_id('822', '01') limit 1), 'T822 Lead ' || x, tst.co_id('822', '13') from unnest(array['a5', 'a6']) x;
+select tst.co_as('822', '12'); set role authenticated;
+select tst.ok((select ok from public.trash_items('customer', array[tst.co_id('822', 'b5')])) and (select ok from public.trash_items('lead', array[tst.co_id('822', 'a5')])), 'T822 a client and a lead go');
+select public.update_customer_checked(tst.co_id('822', 'b5'), '{"email": "ann822@t.test"}', '{}');
+reset role;
+select tst.ok((select count(*) = 1 from public.contacts where customer_id = tst.co_id('822', 'b5') and is_primary and deleted_at is null), 'T822 the edit made a new main person');
+-- 6. nothing new on a client or a lead in the Trash (№3): its own hint, a refusal for good (22023), the parent's id in the message
+select tst.co_as('822', '12'); set role authenticated;
+do $$
+declare v_state text; v_hint text; v_msg text; r record;
+begin
+  for r in select * from (values
+    ('an estimate, the client', format('insert into public.estimates (id, company_id, customer_id, property_id, title) values (%L, %L, %L, %L, ''x'')', tst.co_id('822', 'c5'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), tst.co_id('822', 'd5')), 'customer_in_trash', tst.co_id('822', 'b5')),
+    ('a lead, the client', format('insert into public.leads (id, company_id, source_id, contact_name, customer_id) select %L, %L, source_id, ''x'', %L from public.leads where id = %L', tst.co_id('822', 'a7'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), tst.co_id('822', 'a6')), 'customer_in_trash', tst.co_id('822', 'b5')),
+    ('a live lead linked to him', format('update public.leads set customer_id = %L where id = %L', tst.co_id('822', 'b5'), tst.co_id('822', 'a6')), 'customer_in_trash', tst.co_id('822', 'b5')),
+    ('an estimate, the lead', format('insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values (%L, %L, %L, %L, %L, ''x'')', tst.co_id('822', 'c5'), tst.co_id('822', '01'), tst.co_id('822', '21'), tst.co_id('822', '22'), tst.co_id('822', 'a5')), 'lead_in_trash', tst.co_id('822', 'a5')),
+    ('a task, the lead', format('insert into public.tasks (id, company_id, subject_type, subject_id, title) values (%L, %L, ''lead'', %L, ''x'')', tst.co_id('822', 'f5'), tst.co_id('822', '01'), tst.co_id('822', 'a5')), 'lead_in_trash', tst.co_id('822', 'a5'))) v(what, q, hint, parent) loop
+    v_state := null;
+    begin execute r.q; exception when others then get stacked diagnostics v_state = returned_sqlstate, v_hint = pg_exception_hint, v_msg = message_text; end;
+    if v_state is distinct from '22023' or v_hint is distinct from r.hint or v_msg not like '%' || r.parent::text then
+      raise exception 'FAILED T822 % in the Trash: [%] % %', r.what, v_state, v_hint, v_msg; end if;
+  end loop;
+end $$;
+select tst.ok((select ok from public.trash_restore('customer', array[tst.co_id('822', 'b5')])) and (select ok from public.trash_restore('lead', array[tst.co_id('822', 'a5')])), 'T822 both come back');
+reset role;
+select tst.ok((select count(*) = 2 and count(*) filter (where is_primary) = 1 and bool_or(phone = '6265550825') from public.contacts where customer_id = tst.co_id('822', 'b5') and deleted_at is null), 'T822 …with both people, one main');
+select tst.co_as('822', '12'); set role authenticated;
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title) values (tst.co_id('822', 'c5'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), tst.co_id('822', 'd5'), tst.co_id('822', 'a5'), 'T822 sent again');
+select tst.ok((select ok from public.trash_items('estimate', array[tst.co_id('822', 'c5')])), 'T822 the change sent again is taken; a draft of the office goes');
+reset role;
+-- 7. a tech of the address: the id taken by the office's deleted draft (№4); a client he does not see — no name, address, sum (№5)
+update public.estimates set lead_id = null where id = tst.co_id('822', 'c5');
+select tst.co_as('822', '14'); set role authenticated;
+select tst.ok(public.trash_state(tst.co_id('822', '01')) -> 'estimate_ids' = '[]'::jsonb, 'T822 a tech of nothing: no ids');
+reset role;
+select tst.co_as('822', '11');
+insert into public.visits (id, company_id, property_id, kind, starts_at, ends_at) values (tst.co_id('822', 'e5'), tst.co_id('822', '01'), tst.co_id('822', 'd5'), 'inspection', now(), now() + interval '1 hour');
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('822', '01'), tst.co_id('822', 'e5'), tst.co_id('822', '14'));
+select tst.co_as('822', '14'); set role authenticated;
+select tst.ok(public.trash_state(tst.co_id('822', '01')) = jsonb_build_object('items', '[]'::jsonb, 'estimate_ids', jsonb_build_array(tst.co_id('822', 'c5'))), 'T822 a visit at the address: the taken id, nothing more');
+reset role;
+select tst.co_as('822', '14');
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (tst.co_id('822', 'c6'), tst.co_id('822', '01'), tst.co_id('822', 'b5'), tst.co_id('822', 'd5'), 'T822 his', tst.co_id('822', '14'));
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, totals) values (tst.co_id('822', 'c8'), tst.co_id('822', '01'), tst.co_id('822', 'c6'), 1, '{"total": 700}');
+update public.estimates set current_version_id = tst.co_id('822', 'c8') where id = tst.co_id('822', 'c6');
+select tst.co_as('822', '14'); set role authenticated;
+select tst.ok((select ok from public.trash_items('estimate', array[tst.co_id('822', 'c6')])), 'T822 the tech deletes his draft');
+select tst.ok((select x ->> 'customer' = 'T822 Client b5' and x ->> 'address' = 'b5 House St' and x -> 'amount_cents' = '700' from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x), 'T822 he sees the client: the name, the address, the sum');
+reset role;
+select tst.co_as('822', '11');
+update public.visit_assignees set deleted_at = now() where visit_id = tst.co_id('822', 'e5');
+select tst.co_as('822', '14'); set role authenticated;
+select tst.ok((select x ->> 'title' = 'T822 his' and not x ?| array['customer', 'address', 'city', 'amount_cents'] from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x), 'T822 taken off the visit: his draft''s title only');
+reset role;
+-- 8. nobody else
 select tst.co_as('816', '11'); set role authenticated;
 select tst.ok(public.trash_state(tst.co_id('822', '01')) = '{"items": [], "estimate_ids": []}'::jsonb, 'T822 another company: nothing');
 reset role;
 select tst.ok(not has_function_privilege('anon', 'public.trash_state(uuid)', 'EXECUTE') and has_function_privilege('authenticated', 'public.trash_state(uuid)', 'EXECUTE')
-          and not has_function_privilege('authenticated', 'app.gutters_client_measured(uuid)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.trash_task_of(text,uuid,text,uuid)', 'EXECUTE'), 'T822 rights');
+          and not has_function_privilege('authenticated', 'app.gutters_client_measured(uuid)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.tg_parent_in_trash()', 'EXECUTE'), 'T822 rights');
 rollback;
 \echo 'T822 the Trash of the app: documents, tasks, the screen, the taken ids ok'
 
