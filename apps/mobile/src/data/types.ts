@@ -225,6 +225,8 @@ export interface Job {
   /** #3868 (spec 82 §14.2 Р5): the job is closed on the server (jobs.status = 'closed'), not only completed — the app shows both as
    *  `done`, but a closed job takes no change orders (change_order_job_closed); a completed one does (#3860) */
   closed?: boolean;
+  /** #5533: when the job was completed (server: jobs.completed_at); absent — not completed, or an older copy that does not say */
+  completedAt?: string;
 }
 
 /** #2227: the supplier's data of one variant of an item (catalog_items.variant_skus); absent — the item's own */
@@ -1265,7 +1267,16 @@ export interface ChangeOrderLine {
   /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
    *  taken out of the job. Never on the client's page (it gets the printed keys only) */
   item?: { id: ID; unit: string; out?: true };
+  /** #5522: the line was counted from the change of a signed drawing. As `item` — the company's, never on the client's page */
+  made?: ChangeOrderMade;
 }
+/**
+ * #5522: what a counted line of a change order is of. `part` — a module's: its document (`of`), the part's key in it, the signed estimate's line, `off` — less of
+ * it; `out` / `in` — the things of that document (a downspout) this change order takes off and puts on, the same in each of its lines. The core reads the
+ * ids only to give them back to the module, and to put a thing back as it went: `own` — the ones this very line is of; `back` — a signed quantity that came
+ * back, not a new one; `same` — other things of the same parts: the pair of lines says what for what and changes no quantity. `discount`, `keep` — the document's own lines (the estimate's discount; kept for the materials).
+ */
+export type ChangeOrderMade = { role: "discount" | "keep" } | { role: "part"; module: string; of: ID; key: string; line?: ID; off?: true; back?: true; same?: true; own?: ID[]; out?: ID[]; in?: ID[] };
 export type ChangeOrderStatus = "draft" | "sent" | "approved" | "declined";
 
 /** «Кредит-нота» (spec 82 §15, #3867, decision #3855): a change order that took more than was left to bill and unpaid on the

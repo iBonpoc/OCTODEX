@@ -309,6 +309,15 @@ describe("repo: a voided invoice (В1-5, #1107)", () => {
   });
 });
 
+describe("repo: when a job was completed (#5533)", () => {
+  it("completed — its time; going again or never — none", async () => {
+    const row = (id: string, status: string, completed_at: string | null) => ({ id, property_id: "p1", customer_id: "c1", number: id, status, contract_total_cents: 0, completed_at });
+    rows.jobs = [...rows.jobs!, row("jc", "completed", "2026-12-20T18:00:00+00:00"), row("jg", "in_progress", "2026-12-20T18:00:00+00:00"), row("jn", "completed", null)];
+    const db = await loadCompanyDB(CO, "u1"), of = (id: string) => { const j = db.jobs.find((x) => x.id === id)!; return [j.status, j.completedAt]; };
+    expect([of("jc"), of("jg"), of("jn")]).toEqual([["done", "2026-12-20T18:00:00+00:00"], ["in_progress", undefined], ["done", undefined]]);
+  });
+});
+
 describe("repo: a voided deposit does not hide the paid one (В1-5)", () => {
   it("the estimate's deposit is the live one", async () => {
     rows.estimates = [{ id: "e7", company_id: CO, customer_id: "c1", property_id: "p1", title: "T", status: "approved" }];
