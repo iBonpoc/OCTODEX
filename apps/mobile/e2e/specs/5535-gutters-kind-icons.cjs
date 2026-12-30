@@ -6,7 +6,7 @@
  * - С3: «Настройки Gutters → Gutter»: Euro is not among the forms.
  * Finds things by testID / stored elements; waits on what it checks.
  */
-const { skipLength, enableGutters, pickAttr, openProps, attrKeys, attrShown } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickAttr, openProps, attrKeys } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.askNew = true;
@@ -70,7 +70,7 @@ exports.run = async (h) => {
   await tid("attr-profile").first().waitFor({ timeout: 10000 });
   const offered = await attrKeys(p, "attr-profile");
   h.expect(offered.join() === "k,half_round,fascia,box,euro", `С2: its own Euro is offered next to the four: ${offered.join()}`);
-  h.expect(/Euro/.test(await attrShown(p, "attr-profile")), "С2: Euro is the chosen one");
+  await p.locator('[data-testid="attr-profile-euro"][aria-checked="true"]').locator("visible=true").first().waitFor({ timeout: 10000 }); // Euro is the chosen one
   h.expect((await runs()).every((r) => r.attrs.profile === "euro"), "С2: opening it changes nothing");
   await require("../settle.cjs").settle(p, { quietMs: 400 });
   await h.shot("euro");
