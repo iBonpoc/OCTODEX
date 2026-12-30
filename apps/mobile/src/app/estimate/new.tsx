@@ -1,7 +1,7 @@
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
-import { Linking, Platform, View } from "react-native";
+import { Keyboard, Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
 import { router, type Href, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -80,7 +80,9 @@ import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
 import { openIds } from "@/features/estimate/noPrice";
-import { estimateNotes } from "@/modules/registry";
+import { estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
+import { linkedWrites, writeLinked } from "@/features/estimate/linkedQty";
+import { LinkedQtySheet } from "@/features/estimate/LinkedQtySheet";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
@@ -560,7 +562,56 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // «Отменить» takes out exactly the things this action made (not the whole store: that would undo the server's read and
   // other edits) — each save's own undo, all of them with the estimate or none (#1244, DS §15.2)
   const writeCatalog = (items: CatalogItem[]) => items.map((i) => store.saveCatalogItem(i));
-  const leaveRow = (quiet = false): boolean => {
+  // #5517 (the founder 30.12): the quantity of a module's line changed — the module says what goes with it, one question. Asked when the field is left, and
+  // before the row closes, «Готово» or «Отправить»: `then` is what the person pressed, done after the answer
+  const [linked, setLinked] = useState<{ ask: LinkedQty; line: { id: string; from: string; to: string } } | null>(null);
+  const [linkedUp, setLinkedUp] = useState(false);
+  /** the open row's quantity as it was last asked about */
+  const qtyAsked = useRef<{ id: string; qty: string } | null>(null);
+  const linkedHeld = useRef<{ then?: () => void; leaves?: boolean } | null>(null);
+  useEffect(() => {
+    const l = option.lines.find((x) => x.id === openId);
+    qtyAsked.current = l ? { id: l.id, qty: String(l.quantity) } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+  const holdLinked = (then?: () => void, leaves = false): boolean => {
+    if (linkedHeld.current) {
+      if (then) linkedHeld.current = { then, leaves };
+      return true;
+    }
+    const at = qtyAsked.current, l = at && option.lines.find((x) => x.id === at.id);
+    if (signed || tplEdit || !at || !l || String(l.quantity) === at.qty) return false;
+    const line = { id: l.id, from: at.qty, to: String(l.quantity) }, asks = linkedQtyOf(db, existing, option.lines, l.id, at.qty);
+    at.qty = line.to;
+    if (!asks) return false;
+    linkedHeld.current = { then, leaves };
+    Keyboard.dismiss();
+    setLinked({ ask: asks, line });
+    setLinkedUp(true);
+    return true;
+  };
+  const answerLinked = (change: boolean) => {
+    if (!linked || !linkedUp) return;
+    setLinkedUp(false);
+    if (!change) return;
+    const ws = linkedWrites(linked.ask, linked.line);
+    setOption((o) => ({ ...o, lines: writeLinked(o.lines, ws) }));
+    // saved right after: the save's own «Вернуть» takes all of it back
+    if (linkedHeld.current?.leaves) return;
+    toast.show(t("est.linked.done", { n: ws.length }), localUndo(() => {
+      setOption((o) => ({ ...o, lines: writeLinked(o.lines, ws, true) }));
+      if (qtyAsked.current?.id === linked.line.id) qtyAsked.current.qty = linked.line.from;
+    }));
+  };
+  const linkedExited = () => {
+    const then = linkedHeld.current?.then;
+    linkedHeld.current = null;
+    then?.();
+  };
+  const qtyLeftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(qtyLeftTimer.current), []);
+  const leaveRow = (quiet = false, then?: () => void): boolean => {
+    if (holdLinked(then)) return false;
     const r = settleNow(quiet);
     if (!r.closed) return false;
     if (r.option !== option) setOption(() => r.option);
@@ -579,8 +630,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   const openRow = (id: string) => {
     if (signed) return;
-    if (id === openId) return void leaveRow();
-    if (!leaveRow()) return;
+    if (id === openId) return void latest.current.closeRow();
+    if (!leaveRow(false, () => latest.current.openRow(id))) return;
     setFocusRow(null);
     setOpenId(id);
     // the shown layout: a list laid out by kinds (`autoGroups`) gives its lines the group's id there
@@ -589,7 +640,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** #4590: the group the person works in — the last line opened or added there; the folded bar's «＋» adds to it */
   const workSec = useRef<string | undefined>(undefined);
   const addNew = (sectionId?: string, group: LineGroup = "service") => {
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => latest.current.addNew(sectionId, group))) return;
     const l = newLine(group, { unit: "ea", ...(sectionId ? { sectionId } : {}) });
     workSec.current = sectionId;
     if (sectionId) setCollapsedIds((c) => c.filter((x) => x !== sectionId));
@@ -598,7 +649,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setOpenId(l.id);
   };
   const openCatalog = () => {
-    if (leaveRow()) setPicker("add");
+    if (leaveRow(false, () => latest.current.openCatalog())) setPicker("add");
   };
   /** #4590 (DS §8.2а): «Добавить · N» of the catalog sheet — every marked thing, in the order marked, into the group the sheet was
    *  opened for; one thing — its row opens (as one pick does); more — «Кол-во» of the first, «›» goes on to the next (the chain) */
@@ -822,7 +873,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   /** «›» in «Кол-во» of a line that came from a template: the next one opens with the cursor in its «Кол-во» */
   const nextQty = (id: string) => {
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => latest.current.nextQty(id))) return;
     // the next one was deleted meanwhile: the row only closes
     if (!option.lines.some((l) => l.id === id)) return;
     setFocusRow({ id, field: "qty" });
@@ -833,15 +884,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const nextLine = (id: string) => {
     const cur = option.lines.find((l) => l.id === id);
     const was = option.lines.indexOf(cur as CustomLine);
-    if (signed || !cur || !leaveRow()) return;
+    if (signed || !cur || !leaveRow(false, () => latest.current.nextLine(id))) return;
     const l = newLine(cur.group, { unit: "ea", ...(cur.sectionId && !cur.source ? { sectionId: cur.sectionId } : {}) });
     workSec.current = layoutOpt.lines.find((x) => x.id === id)?.sectionId;
     setOption((o) => ({ ...o, lines: insertAfter(o.lines, id, l, was) }));
     setFocusRow({ id: l.id, field: "name" });
     setOpenId(l.id);
   };
-  const latest = useRef({ openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
-  latest.current = { openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
+  const closeRow = () => void leaveRow(false, () => latest.current.closeRow());
+  const latest = useRef({ closeRow, addNew, openCatalog, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
+  latest.current = { closeRow, addNew, openCatalog, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
   const sectionApi = useMemo<SectionApi>(
     () => ({
       // folding a section closes the open row first: a wrong row speaks and stays, the section does not fold over it
@@ -863,7 +915,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const rowApi = useMemo<RowApi>(
     () => ({
       open: (id) => latest.current.openRow(id),
-      close: () => void latest.current.leaveRow(),
+      close: () => latest.current.closeRow(),
+      // a press that took the focus away goes first (it asks by itself, and is done after the answer)
+      qtyLeft: (id) => {
+        clearTimeout(qtyLeftTimer.current);
+        qtyLeftTimer.current = setTimeout(() => {
+          if (latest.current.openId === id) latest.current.holdLinked();
+        }, motion.durBase);
+      },
       change: (id, patch) => latest.current.patchLine(id, patch),
       // #5146: spent asks — the counter stays, so the next one is a new number
       revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
@@ -1263,9 +1322,11 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     });
     return k === "go" ? "go" : "stop";
   };
+  const saveNow = useRef<(send: boolean, answered?: "await", to?: string) => Promise<void>>(async () => {});
   const save = async (send: boolean, answered?: "await", /** #5314: where to go once it is saved, in place of its card */ to?: string) => {
     // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
     if (stopTyped(send ? "send" : "save")) return;
+    if (holdLinked(() => void saveNow.current(send, answered, to), true)) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
@@ -1432,6 +1493,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.companyLoaded, !!(next && nextClient), askAgain]);
 
+  saveNow.current = save;
   const saveTemplate = () => {
     if (!tplEdit || stopTyped("save")) return;
     // onto the template as it is NOW (another phone's rename or archive since the screen opened stays theirs)
@@ -1666,7 +1728,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;
       touchInOpen.current = 0;
       // the page scrolls from a finger on the open row (to its lower fields): the row stays open; anywhere else it folds
-      if (!inOpen) void leaveRow(true);
+      if (!inOpen) void leaveRow(true, () => latest.current.closeRow());
     }}
       // the Editor template's places (EditorScreen keeps no `onScrollBegin` — the open row must fold on a scroll, DS §8.3: the screen
       // stands them itself): «‹» left, «⋯» the last on the right, the step pinned at the bottom in one compact row
@@ -2209,6 +2271,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
           if (next) requestAnimationFrame(() => requestAnimationFrame(next));
         }}
       />
+      <LinkedQtySheet ask={linked?.ask ?? null} visible={linkedUp} onAnswer={answerLinked} onExited={linkedExited} />
       <PropertySheet value={newPlace} onClose={() => setNewPlace(null)} />
       {/* «Итого ˅» of the bar: what the total is made of — «если клиент включит всё на выбор», «Только для вас» (DS §8.9, #1362) */}
 

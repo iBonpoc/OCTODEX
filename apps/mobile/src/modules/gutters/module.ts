@@ -18,6 +18,7 @@ import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
 import { demoCatalog } from "./demoCatalog";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
+import { downspoutLinked } from "./downspoutCount";
 import { chosenEstimate, gutterPurchaseLines } from "./purchase";
 import { appendixDropped, gutterDocPages } from "./docAppendix";
 
@@ -281,6 +282,8 @@ const gutters: ModuleDef = {
   },
   // #5461: a draft an older parts rule (or other settings) counted is counted again by itself
   recountDraft: (store, skip, known) => (require("./recount") as typeof import("./recount")).recountDraft(store as never, skip, known),
+  // #5517: the number of downspouts changed in the estimate — the elbows, outlets and fasteners that go with it
+  linkedQty: downspoutLinked,
   recountAsks: (db) => (require("./recount") as typeof import("./recount")).recountAsks(db),
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,

@@ -15,7 +15,7 @@ import { Icon, Press, T, type IconKey } from "@/ui/primitives";
 import { FieldError, useScreenScroll, type RequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { Divider, RowView } from "@/ui/surfaces";
-import { keptPrice, lineMarks, lineOpen } from "@/features/estimateDoc";
+import { keptPrice, lineMarks, lineOpen, otherQty, shownQty } from "@/features/estimateDoc";
 import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
@@ -59,6 +59,8 @@ export interface RowApi {
   action: (id: string, a: RowAction) => void;
   /** a number field of the row holds text that is not a number (the line itself keeps the last right value) */
   bad: (id: string, field: "qty" | "price" | "cost", bad: boolean) => void;
+  /** #5517: the person left «Кол-во»: what goes with it may be asked */
+  qtyLeft?: (id: string) => void;
   /** «Открыть в каталоге ›» */
   openInCatalog: (id: string) => void;
   /** «›» in «Кол-во» of a line from a template: the next line from it opens, the cursor in its «Кол-во» (DS §8.13) */
@@ -198,6 +200,7 @@ function LineRowView(p: LineRowProps) {
 
   const marks = lineMarks(l);
   const kept = keptPrice(l);
+  const drawnQty = p.clientScreen ? undefined : otherQty(l);
   // one list of what can be done: the «⋯» menu, the swipe and the screen reader's actions all take it (DS Б13, Р2)
   const acts = rowActions(l, { locked: p.locked, noHide: p.noHide, catalog: p.catalogAdd });
   const META: Record<RowAct, { label: string; icon: IconKey }> = {
@@ -419,6 +422,12 @@ function LineRowView(p: LineRowProps) {
           <T v="caption" tone="mut">
             {t("ue.src.hint")}
           </T>
+          {/* #5517: the estimate and the drawing say different numbers — said where the number is */}
+          {drawnQty !== undefined ? (
+            <View testID={`est-measured-${l.id}`}>
+              <T v="caption" tone="mut">{t("est.linked.measured", { q: shownQty(drawnQty), unit: l.unit })}</T>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {/* (its mark is on the folded row; open, these words say it) */}
@@ -441,7 +450,7 @@ function LineRowView(p: LineRowProps) {
       {/* one row «Кол-во · Ед. · Цена за ед.» (the founder: «в одной строке», narrow fields) */}
       <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <View style={{ width: component.estRow.qty }}>
-          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : undefined} testID={`est-qty-${l.id}`} />
+          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} onLeft={() => p.api.qtyLeft?.(l.id)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : undefined} testID={`est-qty-${l.id}`} />
         </View>
         <View style={{ width: component.estRow.unit }}>
           <SelectField<string>
