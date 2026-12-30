@@ -248,7 +248,9 @@ describe("unit:queueNow — reading the company again (#5509)", () => {
   it("not after every stroke: once per 30 s; after any other change — at once, as before", async () => {
     const { v, canvas } = await start();
     await canvas.load();
-    const stroke = async (id: string, x: number) => { await canvas.save(M, { save: [line(id, x)], remove: [] }); await settle(); await tick(); await takes(); };
+    // the queue's own step (1.5 s): back in the app reads the company too since #5505 п.5 — here nobody left it
+    const step = async () => { await new Promise((r) => setTimeout(r, 1600)); await settle(); };
+    const stroke = async (id: string, x: number) => { await canvas.save(M, { save: [line(id, x)], remove: [] }); await settle(); await step(); await takes(); };
     for (let i = 0; i < 5; i++) { later(3000); await stroke(E1, 100 + i); }
     expect(sent()).toHaveLength(5);
     expect(server.loads).toHaveLength(0);
@@ -264,7 +266,7 @@ describe("unit:queueNow — reading the company again (#5509)", () => {
     await stroke(E2, 60);
     expect(sent().at(-1)).toBe("element.save");
     expect(server.loads).toHaveLength(1);
-  });
+  }, 30_000);
   it("a stroke made and sent while a read is on its way stays on the phone: that read was taken before it", async () => {
     const { v, canvas } = await start();
     await canvas.load();

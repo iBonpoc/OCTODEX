@@ -59,10 +59,10 @@ describe("unit:editSession — at the opening", () => {
 
 describe("unit:editSession — the conflict's answer", () => {
   it("Р4: only «Мои правки» is mine; «Назад» / Esc (null) and «Их версию» are not", () => {
-    expect(takeMine("mine")).toBe(true);
+    expect(takeMine("take")).toBe(true);
     expect(takeMine(null)).toBe(false);
     expect(takeMine("back")).toBe(false);
-    expect(takeMine("theirs")).toBe(false);
+    expect(takeMine("keep")).toBe(false);
   });
 });
 
