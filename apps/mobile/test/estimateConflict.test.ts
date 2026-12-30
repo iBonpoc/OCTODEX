@@ -18,10 +18,25 @@ const op = (d: EstimateDoc, x: object = {}) => ({ k: "estimate.save", id: "e1", 
 const theirs = (d: EstimateDoc, x: object = {}): TheirEstimate => ({ status: "draft", title: "T", base: V2, doc: d, costs: {}, ...x });
 
 describe("the refused save: silently, again, or a card", () => {
-  it("С1 the app's own recount and a write of the drawing: nobody typed — the server's version stays, whatever differs", () => {
+  const drawing = { module: "gutters", id: "m1" };
+  it("С1 the app's own recount: nobody typed — the server's version stays, whatever differs", () => {
     expect(settleConflict(op(doc(), { auto: true }), theirs(doc([line({ quantity: "90" })])))).toBe("drop");
-    expect(settleConflict(op(doc(), { drawing: true }), theirs(doc([line({ quantity: "90" })])))).toBe("drop");
-    expect(settleConflict(op(doc(), { drawing: true }), null)).toBe("drop");
+  });
+  it("С1 a write of the drawing over another version: that version stays, but the drawing is said to be NOT in it — also with no answer, over a sent one (red before: dropped in silence)", () => {
+    const o = op(doc(), { drawing });
+    expect(settleConflict(o, theirs(doc([line({ quantity: "90" })])))).toBe("behind");
+    expect(settleConflict(o, null)).toBe("behind");
+    expect(settleConflict(o, theirs(doc([line({ quantity: "90" })]), { status: "sent" }))).toBe("behind");
+    // it is in the estimate already; only the app's recount is there — the drawing goes over it
+    expect(settleConflict(o, theirs(doc()))).toBe("drop");
+    expect(settleConflict(o, theirs(withSavedOn(doc([line({ quantity: "90" })]), "web", V1, true)))).toBe("retry");
+  });
+  it("never «the same»: a page's text, a line with no price, its price list item, two lines of one name the other way round (red before)", () => {
+    const card = (a: EstimateDoc, b: EstimateDoc) => expect([settleConflict(op(a), theirs(b)), settleConflict(op(b), theirs(a))]).toEqual(["card", "card"]);
+    card(doc(undefined, { pages: [{ id: "p", title: "Scope", body: "one" }] }), doc(undefined, { pages: [{ id: "p", title: "Scope", body: "two" }] }));
+    card(doc([line({ unitPriceCents: 0, source: { module: "m", noPrice: true } })]), doc([line({ unitPriceCents: 0 })]));
+    card(doc([line({ catalogItemId: "c1" })]), doc([line({ catalogItemId: "c2" })]));
+    card(doc([line(), line({ id: "l2", quantity: "5" })]), doc([line({ id: "l2", quantity: "5" }), line()]));
   });
   it("С2 the same estimate on both sides: no card — another save time, other ids, the order of keys and a jsonb number are no difference", () => {
     const other = doc([{ unitPriceCents: 900, unit: "ft", quantity: 80, group: "material", name: "Gutter 5″", id: "x9", optional: false, source: { module: "gutters", key: "k", at: "later" } }], { savedAt: "2026-12-26T21:00:00.000Z" });

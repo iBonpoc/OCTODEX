@@ -178,8 +178,9 @@ export type Op =
       base?: EstimateBase;
       /** #5461: the app's own save (a draft counted again), nobody pressed: refused — no card, what the server has stays (outboxRejected) */
       auto?: true;
-      /** #5505: the lines were written from the drawing, nobody typed in the estimate: another version there — it stays, no card */
-      drawing?: true;
+      /** #5505: the lines were written from this measurement, nobody typed in the estimate: another version there — it stays, no card, and the
+       *  measurement is marked as not in it (ModuleDef.behind) */
+      drawing?: { module: string; id: string };
       customerId: string;
       propertyId: string;
       /** #5245: the client and the address the estimate had on this phone when the editor opened. The same as above — the person did not change

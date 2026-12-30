@@ -8,7 +8,7 @@
 import { moduleHref, type ModuleDef, type ModuleNote, type PlaceAddress, type PlaceCtx } from "../registry";
 import { autoApart, autoItemName, autoItemNames } from "./autoNames";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
-import { asGutterData, clientStartFor, type GutterData, guttersOps, latestFor, linkLead, loadGutters, type MeasureOf, measurementsFor, newMeasureHref, rebuildOp, replayGutters, viewHref } from "./data";
+import { behindEstimate, asGutterData, clientStartFor, type GutterData, guttersOps, latestFor, linkLead, loadGutters, type MeasureOf, measurementsFor, newMeasureHref, rebuildOp, replayGutters, viewHref } from "./data";
 import type { Estimate } from "@/data/types";
 import type { MeasurementRow } from "./canvas/model";
 import { drawingPick } from "./measurements";
@@ -284,6 +284,7 @@ const gutters: ModuleDef = {
   recountAsks: (db) => (require("./recount") as typeof import("./recount")).recountAsks(db),
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,
+  behind: behindEstimate,
   // the canvas and its speed check take the whole screen: no bottom tabs, no side menu (#1426, DS Б11); the list, the review,
   // the settings and the prices keep them
   fullScreen: ["draw", ...(benchOfferedHere() ? ["bench"] : [])],

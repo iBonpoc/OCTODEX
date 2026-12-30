@@ -21,9 +21,9 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 const auth = { ready: true, session: null as object | null, company: null as object | null, userId: null as string | null };
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
-type SaveOp = { k: string; id: string; base?: object; doc: EstimateDoc; auto?: true; drawing?: true };
+type SaveOp = { k: string; id: string; base?: object; doc: EstimateDoc; auto?: true; drawing?: { module: string; id: string } };
 /** the server: what it has, what it answers, what it was asked */
-const server = { db: null as unknown as DB, theirs: null as unknown, mark: null as unknown, loads: 0, marks: 0, sent: [] as SaveOp[], refuse: 0 };
+const server = { db: null as unknown as DB, theirs: null as unknown, mark: null as unknown, loads: 0, marks: 0, sent: [] as SaveOp[], refuse: 0, /** ops of this kind get no answer */ hold: "" };
 vi.mock("@/cloud/repo", async (orig) => ({ ...(await orig<object>()), loadCompanyDB: async () => {
     server.loads++;
     await new Promise((r) => setTimeout(r, 100));
@@ -33,7 +33,12 @@ vi.mock("@/cloud/ops", async (orig) => ({
   ...(await orig<object>()),
   applyOp: async (op: SaveOp) => {
     server.sent.push(structuredClone(op));
-    if (server.refuse-- > 0) throw Object.assign(new Error("changed"), { name: "PermanentError", status: 409, code: "40001", hint: "row_version_conflict" });
+    if (server.hold === op.k) return new Promise(() => {});
+    if (op.k === "estimate.save" && server.refuse-- > 0) throw Object.assign(new Error("changed"), { name: "PermanentError", status: 409, code: "40001", hint: "row_version_conflict" });
+    if (op.k === "module.op") {
+      const { m } = (op as unknown as { payload: { m?: { id: string } } }).payload;
+      server.db = withGutterData(server.db, (g) => ({ ...g, measurements: g.measurements.map((x) => (x.id === m?.id ? { ...x, ...m } : x)) }));
+    }
   },
   estimateOnServer: async () => server.theirs,
   estimateMark: async () => (server.marks++, server.mark),
@@ -41,20 +46,30 @@ vi.mock("@/cloud/ops", async (orig) => ({
   sendVisitPoint: () => new Promise(() => {}),
 }));
 vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: () => true }));
-const active = { cb: null as null | (() => void) };
-vi.mock("@/data/appActive", () => ({ onAppActive: (cb: () => void) => ((active.cb = cb), () => {}), onAppLeave: () => () => {} }));
+const active = { on: [] as (() => void)[], off: [] as (() => void)[], cb: () => active.on.forEach((f) => f()), leave: () => active.off.forEach((f) => f()) };
+vi.mock("@/data/appActive", () => ({ onAppActive: (cb: () => void) => (active.on.push(cb), () => {}), onAppLeave: (cb: () => void) => (active.off.push(cb), () => {}) }));
 
 import { render, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
+import { gutterData, putElement, putMeasurement, withGutterData } from "../src/modules/gutters/data";
+import { estimateAction, ofMeasurement } from "../src/modules/gutters/estimateLink";
+import { estimateFromDrawing } from "../src/modules/gutters/view/estimateInput";
+import { toElements } from "../src/modules/gutters/canvas/model";
+import type { ElementRow } from "../src/modules/gutters/canvas/model";
+import { SEQ_GOLDEN } from "./gutterSeqGoldenInputs";
+import guttersModule from "../src/modules/gutters/module";
+import { registerModule } from "../src/modules/registry";
 import { makeSeed } from "../src/data/seed";
 import { withSavedOn } from "../src/data/estimateConflict";
 import type { DB, Estimate, EstimateBase, EstimateDoc } from "../src/data/types";
 import type { RejectedOp } from "../src/data/outboxRejected";
 
+registerModule(guttersModule);
+
 type Value = {
   db: DB;
   rejectedOps: RejectedOp[];
-  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; auto?: true; drawing?: true }) => () => boolean;
+  saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc; auto?: true; drawing?: { module: string; id: string } }) => () => boolean;
   takeRejectedEstimate: (id: string, seen: EstimateBase) => (() => boolean) | null;
   watchEstimate: (id: string) => () => void;
 };
@@ -77,7 +92,9 @@ const settle = () => wait(200);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   storage.clear();
-  Object.assign(server, { theirs: null, mark: null, loads: 0, marks: 0, sent: [], refuse: 0 });
+  active.on = [];
+  active.off = [];
+  Object.assign(server, { theirs: null, mark: null, loads: 0, marks: 0, sent: [], refuse: 0, hold: "" });
   server.db = { ...makeSeed(), me: "u1", costsVisible: true } as DB;
   ID = server.db.estimates.find((e) => e.doc?.options[0]?.lines.length)!.id;
   put({ status: "draft", serverVersion: V1 });
@@ -109,10 +126,85 @@ const cards = (r: Root<{ children: null }>) => valueOf(r).rejectedOps.length;
 const here = (r: Root<{ children: null }>) => valueOf(r).db.estimates.find((x) => x.id === ID)!;
 
 describe("unit:estimateConflictStore — a refused save", () => {
-  it("С1 the drawing's own write on the second device: no card, the browser's version is on the screen (red before)", async () => {
-    const r = await refused("7", qty(estNow().doc!, "9"), { drawing: true });
-    expect(server.sent.map((x) => [x.k, x.drawing])).toEqual([["estimate.save", true]]);
+  const drawing = { module: "gutters", id: "m1" };
+  const measured = (r: Root<{ children: null }>) => gutterData(valueOf(r).db).measurements.find((m) => m.id === "m1")?.status;
+  /** Gutters on, the drawing m1 is «in the estimate» on the server */
+  const withDrawing = () => {
+    const company = { ...server.db.company!, modules: { gutters: { enabled: true, trialEndsAt: "2099-01-01T00:00:00Z", settings: {}, rowVersion: 1 } } };
+    server.db = withGutterData({ ...server.db, company } as unknown as DB, putMeasurement({ id: "m1", label: null, status: "ready", propertyId: null, leadId: null } as never));
+  };
+  const marks = () => server.sent.filter((x) => x.k === "module.op") as unknown as { kind: string; payload: { m: { id: string; status: string } } }[];
+  it("С1 the drawing's write over another version: no card, the server's version on the screen — and the drawing is «not in the estimate», on the server too (red before)", async () => {
+    withDrawing();
+    const r = await refused("7", qty(estNow().doc!, "9"), { drawing });
     expect([cards(r), String(here(r).doc!.options[0]!.lines[0]!.quantity)]).toEqual([0, "9"]);
+    expect(measured(r)).toBe("draft");
+    expect(marks().map((x) => [x.kind, x.payload.m.id, x.payload.m.status])).toEqual([["measurement.save", "m1", "draft"]]);
+    expect(server.sent.filter((x) => x.k === "estimate.save")).toHaveLength(1);
+  });
+  it("С1 after the refusal «Обновить смету» stands, and its press puts the whole drawing into the estimate (red before: 252 ft went to the client, nothing said)", async () => {
+    withDrawing();
+    const all = toElements(SEQ_GOLDEN.ref!(), "m1") as ElementRow[];
+    const longer = JSON.parse(JSON.stringify(all).replace(/"lengthIn":(-?[\d.]+)/g, (_, n) => `"lengthIn":${Number(n) * 2}`)) as ElementRow[];
+    const drawn = (els: ElementRow[]) => (server.db = els.reduce((d, e) => withGutterData(d, putElement(e)), server.db));
+    drawn(all);
+    // what the first device has on the server: the estimate of the short drawing, with a price typed by hand
+    let r = await opened();
+    const lead = valueOf(r).db.leads.find((l) => l.propertyId)!;
+    const own = { ...server.db.estimates.find((e) => e.id === ID)!, leadId: lead.id };
+    put(own);
+    server.db = withGutterData(server.db, putMeasurement({ id: "m1", label: null, status: "draft", propertyId: null, leadId: lead.id } as never));
+    root!.unmount();
+    storage.clear();
+    r = await opened();
+    const m = () => gutterData(valueOf(r).db).measurements.find((x) => x.id === "m1")!;
+    const els = () => gutterData(valueOf(r).db).elements.filter((e) => e.measurementId === "m1");
+    const press = () => estimateFromDrawing(valueOf(r) as never, m(), els());
+    const feet = (e: Estimate) => e.doc!.options.flatMap((o) => o.lines).filter((l) => ofMeasurement(l, "m1") && l.unit === "ft").reduce((n, l) => n + Number(l.quantity), 0);
+    const pressed = press();
+    if (!pressed.ok) throw new Error(pressed.reason);
+    const made = { id: pressed.estimateId };
+    await wait(3000);
+    const firstDoc = { ...own, id: made.id, doc: structuredClone(server.sent.at(-1)!.doc) };
+    const short = feet(firstDoc);
+    expect(short).toBeGreaterThan(0);
+    const put2 = (x: Partial<Estimate>) => (server.db = { ...server.db, estimates: [...server.db.estimates.filter((e) => e.id !== made.id), { ...firstDoc, ...x }] });
+    put2({ serverVersion: V1 });
+    drawn(longer);
+    server.db = withGutterData(server.db, putMeasurement({ ...m(), status: "draft" }));
+    await wait(31_000);
+    // the browser saved the estimate by hand; the phone leaves the longer drawing
+    const theirs = { ...firstDoc.doc!, note: "by hand" };
+    put2({ doc: theirs, serverVersion: V2 });
+    server.theirs = { status: "draft", title: firstDoc.title, base: V2, doc: theirs };
+    server.refuse = 1;
+    press();
+    await wait(3000);
+    const e = () => valueOf(r).db.estimates.find((x) => x.id === made.id)!;
+    expect([cards(r), e().doc!.note, feet(e())]).toEqual([0, "by hand", short]);
+    expect(estimateAction(valueOf(r).db, m(), true).kind).toBe("update");
+    press();
+    await settle();
+    expect([e().doc!.note, feet(e()) > short * 1.5, m().status]).toEqual(["by hand", true, "ready"]);
+    await wait(3000);
+    expect(server.sent.filter((x) => x.k === "estimate.save").at(-1)!.base).toEqual(V2);
+    expect(estimateAction(valueOf(r).db, m(), true).kind).not.toBe("update");
+  });
+  it("С1 closed before the mark went: it is in the queue on the device, and the next start sends it (red before)", async () => {
+    withDrawing();
+    server.hold = "module.op";
+    await refused("7", qty(estNow().doc!, "9"), { drawing });
+    const queue = [...storage].filter(([k]) => k.startsWith("octo.outbox")).map(([, v]) => v).join();
+    expect([queue.includes("measurement.save"), queue.includes("estimate.save")]).toEqual([true, false]);
+    root!.unmount();
+    Object.assign(server, { hold: "", sent: [] });
+    const r = await opened();
+    expect(measured(r)).toBe("draft");
+    await wait(3000);
+    expect(marks().map((x) => x.payload.m.status)).toEqual(["draft"]);
+  });
+  it("С1 the module cannot say it (off, or no such drawing): a card — never in silence", async () => {
+    expect(cards(await refused("7", qty(estNow().doc!, "9"), { drawing }))).toBe(1);
   });
   it("С2 the same edit made on both devices: no card (red before)", async () => {
     expect(cards(await refused("9", qty(estNow().doc!, "9")))).toBe(0);
@@ -155,6 +247,19 @@ describe("unit:estimateConflictStore — a refused save", () => {
     expect(server.sent.at(-1)!.base).toEqual(V2);
     expect(cards(r)).toBe(0);
   });
+  it("«Взять» pressed twice before the screen caught up: one save, and one undo takes it all back (red before)", async () => {
+    const r = await refused("7", qty(estNow().doc!, "9"));
+    const v = valueOf(r), id = v.rejectedOps[0]!.id;
+    const was = server.sent.length;
+    const undo = v.takeRejectedEstimate(id, V2)!;
+    expect(v.takeRejectedEstimate(id, V2)).toBeNull();
+    expect(undo()).toBe(true);
+    await settle();
+    expect([cards(r), String(here(r).doc!.options[0]!.lines[0]!.quantity)]).toEqual([1, "9"]);
+    expect(valueOf(r).takeRejectedEstimate(id, V2)).not.toBeNull();
+    await wait(2000);
+    expect(server.sent.length - was).toBe(1);
+  });
   it("sent meanwhile: the edits are not taken into it", async () => {
     const r = await refused("7", qty(estNow().doc!, "9"));
     put({ status: "sent" });
@@ -168,10 +273,10 @@ describe("unit:estimateConflictStore — the other device's change comes at once
     await opened();
     await wait(5000);
     const was = server.loads;
-    active.cb!();
-    active.cb!();
+    active.cb();
+    active.cb();
     await wait(250);
-    active.cb!();
+    active.cb();
     await wait(1000);
     expect(server.loads - was).toBe(1);
   });
@@ -186,10 +291,18 @@ describe("unit:estimateConflictStore — the other device's change comes at once
     put({ serverVersion: V2 });
     await wait(10_000);
     expect(server.loads - was).toBe(1);
+    // the phone in the pocket: nothing is asked till the app is in front (native has no document)
+    active.leave();
+    const quiet = server.marks;
+    await wait(20_000);
+    expect(server.marks).toBe(quiet);
+    active.cb();
+    await wait(1000); // back: the company is read by itself (the test above)
+    const back = server.loads;
     // the client signed: the version is the same, the status is not
     server.mark = { mark: "awaiting_countersign|v1|4", base: V2 };
     await wait(10_000);
-    expect(server.loads - was).toBe(2);
+    expect(server.loads - back).toBe(1);
     stop();
     const asked = server.marks;
     await wait(20_000);

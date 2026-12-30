@@ -1,8 +1,10 @@
+import { useConflictFmt, useVersionChoice } from "@/features/EstimateConflictSheet";
+import { changedTitle } from "@/features/estimateConflict";
 import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
-import { Linking, Platform, View } from "react-native";
+import { Linking, Platform, TextInput, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
 import { router, type Href, useIsFocused, useLocalSearchParams } from "expo-router";
 import { haptics } from "@/ui/haptics";
@@ -114,6 +116,9 @@ export default function EstimateBuilderScreen() {
 }
 
 type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Маржа не посчитана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
+
+/** #5505: how often a field in hand is looked at while a newer version of the estimate waits to be shown */
+const FOLLOW_MS = 500;
 
 function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDrafts> }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
@@ -306,6 +311,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** #2381: there are edits not saved («Отменить» shows only then — founder 21.11): this place's draft is on the phone */
   const dirty = !!ctx && !tplEdit && drafts.list.some((x) => x.ctx === ctx);
   const [dialog, ask] = useConfirm();
+  const [versions, askVersions] = useVersionChoice();
+  const conflictFmt = useConflictFmt();
   const dropDraft = () => {
     if (ctx) setDrafts((list) => removeDraft(list, ctx), keyOfDrafts);
   };
@@ -1079,7 +1086,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const { wide } = useDevice();
   const { c } = useTheme();
   /** #2381: the edit of a saved estimate as it was saved (theirs taken, or «Сбросить правки»): the screen shows the store's estimate */
-  const resetToSaved = () => {
+  const resetToSaved = (/** the variant on the screen stays */ here = false) => {
     const live = db.estimates.find((e) => e.id === estimateId);
     if (!live) return;
     const fresh = { estimateId, customerId: live.customerId, propertyId: live.propertyId, title: live.doc ? live.title : "", doc: live.doc ? (JSON.parse(JSON.stringify(live.doc)) as EstimateDoc) : newDoc(db.company?.estimate.depositBps), templateId: live.templateId, checkPrice: [] as string[] };
@@ -1091,7 +1098,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setBaseServer(live.serverVersion);
     setClientFrom(clientOpened(live));
     setDoc(fresh.doc);
-    setCur(Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
+    const stay = here ? fresh.doc.options.findIndex((o) => o.id === option.id) : -1;
+    setCur(stay >= 0 ? stay : Math.max(0, fresh.doc.options.findIndex((o) => o.recommended)));
     setTitle(fresh.title);
     setCustomerId(fresh.customerId);
     setPropertyId(fresh.propertyId);
@@ -1109,6 +1117,9 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   /** the estimate's client as of the last render: what a question on the screen was opened over may be old by its answer */
   const clientNow = useRef<EstimateClientAt | undefined>(undefined);
   clientNow.current = existing;
+  /** #5505: …and the whole of it: «Взять» goes over the version the sheet showed last */
+  const liveNow = useRef(existing);
+  liveNow.current = existing;
   const clientMoved = () => !!existing && !!clientNow.current && (clientNow.current.customerId !== existing.customerId || clientNow.current.propertyId !== existing.propertyId);
   /** …and what the person pressed is not done: why (the screen shows him by then, the next press goes with him) */
   const sayMoved = () => {
@@ -1135,6 +1146,22 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (other) toast.show(t("ue.clientChanged", { name: nextClient.name }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [next?.customerId, next?.propertyId, nextClient?.id]);
+  // #5505: another device saved this estimate while it is open here. No edits and no field in hand — the version of now, in place (the open row
+  // and the scroll stay); with edits — a quiet line, and «Готово» compares the two
+  const behind = !!existing && isEditCtx(ctx) && !tplEdit && !keptAside && baseSavedAt !== undefined && markOf(existing) !== baseSavedAt;
+  const nowMark = markOf(existing);
+  const follow = useRef<() => boolean>(() => false);
+  follow.current = () => {
+    if (savingRef.current || draftSnapshot(held) !== opened.snapshot || badFields.current.size || Object.values(typed.rows).some(Boolean) || TextInput.State.currentlyFocusedInput?.()) return false;
+    resetToSaved(true);
+    return true;
+  };
+  useEffect(() => {
+    if (!behind || dirty || follow.current()) return;
+    // a field is in hand: once it is left (typed in it — these are edits, `dirty`)
+    const id = setInterval(() => void (follow.current() && clearInterval(id)), FOLLOW_MS);
+    return () => clearInterval(id);
+  }, [behind, dirty, nowMark]);
   const keepAside = () => {
     const live = db.estimates.find((e) => e.id === estimateId);
     if (!live) return;
@@ -1223,7 +1250,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     }
   };
   /** what stands between «Готово» and the save — editSession.gateBeforeSave; "go" — save */
-  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered?: "await"): Promise<"go" | "mine" | "stop"> => {
+  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered: "await" | undefined, send: boolean, to?: string): Promise<"go" | "mine" | "stop"> => {
     const live = db.estimates.find((e) => e.id === estimateId);
     const g = gateBeforeSave({ isEdit: isEditCtx(ctx), live, base: baseSavedAt, dirty, storeLoaded: store.companyLoaded });
     // the question answered already («Сохранить и снять подпись» at the opening): not asked a second time (review 3)
@@ -1246,9 +1273,19 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       if (k === "copy") copyWithEdits(clean, cust, prop);
       return k === "save" ? "go" : "stop";
     }
-    const k = await ask({ title: t("k1.conflictQ"), text: live?.savedAt ? t("k1.conflictText", { time: time(live.savedAt) }) : undefined, actions: [{ key: "mine", label: t("k1.mine"), tone: "primary", testID: "k1-conflict-mine" }, { key: "theirs", label: t("k1.theirs"), testID: "k1-conflict-theirs" }, { key: "back", label: t("k1.back"), tone: "cancel", testID: "k1-conflict-back" }], testID: "k1-conflict-ask" });
-    if (k === "theirs") resetToSaved();
-    // Р4: only «Мои правки» goes on; «Назад» and Esc stay with the edits, nothing saved
+    const k = await askVersions(live!, { title: titleToSave(title, clean, t("ue.title"), live!.doc), doc: clean, customerId: cust.id, propertyId: prop.id });
+    // sent or signed under the question: that is another question, asked by the next press
+    if (takeMine(k) && liveNow.current?.status !== live!.status) {
+      toast.show(t("c5526.moved"), undefined, { tone: "bad" });
+      return "stop";
+    }
+    if (k === "keep") resetToSaved(true);
+    // the same on both sides: nothing is written over it (a sent one stays sent) — closed as saved
+    if (k === "same") {
+      dropDraft();
+      router.replace(to ? (to as Href) : `/estimate/${estimateId}${send && canSeeClientLinkOf(db, store.role, live) ? "?send=1" : ""}`);
+    }
+    // Р4: only «Взять с этого устройства» goes on; «✕» stays with the edits, nothing saved
     return takeMine(k) ? "mine" : "stop";
   };
   /** #1832: «Готово» of an estimate in the red asks only when the loss is new or deeper than in the saved version (lossGrew); «Отправить»
@@ -1327,7 +1364,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     savingRef.current = true;
     const clean: EstimateDoc = exemptDoc({ ...docWith(settled.option), options: docWith(settled.option).options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, customer.taxExempt);
     // #2381: signed meanwhile, or saved on another phone — asked first; nothing is lost («стоп» keeps the edits on the phone)
-    const gate = await checkBeforeSave(clean, customer, property, answered);
+    const gate = await checkBeforeSave(clean, customer, property, answered, send, to);
     if (gate === "stop") {
       savingRef.current = false;
       return;
@@ -1359,7 +1396,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         : store.saveEstimate({
             id: estimateId, customerId: made?.customerId ?? customer.id, propertyId: made?.propertyId ?? property.id, doc: clean, leadId: params.leadId, templateId,
             // #795: the version this edit began from (none for a new estimate — then the store has none either)
-            ...(existing ? { base: baseOfSave({ base: baseServer, mark: baseSavedAt, live: existing, mine: gate === "mine" }) ?? null, ...(clientFrom ? { clientFrom } : {}) } : {}),
+            ...(existing ? { base: baseOfSave({ base: baseServer, mark: baseSavedAt, live: gate === "mine" ? liveNow.current : existing, mine: gate === "mine" }) ?? null, ...(clientFrom ? { clientFrom } : {}) } : {}),
             title: titleToSave(title, clean, t("ue.title"), existing?.doc),
           });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
@@ -1418,17 +1455,13 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         else keepAside();
         return;
       }
-      const k = await ask({
-        title: t("k1.conflictQ"),
-        text: live?.savedAt ? t("k1.conflictText", { time: time(live.savedAt) }) : undefined,
-        actions: [{ key: "mine", label: t("k1.mine"), tone: "primary", testID: "k1-open-mine" }, { key: "theirs", label: t("k1.theirs"), testID: "k1-open-theirs" }],
-        testID: "k1-open-conflict",
-      });
-      if (k === "theirs") resetToSaved();
+      const k = live ? await askVersions(live, { title: titleToSave(title, clean(), t("ue.title"), live.doc), doc: clean(), customerId: customerId ?? live.customerId, propertyId: propertyId ?? live.propertyId }) : null;
+      if (k === "keep" || k === "same") resetToSaved();
       // mine: the edits go on, made over the version now in the store — «Готово» does not ask again for the same change
-      else if (takeMine(k) && live) {
-        setBaseSavedAt(markOf(live));
-        setBaseServer(live.serverVersion);
+      else if (takeMine(k)) {
+        const now = liveNow.current ?? live!;
+        setBaseSavedAt(markOf(now));
+        setBaseServer(now.serverVersion);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1498,6 +1531,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // #3058: the one rule (features/estimateStatus) — also a draft that went out before and was saved since («Готово», a module's write)
   const changedAfterSend = !!existing && changedAfterSendRule(existing);
   // #5381: with edits not taken yet that hour is not theirs — they are on the phone; and the client meanwhile has the old price
+  /** #5505: in the place of «правки на телефоне», so nothing on the screen moves */
+  const changedSaid = behind && dirty && existing ? changedTitle(db, existing, conflictFmt, true) : undefined;
   const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
   const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
   const savedWord = savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
@@ -1714,15 +1749,15 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
       ) : null}
       {/* not while the phone fails to keep them: «уже хранится на телефоне» would contradict the warning above (code review of #2423) */}
       {existing && dirty && !signed && !keptAside && !drafts.writeFailed ? (
-        <View testID="k1-unsaved">
+        <View testID={changedSaid ? "k1-changed" : "k1-unsaved"}>
           <RowView>
             <Icon name="note" s={size.iconSm} />
             {/* founder 23.11 (#2423: «несохранённые правки — что это значит? Там должен быть знак вопроса»; audit MAP §6): the words say
                 what it is, «?» right after them explains Готово / Отменить (DS Б7) */}
             <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
-              {t("k1.unsaved")}
+              {changedSaid ?? t("k1.unsaved")}
             </T>
-            <HelpButton title={t("k1.unsaved")} text={t("k1.unsavedHelp")} testID="k1-unsaved-help" />
+            <HelpButton title={changedSaid ?? t("k1.unsaved")} text={t(changedSaid ? "c5526.openHelp" : "k1.unsavedHelp")} testID="k1-unsaved-help" />
           </RowView>
         </View>
       ) : null}
@@ -2141,6 +2176,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
         </View>
       </Sheet>
       {dialog}
+      {versions}
       <Sheet visible={askRestart} onClose={() => setAskRestart(false)} title={t("est.draft.ask")}>
         <View testID="est-draft-ask" style={{ gap: space[3] }}>
           <T v="body" tone="mut">{t("est.draft.askHint")}</T>

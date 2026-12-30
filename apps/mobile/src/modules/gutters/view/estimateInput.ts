@@ -62,7 +62,7 @@ export function estimateFromDrawing(store: EstimateStore, m: MeasurementRow, ele
     : undefined;
   // #4338: the «Materials» appendix — what goes on the house, no prices; the company's setting «in the estimate» (on by default)
   const appendix = readUse(settings).appendixEstimate ? appendixPage(appendixIdOf(m.id), tc, ps, fmt, drawing.runs) ?? null : null;
-  return makeEstimate({ ...store, saveEstimate: (x) => store.saveEstimate({ ...x, drawing: true }) }, {
+  return makeEstimate({ ...store, saveEstimate: (x) => store.saveEstimate({ ...x, drawing: { module: "gutters", id: m.id } }) }, {
     m,
     elements,
     parts: ps,

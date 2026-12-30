@@ -651,7 +651,7 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from the drawing, nobody typed in it */ drawing?: true }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string } }) => Undo;
   /** #5505 п.5: an estimate is on the screen — asked now and every WATCH_MS whether the server has another one; then the company is read. Returns «stop» */
   watchEstimate: (id: ID) => () => void;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
@@ -1355,11 +1355,19 @@ export function StoreProvider({
   }, []);
   /** the server's answers about an estimate already acted on: a difference that a read does not settle never reads in a circle */
   const marksSeen = useRef(new Map<ID, string>());
+  /** the app is in front (native: AppState; the web asks the document itself) */
+  const inFront = useRef(true);
+  useEffect(() => {
+    const offs = [onAppActive(() => void (inFront.current = true)), onAppLeave(() => void (inFront.current = false))];
+    return () => offs.forEach((off) => off());
+  }, []);
+  /** #5505: the cards whose edits went back into their estimate */
+  const takenCards = useRef(new Set<ID>());
   const watchEstimate = useCallback((id: ID) => {
     let on = true, busy = false;
     const look = async () => {
       // the mode is asked each time: a page opened by its link shows the estimate before the company is known
-      if (!on || busy || modeRef.current !== "cloud" || !onlineRef.current || pendingLive() || reading.current || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+      if (!on || busy || modeRef.current !== "cloud" || !onlineRef.current || pendingLive() || reading.current || (typeof document !== "undefined" ? document.visibilityState === "hidden" : !inFront.current)) return;
       const here = dbRef.current.estimates.find((e) => e.id === id)?.serverVersion;
       if (!here) return;
       busy = true;
@@ -1872,7 +1880,7 @@ export function StoreProvider({
             if (item.op.k === "estimate.save") {
               // still «being sent»: nobody takes it back or folds into it while the server is asked
               inFlight.current = item.id;
-              const theirs = item.op.auto || item.op.drawing ? null : await estimateOnServer(item.op.id).catch(() => null);
+              const theirs = item.op.auto ? null : await estimateOnServer(item.op.id).catch(() => null);
               inFlight.current = null;
               if (stale(gen)) return;
               const how = settleConflict(item.op, theirs);
@@ -1882,7 +1890,13 @@ export function StoreProvider({
                 if (!still()) break;
                 continue;
               }
-              if (how === "drop") {
+              // the drawing is marked as not in the estimate in the same write that takes the save out of the queue: a restart in between finds
+              // either the save (refused again) or the mark. It cannot be said (the module is off, no such measurement) — the card, never silence
+              const from = item.op.drawing;
+              if (how === "behind" && !still()) break; // another company is open: this one's data is not here — asked again when it is
+              const mark = how === "behind" && from ? moduleDef(from.module)?.behind?.(dbRef.current, from.id) : null;
+              const marked = !!mark && !!from && (valueRef.current?.moduleOp(from.module, { ...mark, now: true }) ?? null) !== null;
+              if (how === "drop" || marked) {
                 outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
                 opPause.current.delete(item.id);
                 deadOps.current.add(item.id);
@@ -3016,7 +3030,8 @@ export function StoreProvider({
       },
       watchEstimate,
       takeRejectedEstimate: (rid, seen) => {
-        const rec = rejectedOps.find((x) => x.id === rid);
+        // a second press before the render: the card is taken already
+        const rec = takenCards.current.has(rid) ? undefined : rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
         const e = dbRef.current.estimates.find((x) => rec?.href === `/estimate/${x.id}`);
         const edit = rec?.estimateEdit;
@@ -3026,7 +3041,14 @@ export function StoreProvider({
         const doc = { ...edit.doc, options: edit.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (costs[l.id] !== undefined ? { ...l, unitCostCents: costs[l.id] } : l)) })) };
         // the client stays the one the estimate has now; the server compares the version again
         const saved = store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: edit.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}), base: seen });
-        return saved === NO_UNDO ? null : undoTogether([saved, dismissRejected(rid)]);
+        if (saved === NO_UNDO) return null;
+        takenCards.current.add(rid);
+        const undo = undoTogether([saved, dismissRejected(rid)]);
+        return markUndo(() => {
+          const r = undo();
+          if (r !== false) takenCards.current.delete(rid);
+          return r;
+        });
       },
       resaveRejectedClient: (rid) => {
         const rec = rejectedOps.find((x) => x.id === rid);
@@ -4182,7 +4204,7 @@ export function StoreProvider({
             // #4529: a new estimate on a lead, or a lead given to it — the lead is «На связи» (as the server's t60 on estimates)
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
-          { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : drawing ? { drawing: true as const } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : drawing ? { drawing } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
         );
       },
       approveEstimate: (id, a, seen, shown) => {

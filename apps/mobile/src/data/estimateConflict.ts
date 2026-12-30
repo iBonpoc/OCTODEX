@@ -1,7 +1,9 @@
 /**
  * #5505 п.1 (founder 26.12: «под своим же логином… почему он мне это говорит?»): the server refused a save of an estimate because another
  * version is there. A card asks the person only when two versions made by hand really differ:
- * - the app's own recount and a write of the drawing (nobody typed a thing in the estimate) — the server's version stays, no card;
+ * - the app's own recount — the server's version stays, no card (the recount runs again over it);
+ * - a write of the drawing (nobody typed a thing in the estimate) — the server's version stays, no card, but the drawing is NOT in it: `behind`,
+ *   the measurement is marked so (ModuleDef.behind) and «Обновить смету» stands on every device until it is pressed;
  * - the same estimate on both sides — no card;
  * - the server has only the app's recount over the very version this edit was made from — the edit goes over it (the recount runs again).
  * Also what differs between two versions, for the choice. Pure: test/estimateConflict.test.ts.
@@ -36,13 +38,15 @@ export const withSavedOn = (doc: Doc, on: DeviceKind, base: EstimateBase | undef
   return doc.savedAt ? { ...rest, savedOn: { at: doc.savedAt, on, ...(auto ? { auto, ...(base ? { from: base } : {}) } : {}) } } : rest;
 };
 
-/** what is done with a refused save: `drop` — the server's version stays, nothing said; `retry` — again, over the version there; `card` — the person chooses */
-export function settleConflict(op: SaveOp, theirs: TheirEstimate | null): "drop" | "retry" | "card" {
-  if (op.auto || op.drawing) return "drop";
-  if (!theirs?.doc) return "card";
+/** what is done with a refused save: `drop` — the server's version stays, nothing said; `retry` — again, over the version there; `behind` — the
+ *  server's version stays and the drawing is marked as not in it; `card` — the person chooses */
+export function settleConflict(op: SaveOp, theirs: TheirEstimate | null): "drop" | "retry" | "behind" | "card" {
+  if (op.auto) return "drop";
+  const ask = op.drawing ? "behind" : "card";
+  if (!theirs?.doc) return ask;
   const mark = savedOnOf(theirs.doc);
   if (theirs.status === "draft" && mark?.auto && sameBase(mark.from, op.base)) return "retry";
-  return sameEstimate(diffEstimates({ title: op.title, doc: op.doc, costs: op.costs }, { title: theirs.title, doc: theirs.doc, costs: theirs.costs })) ? "drop" : "card";
+  return sameEstimate(diffEstimates({ title: op.title, doc: op.doc, costs: op.costs }, { title: theirs.title, doc: theirs.doc, costs: theirs.costs })) ? "drop" : ask;
 }
 
 /* ---------- what differs ---------- */
@@ -61,12 +65,13 @@ const plain = (v: unknown): unknown =>
 const same = (a: unknown, b: unknown) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 const num = (q: unknown) => String(Number(q));
 const said = (l: Line): LineSaid => ({ qty: num(l.quantity), unit: l.unit, unitPriceCents: l.unitPriceCents });
-const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: l.clientVisible === false });
+const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: l.clientVisible === false, c: l.catalogItemId, np: !!(l as { source?: { noPrice?: unknown } }).source?.noPrice });
 const title = (s: string) => Array.from(s ?? "").slice(0, 500).join("");
-/** where the line stands: its section's title and its place among the lines — said only when nothing about the line itself differs */
+/** where the line stands: its section's title and its place among the lines (two of one name are told apart by their figures) — said only when
+ *  nothing about the line itself differs */
 const places = (o: Doc["options"][number]) => ({
   name: o.name, rec: o.recommended, sections: (o.sections ?? []).map((x) => ({ t: x.title, k: x.kind, p: o.sections!.findIndex((y) => y.id === x.parentId) })),
-  lines: o.lines.map((l) => [l.name, (o.sections ?? []).findIndex((x) => x.id === l.sectionId)]),
+  lines: o.lines.map((l) => [l.name, num(l.quantity), l.unitPriceCents, (o.sections ?? []).findIndex((x) => x.id === l.sectionId)]),
 });
 
 /** the lines of two options, each with its pair: the same line, else one of the same name (two devices may have added the same thing) */
@@ -90,7 +95,7 @@ export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
   // a tax that is off says nothing, whatever rate stands in it
   if (!same([d1, t1.enabled ? t1 : 0, p1, h1], [d2, t2.enabled ? t2 : 0, p2, h2])) other.add("settings");
   if ((mine.doc.note ?? "") !== (theirs.doc.note ?? "") || (mine.doc.terms ?? null) !== (theirs.doc.terms ?? null)) other.add("words");
-  if (!same((mine.doc.pages ?? []).map((x) => x.id), (theirs.doc.pages ?? []).map((x) => x.id))) other.add("pages");
+  if (!same(mine.doc.pages ?? [], theirs.doc.pages ?? [])) other.add("pages");
   const many = Math.max(mine.doc.options.length, theirs.doc.options.length) > 1;
   if (mine.doc.options.length !== theirs.doc.options.length) other.add("layout");
   for (let i = 0; i < Math.max(mine.doc.options.length, theirs.doc.options.length); i++) {
@@ -109,7 +114,7 @@ export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
   return { lines, other: [...other] };
 }
 
-const costsIn = (doc: Doc): Costs => Object.fromEntries(doc.options.flatMap((o) => o.lines.flatMap((l) => (l.unitCostCents === undefined ? [] : [[l.id, l.unitCostCents]]))));
+export const costsIn = (doc: Doc): Costs => Object.fromEntries(doc.options.flatMap((o) => o.lines.flatMap((l) => (l.unitCostCents === undefined ? [] : [[l.id, l.unitCostCents]]))));
 
 type Card = Pick<RejectedOp, "reason" | "href" | "estimateEdit">;
 /** the server's version is not read yet: the phone still has the one the edits were made from (or the edits themselves) — nothing to compare or name */

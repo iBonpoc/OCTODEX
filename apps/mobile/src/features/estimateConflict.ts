@@ -1,6 +1,6 @@
 /**
  * #5505 п.1: the words of the choice between two versions of an estimate — who changed it and when, what each version is, what becomes of the
- * other one. Only what the server knows: no author, no time, no device — said plainly without them. Pure: test/estimateConflictWords.test.ts.
+ * other one. Only what the server knows: no author, no time, no device — said plainly without them. Pure: test/estimateConflict.test.ts.
  */
 import type { DB, Estimate } from "@/data/types";
 import type { DeviceKind } from "@/data/deviceKind";
@@ -31,6 +31,15 @@ export function conflictLabel(db: Pick<DB, "me" | "members" | "estimates">, r: R
   return { key: `c5526.card.${w.kind}` as DictKey, ...(w.kind === "name" ? { params: { who: w.who } } : {}) };
 }
 
+/** «Вы изменили смету в браузере в 3:42 PM»; `editing` — said in the open editor (its edits do not wait to be sent) */
+export function changedTitle(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "status" | "lastSave" | "sentAt">, f: Fmt, editing = false): string {
+  const w = whoChanged(db, e);
+  const at = w.kind === "sent" ? e.sentAt : w.kind === "none" ? undefined : e.lastSave?.at;
+  const when = !at ? "" : f.today(at) ? f.t("c5526.when.today", { time: f.time(at) }) : f.t("c5526.when.day", { day: f.day(at), time: f.time(at) });
+  const key = w.kind === "none" && editing ? "c5526.title.open" : `c5526.title.${w.kind}`;
+  return f.t(key as DictKey, { when, ...(w.kind === "name" ? { who: w.who } : {}) }).replace(/ +/g, " ").replace(/ ([:,.])/g, "$1").trim();
+}
+
 export interface ConflictView {
   title: string;
   theirs: { name: string; sum?: string };
@@ -51,16 +60,15 @@ export interface ConflictView {
 const ROWS_MAX = 5;
 const OTHER: Record<OtherDiff, DictKey> = { title: "c5526.other.title", settings: "c5526.other.settings", words: "c5526.other.words", layout: "c5526.other.layout", costs: "c5526.other.costs", pages: "c5526.other.pages" };
 
-export function conflictView(db: Pick<DB, "me" | "members" | "estimates">, r: RejectedOp, here: DeviceKind, seesCosts: boolean, f: Fmt): (ConflictView & { diff: EstimateDiff; e: Estimate }) | null {
+export function conflictView(db: Pick<DB, "me" | "members" | "estimates">, r: RejectedOp, here: DeviceKind, seesCosts: boolean, f: Fmt, editing = false): (ConflictView & { diff: EstimateDiff; e: Estimate }) | null {
   const c = conflictOf(db, r, seesCosts);
   if (!c || sameEstimate(c.diff)) return null;
   const { t } = f;
   const e = c.theirs;
   const w = whoChanged(db, e);
-  const at = w.kind === "sent" ? e.sentAt : w.kind === "none" ? undefined : e.lastSave?.at;
-  const when = !at ? "" : f.today(at) ? t("c5526.when.today", { time: f.time(at) }) : t("c5526.when.day", { day: f.day(at), time: f.time(at) });
-  const title = t(`c5526.title.${w.kind}` as DictKey, { when, ...(w.kind === "name" ? { who: w.who } : {}) }).replace(/ +/g, " ").replace(/ ([:,.])/g, "$1").trim();
-  const takes = e.status === "draft" && !!e.serverVersion;
+  const title = changedTitle(db, e, f, editing);
+  // in the editor the person goes on with a sent estimate as with any edit of it: a new version (a signed one never comes here — its own question)
+  const takes = editing || (e.status === "draft" && !!e.serverVersion);
   // «в браузере» is a word for the other place only when this is not a browser too
   const theirPlace = w.kind === "youWeb" && here !== "web" ? "web" : w.kind === "youApp" && here !== "app" ? "app" : "now";
   const name = { theirs: t(`c5526.at.${theirPlace}` as DictKey), mine: t(here === "app" ? "c5526.at.phone" : "c5526.at.device") };
@@ -77,7 +85,7 @@ export function conflictView(db: Pick<DB, "me" | "members" | "estimates">, r: Re
     })),
     more: Math.max(0, c.diff.lines.length - ROWS_MAX),
     ...(c.diff.other.length ? { other: t("c5526.other", { what: c.diff.other.map((x) => t(OTHER[x])).join(", ") }) } : {}),
-    after: t(takes ? "c5526.after" : "c5526.afterSent"),
+    after: t(!takes ? "c5526.afterSent" : e.status === "draft" ? "c5526.after" : "c5526.afterNew"),
     keep: t(`c5526.keep.${theirPlace}` as DictKey),
     take: takes ? t(here === "app" ? "c5526.take.phone" : "c5526.take.device") : t("c5526.copy"),
   };
