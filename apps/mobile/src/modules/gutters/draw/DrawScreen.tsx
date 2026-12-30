@@ -68,7 +68,7 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
+import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, startAt, undo, type History, type Stroke } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindOfDs, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -415,8 +415,11 @@ function DrawCanvas() {
   const viewNow = view ?? NO_VIEW;
   // pan with two fingers and pinch: they run together with the one-finger draw and tap below (a second finger
   // cancels the stroke — founder 09.11: the pinch never came once the first finger had moved)
-  // the limits of the scale (#1281): the whole drawing in a quarter of the screen at the farthest, 1″ as big as a finger's target at the nearest
-  const zoomLim = useMemo(() => zoomLimits(drawing.runs.flatMap((r) => [r.a, r.b]), size.w > 0 ? size : { w: 390, h: 844 }, space[8], sizes.hitMin), [drawing.runs, size]);
+  // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
+  const planKept = m ? gutterData(store.db).measurements.find((x) => x.id === m.id)?.underlay : undefined;
+  const planU = useMemo(() => shownPlan(planKept), [planKept]); // a picture with no ruler yet lies there too (canvas/planSide.ts)
+  // the limits of the scale (#1281; the photo is a part of it, #5515): the whole drawing in a quarter of the screen at the farthest, 1″ as big as a finger's target at the nearest
+  const zoomLim = useMemo(() => zoomLimits([...drawing.runs.flatMap((r) => [r.a, r.b]), ...(planU ? planBounds(planU) : [])], size.w > 0 ? size : { w: 390, h: 844 }, space[8], sizes.hitMin), [drawing.runs, size, planU]);
   /** a finger (or the mouse) touched the screen: from now the view is the person's, it never fits itself again (rule 27) */
   const touched = useRef(false);
   const onTouchView = useCallback((v: PlanView) => {
@@ -728,6 +731,7 @@ function DrawCanvas() {
   const pan = usePanGesture(useJsGestureConfig<NonNullable<Parameters<typeof usePanGesture>[0]>>({
     runOnJS: true,
     maxPointers: 1,
+    minDistance: DRAW_SLOP_PX,
     simultaneousWith: [canvas.pinch, canvas.pan, canvas.rot],
     onBegin: (e) => {
       setTouching(true);
@@ -820,7 +824,7 @@ function DrawCanvas() {
         const a = startAt(d, p0, tolIn());
         // on the picked gutter's ring (a free end): along the gutter it is a pull, across it a new gutter (decided on the first move)
         const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && runEnds(d, findCorners(d))[h.id]?.[h.end]?.kind === "cap";
-        dragRef.current = { kind: "line", a, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
+        dragRef.current = { kind: "line", a, from: p0, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
         setGhost({ a, b: a });
       }
     },
@@ -841,7 +845,7 @@ function DrawCanvas() {
       };
       if (g.kind === "line" && g.pullable) {
         const run = g.pullable.before.runs.find((x) => x.id === g.pullable!.id);
-        const far = Math.hypot(p[0] - g.a[0], p[1] - g.a[1]) > tolIn();
+        const far = Math.hypot(p[0] - (g.from ?? g.a)[0], p[1] - (g.from ?? g.a)[1]) > tolIn();
         if (run && far && alongAxis(run, g.a, p, tolIn())) {
           // along its own line: the end is taken and follows the finger (it may then leave the line: it swings, #818)
           dragRef.current = { kind: "pull", ...g.pullable, fromLine: true, from: g.a, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
@@ -853,12 +857,13 @@ function DrawCanvas() {
           sayAlong();
           return;
         }
-        if (far) dragRef.current = { kind: "line", a: g.a }; // across: a new gutter, as before
+        if (far) dragRef.current = { kind: "line", a: g.a, from: g.from }; // across: a new gutter, as before
       }
       if (g.kind === "line") {
         // a tick on every snap on entering it: another gutter's end, a step of 45° (DS §15.6); #1258: the ghost by the same decision
-        const key = drawSnap(d, g.a, p, tolIn(), undefined, lineSnap.current, snapDeg());
-        setGhost({ a: g.a, b: endByKey(g.a, p, key) });
+        const end = strokeEnd(g.a, p, 1 / (cur.current.view?.k ?? 1), g.from);
+        const key = drawSnap(d, g.a, end, tolIn(), undefined, lineSnap.current, snapDeg());
+        setGhost({ a: g.a, b: endByKey(g.a, end, key) });
         if (drawTick(key, lineSnap.current)) haptics.selection();
         lineSnap.current = key;
       }
@@ -941,8 +946,9 @@ function DrawCanvas() {
       const d = cur.current.drawing;
       const id = Crypto.randomUUID();
       // #1258: a line ends by the decision its last tick was made by (the key with its hysteresis), not by a second rule of its own
-      const endKey = g.kind === "line" ? drawSnap(d, g.a, plan(...pt(e)), tolIn(), undefined, lineSnap.current, snapDeg()) : undefined;
-      const next = finishStroke(g, d, plan(...pt(e)), tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
+      const lift = g.kind === "line" ? strokeEnd(g.a, plan(...pt(e)), 1 / (cur.current.view?.k ?? 1), g.from) : plan(...pt(e)); // where the ghost ended
+      const endKey = g.kind === "line" ? drawSnap(d, g.a, lift, tolIn(), undefined, lineSnap.current, snapDeg()) : undefined;
+      const next = finishStroke(g, d, lift, tolIn(), e.canceled, { id, attrs: runFor(cur.current.ch, cur.current.story, cur.current.newDef) }, endKey);
       if (g.kind === "end" || g.kind === "ds" || g.kind === "pull" || g.kind === "corner" || g.kind === "joint" || g.kind === "run") {
         if (e.canceled) setDrawing(g.before);
         else {
@@ -959,7 +965,7 @@ function DrawCanvas() {
       }
       // a line drawn over a gutter from one end to the other makes no second gutter on it (#1256): say so
       if (next === d && g.kind === "line") {
-        const b = endByKey(g.a, plan(...pt(e)), endKey ?? null);
+        const b = endByKey(g.a, lift, endKey ?? null);
         const why = e.canceled ? null : lineRefused(d, g.a, b, Number(cur.current.story) || 1, tolIn());
         if (why) {
           haptics.warning();
@@ -967,7 +973,7 @@ function DrawCanvas() {
         }
       }
       if (next !== d) {
-        commit(next, d, false, g.kind === "line" ? [g.a, plan(...pt(e))] : []);
+        commit(next, d, false, g.kind === "line" ? [g.a, lift] : []);
         // a new gutter, or one that grew straight on from its free end (founder 09.11): its length sheet
         const grown = next.runs.length === d.runs.length ? next.runs.find((r, i) => r !== d.runs[i])?.id : undefined;
         const got = next.runs.some((r) => r.id === id) ? id : grown;
@@ -1111,9 +1117,6 @@ function DrawCanvas() {
   }, [canvas.pinch, canvas.pan, canvas.rot]));
   const fingers = useSimultaneousGestures(pan, tap);
 
-  // the plan under the drawing: the measurement's underlay and its photo as this page can read it (a photo only the server has — no plan drawn)
-  const planKept = m ? gutterData(store.db).measurements.find((x) => x.id === m.id)?.underlay : undefined;
-  const planU = useMemo(() => shownPlan(planKept), [planKept]); // a picture with no ruler yet lies there too (canvas/planSide.ts)
   const planFile = (store.db.files ?? []).find((f) => f.id === planU?.photoId);
   const planPhoto = usePlanPhoto(planFile);
   const planUri = planPhoto.uri;
