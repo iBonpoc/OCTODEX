@@ -193,6 +193,7 @@ exports.run = async (h) => {
     await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
     await settle(p);
     await press("draw-tool-ds");
+    await settle(p); // (the tool's hint takes its place: the drawing may fit itself anew)
     const line = await p.evaluate(() => { const r = document.querySelector('[data-testid="draw-svg"] [id="run-e2e3dopen-0-0"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // pressed by the page itself on the frame the mark is there: the blink is shorter than a test's own click
     await p.evaluate(() => { const n = () => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length, n0 = n(), go = () => (n() > n0 ? document.querySelector('[data-testid="draw-3d-toggle"] [role="button"], [data-testid="draw-3d-toggle"] button').click() : requestAnimationFrame(go)); requestAnimationFrame(go); });
