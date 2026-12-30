@@ -1,6 +1,6 @@
 import { useNestedRadius } from "./nestedRadius";
 import { Platform, View } from "react-native";
-import { component, radius, size, space } from "@octo/design-tokens";
+import { component, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { Icon, Press, T, type IconKey } from "./primitives";
@@ -61,17 +61,22 @@ function Tile({
         borderWidth: component.hairline,
         borderColor: c.bdField,
         alignItems: "center",
-        justifyContent: "center",
+        // pictures start on one line across the row (#5538): a two-line name must not lift its drawing over the neighbours'
+        justifyContent: picture ? "flex-start" : "center",
         gap: low ? space[2] : space[1],
         ...(low ? { flexDirection: "row" as const } : null),
         // 4 at the sides: a row of four on 390 reads «Corrugated» whole (#3051)
         // the chosen frame is wider than the hairline (#4890): the padding gives the difference back, so every tile of a row stays as tall as before
-        paddingHorizontal: on ? space[1] - (component.selectedBorder - component.hairline) : space[1],
+        paddingHorizontal: (picture ? spaceHalf.tight : space[1]) - (on ? component.selectedBorder - component.hairline : 0),
         paddingVertical: on ? space[2] - (component.selectedBorder - component.hairline) : space[2],
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
     >
-      <Icon name={icon} s={picture ? component.optionTile.picture : size.iconMd} color={c.ink} />
+      {picture ? (
+        <Icon name={icon} s={component.optionTile.picture} crop={component.optionTile.pictureCrop} line={component.optionTile.pictureLine} color={c.ink} />
+      ) : (
+        <Icon name={icon} s={size.iconMd} color={c.ink} />
+      )}
       {/* a row of 4–5 (a trade module's window): `micro`, so the longest word of the supplier's chart («Corrugated») reads whole in the
           side panel's 360 too (#3051) */}
       <T v={dense ? "micro" : "caption"} w={on ? "semibold" : "regular"} style={{ color: c.ink }} center numberOfLines={2}>

@@ -7,6 +7,13 @@ import { sizeText } from "./sizeText";
 
 type Tr = (key: DictKey, p?: Record<string, string | number>) => string;
 const word = (t: Tr, s: string) => t(`mod.gutters.open.w.${s}` as DictKey);
+/** a flat list of open words, each said once. The gutter's `profile` and the downspout's `kind` are one word («вид»): together each says
+ *  whose it is, so two questions never read as one (#5538) */
+export function openWords(t: Tr, keys: readonly string[]): string {
+  const own = [...new Set(keys)];
+  const both = own.includes("profile") && own.includes("kind");
+  return [...new Set(own.map((x) => word(t, both && (x === "profile" || x === "kind") ? `${x}Of` : x)))].join(", ");
+}
 /** whose and what: «gutter — профиль, цвет · downspout — вид»; the same on both is said once: «цвет» */
 export const openList = (t: Tr, o: OpenChoices): string =>
   o.run.join() === o.ds.join() ? o.run.map((x) => word(t, x)).join(", ") : [o.run.length ? `gutter — ${o.run.map((x) => word(t, x)).join(", ")}` : "", o.ds.length ? `downspout — ${o.ds.map((x) => word(t, x)).join(", ")}` : ""].filter(Boolean).join(" · ");
@@ -30,8 +37,8 @@ export function recountedText(t: Tr, r: readonly { was: string; now: string; uni
 export const quietAutoUpdate = (r: { updated: boolean; joined?: true; recounted?: readonly unknown[] }): boolean => r.updated && !r.joined && !r.recounted?.length;
 /** one line over the canvas, whole on 390 beside «Выбрать»: the one word, else how many questions */
 export function openShort(t: Tr, o: OpenChoices): string {
-  const words = [...new Set([...o.run, ...o.ds].map((x) => word(t, x)))];
-  return t("mod.gutters.open.title", { what: words.length > 1 ? String(o.run.length + o.ds.length) : words.join(", ") });
+  const keys = [...new Set([...o.run, ...o.ds])];
+  return t("mod.gutters.open.title", { what: keys.length > 1 ? String(o.run.length + o.ds.length) : openWords(t, keys) });
 }
 
 /** «Материал: Aluminum — из настроек»; the gutter's and the downspout's apart when they differ */
