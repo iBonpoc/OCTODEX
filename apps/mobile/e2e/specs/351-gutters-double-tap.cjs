@@ -66,7 +66,7 @@ exports.run = async (h) => {
   const capAt = await centre(svg().locator(`[id="${capIds[1]}"]`));
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  const sides = () => svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => g.textContent));
+  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => g.getAttribute("d"))); // (#5521: the side is the house's band)
   const s0 = await sides();
   await p.mouse.click(...capAt);
   await frames();

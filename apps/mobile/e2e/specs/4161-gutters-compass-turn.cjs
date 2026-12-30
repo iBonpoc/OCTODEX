@@ -68,23 +68,21 @@ exports.run = async (h) => {
     const shown = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.id.replace(/^lbl-/, "").split(":")[0]).sort().join(","));
     const n = (k) => shown.split(",").filter((x) => x === k).length;
     h.expect(n("len") === 2 && n("corner") === 0, `${side} on top: both lengths are written; the right angle nobody holds is not (#5149) (${shown})`);
-    // #4248: every length outside from the house (on its face line's side, DS §3.4) even by the edge; a downspout's word by its mark across
+    // #4248: every length outside from the house (on its face's side, DS §3.4) even by the edge; a downspout's word by its mark across
     // the gutter (outside first, taken — the other side), not past the end. The L is upright or level at every side: the thin side of a line's box is across it
     const wrong = await p.evaluate(() => {
       const svg = [...document.querySelectorAll('[data-testid="draw-svg"]')].find((e) => e.getClientRects().length > 0);
       const area = [...document.querySelectorAll('[data-testid="draw-canvas"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
       const mid = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
-      const lines = [...svg.querySelectorAll("line:not([id])")].map((e) => e.getBoundingClientRect());
       const bad = [];
       for (const f of svg.querySelectorAll('[id^="run-"]')) {
-        const id = f.id.slice(5), fr = f.getBoundingClientRect(), up = fr.height > fr.width, i = up ? 0 : 1, fm = mid(fr);
-        const run = lines.filter((r) => (up ? r.height > r.width : r.width >= r.height)).sort((a, b) => Math.hypot(mid(a)[0] - fm[0], mid(a)[1] - fm[1]) - Math.hypot(mid(b)[0] - fm[0], mid(b)[1] - fm[1]))[0];
-        if (!run) { bad.push(`no line of ${id}`); continue; }
-        const outside = (el) => { const c = mid(el.getBoundingClientRect()); return Math.abs(c[i] - fm[i]) < Math.abs(c[i] - mid(run)[i]); };
+        // (#5521: the house's side is a band beside the gutter; outside is the other one)
+        const id = f.id.slice(4), run = f.getBoundingClientRect(), up = run.height > run.width, i = up ? 0 : 1, hm = mid(svg.querySelector(`[id="house-${id}"]`).getBoundingClientRect());
+        const outside = (el) => { const c = mid(el.getBoundingClientRect()); return (c[i] - mid(run)[i]) * (hm[i] - mid(run)[i]) < 0; };
         const len = svg.querySelector(`[id="lbl-len:${id}"]`);
-        // (#5346: a numbered length, «№ 2 · 36′», goes to the house side where the edge leaves it no room outside)
-        const lr = len?.getBoundingClientRect(), left = lr && (up ? (fm[0] < mid(run)[0] ? run.left - area.left : area.right - run.right) : Infinity);
-        if (len && !outside(len) && !(/\d\D+\d+′/.test(len.textContent || "") && left < lr.width + 16)) bad.push(`len:${id} on the house side`);
+        // (#5346, #5521: a length goes to the house side where the edge leaves it no room outside)
+        const lr = len?.getBoundingClientRect(), left = lr && (up ? (hm[0] > mid(run)[0] ? run.left - area.left : area.right - run.right) : Infinity);
+        if (len && !outside(len) && !(left < lr.width + 16)) bad.push(`len:${id} on the house side`);
         for (const m of svg.querySelectorAll('[id^="mark-"]')) {
           const mr = m.getBoundingClientRect(), mm = mid(mr);
           if (Math.abs(mm[i] - mid(run)[i]) > 4) continue; // a mark of another gutter

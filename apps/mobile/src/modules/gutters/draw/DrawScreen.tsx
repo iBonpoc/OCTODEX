@@ -672,8 +672,9 @@ function DrawCanvas() {
   /** the drawing when no finger is on the canvas (spec 79 С7): the checks are counted from it */
   const [settled, setSettled] = useState<Drawing>(EMPTY);
   const moving = !!dragRef.current && drawing !== settled;
-  /** where each word stood the last time: it stays there while the place is clean (`SceneOpts.kept`, #5521) */
-  const wordsKept = useRef<Scene["kept"]>(undefined);
+  /** where each word stood the last time: it stays there while the place is clean (`SceneOpts.kept`, #5521) — till the canvas is turned or
+   *  zoomed a third nearer or farther: then each finds its best place anew (a length off the house's side again) */
+  const wordsKept = useRef<{ words: Scene["kept"]; k: number; turn: number } | null>(null);
   useEffect(() => {
     if (!dragRef.current && !ghost) setSettled(drawing);
   }, [drawing, ghost, moving]);
@@ -1023,8 +1024,8 @@ function DrawCanvas() {
         setCornerSheet(lab.id.slice(7));
         return;
       }
-      if (lab?.id.startsWith("ds:")) {
-        setSelected(lab.id.slice(3));
+      // the words of the PICKED one open its window (#5149); «D1» beside a small mark (#5521) is the downspout itself: one tap picks it, as any part
+      if (lab?.id.startsWith("ds:") && cur.current.selected === lab.id.slice(3)) {
         setDsBrief(null); // a drawn downspout's own window — all of it (spec 72 С1; code-review #3300)
         setSheet(true);
         return;
@@ -1154,6 +1155,7 @@ function DrawCanvas() {
 
   /** the signs in words, read near enough (#5521); the names of the parts are English in every language (rule 7) */
   const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
+  const was = wordsKept.current, keptHere = was && view && was.turn === turnRad && view.k < was.k * 1.33 && view.k > was.k * 0.75 ? was : undefined;
   const scene = useMemo(
     () =>
       view && size.w > 0
@@ -1174,7 +1176,7 @@ function DrawCanvas() {
             lenWithStory: true,
             dsPad: DS_MARK_R,
             dsText: (n) => t("mod.gutters.ds", { n }),
-            ...(wordsKept.current ? { kept: wordsKept.current } : {}),
+            ...(keptHere ? { kept: keptHere.words } : {}),
             signText,
             clear,
             dsLenText,
@@ -1193,7 +1195,7 @@ function DrawCanvas() {
     [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
   );
   sceneRef.current = scene;
-  if (scene) wordsKept.current = scene.kept;
+  if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
   fitSceneRef.current = useCallback((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => buildScene(d, { turn: th, fmt: ch.lenFormat, approx: true, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), clear: coverRef.current, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, signText, layers }), [t, ch.lenFormat, elbowRules, dsLenText, signText, layers]);
 

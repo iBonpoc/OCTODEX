@@ -1,0 +1,68 @@
+/**
+ * e2e 5531 — the signs of the drawing (#5521, the founder 28.12: «сильно большой значок… получается сильно какое-то пятно»; of the mock-up — «мне очень нравится»).
+ * Every view. A house with a guard, an old gutter to take off, an inside corner with a splash guard and two downspouts side by side:
+ * - each thing has its own sign: the house's band, the mesh, the old line with crosses, the inside and the outside corner, the splash guard;
+ * - the whole house on the screen, a downspout's mark is small (≤ 12 px) and its word stands beside it; two too near to tell apart are one «2 DS», nearer — two marks;
+ * - as it opens and at each step of the zoom no word lies on a word, a mark or a gutter;
+ * - the small mark is still easy to hit: a tap 14 px aside picks it.
+ */
+const { settle } = require("../settle.cjs");
+const { enableGutters } = require("../gutters.cjs");
+const KEY = "octo.db.v5", M = "e2e5531";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true");
+  await h.go("/company/modules/gutters");
+  await enableGutters(p);
+  await p.waitForFunction((k) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.company?.modules?.gutters?.enabled, KEY, { timeout: 5000 });
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const g = (st.db.moduleData = st.db.moduleData || {}).gutters || { measurements: [], elements: [] };
+  const pts = [[0, 0], [50, 0], [50, 30], [30, 30], [30, 20], [0, 20]], attrs = [{ guardsIn: 600 }, { tearOff: true }, {}, {}, {}, {}];
+  g.measurements = [...g.measurements, { id: M, label: null, status: "draft", propertyId: null, leadId: null, accuracy: "tape", updatedAt: new Date().toISOString() }];
+  g.elements = [...g.elements,
+    ...pts.map((a, i) => ({ id: `${M}-w${i}`, measurementId: M, kind: "run", geom: { a: a.map((x) => x * 12), b: pts[(i + 1) % 6].map((x) => x * 12) }, attrs: attrs[i], confidence: "drawn" })),
+    ...[[0, 6], [1, 15], [5, 12], [5, 13]].map(([w, at], i) => ({ id: `${M}-d${i}`, measurementId: M, kind: "downspout", geom: { runId: `${M}-w${w}`, atIn: at * 12 }, attrs: { shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", bottom: { kind: "none" } }, confidence: "drawn" }))];
+  st.db.moduleData.gutters = g;
+  await h.seed(KEY, st);
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 });
+  await settle(p);
+
+  const count = (sel) => p.locator(`[data-testid="draw-svg"]:visible ${sel}`).count();
+  /** what lies on what: the words with each other, with the marks and with the gutters (all of the walls are level or upright: their boxes are the lines) */
+  const clashes = () => p.evaluate(() => {
+    const svg = [...document.querySelectorAll('[data-testid="draw-svg"]')].find((e) => e.getClientRects().length > 0), box = (sel) => [...svg.querySelectorAll(sel)].map((e) => ({ id: e.id || e.textContent, r: e.getBoundingClientRect() })).filter(({ r }) => r.width + r.height > 0);
+    const words = box("text"), rest = [...box('[id^="mark-"]'), ...box('[id^="run-"]'), ...box('[id^="splash-"]')], hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    return words.flatMap((w, i) => [...words.slice(i + 1), ...rest].filter((o) => hit(w.r, { left: o.r.left - 1, right: o.r.right + 1, top: o.r.top - 1, bottom: o.r.bottom + 1 })).map((o) => `${w.id} × ${o.id}`));
+  });
+  for (const [sel, n, what] of [['[id^="house-"]', 6, "the house's band by every gutter"], ['[id^="guard-"]', 1, "the guard's mesh"], ['[id^="old-"]', 1, "the old gutter"], ['[id^="in-c:"]', 1, "the inside corner"], ['[id^="splash-c:"]', 1, "its splash guard"], ['[id^="out-c:"]', 5, "the outside corners"]])
+    h.expect((await count(sel)) === n, `${what}: ${n} (${await count(sel)})`);
+  h.expect((await clashes()).length === 0, `the whole house: nothing on anything (${(await clashes()).join("; ")})`);
+  const mark = await p.locator(`[id="mark-${M}-d0"]`).first().boundingBox();
+  h.expect(mark.width <= 12 && mark.height <= 12, `a downspout's mark is small (${mark.width.toFixed(1)})`);
+  if (h.layout.width === 390) h.expect(((await p.locator(`[data-testid="draw-svg"]:visible [id^="lbl-group:"]`).first().textContent()) || "").replace(/\u00a0/g, " ").trim() === "2 DS", "two downspouts a foot apart say «2 DS» together");
+  await h.shot("house");
+
+  // easy to hit: 14 px off the mark, across its gutter
+  await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2 + 14);
+  await tid("draw-selected").first().waitFor({ timeout: 4000 });
+  h.expect(/D1/.test(await tid("draw-selected").first().innerText()), `a tap beside the small mark picks it (${await tid("draw-selected").first().innerText()})`);
+  await p.waitForFunction((ms) => { const w = (globalThis.__t5531 ??= performance.now()); return performance.now() - w > ms; }, 700, { timeout: 4000 });
+  if (h.layout.width === 390) h.expect((await tid("attr-panel").count()) === 0, "…and only picks it: «D1» beside the mark opens no window at the first tap");
+  await h.shot("picked");
+
+  // nearer and nearer to the two side by side: never a heap, and in the end two marks with their own words
+  const at = async () => { const q = await p.locator(`[id="mark-${M}-d2"], [data-testid="draw-svg"]:visible path[id^="group:"]`).first().boundingBox(); return [q.x + q.width / 2, q.y + q.height / 2]; };
+  await p.mouse.move(...(await at()));
+  for (let i = 0; i < 24 && !((await count('[id^="lbl-ds:e2e5531-d2"]')) && (await count('[id^="lbl-ds:e2e5531-d3"]'))); i++) {
+    await p.keyboard.down("Control"); await p.mouse.wheel(0, -60); await p.keyboard.up("Control");
+    await settle(p);
+    const bad = await clashes();
+    h.expect(bad.length === 0, `zoom ${i + 1}: nothing on anything (${bad.join("; ")})`);
+  }
+  h.expect((await count('[id^="lbl-ds:e2e5531-d2"]')) === 1 && (await count('[id^="lbl-ds:e2e5531-d3"]')) === 1 && (await count('[id^="lbl-group:"]')) === 0, "nearer, the two downspouts are told apart");
+  h.expect((await count('[id^="lbl-len:"]')) > 0, "…and the gutter says its length");
+  await h.shot("near");
+};

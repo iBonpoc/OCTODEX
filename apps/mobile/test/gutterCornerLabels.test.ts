@@ -118,11 +118,11 @@ describe("the degrees and the lengths never lie on each other, and the degrees a
     expect(s.labels.find((l) => l.kind === "corner")).toBeDefined();
     expect(apart(s.labels)).toBe(true);
   });
-  it("the corner's box is as small as its text: from `font.size.micro`, not the length labels' size", () => {
+  it("the corner's word is small: from `font.size.micro`, not the length labels' size", () => {
     const s = sceneOf(wedge(90));
     const c = s.labels.find((l) => l.kind === "corner")!;
     const len = s.labels.find((l) => l.kind === "len")!;
     expect(c.fs).toBe(font.size.micro);
-    expect(c.h).toBeLessThan(len.h);
+    expect(c.fs).toBeLessThan(len.fs); expect(c.h).toBeLessThanOrEqual(len.h); // (no plate is lower than a rounded square's 16, #5521)
   });
 });

@@ -3,7 +3,7 @@
  * word, ever. By importance: what is in the hand, the gutters' lengths, the splash guards, the groups «2 DS», the downspouts, the ends' L / R, the degrees. A word first
  * gives up its details («D1 · 10′ · drain» → «D1»), then steps off with a thin leader, only then hides. The screen's frame (signs.ts). Pure.
  */
-import { drawSign as S } from "@octo/design-tokens";
+import { drawSign as S, radius } from "@octo/design-tokens";
 import { clipSegment, crosses, segmentHitsBox, textWidth, work } from "./labels";
 import type { SignRun, Signs } from "./signs";
 import { along, boxAt, boxesMeet, boxOf, dist, mix, polyMeetsBox, unit, type Pt, type SignBox } from "./signShapes";
@@ -29,7 +29,8 @@ export interface LabelsIn {
   all?: boolean;
 }
 
-const EDGE = 2, GAP = 2;
+/** the least height of a plate: its corners stay corners, not a capsule (DS §2.2а) */
+const EDGE = 2, GAP = 2, LEAST_H = 4 * radius.canvasLabel;
 const RUN_AT = [0.5, 0.36, 0.64, 0.22, 0.78, 0.1, 0.9], TURNS = [0, 30, -30, 60, -60, 180, 150, -150, 120, -120];
 const RING = [0, 45, -45, 90, -90, 25, -25, 70, -70, 135, -135, 180], RING_LEAD = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180], GROUP = [45, -45, 90, -90, 70, -70, 135, -135, 180, 25, -25];
 /** a gutter shorter than this may be named from aside, by a leader */
@@ -111,7 +112,7 @@ export function placeWords(q: LabelsIn): PlacedWord[] {
     if (w.way === "ring") ring(w.at, a0, [16, 26, 38].map((g) => g + w.r), RING_LEAD);
     return { at, from, mid: w.at, r: w.r };
   };
-  const size = (w: Word, f: WordForm) => ({ W: Math.max(...f.rows.map((x) => textWidth(x, w.fs, 0))) + 2 * q.padX + (w.icon ?? 0), H: (w.fs + 3) * f.rows.length });
+  const size = (w: Word, f: WordForm) => ({ W: Math.max(...f.rows.map((x) => textWidth(x, w.fs, 0))) + 2 * q.padX + (w.icon ?? 0), H: Math.max(LEAST_H, (w.fs + 3) * f.rows.length) });
 
   for (const w of [...q.words].sort((a, b) => b.rank - a.rank)) {
     const group = "line" in w ? w.storeyOf : undefined, forms = group === undefined ? w.forms : w.forms.filter((f) => !f.storey || !said.has(group));
