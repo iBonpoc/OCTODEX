@@ -466,24 +466,27 @@ export const issueCount = (i: SendIssues) => SEND_ISSUE_KINDS.reduce((n, k) => n
 
 /**
  * #4259 (crm review PR1): «Себестоимость не вписана ›» opens the editor on the first line the profit waits for — a counted line with no
- * cost (the same lines `profitView` counts); none — null.
+ * cost: the first of the lines `profitView` counts (one list, the engine's); none — null.
  */
-export function firstNoCostLine(o: Pick<CustomOption, "lines">): string | null {
-  return activeLines(o.lines).find((l) => (!l.optional || l.selected) && !zeroQty(l) && costUnknown(l))?.id ?? null;
+export function firstNoCostLine(o: CustomOption): string | null {
+  return optionProfit(o, { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } }).whole.missing[0] ?? null;
 }
 
 /**
  * The profit the office sees on the estimate screen (#5516; debt 5 of «Сметы» №1): counted from its own copy of the document — the lines
  * keep their costs (migration 20261108180000), a tech's change leaves the server without the share. A line without a cost → «not written»
  * with how many, never an empty place. Lines with quantity 0 and add-ons the client did not take do not count. The document has no
- * costs to count from — the server's share alone. null: nothing to count.
+ * costs to count from — the server's share alone (`loss` — it is below zero: «<1» does not say so). No revenue and a written cost — the
+ * loss in money, no percent. null: nothing to count, or the sum itself is not counted (`unsummed`).
  */
-export type ProfitView = { kind: "profit"; cents: number | null; pct: string | null } | { kind: "missing"; lines: number };
-export function profitView(e: { marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): ProfitView | null {
+export type ProfitView = { kind: "profit"; cents: number | null; pct: string | null; loss?: true } | { kind: "missing"; lines: number };
+export function profitView(e: { status?: Estimate["status"]; marginPct?: string | null; doc?: EstimateDoc; approval?: { optionId: string; addonIds: string[] } }): ProfitView | null {
+  if (e.status && unsummed({ status: e.status, doc: e.doc })) return null;
   const base = e.doc?.options.length ? (e.approval && e.doc.options.find((o) => o.id === e.approval!.optionId)) || mainOption(e.doc) : null;
   const w = base ? optionProfit(e.approval ? withAddons(base, e.approval.addonIds) : base, e.doc!.settings).whole : null;
-  if (w && !w.missing.length && w.revenueCents > 0) return { kind: "profit", cents: w.profitCents, pct: w.pct };
-  if (e.marginPct) return { kind: "profit", cents: null, pct: wholePct(Math.round(Number(e.marginPct) * 10), 1000) };
+  if (w && !w.missing.length && (w.revenueCents > 0 || w.costCents > 0)) return { kind: "profit", cents: w.profitCents, pct: w.pct };
+  const share = e.marginPct ? Math.round(Number(e.marginPct) * 10) : null;
+  if (share !== null) return { kind: "profit", cents: null, pct: wholePct(share, 1000), ...(share < 0 ? { loss: true as const } : {}) };
   return w?.missing.length ? { kind: "missing", lines: w.missing.length } : null;
 }
 

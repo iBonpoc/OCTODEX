@@ -38,11 +38,11 @@ describe("«⌄» panel (#4259)", () => {
     const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
     expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? profitView\(e\) : null;/);
     // #5105, #5516: the profit is a line under the title, from the gated `margin` only — said nowhere else on the card's screen
-    expect(src).toMatch(/const marginLine = margin\?\.kind === "profit" \? profitWords\(margin, t, moneyWhole\) : undefined;/);
+    expect(src).toMatch(/const marginLine = margin\?\.kind === "profit" && !noSum \? profitWords\(margin, t, moneyWhole\) : undefined;/);
   });
   it("«Себестоимость не вписана ›» opens the first counted line with no cost (crm review PR1)", () => {
     const l = (id: string, x: Record<string, unknown> = {}) => ({ id, name: id, quantity: 1, unitPriceCents: 100, ...x }) as never;
-    expect(firstNoCostLine({ lines: [l("a", { unitCostCents: 50 }), l("b", { quantity: 0 }), l("c", { optional: true }), l("d")] })).toBe("d");
-    expect(firstNoCostLine({ lines: [l("a", { unitCostCents: 50 })] })).toBeNull();
+    expect(firstNoCostLine({ id: "o", name: "", lines: [l("a", { unitCostCents: 50 }), l("b", { quantity: 0 }), l("c", { optional: true }), l("d")] })).toBe("d");
+    expect(firstNoCostLine({ id: "o", name: "", lines: [l("a", { unitCostCents: 50 })] })).toBeNull();
   });
 });

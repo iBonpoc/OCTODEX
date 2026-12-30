@@ -52,8 +52,8 @@ describe("unit:lineProfit — the words under a line", () => {
     expect(said(line({ unitPriceCents: 13000, unitCostCents: 13000 }))?.facts).toEqual(["Прибыль $0.00 (0%)"]);
   });
   it("the card's words: whole sums as the screen gives them; the server's share alone; a loss", () => {
-    const w = (cents: number | null, pct: string | null) => profitWords({ kind: "profit", cents, pct }, (k, p) => translate("ru", k, p), docMoney);
-    expect([w(88600, "48"), w(-11400, "-6"), w(null, "48"), w(null, "-6")]).toEqual(["Прибыль $886.00 (48%)", "Убыток −$114.00 (−6%)", "Прибыль 48%", "Убыток −6%"]);
+    const w = (cents: number | null, pct: string | null, loss?: true) => profitWords({ kind: "profit", cents, pct, loss }, (k, p) => translate("ru", k, p), docMoney);
+    expect([w(88600, "48"), w(-11400, "-6"), w(null, "48"), w(null, "-6", true), w(null, "<1", true), w(null, "<1"), w(-6000, null)]).toEqual(["Прибыль $886.00 (48%)", "Убыток −$114.00 (−6%)", "Прибыль 48%", "Убыток −6%", "Убыток <1%", "Прибыль <1%", "Убыток −$60.00"]);
   });
   it("no price: «—» and the quantity alone, never «$0.00» as if it were free", () => {
     expect(rowSum(0, true)).toBe("—");

@@ -24,7 +24,7 @@ describe("#2876: забытые слова словаря", () => {
     expect(hits(es, /servidor (lo rechazó|no disponible)/i)).toEqual([]);
   });
   it("позиция сметы — не «строка» (1.13); строки списков и файлов остаются строками", () => {
-    const estimate = /^(ue\.|est\.(draft|marginMissing|row\.actions|tpl\.|np\.|prob\.|loss\.)|chg\.|po\.noCost|co\.rej|mod\.gutters\.(del|pr\.laborHint|view\.(buyHelp|partsHelp)))/;
+    const estimate = /^(ue\.|est5516\.|est\.(draft|row\.actions|tpl\.|np\.|prob\.|loss\.)|chg\.|po\.noCost|co\.rej|mod\.gutters\.(del|pr\.laborHint|view\.(buyHelp|partsHelp)))/;
     expect(Object.keys(ru).filter((k) => estimate.test(k) && /(?<![а-яё])строк(а|и|у|е|ой|ам|ами|ах)?(?![а-яё])/i.test(ru[k as keyof typeof ru]))).toEqual([]);
   });
 });
