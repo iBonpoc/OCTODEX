@@ -28,7 +28,7 @@ describe("a cap picked on its own (#1855)", () => {
   });
   it("🗑: the gutter picked by its body, a cap already off, another thing picked — the element", () => {
     expect(deleteTarget(one, "r", null)).toEqual({ kind: "element", id: "r" });
-    expect(deleteTarget(setCapOff(one, "r", 1, true), "r", { id: "r", end: 1 })).toEqual({ kind: "element", id: "r" });
+    expect(deleteTarget(setCapOff(one, "r", 1, true), "r", { id: "r", end: 1 })).toBeNull(); // the end is picked, not its gutter (#5521; red before: the gutter went)
     expect(deleteTarget(one, "d", { id: "r", end: 1 })).toEqual({ kind: "element", id: "d" });
     expect(deleteTarget(one, null, { id: "r", end: 1 })).toBeNull();
   });

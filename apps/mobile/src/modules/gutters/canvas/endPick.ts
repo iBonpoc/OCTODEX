@@ -14,9 +14,16 @@ export function hasCap(d: Pick<Drawing, "runs">, id: string, end: 0 | 1): boolea
   return runEnds(d, findCorners(d))[id]?.[end]?.kind === "cap";
 }
 
-/** what 🗑 removes: the picked end's cap, else the picked element (a gutter, a downspout), else nothing */
+/** a free end — with its cap or without: not a corner, not butted to another gutter; it is picked by itself (#5521) */
+export function isFreeEnd(d: Pick<Drawing, "runs">, id: string, end: 0 | 1): boolean {
+  const r = d.runs.find((x) => x.id === id), found = findCorners(d);
+  return !!r && !found.some((c) => c.runs.some((x) => x.id === id && x.end === end)) && (!!r.noCap?.[end] || runEnds(d, found)[id]?.[end]?.kind === "cap");
+}
+
+/** what 🗑 removes: the picked end's cap (none on it — nothing: the end is picked, not its gutter), else the picked element (a gutter, a downspout), else nothing */
 export function deleteTarget(d: Pick<Drawing, "runs">, selected: string | null, end: PickedEnd): { kind: "cap"; id: string; end: 0 | 1 } | { kind: "element"; id: string } | null {
   if (!selected) return null;
   if (end && end.id === selected && hasCap(d, end.id, end.end)) return { kind: "cap", id: end.id, end: end.end };
+  if (end && end.id === selected && isFreeEnd(d, end.id, end.end)) return null;
   return { kind: "element", id: selected };
 }

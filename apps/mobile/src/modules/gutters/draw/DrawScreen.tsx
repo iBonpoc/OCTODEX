@@ -52,7 +52,8 @@ import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate"
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
-import { deleteTarget, hasCap, type PickedEnd } from "../canvas/endPick";
+import { deleteTarget, hasCap, isFreeEnd, type PickedEnd } from "../canvas/endPick";
+import { PickFlash, pickShape } from "../canvas/PickFlash";
 import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
 import { chooseInDefaults, chooseOpen, chosenOf } from "./materialAnswers";
@@ -289,17 +290,20 @@ function DrawCanvas() {
   }, [selected, dsBrief]);
   /** a cap picked on its own (#1855): the gutter is `selected`, this end its picked cap; gone when another thing is picked */
   const [pickedEnd, setPickedEnd] = useState<PickedEnd>(null);
+  const [flash, setFlash] = useState(0); // the taps that picked something: each lights it red (#5521, PickFlash.tsx)
   useEffect(() => { if (pickedEnd && pickedEnd.id !== selected) setPickedEnd(null); }, [selected, pickedEnd]);
   /** a corner picked (#3066, spec 33-canvas-ui §3 «нажатие — выбрать угол»): the corner, not its gutter — nothing else is `selected` then */
   const [pickedCorner, setPickedCorner] = useState<string | null>(null);
   useEffect(() => { if (selected && pickedCorner) setPickedCorner(null); }, [selected, pickedCorner]);
   // the drawing changed (a gutter drawn, an end pulled, the length set): what is picked is the gutter, not its cap — the lift of a
   // stroke on the web is a tap on its end
-  const drawnAt = useRef<{ d: unknown; at: number }>({ d: null, at: 0 });
+  const drawnAt = useRef<{ d: Drawing | null; at: number }>({ d: null, at: 0 });
   useEffect(() => {
     if (drawnAt.current.d === drawing) return;
+    const was = drawnAt.current.d;
     drawnAt.current = { d: drawing, at: Date.now() };
-    setPickedEnd(null);
+    // (its cap taken off or put back: the same end is still the picked one, #5521)
+    setPickedEnd((e) => { const of = (x: Drawing | null) => x?.runs.find((r) => r.id === e?.id), [r0, r1] = [of(was), of(drawing)]; return e && r0 && r1 && r0.a === r1.a && r0.b === r1.b ? e : null; });
   }, [drawing]);
   const [place, setPlace] = useState<ToolbarPlace>("bottom");
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -1117,16 +1121,18 @@ function DrawCanvas() {
           setSelected(null);
           setPickedEnd(null);
           setPickedCorner(corner.id);
+          setFlash((n) => n + 1);
           return;
         }
         setPickedCorner(null);
         if ((h ? h.id : null) !== cur.current.selected) haptics.selection();
         setSelected(h ? h.id : null);
-        // a tap on a free end with a cap picks the cap: 🗑 takes it off, not the gutter (#1855)
+        // a tap on a free end picks the end itself (#5521): 🗑 takes its cap off, not the gutter (#1855)
         // (not the lift of a drag: a gutter just drawn or an end just pulled is the gutter picked, its end under the finger is not a tap on the cap)
         // (a slow phone tells of the lift late: the touch that drew the line began before it was drawn)
         const ownTap = h?.kind === "end" && freeEnd && !liftTap.current && downTime.current > drawnAt.current.at && Date.now() - drawnAt.current.at > motion.doubleTapMs;
-        setPickedEnd(ownTap && hasCap(d, h.id, h.end) ? { id: h.id, end: h.end } : null);
+        setPickedEnd(ownTap ? { id: h.id, end: h.end } : null);
+        setFlash((n) => (h && !liftTap.current ? n + 1 : 0));
         if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
         // #5535 (founder 30.12: «не могу в чертеже поставить или удалить эндкапу»): one tap on a free end — with a cap or bare — opens its window. A bare end
         // showed nothing of its own: one tap picked the whole gutter (🗑 then took the gutter), and «Поставить End Cap» was behind a double tap nobody
@@ -1217,6 +1223,8 @@ function DrawCanvas() {
   /** the signs in words, read near enough (#5521); the names of the parts are English in every language (rule 7) */
   const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
   const was = wordsKept.current, keptHere = was && view && was.turn === turnRad && view.k < was.k * 1.33 && view.k > was.k * 0.75 ? was : undefined;
+  /** a free end picked by itself, with a cap or bare (#5521) */
+  const endPicked = useMemo(() => (pickedEnd && pickedEnd.id === selected && isFreeEnd(drawing, pickedEnd.id, pickedEnd.end) ? pickedEnd : null), [pickedEnd, selected, drawing]);
   const scene = useMemo(
     () =>
       view && size.w > 0
@@ -1230,7 +1238,8 @@ function DrawCanvas() {
             turn: turnRad, // #4246: the labels are laid out where the turned screen shows them
             fontSize: LABEL_FONT,
             padX: space[1],
-            selected,
+            selected: endPicked ? null : selected,
+            pickedEnd: endPicked,
             pickedCorner,
             lift: lifted,
             // О3: the colour is never the only sign — every run's label says its storey
@@ -1253,7 +1262,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
+    [drawing, view, size, turnRad, selected, endPicked, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
   );
   sceneRef.current = scene;
   if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
@@ -1264,7 +1273,7 @@ function DrawCanvas() {
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;
   // «· эт N» only with more than one storey on the drawing (#1666, DS §19а — as the lengths on the canvas, #1275)
   const many = manyStories(drawing.runs);
-  const capPicked = !!sel && "a" in sel && !!pickedEnd && pickedEnd.id === sel.id && hasCap(drawing, pickedEnd.id, pickedEnd.end);
+  const capPicked = !!endPicked; // an end is picked, not its gutter
   // a picked corner (#3066): «Corner · Outside · 90°» — the part's name and its kind as the supplier says them (#2979)
   const pickedC = pickedCorner ? scene?.corners.find((k) => k.id === pickedCorner) : undefined;
   // #4159: one count of the parts' numbers — the canvas, the windows, the chip below and the PDF say the same (canvas/partNo.ts)
@@ -1273,8 +1282,8 @@ function DrawCanvas() {
     ? t("mod.gutters.draw.selCorner", { kind: t(`mod.gutters.attr.ck.${pickedC.kind}`), deg: pickedC.angleDeg })
     : !sel
     ? null
-    : capPicked
-      ? t("mod.gutters.draw.selCap")
+    : endPicked && "a" in sel
+      ? hasCap(drawing, sel.id, endPicked.end) ? t("mod.gutters.draw.selCap") : t("mod.gutters.win.end", { s: capSide(endPicked.end, houseSides(drawing)(sel)) })
       : "a" in sel
       ? t(many ? "mod.gutters.draw.selRun" : "mod.gutters.draw.selRunOne", { no: nos.run.get(sel.id) ?? 1, len: lenWord(sel), n: storyOf(sel.attrs.story) })
       : sel.outletOnly
@@ -1687,15 +1696,15 @@ function DrawCanvas() {
     commit(next, before);
     toast.show(t(off ? "mod.gutters.draw.capRemoved" : "mod.gutters.draw.capPut"), localUndo(() => { const now = cur.current.drawing; commit(setCapOff(now, id, end, !off), now, true); }));
   };
+  const canDelete = !!pickedCorner || !!deleteTarget(drawing, selected, pickedEnd);
   const doDelete = () => {
     // a picked corner: 🗑 takes the joint apart (crm-review #3066 №2) — the gutters stay, each with its own end cap; «Вернуть» on the toast
     if (!selected && cur.current.pickedCorner) return splitAt(cur.current.pickedCorner);
-    if (!selected) return;
     const target = deleteTarget(drawing, selected, pickedEnd);
-    if (target?.kind === "cap") {
-      // the cap only (#1855): the end stays a free end without one, the gutter stays picked; «Отменить» puts the cap back
+    if (!selected || !target) return;
+    if (target.kind === "cap") {
+      // the cap only (#1855): the end stays a free end without one, and the picked one (a second 🗑 never takes the gutter, #5521); «Отменить» puts the cap back
       commit(setCapOff(drawing, target.id, target.end, true));
-      setPickedEnd(null);
       toast.show(t("mod.gutters.draw.capRemoved"), localUndo(() => { const now = cur.current.drawing; commit(setCapOff(now, target.id, target.end, false), now, true); }));
       return;
     }
@@ -2306,7 +2315,7 @@ function DrawCanvas() {
       <View testID="draw-redo" {...({ "aria-disabled": !canRedo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="redo" label={t("mod.gutters.draw.redoShort")} onPress={doRedo} grow={grow} below={at === "top"} disabled={!canRedo} /></View>
       {/* the bin (#1274, founder 12.11: «🗑 в панели, виден всегда, активен только при выборе»): «Отменить» for 5 s after (rule 5) */}
       {/* the bin without a pick: a `disabled` button is deaf to the long press that says its name, so the cell is not disabled — it answers nothing, and the state is said here */}
-      <View testID="draw-delete" {...({ "aria-disabled": (!sel && !pickedC) || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={doDelete} grow={grow} disabled={!sel && !pickedC} below={at === "top"} /></View>
+      <View testID="draw-delete" {...({ "aria-disabled": !canDelete || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={doDelete} grow={grow} disabled={!canDelete} below={at === "top"} /></View>
       {grip}
     </Toolbar>
   );
@@ -2454,6 +2463,7 @@ function DrawCanvas() {
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
   const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
+  const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner) : null;
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - panelSide - covers.r - space[2], b: size.h - covers.b - space[2] };
   const compassBox = compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 + (away ? space[2] + sizes.hitMin : 0) };
@@ -2526,6 +2536,7 @@ function DrawCanvas() {
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
               {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={rulerSeen.b && toScreen(view, rulerSeen.b)} aim={!!planRuler.aim} red={planRuler.open} w={size.w} h={size.h} pad={pad} /> : null}
               {scene ? <SvgPainter overPhoto={!!planNode} scene={scene} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} testID="draw-svg" /> : null}
+              {flashOf ? <PickFlash key={flash} of={flashOf} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} /> : null}
               {gA && gB && !planRuler.waits ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>

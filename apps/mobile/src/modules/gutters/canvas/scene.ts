@@ -150,6 +150,8 @@ export interface SceneOpts {
   fontSize: number;
   padX: number;
   selected?: string | null;
+  /** a free end picked by itself (#5521): the ring is round the end, its gutter stays as it is */
+  pickedEnd?: { id: string; end: 0 | 1 } | null;
   /** a corner picked on its own (#3066): its mark gets the ring, no gutter is picked */
   pickedCorner?: string | null;
   /** what is picked up by a hold or dragged (#1272): the point is drawn bigger, and the free ends it can stick to are marked */
@@ -290,7 +292,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     });
   }
   const looks = new Map<string, Pick<SceneLabel, "kind" | "ink"> & Partial<Pick<SceneLabel, "story" | "plate" | "edit">>>();
-  const signs = buildSigns({ d, runs, corners, caps, ds, k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}) });
+  const signs = buildSigns({ d, runs, corners, caps, ds, ...(o.pickedEnd ? { pickedEnd: o.pickedEnd } : {}), k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}) });
   const placed = placeWords({ signs, words: words(), viewport: o.viewport, padX: o.padX, ...(o.clear ? { clear: o.clear } : {}), ...(o.kept ? { kept: o.kept } : {}), ...(o.lift ? { moving: true } : {}), ...(o.keepAll ? { all: true } : {}) });
   // back into the layer's frame: the painter draws a word at its centre there, turned back about it — level on the screen where it was placed
   const labels = placed.map((p): SceneLabel => {

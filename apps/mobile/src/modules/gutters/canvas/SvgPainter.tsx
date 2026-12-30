@@ -174,6 +174,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
         {s.flow.length ? <Path id="flow" d={pathOf(s.flow)} stroke={c.ink} strokeWidth={drawing.edgeW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
         {s.corners.map((k) => <CornerMark key={k.id} k={k} near={s.near} color={of(part.fitting, k.src)} look={look} />)}
         {s.caps.map((k) => <CapMark key={k.id} k={k} color={of(ofStory(k.src.story), k.src)} look={look} />)}
+        {s.end ? <Rect id="ring-end" x={s.end.at[0] - s.end.half} y={s.end.at[1] - s.end.half} width={2 * s.end.half} height={2 * s.end.half} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
         {s.handles.map((x) => <Handle key={`${x.id}:${x.end}`} h={x} look={look} />)}
         {/* the picked one last: it lies over a neighbour's mark, not under it (#5234) */}
         {[...s.ds].sort((a, b) => +a.src.selected - +b.src.selected).map((d) => (d.hidden ? null : <DsMark key={d.id} d={d} color={of(d.src.outlet ? part.fitting : part.ds, d.src)} look={look} />))}

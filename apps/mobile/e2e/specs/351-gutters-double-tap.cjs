@@ -67,7 +67,7 @@ exports.run = async (h) => {
   const capAt = await centre(svg().locator(`[id="${capIds[1]}"]`));
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => g.getAttribute("d"))); // (#5521: the side is the house's band)
+  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => { const m = (e) => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; }; return Math.sign(m(g) - m(g.ownerSVGElement.getElementById(g.id.replace("house-", "run-")))); })); // (#5521: the side is the house's band — over the level gutter or under it)
   const s0 = await sides();
   await p.mouse.click(...capAt);
   await frames();

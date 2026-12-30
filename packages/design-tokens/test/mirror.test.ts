@@ -202,6 +202,7 @@ describe("app tokens mirror the founder's DS css", () => {
     });
     it("drawing canvas: node and storeys (founder О3)", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
+      for (const [k, x] of Object.entries(c.drawing.pickFlash)) expect(norm(x), k).toBe(norm(v(`draw-pick-flash-${k}`, t)));
       for (const [k, x] of Object.entries(c.drawing.photoAim)) expect(norm(x), k).toBe(norm(v(`draw-photo-aim-${k}`, t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
     });

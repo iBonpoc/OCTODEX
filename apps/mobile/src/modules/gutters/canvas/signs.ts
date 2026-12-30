@@ -30,6 +30,8 @@ export interface Signs {
   nearHouse: number;
   runs: SignRun[]; corners: SignCorner[]; caps: SignCap[]; ds: SignDs[]; groups: SignGroup[];
   handles: SignHandle[];
+  /** the end picked by itself (#5521): the middle and the half of its ring */
+  end?: { at: Pt; half: number };
   /** a gutter with nowhere for its water */
   warns: { id: string; at: Pt }[];
   /** where the water of the picked gutter goes */
@@ -42,6 +44,7 @@ export const ONE = S.one;
 
 export interface SignsIn extends Pick<Scene, "runs" | "corners" | "caps" | "ds"> {
   d: Drawing;
+  pickedEnd?: { id: string; end: 0 | 1 };
   /** the corners' gutters, by the corner's id */
   joints: ReadonlyMap<string, readonly { id: string; end: 0 | 1 }[]>;
   /** px to an inch */
@@ -150,14 +153,15 @@ export function buildSigns(q: SignsIn): Signs {
   });
 
   const handles: SignHandle[] = [], flow: Pt[][] = [];
-  for (const r of runs) if (r.src.selected && !r.src.lifted) {
+  for (const r of runs) if ((r.src.selected || q.pickedEnd?.id === r.id) && !r.src.lifted) {
     for (const end of [0, 1] as const) {
+      if (!r.src.selected && q.pickedEnd?.end !== end) continue; // an end picked by itself: its own handle
       const from = end ? r.b : r.a, j = cornerAt(from), dir = j ? unit(j.c.kind === "in" ? [-(j.d1[0] + j.d2[0]), -(j.d1[1] + j.d2[1])] : j.out) : end ? r.u : ([-r.u[0], -r.u[1]] as const);
       const sit = q.corners.some((c) => c.lifted) || q.caps.some((c) => c.lifted);
       if (!sit) handles.push({ id: j ? j.c.id : `cap:${r.id}:${end}`, runId: r.id, end, from, at: along(from, dir, j ? S.handleCorner : HANDLE_END), deg: (Math.atan2(dir[1], dir[0]) * 180) / Math.PI });
     }
     const own = ds.filter((x) => x.run === r);
-    if (!own.length || r.src.work === "remove") continue;
+    if (!own.length || !r.src.selected || r.src.work === "remove") continue;
     const n = Math.floor(r.L / Math.max(S.flowStep, r.L / 5)), off = r.src.work === "replace" || r.src.guard ? S.flowOff[1] : S.flowOff[0];
     for (let i = 0; i < n; i++) {
       const p = along(r.a, r.u, ((i + 0.5) * r.L) / n), to = own.reduce((a, b) => (dist(a.at, p) < dist(b.at, p) ? a : b)), dd = (to.at[0] - p[0]) * r.u[0] + (to.at[1] - p[1]) * r.u[1];
@@ -172,7 +176,9 @@ export function buildSigns(q: SignsIn): Signs {
     const r = chain.map((x) => runOf.get(x.id)!).reduce((a, b) => (b.L > a.L ? b : a));
     return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(hatchFrom(r.src) + deep + S.warnOff)) }];
   });
-  return { near, nearHouse: nh, runs, corners, caps, ds, groups, handles, warns, flow };
+  const pe = q.pickedEnd, pr = pe && runOf.get(pe.id), pc = pe && caps.find((c) => c.src.runId === pe.id && c.src.end === pe.end);
+  const end = pr && pe && !pr.src.lifted && !pc?.src.lifted ? { at: pc?.at ?? (pe.end ? pr.b : pr.a), half: (mix(S.cap, near) * 2 + S.ring) / 2 } : undefined;
+  return { near, nearHouse: nh, runs, corners, caps, ds, groups, handles, warns, flow, ...(end ? { end } : {}) };
 }
 
 /** the ends of the finger's reach on a handle: its square and a little */
