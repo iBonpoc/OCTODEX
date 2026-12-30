@@ -300,9 +300,12 @@ describe("unit:creditRemaining5093 — offline and whole dollars", () => {
   });
   it("С39. работа закрыта: ждущий минус уже не одобрить — «причитается, если согласуют» не обещаем", () => {
     const wait = waitOf({ amountCents: -20_000 });
-    const v = changeOrderJobTotal(world({ jobs: [job({ amountCents: 100_000, status: "done" })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [wait] }), wait, en, "office", TODAY)!;
+    const of = (o: Partial<Job>) => changeOrderJobTotal(world({ jobs: [job({ amountCents: 100_000, status: "done", ...o })], invoices: [inv({ kind: "final", totalCents: 100_000, paidCents: 100_000 })], changeOrders: [wait] }), wait, en, "office", TODAY)!;
+    const v = of({ closed: true });
     expect(v.pay).toBeUndefined();
     expect(v.way).toBeNull();
+    // #5522, #3860: a completed one can still be approved — what the client would be owed is said
+    expect(of({}).pay).toMatchObject({ creditDueCents: 20_000, leftCents: 0 });
   });
   it("С40. остаток и «причитается» вместе — в PDF одна строка о кредите; без остатка её нет", () => {
     const line = "The company will refund the credit or apply it to an invoice";
