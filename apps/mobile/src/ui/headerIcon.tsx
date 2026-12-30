@@ -1,13 +1,11 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { badgeText } from "./headerIconRules";
+import { InSheetHead } from "./inSheetHead";
 import type { IconAction } from "./templates/types";
-
-/** #5432: in a sheet's head a button looks as its «×» beside it — 32 on `surf2` (SheetHead `more`) */
-export const InSheetHead = createContext(false);
 
 /**
  * The round button of the one header (design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): a circle `header.circle` 40 on the card tone
