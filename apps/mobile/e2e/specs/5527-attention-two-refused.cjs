@@ -1,11 +1,11 @@
 /**
- * e2e 5525 — #5505 п.3: two refused changes of estimates wait; a card of «Главная» leads to «Разобрать» with that very one on top.
+ * e2e 5527 — #5505 п.3: two refused changes of estimates wait; a card of «Главная» leads to «Разобрать» with that very one on top.
  * С9. ДАНО две отклонённые правки КОГДА на «Главной» жмут вторую карточку ТОГДА на «Разобрать» сверху она и с кнопкой выбора; «Все 2» — очередь как обычно.
  * A refused change exists only for a signed-in person: the server is put in by the browser (page.route), as e2e 53701.
  */
-const UID = "a5525000-0000-4000-8000-000000000001";
-const CO = "c5525000-0000-4000-8000-000000000001";
-const CU = "d5525000-0000-4000-8000-000000000001";
+const UID = "a5527000-0000-4000-8000-000000000001";
+const CO = "c5527000-0000-4000-8000-000000000001";
+const CU = "d5527000-0000-4000-8000-000000000001";
 const AUTH = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
 
 exports.run = async (h) => {
@@ -14,8 +14,8 @@ exports.run = async (h) => {
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: UID, email: "sam@e2e.test", aud: "authenticated" };
-  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5525", user };
-  const PROPERTY = "e5525000-0000-4000-8000-000000000001";
+  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5527", user };
+  const PROPERTY = "e5527000-0000-4000-8000-000000000001";
   const card = (id, at) => ({ id, owner: { userId: UID, companyId: CO }, kind: "estimate.save", what: "estimate", href: `/estimate/${id}`, at, reason: "estimate_changed_meanwhile", estimateEdit: { title: id, customerId: CU, propertyId: PROPERTY, doc: { options: [] } } });
   const at = new Date().toISOString();
   // before the routes are on: with them Playwright drops a bare /favicon.ico (e2e 53701)
@@ -37,8 +37,8 @@ exports.run = async (h) => {
     return json([]);
   });
   await p.context().addInitScript(([k, v]) => {
-    if (localStorage.getItem("e2e5525")) return;
-    localStorage.setItem("e2e5525", "1");
+    if (localStorage.getItem("e2e5527")) return;
+    localStorage.setItem("e2e5527", "1");
     localStorage.setItem(k, v);
   }, [AUTH, JSON.stringify(session)]);
   await h.go("/today");

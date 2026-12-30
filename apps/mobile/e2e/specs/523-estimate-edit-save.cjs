@@ -106,7 +106,7 @@ exports.run = async (h) => {
   await edit("Правка 523 · старая");
   await patchSaved({ savedAt: "2026-11-21T11:11:00.000Z" });
   await open();
-  h.expect((await count("k1-open-conflict")) === 0, "an old estimate: the server's time moved — no conflict asked");
+  h.expect((await count("estimate-conflict")) === 0, "an old estimate: the server's time moved — no conflict asked");
   await pressCancel();
   await dialog("k1-cancel-ask");
   await tid("k1-cancel-yes").getByRole("button").click();
@@ -191,11 +191,11 @@ exports.run = async (h) => {
   await edit("Правка 523 · конфликт");
   await patchSaved({ title: "С другого телефона", savedAt: "2026-11-21T10:50:00.000Z", doc: { ...(await saved()).doc, savedAt: "2026-11-21T10:50:00.000Z" } });
   await open();
-  await dialog("k1-open-conflict");
+  await tid("estimate-conflict").waitFor({ timeout: 8000 });
   await h.shot("conflict");
-  await tid("k1-open-theirs").getByRole("button").click();
+  await tid("conflict-keep").click();
   await waitDraft(false);
-  h.expect((await titleInput().inputValue()) === "С другого телефона", "«Их версию»: the other phone's estimate on the screen");
+  h.expect((await titleInput().inputValue()) === "С другого телефона", "«Оставить»: the other phone's estimate on the screen");
 
   // signed meanwhile: asked at the opening; «Оставить черновик» keeps it; «Готово» then neither erases it nor says «Сохранено»
   await edit("Правка 523 · подписана");
@@ -384,19 +384,19 @@ exports.run = async (h) => {
     await restore({ status: "draft", ...at(theirs), doc: { ...taxed, savedAt: "2026-11-21T12:00:00.000Z" } });
     await seedEdit("Правка 523 · мои", { doc: taxed, clientFrom: first });
     await open();
-    await dialog("k1-open-conflict");
-    await tid("k1-open-mine").getByRole("button").click();
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await tid("conflict-take").click();
     await tid("ue-save").click();
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
     const mine = await flushedSaved();
-    h.expect(isHis(mine, "Правка 523 · мои"), `«Мои правки»: saved to the new client (${seen(mine)})`);
+    h.expect(isHis(mine, "Правка 523 · мои"), `«Взять с этого устройства»: saved to the new client (${seen(mine)})`);
 
     // sent there meanwhile, to him: his Terms go too
     await restore({ status: "sent", ...at(theirs), doc: { ...taxed, savedAt: "2026-11-21T12:00:00.000Z" } });
     await seedEdit("Правка 523 · отправлена", { doc: taxed, clientFrom: first });
     await open();
-    await dialog("k1-open-conflict");
-    await tid("k1-open-mine").getByRole("button").click();
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await tid("conflict-take").click();
     await tid("ue-save").click();
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
     const sentOne = await flushedSaved();

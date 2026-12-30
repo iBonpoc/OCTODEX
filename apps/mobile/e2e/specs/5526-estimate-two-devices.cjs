@@ -4,14 +4,17 @@
  *     время, обе суммы, строку, что отличается, и две кнопки в ряд; «Оставить» — на сервере ничего не меняется; «Взять с этого устройства»
  *     — правка на сервере, поверх увиденной версии.
  * С2. ДАНО второе устройство с той же самой правкой КОГДА отправляет ТОГДА карточки нет.
- * С3. ДАНО запись сметы чертежом (руками ничего не вписано) КОГДА сервер уже другой ТОГДА карточки нет, на сервере правка первого.
+ * С3. ДАНО запись сметы чертежом (руками ничего не вписано) КОГДА сервер уже другой ТОГДА карточки нет, на сервере правка первого, а замер
+ *     на сервере снова «не в смете» — «Обновить смету» видно на обоих устройствах.
+ * С6. ДАНО смета открыта в редакторе КОГДА её сохранило другое устройство ТОГДА без правок — новая версия на месте, раскрытая строка открыта;
+ *     с правками — строка «Вы изменили смету в …», а «Готово» открывает то же окно сравнения: «✕» оставляет правки, «Взять» — их на сервере.
  * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
  * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
  * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
  */
 const { settle } = require("../settle.cjs");
 const id = (a) => `${a}5526000-0000-4000-8000-000000000001`;
-const UID = id("a"), CO = id("c"), CU = id("d"), PR = id("e"), EST = id("f"), VER = id("b"), LINE = id("1"), OPT = id("2");
+const UID = id("a"), CO = id("c"), CU = id("d"), PR = id("e"), EST = id("f"), VER = id("b"), LINE = id("1"), OPT = id("2"), DRAW = id("3");
 const AUTH = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
 exports.allowConsole = [/Failed to load resource/];
 
@@ -29,6 +32,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
   });
   const db = { status: "draft", title: "Work 5526", row: 1, doc: doc(80), total: 72000, at: new Date().toISOString(), sentAt: null };
   let asked = 0;
+  const drawing = { status: "ready", saves: 0 };
   const serve = (ctx) => ctx.route("**/*.supabase.co/**", async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -51,6 +55,11 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
         ? rows([{ user_id: UID, role: "owner", status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }])
         : rows([{ company_id: CO, role: "owner", status: "active", created_at: "2026-11-01T00:00:00Z", companies: { name: "Sunset Gutters" } }]);
     if (u.pathname === "/rest/v1/companies") return rows([{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
+    if (u.pathname === "/rest/v1/company_modules") return rows([{ module_key: "gutters", enabled: true, trial_ends_at: "2099-01-01T00:00:00Z", paid_until: null, settings: {}, row_version: 1 }]);
+    if (u.pathname === "/rest/v1/gutter_measurements") {
+      if (req.method() === "POST") Object.assign(drawing, { status: [JSON.parse(req.postData())].flat()[0].status, saves: drawing.saves + 1 });
+      return rows([{ id: DRAW, property_id: PR, lead_id: null, label: null, status: drawing.status, accuracy: "tape", updated_at: "2026-11-02T00:00:00Z" }]);
+    }
     if (u.pathname === "/rest/v1/customers") return rows([{ id: CU, company_id: CO, display_name: "Maria Lopez", status: "active", created_at: "2026-11-02T00:00:00Z" }]);
     if (u.pathname === "/rest/v1/properties") return rows([{ id: PR, company_id: CO, customer_id: CU, address_line1: "12 Oak St", address_city: "Pasadena", address_state: "CA", created_at: "2026-11-02T00:00:00Z" }]);
     if (u.pathname === "/rest/v1/estimates" && req.method() === "GET") return rows([{ id: EST, company_id: CO, customer_id: CU, property_id: PR, title: db.title, status: db.status, current_version_id: VER, sent_version_id: db.sentAt ? VER : null, created_by: UID, created_at: "2026-11-03T00:00:00Z", updated_at: db.at }]);
@@ -161,7 +170,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     h.expect(db.doc.options[0].lines[0].quantity === "85" && db.total === 76500, `С1 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
 
     // С2, С3: nothing to choose — no card
-    for (const [name, qty, flag, stays] of [["С2 the same edit", 120, {}, "120"], ["С3 the drawing's write", 60, { drawing: true }, "121"]]) {
+    for (const [name, qty, flag, stays] of [["С2 the same edit", 120, {}, "120"], ["С3 the drawing's write", 60, { drawing: { module: "gutters", id: DRAW } }, "121"]]) {
       base = db.row;
       await first(Number(stays));
       await edit(p, qty, base, flag);
@@ -171,6 +180,44 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
       h.expect((await refusedCards()) === 0, `${name}: no card`);
       h.expect(db.doc.options[0].lines[0].quantity === stays, `${name}: the server keeps ${stays} (${db.doc.options[0].lines[0].quantity})`);
     }
+
+    h.expect(drawing.status === "draft" && drawing.saves === 1, `С3 the drawing is not in the estimate — said on the server (${drawing.status}, ${drawing.saves})`);
+
+    // С6: the estimate is in the editor here
+    const qtyBox = () => p.getByRole("textbox").locator("visible=true").and(p.locator('[inputmode="decimal"], [inputmode="numeric"]'));
+    const field = (v) => p.waitForFunction((x) => [...document.querySelectorAll("input")].some((i) => i.value === x && i.getBoundingClientRect().width > 0), v, { timeout: 30000 });
+    await h.go(`/estimate/new?id=${EST}`);
+    await sum("$1,089.00");
+    await p.getByText("Labor 5526").locator("visible=true").first().click();
+    await field("121");
+    await settle(p);
+    await first(130);
+    await field("130");
+    await sum("$1,170.00");
+    h.expect((await p.getByTestId("k1-unsaved").count()) === 0 && (await p.getByTestId("k1-changed").count()) === 0, "С6 no edits: the new version in place, the line is still open, nothing asked");
+    await qtyBox().and(p.locator('input')).evaluateAll((els) => els.findIndex((x) => x.value === "130")).then((i) => qtyBox().nth(i).fill("77"));
+    await tid("k1-unsaved").waitFor({ timeout: 8000 });
+    await first(140);
+    await tid("k1-changed").waitFor({ timeout: 30000 });
+    await h.expectText(/Вы изменили смету в браузере в \d+:\d\d [AP]M/, "С6 with edits: a quiet line");
+    await field("77");
+    await settle(p);
+    await h.shot("editor-changed");
+    await tid("ue-save").click();
+    await tid("estimate-conflict").waitFor({ timeout: 8000 });
+    await settle(p);
+    const two = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/\$1,260\.00/.test(two) && /\$693\.00/.test(two), `С6 «Готово» compares the two (${two})`);
+    await h.shot("editor-choice");
+    await p.keyboard.press("Escape");
+    await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
+    await field("77");
+    h.expect(db.doc.options[0].lines[0].quantity === "140", "С6 closed: nothing saved, the edits are here");
+    await tid("ue-save").click();
+    await tid("conflict-take").click({ timeout: 8000 });
+    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
+    for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "77"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
+    h.expect(db.doc.options[0].lines[0].quantity === "77" && db.total === 69300, `С6 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
 
     // С4: sent meanwhile
     base = db.row;
