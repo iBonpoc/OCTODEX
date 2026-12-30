@@ -292,7 +292,7 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
           {hidden ? t("foreign.hidden") : estimateSum(e, money, t)}
         </T>
         <RowView style={{ flexWrap: "wrap" }}>
-          {margin?.kind === "profit" ? (
+          {margin && margin.kind !== "missing" ? (
             <View testID="est-margin">
               <T v="caption" tone="mut">
                 {profitWords(margin, t, money)}
@@ -635,7 +635,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const owed = job && figs ? owedByJob(db, job) : null;
   const docOption = e.doc ? (e.doc.options.find((o) => o.id === a?.optionId) ?? mainOption(e.doc)) : null;
   const tax = e.doc && docOption ? optionTotals(e.doc, withAddons(docOption, a?.addonIds ?? [])).tax : 0;
-  const marginLine = margin?.kind === "profit" && !noSum ? profitWords(margin, t, moneyWhole) : undefined;
+  // beside «Нет цены» no profit and no loss of a price nobody has set; what is spent is said
+  const marginLine = margin && margin.kind !== "missing" && !noSum && (margin.kind === "spend" || shown?.kind !== "noPrice") ? profitWords(margin, t, moneyWhole) : undefined;
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
   const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
