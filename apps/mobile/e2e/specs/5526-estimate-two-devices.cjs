@@ -13,6 +13,7 @@
  * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
  */
 const { settle } = require("../settle.cjs");
+const { closeSheet } = require("../sheet.cjs");
 const id = (a) => `${a}5526000-0000-4000-8000-000000000001`;
 const UID = id("a"), CO = id("c"), CU = id("d"), PR = id("e"), EST = id("f"), VER = id("b"), LINE = id("1"), OPT = id("2"), DRAW = id("3");
 const AUTH = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
@@ -209,8 +210,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     const two = (await h.sheet().innerText()).replace(/\s+/g, " ");
     h.expect(/\$1,260\.00/.test(two) && /\$693\.00/.test(two), `С6 «Готово» compares the two (${two})`);
     await h.shot("editor-choice");
-    await p.keyboard.press("Escape");
-    await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
+    await closeSheet(p);
     await field("77");
     h.expect(db.doc.options[0].lines[0].quantity === "140", "С6 closed: nothing saved, the edits are here");
     await tid("ue-save").click();
