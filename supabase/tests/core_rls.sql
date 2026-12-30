@@ -4158,7 +4158,7 @@ begin
                         'set_my_prefs(uuid,boolean)', 'snooze_attention(uuid,text,timestamp with time zone)', 'set_push_kind(uuid,text,boolean)', 'set_share_location(uuid,boolean)',
                         'sign_estimate_on_site(uuid,text,text)', 'sign_estimate_on_site(uuid,text,text,bigint)',
                         'stop_member_location(uuid,uuid)', 'supplier_set_tax(uuid,integer,integer)', 'transfer_ownership(uuid,uuid)', 'trash_items(text,uuid[])', 'trash_list(uuid)',
-                        'trash_restore(text,uuid[])', 'undo_customer_import(uuid)', 'uuid_generate_v7()', 'visit_no_show(uuid,text)']::text[]);
+                        'trash_restore(text,uuid[])', 'trash_state(uuid)', 'undo_customer_import(uuid)', 'uuid_generate_v7()', 'visit_no_show(uuid,text)']::text[]);
   perform tst.ok(bad is null, 'authenticated runs only the listed functions in public: ' || coalesce(bad, ''));
 
   -- schema extensions: the API creates nothing there (nor in public / app), and no definer function there runs for it
@@ -24105,8 +24105,15 @@ select tst.fails_like($q$select public.add_property('d6910000-0000-4000-8000-000
 select tst.fails_like($q$select public.add_customer('c6910000-0000-4000-8000-000000000004', 'b6910000-0000-4000-8000-000000000004', null, 'ca000000-0000-0000-0000-000000000000', 'T703 x', null, null, null, null, null, null, null, 'do_not_service')$q$,
   'a new client is active or a prospect', 'T703 a new client is not born «do not service»');
 -- T704: the office puts his client in the trash — he no longer sees it; his queued repeat is done, nothing comes back
+-- (#5432: a client with a measurement at his address is not deleted any more — the measurement first, T822)
+:as_super
+create temporary table t704_m as select m.id from public.gutter_measurements m join public.properties p on p.id = m.property_id where p.customer_id = 'c6910000-0000-4000-8000-000000000001' and m.deleted_at is null;
+update public.gutter_measurements set deleted_at = now() where id in (select id from t704_m);
 :as_office_a
 update public.customers set deleted_at = now() where id = 'c6910000-0000-4000-8000-000000000001';
+:as_super
+update public.gutter_measurements set deleted_at = null where id in (select id from t704_m);
+drop table t704_m;
 :as_tech691
 select tst.ok(tst.cnt($q$select 1 from public.customers where id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0
           and tst.cnt($q$select 1 from public.contacts where customer_id = 'c6910000-0000-4000-8000-000000000001'$q$) = 0,
@@ -31579,5 +31586,96 @@ select tst.ok((select status = 'awaiting_countersign' from public.estimates wher
 reset role;
 rollback;
 \echo 'T816 the client''s page while a sent estimate is being changed ok'
+
+-- =============================================================================
+-- T822 (#5432, #4561, #5513, migration 20261226540000): the app deletes into «Корзина» — what has documents, the tasks that go with the record,
+-- what the screen reads, the ids of deleted estimates.
+-- =============================================================================
+begin;
+select tst.co_fix('822', false, 0);
+insert into public.leads (id, company_id, source_id, contact_name, created_by, address_line1, address_city)
+select tst.co_id('822', x), tst.co_id('822', '01'), (select id from public.lead_sources where company_id = tst.co_id('822', '01') limit 1), 'T822 Lead ' || x, tst.co_id('822', w), x || ' Lead St', 'Pasadena'
+  from (values ('a1', '11'), ('a2', '11'), ('a3', '13')) v(x, w);
+insert into public.customers (id, company_id, display_name) select tst.co_id('822', x), tst.co_id('822', '01'), 'T822 Client ' || x from unnest(array['b1', 'b2', 'b3']) x;
+insert into public.properties (id, company_id, customer_id, address_line1, address_city)
+select tst.co_id('822', 'd' || right(x, 1)), tst.co_id('822', '01'), tst.co_id('822', x), x || ' House St', 'Pasadena' from unnest(array['b1', 'b2', 'b3']) x;
+insert into public.gutter_measurements (id, company_id, lead_id, label) values (tst.co_id('822', 'e1'), tst.co_id('822', '01'), tst.co_id('822', 'a1'), 'T822 lead');
+insert into public.gutter_measurements (id, company_id, property_id, label) values (tst.co_id('822', 'e2'), tst.co_id('822', '01'), tst.co_id('822', 'd1'), 'T822 house');
+insert into public.visits (id, company_id, property_id, kind, starts_at, ends_at) values (tst.co_id('822', 'e3'), tst.co_id('822', '01'), tst.co_id('822', 'd2'), 'inspection', now(), now() + interval '1 hour');
+insert into public.tasks (id, company_id, subject_type, subject_id, title, created_by, deleted_at) values
+  (tst.co_id('822', 'f1'), tst.co_id('822', '01'), 'lead', tst.co_id('822', 'a2'), 'T822 call', tst.co_id('822', '12'), null),
+  (tst.co_id('822', 'f2'), tst.co_id('822', '01'), 'lead', tst.co_id('822', 'a2'), 'T822 gone before', tst.co_id('822', '12'), now() - interval '1 day'),
+  (tst.co_id('822', 'f3'), tst.co_id('822', '01'), 'customer', tst.co_id('822', 'b3'), 'T822 client task', tst.co_id('822', '12'), null),
+  (tst.co_id('822', 'f4'), tst.co_id('822', '01'), 'property', tst.co_id('822', 'd3'), 'T822 house task', tst.co_id('822', '12'), null),
+  (tst.co_id('822', 'f5'), tst.co_id('822', '01'), 'lead', tst.co_id('822', 'a3'), 'T822 the office''s task', tst.co_id('822', '12'), null),
+  (tst.co_id('822', 'f6'), tst.co_id('822', '01'), 'lead', tst.co_id('822', 'a3'), 'T822 the tech''s task', tst.co_id('822', '13'), null);
+insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title, created_by) values
+  (tst.co_id('822', 'c1'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), tst.co_id('822', 'a2'), 'T822 draft', tst.co_id('822', '11')),
+  (tst.co_id('822', 'c2'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), null, 'T822 tech draft', tst.co_id('822', '13')),
+  (tst.co_id('822', 'c3'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), null, 'T822 old draft', tst.co_id('822', '11'));
+insert into public.estimate_versions (id, company_id, estimate_id, version_no) values (tst.co_id('822', 'c9'), tst.co_id('822', '01'), tst.co_id('822', 'c1'), 1);
+-- 1. documents: a measurement, a visit at the address
+select tst.co_as('822', '11'); set role authenticated;
+select tst.ok((select reason from public.trash_items('lead', array[tst.co_id('822', 'a1')])) = 'hasDocs', 'T822 a lead with a measurement: hasDocs');
+select tst.ok((select reason from public.trash_items('customer', array[tst.co_id('822', 'b1')])) = 'hasDocs', 'T822 a client with a measurement: hasDocs');
+select tst.ok((select reason from public.trash_items('customer', array[tst.co_id('822', 'b2')])) = 'hasDocs', 'T822 a client with a visit at his address: hasDocs');
+select tst.fails_like(format($q$update public.leads set deleted_at = now() where id = %L$q$, tst.co_id('822', 'a1')), 'trash:hasDocs%', 'T822 nor directly');
+reset role; update public.gutter_measurements set deleted_at = now() where id = tst.co_id('822', 'e1'); set role authenticated;
+select tst.ok((select ok from public.trash_items('lead', array[tst.co_id('822', 'a1')])), 'T822 the measurement deleted: the lead goes');
+-- 2. an estimate, then its lead with the task; the estimate waits for its lead
+select tst.ok((select bool_and(ok) from public.trash_items('estimate', array[tst.co_id('822', 'c1'), tst.co_id('822', 'c2'), tst.co_id('822', 'c3')])), 'T822 the drafts go');
+select tst.ok((select ok from public.trash_items('lead', array[tst.co_id('822', 'a2')])), 'T822 then the lead');
+reset role;
+select tst.ok((select k.deleted_at = l.deleted_at from public.tasks k, public.leads l where k.id = tst.co_id('822', 'f1') and l.id = tst.co_id('822', 'a2')), 'T822 its task goes with it, at the same time');
+select tst.ok(not exists (select 1 from public.trash_entries where object_id = tst.co_id('822', 'f1')), 'T822 the task has no line of its own in the Trash');
+select tst.co_as('822', '11'); set role authenticated;
+select public.trash_state(tst.co_id('822', '01')) as t822 \gset
+select tst.ok((select x ->> 'parent' = 'lead' and x ->> 'title' = 'T822 draft' and x ->> 'address' = 'b3 House St' and x ->> 'customer' = 'T822 Client b3' and x ->> 'lead_id' = tst.co_id('822', 'a2')::text and (x ->> 'days_left')::int = 30
+                 from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c1')::text), 'T822 the screen: the estimate, its address, its lead is in the Trash too: ' || :'t822');
+select tst.ok((select x ->> 'address' = 'a2 Lead St' and x ->> 'deleted_by_name' is not null and not x ? 'parent' from jsonb_array_elements((:'t822')::jsonb -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'a2')::text), 'T822 the lead: its address, who');
+select tst.ok((select reason from public.trash_restore('estimate', array[tst.co_id('822', 'c1')])) = 'parentDeleted', 'T822 the estimate waits for its lead');
+select tst.ok((select ok from public.trash_restore('lead', array[tst.co_id('822', 'a2')])), 'T822 the lead back');
+select tst.ok((select ok from public.trash_restore('estimate', array[tst.co_id('822', 'c1')])), 'T822 then its estimate');
+select tst.ok((select ok from public.trash_items('estimate', array[tst.co_id('822', 'c1')])), 'T822 …and into the Trash again');
+reset role;
+select tst.ok((select deleted_at is null from public.tasks where id = tst.co_id('822', 'f1')) and (select deleted_at is not null from public.tasks where id = tst.co_id('822', 'f2')), 'T822 the lead''s task is back, the one deleted before is not');
+-- a client: his task and his house's
+select tst.co_as('822', '12'); set role authenticated;
+select tst.ok((select ok from public.trash_items('customer', array[tst.co_id('822', 'b3')])), 'T822 the client goes');
+reset role;
+select tst.ok((select bool_and(deleted_at is not null) from public.tasks where id in (tst.co_id('822', 'f3'), tst.co_id('822', 'f4'))), 'T822 with his tasks and his house''s');
+select tst.co_as('822', '12'); set role authenticated;
+select tst.ok((select x ->> 'parent' = 'customer' from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c3')::text), 'T822 the draft of a deleted client: the client first');
+select tst.ok((select ok from public.trash_restore('customer', array[tst.co_id('822', 'b3')])), 'T822 the client back');
+reset role;
+select tst.ok((select bool_and(deleted_at is null) from public.tasks where id in (tst.co_id('822', 'f3'), tst.co_id('822', 'f4'))), 'T822 with them');
+-- 3. a technician: his lead goes with his task, another person's task is not his to remove
+select tst.co_as('822', '13'); set role authenticated;
+select tst.ok((select ok from public.trash_items('lead', array[tst.co_id('822', 'a3')])), 'T822 the tech deletes his lead');
+select tst.ok((select jsonb_agg(x ->> 'object_id') = jsonb_build_array(tst.co_id('822', 'a3')) from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x), 'T822 the tech sees what he deleted only');
+select tst.ok(public.trash_state(tst.co_id('822', '01')) -> 'estimate_ids' = jsonb_build_array(tst.co_id('822', 'c2')), 'T822 the tech: the id of his own deleted draft only');
+reset role;
+select tst.ok((select deleted_at is null from public.tasks where id = tst.co_id('822', 'f5')) and (select deleted_at is not null from public.tasks where id = tst.co_id('822', 'f6')), 'T822 the office''s task stays, his goes');
+-- 4. older than 30 days: not on the screen, its id is still taken (#5513)
+update public.trash_entries set deleted_at = now() - interval '31 days' where object_id = tst.co_id('822', 'c3') and restored_at is null;
+select tst.co_as('822', '15'); set role authenticated;
+select tst.ok(public.trash_state(tst.co_id('822', '01')) -> 'estimate_ids' = to_jsonb(array[tst.co_id('822', 'c1'), tst.co_id('822', 'c2'), tst.co_id('822', 'c3')])
+          and public.trash_state(tst.co_id('822', '01')) -> 'items' = '[]'::jsonb, 'T822 sales: the taken ids, not another''s Trash');
+select tst.co_as('822', '11');
+select tst.ok(not exists (select 1 from jsonb_array_elements(public.trash_state(tst.co_id('822', '01')) -> 'items') x where x ->> 'object_id' = tst.co_id('822', 'c3')::text), 'T822 31 days: not on the screen');
+-- an estimate in the Trash is not written over (#5513): the same id again changes nothing
+insert into public.estimates (id, company_id, customer_id, property_id, title) values (tst.co_id('822', 'c1'), tst.co_id('822', '01'), tst.co_id('822', 'b3'), tst.co_id('822', 'd3'), 'T822 second') on conflict (id) do nothing;
+select tst.fails($q$select public.save_estimate_version(tst.co_id('822', 'c1'), tst.co_id('822', 'c9'), 'T822 second', '{"calc_inputs":{"options":[]}}', '[]', '[]', '[]', null, null)$q$, 'T822 a save into the Trash is refused');
+select tst.blocked($q$update public.estimates set title = 'T822 second' where id = tst.co_id('822', 'c1')$q$, 'T822 nor directly');
+reset role;
+select tst.ok((select title = 'T822 draft' and deleted_at is not null from public.estimates where id = tst.co_id('822', 'c1')), 'T822 the deleted estimate is as it was');
+-- 5. nobody else
+select tst.co_as('816', '11'); set role authenticated;
+select tst.ok(public.trash_state(tst.co_id('822', '01')) = '{"items": [], "estimate_ids": []}'::jsonb, 'T822 another company: nothing');
+reset role;
+select tst.ok(not has_function_privilege('anon', 'public.trash_state(uuid)', 'EXECUTE') and has_function_privilege('authenticated', 'public.trash_state(uuid)', 'EXECUTE')
+          and not has_function_privilege('authenticated', 'app.gutters_client_measured(uuid)', 'EXECUTE') and not has_function_privilege('authenticated', 'app.trash_task_of(text,uuid,text,uuid)', 'EXECUTE'), 'T822 rights');
+rollback;
+\echo 'T822 the Trash of the app: documents, tasks, the screen, the taken ids ok'
 
 \echo 'ALL TESTS PASSED'
