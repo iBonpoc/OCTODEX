@@ -26,6 +26,11 @@ const isOurs = (l: CustomLine): l is Ours => (l.source as Partial<LineSource> | 
 const isOldWork = (key: string) => /\|work=(system_removal|haul|tearoff|tearoff_ds|guard_remove)(\||$)/.test(key);
 /** the lines the downspouts themselves are in */
 const isDownspout = (p: PartQty) => p.use !== "purchase" && (p.key.startsWith("ds.") || p.key.startsWith("labor.downspout."));
+/** the number in the line is the one «Изменить» wrote (#5517), not a person's */
+const ofAnswer = (l: Ours) => {
+  const q = num(l.source.linked?.qty);
+  return q !== undefined && q === num(l.quantity);
+};
 /** the most ways of «which ones» counted; more — nothing is offered */
 const WAYS_MAX = 80;
 
@@ -124,11 +129,11 @@ export function downspoutLinked(db: Pick<DB, "moduleData" | "company">, lines: r
     const key = l.source.key;
     if (l.id === line.id || l.unit !== l.source.unit || isOldWork(key)) continue;
     const want = values(then, key), had = before ? values(before, key) : [], drawnQty = now.get(key) ?? 0, have = num(l.quantity);
-    if (want.every((q) => q === drawnQty) && had.every((q) => q === drawnQty)) continue; // not of the downspouts
+    if (!ofAnswer(l) && want.every((q) => q === drawnQty) && had.every((q) => q === drawnQty)) continue; // not of the downspouts
     if (have === undefined || (want.length === 1 && want[0] === have)) continue;
     const row = { id: l.id, name: l.name, from: String(l.quantity), unit: l.unit };
-    // the module's own number, or the one this very question wrote before — else a person's
-    const ours = have === num(l.source.qty) || had.includes(have);
+    // the module's own number, or the one an answer to this very question wrote — else a person's
+    const ours = have === num(l.source.qty) || ofAnswer(l);
     if (!ours || drawnQty !== num(l.source.qty) || mine.filter((x) => x.source.key === key).length > 1) out.byHand.push({ ...row, to: want.map(String) });
     else if (want.length > 1) out.depends.push({ ...row, to: want.map(String) });
     else out.change.push({ ...row, to: String(want[0]) });
@@ -146,14 +151,14 @@ export function downspoutLinked(db: Pick<DB, "moduleData" | "company">, lines: r
     return mine.some((l) => l.source.description && w.get(l.source.key) === l.source.description);
   });
   if (how) {
-    const base1 = said(all, how), had = (before?.parts ?? []).map((x) => said(x, how)), next = then.parts.map((x) => said(x, how));
+    const base1 = said(all, how), next = then.parts.map((x) => said(x, how));
     for (const l of mine.filter((x) => x.id === line.id || out.change.some((c) => c.id === x.id))) {
       const key = l.source.key, to = new Set(next.map((x) => x.get(key)));
-      const ours = l.description === l.source.description || had.some((x) => x.get(key) === l.description);
-      if (!l.description || !ours || base1.get(key) !== l.source.description) continue;
+      const ours = l.description === l.source.description || l.source.linked?.text === (l.description ?? "");
+      if (!l.source.description || !ours || base1.get(key) !== l.source.description) continue;
       // it depends on which one went — better no words than wrong ones
       const text = to.size === 1 ? [...to][0] : undefined;
-      if (text !== l.description) out.words.push({ id: l.id, from: l.description, ...(text ? { to: text } : {}) });
+      if (text !== l.description) out.words.push({ id: l.id, ...(l.description ? { from: l.description } : {}), ...(text ? { to: text } : {}) });
     }
   }
   const one = (x: Set<number> | undefined) => (x?.size === 1 ? [...x][0] : undefined);

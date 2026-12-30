@@ -79,6 +79,7 @@ import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
+import { whenNoLayer } from "@/ui/openLayers";
 import { openIds } from "@/features/estimate/noPrice";
 import { estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
 import { linkedWrites, writeLinked } from "@/features/estimate/linkedQty";
@@ -568,15 +569,44 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const [linkedUp, setLinkedUp] = useState(false);
   /** the open row's quantity as it was last asked about */
   const qtyAsked = useRef<{ id: string; qty: string } | null>(null);
-  const linkedHeld = useRef<{ then?: () => void; leaves?: boolean } | null>(null);
+  /** the question is asked: what waits for its answer; `leaves` — the screen may close after it, `answered` — only the window's way out is left */
+  const linkedHeld = useRef<{ then?: () => unknown; leaves?: boolean; answered?: boolean; undo?: () => void; stands?: () => boolean } | null>(null);
+  /** the screen is closing: saved, or left */
+  const leaving = useRef(false);
   useEffect(() => {
     const l = option.lines.find((x) => x.id === openId);
     qtyAsked.current = l ? { id: l.id, qty: String(l.quantity) } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId]);
-  const holdLinked = (then?: () => void, leaves = false): boolean => {
+  // what this screen waits with until no other window is open; none of it outlives the screen
+  const waits = useRef(new Set<() => void>());
+  useEffect(() => {
+    const all = waits.current;
+    leaving.current = false;
+    return () => {
+      leaving.current = true;
+      for (const stop of all) stop();
+    };
+  }, []);
+  const later = (f: () => void, ms: number) => {
+    let stop = () => {};
+    const id = setTimeout(() => {
+      stop = whenNoLayer(() => {
+        waits.current.delete(cancel);
+        f();
+      });
+    }, ms);
+    const cancel = () => {
+      clearTimeout(id);
+      stop();
+      waits.current.delete(cancel);
+    };
+    waits.current.add(cancel);
+    return cancel;
+  };
+  const holdLinked = (then?: () => unknown, leaves = false): boolean => {
     if (linkedHeld.current) {
-      if (then) linkedHeld.current = { then, leaves };
+      if (then) Object.assign(linkedHeld.current, { then, leaves });
       return true;
     }
     const at = qtyAsked.current, l = at && option.lines.find((x) => x.id === at.id);
@@ -587,30 +617,53 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     linkedHeld.current = { then, leaves };
     Keyboard.dismiss();
     setLinked({ ask: asks, line });
-    setLinkedUp(true);
+    // never over another window (a menu, a sheet on its way out)
+    later(() => setLinkedUp(true), 0);
     return true;
   };
   const answerLinked = (change: boolean) => {
-    if (!linked || !linkedUp) return;
+    const held = linkedHeld.current;
+    if (!linked || !linkedUp || !held || held.answered) return;
+    held.answered = true;
     setLinkedUp(false);
+    // the net for a lost «the window has gone»: what was pressed is done, «Готово» is never dead
+    later(linkedExited, motion.durSlow * 2);
     if (!change) return;
-    const ws = linkedWrites(linked.ask, linked.line);
+    const ws = linkedWrites(linked.ask, linked.line, option.lines);
     setOption((o) => ({ ...o, lines: writeLinked(o.lines, ws) }));
-    // saved right after: the save's own «Вернуть» takes all of it back
-    if (linkedHeld.current?.leaves) return;
-    toast.show(t("est.linked.done", { n: ws.length }), localUndo(() => {
+    const undo = () => toast.show(t("est.linked.done", { n: ws.length }), localUndo(() => {
       setOption((o) => ({ ...o, lines: writeLinked(o.lines, ws, true) }));
       if (qtyAsked.current?.id === linked.line.id) qtyAsked.current.qty = linked.line.from;
     }));
+    // saved right after: the save's own «Вернуть» takes all of it back; not saved after all — this one is shown then
+    if (held.leaves) Object.assign(held, { undo, stands: () => optionNow.current.lines.some((l) => ws.some((w) => w.id === l.id && String(l.quantity) === w.to)) });
+    else undo();
   };
+  const optionNow = useRef(option);
+  optionNow.current = option;
   const linkedExited = () => {
-    const then = linkedHeld.current?.then;
+    const held = linkedHeld.current;
+    if (!held?.answered) return;
     linkedHeld.current = null;
-    then?.();
+    const done = held.then?.();
+    if (!held.undo) return;
+    void Promise.resolve(done).then(() => {
+      // (a window the save has just opened — the address, a question — goes first)
+      if (!leaving.current) later(() => { if (!leaving.current && held.stands!()) held.undo!(); }, motion.durFast);
+    });
   };
-  const qtyLeftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(qtyLeftTimer.current), []);
-  const leaveRow = (quiet = false, then?: () => void): boolean => {
+  /** «Кол-во» was left: asked once no window, menu or other screen is over the estimate */
+  const [qtyLeft, setQtyLeft] = useState<string | null>(null);
+  useEffect(() => {
+    if (!qtyLeft || !focused) return;
+    // a press that took the focus away goes first (it asks by itself, and is done after the answer)
+    return later(() => {
+      setQtyLeft(null);
+      if (latest.current.openId === qtyLeft) latest.current.holdLinked();
+    }, motion.durBase);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qtyLeft, focused]);
+  const leaveRow = (quiet = false, then?: () => unknown): boolean => {
     if (holdLinked(then)) return false;
     const r = settleNow(quiet);
     if (!r.closed) return false;
@@ -639,10 +692,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   /** #4590: the group the person works in — the last line opened or added there; the folded bar's «＋» adds to it */
   const workSec = useRef<string | undefined>(undefined);
-  const addNew = (sectionId?: string, group: LineGroup = "service") => {
-    if (!leaveRow(false, () => latest.current.addNew(sectionId, group))) return;
+  const addNew = (sectionId?: string, group: LineGroup = "service", /** the group worked in: one by kind is no section */ work = sectionId) => {
+    if (!leaveRow(false, () => latest.current.addNew(sectionId, group, work))) return;
     const l = newLine(group, { unit: "ea", ...(sectionId ? { sectionId } : {}) });
-    workSec.current = sectionId;
+    workSec.current = work;
     if (sectionId) setCollapsedIds((c) => c.filter((x) => x !== sectionId));
     setOption((o) => ({ ...o, lines: [...o.lines, l] }));
     setFocusRow({ id: l.id, field: "name" });
@@ -764,7 +817,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     toast.show(t(text), localUndo(() => setOption((o) => restore(o))));
   };
   const addSectionBtn = (parentId?: string) => {
-    if (signed || !leaveRow()) return;
+    if (signed || !leaveRow(false, () => latest.current.addSectionBtn(parentId))) return;
     const r = addSection(option, { parentId });
     if (!r) return void toast.show(t("est.sec.limit"), undefined, { tone: "bad" });
     setOption(() => r.option);
@@ -772,7 +825,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setRenamingId(r.id);
   };
   const layoutBtn = () => {
-    if (signed || !leaveRow()) return;
+    if (signed || !leaveRow(false, () => latest.current.layoutBtn())) return;
     const next = layoutByKind(option);
     if (!next) return void toast.show(t(canAddSection(option) ? "est.sec.nothingToLay" : "est.sec.limit"), undefined, { tone: "bad" });
     setOption(() => next);
@@ -784,15 +837,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const own = !!id && (option.sections ?? []).some((x) => x.id === id);
     const kind = id && !own ? layoutOpt.sections?.find((x) => x.id === id)?.kind : undefined;
     if (kind && kind !== "module") {
-      addNew(undefined, kind as LineGroup);
-      workSec.current = id;
+      addNew(undefined, kind as LineGroup, id);
       return;
     }
     addNew(own ? id : undefined);
   };
   /** «Каталог» of a group: into its own section; a group by kind is no section — the thing goes by its own kind (no made-up id) */
   const catalogHere = (id?: string) => {
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => latest.current.catalogHere(id))) return;
     workSec.current = id;
     const own = !!id && (option.sections ?? []).some((x) => x.id === id);
     setPicker(own ? { addTo: id } : "add");
@@ -892,14 +944,16 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setOpenId(l.id);
   };
   const closeRow = () => void leaveRow(false, () => latest.current.closeRow());
-  const latest = useRef({ closeRow, addNew, openCatalog, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
-  latest.current = { closeRow, addNew, openCatalog, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
+  const latest = useRef({ closeRow, addNew, openCatalog, addSectionBtn, layoutBtn, catalogHere, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: (_id: string) => {} });
+  latest.current = { closeRow, addNew, openCatalog, addSectionBtn, layoutBtn, catalogHere, holdLinked, openId, openRow, leaveRow, patchLine, rowAction, openInCatalog, sectionAction, nextQty, nextLine, doMove, toNextProblem: latest.current.toNextProblem };
   const sectionApi = useMemo<SectionApi>(
     () => ({
       // folding a section closes the open row first: a wrong row speaks and stays, the section does not fold over it
       toggle: (id) => {
-        if (!latest.current.leaveRow()) return;
-        setCollapsedIds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+        const fold = () => {
+          if (latest.current.leaveRow(false, fold)) setCollapsedIds((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+        };
+        fold();
       },
       action: (id, a) => latest.current.sectionAction(id, a),
       rename: (id, title) => {
@@ -916,13 +970,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     () => ({
       open: (id) => latest.current.openRow(id),
       close: () => latest.current.closeRow(),
-      // a press that took the focus away goes first (it asks by itself, and is done after the answer)
-      qtyLeft: (id) => {
-        clearTimeout(qtyLeftTimer.current);
-        qtyLeftTimer.current = setTimeout(() => {
-          if (latest.current.openId === id) latest.current.holdLinked();
-        }, motion.durBase);
-      },
+      qtyLeft: (id) => setQtyLeft(id),
       change: (id, patch) => latest.current.patchLine(id, patch),
       // #5146: spent asks — the counter stays, so the next one is a new number
       revealed: () => setRevealRow((r) => ({ id: "", n: r.n })),
@@ -941,9 +989,10 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     [],
   );
   // «Варианты для клиента» (DS §8.10): the copy goes after the open row is settled (a wrong row speaks and stays)
+  const afterAsk = useRef({ addOption: () => {}, removeOption: (_id: string) => {}, openTemplates: () => {}, pickOption: (_id: string) => {}, goProblem: (_list: typeof queue) => {} });
   const addOption = () => {
     if (doc.options.length >= MAX_OPTIONS) return void toast.show(t("est.var.max"), undefined, { tone: "bad" });
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => afterAsk.current.addOption())) return;
     const id = option.id;
     const name = nextOptionName(doc.options);
     // the copy is made from the document as the settled row leaves it (a blank row gone, a catalog link on its line):
@@ -962,7 +1011,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   shown.current = { options: doc.options, chosen: option.id, open: !!openId };
   const removeOption = (id: string) => {
     if (doc.options.length < 2) return;
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => afterAsk.current.removeOption(id))) return;
     const at = doc.options.findIndex((o) => o.id === id);
     const wasChosen = option.id === id;
     // «Вернуть» puts back only this option at its place; the edits made since stay (DS §15.2)
@@ -991,7 +1040,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   /** «Из шаблона…» (the empty editor) and «⋯ → Добавить из шаблона…»: the open row settles first, then the list of templates */
   const openTemplates = () => {
-    if (!leaveRow()) return;
+    if (!leaveRow(false, () => afterAsk.current.openTemplates())) return;
     startInEditor.current = true;
     setPickOnly(true);
     setStartOpen(true);
@@ -1037,7 +1086,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   };
   const pickOption = (id: string) => {
     const i = doc.options.findIndex((o) => o.id === id);
-    if (i < 0 || i === cur || !leaveRow()) return;
+    if (i < 0 || i === cur || !leaveRow(false, () => afterAsk.current.pickOption(id))) return;
     setCur(i);
   };
   const setRecommended = (id: string, on: boolean) => setDoc((d) => ({ ...d, options: recommend(d.options, id, on) }));
@@ -1068,7 +1117,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     const x = nextProblem(list, probLast, docOrder);
     if (!x) return;
     // as a tap on another row: the open one settles first (its catalog save; a wrong number keeps it open and says why)
-    if (openId !== x.lineId && !leaveRow()) return;
+    if (openId !== x.lineId && !leaveRow(false, () => afterAsk.current.goProblem(list))) return;
     setProbLast({ lineId: x.lineId, kind: x.kind });
     if (x.optionIndex !== cur) setCur(x.optionIndex);
     setOpenId(x.lineId);
@@ -1076,6 +1125,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     setFocusRow(null);
     setRevealRow((r) => ({ id: x.lineId, n: r.n + 1, field: x.kind === "noPrice" ? "price" : "cost" }));
   };
+  // what was pressed goes on after the answer (#5517) with the estimate as it is then
+  afterAsk.current = { addOption, removeOption, openTemplates, pickOption, goProblem };
   /** #5146: «Далее» in the last field to fill of a line that line opened — the next one */
   latest.current.toNextProblem = (id: string) => goProblem(queue.filter((x) => x.lineId !== id));
   const ifAllRows = totalsRows({ totals, allOptional }).filter((r) => r.key === "ifAll");
@@ -1233,22 +1284,29 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     dropDraft();
     back();
   };
+  const closeNow = useRef<(proceed: () => void) => Promise<void>>(async () => {});
   /** «×» of a saved estimate with edits (founder 21.11: «когда выхожу, я могу их отменить»): save, take them back, or stay.
    *  A new estimate leaves as before — its draft waits on the phone (#760). */
-  const close = async (proceed: () => void = back) => {
-    if (!(existing && dirty)) return proceed();
+  const close = async (proceed: () => void = back): Promise<void> => {
+    if (holdLinked(() => closeNow.current(proceed), true)) return;
+    if (!(existing && dirty)) {
+      leaving.current = true;
+      return proceed();
+    }
     const k = await ask({
       title: t("k1.closeQ"),
       text: t("k1.closeText"),
       actions: [{ key: "save", label: t("proto.est.done"), tone: "primary", testID: "k1-close-save" }, { key: "drop", label: t("k1.cancelYes"), tone: "danger", testID: "k1-close-drop" }, { key: "back", label: t("k1.keepEditing"), tone: "cancel", testID: "k1-close-back" }],
       testID: "k1-close-ask",
     });
-    if (k === "save") void save(false);
+    if (k === "save") await save(false);
     else if (k === "drop") {
       dropDraft();
+      leaving.current = true;
       proceed();
     }
   };
+  closeNow.current = close;
   /** «Сделать копию с правками» (#2381 §11 п.2): a NEW estimate from the edits — the same client and property, no lead (it is won),
    *  no template; the edit's draft goes only once the copy is in; «Отменить» on the toast takes the copy out and the draft back */
   const copyWithEdits = (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }) => {
@@ -1326,13 +1384,14 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   const save = async (send: boolean, answered?: "await", /** #5314: where to go once it is saved, in place of its card */ to?: string) => {
     // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
     if (stopTyped(send ? "send" : "save")) return;
-    if (holdLinked(() => void saveNow.current(send, answered, to), true)) return;
+    if (holdLinked(() => saveNow.current(send, answered, to), true)) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
     // (or its Terms went over to the client it got since — #5245)
     const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!keptAside && termsFollowed({ dirty, mark: baseSavedAt, live: existing, terms: doc.terms })));
     if (existing && (keptAside || doneAction({ existing: true, dirty, stale, status: existing.status }) === "close")) {
+      leaving.current = true;
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
       if (to) return void router.replace(to as Href);
       return void back();
@@ -1430,6 +1489,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     // saved: the store holds it now. «Отменить» on the toast takes the saved estimate back out of the store; the builder
     // is closed by then, so its content does not come back as a draft (#860)
     dropDraft();
+    leaving.current = true;
     const linkedNow = !!linkUndo && linkUndo !== NO_UNDO;
     const saved = store.online ? (linkedNow ? t("ue.savedLinked", { name: customer.name }) : t("ue.saved", { name: customer.name })) : t("offline.queued");
     // the estimate and its new price-list items: all of them go back or none (the director's 4th review Б2)

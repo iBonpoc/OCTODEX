@@ -12,7 +12,9 @@ import { computeGutterParts, GUTTER_PARTS_VERSION, type CustomLine } from "@octo
 import { makeSeed } from "../src/data/seed";
 import type { CatalogItem, DB, Estimate } from "../src/data/types";
 import { linkedWrites, writeLinked } from "../src/features/estimate/linkedQty";
-import { newDoc, otherQty } from "../src/features/estimateDoc";
+import { duplicateLine } from "../src/features/estimateRows";
+import { toTemplateDoc } from "../src/features/estimateTemplate";
+import { clientDoc, cloneOption, newDoc, otherQty, storedDoc } from "../src/features/estimateDoc";
 import { tFor } from "../src/i18n/translate";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, toElements } from "../src/modules/gutters/canvas/model";
 import { lineDescribe } from "../src/modules/gutters/lineDescribe";
@@ -53,7 +55,7 @@ const sum = (ls: readonly CustomLine[], f: (l: CustomLine) => boolean) => ls.fil
 const type = (db: DB, ls: CustomLine[], f: (l: CustomLine) => boolean, to: string, e?: Pick<Estimate, "status">) => {
   const line = ls.find(f)!, from = String(line.quantity), now = ls.map((l) => (l === line ? { ...l, quantity: to } : l));
   const ask = linkedQtyOf(db, e, now, line.id, from);
-  const ws = ask ? linkedWrites(ask, { id: line.id, from, to }) : [];
+  const ws = ask ? linkedWrites(ask, { id: line.id, from, to }, ls) : [];
   const by = (xs: { id: string; from: string; to: string | string[] }[] = []) => Object.fromEntries(xs.map((x) => [word(ls.find((l) => l.id === x.id)!), `${x.from} → ${[x.to].flat().join("|")}`]));
   return { ask, now, change: by(ask?.change), depends: by(ask?.depends), byHand: by(ask?.byHand), after: writeLinked(now, ws), ws };
 };
@@ -131,7 +133,7 @@ describe("unit:gutterDownspoutCount5517 — nine alike", () => {
   });
   it("only the quantity is written: the price, the name and the module's own mark stay", () => {
     const r = type(db, ls.map((l) => ({ ...l, unitPriceCents: 777 })), isWork, "8");
-    for (const [i, l] of r.after.entries()) expect({ ...l, quantity: "", description: "" }).toEqual({ ...ls[i]!, unitPriceCents: 777, quantity: "", description: "" });
+    for (const [i, l] of r.after.entries()) expect({ ...l, quantity: "", description: "", source: { ...l.source, linked: undefined } }).toEqual({ ...ls[i]!, unitPriceCents: 777, quantity: "", description: "" });
   });
   it("sent or signed: nothing is asked; a draft and a new one — asked", () => {
     for (const status of ["sent", "approved", "awaiting_countersign", "declined"] as const) expect(type(db, ls, isWork, "8", { status }).ask, status).toBeNull();
@@ -160,6 +162,60 @@ describe("unit:gutterDownspoutCount5517 — nine alike", () => {
     expect(r.after.filter((l) => otherQty(l)).length).toBe(r.ws.length);
     expect(otherQty(r.after.find(isWork)!)).toBe("9");
     expect(ls.map(otherQty).filter(Boolean)).toEqual([]);
+  });
+});
+
+describe("unit:gutterDownspoutCount5517 — «Изменить», then «Оставить»: the numbers the module wrote are still the module's (review №1)", () => {
+  const d = house(...of(9)), db = dbOf({ m: d }), ls = make(d), q = (l: CustomLine) => String(l.quantity);
+  /** 9 → 8 «Изменить», 8 → 7 «Оставить» (a saved and opened again estimate) */
+  const kept = JSON.parse(JSON.stringify(type(db, type(db, ls, isWork, "8").after, isWork, "7").now)) as CustomLine[];
+  const elbow = (xs: readonly CustomLine[]) => sum(xs, isElbow);
+  it.each([["9", 27], ["8", 24], ["6", 18], ["5", 15]])("then → %s: asked where the elbows differ, never called a person's", (to, want) => {
+    const r = type(db, kept, isWork, to);
+    expect(r.byHand).toEqual({});
+    expect([elbow(r.after), sum(r.after, isOutlet)]).toEqual([want, want / 3]);
+    if (to === "9") expect(r.after.map(q)).toEqual(ls.map(q));
+  });
+  it("in feet: 90 → 80 «Изменить», 80 → 75 (a length), 75 → 70 and 75 → 90", () => {
+    const at75 = type(db, type(db, ls, isFeet, "80").after, isFeet, "75");
+    expect(at75.ask).toBeNull();
+    for (const [to, n1] of [["70", 7], ["90", 9]] as const) {
+      const r = type(db, at75.now, isFeet, to);
+      expect(r.byHand).toEqual({});
+      expect([elbow(r.after), sum(r.after, isOutlet), sum(r.after, isWork)]).toEqual([n1 * 3, n1, n1]);
+    }
+  });
+  it("the words go on with the number: «9 ×» → «8 ×», kept at 7, → 6 and back to 9; taken off at one, back at nine", () => {
+    const words = (xs: readonly CustomLine[]) => xs.find(isFeet)!.description;
+    expect(words(type(db, kept, isWork, "6").after)).toMatch(/^6 ×/);
+    expect(words(type(db, kept, isWork, "9").after)).toMatch(/^9 ×/);
+    const one = type(db, ls, isWork, "1").after;
+    expect([words(one), words(type(db, one, isWork, "9").after)]).toEqual([undefined, words(ls)]);
+  });
+  it("a person typed another number over it — his: the mark says nothing; the same number typed by hand with no answer — his too", () => {
+    const mine = type(db, ls, isWork, "8").after.map((l) => (isElbow(l) ? { ...l, quantity: "30" } : l)), r = type(db, mine, isWork, "7");
+    expect(Object.values(r.byHand)).toEqual(["30 → 21"]);
+    const typed = type(db, ls, isWork, "8").now.map((l) => (isElbow(l) ? { ...l, quantity: "24" } : l));
+    expect([Object.values(type(db, typed, isWork, "7").byHand), elbow(type(db, typed, isWork, "7").after)]).toEqual([["24 → 21"], 24]);
+  });
+  it("«Вернуть» takes the mark back too: the first answer's stays, before any — none", () => {
+    const a = type(db, ls, isWork, "8"), b = type(db, a.after, isWork, "6");
+    expect(a.after.filter((l) => l.source?.linked).length).toBe(a.ws.length);
+    expect(writeLinked(b.after, b.ws, true)).toEqual(a.after);
+    expect(writeLinked(a.after, a.ws, true)).toEqual(ls);
+  });
+  it("an estimate of before (no mark), a second option, a line let into another one: nothing is lost, nothing is asked twice", () => {
+    expect(elbow(type(db, ls, isWork, "8").after)).toBe(24);
+    const doc = { ...newDoc(), options: [{ ...newDoc().options[0]!, lines: kept }] }, copy = cloneOption(doc.options[0]!, "Better").lines;
+    expect(elbow(type(db, copy, isWork, "9").after)).toBe(27);
+  });
+  it("the mark never goes to the client and stays in the stored estimate; «Дублировать» and a template take none", () => {
+    const doc = { ...newDoc(), options: [{ ...newDoc().options[0]!, lines: kept }] };
+    expect(JSON.stringify(storedDoc(doc))).toContain('"linked"');
+    expect(JSON.stringify(clientDoc(doc))).not.toMatch(/linked|source/);
+    const l = kept.find(isElbow)!, dup = duplicateLine(kept, l.id, () => "dup")!;
+    expect(dup.lines.find((x) => x.id === "dup")!.source?.linked).toBeUndefined();
+    expect(JSON.stringify(toTemplateDoc(doc, true))).not.toContain("linked");
   });
 });
 
@@ -251,6 +307,14 @@ describe("unit:gutterDownspoutCount5517 — beside other lines", () => {
     const now = put({ ...doc, options: doc.options.map((o) => ({ ...o, lines: r.after })) } as typeof doc, house(...of(10)));
     expect([sum(lines(now), isElbow), sum(lines(now), isOutlet), sum(lines(now), isWork)]).toEqual([24, 8, 8]);
     expect(otherQty(lines(now).find(isElbow)! as CustomLine)).toBe("30");
+  });
+  it("«Обновить» after «Изменить» and «Оставить» keeps whose the numbers are: the next change asks for all of them; the drawing at ten — by ten", () => {
+    const doc = put(undefined, nine), eight = type(dbOf({ m: nine }), lines(doc) as CustomLine[], isWork, "8").after, seven = type(dbOf({ m: nine }), eight, isWork, "7").now;
+    const at = { ...doc, options: doc.options.map((o) => ({ ...o, lines: seven })) } as typeof doc;
+    const a = type(dbOf({ m: nine }), lines(put(at, nine)) as CustomLine[], isWork, "9");
+    expect([a.byHand, sum(a.after, isElbow)]).toEqual([{}, 27]);
+    const ten = house(...of(10)), b = type(dbOf({ m: ten }), lines(put(at, ten)) as CustomLine[], isWork, "6");
+    expect([b.byHand, sum(b.after, isElbow), sum(b.after, isOutlet)]).toEqual([{}, 18, 6]);
   });
   it("a draft of an older version is counted by the rules its lines were written with", () => {
     const ls = make(nine, "m", "17"), r = type(dbOf({ m: nine }), ls, isWork, "8"), eight = new Map(make(house(...of(8)), "m", "17").map((l) => [key(l), String(l.quantity)]));

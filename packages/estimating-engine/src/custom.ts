@@ -31,6 +31,9 @@ export interface LineSource {
   kept?: number;
   /** the module took a TEST price (rule 9) */
   testPrice?: true;
+  /** #5517: the quantity (and the words under the line; "" — it took them off) the module wrote when another line's number was changed and the person said
+   *  «Изменить»: with this very quantity in the line it is the module's still, any other is the person's. Never the client's (`source`) */
+  linked?: { qty: string; text?: string };
   /** no longer in the module's data, kept because someone changed it by hand */
   gone?: true;
   /** #5461: the line's cost is the one the module wrote (never the sum: people who do not see costs read `source`); a cost typed by hand takes it off */
