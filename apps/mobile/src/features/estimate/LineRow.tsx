@@ -86,6 +86,9 @@ export interface LineRowProps {
   api: RowApi;
   /** #4403: a counter — each new value scrolls the row into view (the problem banner under the lines opened it) */
   revealAt?: number;
+  /** #5505: the screen was opened on this line (a press on the estimate's card): the page stands on it at once — a glide from
+   *  the top under a screen still sliding in read as «вся смета пролистывается сверху вниз» */
+  revealInstant?: boolean;
   /** #5146 п.9: the field of the banner's jump — it takes the cursor in step with the scroll (`./reveal`), not at the mount */
   revealField?: "price" | "cost";
   /** the field that takes the cursor when the row opens */
@@ -147,7 +150,7 @@ function LineRowView(p: LineRowProps) {
     stopReveal.current = revealThenFocus({
       web: Platform.OS === "web",
       reduce,
-      scroll: (done) => (node && screenScroll ? screenScroll.scrollToNode(node, space[6], !reduce, done) : done?.()),
+      scroll: (done) => (node && screenScroll ? screenScroll.scrollToNode(node, space[6], !reduce && !p.revealInstant, done) : done?.()),
       focus: () => field && p.form.focus(rowFieldId(l.id, field)),
       waitMs: motion.durSlow,
     });

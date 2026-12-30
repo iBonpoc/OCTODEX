@@ -6255,9 +6255,10 @@ export const en: Dict = {
   "price.cost.rejSupplierTax": "Tax not saved: this item takes its tax from its supplier. Change the rate on the supplier",
   "att.rejected.price": "Group price not saved",
   // #1807 (53-0б): a price counted by the server from the cost
-  "price.recalc.att": "{name}: {who} set {sent} — {kept} from the cost was kept",
-  "price.recalc.attNoWho": "{name}: {sent} was sent — {kept} from the cost was kept",
-  "price.recalc.chip": "Price from cost",
+  "price.recalc.att": "{kept}, not {sent}",
+  "price.recalc.why": "Counted from cost and markup",
+  "price.recalc.whyWho": "Counted from cost and markup. {who}: {sent}",
+  "price.recalc.chip": "Price changed",
   "price.fromCost.locked": "The app counts this price from the cost. Someone who sees the cost can change it.",
   "price.quick.title": "Price",
   "price.quick.save": "Save price",
@@ -8179,4 +8180,7 @@ export const en: Dict = {
   "rc5461.addons": "Add-ons too",
   "rc5461.plain": "Estimate recounted",
   "rc5461.many": "Estimates recounted: {n}",
+  // #5505 — «Требует действия»: the replaced price («att5505»)
+  "att5505.recalcSeen": "Removed from «Needs action»",
+  "att5505.openPrice": "Open the price",
 };

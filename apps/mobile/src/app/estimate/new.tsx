@@ -1100,7 +1100,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the stop it showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
   const [probLast, setProbLast] = useState<{ lineId: string; kind: LineProblem } | null>(null);
   // the line the banner opened scrolls into view (the banner stands under the lines: on a phone the line may be off the screen)
-  const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost" }>({ id: "", n: 0 });
+  const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost"; /** #5505: the jump of arrival */ instant?: true }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
   // #5381: came by a press on a line of the card — that line is open and in view (its option is picked above)
   const lineAsked = useRef(false);
@@ -1110,7 +1110,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
     if (signed || !docOrder.includes(params.line)) return;
     setOpenId(params.line);
     workSec.current = layoutOpt.lines.find((x) => x.id === params.line)?.sectionId; // as `openRow`
-    setRevealRow((r) => ({ id: params.line!, n: r.n + 1 }));
+    setRevealRow((r) => ({ id: params.line!, n: r.n + 1, instant: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const goProblem = (list = queue) => {
@@ -2018,6 +2018,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
                     onSwipeHintPlayed={onHintPlayed}
                     onTouchOpen={openId === r.line.id ? markTouchInOpen : undefined}
                     revealAt={revealRow.id === r.line.id ? revealRow.n : 0}
+                    revealInstant={revealRow.instant}
                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
                     frame={false}
                     moreProblems={queue.some((x) => x.lineId !== r.line.id)}
