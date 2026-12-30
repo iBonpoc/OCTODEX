@@ -16,21 +16,30 @@ import { agree, drain, edit, house, key, make, NINE, NO_LABOR, run, TAX, TEN, wo
 const WORLD = { tax: TAX, discount: TEN };
 const of = (all: Drawing, ids: Iterable<string>): Drawing => { const on = new Set(ids); return { ...all, downspouts: all.downspouts.filter((x) => on.has(x.id)) }; };
 const SIGNED = NINE.downspouts.map((x) => x.id);
-/** steps by what goes («-d2») and what comes («+d9»), each agreed before the next; `keep` — left for the materials */
+/** gutters of other lengths: feet more or less than drawn; a gutter that is off takes its downspout along */
+const long = (d: Drawing, feet: Map<string, number>, off: ReadonlySet<string>): Drawing => ({
+  ...d, runs: d.runs.filter((x) => !off.has(x.id)).map((x) => (feet.get(x.id) ? { ...x, b: [x.b[0] + feet.get(x.id)! * 12, x.b[1]] as typeof x.b } : x)), downspouts: d.downspouts.filter((x) => !off.has(x.runId)) });
+/** steps by what goes («-d2», «-r2») and what comes («+d9»), «r2=10» — the gutter is 10 ft longer than signed; each agreed before the next; `keep` — left for the materials */
 type Step = { move: string; keep?: number };
 const walk = (start: DB, all: Drawing, signed: string[], steps: Step[]) => {
   let db = start, on = new Set(signed), before = of(all, on);
+  const feet = new Map<string, number>(), noRun = new Set<string>();
   const docs: number[] = [], lines: number[] = [], states: string[][] = [];
   for (const { move, keep } of steps) {
     on = new Set(on);
-    for (const m of move.split(" ")) if (m[0] === "-") on.delete(m.slice(1)); else on.add(m.slice(1));
-    const now = of(all, on), step = [edit(now, before)];
+    for (const m of move.split(" ")) {
+      const id = m.slice(1), eq = /^(r\d+)=(-?\d+)$/.exec(m);
+      if (eq) feet.set(eq[1]!, Number(eq[2]));
+      else if (id[0] === "r") (m[0] === "-" ? noRun.add(id) : noRun.delete(id));
+      else if (m[0] === "-") on.delete(id); else on.add(id);
+    }
+    const now = long(of(all, on), feet, noRun), step = [edit(now, before)];
     // nothing to agree on: no document
     const g = gutterSignedChange(db, "J", step, { keepCents: keep ?? 0 });
     if (g?.lines.length) { run(db, step, { keepCents: keep ?? 0 }); db = agree(db, g); }
     docs.push(g?.amountCents ?? 0);
     lines.push(g?.lines.length ?? 0);
-    states.push([...on].sort());
+    states.push([...on, ...[...feet].filter(([, f]) => f > 0).map(([id]) => `${id}+`)].sort());
     before = now;
   }
   return { db, docs, states, sum: docs.reduce((a, x) => a + x, 0) };
@@ -51,6 +60,19 @@ describe("unit:gutterSignedChains5522 — which one came back", () => {
     const y = walk(w(), all, SIGNED, S("+d9", "-d3", ["-d9", 5000], "+d3", "+d9", "-d9"));
     expect(y.docs[3]).toBe(14685);
     expect(y.sum).toBe(0);
+  });
+  it("a gutter made 10 ft longer, D3 off, the 10 ft off again: the 10 ft come off at what they came on for — D3's money is off, not a cent more", () => {
+    const x = walk(w(), all, SIGNED, S("r5=10", "-d3", "r5=0", "+d3"));
+    expect(x.docs[2]).toBe(-x.docs[0]!);
+    expect([x.docs[1], x.docs[3], x.sum]).toEqual([-14685, 14685, 0]);
+    // …another gutter made shorter is a signed one: with the discount
+    const y = walk(w(), all, SIGNED, S("r5=10", "r6=-10", "r5=0", "r6=0"));
+    expect(y.docs[1]).toBe(-Math.round(y.docs[0]! * 0.9));
+    expect([y.docs[2], y.docs[3]]).toEqual([-y.docs[0]!, -y.docs[1]!]);
+    // …and the gutter itself taken off: with the 10 ft it was given
+    const z = walk(w(), all, SIGNED, S("r5=10", "-d3", "-r5", "+r5 r5=0", "+d3"));
+    expect(Math.abs(z.sum)).toBeLessThanOrEqual(1);
+    expect(z.docs[2]).toBe(-z.docs[0]! + walk(w(), all, SIGNED, S("-r5")).docs[0]!);
   });
   it("$50 kept of a downspout that was added since: the work as signed again, the $50 and its tax stay", () => {
     expect(walk(w(), all, SIGNED, S("+d9", ["-d9", 5000])).sum).toBe(5512);
@@ -112,15 +134,18 @@ describe("unit:gutterSignedChains5522 — any chain back to what was signed", ()
       const settings = { tax: [TAX, NO_LABOR, undefined][r(3)], discount: [null, TEN, { kind: "pct" as const, value: "0.0733" }, { kind: "fixed" as const, cents: 10000 }][r(4)] };
       const db = world({ settings: JSON.parse(JSON.stringify(settings)), lines, signed: { m: signed } });
       const on = new Set(FIRST), steps: Step[] = [], len = 3 + r(4), flip = (id: string) => { const was = on.has(id); if (was) on.delete(id); else on.add(id); return `${was ? "-" : "+"}${id}`; };
-      const ids = ["d1", "d2", "d3", ...ADDED];
+      const ids = ["d1", "d2", "d3", ...ADDED], feet = new Map<string, number>();
+      const stretch = (id: string, f = [0, 5, 10, -10][r(4)]!) => { feet.set(id, f); return `${id}=${f}`; };
       for (let k = 1; k < len; k++) {
         const pick = [...new Set(Array.from({ length: 1 + r(3) }, () => ids[r(ids.length)]!))];
-        const move = pick.map(flip).join(" ");
-        // what is kept of a downspout ADDED since and taken off is the client's to pay also when the work is as signed: only of the signed ones here
-        steps.push({ move, ...(r(2) || ADDED.some((x) => move.includes(`-${x}`)) ? {} : { keep: 1 + r(9000) }) });
+        const len2 = r(3) ? [] : [stretch(`r${r(4)}`)];
+        const move = [...pick.map(flip), ...len2].join(" ");
+        // what is kept of a downspout ADDED since and taken off (or of a gutter's added feet) is the client's to pay also when the work is as signed: only of the signed ones here
+        steps.push({ move, ...(r(2) || len2.length || ADDED.some((x) => move.includes(`-${x}`)) ? {} : { keep: 1 + r(9000) }) });
       }
       const left = [...FIRST.filter((id) => !on.has(id)), ...ADDED.filter((id) => on.has(id))];
-      if (left.length) steps.push({ move: left.map(flip).join(" ") });
+      const back = [...feet].filter(([, f]) => f).map(([id]) => `${id}=0`);
+      if (left.length || back.length) steps.push({ move: [...left.map(flip), ...back].join(" ") });
       const x = walk(db, all, FIRST, steps), what = JSON.stringify({ i, steps, docs: x.docs, settings, typed, kinds: all.downspouts.map((d) => [d.id, d.bottom, d.size]) });
       expect(Math.abs(x.sum), what).toBeLessThanOrEqual(steps.length);
       x.states.forEach((s, k) => { if (s.every((id) => FIRST.includes(id))) expect(x.docs.slice(0, k + 1).reduce((a, c) => a + c, 0), `${k} ${what}`).toBeLessThanOrEqual(k + 1); });

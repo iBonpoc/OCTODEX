@@ -67,15 +67,19 @@ const signedLines = (e: Estimate): CustomLine[] =>
 const agreedOf = (db: Pick<DB, "changeOrders">, jobId: ID): ChangeOrder[] =>
   (db.changeOrders ?? []).filter((c) => c.jobId === jobId && c.status === "approved").sort((a, b) => (a.approvedAt ?? "").localeCompare(b.approvedAt ?? "") || (a.seq ?? Infinity) - (b.seq ?? Infinity) || a.id.localeCompare(b.id));
 
-/** the things the module's approved changes added to one of its documents, and took off: now, and as they stood after each */
-export function agreedThings(db: Pick<DB, "changeOrders">, jobId: ID, module: string, of: ID, each?: Map<ID, ThingsNow>): { in: Set<ID>; out: Set<ID> } {
+/** the things the module's approved changes added to one of its documents, took off, and changed in place (`other`): now, and as they stood after each */
+export function agreedThings(db: Pick<DB, "changeOrders">, jobId: ID, module: string, of: ID, each?: Map<ID, ThingsNow>): { in: Set<ID>; out: Set<ID>; other: Set<ID> } {
+  const other = new Set<ID>();
   const now = { in: new Set<ID>(), out: new Set<ID>() };
   for (const c of agreedOf(db, jobId)) {
     const made = c.lines.flatMap((l) => (isPart(l.made) && l.made.module === module && l.made.of === of ? [l.made] : []));
     for (const [to, from] of [["out", "in"], ["in", "out"]] as const) for (const id of new Set(made.flatMap((m) => m[to] ?? []))) if (!now[from].delete(id)) now[to].add(id);
-    each?.set(c.id, { in: new Set(now.in), out: new Set(now.out) });
+    // what stayed and was made longer or shorter: what came with it and what went is still its own
+    const whole = new Set(made.flatMap((m) => [...(m.in ?? []), ...(m.out ?? [])]));
+    for (const id of made.flatMap((m) => m.own ?? [])) if (!whole.has(id)) other.add(id);
+    each?.set(c.id, { in: new Set([...now.in, ...other]), out: new Set([...now.out, ...other]) });
   }
-  return now;
+  return { ...now, other };
 }
 
 /**
@@ -106,6 +110,7 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
   const lotsOf = (mine: CustomLine[]) => mine.filter((l) => taken(l) && Number(l.quantity) > 0).map((l) => ({ id: l.id, quantity: String(l.quantity), unitPriceCents: l.unitPriceCents }));
   const stood = new Map<string, Map<ID, ThingsNow>>();
   const stillOf = (m: Of) => { const k = JSON.stringify([m.module, m.of]), had = stood.get(k) ?? new Map<ID, ThingsNow>(); if (!stood.has(k)) agreedThings(db, jobId, m.module, m.of, stood.set(k, had).get(k)); return had; };
+  const nowOf = (m: Of): ThingsNow => { const x = agreedThings(db, jobId, m.module, m.of); return { in: new Set([...x.in, ...x.other]), out: new Set([...x.out, ...x.other]) }; };
   const beforeOf = (since: ReturnType<typeof sinceOf>) => since.map((l) => ({
     quantity: l.item?.out || l.unitPriceCents < 0 || (isPart(l.made) && l.made.off) ? dec(l.quantity).neg().toString() : l.quantity, unitPriceCents: Math.abs(l.unitPriceCents), doc: l.doc,
     ...(isPart(l.made) ? { ...(l.made.line ? { id: l.made.line } : {}), ...(l.made.back ? { back: true } : {}), ...(l.made.own ? { things: l.made.own } : {}), still: stillOf(l.made).get(l.doc)! } : {}) }));
@@ -117,7 +122,7 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
   }, { taxable: 0, untaxed: 0 });
   const kept = new Map(agreed.map((c) => [c.id, { kept: keepOf(c, 1), off: dec(0), back: dec(0) }] as [ID, { kept: { taxable: number; untaxed: number }; off: ReturnType<typeof dec>; back: ReturnType<typeof dec> }]).filter(([, x]) => x.kept.taxable + x.kept.untaxed > 0));
   const moved = (now: boolean): Moved => (m) => { const x = kept.get(m.doc); if (x && m.now === now) x[m.how] = x[m.how].plus(m.worth); };
-  if (kept.size) for (const p of new Map(agreed.flatMap((c) => c.lines).flatMap((l) => (isPart(l.made) ? [[JSON.stringify([l.made.module, l.made.of, l.made.key]), l.made] as const] : []))).values()) partChange(lotsOf(linesOf(p)), beforeOf(sinceOf(p)), "0", { moved: moved(false), still: agreedThings(db, jobId, p.module, p.of) });
+  if (kept.size) for (const p of new Map(agreed.flatMap((c) => c.lines).flatMap((l) => (isPart(l.made) ? [[JSON.stringify([l.made.module, l.made.of, l.made.key]), l.made] as const] : []))).values()) partChange(lotsOf(linesOf(p)), beforeOf(sinceOf(p)), "0", { moved: moved(false), still: nowOf(p) });
 
   for (const p of edit.parts) {
     const mine = linesOf(p), since = sinceOf(p);
@@ -139,7 +144,7 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
     };
     const lots = lotsOf(mine), before = beforeOf(since);
     const today = !signed.length && !since.length;
-    const got = partChange(lots, before, p.moves, { moved: moved(true), still: agreedThings(db, jobId, p.module, p.of), ...(of ? {} : { addCents: p.fresh?.unitPriceCents ?? before.at(-1)?.unitPriceCents ?? 0 }) });
+    const got = partChange(lots, before, p.moves, { moved: moved(true), still: nowOf(p), ...(of ? {} : { addCents: p.fresh?.unitPriceCents ?? before.at(-1)?.unitPriceCents ?? 0 }) });
     const hand = byHand({ ...(itemId ? { catalogItemId: itemId } : {}), name });
     if (hand.gt(0)) {
       const k = itemId ?? name;

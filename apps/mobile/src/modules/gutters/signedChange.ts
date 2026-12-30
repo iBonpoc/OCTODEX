@@ -33,6 +33,8 @@ export interface GutterSignedChange extends SignedChangeDoc {
 
 const idsOf = (d: Drawing) => [...d.runs, ...d.downspouts].map((x) => x.id);
 const without = (d: Drawing, ids: ReadonlySet<ID>): Drawing => ({ ...d, runs: d.runs.filter((r) => !ids.has(r.id)), downspouts: d.downspouts.filter((x) => !ids.has(x.id) && !ids.has(x.runId)) });
+const alike = (a: unknown, b: unknown): boolean => a === b || (!!a && !!b && typeof a === "object" && typeof b === "object"
+  && [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => alike((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])));
 const NS = "0f0f3b0e-5522-4c51-9a51-000000005522";
 
 /**
@@ -79,7 +81,13 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
     const still = { in: new Set([...agreed.in].filter((id) => !out.includes(id))), out: new Set([...agreed.out].filter((id) => !added.includes(id))) };
     for (const id of gone.signed) still.out.add(id);
     for (const id of [...come.again, ...come.fresh]) still.in.add(id);
-    const asSigned = !still.in.size && !still.out.size;
+    // …and what stays but is another now (a gutter made longer)
+    const wasAs = new Map([...before.runs, ...before.downspouts].map((x) => [x.id, x] as const));
+    const other = [...now.runs, ...now.downspouts].filter((x) => wasAs.has(x.id) && !alike(wasAs.get(x.id), x)).map((x) => x.id);
+    // all of it as signed again (one longer and another as much shorter is not)
+    const wasSigned = new Map(signed ? [...signed.runs, ...signed.downspouts].map((x) => [x.id, x] as const) : []), isNow = new Map([...now.runs, ...now.downspouts].map((x) => [x.id, x] as const));
+    const asSigned = !still.in.size && !still.out.size && [...agreed.other, ...other].every((id) => alike(wasSigned.get(id), isNow.get(id)));
+    for (const id of [...agreed.other, ...other]) { still.in.add(id); still.out.add(id); }
     const lines = (est.doc?.options.find((x) => x.id === est.approval?.optionId) ?? est.doc!.options[0]!).lines;
     const wrote = new Map<string, Map<string, ReturnType<typeof dec>>>();
     // (a copy of a line has the same `source`: the part was counted once)
@@ -102,7 +110,7 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
       return [{
         module: KEY, of, key, change: left.isZero() && had.gt(0) ? "all" : by.toString(), had: !!s?.get(key)?.gt(0),
         moves: {
-          added: { q: by2(a, c1), things: gone.added }, signed: { q: by2(c1, off), things: gone.signed }, rest: by2(off, n2),
+          added: { q: by2(a, c1), things: gone.added }, signed: { q: by2(c1, off), things: gone.signed }, rest: { q: by2(off, n2), things: other },
           back: { q: by2(n2, n3), things: come.back }, again: { q: by2(n3, n4), things: come.again }, fresh: { q: by2(n4, b), things: come.fresh },
           none: left.isZero() && had.gt(0), still, ofAdded: by2(aIn, a), ...(s ? { over: had.minus(s.get(key) ?? 0), asSigned: asSigned && left.eq(s.get(key) ?? 0), ...((nowSigned.get(key) ?? dec(0)).eq(s.get(key) ?? 0) ? { overNow: left.minus(s.get(key) ?? 0) } : {}) } : {}),
         },

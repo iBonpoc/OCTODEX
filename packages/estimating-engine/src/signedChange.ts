@@ -16,7 +16,8 @@ export interface SignedLot {
   quantity: DecLike;
   unitPriceCents: number;
 }
-/** which things (a downspout) a signed part's change is of: taken off since and not put back; added since and still there */
+/** which things (a downspout) a signed part's change is of: taken off since and not put back; added since and still there. One that was made longer or shorter
+ *  since is in both: what came with it and what went are still its own */
 export interface ThingsNow { out: ReadonlySet<string>; in: ReadonlySet<string> }
 /** an approved change of the part since, in the order they were approved: more (> 0) or less (< 0), at the price it was agreed at */
 export interface AgreedChange {
@@ -60,8 +61,8 @@ export interface PartMoves {
   again?: MovedThings;
   /** put on: new things */
   fresh?: MovedThings;
-  /** more or less of it without a thing going or coming (a gutter made longer) */
-  rest?: DecLike;
+  /** more or less of it without a thing going or coming: the things that stay and are other than before (a gutter made longer) */
+  rest?: DecLike | MovedThings;
   /** nothing of the part is left */
   none?: boolean;
   /** the work is as signed again: whatever is off comes back, whatever was added goes */
@@ -170,7 +171,8 @@ export function partChange(signed: readonly SignedLot[], agreed: readonly Agreed
   const m: PartMoves = change === "all" ? { none: true } : typeof change === "object" && !("minus" in change) ? change : { rest: change as DecLike };
   const q = (x: MovedThings | undefined) => dec(x?.q ?? 0), t = (x: MovedThings | undefined) => x?.things ?? [];
   // (taking a thing off may leave more of a part of the others: that is not the thing's own)
-  let rest = dec(m.rest ?? 0).plus(pos(q(m.added))).plus(pos(q(m.signed))).minus(pos(q(m.back).neg())).minus(pos(q(m.again).neg())).minus(pos(q(m.fresh).neg()));
+  const changed: MovedThings = typeof m.rest === "object" && "things" in m.rest ? m.rest : { q: (m.rest as DecLike | undefined) ?? 0, things: [] };
+  let rest = q(changed).plus(pos(q(m.added))).plus(pos(q(m.signed))).minus(pos(q(m.back).neg())).minus(pos(q(m.again).neg())).minus(pos(q(m.fresh).neg()));
   let added = pos(q(m.added).neg()), taken = pos(q(m.signed).neg()), fresh = pos(q(m.fresh));
   // a new one in the place of one that goes: the same part stays
   const net = (plus: Dec): Dec => {
@@ -201,7 +203,8 @@ export function partChange(signed: readonly SignedLot[], agreed: readonly Agreed
   taken = pull(lots, taken, any, take(t(m.signed), true), false);
   for (const w of [unsaid, goneIn]) taken = pull(more, taken, w, take(t(m.signed), false));
 
-  if (rest.lt(0)) pull(more, pull(lots, rest.neg(), any, take([], true), false), unsaid, take([], false));
+  // (what a thing was given since comes off first, at its own price)
+  if (rest.lt(0)) pull(more, pull(lots, pull(more, rest.neg(), of(changed.things), take(changed.things, false)), any, take(changed.things, true), false), unsaid, take(changed.things, false));
 
   let back = pull(off, pos(q(m.back)), of(t(m.back)), give(t(m.back)));
   back = pos(back.minus(short));
@@ -212,7 +215,7 @@ export function partChange(signed: readonly SignedLot[], agreed: readonly Agreed
   isNew(pull(off, back.minus(inPlace), isSigned, give(t(m.back), true)), t(m.back));
 
   isNew(pull(off, pos(q(m.again)), of(t(m.again)), give(t(m.again))), t(m.again));
-  isNew(pull(off, pos(rest), unsaid, give([])), []);
+  isNew(pull(off, pull(off, pos(rest), of(changed.things), give(changed.things)), unsaid, give(changed.things)), changed.things);
   isNew(fresh, t(m.fresh));
 
   // more was deducted than the drawing had of it (a number typed above the count): with the last of it back, the rest is due too
