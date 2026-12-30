@@ -120,7 +120,7 @@ import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1931,13 +1931,21 @@ export function StoreProvider({
                 continue;
               }
             }
+            const queued = outboxRef.current;
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
-            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            const no = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            const later = no?.again ? laterOfRecord(queued, item, w) : [];
+            for (const g of later) {
+              opPause.current.delete(g.id);
+              deadOps.current.add(g.id);
+            }
+            outboxRef.current = outboxRef.current.filter((x) => !later.some((g) => g.id === x.id));
+            const rej = no && withLaterOfRecord(no, later);
             const had = rejectedRef.current;
-            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()), later);
             // #5505: the card this one took the place of does not come back from the queue
             outboxRef.current = withoutCards(outboxRef.current, (c) => had.some((x) => x.id === c.id) && !rejectedRef.current.some((x) => x.id === c.id));
             setOutbox(outboxRef.current);
@@ -3067,15 +3075,16 @@ export function StoreProvider({
       resendAfterTrash: (rid) => {
         const rec = rejectedOps.find((x) => x.id === rid);
         const store = valueRef.current;
-        if (!rec?.again || !store) return false;
-        const { parent, op } = rec.again;
+        // a second press before the render: sent already. With the time: the same record refused again is a card of the same id
+        const taken = `${rid}@${rec?.at}`;
+        if (!rec?.again || !store || takenCards.current.has(taken)) return false;
+        const { parent, op, rest = [] } = rec.again;
         const chain = trashChain(dbRef.current, parent);
         if (!chain) return false;
         for (const id of chain) if (store.restoreTrash(id) !== "back") return false;
         // what it makes comes with the read after it, as a restored record of another phone
-        mutate("trash.resend", (d) => ({ ...d }), op);
-        const people = op.k === "lead.add" && rec.form?.k === "lead.new" ? rec.form.people : undefined;
-        if (op.k === "lead.add" && people) mutate("trash.resend", (d) => ({ ...d }), { k: "lead.people", id: op.id, people });
+        takenCards.current.add(taken);
+        for (const x of [op, ...rest]) mutate("trash.resend", (d) => ({ ...d }), x);
         dismissRejected(rid);
         return true;
       },

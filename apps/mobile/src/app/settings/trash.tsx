@@ -76,10 +76,10 @@ export default function Trash() {
         key: x.id,
         testID: `trash-row-${x.objectId}`,
         title: name(x),
-        wrap: true,
+        // what is brought back is read to the end — a catalog item's long name too
+        whole: true,
         lead: { icon: KINDS[x.kind].icon },
         subtitle: t("c5432.meta", { who: memberName(db, x.byId, t) || x.byName || "—", when: dayWord(x.at).toLowerCase(), n: trashDaysLeft(x.at, now) }),
-        subtitleLines: 2 as const,
         extra: facts(x),
         // a word button does not fit beside these lines on 390 — the sign, as the phone of a lead
         actions: [{ icon: "undo" as const, a11y: `${t("common.undo")}: ${name(x)}`, testID: `trash-restore-${x.objectId}`, onPress: () => restore(x) }],

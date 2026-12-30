@@ -475,7 +475,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
       <Button
         label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
         icon="close"
-        variant="danger"
+        variant="primary"
         full
         testID="lead-close-confirm"
         onPress={() =>

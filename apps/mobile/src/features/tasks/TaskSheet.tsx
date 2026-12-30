@@ -15,6 +15,7 @@ import { dayAtHour } from "@/features/lead/bookRules";
 import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { minuteIn, getZone } from "@/features/zone";
 import { Button, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
@@ -217,8 +218,12 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
           {/* a person — a row (spec 56 §3 row 3): a menu for a team this size, the list with search from 13 people (SelectField) */}
           <SelectField<string> testID="task-who" label={t("task.who")} value={assigneeId ?? null} onChange={(k) => { setAssigneeId(k); form.field("who").clear(); }} items={people.map((m) => ({ key: m.id, label: m.name }))} field={form.field("who")} />
         {/* always live: what is missing comes only after a try (#2220) */}
-        <Button label={t("ue.save")} icon="check" variant="primary" full onPress={trySave} testID="task-save" />
-        {value.id ? <Button label={t(draft.doneAt ? "task.undo" : "task.done")} icon={draft.doneAt ? "undo" : "check"} variant="secondary" full onPress={toggleDone} /> : null}
+        <ButtonPair
+          keepRow
+          fill
+          main={{ label: t("ue.save"), icon: "check", variant: "primary", onPress: trySave, testID: "task-save" }}
+          second={value.id ? { label: t(draft.doneAt ? "task.undo" : "task.done"), icon: draft.doneAt ? "undo" : "check", variant: "secondary", onPress: toggleDone, testID: "task-done" } : null}
+        />
       </View>
     </Sheet>
   );

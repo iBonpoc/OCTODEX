@@ -55,7 +55,8 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
-import { PermanentError } from "../src/cloud/ops";
+import { PermanentError, type Op } from "../src/cloud/ops";
+import { laterOfRecord, withLaterOfRecord, type RejectedOp } from "../src/data/outboxRejected";
 import type { DB, Expense, Lead, TrashEntry } from "../src/data/types";
 
 type Value = {
@@ -174,6 +175,34 @@ describe("unit:trashStore — #5432", () => {
     expect(server.sends.slice(n).map((x) => x.op)).toMatchObject([{ k: "trash.restore", kind: "lead", ids: [LID] }, { k: "task.save", task: { id: "task-new", title: "Call back" } }]);
     expect((st(r).rejectedOps as { id: string }[]).some((x) => x.id === card.id)).toBe(false);
   }, 30_000);
+  it("С9: a new lead for a deleted client, edited before the send — one card with both; he is back already, «Отправить снова» pressed three times sends each once, in order", async () => {
+    const CID = "c5432000-0000-4000-8000-0000000000bb";
+    const d0 = company();
+    const client = { ...d0.customers[0]!, id: CID };
+    const r = await signedIn({ customers: [client, ...d0.customers], trash: [], trashedEstimates: [] });
+    const { sourceId } = d0.leads[0]!;
+    const { id } = (st(r).addLead as (l: object) => { id: string })({ name: "New Lead", phone: "6265550134", city: "Pasadena", sourceId, message: "", customerId: CID });
+    (st(r).updateLead as (id: string, p: object) => void)(id, { name: "New Lead, edited" });
+    await tick();
+    const at = server.sends.findIndex((x) => x.op.k === "lead.add");
+    expect(at).toBeGreaterThanOrEqual(0);
+    server.sends[at]!.d.reject(new PermanentError(`customer_in_trash: ${CID}`, 409, "22023", "customer_in_trash"));
+    await settle();
+    await tick();
+    expect(server.sends.slice(at + 1).filter((x) => x.op.k.startsWith("lead."))).toEqual([]); // alone it would vanish: 0 rows, no error
+    server.loads.splice(0).forEach((x) => x.resolve({ ...company(), customers: [client, ...d0.customers], trash: [], trashedEstimates: [] }));
+    await settle();
+    const cards = (st(r).rejectedOps as { id: string; reason?: string }[]).filter((x) => x.reason === "customer_in_trash");
+    expect(cards).toHaveLength(1);
+    const n = server.sends.length;
+    const resend = st(r).resendAfterTrash as (id: string) => boolean;
+    expect([resend(cards[0]!.id), resend(cards[0]!.id), resend(cards[0]!.id)]).toEqual([true, false, false]);
+    for (let i = 0; i < 3; i++) {
+      await tick();
+      server.sends.at(-1)!.d.resolve();
+    }
+    expect(server.sends.slice(n).map((x) => x.op)).toMatchObject([{ k: "lead.add", id }, { k: "lead.update", id, cols: { contact_name: "New Lead, edited" } }]);
+  }, 30_000);
   it("what cannot be deleted and another person's record are not touched", async () => {
     const d = company();
     const sent = d.estimates.find((e) => e.status !== "draft")!;
@@ -211,5 +240,25 @@ describe("unit:trashStore — #5432", () => {
     await settle();
     expect(st(r).db.expenses.some((y) => y.id === x.id)).toBe(false);
     expect(st(r).db.trash).toMatchObject([{ kind: "expense", amountCents: x.amountCents }]);
+  });
+});
+
+describe("unit:trashStore — what goes to the card of a refused new record (laterOfRecord)", () => {
+  const id = (n: number) => `c5432000-0000-4000-8000-00000000000${n}`;
+  const q = (...ops: object[]) => ops.map((op, i) => ({ id: `q${i}`, op: op as Op, tries: 0, ...((op as { k: string }).k.endsWith(".save") ? { made: [id(1)] } : {}) }));
+  const who = { userId: "u1", companyId: "c1" };
+  const later = (items: ReturnType<typeof q>, of = 0) => laterOfRecord(items as never, items[of] as never, who).map((x) => x.op.k);
+  it("the same lead, estimate or task, only what came after it; another record stays in the queue", () => {
+    expect(later(q({ k: "lead.touch", leadId: id(1) }, { k: "lead.add", id: id(1) }, { k: "lead.update", id: id(1) }, { k: "lead.update", id: id(2) }, { k: "lead.close", leadId: id(1) }, { k: "lead.contactRemove", id: id(1) }), 1)).toEqual(["lead.update", "lead.close"]);
+    expect(later(q({ k: "estimate.save", id: id(1) }, { k: "estimate.send", id: id(1) }, { k: "task.save", task: { id: id(3) } }))).toEqual(["estimate.send"]);
+    expect(later(q({ k: "task.save", task: { id: id(1) } }, { k: "task.save", task: { id: id(1), doneAt: "x" } }))).toEqual(["task.save"]);
+  });
+  it("a change of a record that is on the server takes nothing with it", () => {
+    expect(later(q({ k: "lead.link", leadId: id(1) }, { k: "lead.update", id: id(1) }))).toEqual([]);
+  });
+  it("a deposit among them is said on the card with its sum", () => {
+    const items = q({ k: "estimate.save", id: id(1) }, { k: "estimate.deposit", id: id(1), depositCents: 50000 });
+    const card = { id: "x", again: { parent: { kind: "customer", id: id(2) }, op: items[0]!.op } } as unknown as RejectedOp;
+    expect(withLaterOfRecord(card, items.slice(1) as never)).toMatchObject({ amountCents: 50000, again: { rest: [{ k: "estimate.deposit" }] } });
   });
 });

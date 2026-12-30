@@ -106,7 +106,7 @@ export default function Triage() {
             {rej && choose ? <Button testID={`rejected-choose-${rej.id}`} label={rejChoice.label(rej)} onPress={() => void rejChoice.choose(rej)} /> : null}
             {/* #4601 C: «Сохранить мои» — the card's step when no estimate choice leads it (one yellow, DS §3.1 п.4) */}
             {it.id === cur?.id ? resave.button : null}
-            {it.id === cur?.id ? resend : null}
+            {it.id === cur?.id && resend ? <Button {...resend} /> : null}
             {/* #3064/#3065 (DS §7.5, no column of buttons): «Открыть» is the row «›» above (rejectedOpenRow), not a third button */}
             {/* #5505: two versions — the choice has both ways out, here only it and «Позже» (one row) */}
             {rej && rejChoice.two(rej) ? null : <Button

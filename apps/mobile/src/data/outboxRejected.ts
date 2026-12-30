@@ -9,7 +9,7 @@
  * Pure: test/outboxRejected.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import { createdBy, isMoneyOp } from "./outboxDeps";
+import { createdBy, createdOf, isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
@@ -183,7 +183,7 @@ export interface RejectedOp {
   /** #5387: …its original instead, not prepared yet: the cloud never gets it as it is (#1558) */
   receiptRaw?: string;
   /** #5432: refused because this client or lead is in «Корзина»: the change itself, whole — «Вернуть клиента» sends it again (store.resendAfterTrash) */
-  again?: { parent: { kind: "customer" | "lead"; id: string }; op: Op };
+  again?: { parent: { kind: "customer" | "lead"; id: string }; op: Op; /** what he did with that new record after it, in order (laterOfRecord) */ rest?: Op[] };
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
   /** #5387: what was typed — a new lead or its edit, a new client, a new expense (rejectedForm.ts): the form opens with it */
@@ -262,6 +262,28 @@ function againOf(op: Op, error: string, hint: unknown): RejectedOp["again"] {
   const id = /_in_trash: ([0-9a-f-]{36})/i.exec(error)?.[1];
   if ((hint !== "customer_in_trash" && hint !== "lead_in_trash") || !id || !(op.k in AGAIN_TITLE)) return undefined;
   return { parent: { kind: hint === "lead_in_trash" ? "lead" : "customer", id }, op };
+}
+
+/** the lead, estimate or task an op is about; another kind's op — none */
+function recordOf(op: Op): string | undefined {
+  const [kind] = op.k.split(".");
+  const x = op as { id?: string; leadId?: string; estimateId?: string; task?: { id: string } };
+  if (op.k === "lead.contactRemove") return undefined; // the id is the contact's
+  return kind === "lead" ? x.leadId ?? x.id : kind === "estimate" ? x.estimateId ?? x.id : kind === "task" ? x.task?.id ?? x.id : undefined;
+}
+/** #5432: a new lead, estimate or task is refused — what waits after it about the same record goes to its card: sent alone, an update of a row
+ *  that is not there is no error and vanishes. An op that makes nothing takes nothing: the record is there, its other changes go on their own */
+export function laterOfRecord(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): OwnedItem[] {
+  const id = recordOf(item.op);
+  if (!id || !createdOf(item).has(id.toLowerCase())) return [];
+  const mine = mineOf(items, who);
+  return mine.slice(mine.findIndex((x) => x.id === item.id) + 1).filter((x) => recordOf(x.op) === id);
+}
+/** …and the card with them; a deposit among them — with its sum: the money is in the hand */
+export function withLaterOfRecord(rej: RejectedOp, later: readonly OwnedItem[]): RejectedOp {
+  if (!rej.again || !later.length) return rej;
+  const deposit = later.reduce((n, x) => n + (x.op.k === "estimate.deposit" ? x.op.depositCents : 0), 0);
+  return { ...rej, again: { ...rej.again, rest: later.map((x) => x.op) }, ...(deposit ? { amountCents: deposit } : {}) };
 }
 
 /**

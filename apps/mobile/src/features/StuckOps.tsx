@@ -18,6 +18,7 @@ import { useRejectedEstimateChoice } from "@/features/RejectedEstimateChoice";
 import { useI18n } from "@/i18n";
 import { stuckKindKey } from "@/data/syncLink";
 import { Button, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { CardList, Card, ListRow, SectionTitle } from "@/ui/surfaces";
 import { useToast } from "@/ui/overlays";
@@ -105,6 +106,12 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
   // #5432: his client or lead is in «Корзина»
   const resend = useTrashResend(r);
   const kept = !!r.estimateEdit || !!r.clientEdit || !!r.again;
+  const dismiss: ComponentProps<typeof Button> = {
+    label: t(kept ? "est.rej.choice.reset" : "sync.rejected.ok"),
+    icon: kept ? "trash" : "check",
+    variant: "ghost",
+    onPress: () => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id)),
+  };
   return (
     <Card status="bad">
       <View testID={`rejected-${r.id}`} style={{ gap: space[2] }}>
@@ -128,19 +135,14 @@ function RejectedCard({ r, choice }: { r: RejectedOp; choice: ReturnType<typeof 
             <ListRow title={t("sync.rejected.open")} onPress={() => router.push(r.href as Href)} />
           </View>
         ) : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+        {/* two buttons — one row, never one under another */}
+        {resend ? <ButtonPair keepRow fill main={resend} second={dismiss} /> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
           {/* #2715: first, but grey — «Профиль и аккаунт» lists the cards: one yellow on a screen (DS §3.1 п.4); yellow in «Требует внимания» only */}
           {choice.can(r) ? <Button testID={`rejected-choose-${r.id}`} label={choice.label(r)} variant="secondary" onPress={() => void choice.choose(r)} /> : null}
           {resave.button}
-          {resend}
           {/* #2674 Б3: the edits are kept on this card — «Понятно» would throw them away without a word: it says «Сбросить» */}
-          {choice.two(r) ? null : <Button
-            label={t(kept ? "est.rej.choice.reset" : "sync.rejected.ok")}
-            icon={kept ? "trash" : "check"}
-            variant="ghost"
-            onPress={() => toast.show(t(kept ? "est.rej.choice.resetDone" : "sync.rejected.dismissed"), dismissRejected(r.id))}
-          />}
-        </View>
+          {choice.two(r) ? null : <Button {...dismiss} />}
+        </View>}
       </View>
     </Card>
   );
