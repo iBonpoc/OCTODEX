@@ -32,14 +32,14 @@ describe("e2eScope.decide: the full matrix only with «к-влитию» (and al
     expect(MERGE_LABEL).toBe("к-влитию");
     expect(ALL_VIEWS).toEqual(SIX);
   });
-  it("the nightly and a manual run: full matrix, 2 parts per view, every spec", () => {
+  it("the nightly and a manual run: full matrix, 3 parts per view, every spec", () => {
     for (const event of ["schedule", "workflow_dispatch"]) {
       const r = decide({ event, labels: [], changedSpecs: [] });
-      expect(r).toMatchObject({ mode: "full", views: SIX, parts: [1, 2], specs: [] });
+      expect(r).toMatchObject({ mode: "full", views: SIX, parts: [1, 2, 3], specs: [] });
     }
   });
   it("a PR labelled «к-влитию»: full matrix, whatever it changed", () => {
-    expect(decide({ event: "pull_request", labels: ["починка", "к-влитию"], changedSpecs: [] })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2] });
+    expect(decide({ event: "pull_request", labels: ["починка", "к-влитию"], changedSpecs: [] })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2, 3] });
   });
   it("a PR without the label that changed specs: only those, all 6 views in one job", () => {
     const r = decide({ event: "pull_request", labels: ["починка"], changedSpecs: ["469-date-field.cjs", "163-visit-checklist-office.cjs"] });
@@ -86,7 +86,7 @@ describe("e2eScope.decide: fast mode until the launch (#3220) — a push to main
     expect(yml).toContain('[ "${{ github.event_name }}" = "push" ] && [ "$bundle" = "skipped" ]; then bundle=success; fi');
   });
   it("strict mode (before stage 6): a push to main runs the full matrix again", () => {
-    expect(decide({ event: "push", labels: [], changedSpecs: ["68-a.cjs"], fast: false })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2] });
+    expect(decide({ event: "push", labels: [], changedSpecs: ["68-a.cjs"], fast: false })).toMatchObject({ mode: "full", views: SIX, parts: [1, 2, 3] });
   });
   it("checks.yml gives the CLI what the push brought (before..after)", () => {
     expect(yml).toContain("BEFORE_SHA: ${{ github.event.before }}");
@@ -149,12 +149,17 @@ describe("checks.yml wiring", () => {
     // the quick checks do not look at the draft state
     for (const j of ["pause", "fast", "numbers", "rule22", "scenarios"]) expect(job(j)).not.toContain("draft");
   });
+  it("the shard's total is the number of parts e2eScope gives: otherwise a part of the specs never runs", () => {
+    const n = decide({ event: "schedule", labels: [], changedSpecs: [] }).parts.length;
+    expect(job("e2e")).toContain("--shard=${{ matrix.part }}/" + n);
+  });
+
   it("view «all» runs only the PR's specs at all 6 views (--all-layouts); other views keep width/theme/shard", () => {
     const e = job("e2e");
     expect(e).toContain("SPECS: ${{ needs.changes.outputs.specs }}");
     expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}");
     expect(e).toMatch(/if \[ "\$view" = "all" \]; then[\s\S]*node e2e\/run\.cjs --no-build --all-layouts \$SPECS/);
-    expect(e).toMatch(/node e2e\/run\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/2/);
+    expect(e).toMatch(/node e2e\/run\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/3/);
   });
   it("08-layouts (all 6 views by itself) runs once in the full matrix: other views set E2E_OWN_LAYOUTS=0 except 390-dark", () => {
     expect(yml).toMatch(/\[ "\$view" = "390-dark" \] \|\| export E2E_OWN_LAYOUTS=0/);
