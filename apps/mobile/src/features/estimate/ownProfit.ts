@@ -3,23 +3,14 @@
  * discount, without tax: revenue − cost = profit (#5516, founder 30.12); a section — only the lines whose cost is known. Pure: test/ownProfit5146.test.ts. Never in the document: the
  * screen counts it only for who sees costs and not on «Как увидит клиент» (`show`).
  */
-import { countedSections, isSubsection, optionProfit, wholePct, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart, type WholeProfit } from "@octo/estimating-engine";
-import { lineOpen } from "../estimateDoc";
+import { countedSections, isSubsection, wholePct, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart, type WholeProfit } from "@octo/estimating-engine";
+import { optionResult, type ProfitResult } from "../estimateDoc";
 import { profitFacts } from "./lineProfitWords";
-
-/**
- * The lines as the profit reads them: one that waits for the client's choice (#5314) has no price and no cost yet — whatever stands in
- * it is no expense; a cost typed before the name counts at once (a line with no name and no price is blank to the engine).
- */
-const forProfit = (o: CustomOption): CustomOption => ({
-  ...o,
-  lines: o.lines.map((l) => (l.unitPriceCents !== 0 ? l : lineOpen(l) ? { ...l, unitCostCents: undefined } : l.unitCostCents && !l.name.trim() ? { ...l, name: "—" } : l)),
-});
 
 export interface OwnProfit {
   whole: WholeProfit;
-  /** what stands on the last line: the profit or the loss; «none» — no cost is written yet; «spend» — nothing is sold here, only spent */
-  result: "profit" | "loss" | "none" | "spend";
+  /** what stands on the last line (`optionResult`, the estimate's card the same) */
+  result: ProfitResult;
   /** what the cost is made of: the materials in one sum, every other line by its name (a $0 one is left out) */
   materialCents: number;
   costs: { id: string; name: string; costCents: number }[];
@@ -31,10 +22,9 @@ export interface OwnProfit {
 
 export function ownProfit(x: { option: CustomOption; settings: CustomSettings; show: boolean; title: (s: EstimateSection) => string; loose: string }): OwnProfit | null {
   if (!x.show) return null;
-  // nothing in the estimate yet: no «$0 cost, $0 profit»
-  if (!x.option.lines.some((l) => l.unitPriceCents !== 0 || !!l.unitCostCents)) return null;
-  const p = optionProfit(forProfit(x.option), x.settings);
-  if (!p.total.counted) return null;
+  const r = optionResult(x.option, x.settings);
+  if (!r) return null;
+  const { profit: p, result } = r;
   const parts = [
     ...countedSections(x.option).filter((s) => !isSubsection(s)).map((s) => ({ id: s.id, title: x.title(s), part: p.bySection[s.id]! })),
     { id: "", title: x.loose, part: p.unsectioned },
@@ -43,7 +33,7 @@ export function ownProfit(x: { option: CustomOption; settings: CustomSettings; s
   const name = new Map(x.option.lines.map((l) => [l.id, l.name.trim()]));
   return {
     whole: w,
-    result: !p.total.known ? "none" : p.total.expenseOnly && w.revenueCents <= 0 ? "spend" : w.profitCents < 0 ? "loss" : "profit",
+    result,
     materialCents: w.costs.reduce((n, c) => n + (c.group === "material" ? c.costCents : 0), 0),
     costs: w.costs.filter((c) => c.group !== "material" && c.costCents !== 0).map((c) => ({ id: c.id, name: name.get(c.id) ?? "", costCents: c.costCents })),
     sections: parts.length > 1 ? parts : [], addOns: addOnsOut(x.option),

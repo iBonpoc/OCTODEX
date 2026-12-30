@@ -2,6 +2,10 @@
  *  or «not counted» with how many lines have no cost — never an empty place. */
 import { describe, expect, it } from "vitest";
 import { costComplete, firstNoCostLine, profitView } from "../src/features/estimateDoc";
+import { profitValue, profitWords } from "../src/features/estimate/lineProfitWords";
+import { ownProfit } from "../src/features/estimate/ownProfit";
+import { docMoney } from "../src/features/estimate/rowLine";
+import { tFor } from "../src/i18n/translate";
 import type { EstimateDoc } from "../src/data/types";
 
 const settings = { discount: null, tax: { enabled: false, rateBps: 0, groups: { service: false, labor: false, material: false } }, deposit: { kind: "none" } };
@@ -24,13 +28,30 @@ describe("profitView", () => {
     expect(profitView({ marginPct: null, doc: d })).toEqual({ kind: "profit", cents: 5000, pct: "50" });
     expect(profitView({ marginPct: null, doc: d, approval: { optionId: "o", addonIds: ["l2"] } })).toEqual({ kind: "missing", lines: 1 });
   });
-  it("no revenue and a written cost: the loss in money, no percent — never empty, never the server's share", () => {
-    const loss = { kind: "profit", cents: -6000, pct: null };
-    expect(profitView({ marginPct: null, doc: doc([{ unitPriceCents: 0, unitCostCents: 6000, clientVisible: false }]) })).toEqual(loss);
-    expect(profitView({ marginPct: "12.0", doc: doc([{ unitPriceCents: 0, unitCostCents: 6000 }]) })).toEqual(loss);
-    const free = doc([{ unitPriceCents: 10000, unitCostCents: 6000 }]);
-    free.settings = { ...free.settings, discount: { kind: "fixed", cents: 10000 } };
-    expect(profitView({ marginPct: null, doc: free })).toEqual(loss);
+  describe("the card says what the bottom of the editor says — one rule", () => {
+    const hid = { clientVisible: false };
+    const off = (d: EstimateDoc, cents: number): EstimateDoc => ({ ...d, settings: { ...d.settings, discount: { kind: "fixed", cents } } });
+    const ru = tFor("ru");
+    /** the last line of «Только для вас», as TotalsBreakdown writes it */
+    const bottom = (d: EstimateDoc) => {
+      const o = ownProfit({ option: d.options[0]!, settings: d.settings, show: true, title: () => "", loose: "" });
+      if (!o) return null;
+      if (o.result === "spend") return `${ru("est5516.spend")} ${docMoney(o.whole.costCents)}`;
+      return `${ru(o.result === "loss" ? "est5146.own.loss" : "est.tot.profit")} ${profitValue({ profit: o.whole.profitCents, pct: o.whole.pct }, docMoney)}`;
+    };
+    it.each([
+      ["prices, a profit", doc([{ unitPriceCents: 184200, unitCostCents: 95600 }]), "Прибыль $886.00 (48%)"],
+      ["prices, the discount takes the whole revenue", off(doc([{ unitPriceCents: 10000, unitCostCents: 6000 }]), 10000), "Убыток −$60.00"],
+      ["no line has a price", doc([{ unitPriceCents: 0, unitCostCents: 6000 }]), "Расходы $60.00"],
+      ["expenses alone, hidden from the client", doc([{ unitPriceCents: 0, unitCostCents: 5000, ...hid }, { unitPriceCents: 0, unitCostCents: 1000, ...hid }]), "Расходы $60.00"],
+      ["a free job that costs nothing", off(doc([{ unitPriceCents: 10000, unitCostCents: 0 }]), 10000), "Прибыль $0.00"],
+      ["nothing priced, no cost", doc([{ unitPriceCents: 0 }]), null],
+    ])("%s", (_, d, said) => {
+      const v = profitView({ marginPct: null, doc: d });
+      expect(v && v.kind !== "missing" ? profitWords(v, ru, docMoney) : v).toBe(said);
+      expect(bottom(d)).toBe(said);
+    });
+    it("counted from the document — never the server's share instead", () => expect(profitView({ marginPct: "12.0", doc: doc([{ unitPriceCents: 0, unitCostCents: 6000 }]) })).toEqual({ kind: "spend", cents: 6000 }));
   });
   it("the server's share below zero, less than half a percent, is a loss", () => {
     expect(profitView({ marginPct: "-0.3" })).toEqual({ kind: "profit", cents: null, pct: "<1", loss: true });

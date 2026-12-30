@@ -26,8 +26,9 @@ export function profitFacts(
   return { facts: [t(loss ? "est5146.pf.loss" : "est5146.pf.profit", { v: profitValue({ profit: f.profit, pct: f.pct }, money) })], loss };
 }
 
-/** the estimate's card (#5516): «Прибыль $886 (48%)», «Убыток −$114 (−6%)»; the server gave the share alone — «Прибыль 48%» */
-export function profitWords(v: Extract<ProfitView, { kind: "profit" }>, t: Parameters<typeof profitFacts>[1], money: (cents: number) => string): string {
+/** the estimate's card (#5516): «Прибыль $886 (48%)», «Убыток −$114 (−6%)»; the server gave the share alone — «Прибыль 48%»; nothing priced — «Расходы $60» */
+export function profitWords(v: Exclude<ProfitView, { kind: "missing" }>, t: (k: "est5146.pf.profit" | "est5146.pf.loss" | "est5146.own.spend", p: Record<string, string>) => string, money: (cents: number) => string): string {
+  if (v.kind === "spend") return t("est5146.own.spend", { v: money(v.cents) });
   if (v.cents !== null) return profitFacts({ profit: v.cents, pct: v.pct }, t, money)!.facts[0]!;
   const p = v.pct ?? "0";
   return t(v.loss ? "est5146.pf.loss" : "est5146.pf.profit", { v: `${pct(p)}%` });

@@ -7,7 +7,7 @@
  * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
  * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
  * С6. ДАНО мастер или «Как увидит клиент» ТОГДА ни выручки, ни прибыли, ни «не вписана».
- * С7. ДАНО выручки нет, а себестоимость $60.00 ТОГДА карточка говорит «Убыток −$60», без процента; «Сумма не посчитана» — прибыли рядом нет.
+ * С7. ДАНО скидка съела выручку ТОГДА карточка говорит «Убыток −$60», без процента; одни расходы — «Расходы $60», как низ; «Нет цены» — «Расходы», не «Убыток»; «Сумма не посчитана» — прибыли рядом нет.
  */
 const KEY = "octo.db.v5";
 
@@ -32,7 +32,10 @@ exports.run = async (h) => {
   };
   raw.db.estimates.push(make("e5529", lines(15000)), make("e5530", lines(undefined)), make("e5531", lines(115000)), make("e5532", lines(15000), { status: "approved", approval: { optionId: "e5532-o", addonIds: [], name: "Rosa", at: "2026-12-05T17:00:00Z" } }));
   const undecided = { source: { module: "gutters", key: "k5534", hash: "h", open: ["color"] } };
-  raw.db.estimates.push(make("e5533", [L("w", "service", "Wages", 0, 6000, hid)], { totalCents: 0 }), make("e5534", [L("g", "material", "Gutter", 65000, 39000), L("d", "material", "Downspout", 19200, 11600, undecided)], { marginPct: "40.0" })); // i18n-old: ok — a field, not a word
+  const free0 = make("e5535", [L("g", "material", "Gutter", 10000, 6000)], { totalCents: 0 });
+  free0.doc.settings.discount = { kind: "fixed", cents: 10000 };
+  const unpriced = { source: { detached: true, noPrice: true } };
+  raw.db.estimates.push(free0, make("e5536", [L("g", "material", "Gutter", 0, 6000, unpriced)], { totalCents: 0 }), make("e5533", [L("w", "service", "Wages", 0, 6000, hid)], { totalCents: 0 }), make("e5534", [L("g", "material", "Gutter", 65000, 39000), L("d", "material", "Downspout", 19200, 11600, undecided)], { marginPct: "40.0" })); // i18n-old: ok — a field, not a word
   await h.seed(KEY, raw);
 
   // С1
@@ -93,9 +96,18 @@ exports.run = async (h) => {
     await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
     return (await h.text()).replace(/\s+/g, " ");
   };
-  const free = await card("e5533");
+  const free = await card("e5535");
   h.expect(/Убыток −\$60(?!\.?\d)/.test(free) && !/Убыток −\$60 \(/.test(free), "С7: no revenue — the loss in money, no percent");
   await h.shot("no-revenue");
+  const spent = await card("e5533");
+  h.expect(/Расходы \$60(?!\.?\d)/.test(spent) && !/Убыток/.test(spent), "С7: expenses alone — what is spent, not a loss");
+  await h.shot("expenses");
+  const noPrice = await card("e5536");
+  h.expect(/Нет цены/.test(noPrice) && /Расходы \$60(?!\.?\d)/.test(noPrice) && !/Прибыль|Убыток/.test(noPrice), "С7: «Нет цены» — no profit and no loss beside it");
+  await h.go("/estimate/new?id=e5533");
+  await says("est-tot-profit", "Расходы $60.00", "С7: the bottom says the same");
+  await h.go("/estimate/new?id=e5535");
+  await says("est-tot-profit", "Убыток −$60.00", "С7: the bottom says the same of a loss");
   const open = await card("e5534");
   h.expect(/Сумма не посчитана/.test(open) && !/Прибыль|Убыток/.test(open), "С7: the sum is not counted — no profit beside it");
   await h.shot("not-counted");
