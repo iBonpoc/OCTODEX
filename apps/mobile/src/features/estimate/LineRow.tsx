@@ -38,7 +38,7 @@ import { kindWidth, openClip } from "./rowOpen";
  * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Кратко» (the name, the
  * sum, the trash) or «Подробно» (the name, the description, «$12.00 × 86 LF» and the sum, the marks); a tap opens it where
  * it stands (one open); open — «˄ Свернуть», the name and description, one row «Кол-во · Ед. · Цена», the kind and the cost,
- * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль · наценка · маржа» (`LineProfit`; #5146, founder
+ * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
  * 23.12: «внизу каждой позиции хочу видеть, какая маржинальность») — only for who sees costs, never on «Экран для клиента», the PDF
  * or /p/. The screen decides who is open and when a row closes; the row only draws and edits.
  */
@@ -101,8 +101,6 @@ export interface LineRowProps {
   /** #3854: a line that takes work away (a change order's «Убрать из работ»): its sum in the open row with a minus, as the
    *  folded row's `total` (the price is typed as it is; the estimate never passes it) */
   minus?: boolean;
-  /** the template editor: a hidden line is not kept in a template yet (the server does not take it) — no «Скрыть» */
-  noHide?: boolean;
   /** the open row's place in the catalog (not for the tech): in it already, or the choice to save it and what the engine says */
   catalog?: { linked: boolean };
   /** «Добавить в каталог» is in the «⋯» (not the tech's; not for a line that is in the catalog already) */
@@ -205,7 +203,7 @@ function LineRowView(p: LineRowProps) {
   const kept = keptPrice(l);
   const drawnQty = p.clientScreen ? undefined : otherQty(l);
   // one list of what can be done: the «⋯» menu, the swipe and the screen reader's actions all take it (DS Б13, Р2)
-  const acts = rowActions(l, { locked: p.locked, noHide: p.noHide, catalog: p.catalogAdd });
+  const acts = rowActions(l, { locked: p.locked, catalog: p.catalogAdd });
   const META: Record<RowAct, { label: string; icon: IconKey }> = {
     replace: { label: t("est.row.replace"), icon: "refresh" },
     duplicate: { label: t("est.row.duplicate"), icon: "copy" },
@@ -500,11 +498,6 @@ function LineRowView(p: LineRowProps) {
       </View>
       {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the swipe and «⋯ → Скрыть от
           клиента» (a priced one: the item is pale, a press says «Скрыть можно позицию с ценой $0») */}
-      {p.noHide ? (
-        <T v="caption" tone="mut">
-          {t("est.row.hideTpl")}
-        </T>
-      ) : null}
       {p.catalog?.linked ? (
         <>
           <Divider />

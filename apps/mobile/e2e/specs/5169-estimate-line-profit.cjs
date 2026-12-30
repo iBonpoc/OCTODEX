@@ -1,6 +1,6 @@
 /**
  * e2e 5169 — #5146, the founder's words of 23.12, every view, by testID:
- * - the bottom of EVERY line, folded and open: «Прибыль $30.00 · наценка 30% · маржа 23.1%» ($100 with the tax → $130), the quantity
+ * - the bottom of EVERY line, folded and open: «Прибыль $30.00 (23%)» (#5516) ($100 with the tax → $130), the quantity
  *   counts; below the cost — «Убыток»; nothing to count — what is missing, each thing once; on 390 the profit is one line;
  * - an open line with no price or cost: the empty field asks for it — the triangle inside (`-attention`), the words only for the
  *   screen reader, the field no taller; a number typed — it goes; the price stands empty, not «0.00», the sum is «—»;
@@ -31,9 +31,9 @@ exports.run = async (h) => {
   await tid("est-line-full").waitFor({ timeout: 8000 });
 
   /* folded: the figures, the loss, what is missing */
-  h.expect(/Прибыль \$30\.00/.test(await flat("est-profit-full")) && /наценка 30%/.test(await flat("est-profit-full")) && /маржа 23\.1%/.test(await flat("est-profit-full")), `$100 → $130 (${await flat("est-profit-full")})`);
+  h.expect((await flat("est-profit-full")).endsWith("Прибыль $30.00 (23%)") && !/наценка|маржа/i.test(await flat("est-line-full")), `$100 → $130 (${await flat("est-profit-full")})`); // i18n-old: ok — these words must be gone
   h.expect(/Прибыль \$90\.00/.test(await flat("est-profit-three")), `three of them (${await flat("est-profit-three")})`);
-  h.expect(/Убыток \$30\.00/.test(await flat("est-profit-loss")) && /наценка −15\.8%/.test(await flat("est-profit-loss")), `sold below the cost (${await flat("est-profit-loss")})`);
+  h.expect((await flat("est-profit-loss")).endsWith("Убыток −$30.00 (−19%)"), `sold below the cost (${await flat("est-profit-loss")})`);
   h.expect((await tid("est-profit-full").boundingBox()).height < 24, "the profit is one line");
   h.expect((await count('[data-testid="est-profit-none"], [data-testid="est-profit-nocost"]')) === 0, "nothing to count: no figures");
   const none = await flat("est-line-none");
@@ -46,7 +46,7 @@ exports.run = async (h) => {
   await h.shot("list");
   // the folded line read aloud: the name, the sum, the profit or what is missing
   const heard = (id) => tid(`est-line-${id}`).getAttribute("aria-label");
-  h.expect((await heard("full")) === "Line full, $130.00, Прибыль $30.00, наценка 30%, маржа 23.1%", `heard: the profit (${await heard("full")})`);
+  h.expect((await heard("full")) === "Line full, $130.00, Прибыль $30.00 (23%)", `heard: the profit (${await heard("full")})`);
   h.expect((await heard("none")) === "Line none, Нет цены, Нет себестоимости", `heard: what is missing (${await heard("none")})`);
 
   /* the way: no price first, then the cost of the same line, then the next line */
@@ -84,7 +84,7 @@ exports.run = async (h) => {
   await focused("cost", "none");
   await input("cost", "none").fill("0");
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-cost-none-attention"]'), null, { timeout: 3000 });
-  h.expect(/Прибыль \$120\.00/.test(await flat("est-profit-none")) && !/наценка/.test(await flat("est-profit-none")), `$0 is a cost on purpose: all profit, no markup (${await flat("est-profit-none")})`);
+  h.expect((await flat("est-profit-none")).endsWith("Прибыль $120.00 (100%)"), `$0 is a cost on purpose: all profit (${await flat("est-profit-none")})`);
   await p.keyboard.press("Enter");
   await focused("cost", "nocost");
   h.expect(/Нет себестоимости: 1$/.test(await flat("est-problems")) && !/Нет цены/.test(await flat("est-problems")), `only the cost is left (${await flat("est-problems")})`);
@@ -94,14 +94,14 @@ exports.run = async (h) => {
   /* open and full */
   await tid("est-line-full").click();
   await tid("est-collapse-full").waitFor({ timeout: 3000 });
-  h.expect(/маржа 23\.1%/.test(await flat("est-profit-full")) && (await count('[data-testid="est-price-full-attention"], [data-testid="est-cost-full-attention"]')) === 0, "open: the same figures, no field asks");
+  h.expect(/Прибыль \$30\.00 \(23%\)/.test(await flat("est-profit-full")) && (await count('[data-testid="est-price-full-attention"], [data-testid="est-cost-full-attention"]')) === 0, "open: the same figures, no field asks");
   await h.shot("full");
   await line.fold(h);
 
   /* «Как увидит клиент» (its own e2e: 5375) and the technician: nothing of ours */
   await line.editorMenu(h, "est-menu-client");
   await tid("est-client-view").waitFor({ timeout: 3000 });
-  h.expect(!/прибыль|наценка|маржа|себестоимост|убыток/i.test(await tid("est-client-view").innerText()) && (await vis('[data-testid="est-client-view"] [data-testid^="est-profit-"], [data-testid="est-client-view"] [data-testid="est-tot-own"]').count()) === 0, "«Как увидит клиент»: no profit, no cost");
+  h.expect(!/прибыль|наценка|маржа|себестоимост|убыток/i.test(await tid("est-client-view").innerText()) && (await vis('[data-testid="est-client-view"] [data-testid^="est-profit-"], [data-testid="est-client-view"] [data-testid="est-tot-own"]').count()) === 0, "«Как увидит клиент»: no profit, no cost"); // i18n-old: ok — these words must be gone
   // #5294: the technician opens in the editor only an estimate he made himself
   const his = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   his.db.estimates.find((e) => e.id === "e-5169").createdBy = his.db.me;
@@ -110,7 +110,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?id=e-5169");
   await tid("est-line-full").waitFor({ timeout: 8000 });
   h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"]')) === 0, "the technician: no profit, no missing cost");
-  h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines");
+  h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines"); // i18n-old: ok — these words must be gone
   h.expect(!/прибыль|себестоимост/i.test(await heard("full")), "the technician: nothing of it aloud");
 
   /* long words are read whole (design review): the name, «кол-во × цена», a variant and its difference, the cost's label */

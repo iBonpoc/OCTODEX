@@ -154,13 +154,14 @@ export interface FromTemplate {
   doc: EstimateDoc;
   /** ids (in the new doc) of lines whose catalog item is gone: the template's price, «нет в каталоге, проверьте цену» */
   checkPrice: string[];
-  /** ids of lines that were hidden and got a price from the catalog: shown to the client again (the mark «Снова видна клиенту») */
+  /** ids of lines stored hidden with a price (an old or damaged template): shown to the client again (the mark «Снова видна клиенту») */
   unhidden: string[];
 }
 
 /**
  * A new estimate's document from a template (S5t): fresh ids; a line linked to the catalog takes the CURRENT catalog
- * price (PRD 05 EST-02) and cost; a line without a link keeps the template's price and cost (`costs`: the template's
+ * price (PRD 05 EST-02) and cost — none in the catalog: the template's (#5516); a line hidden in the template stays hidden at $0. A line
+ * without a link keeps the template's price and cost (`costs`: the template's
  * side table, empty for who does not see costs). Costs never reach a phone that may not see them.
  * `hidden` (#5146, a technician) — the template's lines whose price the server did not give: 0 is «not known», the price is to be checked.
  */
@@ -173,14 +174,17 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       const id = uid();
       const { unitCostCents: _c, ...rest } = l;
       const line: CustomLine = { ...rest, id, selected: l.optional ? false : l.selected };
-      const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents;
+      // a line hidden from the client is $0 on purpose: «нет цены» is not for it, and it does not hold the send (#5516)
+      const np = l.id.startsWith(UNPRICED) && !l.unitPriceCents && !markedHidden(l);
       const mark = noPriceMark();
       if (l.catalogItemId) {
         const it = catalog.find((x) => x.id === l.catalogItemId);
         if (it && it.kind !== "kit") {
-          line.unitPriceCents = catalogUnitPrice(it);
+          // #5516: a line hidden in the template stays hidden at $0 — a price the catalog has got since is not shown (nor billed) to the client
+          line.unitPriceCents = markedHidden(l) ? 0 : catalogUnitPrice(it);
           if (np && !line.unitPriceCents) line.source = mark;
-          const cost = catalogUnitCost(it);
+          // the catalog's cost is today's; none there — the one the template keeps (#5516)
+          const cost = catalogUnitCost(it) ?? costs[l.id];
           if (costsVisible && cost !== undefined) line.unitCostCents = cost;
           return line;
         }
@@ -192,7 +196,7 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       return line;
     }),
   }));
-  // a hidden line takes the catalog price → it is priced, so it is shown again (Р3 п.2: normalizeDoc on every entrance of a document)
+  // normalizeDoc on every entrance of a document (Р3 п.2)
   // the tax never comes from a template (founder 12.11; spec 39 §11.9 п.3, DS §8.7): it is the company's setting (`tax`, #5154), off
   // while it is not given — the client's total is then the sum of the lines
   const made = normalizeDoc({ options, settings: { ...tpl.settings, tax: { ...tax, groups: { ...tax.groups } } }, ...(tpl.note ? { note: tpl.note } : {}) });
