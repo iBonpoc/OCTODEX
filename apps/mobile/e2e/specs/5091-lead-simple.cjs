@@ -6,6 +6,7 @@
  * С3 «Ещё» свёрнуто; «Сохранить» без телефона и с неверным email раскрывает его; введённый email виден в строке.
  * С4 старый лид с услугой: окно открыли и закрыли, «Сохранить» без правок — ничего не записано; текст изменили — он в `message`,
  *    `service` и `serviceItemId` очищены; «Вернуть» возвращает все три.
+ * С5 выезд по работе стоит под «Выезды по работе», не под «Выезды на оценку».
  */
 const { listSearch } = require("../listSearch.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
@@ -98,4 +99,14 @@ exports.run = async (h) => {
   await p.getByTestId("toast").locator('[data-testid="toast-undo"][aria-busy="false"]').first().click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).service === "Old own words", [KEY, id], { timeout: 5000 });
   h.expect((await three()) === before, `С4: «Вернуть» brings all three back (${await three()})`);
+
+  // ---- С5 (п.2 задачи): a job's visit is not under «Выезды на оценку»
+  const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const sample = st2.db.visits[0];
+  st2.db.visits.push({ ...sample, id: "v-estimate", leadId: id, jobId: undefined }, { ...sample, id: "v-job", leadId: id, jobId: st2.db.jobs[0].id });
+  await h.seed(KEY, st2);
+  await h.go(`/lead/${id}`);
+  await tid("lead-job-visits").waitFor({ timeout: 8000 });
+  const rows = (group) => tid(group).locator('[data-testid*="v-job"]').count();
+  h.expect((await rows("lead-job-visits")) > 0 && (await rows("lead-visits")) === 0, "С5: the job's visit stands apart");
 };

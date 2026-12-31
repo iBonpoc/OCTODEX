@@ -5,7 +5,7 @@
  * has, not where they are. Pure.
  */
 import { dsFittings, type ElbowRules } from "./attrs";
-import { drawnLengthIn, type DrawnDownspout, type DrawnRun } from "../geometry";
+import { drawnLengthIn, guardInches, type DrawnDownspout, type DrawnRun } from "../geometry";
 
 /** `new` — goes up; `replace` — goes up and the old one comes off; `remove` — only comes off. «Stays as it is» is not in the drawing's data */
 export type PartWork = "new" | "replace" | "remove";
@@ -27,7 +27,7 @@ type Line = Pick<DrawnRun, "a" | "b" | "lengthIn">;
 const lengthOf = (r: Line) => r.lengthIn ?? drawnLengthIn(r);
 /** the part of a gutter under a gutter guard, 0…1 from its start: the drawing holds the covered inches, not where they lie. 0 — no guard */
 export function guardShare(r: Line & Pick<DrawnRun, "attrs">): number {
-  const g = r.attrs.guardsIn;
+  const g = guardInches(r);
   if (typeof g !== "number" || !(g > 0) || runWork(r) === "remove") return 0;
   return Math.min(1, g / (lengthOf(r) || 1));
 }

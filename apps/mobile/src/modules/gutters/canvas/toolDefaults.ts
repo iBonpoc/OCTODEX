@@ -29,7 +29,8 @@ export function dsFor(ch: Choices, nd?: NewDefaults): DsAttrs {
 
 /** a row of «Новые желоба» changed: the same rules as a gutter's own row (`changeRun`: a new profile takes its size and kit, …) */
 export function patchRun(ch: Choices, nd: NewDefaults, patch: Partial<RunAttrs>): NewDefaults {
-  const { story: _s, facade: _fc, ...rest } = patch; // #4419: the side is where this one hangs, not what the next ones look like
+  // #4419: the side is where this one hangs, not what the next ones look like; #5550: nor what comes off here and its guard — «Весь дом» gives them to a new gutter (workScope.ts)
+  const { story: _s, facade: _fc, tearOff: _to, tearOffBy: _tb, guardsIn: _g, guardBy: _gb, ...rest } = patch;
   return { ...nd, run: changeRun(runFor(ch, 1, nd), rest, ch) };
 }
 
@@ -64,7 +65,8 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
   // silently drop the pipe of every downspout drawn after it (a smaller estimate); «auto» and «Так задумано» are this one's own
   // #495 а PR-2: a rain chain too — what this one is (the next ones stay pipes; the window has no «Новые — так же» on a chain)
   // #535 (code-review): the outlet on choice is each downspout's own (the window «Для новых» has no such field — never passed on unseen)
-  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, chosen: _n, ...looks } = el.attrs; // `chosen`: an older build may have copied it onto a drawn one (#5314)
+  // #5550: whether the old one comes off is asked by the gutter it hangs on (workScope.ts `followHouse`), not by the one drawn before it
+  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, chosen: _n, tearOff: _to, tearOffBy: _tb, ...looks } = el.attrs; // `chosen`: an older build may have copied it onto a drawn one (#5314)
   // #4197: a splash guard is this outlet's own place
   const next = patchDs(ch, nd, looks);
   if (!next.ds) return next;
@@ -79,7 +81,7 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
     const own = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
     if (own) next.ds.chosen = own; else delete next.ds.chosen;
   }
-  const { along: _al2, outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, ...ds } = next.ds;
+  const { along: _al2, outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, tearOff: _to2, tearOffBy: _tb2, ...ds } = next.ds;
   return { ...next, ds: ds as DsAttrs };
 }
 
