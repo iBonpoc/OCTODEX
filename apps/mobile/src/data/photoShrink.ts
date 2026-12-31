@@ -158,7 +158,7 @@ export async function prepareForCloud(img0: PickedImage, web = isWeb(), side = P
 }
 
 /**
- * #5555: the photo of the client's page — only the house with its gutters (the module's `photoCrop`: `px` of a photo `of` this size), never the whole street, at most
+ * #5555: the photo of the client's page — only the part of it the module shows (the module's `photoCrop`: `px` of a photo `of` this size), never the whole street, at most
  * 1600 px. A new JPEG like every photo of the cloud: no place, no camera, no date of the original in it. `uri` — the photo as the app keeps it: it was made by
  * `prepareForCloud`, so it already stands upright; one that does not is refused by its shape.
  */
