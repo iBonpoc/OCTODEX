@@ -288,8 +288,8 @@ function FoldingToolbar() {
   const kinds = pic.map((icon, n) => ({ key: `k${n}`, icon, word: `Kind ${n + 1}`, selected: kind === n, onPress: () => { setKind(n); close(); } }));
   const floors = [0, 1, 2, 3].map((n) => ({ key: `f${n}`, word: `Fl ${n + 1}`, bar: c.drawing.story[n]!, selected: floor === n, onPress: () => { setFloor(n); close(); } }));
   const fold: ToolbarFold | null = !open ? null
-    : open === "floor" ? { at: "floor", before: 2, head: { icon: "close", label: t("common.close"), onPress: close }, options: floors, onClose: close }
-    : { at: "line", before: 1, head: { icon: "sliders", word: t("ds.cv.foldSet"), label: t("ds.cv.foldSet"), onPress: close }, options: kinds, onClose: close };
+    : open === "floor" ? { at: "floor", head: { icon: "close", label: t("common.close"), onPress: close }, options: floors, onClose: close }
+    : { at: "line", head: { icon: "sliders", word: t("ds.cv.foldSet"), label: t("ds.cv.foldSet"), onPress: close }, options: kinds, onClose: close };
   return (
     <View style={{ gap: space[2], alignItems: "flex-start" }}>
       <SummaryPlate label="86′" say={fold ? (open === "floor" ? `Fl ${floor + 1}` : `Line: Kind ${kind + 1}`) : undefined} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: close }}>

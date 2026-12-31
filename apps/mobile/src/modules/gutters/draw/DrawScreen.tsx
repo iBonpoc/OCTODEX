@@ -44,6 +44,7 @@ import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
 import { FoldScrim, Toolbar, type ToolCell, type ToolbarFold } from "@/ui/toolbar";
 import { SummaryPlate } from "@/ui/summaryPlate";
+import { draftFor, foldStands, kindChosen, toolPressed, type FoldKind } from "./toolRow";
 import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { labelTurnDeg, toInner, toOuter, turned, turnPad, type ScreenBox } from "../canvas/outerTurn";
@@ -102,7 +103,7 @@ import { textWidth } from "../canvas/labels";
 import { runWork } from "../canvas/partKind";
 import { fitDrawing, fitKey, frameView, keepFit, sidesKey } from "../canvas/fitDrawing";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
-import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
+import { dropHaptic, foldTipSeen, forgetOldDraft, keepFoldTip, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore, restoreStatus } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, retryPhoto, retryable, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
@@ -1531,7 +1532,7 @@ function DrawCanvas() {
   const winShown = !!newSheet || (!!sel && (wide || sheet));
   const openNew = (tl: Exclude<Tool, "view">) => {
     setSelected(null);
-    setNewDraft(cur.current.newDef);
+    setNewDraft((x) => draftFor(x, cur.current.newDef)); // the open one goes on: «Размер, цвет» over the open column loses no edit
     setNewSheet(tl);
   };
   const closeNew = () => {
@@ -1751,9 +1752,9 @@ function DrawCanvas() {
   };
   /**
    * #5559 (founder 30.12): the row folded out in the toolbar — the kinds of the new gutters / downspouts, or the storeys. A press on a tool only puts it on;
-   * on the one ALREADY in use — its kinds, and «Настройки» under the same finger: one more press there opens the window of the new ones (#4793)
+   * on the one ALREADY in use — its kinds, and «Размер, цвет» under the same finger: one more press there opens the window of the new ones (#4793)
    */
-  const [fold, setFold] = useState<"line" | "ds" | "story" | null>(null);
+  const [fold, setFold] = useState<FoldKind | null>(null);
   /** how far the toolbar is dragged by its grip, px */
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
   /** the storey cell's width (its word makes it wider than the others), measured where it stands natural — the carried plate's frame counts it (#4794) */
@@ -1916,29 +1917,50 @@ function DrawCanvas() {
     if (saidTimer.current) clearTimeout(saidTimer.current);
     saidTimer.current = setTimeout(() => setSaid(null), ms);
   };
-  const unfold = (k: "line" | "ds" | "story") => {
+  const hush = () => { if (saidTimer.current) clearTimeout(saidTimer.current); setSaid(null); };
+  /** «Нажмите ещё раз — виды», once for a company on this phone: as a tool is put on over a drawing (null — not known yet) */
+  const [tipDue, setTipDue] = useState(false);
+  const companyId = company?.id ?? "demo";
+  useEffect(() => {
+    let on = true;
+    void foldTipSeen(companyId).then((seen) => on && setTipDue(!seen));
+    return () => { on = false; };
+  }, [companyId]);
+  const tipDone = () => { if (tipDue) { setTipDue(false); void keepFoldTip(companyId); } };
+  const unfold = (k: FoldKind) => {
     touched.current = mine.current;
-    setSaid(null);
+    hush();
+    if (k !== "story") {
+      tipDone(); // found by itself
+      // the kinds are the new ones': nothing on the drawing is meant, nothing stays picked
+      setSelected(null);
+      setPickedCorner(null);
+    }
     setFold(k);
   };
   const foldUp = () => { touched.current = mine.current; setFold(null); };
   /** the eye's first press on this canvas tells what it is for (founder 30.12: «не понимаю, что означает глаз») */
   const [lookSaid, setLookSaid] = useState(false);
   const lookPress = () => {
+    pick("view");
     if (!lookSaid) {
       setLookSaid(true);
       sayFor(t("mod.gutters.draw.lookFirst"), motion.toastInfoMs);
     }
-    pick("view");
   };
   const toolPress = (tl: Exclude<Tool, "view">) => {
-    if (cur.current.tool === tl) return unfold(tl);
+    if (toolPressed(cur.current.tool, tl) === "unfold") return unfold(tl);
     setToolFresh(true);
     if (freshTimer.current) clearTimeout(freshTimer.current);
     freshTimer.current = setTimeout(() => setToolFresh(false), motion.doubleTapMs + motion.durFast);
     pick(tl);
+    if (tipDue && drawing.runs.length) {
+      tipDone();
+      sayFor(t("mod.gutters.draw.foldTip"), motion.toastInfoMs);
+    }
   };
   const pick = (tl: Tool) => {
+    hush(); // what was said of the tool before
     touched.current = mine.current; // a tool is not a place: a ready drawing opened and «Gutter» pressed at once — the whole house still finds its place (#5521)
     if (tl === "view") setGhost(null);
     // «Водосток» needs the downspouts seen: the layer comes back on (a downspout is never put in the dark, #930 review)
@@ -2285,7 +2307,8 @@ function DrawCanvas() {
   const grow = !side && !wide && !flat;
   const lookWord = lookFits && !side;
   // the row goes with what it was opened over: another tool or pick, the volume, a window, the ruler, the toolbar's other place
-  useEffect(() => setFold(null), [tool, selected, on3, newSheet, at, wide, flat, planRuler.waits, waitRead]);
+  useEffect(() => setFold(null), [tool, on3, newSheet, at, wide, flat, win.width, planRuler.waits, waitRead]);
+  useEffect(() => setFold((x) => (foldStands(x, !!selected) ? x : null)), [selected]);
   // the tools show what is chosen (#1274): the gutter's profile, the downspout's kind
   const open = openOf(drawing);
   const lineIcon = runOpen(runFor(ch, story, newDef)).includes("profile") ? ("xsOpen" as const) : PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
@@ -2294,36 +2317,39 @@ function DrawCanvas() {
   const kindIs = (k: "line" | "ds", kind: string) => t("mod.gutters.draw.foldNew", { what: newWhat(k), kind: kind.replace(/\s+/g, " ") });
   /** the kinds of the new ones as the window «Для новых …» offers them, written by its own rules (`patchRun` / `patchDs`); a drawn «Euro» is offered to no one (#5538) */
   const kindsOf = (k: "line" | "ds") => {
-    const pickKind = (nd: NewDefaults, word: string) => {
+    const pickKind = (same: boolean, write: (x: NewDefaults) => NewDefaults, word: string) => {
       foldUp();
-      setNewDef(nd);
+      const r = kindChosen(same, { def: newDef, draft: newDraft }, write);
+      if (!r) return;
+      if ("draft" in r) return setNewDraft(r.draft); // the open column shows it, «Сохранить» is there
+      setNewDef(r.def);
       sayFor(kindIs(k, word), motion.longPressMs * 3, word.replace(/\s+/g, " "));
     };
     if (k === "line") {
-      const run = runFor(ch, story, newDef), open = runOpen(run).includes("profile");
+      const run = runFor(ch, story, nd), open = runOpen(run).includes("profile");
       return ch.offer.profiles.filter((p) => OFFERED_PROFILES.includes(p)).map((p) => {
         const word = t(`mod.gutters.attr.p.${p}`);
-        return { key: p, icon: PROFILE_ICON[p], word, selected: !open && run.profile === p, onPress: () => pickKind(patchRun(ch, newDef, { profile: p }), word) };
+        const selected = !open && run.profile === p;
+        return { key: p, icon: PROFILE_ICON[p], word, selected, onPress: () => pickKind(selected, (x) => patchRun(ch, x, { profile: p }), word) };
       });
     }
-    const ds = dsFor(ch, newDef), now = dsKindOf(ds.shape, ds.dsStyle), open = dsOpen(ds).includes("kind");
+    const ds = dsFor(ch, nd), now = dsKindOf(ds.shape, ds.dsStyle), open = dsOpen(ds).includes("kind");
     return dsKindsFor(ch.offer.dsStyles, now).map((x) => {
       const word = t(`mod.gutters.attr.kind.${x.key}`);
-      return { key: x.key, icon: x.icon, word, selected: !open && x.key === now.key, onPress: () => pickKind(patchDs(ch, newDef, dsKindPatch(x)), word) };
+      const selected = !open && x.key === now.key;
+      return { key: x.key, icon: x.icon, word, selected, onPress: () => pickKind(selected, (y) => patchDs(ch, y, dsKindPatch(x)), word) };
     });
   };
   const foldRow: ToolbarFold | null = !fold || waitRead ? null
     : fold === "story" ? {
       at: "story",
-      before: 2,
       head: { icon: "close", label: t("mod.gutters.draw.foldClose"), onPress: foldUp },
-      options: ([1, 2, 3, 4] as const).map((n) => ({ key: `story-${n}`, word: t("mod.gutters.draw.storyShort", { n }), bar: c.drawing.story[n - 1]!, label: t("mod.gutters.draw.storyRun", { n }), selected: storyShown.n === n, onPress: () => { foldUp(); toStory(n); } })),
+      options: ([1, 2, 3, 4] as const).map((n) => ({ key: `story-${n}`, word: t("mod.gutters.draw.storyShort", { n }), bar: c.drawing.story[n - 1]!, label: t("mod.gutters.draw.storyRun", { n }), selected: storyShown.n === n, onPress: () => { foldUp(); if (n !== storyShown.n) toStory(n); } })),
       onClose: foldUp,
     }
     : {
       at: fold,
-      before: 1,
-      head: { icon: "sliders", word: t("mod.gutters.draw.foldSet"), label: t("mod.gutters.draw.foldSetA11y", { what: newWhat(fold) }), onPress: () => { foldUp(); openNew(fold); } },
+      head: { icon: "sliders", word: t("mod.gutters.draw.foldSet"), label: t("mod.gutters.draw.foldSetA11y", { what: newWhat(fold) }), onPress: () => { foldUp(); hush(); openNew(fold); } },
       options: kindsOf(fold),
       onClose: foldUp,
     };
@@ -2331,12 +2357,13 @@ function DrawCanvas() {
   const plateWords = !foldRow ? said : fold === "story" ? t(storyShown.say, { n: storyShown.n }) : kindIs(fold!, foldRow.options.find((o) => o.selected)?.word ?? t("mod.gutters.open.sheetTitle"));
   /** the same in a plate too narrow for it: the kind or the storey itself */
   const plateShort = !foldRow ? saidShort : fold === "story" ? t("mod.gutters.draw.storyRun", { n: storyShown.n }) : foldRow.options.find((o) => o.selected)?.word.replace(/\s+/g, " ");
+  const twin = !row && !grow && at === "bottom" && !planRuler.waits && lay.current.tbW > 0;
   const tip = { below: at === "top", sayEnd: side && at === "right" };
   const toolCells: ToolCell[] = [
     { id: "view", testID: "draw-tool-view", icon: "eye", label: t("mod.gutters.draw.look"), a11y: t("mod.gutters.draw.lookA11y"), word: lookWord, say: lookWord || !lookSaid ? undefined : t("mod.gutters.draw.look"), selected: tool === "view", onPress: lookPress, ...tip },
     ...(["line", "ds"] as const).map((k): ToolCell => {
       const label = t(k === "line" ? "mod.gutters.draw.line" : "mod.gutters.draw.downspout");
-      return { id: k, testID: `draw-tool-${k}`, icon: k === "line" ? lineIcon : dsIcon, label, a11y: tool === k ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: t(k === "line" ? "mod.gutters.draw.drawing" : "mod.gutters.draw.placing"), selected: tool === k, opens: tool === k && !closed, disabled: closed, onPress: () => toolPress(k), ...tip };
+      return { id: k, testID: `draw-tool-${k}`, icon: k === "line" ? lineIcon : dsIcon, label, a11y: tool === k ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: tipDue && drawing.runs.length ? undefined : t(k === "line" ? "mod.gutters.draw.drawing" : "mod.gutters.draw.placing"), selected: tool === k, opens: tool === k && !closed, disabled: closed, onPress: () => toolPress(k), ...tip };
     }),
     { id: "story", testID: "draw-story", body: t("mod.gutters.draw.storyShort", { n: storyShown.n }), bar: c.drawing.story[storyShown.n - 1], label: t("mod.gutters.draw.storyCell"), a11y: t(storyShown.say, { n: storyShown.n }), opens: true, onPress: () => unfold("story"), ...tip },
     { id: "undo", testID: "draw-undo", icon: "undo", label: t("mod.gutters.draw.undo"), onPress: doUndo, disabled: !canUndo, off: !canUndo, ...tip },
@@ -2358,6 +2385,7 @@ function DrawCanvas() {
       row={!side}
       stretch={grow}
       held={gripping}
+      covered={!wide && (!!newSheet || sheet)}
       // the carried plate's frame counts the wide cells (#4794), as they stand natural
       onCell={(id, len) => { if (id === "view" && lookWord) lookW.current = len; if (id === "story" && !grow && !side) storyW.current = len; }}
       pointerEvents={waitRead ? "none" : "auto"}
@@ -2905,12 +2933,14 @@ function DrawCanvas() {
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
         {(showPlate || showChecks || plateWords) && !dimOpen ? (
-          <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
+          // over a toolbar that stands by itself in the middle (820 / 1280, at the bottom) the plate is as wide as it: one pair of edges
+          <View pointerEvents={foldRow ? "none" : "box-none"} style={[{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }, twin ? { alignSelf: "center", width: lay.current.tbW } : null]}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool), on «Проверить N» — the checks */}
             <SummaryPlate
               say={plateWords ?? undefined}
               sayShort={plateShort}
+              stretch={twin}
               testID={showPlate ? "draw-summary" : undefined}
               // the figures open the review (`done()`: the drawing is written first); #4819: also with no downspout yet
               // (the «＋ downspout» cell next to the figures is the tool's own zone) and on a phone on its side

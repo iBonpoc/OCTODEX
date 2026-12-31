@@ -1,40 +1,30 @@
 /**
  * #5559 (founder 30.12): the toolbar that folds out — a press on the chosen tool puts its kinds in the row in place of the neighbours. The
- * plate never changes its size: one pure rule says where each option stands inside the closed cells' length (test/toolbarFold.test.ts).
- * The pressed place is kept: the head («Настройки» of a tool, ✕ of the storeys) stands under the finger that opened the row, so a second
- * tap on the same place — a quick one too — is the head's.
+ * plate never changes its size: the options and the head («Размер, цвет» of a tool, ✕ of the storeys) are equal columns of the closed cells'
+ * length (test/toolbarFold.test.ts). The head is the column under the finger that opened the row, so a second tap on the same place — a
+ * quick one too — is the head's.
  */
 export interface FoldSpan { start: number; len: number }
 
 export interface FoldLayout {
-  before: FoldSpan[];
+  options: FoldSpan[];
   head: FoldSpan;
-  after: FoldSpan[];
-  /** the whole length the row needs is there: no option is narrower than its word or the finger's zone */
-  fits: boolean;
+  /** the head's place among the columns: this many options stand before it */
+  before: number;
+  /** the pressed cell and the head's column together: what a quick second tap may touch */
+  again: FoldSpan;
 }
 
-/** `slots` — the closed cells along the plate, `gap` between them, `at` — the pressed one; `head`, `before`, `after` — the least lengths */
-export function foldLayout({ slots, gap, at, head, before, after }: { slots: readonly number[]; gap: number; at: number; head: number; before: readonly number[]; after: readonly number[] }): FoldLayout {
+/** `slots` — the closed cells along the plate, `gap` between them, `at` — the pressed one, `count` — how many options */
+export function foldLayout({ slots, gap, at, count }: { slots: readonly number[]; gap: number; at: number; count: number }): FoldLayout {
   const sum = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
-  const total = sum(slots) + gap * Math.max(0, slots.length - 1);
-  const start = sum(slots.slice(0, at)) + gap * at;
-  const own = slots[at] ?? 0;
-  const len = Math.max(own, head);
-  // a head wider than the cell grows to both sides; where a neighbour's word needs the room, it gives way
-  const lo = sum(before);
-  const hi = total - sum(after) - len;
-  const from = Math.max(lo, Math.min(start + own / 2 - len / 2, hi));
-  const spread = (mins: readonly number[], a: number, room: number): FoldSpan[] => {
-    const more = mins.length ? (room - sum(mins)) / mins.length : 0;
-    let x = a;
-    return mins.map((m) => {
-      const s = { start: x, len: m + more };
-      x += s.len;
-      return s;
-    });
-  };
-  return { before: spread(before, 0, from), head: { start: from, len }, after: spread(after, from + len, total - from - len), fits: lo <= hi };
+  const start = sum(slots.slice(0, at)) + gap * at, own = slots[at] ?? 0;
+  const len = (sum(slots) + gap * Math.max(0, slots.length - 1)) / (count + 1);
+  const before = Math.max(0, Math.min(count, Math.floor((start + own / 2) / len)));
+  const cols = Array.from({ length: count + 1 }, (_, i): FoldSpan => ({ start: i * len, len }));
+  const head = cols[before]!;
+  const from = Math.min(start, head.start);
+  return { options: cols.filter((_, i) => i !== before), head, before, again: { start: from, len: Math.max(start + own, head.start + len) - from } };
 }
 
 /** the option's word in at most two lines: «Traditional Box» → «Traditional», «Box» */

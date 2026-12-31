@@ -650,7 +650,7 @@ async function pickStory(p, n) {
   await p.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 4000 });
 }
 
-/** #5559: the window «Для новых …»: the tool put on, pressed once more — its kinds fold out — and «Настройки», on the same place, pressed */
+/** #5559: the window «Для новых …»: the tool put on, pressed once more — its kinds fold out — and «Размер, цвет», on the same place, pressed */
 async function openToolWindow(p, tool) {
   await pastDoubleTap(p);
   await pickTool(p, tool);

@@ -362,13 +362,15 @@
 | `component.fab` | 52 |
 | `component.dockBtn` | 40 |
 | `component.toolbar.word` | 11 |
+| `component.toolbar.wordCol` | 10 |
 | `component.toolbar.wordLine` | 12 |
 | `component.toolbar.wordTrack` | -0.02 |
-| `component.toolbar.pic` | 28 |
+| `component.toolbar.pic` | 24 |
+| `component.toolbar.cell` | 56 |
 | `component.toolbar.bar.w` | 24 |
 | `component.toolbar.bar.h` | 3 |
 | `component.toolbar.bar.r` | 2 |
-| `component.toolbar.mark` | 10 |
+| `component.toolbar.mark` | 7 |
 | `component.tapeTick` | 16 |
 | `component.sheetRadius` | 24 |
 | `component.modalW` | 380 |

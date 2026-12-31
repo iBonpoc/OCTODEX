@@ -81,7 +81,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.55);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
   await pickStory(p, 2);
-  await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: `Новые линии — этаж 2` }).first().waitFor({ timeout: 5000 });
+  await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: `Новые gutter: этаж 2` }).first().waitFor({ timeout: 5000 });
   h.expect(xsStory1(await runs()), "nothing picked: the gutters stay on story 1");
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-story"]')].some((e) => e.offsetParent && (e.textContent || "").includes("2")), null, { timeout: 5000 });
 

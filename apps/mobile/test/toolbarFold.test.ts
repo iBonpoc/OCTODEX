@@ -1,23 +1,22 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { component, motion, size, space } from "@octo/design-tokens";
+import { component, size, space } from "@octo/design-tokens";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
 import { foldLayout, foldLines, foldWordW, linesOf, type FoldSpan } from "../src/ui/toolbarFold";
 import { plateBox } from "../src/modules/gutters/draw/dropFrame";
 import { DS_KINDS, dsKindPatch, dsKindsFor, OFFERED_PROFILES } from "../src/modules/gutters/canvas/attrs";
-import { patchDs, patchRun } from "../src/modules/gutters/canvas/toolDefaults";
+import { patchDs, patchRun, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
+import { draftFor, foldStands, kindChosen, toolPressed } from "../src/modules/gutters/draw/toolRow";
 import { MODULE_CHOICES } from "../src/modules/gutters/settings";
 
 // #5559 (founder 30.12): the toolbar folds its row out inside the same plate — at every width, at every edge, in the three languages
 const K = component.toolbar;
 const frame = 2 * (space[2] + component.hairline);
-const wordW = (w: string) => Math.max(...foldLines(w).map((l) => foldWordW(l, K.word, K.wordTrack)));
-// the same rule as `foldMin` (ui/toolbar.tsx draws it; React Native does not load here)
-const least = (w: string | undefined, row: boolean) => (!w ? size.hitMin : Math.max(size.hitMin, row ? Math.ceil(wordW(w)) + space[1] : K.pic + foldLines(w).length * K.wordLine));
-
+/** the longest line of an option's word as it is drawn: a row's size, a column's own */
+const wordW = (w: string, row: boolean) => Math.max(...foldLines(w).map((l) => foldWordW(l, row ? K.word : K.wordCol, K.wordTrack)));
+/** the word with its frame round it (`PicWord`) */
+const framed = (w: string, row: boolean) => Math.max(K.cell, wordW(w, row) + 2 * (component.selectedBorder + component.hairline));
 /** the closed cells: a phone's row shares the width, the others stand as they are */
 const PLACES = [
   ...[375, 390, 430].map((w) => ({ name: `${w} at the bottom / top`, row: true, gap: 0, slots: Array<number>(7).fill((w - 2 * space[3] - frame - size.iconMd) / 7), end: 0 })),
@@ -31,32 +30,45 @@ const kinds = (d: Record<string, string>) => ({
 });
 
 describe("the toolbar's row folded out (#5559)", () => {
-  for (const [lang, d] of Object.entries(LANGS)) for (const p of PLACES) it(`${lang}, ${p.name}: four words and «Настройки» stand whole, 44 to the finger, the head under the finger that opened it`, () => {
+  for (const [lang, d] of Object.entries(LANGS)) for (const p of PLACES) it(`${lang}, ${p.name}: equal columns, the words whole and apart, the head under the finger that opened the row`, () => {
     const total = p.slots.reduce((n, x) => n + x, 0) + p.gap * 6;
-    for (const [at, words, head, before] of [[1, kinds(d).line, d["mod.gutters.draw.foldSet"], 1], [2, kinds(d).ds, d["mod.gutters.draw.foldSet"], 1], [3, undefined, undefined, 2]] as const) {
-      const mins = words ? words.map((w) => least(w, p.row)) : Array<number>(4).fill(size.hitMin);
-      const l = foldLayout({ slots: p.slots, gap: p.gap, at, head: least(head, p.row), before: mins.slice(0, before), after: mins.slice(before) });
-      expect(l.fits, `${lang} ${p.name} ${at}`).toBe(true);
-      const all: FoldSpan[] = [...l.before, l.head, ...l.after];
+    for (const [at, words] of [[1, kinds(d).line], [2, kinds(d).ds], [3, undefined]] as const) {
+      const l = foldLayout({ slots: p.slots, gap: p.gap, at, count: 4 });
+      const all: FoldSpan[] = [...l.options.slice(0, l.before), l.head, ...l.options.slice(l.before)];
       // one after another, from the first cell's edge to the last one's: the plate has nothing to grow by
+      expect(all).toHaveLength(5);
       expect(all[0]!.start).toBeCloseTo(0);
       all.forEach((s, i) => i && expect(s.start).toBeCloseTo(all[i - 1]!.start + all[i - 1]!.len));
       expect(all.at(-1)!.start + all.at(-1)!.len).toBeCloseTo(total);
-      for (const s of all) expect(s.len).toBeGreaterThanOrEqual(p.row ? size.hitMin - 0.01 : component.dockBtn);
+      for (const s of all) { expect(s.len).toBeCloseTo(total / 5); expect(s.len).toBeGreaterThanOrEqual(size.hitMin); }
       if (words) {
-        const order = [words[0]!, head!, ...words.slice(1)];
-        // across a column the plate gives its width less the hairlines
-        order.forEach((w, i) => expect(wordW(w), `«${w}»`).toBeLessThanOrEqual(p.row ? all[i]!.len : plateBox().col.w - 2 * component.hairline));
+        const order = [...words.slice(0, l.before), d["mod.gutters.draw.foldSet"], ...words.slice(l.before)];
+        if (p.row) order.forEach((w, i) => i && expect((all[i]!.len - wordW(w, true)) / 2 + (all[i - 1]!.len - wordW(order[i - 1]!, true)) / 2, `«${order[i - 1]}» | «${w}»`).toBeGreaterThanOrEqual(space[1]));
+        // across a column the plate gives its width less the hairlines: the frame stands in it
+        else for (const w of order) expect(framed(w, false), `«${w}»`).toBeLessThanOrEqual(plateBox().col.w - 2 * component.hairline);
+        if (!p.row) expect(total / 5).toBeGreaterThanOrEqual(K.cell);
       }
-      // the pressed cell's middle is the head's: a second tap there is the head's
-      const mid = p.slots.slice(0, at).reduce((n, x) => n + x + p.gap, 0) + p.slots[at]! / 2;
-      expect(mid - l.head.start).toBeGreaterThan(10);
-      expect(l.head.start + l.head.len - mid).toBeGreaterThan(10);
+      // the pressed cell's middle is the head's, and at once after the opening the whole pressed cell is
+      const cell = p.slots.slice(0, at).reduce((n, x) => n + x + p.gap, 0), mid = cell + p.slots[at]! / 2;
+      expect(mid).toBeGreaterThan(l.head.start);
+      expect(mid).toBeLessThan(l.head.start + l.head.len);
+      expect(l.again.start).toBeLessThanOrEqual(cell);
+      expect(l.again.start + l.again.len).toBeGreaterThanOrEqual(cell + p.slots[at]!);
     }
   });
-  it("12 — the smallest text of the app — does not stand in a column: «Corrugated» is wider than the plate; so the word has its own role (11)", () => {
-    expect(foldWordW("Corrugated", 12, K.wordTrack)).toBeGreaterThan(plateBox().col.w - 2 * component.hairline);
-    expect(foldWordW("Corrugated", K.word, K.wordTrack)).toBeLessThanOrEqual(plateBox().col.w - 2 * component.hairline);
+  it("fewer kinds (the company hangs two): the head is still under the finger, the options still equal", () => {
+    const slots = Array<number>(7).fill(44);
+    for (const count of [1, 2, 3]) for (const at of [1, 2]) {
+      const l = foldLayout({ slots, gap: 0, at, count }), mid = 44 * at + 22;
+      expect(l.options).toHaveLength(count);
+      expect(mid >= l.head.start && mid <= l.head.start + l.head.len).toBe(true);
+    }
+  });
+  it("why the sizes: 12, the smallest text of the app, does not stand in a column even bare; with the frame round it — the column's own only", () => {
+    const col = plateBox().col.w - 2 * component.hairline;
+    expect(foldWordW("Corrugated", 12, K.wordTrack)).toBeGreaterThan(col);
+    expect(framed("Corrugated", true)).toBeGreaterThan(col);
+    expect(framed("Corrugated", false)).toBeLessThanOrEqual(col);
   });
   it("the plate's words: two lines or the short ones, never cut", () => {
     expect(linesOf("Новые gutter: K-Style", 170, 13)).toBe(1);
@@ -64,11 +76,9 @@ describe("the toolbar's row folded out (#5559)", () => {
     expect(linesOf("Corrugated Square", 98, 13)).toBe(2);
     expect(linesOf("Corrugated", 40, 13)).toBe(Infinity);
   });
-  it("no room — it says so, the options never run over each other", () => {
-    expect(foldLayout({ slots: [44, 44], gap: 0, at: 0, head: 60, before: [44], after: [44] }).fits).toBe(false);
-  });
   it("the picture and two lines stand in the plate's height", () => {
-    expect(space[1] + K.pic + 2 * K.wordLine).toBeLessThanOrEqual(plateBox().row.h - 2 * component.hairline);
+    expect(component.hairline + K.pic + 2 * K.wordLine + 2 * component.selectedBorder).toBeLessThanOrEqual(K.cell);
+    expect(K.cell).toBeLessThanOrEqual(plateBox().row.h - 2 * component.hairline);
   });
 });
 
@@ -89,19 +99,37 @@ describe("what a press on an option writes (#5559)", () => {
 });
 
 describe("the row's state (#5559)", () => {
-  const src = readFileSync(join(__dirname, "../src/modules/gutters/draw/DrawScreen.tsx"), "utf8");
-  const bar = readFileSync(join(__dirname, "../src/ui/toolbar.tsx"), "utf8");
   it("only the tool in use folds out; another one is only put on", () => {
-    expect(src).toContain("if (cur.current.tool === tl) return unfold(tl);");
-    expect(src).toContain('opens: tool === k && !closed');
+    expect(toolPressed("line", "line")).toBe("unfold");
+    expect(toolPressed("line", "ds")).toBe("pick");
+    expect(toolPressed("view", "line")).toBe("pick");
   });
-  it("it goes with the tool, the pick, the volume, a window, the ruler and the toolbar's place; the grip folds it first", () => {
-    expect(src).toMatch(/useEffect\(\(\) => setFold\(null\), \[tool, selected, on3, newSheet, at, wide, flat, planRuler\.waits, waitRead\]\)/);
-    expect(src).toMatch(/onActivate: \(\) => \{\s*setFold\(null\);/);
+  it("the kinds' row stands when the pick on the drawing is let go, and goes when something is picked; the storeys' row goes with any change of the pick", () => {
+    expect(foldStands("line", false)).toBe(true);
+    expect(foldStands("ds", false)).toBe(true);
+    expect(foldStands("line", true)).toBe(false);
+    expect(foldStands("story", false)).toBe(false);
+    expect(foldStands("story", true)).toBe(false);
+    expect(foldStands(null, false)).toBe(false);
   });
-  it("Esc and Android's «back» put the row away; a quick second tap is only the tool head's", () => {
-    expect(bar).toContain('BackHandler.addEventListener("hardwareBackPress", () => (close.current?.(), true))');
-    expect(bar).toContain("if (!head.word && quiet()) return;");
-    expect(motion.doubleTapMs).toBe(300);
+  const def = patchRun(MODULE_CHOICES, {}, { profile: "k" });
+  const fascia = (nd: NewDefaults) => patchRun(MODULE_CHOICES, nd, { profile: "fascia" });
+  it("the kind already chosen writes nothing at all", () => {
+    let wrote = 0;
+    expect(kindChosen(true, { def, draft: null }, (x) => { wrote++; return x; })).toBeNull();
+    expect(kindChosen(true, { def, draft: def }, (x) => { wrote++; return x; })).toBeNull();
+    expect(wrote).toBe(0);
+  });
+  it("no window — the drawing's own choice; the window «Для новых …» open — its draft, with what was changed there kept", () => {
+    expect(kindChosen(false, { def, draft: null }, fascia)).toMatchObject({ def: { run: { profile: "fascia" } } });
+    const draft = patchRun(MODULE_CHOICES, def, { color: "brown" });
+    const r = kindChosen(false, { def, draft }, fascia);
+    expect(r).toMatchObject({ draft: { run: { profile: "fascia", color: "brown" } } });
+    expect(r).not.toHaveProperty("def");
+  });
+  it("«Размер, цвет» over the open window goes on with its draft; none — from what the drawing uses now", () => {
+    const draft = patchRun(MODULE_CHOICES, def, { color: "brown" });
+    expect(draftFor(draft, def)).toBe(draft);
+    expect(draftFor(null, def)).toBe(def);
   });
 });

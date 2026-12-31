@@ -5,7 +5,7 @@
  * status' only — the alert is `status.warn.text` with the icon and the word.
  */
 import { useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { component, drawing, font, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
@@ -33,6 +33,7 @@ export function SummaryPlate({
   alert,
   say,
   sayShort,
+  stretch,
 }: {
   /** the stats: `PlateStat`s, or one line of words */
   children?: ReactNode;
@@ -51,6 +52,8 @@ export function SummaryPlate({
   say?: string;
   /** said instead when `say` does not stand in two lines of a narrow plate; none — the words take the plate for the while they are shown, never cut */
   sayShort?: string;
+  /** as wide as what it stands in (the toolbar under it, on a wide screen): one pair of edges, «Проверить N» at the right one */
+  stretch?: boolean;
 }) {
   const { c } = useTheme();
   // the height of a button on this width: 40 on a phone, 36 on a tablet / a computer (DS §7.1, rule 3)
@@ -63,14 +66,14 @@ export function SummaryPlate({
   /** the figures are in the plate (it keeps their size) */
   const filled = has && !(words && !fits(words));
   const hidden = words && filled ? { opacity: 0 } : null;
-  const off = words && filled ? ({ pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants", "aria-hidden": true } as const) : undefined;
+  const off = words && filled ? ({ pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants", "aria-hidden": true, ...(Platform.OS === "web" ? { inert: true } : {}) } as object) : undefined;
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
       onLayout={(e) => { const x = e.nativeEvent.layout.width; if (filled) setW(x); }}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: stretch ? "stretch" : "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, ...({ userSelect: "none" } as object), borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
-      {filled || !words ? <View {...off} style={[{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }, hidden]}>
+      {filled || !words ? <View {...off} style={[{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }, stretch ? { flex: 1, justifyContent: "space-between" } : null, hidden]}>
       {children ? (
       <Press
         testID={testID}

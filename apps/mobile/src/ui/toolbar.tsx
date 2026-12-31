@@ -10,14 +10,15 @@
  * grip never move. The head of the row is under the finger that opened it (`toolbarFold.ts`). A cell whose press opens a row has the corner mark (`opens`).
  */
 import { type ComponentRef, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Platform, Text, View, type ViewProps } from "react-native";
+import { BackHandler, Platform, Pressable, Text, View, type ViewProps } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { component, drawing, font, motion, radius, size as sizes, space, z } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "@/ui/fill";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import { foldLayout, foldLines, foldWordW, type FoldSpan } from "@/ui/toolbarFold";
+import { spendRelease } from "@/ui/dragTouch";
+import { foldLayout, foldLines, type FoldSpan } from "@/ui/toolbarFold";
 import { useTooltip } from "@/ui/tooltip";
 
 const K = component.toolbar;
@@ -37,9 +38,7 @@ export interface FoldOption {
 export interface ToolbarFold {
   /** the cell it opened from */
   at: string;
-  /** how many options stand before the pressed place */
-  before: number;
-  /** what stands under the finger that opened the row: with a word — a way on («Настройки»), a quick second tap is taken; without — ✕ */
+  /** what stands under the finger that opened the row: with a word — a way on («Размер, цвет»), a quick second tap is taken; without — ✕ */
   head: { icon: IconKey; word?: string; label: string; onPress: () => void };
   options: readonly FoldOption[];
   /** nothing chosen: a touch past the row (`FoldScrim`), Esc, Android's «back» */
@@ -47,14 +46,7 @@ export interface ToolbarFold {
 }
 export type ToolCell = Omit<ToolButtonProps, "grow" | "testID"> & { id: string; testID?: string; /** off, but still heard by the long press */ off?: boolean };
 
-/** what an option takes along the plate at least: its word (a row) or its picture and lines (a column), never less than the finger's zone */
-export function foldMin(o: { word?: string; bar?: string }, row: boolean): number {
-  if (o.bar || !o.word) return sizes.hitMin;
-  const lines = foldLines(o.word);
-  return Math.max(sizes.hitMin, row ? Math.ceil(Math.max(...lines.map((l) => foldWordW(l, K.word, K.wordTrack)))) + space[1] : K.pic + lines.length * K.wordLine);
-}
-
-export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, style, ...rest }: ViewProps & {
+export function Toolbar({ cells, end, fold, row = true, stretch, held, covered, onCell, style, ...rest }: ViewProps & {
   cells: readonly ToolCell[];
   /** after the cells, always there (the grip) */
   end?: ReactNode;
@@ -65,6 +57,8 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, s
   stretch?: boolean;
   /** the grip is held (the toolbar is being carried): the edge is `ink`, `drawing.ringW` thick */
   held?: boolean;
+  /** a window lies over the screen: no tip of a cell stays under its dimming */
+  covered?: boolean;
   /** a cell's length along the plate, as laid out */
   onCell?: (id: string, len: number) => void;
 }) {
@@ -101,6 +95,16 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, s
     }
     // first of all the listeners: this Esc puts the row away, nothing behind it
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        // the row is all there is while it is open: Tab goes round its places, never under the screen's `FoldScrim`
+        const el = box.current as unknown as HTMLElement | null;
+        const stops = el ? [...el.querySelectorAll<HTMLElement>('[role="radio"], [data-testid="fold-head"]')] : [];
+        if (!stops.length) return;
+        const i = stops.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        stops[i < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (i + (e.shiftKey ? stops.length - 1 : 1)) % stops.length]!.focus();
+        return;
+      }
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
       e.stopPropagation();
@@ -146,7 +150,7 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, s
           }}
           style={[stretch ? { flex: 1 } : { flexShrink: 0 }, cellsStyle]}
         >
-          <ToolButton {...b} grow={stretch} onPress={() => { if (Date.now() >= quietTill.current) onPress(); }} />
+          <ToolButton {...b} covered={covered} grow={stretch} onPress={() => { if (Date.now() >= quietTill.current) onPress(); }} />
         </Animated.View>
       ))}
       {fold && at >= 0 && slots.every((n) => n > 0) ? <FoldRow key={fold.at} fold={fold} at={at} slots={slots} gap={gap} row={row} quiet={() => Date.now() < quietTill.current} hush={hush} /> : null}
@@ -155,8 +159,9 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, s
   );
 }
 
-/** the touch past an open row: over the whole screen but the toolbar (which stands at `z.dragged` meanwhile) — it only puts the row away, at the touch
- *  itself: a stroke that begins there draws nothing */
+/** the touch past an open row: over the whole screen but the toolbar (which stands at `z.dragged` meanwhile) — it only puts the row away, as the finger
+ *  goes: a stroke that begins there draws nothing. The browser makes a click of a tap after `touchend`, at the finger's point — the scrim is gone by then
+ *  and the button there took it (CRM review of #5559, e2e 55591): the release is spent here. Not a stop of Tab: the keyboard has Esc */
 export function FoldScrim({ onClose, label }: { onClose: () => void; label: string }) {
   return (
     <View
@@ -165,8 +170,11 @@ export function FoldScrim({ onClose, label }: { onClose: () => void; label: stri
       accessibilityRole="button"
       accessibilityLabel={label}
       onAccessibilityTap={onClose}
+      {...(Platform.OS === "web" ? ({ tabIndex: -1 } as object) : null)}
       onStartShouldSetResponder={() => true}
-      onResponderGrant={onClose}
+      onResponderGrant={() => spendRelease()}
+      onResponderRelease={onClose}
+      onResponderTerminate={onClose}
       style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: z.over }}
     />
   );
@@ -176,17 +184,19 @@ function FoldRow({ fold, at, slots, gap, row, quiet, hush }: { fold: ToolbarFold
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const p = useSharedValue(reduce ? 1 : 0);
+  // a quick second tap is the head's all over the cell that was pressed, not only over the head's column
+  const [fresh, setFresh] = useState(true);
   useEffect(() => {
     if (!reduce) p.value = withTiming(1, { duration: motion.durBase, easing: Easing.bezier(...motion.easeOut) });
+    const id = setTimeout(() => setFresh(false), motion.doubleTapMs);
+    return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once: the row comes
-  const opts = fold.options;
-  const { head } = fold;
-  const key = `${slots.join()}|${at}|${gap}|${row}|${head.word ?? ""}|${opts.map((o) => o.word).join()}`;
-  const lay = useMemo(() => {
-    const min = opts.map((o) => foldMin(o, row));
-    return foldLayout({ slots, gap, at, head: foldMin({ word: head.word }, row), before: min.slice(0, fold.before), after: min.slice(fold.before) });
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key says it all
+  const { head, options } = fold;
+  const key = `${slots.join()}|${at}|${gap}|${options.length}`;
+  const lay = useMemo(() => foldLayout({ slots, gap, at, count: options.length }), [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the key says it all
   const mid = lay.head.start + lay.head.len / 2;
+  const place = (s: FoldSpan) => ({ position: "absolute", ...(row ? { left: s.start, width: s.len, top: 0, bottom: 0 } : { top: s.start, height: s.len, left: 0, right: 0 }) }) as const;
+  const goOn = () => { if (!head.word && quiet()) return; hush(); head.onPress(); };
   const option = (o: FoldOption, s: FoldSpan) => (
     <FoldCell key={o.key} p={p} span={s} from={mid} row={row}>
       <Press
@@ -197,33 +207,41 @@ function FoldRow({ fold, at, slots, gap, row, quiet, hush }: { fold: ToolbarFold
         accessibilityState={{ selected: o.selected }}
         {...(Platform.OS === "web" ? ({ "aria-checked": o.selected } as object) : null)}
         containerStyle={{ flex: 1 }}
-        style={{ flex: 1, alignItems: "center", justifyContent: o.bar || !row ? "center" : "flex-start", paddingTop: o.bar || !row ? 0 : space[1] }}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
       >
         {o.bar ? (
           <View style={[{ minWidth: component.dockBtn, height: component.dockBtn, borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" }, o.selected ? fillStyle(c) : null]}><BarWord word={o.word} color={o.bar} /></View>
         ) : (
-          <PicWord icon={o.icon!} word={o.word} selected={o.selected} />
+          <PicWord icon={o.icon!} word={o.word} row={row} selected={o.selected} />
         )}
       </Press>
     </FoldCell>
   );
+  const line = { position: "absolute", backgroundColor: c.bd } as const;
   return (
     <View testID="toolbar-fold" accessibilityRole="radiogroup" pointerEvents="box-none" style={{ position: "absolute", ...(row ? { left: space[2], right: space[2], top: 0, bottom: 0 } : { top: space[2], bottom: space[2], left: 0, right: 0 }) }}>
-      {opts.slice(0, fold.before).map((o, i) => option(o, lay.before[i]!))}
-      <FoldCell p={p} span={lay.head} from={mid} row={row}>
+      {options.slice(0, lay.before).map((o, i) => option(o, lay.options[i]!))}
+      {/* it stands from the first frame, over the options that come out of it; a hairline at each side: not one more of them */}
+      <View style={[place(lay.head), { zIndex: z.over }]}>
         <Press
           testID="fold-head"
-          onPress={() => { if (!head.word && quiet()) return; hush(); head.onPress(); }}
+          onPress={goOn}
           accessibilityRole="button"
           accessibilityLabel={head.label}
           {...({ "aria-expanded": true } as object)}
           containerStyle={{ flex: 1 }}
-          style={{ flex: 1, alignItems: "center", justifyContent: head.word && row ? "flex-start" : "center", paddingTop: head.word && row ? space[1] : 0 }}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
-          {head.word ? <PicWord icon={head.icon} word={head.word} mut /> : <Icon name={head.icon} s={sizes.iconMd} color={c.mut} />}
+          {head.word ? <PicWord icon={head.icon} word={head.word} row={row} /> : <Icon name={head.icon} s={sizes.iconMd} color={c.ink} />}
         </Press>
-      </FoldCell>
-      {opts.slice(fold.before).map((o, i) => option(o, lay.after[i]!))}
+        {[0, 1].map((n) => (
+          <View key={n} testID="fold-line" pointerEvents="none" style={row ? { ...line, top: space[2], bottom: space[2], width: component.hairline, [n ? "right" : "left"]: 0 } : { ...line, left: space[2], right: space[2], height: component.hairline, [n ? "bottom" : "top"]: 0 }} />
+        ))}
+      </View>
+      {options.slice(lay.before).map((o, i) => option(o, lay.options[lay.before + i]!))}
+      {head.word && fresh ? (
+        <Pressable testID="fold-again" onPress={goOn} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...(Platform.OS === "web" ? ({ tabIndex: -1, "aria-hidden": true } as object) : null)} style={[place(lay.again), { zIndex: z.over }]} />
+      ) : null}
     </View>
   );
 }
@@ -238,19 +256,18 @@ function FoldCell({ p, span, from, row, children }: { p: SharedValue<number>; sp
   return <Animated.View style={[{ position: "absolute", ...(row ? { left: span.start, width: span.len, top: 0, bottom: 0 } : { top: span.start, height: span.len, left: 0, right: 0 }) }, a]}>{children}</Animated.View>;
 }
 
-/** the picture in the place of the frame and its word in at most two lines under it; the word does not grow with the system text — the whole name is in the plate above, which does */
-function PicWord({ icon, word, selected, mut }: { icon: IconKey; word: string; selected?: boolean; mut?: boolean }) {
+/** the picture and its word in at most two lines under it, in one square — the frame of the chosen one goes round both; a longer word makes it wider. The word does not grow
+ *  with the system text — the whole name is in the plate above, which does */
+function PicWord({ icon, word, row, selected }: { icon: IconKey; word: string; row: boolean; selected?: boolean }) {
   const { c } = useTheme();
-  const col = mut ? c.mut : c.ink;
+  const fs = row ? K.word : K.wordCol;
   return (
-    <>
-      <View style={[{ width: component.dockBtn, height: K.pic, borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" }, selected ? fillStyle(c) : null]}>
-        <Icon name={icon} s={component.button.glyph} color={col} />
-      </View>
+    <View testID={selected ? "fold-frame" : undefined} style={[{ minWidth: K.cell, height: K.cell, paddingTop: component.hairline, paddingHorizontal: component.hairline, borderRadius: radius.iconButton, borderWidth: component.selectedBorder, borderColor: "transparent", alignItems: "center" }, selected ? fillStyle(c) : null]}>
+      <View style={{ height: K.pic, justifyContent: "center" }}><Icon name={icon} s={component.button.glyph} color={c.ink} /></View>
       {foldLines(word).map((l) => (
-        <Text key={l} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.families.semibold, fontSize: K.word, lineHeight: K.wordLine, letterSpacing: K.word * K.wordTrack, color: col, textAlign: "center" }}>{l}</Text>
+        <Text key={l} allowFontScaling={false} numberOfLines={1} style={{ fontFamily: font.families.semibold, fontSize: fs, lineHeight: K.wordLine, letterSpacing: fs * K.wordTrack, color: c.ink, textAlign: "center" }}>{l}</Text>
       ))}
-    </>
+    </View>
   );
 }
 
@@ -263,13 +280,13 @@ function BarWord({ word, color }: { word: string; color: string }) {
   );
 }
 
-/** the corner: a press on this cell folds its row out; inside the frame, round as the cell */
+/** the corner: a press on this cell folds its row out; clear of the frame, quiet beside the picture */
 function OpensMark() {
   const { c } = useTheme();
-  const m = K.mark, r = radius.iconButton - component.selectedBorder * 2;
+  const m = K.mark, r = m / 2;
   return (
-    <View testID="tool-opens" pointerEvents="none" style={{ position: "absolute", right: component.selectedBorder, bottom: component.selectedBorder }}>
-      <Svg width={m} height={m}><Path d={`M${m} 0V${m - Math.min(r, m)}Q${m} ${m} ${m - Math.min(r, m)} ${m}H0Z`} fill={c.ink} /></Svg>
+    <View testID="tool-opens" pointerEvents="none" style={{ position: "absolute", right: space[1], bottom: space[1] }}>
+      <Svg width={m} height={m}><Path d={`M${m} 0V${m - r}Q${m} ${m} ${m - r} ${m}H0Z`} fill={c.mut} /></Svg>
     </View>
   );
 }
@@ -291,6 +308,8 @@ export interface ToolButtonProps {
   grow?: boolean;
   disabled?: boolean;
   dim?: boolean;
+  /** a window lies over the screen: the tip is put away */
+  covered?: boolean;
   /** the long-press tip under the cell instead of over it */
   below?: boolean;
   /** a mode: what the press that turns it on says over the cell */
@@ -302,13 +321,13 @@ export interface ToolButtonProps {
   testID?: string;
 }
 
-export function ToolButton({ icon, body, bar, label, a11y, selected, onPress, opens, grow, disabled, dim, below, say, sayEnd, word, testID }: ToolButtonProps) {
+export function ToolButton({ icon, body, bar, label, a11y, selected, onPress, opens, grow, disabled, dim, covered, below, say, sayEnd, word, testID }: ToolButtonProps) {
   const { c } = useTheme();
   const s = component.dockBtn;
   // the one tip of the app (#4864): the mouse after `tipDelayMs`, the keyboard focus, the long press on a touch screen
   const tip = useTooltip(label, { below, size: s, align: sayEnd ? "end" : "start" });
   // another tool is on: this one's word does not stay over what the plate says of the new one
-  useEffect(() => { if (selected === false) tip.hush(); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps -- by the choice alone
+  useEffect(() => { if (selected === false || covered) tip.hush(); }, [selected, covered]); // eslint-disable-line react-hooks/exhaustive-deps -- by the choice alone
   return (
     <Press
       testID={testID}
@@ -341,7 +360,7 @@ export function ToolButton({ icon, body, bar, label, a11y, selected, onPress, op
         {word && !body ? <T v="caption" w="semibold" tone={selected ? undefined : "mut"} numberOfLines={1}>{label}</T> : null}
         {opens ? <OpensMark /> : null}
       </View>
-      {tip.bubble}
+      {covered ? null : tip.bubble}
     </Press>
   );
 }

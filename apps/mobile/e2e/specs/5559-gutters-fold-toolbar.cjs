@@ -1,7 +1,7 @@
 /**
  * e2e 5559 — the canvas toolbar folds out (#5559, the founder 30.12: «мне не нравится… увеличивается размер этой панели», «как мне зайти в настройки»). Every view:
  * - a press on the tool in use puts its kinds in the row in place of the neighbours; the plate, its place and the sums' plate over it keep their size to the pixel;
- * - a kind chosen — the next gutter is of it, with the size and the hanger the window would give; the drawn one is not changed; «Настройки» stands under the same finger:
+ * - a kind chosen — the next gutter is of it, with the size and the hanger the window would give; the drawn one is not changed; «Размер, цвет» stands under the same finger:
  *   two quick taps open the window «Для новых …»;
  * - «Эт» folds the four storeys out: the picked gutter goes to the chosen one, «Вернуть» and one «Назад» bring it back; ✕ and Esc change nothing;
  * - a touch past the row only puts it away: nothing is drawn or picked, also when it goes on as a stroke;
@@ -9,7 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick } = require("../gutters.cjs");
+const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, winSave, unpick } = require("../gutters.cjs");
 const { sheetGone, escOnPage } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -35,7 +35,12 @@ exports.run = async (h) => {
     const bad = await p.evaluate(() => {
       const f = [...document.querySelectorAll('[data-testid="toolbar-fold"]')].find((e) => e.getClientRects().length), bar = f.closest('[role="toolbar"]').getBoundingClientRect(), grip = document.querySelector('[data-testid="draw-grip"]').getBoundingClientRect(), out = [];
       const col = bar.height > bar.width;
-      const cells = [...f.querySelectorAll('[data-testid^="fold-"]')].map((e) => ({ id: e.dataset.testid, r: e.getBoundingClientRect(), texts: [...e.querySelectorAll("*")].filter((x) => !x.childElementCount && x.textContent) }));
+      const frame = f.querySelector('[data-testid="fold-frame"]')?.getBoundingClientRect();
+      if (frame && (frame.left < bar.left || frame.right > bar.right || frame.top < bar.top || frame.bottom > bar.bottom || frame.height < 55 || frame.width < 55)) out.push(`the frame ${JSON.stringify(frame)} is not in the plate`);
+      const lens = cells0(f).map((r) => (col ? r.height : r.width));
+      if (Math.max(...lens) - Math.min(...lens) > 1) out.push(`the places are not equal: ${lens.map(Math.round)}`);
+      function cells0(x) { return [...x.querySelectorAll('[role="radio"], [data-testid="fold-head"]')].map((e) => e.getBoundingClientRect()); }
+      const cells = [...f.querySelectorAll('[role="radio"], [data-testid="fold-head"]')].map((e) => ({ id: e.dataset.testid, r: e.getBoundingClientRect(), texts: [...e.querySelectorAll("*")].filter((x) => !x.childElementCount && x.textContent) }));
       if (cells.length !== 5) out.push(`${cells.length} places`);
       for (const [i, c] of cells.entries()) {
         if ((col ? c.r.height : c.r.width) < 43.5) out.push(`${c.id} ${Math.round(c.r.width)}×${Math.round(c.r.height)}`);
@@ -111,6 +116,8 @@ exports.run = async (h) => {
   await folded();
   h.expect((await tid("plate-say").innerText()).trim() === "Новые gutter: Half Round", "the plate says the kind just chosen");
   await still("a kind chosen");
+  // while it says words the plate is not pressed (the figures under them open the review)
+  { const url = p.url(); await p.mouse.click(...(await mid("draw-summary-box"))); await settle(p); h.expect(p.url() === url && (await tid("draw-surface").count()) === 1 && (await runs()).length === 1, "the plate's words are not a button"); }
   await tid("plate-say").waitFor({ state: "detached", timeout: 5000 });
   await stroke(0.42);
   await skipLength(p);
@@ -119,6 +126,29 @@ exports.run = async (h) => {
   h.expect(second.attrs.profile === "half_round" && second.attrs.hanger !== first.attrs.hanger, `the next gutter is Half Round with its own hanger (${second.attrs.profile}, ${second.attrs.hanger})`);
   h.expect((await runs()).find((r) => r.id === first.id).attrs.profile === "k", "the drawn one is as it was");
 
+  // the kind already chosen: put away, nothing is written — not a word, nothing in the queue
+  {
+    const db = () => p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); return JSON.stringify([s.db.moduleData, s.outbox ?? null]); }, KEY);
+    await settle(p);
+    const was = await db();
+    await open("draw-tool-line");
+    await pastDoubleTap(p);
+    await tid("fold-half_round").click();
+    await folded();
+    await settle(p);
+    h.expect((await db()) === was && (await p.getByTestId("plate-say").count()) === 0, "the chosen kind pressed again writes nothing");
+  }
+  // the kinds are the new ones': a gutter picked on the drawing is let go, the row stands
+  { const b = await p.locator(`[id="run-${first.id}"]`).first().boundingBox(); await pastDoubleTap(p); await p.mouse.click(b.x + b.width * 0.4, b.y + b.height / 2); }
+  await tid("draw-selected").first().waitFor({ timeout: 4000 });
+  await open("draw-tool-line");
+  await p.getByTestId("draw-selected").first().waitFor({ state: "detached", timeout: 4000 });
+  h.expect((await tid("fold-head").count()) === 1, "the pick is let go, the row stands");
+  // the keyboard: Tab goes round the row, never under the screen
+  { const seen = []; for (let i = 0; i < 6; i++) { seen.push(await p.evaluate(() => document.activeElement?.closest("[data-testid]")?.dataset.testid)); await p.keyboard.press("Tab"); } h.expect(new Set(seen.slice(0, 5)).size === 5 && seen.every((x) => /^fold-/.test(x || "")) && seen[5] === seen[0], `Tab goes round the row (${seen.join(", ")})`); }
+  await escOnPage(p);
+  await folded();
+
   // two quick taps on the same place — the window; «Закрыть» — back
   await pastDoubleTap(p);
   { const at = await mid("draw-tool-line"); await p.mouse.dblclick(...at); }
@@ -126,7 +156,28 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("toolbar-fold").count()) === 0, "the row is put away under the window");
   h.expect((await tid("attr-profile-half_round").first().locator("xpath=descendant-or-self::*[@aria-checked or @aria-pressed or @aria-selected]").evaluateAll((e) => e.some((x) => ["aria-checked", "aria-pressed", "aria-selected"].some((k) => x.getAttribute(k) === "true")))), "the window has the kind chosen in the row");
   await h.shot("window");
-  await winClose(p);
+  if (h.layout.width > 390) {
+    // the column stays beside the canvas: a kind of the row goes into its draft, its own edit is kept, nothing is the drawing's until «Сохранить»
+    const kind = (k) => tid(`attr-profile-${k}`).first().locator("xpath=descendant-or-self::*[@aria-checked]").first().getAttribute("aria-checked");
+    await tid("attr-profile-box").first().click();
+    await open("draw-tool-line");
+    h.expect((await p.getByTestId("fold-box").getAttribute("aria-checked")) === "true", "the row shows the draft's kind");
+    await pastDoubleTap(p);
+    await tid("fold-fascia").click();
+    await folded();
+    h.expect((await kind("fascia")) === "true", "the open column shows the kind chosen in the row");
+    h.expect(!(await tid("draw-tool-line").innerHTML()).includes("NaN") && (await tid("attr-win-save").count()) === 1, "«Сохранить» is still to be pressed");
+    { const at = await mid("draw-tool-line"); await pastDoubleTap(p); await p.mouse.dblclick(...at); }
+    await folded();
+    h.expect((await kind("fascia")) === "true", "«Размер, цвет» over the open column keeps its draft");
+    await winSave(p);
+    await p.getByTestId("draw-new-defaults").first().waitFor({ state: "detached", timeout: 5000 });
+    await open("draw-tool-line");
+    h.expect((await p.getByTestId("fold-fascia").getAttribute("aria-checked")) === "true", "saved: Fascia is the drawing's");
+    await pastDoubleTap(p);
+    await tid("fold-half_round").click();
+    await folded();
+  } else await winClose(p);
   await sheetGone(p);
 
   // the downspout: another tool is only put on; then its kinds
