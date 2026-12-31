@@ -106,7 +106,9 @@ describe("unit:gutterPhotoLayout5555", () => {
   it.each(sheets)("50 линий и 19 downspout, %s: ничего не потеряно", (_, sheet) => {
     expect([FIFTY.runs.length, FIFTY.downspouts.length]).toEqual([50, 19]);
     const t = performance.now();
-    check(FIFTY, sheet);
+    const l = check(FIFTY, sheet);
+    // a tight place takes the lengths of its own lines only, not of the whole page
+    expect(l.unplaced.length).toBeLessThanOrEqual(sheet === PHOTO_SHEETS.phone ? 6 : 0);
     // a wide bound: a search that grew out of hand fails here, not a slow machine
     expect(performance.now() - t).toBeLessThan(15_000);
   });
@@ -137,6 +139,25 @@ describe("unit:gutterPhotoLayout5555", () => {
     expect(l.unplaced).toEqual([]);
     const sw = (story: string) => new Set(all(l, "gutter").filter((g) => g.ink === story).map((g) => g.sw));
     expect([sw("story1"), sw("story2")]).toEqual([new Set([sheet.line * 2]), new Set([sheet.line])]);
+  });
+
+  it.each(sheets)("стена в 3 и 4 этажа, %s: линия шире на каждый этаж над ней, цвет каждой виден с обеих сторон", (_, sheet) => {
+    const box = [[0, 0], [40, 0], [40, 24], [0, 24]] as const;
+    for (const n of [3, 4]) {
+      const l = check(house(Array.from({ length: n }, (_x, i) => [i + 1, true, box] as const), [[0, 12, 1], [40, 12, n]]), sheet);
+      for (let s = 1; s <= n; s++) expect(new Set(all(l, "gutter").filter((g) => g.ink === `story${s}`).map((g) => g.sw)), `${s} of ${n}`).toEqual(new Set([sheet.line * (n - s + 1)]));
+    }
+    // two gutters of one storey over it are one storey
+    const half = photoLayout(house([[1, false, [[0, 0], [40, 0]]], [2, false, [[0, 0], [20, 0], [40, 0]]]]), { x: -120, y: 240, w: 720, h: 480 }, sheet);
+    expect(all(half, "gutter").find((g) => g.ink === "story1")!.sw).toBe(sheet.line * 2);
+  });
+
+  it("битая точка, место или длина в записи — без NaN на странице", () => {
+    const bad: Drawing = { runs: [...A.runs.map((r, i) => (i === 0 ? { ...r, lengthIn: NaN } : r)), { ...A.runs[1]!, id: "nan", b: [NaN, 0] }], downspouts: [...A.downspouts, { ...A.downspouts[0]!, id: "dn", atIn: NaN }] };
+    const l = photoLayout(bad, frameOf(A), PHOTO_SHEETS.phone);
+    expect(JSON.stringify(l)).not.toMatch(/null|NaN/);
+    expect(all(l, "gutter")).toHaveLength(A.runs.length);
+    expect(all(l, "downspout")).toHaveLength(A.downspouts.length);
   });
 
   it("30 случайных домов: углы, наклон, 1–4 этажа — ни наложения, ни потери", () => {
@@ -174,10 +195,11 @@ describe("unit:gutterPhotoLayout5555", () => {
     expect(all(off, "corner")).toHaveLength(6);
   });
 
-  it("длина: по фото — целыми футами, вписанная руками — как вписана, в формате компании; нет места и у номера — длина всё равно в таблице", () => {
+  it("длина: по фото — целыми футами вверх, как в смете, вписанная руками — как вписана, в формате компании; нет места и у номера — длина всё равно в таблице", () => {
     const r = A.runs[0]!, { byPhoto: _b, ...hand } = r;
-    expect(clientLength({ ...r, b: [r.a[0] + 317, r.a[1]] })).toBe("26′");
-    expect(clientLength({ ...r, b: [r.a[0] + 7, r.a[1]] })).toBe("7″");
+    expect(clientLength({ ...r, b: [r.a[0] + 313, r.a[1]] })).toBe("27′");
+    expect(clientLength({ ...r, b: [r.a[0] + 312, r.a[1]] })).toBe("26′");
+    expect(clientLength({ ...r, b: [r.a[0] + 7, r.a[1]] })).toBe("1′");
     expect(clientLength({ ...hand, lengthIn: 317.5 })).toBe("26′ 5 1/2″");
     expect(clientLength({ ...hand, lengthIn: 120 }, "m")).toBe("3.048 m");
     // a page with no room at all

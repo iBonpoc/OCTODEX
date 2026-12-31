@@ -8,6 +8,7 @@
  *    the drawing and its length goes to the table (`unplaced`).
  * The shapes are this file's own: PR 3 of #5555 gives them their place among the document's pages (features/docPages.ts).
  */
+import { dec, wholeFt } from "@octo/estimating-engine";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { clipSegment, crosses, overlaps, segmentHitsBox, textWidth, type Box } from "../canvas/labels";
 import { partNos } from "../canvas/partNo";
@@ -32,7 +33,8 @@ export type PhotoItem =
   | { t: "label"; of: string; what: "length" | "ds" | "no"; x: number; y: number; w: number; h: number; s: string; fs: number; ink: PhotoInk };
 
 /** a word that has no place on the drawing: a row of the table under it */
-export interface Unplaced { what: "length" | "ds"; id: string; /** the number on the drawing («7», «D3») */ no: string; text: string; story: Story; /** its number stands on the drawing; false — there was no place even for it */ marked: boolean }
+export interface Unplaced { what: "length" | "ds"; id: string; /** the number on the drawing («7», «D3») */ no: string; text: string; story: Story; /** its number stands on the drawing; false — there was no place even for it: nothing on the
+   *  drawing points to this row, so the page MUST show such rows apart, under words of their own («не поместились на чертеже»), never among the numbered ones */ marked: boolean }
 
 /** what of the house the page shows, inches of the canvas (y up): `x`, `y` — the top left corner */
 export interface PhotoFrame { x: number; y: number; w: number; h: number }
@@ -46,13 +48,19 @@ export const PHOTO_SHEETS = {
 
 export interface PhotoLayout { w: number; h: number; items: PhotoItem[]; unplaced: Unplaced[] }
 
+/** the drawing without what is no number (a broken record): a gutter with a broken end is not drawn nor counted, its downspouts neither; a broken length — the drawn one */
+export function sound(d: Drawing): Drawing {
+  const ok = Number.isFinite, runs = d.runs.filter((r) => [...r.a, ...r.b].every(ok)), ids = new Set(runs.map((r) => r.id));
+  return { ...d, runs: runs.map((r) => { if (r.lengthIn === undefined || ok(r.lengthIn)) return r; const { lengthIn: _l, ...rest } = r; return rest; }), downspouts: d.downspouts.filter((x) => ids.has(x.runId) && ok(x.atIn)) };
+}
+
 /**
  * What of the drawing goes on the client's page: the gutters and downspouts that go up (one lying on another — once, as it is counted), their corners as the
  * estimate has them, and the numbers of the drawing — of all its parts, so «D4» here is «D4» on the crew's sheet. A Rain Chain stands in a downspout's place and
  * has its number; an outlet alone is no downspout.
  */
 export function onPage(drawing: Drawing): { runs: DrawnRun[]; downspouts: DrawnDownspout[]; corners: FoundCorner[]; no: { run: ReadonlyMap<string, number>; ds: ReadonlyMap<string, number> }; sideOf: (r: DrawnRun) => "L" | "R" } {
-  const no = partNos(drawing), d = withoutDuplicates(drawing);
+  const no = partNos(drawing), d = withoutDuplicates(sound(drawing));
   const runs = d.runs.filter((r) => runWork(r) !== "remove"), up = new Map(runs.map((r) => [r.id, r]));
   return {
     runs,
@@ -64,10 +72,10 @@ export function onPage(drawing: Drawing): { runs: DrawnRun[]; downspouts: DrawnD
   };
 }
 
-/** a length for the client: read off the photo — whole feet (the page says the lengths are approximate), entered by hand — as it was entered */
+/** a length for the client: read off the photo — whole feet, up, by the estimate's own rule (`wholeFt`, the founder 26.12), entered by hand — as it was entered */
 export function clientLength(r: DrawnRun, fmt: LenFormat = "ftin"): string {
   const n = runLengthIn(r);
-  return fmtLen(r.byPhoto && fmt === "ftin" ? (n >= 12 ? Math.round(n / 12) * 12 : Math.round(n)) : n, fmt);
+  return fmtLen(r.byPhoto && fmt === "ftin" ? wholeFt(dec(n).div(12)).toNumber() * 12 : n, fmt);
 }
 
 type Pt = readonly [number, number];
@@ -107,8 +115,16 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
     // away from the house: the plan's y is turned over on the page
     return { r, a, b, L, u, out: [-u[1] * s, u[0] * s] as Pt, story: storyOf(r.attrs.story) as Story, no: no.run.get(r.id) ?? 0 };
   });
-  // a wall of two storeys: the upper gutter lies right over the lower one — that one is drawn wider, its colour is seen on both sides
-  const lines = drawn.map((l) => ({ ...l, sw: [0.1, 0.3, 0.5, 0.7, 0.9].filter((t) => drawn.some((o) => o.story > l.story && toSeg([l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t], o.a, o.b) < sheet.line / 2)).length > 2 ? sheet.line * 2 : sheet.line }));
+  // a wall of several storeys: the upper gutter lies right over the lower one — each is wider by a line than the one over it, every colour is seen on both sides
+  const over0 = (l: (typeof drawn)[number]) => {
+    const n = new Map<Story, number>();
+    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const p: Pt = [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
+      for (const s of new Set(drawn.filter((o) => o.story > l.story && toSeg(p, o.a, o.b) < sheet.line / 2).map((o) => o.story))) n.set(s, (n.get(s) ?? 0) + 1);
+    }
+    return [...n.values()].filter((x) => x > 2).length;
+  };
+  const lines = drawn.map((l) => ({ ...l, sw: sheet.line * (1 + over0(l)) }));
   const byRun = new Map(lines.map((l) => [l.r.id, l]));
   const pipes = downspouts.map((x) => ({ x, p: at(pointOn(byRun.get(x.runId)!.r, x.atIn)), l: byRun.get(x.runId)! }));
   const circles = opts.corners === false ? [] : corners.map((c) => ({ id: c.id, p: at(c.at) }));
@@ -140,7 +156,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   const h = Math.ceil(fs * 1.4), widthOf = (s: string) => textWidth(s, fs, Math.ceil(fs / 4));
 
   const lineWord = (l: (typeof lines)[number], s: string, what: "length" | "no"): Word => {
-    const w = widthOf(s), ps: (Place | null)[] = [], reach = Math.abs(l.out[0]) * (w / 2) + Math.abs(l.out[1]) * (h / 2) + Math.max(...lines.filter((o) => o === l || (toSeg(l.a, o.a, o.b) < 1 && toSeg(l.b, o.a, o.b) < 1)).map((o) => o.sw)) / 2 + GAP;
+    const w = widthOf(s), ps: (Place | null)[] = [], reach = Math.abs(l.out[0]) * (w / 2) + Math.abs(l.out[1]) * (h / 2) + Math.max(...lines.filter((o) => o === l || toSeg([(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], o.a, o.b) < sheet.line / 2).map((o) => o.sw)) / 2 + GAP;
     const on = (t: number): Pt => [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
     // beside its line, no leader: only where it cannot be read as another's — its own line is the nearest and it stands along it
     for (const side of [1, -1]) for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]) for (const more of [0, fs / 4]) {
@@ -249,6 +265,21 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
       for (const l of free.slice(0, 3)) only.add(l.id);
     }
     if (round === ROUNDS - 2) for (const l of lines) only.add(l.r.id);
+  }
+  // …and back: some of those lines gave their lengths for nothing. Each takes it again where it fits — moving others aside, if nobody loses his place by it
+  looks = 0;
+  for (let again = true; again;) {
+    again = false;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i]!;
+      if (w.what !== "no") continue;
+      const full = long.get(w.of)!, next = words.map((x, j) => (j === i ? full : x)), now = new Map(plan);
+      now.delete(w.key);
+      const p = best(full, now);
+      if (p) now.set(full.key, p); else shift(full, now, new Map(next.map((x) => [x.key, x])));
+      if (!now.has(full.key) || now.size < plan.size) continue;
+      [words, plan, again] = [next, now, true];
+    }
   }
 
   // ---- the page: the lower storeys first, the leaders, the marks, the words on top ----
