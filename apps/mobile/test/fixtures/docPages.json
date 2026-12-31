@@ -1,5 +1,5 @@
 {
- "_": "One rule on the phone and on the server (spec 33 П24.7): test/docPages.test.ts (clientPages, pagesProblem) and T165 in supabase/tests/core_rls.sql (app.doc_pages, app.doc_pages_problem) read this same file. out = what the client may see; problem = why writing is refused (null = it is not). The 3001-shape case is built in both tests (too long for the file). textBytes = the bytes of the server's own text of «in» (jsonb::text), as jsonbTextBytes counts them.",
+ "_": "One rule on the phone and on the server (spec 33 П24.7): test/docPages.test.ts (clientPages, pagesProblem) and T165 in supabase/tests/core_rls.sql (app.doc_pages, app.doc_pages_problem) read this same file. out = what the client may see; problem = why writing is refused (null = it is not). The 3001-shape case is built in both tests (too long for the file). textBytes = the bytes of the server's own text of «in» (jsonb::text), as jsonbTextBytes counts them. The cases «photo: …» (#5555) — `photo` of a page: clientPhoto / photoProblem and app.doc_photo (T829).",
  "cases": [
   {
    "name": "a good page goes whole",
@@ -806,6 +806,2677 @@
     }
    ],
    "textBytes": 691
+  },
+  {
+   "name": "photo: the drawing over the photo goes whole",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "problem": null,
+   "textBytes": 1384
+  },
+  {
+   "name": "photo: colours, addresses, markup and ids drop, writing refused",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core",
+         "id": "r1"
+        },
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "#ff0000",
+         "look": "core"
+        },
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "wavy"
+        },
+        {
+         "t": "line",
+         "x1": "10",
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 0,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "image",
+         "href": "https://evil.test"
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 101,
+         "ink": "corner"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2",
+         "href": "javascript:alert(1)"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 0.5,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": "yes"
+        },
+        5,
+        null
+       ],
+       "parts": "x"
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "T",
+          "value": 5,
+          "b": "yes",
+          "lineId": "l1",
+          "sign": {
+           "t": "dot",
+           "ink": "red"
+          }
+         },
+         {
+          "value": "no title"
+         },
+         "x",
+         {
+          "title": "S",
+          "sign": {
+           "t": "line",
+           "ink": "story1"
+          }
+         }
+        ],
+        "wide": 1,
+        "title": 7
+       },
+       {
+        "title": "no rows"
+       },
+       "x"
+      ],
+      "notes": [
+       "ok",
+       {
+        "x": 1
+       },
+       7
+      ],
+      "src": "https://evil.test/a.jpg",
+      "svg": "<svg onload=alert(1)>",
+      "others": 3
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout"
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "T"
+         },
+         {
+          "title": "S"
+         }
+        ]
+       }
+      ],
+      "notes": [
+       "ok"
+      ]
+     }
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1757
+  },
+  {
+   "name": "photo: a file that is not an id — the page is its white drawing",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "https://evil.test/a.jpg",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1371
+  },
+  {
+   "name": "photo: an id in capitals — refused, one id has one spelling",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0B9A2C1E-5555-4000-8000-00000000ABCD",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1384
+  },
+  {
+   "name": "photo: no file, not an object, null — the white drawing",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    },
+    {
+     "id": "2",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": "x"
+    },
+    {
+     "id": "3",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": null
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    },
+    {
+     "id": "2",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    },
+    {
+     "id": "3",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1493
+  },
+  {
+   "name": "photo: a layout without its box — the white drawing",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 0,
+       "h": 417,
+       "items": []
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": []
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1268
+  },
+  {
+   "name": "photo: more notes than six, more tables than twenty-four — the first ones, writing refused",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       }
+      ],
+      "notes": [
+       "0",
+       "1",
+       "2",
+       "3",
+       "4",
+       "5",
+       "6"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       },
+       {
+        "rows": []
+       }
+      ],
+      "notes": [
+       "0",
+       "1",
+       "2",
+       "3",
+       "4",
+       "5"
+      ]
+     }
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 1330
+  },
+  {
+   "name": "photo: a long word is cut on reading, refused on writing",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    }
+   ],
+   "problem": "long",
+   "textBytes": 1777
+  },
+  {
+   "name": "photo: a page of one option, hollow marks of what the client may add",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": null,
+   "textBytes": 895
+  },
+  {
+   "name": "photo: not proven — kept in the document, not shown to the client",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": [],
+      "unproven": true
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": null,
+   "textBytes": 913
+  },
+  {
+   "name": "photo: an option without a name, a mark that is not «true» — drop, writing refused",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2"
+      },
+      "only": 7,
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": 1
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": false
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": "true"
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": [],
+      "unproven": "yes"
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain"
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 813
+  },
+  {
+   "name": "photo: a page of another app beside it is as it was",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    },
+    {
+     "id": "m:2",
+     "title": "Materials",
+     "w": 1,
+     "h": 1,
+     "items": [],
+     "rows": [
+      [
+       "a",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "where": "14 Oak St",
+      "phone": {
+       "w": 358,
+       "h": 296,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        },
+        {
+         "t": "lead",
+         "x1": 1,
+         "y1": 2,
+         "x2": 3,
+         "y2": 4
+        },
+        {
+         "t": "dot",
+         "x": 10,
+         "y": 20,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 50,
+         "y": 20,
+         "r": 4,
+         "ink": "downspout"
+        },
+        {
+         "t": "word",
+         "x": 60,
+         "y": 5,
+         "w": 30,
+         "h": 15,
+         "s": "12′ 4″",
+         "fs": 12,
+         "ink": "story2"
+        },
+        {
+         "t": "word",
+         "x": 90,
+         "y": 5,
+         "w": 20,
+         "h": 15,
+         "s": "D1",
+         "fs": 12,
+         "ink": "downspout",
+         "full": true
+        }
+       ],
+       "parts": [
+        {
+         "title": "Lengths by number",
+         "rows": [
+          {
+           "title": "Line 7",
+           "value": "2′"
+          }
+         ]
+        }
+       ]
+      },
+      "paper": {
+       "w": 504,
+       "h": 417,
+       "items": [
+        {
+         "t": "line",
+         "x1": 10,
+         "y1": 20.5,
+         "x2": 300,
+         "y2": 20.5,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story2",
+         "look": "core"
+        }
+       ]
+      },
+      "parts": [
+       {
+        "rows": [
+         {
+          "title": "Gutter",
+          "note": "5″ · White",
+          "value": "238 ft",
+          "b": true
+         },
+         {
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          },
+          "title": "1st story",
+          "value": "86 ft"
+         },
+         {
+          "sign": {
+           "t": "box",
+           "ink": "downspout"
+          },
+          "title": "Downspouts",
+          "value": "6",
+          "more": "90 ft",
+          "sub": "D1–D6",
+          "b": true
+         }
+        ]
+       },
+       {
+        "title": "Also included",
+        "rows": [],
+        "wide": true
+       }
+      ],
+      "notes": [
+       "Only the marked edges are included in this estimate.",
+       "Photo: ours"
+      ]
+     }
+    },
+    {
+     "id": "m:2",
+     "title": "Materials",
+     "w": 1,
+     "h": 1,
+     "items": [],
+     "rows": [
+      [
+       "a",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "problem": null,
+   "textBytes": 1472
   }
  ]
 }

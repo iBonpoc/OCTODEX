@@ -4,6 +4,7 @@ import { print as P } from "@octo/design-tokens";
 import { describe, expect, it } from "vitest";
 import type { EstimateDoc } from "../src/data/types";
 import { drawPhoto, drawSign, PHOTO_INKS, photoColor, photoPageHtml, photoRoom, photoSrc, sheetFor, type PhotoPage, type PhotoShape } from "../src/features/photoPage";
+import { clientPhoto, docPhoto, photoProblem } from "../src/features/photoPageRule";
 import { tFor } from "../src/i18n/translate";
 import { PHOTO_SHEETS, photoLayout, type PhotoFrame } from "../src/modules/gutters/view/photoLayout";
 import { photoPages } from "../src/modules/gutters/view/photoPage";
@@ -139,6 +140,15 @@ describe("unit:gutterPhotoPage5555", () => {
     expect(high(4)).not.toContain("and up");
     const html = photoPageHtml(pageOf(A, fA));
     expect(html).toContain("<span>1st story: D1–D3</span><span>2nd story: D4–D6</span>");
+  });
+
+  it("страница модуля проходит правило документа: варианты, «на выбор», не доказано — отправителю, не клиенту", () => {
+    const d = named(docOf(A)), o = d.options[0]!, doc = { ...d, options: [edit(d, "work=corner_cut", { optional: true }).options[0]!, { ...edit(d, "part=gutter", { quantity: "250" }).options[0]!, id: "o2", name: "Better" }, { ...o, id: "o3", name: "Best" }] } as EstimateDoc;
+    const ps = pagesOf(A, fA, doc).map((p) => docPhoto(p, "0b9a2c1e-5555-4000-8000-00000000abcd"));
+    expect(ps.map(photoProblem)).toEqual([false, false, false]);
+    expect(ps.map((p) => [p.option?.id, !!p.only, !!p.unproven])).toEqual([["o1", true, false], ["o2", false, true], ["o3", true, false]]);
+    expect(ps[0]!.phone.items.some((i) => i.t === "dot" && i.opt)).toBe(true);
+    expect(clientPhoto(ps[1])).not.toHaveProperty("unproven");
   });
 
   it("одного цвета линии — вместе: край одной не режет цвет соседней; край не толще, чем сказано", () => {
