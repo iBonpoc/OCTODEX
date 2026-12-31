@@ -48,11 +48,11 @@ exports.run = async (h) => {
     await h.shot(`${name}-sheet`);
     await row.click({ position: { x: 40, y: 12 } });
     await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
-    await tid("draw-ds-load").waitFor({ timeout: 8000 });
-    h.expect((await tid("draw-ds-load").innerText()).includes(label), `the plate «${label}»`);
+    await tid("attr-ds-load").waitFor({ timeout: 8000 });
+    h.expect((await tid("attr-ds-load").innerText()).includes(label), `the row of its window «${label}»`);
     await h.shot(`${name}-plate`);
-    await tid("draw-ds-load").click();
-    await p.getByTestId("draw-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+    await tid("attr-ds-load").click();
+    await p.getByTestId("attr-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   };
 
   await h.go(`/module/gutters/draw?m=${M}`);

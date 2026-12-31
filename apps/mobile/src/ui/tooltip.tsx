@@ -9,14 +9,16 @@ import { tipShows } from "./tooltipRules";
  * `useTooltip` — the one hover tip of the app (DS Б6, Н-51; #4864; was a copy in `ToolButton`): the control's word over (or under) it,
  * `component.tip` (13, padding 8 / 4, up to 220 wide, gap 6), `ov` plate with the hairline. A mouse shows it after `motion.tipDelayMs` 500 and it
  * goes at once on leaving; a keyboard focus shows it at once; a phone shows none by hover (no mouse). `longPress()` is the touch way (the canvas
- * toolbar): the tip stays `motion.longPressMs × 3`. Put `events` on the control (web props) and `bubble` inside the same box.
+ * toolbar): the tip stays `motion.longPressMs × 3`. `say(words)` — the same tip on a press that turned a mode on («Смотреть», #5521): the words in one
+ * line, from the control's edge (`align`) — a phone's edge does not cut them. Put `events` on the control (web props) and `bubble` inside the same box.
  */
-export function useTooltip(label: string, opts: { below?: boolean; size: number }) {
+export function useTooltip(label: string, opts: { below?: boolean; size: number; align?: "start" | "end" }) {
   const { c } = useTheme();
   const { device } = useDevice();
   const [hovered, setHovered] = useState(false);
   const [focusedByKey, setFocusedByKey] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // a finger tap fires an emulated mouseenter with no mouseleave: the mouse events right after a touch are not a mouse
@@ -49,22 +51,25 @@ export function useTooltip(label: string, opts: { below?: boolean; size: number 
         },
       } as object)
     : {};
-  const longPress = () => {
+  const show = (words: string | null) => {
+    setSaid(words);
     setTouched(true);
     if (touchTimer.current) clearTimeout(touchTimer.current);
     touchTimer.current = setTimeout(() => setTouched(false), motion.longPressMs * 3);
   };
+  const longPress = () => show(null);
+  const say = (words: string) => show(words);
+  const own = touched ? said : null;
   const shown = tipShows(device, { hovered, focusedByKey, touched });
-  const bubble: ReactNode = shown ? (
+  const place = { position: "absolute", [opts.below ? "top" : "bottom"]: opts.size + component.tip.gap } as const;
+  const plate = shown ? (
     <View
       pointerEvents="none"
       testID="tooltip"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={{
-        position: "absolute",
-        [opts.below ? "top" : "bottom"]: opts.size + component.tip.gap,
-        alignSelf: "center",
+        ...(own ? {} : { ...place, alignSelf: "center" }),
         maxWidth: component.tip.max,
         paddingVertical: component.tip.py,
         paddingHorizontal: component.tip.px,
@@ -74,8 +79,10 @@ export function useTooltip(label: string, opts: { below?: boolean; size: number 
         borderColor: c.bd,
       }}
     >
-      <T v="caption" w="semibold" style={{ fontSize: component.tip.fs }}>{label}</T>
+      <T v="caption" w="semibold" numberOfLines={own ? 1 : undefined} style={{ fontSize: component.tip.fs }}>{own ?? label}</T>
     </View>
   ) : null;
-  return { events, longPress, bubble };
+  // the said words get the tip's whole width to stand in, not the control's 44
+  const bubble: ReactNode = plate && own ? <View pointerEvents="none" style={{ ...place, [opts.align === "end" ? "right" : "left"]: 0, width: component.tip.max, alignItems: opts.align === "end" ? "flex-end" : "flex-start" }}>{plate}</View> : plate;
+  return { events, longPress, say, bubble };
 }

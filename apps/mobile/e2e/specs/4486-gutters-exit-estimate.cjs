@@ -6,7 +6,7 @@
  *    measurement's card has its step «Обновить смету» (the director's call 16.12: DS Б3, §12.2а п.1).
  * «Готово» is the old way of the same step (spec 3027, 154); the canvas's «‹» is the new one. Finds things by testID; waits on what it checks.
  */
-const { skipLength, savedOnce, freeLead, enableGutters } = require("../gutters.cjs");
+const { skipLength, savedOnce, freeLead, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -22,6 +22,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

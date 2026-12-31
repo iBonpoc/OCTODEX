@@ -102,8 +102,10 @@ exports.run = async (h) => {
   await openSheet();
   // the text, not the button on the right (on 390 the middle of the row is the button)
   await row.click({ position: { x: 40, y: 12 } });
-  await sheetGone(p);
+  // #5546: what fixes it is a row of the gutter's window, opened over the place
+  await tid("attr-ds-load").waitFor({ timeout: 5000 });
   await tid("draw-selected").waitFor({ timeout: 5000 });
+  if (h.layout.width === 390) await pressEscUntilClosed(p);
   const back = await p.waitForFunction((b) => [...document.querySelectorAll('[data-testid="draw-svg"] line:not([id^=halo])')].some((l) => {
     const r = l.getBoundingClientRect();
     return r.width + r.height > 0 && r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height;

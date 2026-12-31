@@ -5,7 +5,7 @@
  * Two lines made longer one after the other: one toast (#5478), the second takes the place of the first; its «Вернуть» takes back ITS line's only.
  * A signed estimate of version 15: «на нижнюю крышу с 1 этажа» is not asked — on the review and on the canvas; of version 16 it is.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.autoDs = true; // about the downspouts the program puts
@@ -31,6 +31,7 @@ exports.run = async (h) => {
   const line = async (at) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at, x0 = b.x + b.width * 0.08, x1 = b.x + b.width * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(x0, y);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(x0 + ((x1 - x0) * i) / 12, y);

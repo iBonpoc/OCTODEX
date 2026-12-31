@@ -5,7 +5,7 @@
  * very edge; the chip and the hints are above it. Here: the toolbar stays where it is while the chip comes and goes, and a gutter
  * right under the «Водосток» cell gets nothing from taps on the cell. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -16,6 +16,7 @@ exports.run = async (h) => {
   const kinds = async () => (await els()).map((e) => e.kind).sort().join(",");
   const runs = (n, what) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === want, [KEY, n], { timeout: 8000 }).catch(() => h.expect(false, what));
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

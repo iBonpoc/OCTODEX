@@ -28,6 +28,7 @@ exports.run = async (h) => {
   const stroke = async (y) => {
     const a = [b.x + b.width * 0.2, y], c = [b.x + b.width * 0.55, y];
     await canvasAt(p, a[0], a[1]);
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(a[0] + ((c[0] - a[0]) * i) / 10, y);

@@ -11,7 +11,7 @@
  * - everything is in the store (DB.moduleData.gutters) and comes back after a reload.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, stands, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK, pickTool } = require("../gutters.cjs");
+const { openProps, stands, skipLength, pickAttr, attrShown, attrChosen, openAttrMore, winSave, enableGutters, dsMore, kindFor, DS_MARK, pickTool, editing } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -28,6 +28,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -196,6 +197,7 @@ exports.run = async (h) => {
     const q = new DOMPoint((n("x1") + n("x2") * 3) / 4, (n("y1") + n("y2") * 3) / 4).matrixTransform(l.getScreenCTM());
     return [q.x, q.y];
   });
+  await editing(p); // a drawing opened again is for looking (#5546)
   await p.mouse.click(at[0], at[1]);
   await waitFor(async () => /Gutter/.test((await tid("draw-selected").count()) ? await tid("draw-selected").innerText() : ""), "the run picked");
   await openAttrs();

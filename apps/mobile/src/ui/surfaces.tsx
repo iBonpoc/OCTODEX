@@ -634,6 +634,7 @@ export function Screen({
   sync,
   footer,
   footerFlush,
+  footerWide,
   place,
   onLeave,
   aside,
@@ -694,6 +695,8 @@ export function Screen({
   /** #4692: the footer edge to edge (the card's `CardBar` — its own sides and the home zone); else the bar sits inside the screen's
    *  sides with the safe zone's fill under it (`ActionBar`) */
   footerFlush?: boolean;
+  /** DS Б14: the panel «Выбрано» stands at the bottom of the list's column from 820 too */
+  footerWide?: boolean;
   /** #5172: the page opens at `y` (as soon as it is tall enough) and tells where it goes — a list a tab press took off (useKeptPlace) */
   place?: { y: number; onY: (y: number) => void };
   /** #2381: asked before the screen's own way up («×», «‹», Esc) goes — `proceed` leaves; not called, the screen stays (an editor with
@@ -781,7 +784,7 @@ export function Screen({
   const { wide, device } = useDevice();
   /** the pinned bar stands only where the phone has no tab bar (docs: NO_TAB_BAR — a form, a full-screen flow), else the two would meet */
   const barAway = useTabBarHidden();
-  const footerOn = !!footer && footerShown(wide, routeName, barAway);
+  const footerOn = !!footer && (footerShown(wide, routeName, barAway) || (wide && !!footerWide));
   /** tablet/desktop: the address bar is pinned above the scroll, with a round «‹» (spec 10, Н2) */
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);
@@ -927,7 +930,9 @@ export function Screen({
           ? null
           : { initials: me?.initials ?? "··", onPress: toMore, label: t("nav.profile"), testID: home ? "home-profile" : "hdr-avatar" };
   const lead =
-    kind === "editor" ? (
+    headerLead ? (
+      headerLead
+    ) : kind === "editor" ? (
       hasUp ? <HeaderClose label={backLabel} onPress={goUp} /> : null
     ) : kind === "object" ? (
       hasUp ? (

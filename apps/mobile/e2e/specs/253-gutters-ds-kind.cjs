@@ -1,8 +1,8 @@
 /**
  * e2e 253 — #929: the downspout's kind is one choice of four (#2412 G1: a field with a menu, no tiles), and the
- * picked kind shows on the bottom bar. Every view.
+ * picked kind is said to a screen reader (#5546: nothing about it at the bottom). Every view.
  * - the downspout's properties: «Вид» on top, its menu has four (rect / round × smooth / ribbed), the smooth rectangular picked;
- * - «Прямой ребристый» → the store says rect + corrugated, the bar says «ребристый · 2×3» with the kind's icon;
+ * - «Прямой ребристый» → the store says rect + corrugated, a screen reader hears «ребристый · 2×3»;
  * - «Круглый ребристый» → round + corrugated, the size follows the shape (3″), the bar «3″»;
  * - «Круглый гладкий» → plain; no item's words run over its frame in the menu;
  * - «Назад» takes the last pick back.
@@ -16,6 +16,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -73,13 +74,12 @@ exports.run = async (h) => {
   await pickAttr(p, "attr-ds-kind", "rectRibbed");
   await stored("the store: rect + corrugated", "a.shape === 'rect' && a.dsStyle === 'corrugated'");
   await markIs(true, true, "rectRibbed");
-  await tid("draw-selected-kind").waitFor({ timeout: 5000 });
-  h.expect(/Corrugated/.test(await bar()) && /2×3/.test(await bar()), `the bar names the kind and the size (${await bar()})`);
+  h.expect(/Corrugated/.test(await bar()) && /2×3/.test(await bar()), `what is picked names the kind and the size (${await bar()})`);
 
   await pickAttr(p, "attr-ds-kind", "roundRibbed");
   await stored("the store: round + corrugated, a round size", "a.shape === 'round' && a.dsStyle === 'corrugated' && a.size === '3'");
   await markIs(false, true, "roundRibbed");
-  h.expect(/Corrugated\s+Round/.test(await bar()) && /3″/.test(await bar()), `the bar: round, corrugated, 3″ (${await bar()})`);
+  h.expect(/Corrugated\s+Round/.test(await bar()) && /3″/.test(await bar()), `what is picked: round, corrugated, 3″ (${await bar()})`);
   h.expect((await attrChosen(p, "attr-ds-kind")) === "roundRibbed", "the picked kind is marked in the menu");
 
   await pickAttr(p, "attr-ds-kind", "roundPlain"); // i18n-old: ok

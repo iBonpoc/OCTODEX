@@ -6,7 +6,7 @@
  * - a property → «Замер»: its own new measurement linked to it.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, pressWhenStill, savedOnce, editDrawing, enableGutters } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, savedOnce, editDrawing, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 // #3615: this spec starts with the module NOT switched on (it checks what is not there yet), then switches it on
@@ -26,6 +26,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * 0.42;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

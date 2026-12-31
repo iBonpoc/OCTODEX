@@ -10,7 +10,7 @@
  * #4793 (founder 20.12): «Для новых …» says «Настройка всего чертежа»; one gutter's window says «Только этот gutter»; one gutter changed
  * alone stays changed, the next new ones follow the drawing's setting; both kept after the drawing is opened again.
  */
-const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters, pickTool, openDsMenu, openProps } = require("../gutters.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -45,27 +45,18 @@ exports.run = async (h) => {
     await gone();
     await sheetGone(p);
   };
-  /** #4793 (director 20.12, review п.(а)): on the phone the plate of the picked one is a button that opens ITS window — the way a screen reader
-   *  reaches it («Свойства» left «⋯»): the window names the same part («Gutter № N» / «Downspout D2») as the plate. On 820/1280 the column
-   *  beside the canvas is that window: the plate is no button there (design-review: «Gutter № 1 ›» never leads to the review) */
-  const plateOpens = async (part) => {
-    if (wide) {
-      // the column's «Сохранить» may leave nothing picked on 820/1280: only a plate that names a part is checked
-      if (!(await tid("draw-selected").count())) return;
-      return h.expect((await tid("draw-summary").first().getAttribute("role")) !== "button", `820/1280: the picked ${part}'s plate is not a button (its column is open)`);
-    }
+  /** what is picked is said to a screen reader (#5546: no plate of it at the bottom) by the name its window has; the window — two taps on the part */
+  const windowNames = async (part) => {
+    if (wide) return; // the column beside the canvas is that window
     await tid("draw-selected").waitFor({ timeout: 5000 });
     const said = (await tid("draw-selected").first().innerText()).replace(/\s+/g, " ").trim();
     const no = (said.match(part === "Downspout" ? /D\d+/ : new RegExp(`${part} № ?\\d+`)) || [])[0]; // one word everywhere: «D2» (#5234)
-    h.expect(!!no, `the plate names the picked ${part} (${said})`);
-    const plate = tid("draw-summary").first();
+    h.expect(!!no, `the picked ${part} is named (${said})`);
     await sheetGone(p);
-    await pastDoubleTap(p);
-    h.expect((await plate.getAttribute("role")) === "button", `the picked ${part}'s plate is a button`);
-    await plate.click();
-    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="attr-panel"]')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 5000 });
+    if (part === "Downspout") await openDsMenu(p); else await openProps(p);
+    await tid("attr-panel").waitFor({ timeout: 5000 });
     const win = (await p.evaluate(() => [...document.querySelectorAll('[aria-modal="true"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.innerText).join(" | "))).replace(/\s+/g, " ");
-    h.expect(win.includes(no), `a press on the plate: the window of ${no} (${win.slice(0, 80)})`);
+    h.expect(win.includes(no), `two taps: the window of ${no} (${win.slice(0, 80)})`);
     await winSave(p); // no edit: closes
     await sheetGone(p);
   };
@@ -90,6 +81,7 @@ exports.run = async (h) => {
   const stroke = async (y) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const a = [b.x + b.width * 0.15, b.y + b.height * y], z = [b.x + b.width * 0.55, b.y + b.height * y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, a[1]);
@@ -168,7 +160,7 @@ exports.run = async (h) => {
   const dsNew = (await dsOf()).find((x) => x.id !== dsBefore.id);
   h.expect(dsNew.attrs.size === "3x4", `the new downspout: 3×4 (${dsNew.attrs.size})`);
   h.expect((await dsOf()).find((x) => x.id === dsBefore.id).attrs.size === dsBefore.attrs.size && dsBefore.attrs.size !== "3x4", `the downspout put before: still ${dsBefore.attrs.size}`);
-  await plateOpens("Downspout"); // the downspout just put is the picked one
+  await windowNames("Downspout"); // the downspout just put is the picked one
   // #4996: kept WITH THE MEASUREMENT (every phone, tablet, the office) — the measurement's row has it
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.measurements || []).some((m) => m.newDefaults?.run?.color === "brown" && m.newDefaults?.ds?.size === "3x4"), KEY, { timeout: 8000 });
   h.expect(true, "#4996: the measurement keeps «Для новых» (brown gutters, 3×4 downspouts)");
@@ -247,7 +239,7 @@ exports.run = async (h) => {
   await winSave(p);
   // #4793 (director 20.12, review п.(а)): the picked gutter's window opens by a press on its plate — the way a screen reader reaches it
   // («Свойства» left «⋯»); on 820/1280 the column is the window (the plate keeps «Просмотр», not checked here)
-  await plateOpens("Gutter");
+  await windowNames("Gutter");
   const had = (await runs()).length;
   // a free height (#4248: the reload fits the drawing with room for its labels — a gutter may lie at 0.7; a stroke started on a line moves it)
   const freeY = await p.evaluate((ys) => {

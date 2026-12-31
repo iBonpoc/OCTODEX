@@ -9,7 +9,7 @@
  * - web: a photo picked before a reload (a dead blob:) is never loaded (CI 08.11); #1523: it is shown again from IndexedDB at a new address.
  * Finds things by testID; waits on what it checks.
  */
-const { openProps, skipLength, winSave, enableGutters } = require("../gutters.cjs");
+const { openProps, skipLength, winSave, enableGutters, pickTool } = require("../gutters.cjs");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
@@ -32,6 +32,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

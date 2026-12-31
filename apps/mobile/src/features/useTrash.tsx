@@ -9,6 +9,7 @@ import type { MenuItem } from "@/ui/overlays";
 import { useToast } from "@/ui/overlays";
 import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
 import { canTrash, trashBlock, type ClientHas, type TrashBlock } from "./trash";
+import { TRASH_NOTE } from "./trashPack";
 
 /** what the toast says after «Удалить» */
 export const TRASH_GONE = {
@@ -16,13 +17,8 @@ export const TRASH_GONE = {
   task: "c5432.gone.task", expense: "c5432.gone.expense", catalog_item: "c5432.gone.catalog",
 } as const satisfies Record<TrashKind, DictKey>;
 
-/** the second line of the pale «Удалить» */
-const NOTE = {
-  signed: "c5432.note.signed", sentOnce: "c5432.note.sent", hasEstimate: "c5432.note.estimate", booked: "c5432.note.booked",
-  wasBooked: "c5432.note.wasBooked", measured: "c5432.note.measured", hasDocs: "c5432.note.hasDocs",
-} as const satisfies Record<TrashBlock, DictKey>;
 /** …and what the press says; what to do — the screen's `way`, or the same words */
-const WHY = {
+export const TRASH_WHY = {
   signed: "c5432.why.signed", sentOnce: "c5432.why.sent", hasEstimate: "c5432.why.estimate", booked: "c5432.why.booked",
   wasBooked: "c5432.why.wasBooked", measured: "c5432.why.measured", hasDocs: "c5432.why.archive",
 } as const satisfies Record<TrashBlock, DictKey>;
@@ -59,7 +55,7 @@ export function useTrash(kind: TrashKind, id: ID | undefined, { after, testID, w
       toast.show(t(TRASH_GONE[kind]), store.trashRecords(kind, [id]));
       return after();
     }
-    const words = [t(WHY[block])];
+    const words = [t(TRASH_WHY[block])];
     // what to do instead (DS §13.2)
     const job = block === "signed" ? db.jobs.find((j) => j.estimateId === id) : undefined;
     if (job) words.push(t("c5432.why.signedDo"));
@@ -71,7 +67,7 @@ export function useTrash(kind: TrashKind, id: ID | undefined, { after, testID, w
     });
   };
   return {
-    items: may ? [{ key: "trash", label: t("c5432.delete"), icon: "trash", destructive: true, undoable: true, ...(block ? { dim: true, note: t(NOTE[block]) } : {}), testID }] : [],
+    items: may ? [{ key: "trash", label: t("c5432.delete"), icon: "trash", destructive: true, undoable: true, ...(block ? { dim: true, note: t(TRASH_NOTE[block]) } : {}), testID }] : [],
     run,
     sheet: <WhyNotSheet why={whyNot} onClose={() => setWhyNot(null)} />,
   };

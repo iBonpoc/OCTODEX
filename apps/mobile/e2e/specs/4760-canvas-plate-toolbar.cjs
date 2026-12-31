@@ -27,13 +27,17 @@ exports.run = async (h) => {
   const tools = vis("showcase-btn-toolbar");
   await tools.evaluate((e) => e.scrollIntoView({ block: "center" }));
   const cells = tools.getByRole("button");
-  h.expect((await cells.count()) === 4, "the toolbar has 4 cells");
+  // «Look» first (#5521), then what draws, the storey, 🗑 — in one row, all inside the screen (390 too)
+  const names = await cells.evaluateAll((es) => es.map((e) => e.getAttribute("aria-label") || e.textContent.trim()));
+  h.expect(names.join(" · ") === "Look · Line · Drop · Floor 1 · Delete", `the cells in their order: ${names.join(" · ")}`);
+  const at = await cells.evaluateAll((es) => es.map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.right, q.top + q.height / 2]; })), vw = p.viewportSize().width;
+  h.expect(at.every((q, i) => q[0] >= 0 && q[1] <= vw && Math.abs(q[2] - at[0][2]) < 1 && (!i || q[0] >= at[i - 1][1] - 1)), `one row, inside ${vw}, none over another: ${JSON.stringify(at)}`);
   const b = await counter();
-  for (let i = 0; i < 3; i++) await cells.nth(i).click();
-  h.expect((await counter()) === b + 3, "the three live cells press");
-  await cells.nth(3).click({ force: true });
-  h.expect((await counter()) === b + 3, "a disabled cell does not press");
-  const pressed = await cells.nth(0).getAttribute("aria-pressed");
+  for (let i = 0; i < 4; i++) await cells.nth(i).click();
+  h.expect((await counter()) === b + 4, "the four live cells press");
+  await cells.nth(4).click({ force: true });
+  h.expect((await counter()) === b + 4, "a disabled cell does not press");
+  const pressed = await cells.nth(1).getAttribute("aria-pressed");
   h.expect(pressed === "true", "the chosen tool says it is pressed");
   const box = await cells.nth(0).boundingBox();
   const zone = await cells.nth(0).getByTestId("press-hit-zone").boundingBox();

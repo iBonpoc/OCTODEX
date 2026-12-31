@@ -130,6 +130,22 @@ function entryOf(db: DB, kind: TrashKind, id: ID, at: string, role: Role): Trash
   }
 }
 
+/** the ids of a pack as the phone has them now: what goes and what stays in its list; one that is not here any more (deleted elsewhere) is in neither */
+export interface TrashCut { go: ID[]; kept: ID[] }
+export function trashCut(db: DB, role: Role, kind: TrashKind, ids: readonly ID[]): TrashCut {
+  const here = [...new Set(ids)].filter((id) => entryOf(db, kind, id, "", role));
+  const may = (id: ID) => canTrash(db, role, kind, id) && !trashBlock(db, kind, id);
+  return { go: here.filter(may), kept: here.filter((id) => !may(id)) };
+}
+/** more than this many at once are asked about first (DS Б14, spec 38 §5.3) */
+export const ASK_FROM = 20;
+/** the pack after its question: while it stood open another phone could have made an estimate — cut by what is known AFTER the answer. null — «Отмена» */
+export async function packAfterAsk(kind: TrashKind, ids: readonly ID[], ask: () => Promise<boolean>, now: () => { db: DB; role: Role }): Promise<TrashCut | null> {
+  if (ids.length > ASK_FROM && !(await ask())) return null;
+  const { db, role } = now();
+  return trashCut(db, role, kind, ids);
+}
+
 /**
  * The third line — what the record is told by (crm review of #5432): an estimate — its number, client, sum; a client and a lead — the address,
  * else the phone; a task — whose it is; an expense — its sum and day. A name is the one this phone has now (a deleted one — its line here).

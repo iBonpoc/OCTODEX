@@ -7,7 +7,7 @@
  * a gutter drawn with the button on 2 is on story 2.
  * Every view. Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters, pressUndo } = require("../gutters.cjs");
+const { skipLength, enableGutters, pressUndo, pickTool } = require("../gutters.cjs");
 const xsStory1 = (xs) => xs.length === 2 && xs.every((e) => Number(e.attrs?.story ?? 1) === 1);
 const KEY = "octo.db.v5";
 
@@ -21,6 +21,7 @@ exports.run = async (h) => {
   const waitStored = (fn, arg, what) => p.waitForFunction(fn, arg, { timeout: 8000 }).catch(async () => h.expect(false, `${what}: ${JSON.stringify((await els()).map((e) => ({ kind: e.kind, story: e.attrs?.story, geom: e.geom })))}`));
   const dsCount = (n, what) => waitStored(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout").length === want, [KEY, n], what);
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

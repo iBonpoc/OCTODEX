@@ -8,7 +8,7 @@
  * - an inside corner says «отбойник» (a splash guard by itself).
  * Finds things by id / testID; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, winSave, winClose, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, winSave, winClose, enableGutters, pickTool } = require("../gutters.cjs");
 
 const { settle } = require("../settle.cjs");
 
@@ -22,6 +22,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -76,7 +77,7 @@ exports.run = async (h) => {
   // the side column (820/1280) keeps its own pair: the end cap's window adds none
   h.expect((await tid("end-sheet").locator("xpath=ancestor::*[.//*[@data-testid='sheet-title']][1]").locator('[data-testid="attr-win-save"]').count()) === 0, "#3830: no «Сохранить» in the end cap's window");
   await tid("end-flip").click();
-  await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830: «Сменить сторону лица» closes the window at once");
+  await waitFor(async () => (await tid("end-sheet").count()) === 0, "#3830: «Повернуть лицевую сторону» closes the window at once");
   await waitFor(async () => {
     const c1 = await caps();
     return Object.keys(c0).every((k) => c1[k] && c1[k] !== c0[k]);

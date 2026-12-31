@@ -55,6 +55,7 @@ export const HELP = {
   invoice: { body: "helpscr.invoice", tech: "c5280.tech.invoice", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   property: { body: "helpscr.property", tech: "c5280.tech.property", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   // groups inside a screen (#890 wave 1b: «?» right after the title of a group — `ListGroup help`)
+  leadsSelect: { body: "c5432.sel.help", to: { href: "/settings/trash", label: "c5432.sel.toTrash" } },
   leadsAction: { body: "helpscr.leadsAction" },
   leadsWork: { body: "helpscr.leadsWork" },
   homeAttention: { body: "helpscr.homeAttention", to: { href: "/triage", label: "helpscr.to.triage" } },
@@ -195,7 +196,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "client/[id].tsx": { ids: ["client"], at: ["src/features/client/ClientCard.tsx"] },
   "invoice/[id].tsx": { ids: ["invoice"], at: ["src/features/invoice/InvoiceCard.tsx", "src/app/invoice/[id].tsx"] },
   "property/[id].tsx": { ids: ["property"] },
-  "(tabs)/leads.tsx": { ids: ["leads", "leadsAction", "leadsWork"] },
+  "(tabs)/leads.tsx": { ids: ["leads", "leadsSelect", "leadsAction", "leadsWork"] },
   "(tabs)/clients.tsx": { ids: ["clients"] },
   "(tabs)/visits.tsx": { ids: ["visits", "visitsRest"] },
   "(tabs)/today.tsx": { ids: ["home", "homeAttention", "homeCrews"] },
