@@ -17,9 +17,9 @@ import { tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { countable } from "./canvas/undecided";
-import { writtenNow } from "./autoNames";
+import { wordsOf } from "./autoNames";
 import { toMeasurement, type DrawnRun } from "./geometry";
-import { partViewBefore } from "./prices/legacyNames";
+import { partViewBefore, partViewBoxEra } from "./prices/legacyNames";
 import { aboutOf } from "./photoParts";
 import { linesVersion } from "./estimateVersion";
 import { jobMeasurements } from "./purchase";
@@ -71,9 +71,10 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   return ids.flatMap((id) => {
     const d = drawingOf(g, id);
     if (!d.runs.length) return [];
+    // #5457, #5538: what was signed before a renaming is listed in the words it was signed with
+    const words = wordsOf((est?.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => (l.source as { measurementId?: unknown } | undefined)?.measurementId === id));
     const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt, d.runs,
-      // #5457: what was signed before the renaming is listed in the words it was signed with
-      writtenNow((est?.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => (l.source as { measurementId?: unknown } | undefined)?.measurementId === id)) ? undefined : partViewBefore(x.lang));
+      words === "now" ? undefined : words === "box" ? partViewBoxEra(x.lang) : partViewBefore(x.lang));
     return page ? [page] : [];
   });
 }

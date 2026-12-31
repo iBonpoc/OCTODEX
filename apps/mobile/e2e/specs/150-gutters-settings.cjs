@@ -111,7 +111,7 @@ exports.run = async (h) => {
   await openAttrMore(p);
   // the fields (#2412 G1): a menu at each — read what it offers
   const profiles = await attrKeys(p, "attr-profile");
-  h.expect(profiles.length === 4 && !profiles.includes("box"), `the panel offers 4 profiles (no Box): ${profiles.join(",")}`);
+  h.expect(profiles.length === 3 && !profiles.includes("box") && !profiles.includes("euro"), `the panel offers 3 profiles (no Box; Euro is offered to no one, #5538): ${profiles.join(",")}`);
   const colors = await attrKeys(p, "attr-color");
   h.expect(colors.length > 30 && colors.includes("black") && colors.includes("@mill"), `the panel offers the whole list of colours and «Без покраски»: ${colors.length}`);
   await h.shot("canvas");
@@ -122,9 +122,9 @@ exports.run = async (h) => {
   await goInApp(p, "/module/gutters/settings-gutter");
   await tid("gset-page-gutter").waitFor({ timeout: 5000 });
   await openShapes();
-  await tid("gset-profiles-euro").click();
+  await tid("gset-profiles-half_round").click();
   await done();
-  await waitFor(async () => (await off("profiles")).includes("euro"), "offline: saved on the phone");
+  await waitFor(async () => (await off("profiles")).includes("half_round"), "offline: saved on the phone");
   await tid("sync-badge").first().waitFor({ timeout: 5000 });
   h.expect(/\d/.test((await tid("sync-badge").first().getAttribute("aria-label")) || ""), "offline: the change waits in the queue");
 

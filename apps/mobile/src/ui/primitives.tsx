@@ -95,18 +95,28 @@ export function T({
 export type IconKey = keyof typeof icons | keyof typeof extraIcons;
 /** the line width in the icon's own units: 1,3 at 20 pt, scaled so the line on screen is the same at 12…24, and undone for `air` */
 export const iconStrokeFor = (s: number): number => +((iconMeta.stroke * 20) / s / iconMeta.air).toFixed(3);
-export function Icon({ name, s = size.iconMd, color, active }: { name: IconKey; s?: number; color?: string; active?: boolean }) {
+export function Icon({ name, s = size.iconMd, color, active, crop, line: width }: {
+  name: IconKey;
+  s?: number;
+  color?: string;
+  active?: boolean;
+  /** #5538: a large picture — only the middle `crop` units of the 24 field are shown, so the drawing fills the frame */
+  crop?: number;
+  /** #5538: the line's width on screen for a large picture; without it — the set's own thin line */
+  line?: number;
+}) {
   const { c } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const col = color ?? c.ink;
   const d = (icons as Record<string, string>)[name] ?? (extraIcons as Record<string, string>)[name];
   const L = (iconLayers as Record<string, IconLayers | undefined>)[name];
-  const sw = iconStrokeFor(s);
   const air = iconMeta.air;
+  const sw = width ? +((width * (crop ?? 24)) / s / air).toFixed(3) : iconStrokeFor(s);
+  const edge = crop ? (24 - crop) / 2 : 0;
   const line = { stroke: col, strokeWidth: sw, strokeLinecap: iconMeta.cap, strokeLinejoin: iconMeta.join, strokeMiterlimit: 2, fill: "none" } as const;
   const filled = !!(active && L?.fill);
   return (
-    <Svg width={s} height={s} viewBox={iconMeta.viewBox} fill="none">
+    <Svg width={s} height={s} viewBox={crop ? `${edge} ${edge} ${crop} ${crop}` : iconMeta.viewBox} fill="none">
       <G transform={`translate(12 12) scale(${air}) translate(-12 -12)`}>
         {filled ? (
           <>

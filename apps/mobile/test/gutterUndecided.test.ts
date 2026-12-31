@@ -433,7 +433,7 @@ describe("#5314 the estimate", () => {
     const d = drawing(ALL_LATER);
     expect(chooseOpen(d, { run: {}, ds: { color: "@run" } }, ch)).toBe(d);
     const t = tFor("ru") as never;
-    expect(chosenText(t, chosenOf(d, chooseOpen(d, { run: { color: "white" }, ds: {} }, ch)))).toBe("Цвет выбран, осталось: gutter — профиль, размер · downspout — вид, размер");
+    expect(chosenText(t, chosenOf(d, chooseOpen(d, { run: { color: "white" }, ds: {} }, ch)))).toBe("Цвет выбран, осталось: gutter — вид, размер · downspout — вид, размер");
     const all = chooseOpen(d, { run: { profile: "k", size: "5", color: "white" }, ds: { kind: "rectPlain", size: "2x3" } }, ch);
     expect(chosenText(t, chosenOf(d, all))).toBeNull();
   });
