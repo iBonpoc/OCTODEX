@@ -90,6 +90,7 @@ import { ChangeOrderSheet } from "@/features/changeOrder/ChangeOrderSheet";
 import { creditLeft, creditState, nextCreditOf } from "@/features/payments/creditNote";
 import { changeOrderView, canWriteChangeOrder, sheetShowsMoney, changeOrdersOf, hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { jobChangeOrdersView } from "@/features/changeOrder/jobChangeOrders";
+import { useIdleLinks } from "@/features/changeOrder/linkIdle";
 
 /** the job's sections, in the strip under the header (#5105: five of the card template; an old address — features/job/sections) */
 const SECTION_LABEL: Record<JobSectionKey, DictKey> = {
@@ -113,6 +114,7 @@ export default function JobScreen() {
   // `co=1` — «⋯ → Доп. работы» of the job's approved estimate: the job opens with the sheet
   const { id, co, tab } = useLocalSearchParams<{ id: string; co?: string; tab?: string }>();
   const store = useStore();
+  const idleLinks = useIdleLinks();
   const { db } = store;
   const { t, tn, money, moneyWhole, day, time, duration } = useI18n();
   const help = useHelp("job");
@@ -560,8 +562,10 @@ export default function JobScreen() {
   // «Доп. работы №N · CO-0001 · статус · +$X» — the money only for who sees it (the tech: number, status and word, §14.5)
   const changeOrders = changeOrdersOf(db, j.id);
   const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${moneyWhole(Math.abs(cents))}`;
+  // #5522: the link is made on this phone and not sent yet — never «Отправлено»
+  const idleOf = (co: { id: string; status: string }) => co.status === "sent" && idleLinks.includes(co.id);
   const changeOrderCard = (co: (typeof changeOrders)[number], i: number, place: "money" | "overview" = "money") => {
-    const v = changeOrderView(co);
+    const v = { ...changeOrderView(co), ...(idleOf(co) ? { l: "chg.link.ready" as const } : {}) };
     return (
       <GroupRow
         key={co.id}
@@ -584,10 +588,10 @@ export default function JobScreen() {
   const canAddChangeOrder = servable && (!foreign && canWriteChangeOrder(db, store.role, j.id));
   const creditNotes = (db.creditNotes ?? []).filter((n) => n.jobId === j.id);
   const creditNote = creditNoteId ? creditNotes.find((n) => n.id === creditNoteId) : undefined;
-  const coView = jobChangeOrdersView(changeOrders, { canWrite: canAddChangeOrder, showMoney });
+  const coView = jobChangeOrdersView(changeOrders, { idle: idleLinks, canWrite: canAddChangeOrder, showMoney });
   // up to 3 rows for who has the «Сметы» tab; the tech has no other list of them — he sees all
   const coShown = coView.kind === "list" ? (showMoney && coView.rows.length > 3 ? 3 : coView.rows.length) : 0;
-  const coMarks = coView.kind === "list" ? [coView.notSent ? t("chg.ov.notSent", { n: coView.notSent }) : "", coView.waiting ? t("chg.ov.waiting", { n: coView.waiting }) : ""].filter(Boolean).join(" · ") : "";
+  const coMarks = coView.kind === "list" ? [coView.notSent ? t("chg.ov.notSent", { n: coView.notSent }) : "", coView.idle ? t("chg.ov.idle", { n: coView.idle }) : "", coView.waiting ? t("chg.ov.waiting", { n: coView.waiting }) : ""].filter(Boolean).join(" · ") : "";
   const coSection =
     coView.kind === "add" ? (
       // none yet: one quiet button under «Позиции» — never a second main step (the tech's main one is «Начать выезд»; crm review)

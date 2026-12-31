@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ID } from "@/data/types";
+import type { GuardedUndo } from "@/data/undo";
 
 export const LINK_IDLE_KEY = "octo.co.linkIdle.v1";
 const MAX = 200;
@@ -17,7 +18,8 @@ export const parseIdle = (raw: string | null): ID[] => {
   }
 };
 
-let ids: readonly ID[] = [];
+const NONE: readonly ID[] = [];
+let ids: readonly ID[] = NONE;
 let read: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const put = (next: readonly ID[]) => {
@@ -32,16 +34,26 @@ const change = async (f: (list: readonly ID[]) => ID[]) => {
   await AsyncStorage.setItem(LINK_IDLE_KEY, JSON.stringify(ids.slice(-MAX))).catch(() => {});
 };
 /** the link was made: it is the person's to send */
-export const linkMade = (id: ID) => change((l) => [...l.filter((x) => x !== id), id]);
+export const linkMade = (id: ID, undo?: GuardedUndo) => {
+  if (undo) undos.set(id, undo);
+  return change((l) => [...l.filter((x) => x !== id), id]);
+};
+/** «Вернуть» of the link just made (rule 5): a toast would stand under the sheet of the ways to send, so the sheet says it as it goes. Once */
+const undos = new Map<ID, GuardedUndo>();
+export const takeUndo = (id: ID): GuardedUndo | undefined => {
+  const u = undos.get(id);
+  undos.delete(id);
+  return u;
+};
 /** the message window opened, or the link was copied */
 export const linkGone = (id: ID) => change((l) => l.filter((x) => x !== id));
-export const useLinkIdle = (id: ID | undefined): boolean =>
+export const useIdleLinks = (): readonly ID[] =>
   useSyncExternalStore(
     (f) => {
       listeners.add(f);
       void load();
       return () => listeners.delete(f);
     },
-    () => !!id && ids.includes(id),
-    () => false,
+    () => ids,
+    () => NONE,
   );

@@ -260,8 +260,7 @@ export function ChangeOrderSheet({
     }
     haptics.success();
     // #5522: a link is not a letter: it is «sent» once the person sends it — the card opens with the ways to
-    void linkMade(id);
-    toast.show(store.online ? t("chg.link.ready") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
+    void linkMade(id, store.undoTogether([savedUndo, r.undo]));
     made?.onDone("sent", id);
     close();
     router.push(`/change-order/${id}?send=1`);

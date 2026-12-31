@@ -3,7 +3,7 @@
  * server's (send_change_order made it, change_order_link reads it): the rows wait for it and say why. «Отправлено» is said only once the window opened (or
  * the link was copied); closed without it — the card says the link is ready and not sent (linkIdle.ts).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { rhythm, space } from "@octo/design-tokens";
 import { APP_NAME } from "@/config/product";
@@ -19,7 +19,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { Card } from "@/ui/surfaces";
-import { linkGone } from "./linkIdle";
+import { linkGone, takeUndo } from "./linkIdle";
 import { answerText, linkMessage } from "./signedChangeWords";
 
 /** the send itself goes through the queue: the link is asked again until the server has it */
@@ -33,6 +33,7 @@ export function ChangeOrderSend({ co, customerId, lang, visible, onClose }: { co
   const [token, setToken] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const pressed = useRef(false);
   const { changeOrderLink } = store;
   useEffect(() => {
     if (!visible || co.status !== "sent") return;
@@ -60,10 +61,11 @@ export function ChangeOrderSend({ co, customerId, lang, visible, onClose }: { co
   const why = url ? undefined : t(store.online ? "chg.link.making" : "chg.link.offline");
   const go = (how: () => Promise<void>, copied?: boolean) => () => {
     if (!url) return;
+    pressed.current = true;
     void how().then(
       () => {
         void linkGone(co.id);
-        toast.show(t(copied ? "ue.linkCopied" : answerText(t, co) ? "chg.sig.sent" : "chg.link.sent"));
+        toast.show(t(copied ? "ue.linkCopied" : answerText(t, co) ? "chg.sig.sent" : "chg.link.sent"), takeUndo(co.id));
       },
       () => toast.show(t(copied ? "chg.copyFail" : "err.linkSend"), undefined, { tone: "bad" }),
     );
@@ -74,7 +76,16 @@ export function ChangeOrderSend({ co, customerId, lang, visible, onClose }: { co
     { key: "copy", title: t("est.menu.copyLink"), icon: "link", dim: why, onPress: go(() => copyText(url!), true) },
   ];
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("chg.sendMenu")}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      onExited={() => {
+        // closed and nothing went: what was made can be taken back (a way pressed says its own, with the same «Вернуть»)
+        const undo = pressed.current ? undefined : takeUndo(co.id);
+        pressed.current = false;
+        if (undo) toast.show(t(store.online ? "chg.link.ready" : "offline.queued"), undo);
+      }}
+      title={t("chg.sendMenu")}>
       <View testID="co-send-sheet" style={{ gap: space[3] }}>
         <T v="caption" tone="mut">
           {[customer?.name, t(`ue.sendWays.lang.${lang}` as DictKey)].filter(Boolean).join(" · ")}

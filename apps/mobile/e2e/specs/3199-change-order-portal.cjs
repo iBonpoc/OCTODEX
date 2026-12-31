@@ -57,6 +57,18 @@ exports.run = async (h) => {
   await tid("co-lines").waitFor({ timeout: 6000 });
   await objMore(p, "co-screen", "co-act-send");
   h.expect(await waited(until("cop-a", (c) => c.status === "sent")), "«Отправить клиенту»: sent");
+  // #5522: the ways to send open at once; closed without sending — the card says so, with the way back to them; copied — it waits for the client
+  await tid("co-send-sheet").waitFor({ timeout: 4000 });
+  await tid("co-send-preview").waitFor({ timeout: 4000 });
+  h.expect(/CO-0070/.test(await tid("co-send-preview").innerText()) && !/\$/.test(await tid("co-send-preview").innerText()), "the message: the number, no sum");
+  await h.shot("send");
+  await tid("sheet-close").click();
+  await tid("co-link-idle").waitFor({ timeout: 4000 });
+  h.expect(/ещё не отправлена/.test(await tid("co-link-idle").innerText()) && !/Отправлен[оы]/.test(await tid("co-head").innerText()), "closed: «Ссылка готова, клиенту ещё не отправлена», never «Отправлено»");
+  await h.shot("idle");
+  await tid("co-link-send").click();
+  await tid("co-send-copy").click();
+  h.expect(await waited(p.getByTestId("co-link-idle").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 })), "copied: the card waits for the client");
   await objMore(p, "co-screen", "co-act-link");
   h.expect(await waited(tid("toast-text").waitFor({ timeout: 4000 })), "«Скопировать ссылку»: a toast");
   h.expect(!/Ссылки (пока )?нет/.test(await tid("toast-text").innerText()), "«Скопировать ссылку»: a link, not «no link»");

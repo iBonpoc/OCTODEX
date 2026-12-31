@@ -116,13 +116,17 @@ exports.run = async (h) => {
   h.expect(/Отправить клиенту · \+\$/.test(sendLabel), `the link way: the step reads «Отправить клиенту · +$X» (${sendLabel})`);
   await h.shot("sheet-link");
   await tid("chg-add").click();
-  await sheetGone(p);
+  await p.getByTestId("chg-sheet").locator("visible=true").first().waitFor({ state: "detached", timeout: 5000 });
   h.expect(await waited(tid("co-screen").waitFor({ timeout: 6000 })), "the link way: the card of the sent change order opens");
   const sentOne = () => p.waitForFunction(([ids]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => c.jobId === "j1" && c.status === "sent" && !ids.includes(c.id)), [ids0], { timeout: 4000 });
   h.expect(await waited(sentOne()), "the link way: the change order is «Отправлено» (sent), not approved");
   h.expect((await h.db()).jobs.find((j) => j.id === "j1").amountCents === sum0, "the link way: the job's sum does not grow until the client says yes");
   // the toast lasts 5 s: «Вернуть» first, the card's «⋯ → Скопировать ссылку» of a sent one is 3197's
-  await pressUndo(p, "Отправлено");
+  // #5522: a link is not a letter — the ways to send it are open, nothing says «Отправлено» yet
+  await tid("co-send-sheet").waitFor({ timeout: 4000 });
+  h.expect(await tid("co-send-copy").isVisible(), "the link way: the ways to send are open at once");
+  await tid("sheet-close").click();
+  await pressUndo(p, "Ссылка готова");
   const gone = () => p.waitForFunction(([ids]) => !(JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => !ids.includes(c.id)), [ids0], { timeout: 4000 });
   h.expect(await waited(gone()), "«Вернуть» after the send: no change order is left, not even a draft");
 

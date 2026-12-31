@@ -13,9 +13,9 @@ import type { ChangeOrder } from "@/data/types";
 export type JobChangeOrdersView =
   | { kind: "none" }
   | { kind: "add" }
-  | { kind: "list"; rows: ChangeOrder[]; sum: number | null; notSent: number; waiting: number };
+  | { kind: "list"; rows: ChangeOrder[]; sum: number | null; notSent: number; /** #5522: the link is made on this phone and not sent yet */ idle: number; waiting: number };
 
-export function jobChangeOrdersView(rows: readonly ChangeOrder[], a: { canWrite: boolean; showMoney: boolean }): JobChangeOrdersView {
+export function jobChangeOrdersView(rows: readonly ChangeOrder[], a: { canWrite: boolean; showMoney: boolean; idle?: readonly string[] }): JobChangeOrdersView {
   if (!rows.length) return a.canWrite ? { kind: "add" } : { kind: "none" };
   const approved = rows.filter((c) => c.status === "approved");
   const sum = a.showMoney && approved.length > 1 && !approved.some((c) => c.amountHidden) ? approved.reduce((s, c) => s + c.amountCents, 0) : null;
@@ -25,6 +25,7 @@ export function jobChangeOrdersView(rows: readonly ChangeOrder[], a: { canWrite:
     rows: [...rows.filter((c) => c.status !== "declined"), ...rows.filter((c) => c.status === "declined")],
     sum,
     notSent: rows.filter((c) => c.status === "draft").length,
-    waiting: rows.filter((c) => c.status === "sent").length,
+    idle: rows.filter((c) => c.status === "sent" && a.idle?.includes(c.id)).length,
+    waiting: rows.filter((c) => c.status === "sent" && !a.idle?.includes(c.id)).length,
   };
 }

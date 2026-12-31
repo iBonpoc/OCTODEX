@@ -41,7 +41,7 @@ import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
 import { answerText, byCents, minusMoney, qtyPrice, qtyText } from "@/features/changeOrder/signedChangeWords";
 import { ChangeOrderSend } from "@/features/changeOrder/ChangeOrderSend";
-import { linkGone, linkMade, useLinkIdle } from "@/features/changeOrder/linkIdle";
+import { linkGone, linkMade, useIdleLinks } from "@/features/changeOrder/linkIdle";
 import { ButtonPair } from "@/ui/pairs";
 import { Collapsible } from "@/ui/collapsible";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
@@ -70,7 +70,7 @@ function ChangeOrderView() {
   const [declining, setDeclining] = useState(false);
   // #5522: the sheet that made the link leads here with the ways to send it open
   const [sending, setSending] = useState(sendNow === "1");
-  const idleHere = useLinkIdle(id);
+  const idleHere = useIdleLinks().includes(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -100,7 +100,7 @@ function ChangeOrderView() {
           .filter(Boolean)
           .join(" · ")
       : co.status === "sent"
-        ? t(idle ? "chg.link.idle" : "chg.how.waiting")
+        ? (idle ? null : t("chg.how.waiting"))
         : co.status === "declined"
           ? [t("chg.how.declined"), co.declinedAt ? day(co.declinedAt) : null, co.declinedReason?.trim() || null].filter(Boolean).join(" · ")
           : t("chg.how.draft");
@@ -135,8 +135,7 @@ function ChangeOrderView() {
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
     // the link shows the sums: who sees none leaves it to the office
     if (!showMoney) return said(t("chg.sentDone"), r.undo);
-    void linkMade(co.id);
-    said(t("chg.link.ready"), r.undo);
+    void linkMade(co.id, r.undo === NO_UNDO ? undefined : r.undo);
     setSending(true);
   };
   // «Скопировать ссылку» of a sent one: the live link from the server (it only reads); none offline — say so, never a dead one
@@ -246,7 +245,8 @@ function ChangeOrderView() {
       ) : null}
       {idle && steps.more.includes("link") ? <StatusNote tone="warn" testID="co-link-idle" action={{ label: t("chg.sendMenu"), onPress: () => setSending(true), testID: "co-link-send" }}>{t("chg.link.idle")}</StatusNote> : null}
       {/* what the extra work is for (design review п.3): the reason as written, under the step */}
-      {co.reason?.trim() ? (
+      {/* (a made one: «Remove D3» is the name over it already) */}
+      {co.reason?.trim() && !co.lines.some((l) => l.made) ? (
         <View testID="co-reason">
           <T v="body">{co.reason.trim()}</T>
         </View>

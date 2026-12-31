@@ -23,6 +23,10 @@ describe("jobChangeOrdersView (С22)", () => {
     const v = jobChangeOrdersView([co("a", "draft", 100), co("b", "sent", 100), co("c", "sent", 100)], office);
     expect(v).toMatchObject({ notSent: 1, waiting: 2, sum: null });
   });
+  it("#5522: the link made on this phone and not sent yet — not «ждёт ответа» of the client; another's is", () => {
+    const v = jobChangeOrdersView([co("a", "sent", 100), co("b", "sent", 100), co("c", "approved", 100)], { ...office, idle: ["a", "c"] });
+    expect(v).toMatchObject({ idle: 1, waiting: 1 });
+  });
   it("the declined ones go last, the rest keep their order", () => {
     const v = jobChangeOrdersView([co("a", "declined", 1), co("b", "approved", 2), co("c", "sent", 3)], office);
     expect(v.kind === "list" && v.rows.map((r) => r.id)).toEqual(["b", "c", "a"]);

@@ -7,7 +7,6 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
-import { Banner } from "@/ui/banner";
 import { Collapsible } from "@/ui/collapsible";
 import { NumberField } from "@/ui/numberField";
 import type { FieldBinding } from "@/ui/requiredForm";
@@ -38,7 +37,7 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
   const row = (l: SignedChangeDoc["lines"][number]) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l, money)} value={signed(signedLineCents(l))} />;
   return (
     <View testID="chg-made" style={{ gap: space[3] }}>
-      {bought.length ? <Banner tone="warn" testID="chg-bought" title={t("chg.sig.bought", { list: boughtText(bought) })} hint={t("chg.sig.boughtHint")} action={{ label: t("chg.sig.putKeep"), onPress: onPutKeep }} /> : null}
+      {bought.length ? <StatusNote tone="warn" testID="chg-bought" action={{ label: t("chg.sig.putKeep"), onPress: onPutKeep, testID: "chg-bought-go" }}>{t("chg.sig.bought", { list: boughtText(bought) })}</StatusNote> : null}
       {signedNotes(t, doc, drifted).map((n) => (
         <StatusNote key={n.id} testID={`chg-note-${n.id}`} tone={n.tone} action={n.prices ? { label: t("chg.sig.openPrices"), onPress: () => router.push("/catalog"), testID: "chg-open-prices" } : undefined}>
           {n.text}

@@ -4,8 +4,8 @@
  *   its lines and «Итого +$X»; «Связано» — the main estimate (none on a job without one);
  * - approved: the main step «PDF клиенту»; a draft: «Подпись клиента» (the whole sheet in the client's language: what, the lines,
  *   «Total +$X», #3744) → approved; another draft: «⋯ → Удалить черновик» with «Вернуть» (rule 5);
- * - sent, the office: «Клиент согласился» (by phone) → approved, «Вернуть»; «⋯ → Клиент отказался» with one line of why;
- * - spec 82 §4.3: a sent one, «⋯ → Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
+ * - sent, the office: «Клиент согласился» (by phone) → approved, «Вернуть»; «Клиент отказался» beside it (#5522) with one line of why;
+ * - spec 82 §4.3: a sent one, «Клиент отказался» (the office) with one line of why → declined; «Вернуть» → sent again;
  * - the tech: no sums — «Кол-во: N» on a line (#3754 brings the unit), no «Итого», no main step.
  */
 const { objSection, objMore, objMoreHas, objHead } = require("../objectScreen.cjs");
@@ -105,7 +105,12 @@ exports.run = async (h) => {
   await h.go("/change-order/co-e2e-sent");
   await tid("co-lines").waitFor({ timeout: 6000 });
   h.expect((await tid("co-main").innerText()).includes("Клиент согласился"), "sent, the office: the main step «Клиент согласился» (by phone)");
-  await objMore(p, "co-screen", "co-act-decline");
+  // #5522: the client's «no» stands beside his «yes», in one row, not in «⋯»
+  const yes = await tid("co-main").boundingBox(), no = await tid("co-no").boundingBox();
+  h.expect(!!yes && !!no && Math.abs(yes.y - no.y) < 2 && no.x < yes.x, `«Клиент отказался» in one row with «Клиент согласился» (${JSON.stringify([yes, no])})`);
+  h.expect(!(await objMoreHas(p, "co-screen", "co-act-decline")), "…and not twice: not in «⋯»");
+  await h.shot("answers");
+  await tid("co-no").click();
   await tid("co-decline").waitFor({ timeout: 4000 });
   await tid("co-decline").getByRole("textbox").fill("Too expensive");
   await h.shot("decline");
