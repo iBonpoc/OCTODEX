@@ -121,14 +121,17 @@ function MergeSheet({ here, other, onClose, visible, onExited }: { here: Custome
               {t("clientDup.onlyOwner")}
             </T>
           )}
-          <Button
-            label={t("clientDup.open", { name: other.name })}
-            variant="ghost"
-            onPress={() => {
-              onClose();
-              router.push(`/client/${other.id}`);
-            }}
-          />
+          {/* stays under the pair, at the window's bottom */}
+          <SheetFooter>
+            <Button
+              label={t("clientDup.open", { name: other.name })}
+              variant="ghost"
+              onPress={() => {
+                onClose();
+                router.push(`/client/${other.id}`);
+              }}
+            />
+          </SheetFooter>
         </>
       )}
     </Sheet>
