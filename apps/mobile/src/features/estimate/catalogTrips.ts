@@ -22,18 +22,20 @@ export const cleanTrips = (v: unknown): CatalogTrip[] =>
     const items = x && Array.isArray(x.items) ? x.items.filter(isItemMoney) : [];
     return x && typeof x.ctx === "string" && typeof x.at === "string" && items.length ? [{ ctx: x.ctx, at: x.at, items }] : [];
   });
-export const tripOf = (list: readonly CatalogTrip[], ctx: string | null): ItemMoney[] => list.find((x) => x.ctx === ctx)?.items ?? [];
+const fresh = (x: CatalogTrip, now: number) => now - Date.parse(x.at) < DRAFT_DAYS * 86_400_000;
+/** where the person went from this place; one older than the drafts are kept is not read */
+export const tripOf = (list: readonly CatalogTrip[], ctx: string | null, now: number): ItemMoney[] => list.find((x) => x.ctx === ctx && fresh(x, now))?.items ?? [];
 
 /** the person went to `item` (the first time says how it was); null — they are back; the same list when nothing changes */
 export function withTrip(list: CatalogTrip[], ctx: string, item: ItemMoney | null, now: number): CatalogTrip[] {
-  const was = tripOf(list, ctx);
+  const was = tripOf(list, ctx, now);
   if (item ? was.some((x) => x.id === item.id) : !was.length) return list;
-  const others = list.filter((x) => x.ctx !== ctx && now - Date.parse(x.at) < DRAFT_DAYS * 86_400_000);
+  const others = list.filter((x) => x.ctx !== ctx && fresh(x, now));
   return item ? [{ ctx, at: new Date(now).toISOString(), items: [...was, item] }, ...others].slice(0, MAX_TRIPS) : others;
 }
 
 export function useCatalogTrips(drafts: string) {
   const [raw, setRaw, ready] = usePersistentState<CatalogTrip[]>(tripsKey(drafts), [], { validate: Array.isArray });
   const set = useCallback((ctx: string, item: ItemMoney | null) => setRaw((l) => withTrip(cleanTrips(l), ctx, item, Date.now())), [setRaw]);
-  return { of: (ctx: string | null) => tripOf(cleanTrips(raw), ctx), set, ready };
+  return { of: (ctx: string | null) => tripOf(cleanTrips(raw), ctx, Date.now()), set, ready };
 }

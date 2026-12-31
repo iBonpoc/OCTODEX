@@ -2,7 +2,7 @@
  * #5569 (founder 31.12: «сохранено, но все равно не исчезает вот это вот себестоимость»): the person went from the open estimate to an item
  * of the price list — back in it, the item's lines take what it says now, in every option, both lines of one item. Only the items the person went to: what comes from
  * another phone meanwhile changes nothing under his hands (nor on a screen shown to the client). ONE rule: the cost is taken when the line has none or its cost was the list's,
- * the price when nobody typed one; what was typed by hand stays. Nothing is ever wiped: an item with no cost, or no price, now gives none. A line a
+ * the price when it changed meanwhile and nobody typed one; what was typed by hand stays. Nothing is ever wiped: an item with no cost, or no price, now gives none. A line a
  * module wrote is asked of the module (`ModuleDef.catalogLine`). Pure; the editor (app/estimate/new.tsx) says who may and when.
  */
 import type { CustomLine } from "@octo/estimating-engine";
@@ -21,6 +21,9 @@ export const isItemMoney = (x: unknown): x is ItemMoney => {
 };
 const full = (i: ItemMoney) => i as CatalogItem;
 
+/** the client's price of the item is another than when the person went to it: only looked — no line changes its price (a measurement's is counted again by #5461) */
+export const priceMoved = (was: ItemMoney, now: ItemMoney) => catalogUnitPrice(full(was)) !== catalogUnitPrice(full(now));
+
 /** an ordinary line of the item `now`, `was` — the item before; null — nothing to take */
 export function lineOfItem(l: CustomLine, was: ItemMoney, now: CatalogItem, history: readonly CostHistoryEntry[] = []): CustomLine | null {
   // the line counts in another unit: the item's sums are not of it
@@ -30,7 +33,7 @@ export function lineOfItem(l: CustomLine, was: ItemMoney, now: CatalogItem, hist
   const cost = catalogUnitCost(now), price = catalogUnitPrice(now);
   const patch: Partial<CustomLine> = {};
   if (cost !== undefined && cost !== l.unitCostCents && (l.unitCostCents === undefined || before.some((b) => catalogUnitCost(b) === l.unitCostCents))) patch.unitCostCents = cost;
-  if (price > 0 && price !== l.unitPriceCents && before.some((b) => catalogUnitPrice(b) === l.unitPriceCents)) patch.unitPriceCents = price;
+  if (priceMoved(was, now) && price > 0 && price !== l.unitPriceCents && before.some((b) => catalogUnitPrice(b) === l.unitPriceCents)) patch.unitPriceCents = price;
   return Object.keys(patch).length ? { ...l, ...patch } : null;
 }
 

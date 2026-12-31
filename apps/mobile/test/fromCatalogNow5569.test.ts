@@ -16,7 +16,7 @@ import { makeSeed } from "../src/data/seed";
 import { catalogUnitCost, catalogUnitPrice, linesFromCatalog, newDoc, newLine } from "../src/features/estimateDoc";
 import { applyPatch } from "../src/features/estimateRows";
 import { isDeviceKey } from "../src/features/deleteAccount";
-import { draftsKey } from "../src/features/estimateDraft";
+import { DRAFT_DAYS, draftsKey } from "../src/features/estimateDraft";
 import { cleanTrips, MAX_TRIPS, tripOf, tripsKey, withTrip } from "../src/features/estimate/catalogTrips";
 import { itemMoney, putTakenBack, takeFromCatalog } from "../src/features/estimate/fromCatalogNow";
 import gutters from "../src/modules/gutters/module";
@@ -95,6 +95,19 @@ describe("an ordinary line of the price list", () => {
     expect(go(docOf([old]), now, { ...now, costCents: 2 })).toBeNull();
     expect(all(go(docOf([old]), now, { ...now, costCents: 2 }, { history: [h] })!.doc)[0]!.unitCostCents).toBe(2);
   });
+  it("only looked, the price's history is on the phone: the line of the older price keeps it (#5461's way is another); the cost comes; the price changed on the way — it is taken", () => {
+    const now = { ...work, priceCents: 7000, costCents: 3000 }, old = of(work, { unitCostCents: 2000 });
+    const h: CostHistoryEntry = { id: "h", itemId: "w", costCents: 2000, source: "manual", at: "" };
+    const r = all(go(docOf([old]), now, now, { history: [h] })!.doc)[0]!;
+    expect([r.unitPriceCents, r.unitCostCents]).toEqual([6500, 3000]);
+    // a material: its price of before is found by the history of its cost
+    const m = item("m", { kind: "material", costCents: 1000, vendorTaxBps: 0, markupBps: 3000 }), dear = { ...m, costCents: 2000 };
+    const mh: CostHistoryEntry = { id: "h", itemId: "m", costCents: 1000, vendorTaxBps: 0, source: "manual", at: "" };
+    const looked = all(go(docOf([of(m)]), dear, dear, { history: [mh] })!.doc)[0]!;
+    expect([looked.unitPriceCents, looked.unitCostCents]).toEqual([1300, 2000]);
+    const more = all(go(docOf([of(m)]), dear, { ...m, costCents: 3000 }, { history: [mh] })!.doc)[0]!;
+    expect([more.unitPriceCents, more.unitCostCents]).toEqual([3900, 3000]);
+  });
   it("only the items the person went to: another one changed meanwhile (another phone) — its line is the same object; nowhere — nothing", () => {
     const other = item("x", { priceCents: 100 }), doc = docOf([of(work), of(other)]);
     const catalog = [{ ...work, costCents: 1 }, { ...other, priceCents: 200, costCents: 50 }];
@@ -129,22 +142,28 @@ describe("the trips to the price list, kept on the phone beside the drafts (neve
     let l = withTrip([], "edit|a", w, now);
     l = withTrip(l, "edit|a", { ...w, priceCents: 9 }, now);
     l = withTrip(withTrip(l, "edit|a", x, now), "edit|b", x, now);
-    expect(tripOf(l, "edit|a")).toEqual([w, x]);
-    expect(tripOf(l, null)).toEqual([]);
+    expect(tripOf(l, "edit|a", now)).toEqual([w, x]);
+    expect(tripOf(l, null, now)).toEqual([]);
     l = withTrip(l, "edit|a", null, now);
-    expect([tripOf(l, "edit|a"), tripOf(l, "edit|b")]).toEqual([[], [x]]);
+    expect([tripOf(l, "edit|a", now), tripOf(l, "edit|b", now)]).toEqual([[], [x]]);
     expect(withTrip(l, "edit|a", null, now)).toBe(l);
   });
   it("one list per person and company, gone with the account", () => {
     expect(tripsKey(draftsKey(true, "c1", "u1")!)).toBe("octo.trips.v1.c1.u1");
     expect(isDeviceKey(tripsKey(draftsKey(false)!))).toBe(true);
   });
+  it("older than the drafts are kept — not read, and going again says how the item is now", () => {
+    const day = 86_400_000, l = withTrip([], "edit|a", w, now);
+    expect(tripOf(l, "edit|a", now + (DRAFT_DAYS - 1) * day)).toEqual([w]);
+    expect(tripOf(l, "edit|a", now + (DRAFT_DAYS + 1) * day)).toEqual([]);
+    expect(tripOf(withTrip(l, "edit|a", { ...w, priceCents: 9 }, now + (DRAFT_DAYS + 1) * day), "edit|a", now + (DRAFT_DAYS + 1) * day)).toEqual([{ ...w, priceCents: 9 }]);
+  });
   it("an old one goes, no more than the limit; a broken record is dropped alone", () => {
     expect(withTrip(withTrip([], "old", w, now - 31 * 86_400_000), "new", w, now).map((t) => t.ctx)).toEqual(["new"]);
     let l = withTrip([], "0", w, now);
     for (let i = 1; i < MAX_TRIPS + 3; i++) l = withTrip(l, `${i}`, w, now);
     expect(l).toHaveLength(MAX_TRIPS);
-    expect(tripOf(l, `${MAX_TRIPS + 2}`)).toEqual([w]);
+    expect(tripOf(l, `${MAX_TRIPS + 2}`, now)).toEqual([w]);
     const good = { ctx: "a", at: new Date(now).toISOString(), items: [w] };
     expect(cleanTrips([null, { ctx: 1 }, { ...good, items: [{ id: 1 }] }, { ...good, items: [w, null] }])).toEqual([good]);
     expect(cleanTrips({})).toEqual([]);
@@ -228,6 +247,20 @@ describe("a line of a measurement (Gutters)", () => {
     }
     const r = all(take([labor], labor.catalogItemId!, { costCents: 7, priceCents: 0 })!.doc)[0]!;
     expect([r.unitPriceCents, r.unitCostCents]).toEqual([1234, 7]);
+  });
+  it("only looked, the history is on the phone: the price is as it was, a measurement's line too (its recount is #5461's); the cost comes", () => {
+    const look = (l: CustomLine, x: Partial<CatalogItem>) => {
+      const was = { ...base.find((c) => c.id === l.catalogItemId)!, ...x };
+      const db = { ...dbOf(base.map((c) => (c.id === was.id ? was : c))), costHistory: [{ id: "h", itemId: was.id, costCents: 1234, vendorTaxBps: 0, source: "manual", at: "" }] } as DB;
+      const r = takeFromCatalog(docOf([l]), { visited: [itemMoney(was)], catalog: db.catalog, history: db.costHistory, module: (a, b) => catalogLineOf(db, a, b) });
+      return r && all(r.doc)[0]!;
+    };
+    const m = look(material, { costCents: 2000 })!;
+    expect([m.unitPriceCents, m.unitCostCents]).toEqual([material.unitPriceCents, 2000]);
+    expect((m.source as { priceCents: number }).priceCents).toBe((material.source as { priceCents: number }).priceCents);
+    const w = look(labor, { priceCents: 5000, costCents: 7 })!;
+    expect([w.unitPriceCents, w.unitCostCents]).toEqual([1234, 7]);
+    expect(look(labor, { priceCents: 5000 })).toBeNull();
   });
   it("no cost in the list — nothing is wiped; a line of a module that says nothing — nothing", () => {
     expect(take([material], material.catalogItemId!, { costCents: undefined, priceCents: 0 })).toBeNull();

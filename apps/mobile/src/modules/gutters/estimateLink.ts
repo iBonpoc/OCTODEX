@@ -10,7 +10,7 @@
  */
 import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { DocAttachPage } from "@/features/docPages";
-import type { ItemMoney } from "@/features/estimate/fromCatalogNow";
+import { priceMoved, type ItemMoney } from "@/features/estimate/fromCatalogNow";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc, Lead } from "@/data/types";
 import { trashedEstimateIds } from "@/features/trash";
@@ -325,7 +325,7 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
 
 /**
  * #5569: the line's item changed while its estimate is open (`was` — before): the price and the cost of the list of now, the way of the recount (`repricedLine`).
- * A price never turns into none by itself (as `keepPrices`). Where the list prices the line no more — the part is gone from the measurement, held at the
+ * A price never turns into none by itself (as `keepPrices`). Where the item's price is as it was (the person only looked) or the list prices the line no more — the part is gone from the measurement, held at the
  * price of version 18, of another item now — the cost alone, of the line's own item in its own unit.
  */
 export function catalogLine(db: DB, l: CustomLine, was: ItemMoney): CustomLine | null {
@@ -334,7 +334,7 @@ export function catalogLine(db: DB, l: CustomLine, was: ItemMoney): CustomLine |
   const history: CostHistoryEntry[] = [{ id: "was", itemId: was.id, costCents: was.costCents, vendorTaxBps: was.vendorTaxBps ?? 0, source: "was", at: "" }, ...(db.costHistory ?? [])];
   const priced = !s.gone && !isHeld(l) && typeof s.measurementId === "string" ? pricesNowOf(db, s.measurementId) : undefined;
   const now = priced?.get(s.key), n = now?.catalogItemId === it.id ? now : undefined;
-  if (n && !(l.unitPriceCents > 0 && n.unitPriceCents <= 0)) return repricedLine(l, priced!, db.catalog, history, "open");
+  if (n && priceMoved(was, it) && !(l.unitPriceCents > 0 && n.unitPriceCents <= 0)) return repricedLine(l, priced!, db.catalog, history, "open");
   // a material that is another part than the line (a strap of the coil on its band) costs otherwise
   const other = it.kind === "material" && !!it.attributes?.part && !s.key.split("|").includes(`part=${it.attributes.part}`);
   const cost = n ? n.unitCostCents : l.unit === it.unit && !other ? knownUnitCost(it) : undefined;
