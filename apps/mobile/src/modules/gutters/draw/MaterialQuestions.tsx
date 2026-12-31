@@ -62,7 +62,7 @@ export function MaterialQuestions({ asked, a, onAnswer, ch, later, runNow, dsNow
   const tiles = (id: string, label: string, testID: string, items: { key: string; label: string; icon: IconKey }[], value: string | undefined, on: (v: string) => void) => (
     <View ref={place(id)} collapsable={false}>
       <Anchored field={form.field(id)} label={label}>
-        <OptionTiles label={label} testID={testID} items={items} low={later ? { key: LATER, label: word, icon: "clock" } : undefined} value={value} onChange={on} />
+        <OptionTiles picture label={label} testID={testID} items={items} low={later ? { key: LATER, label: word, icon: "clock" } : undefined} value={value} onChange={on} />
       </Anchored>
     </View>
   );

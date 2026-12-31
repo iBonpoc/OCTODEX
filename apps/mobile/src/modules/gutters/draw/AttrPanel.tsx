@@ -39,7 +39,7 @@ import { DENOM, fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import { storyOf } from "../canvas/scene";
 import { FACADES, facadeKey, isFacade, type Facade } from "./facade";
 import { dsLengthLine } from "../canvas/dsLength";
-import { resolveGutterRules, type GutterRulesOverride } from "@octo/estimating-engine";
+import { resolveGutterRules, type GutterProfile, type GutterRulesOverride } from "@octo/estimating-engine";
 import { ELBOW_ANGLES, offsetRest, offsetRow, offsetsPatch, offsetStylesOf, rectElbowAngle, rectElbowPatch, roundElbow, roundElbowPatch, roundElbowRest, type OffsetStyle } from "../canvas/fittingRows";
 import { drawnLengthIn, type CornerChoice, type DrawnDownspout, type DrawnRun, type FoundCorner } from "../geometry";
 
@@ -100,9 +100,17 @@ function Tiles<K extends string>({ label, testID, items, more, moreLabel, value,
   return (
     <View style={{ gap: space[1] }}>
       <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
-      <OptionTiles label={label} testID={testID} items={items} {...(more?.length ? { more, ...(moreLabel ? { moreLabel } : {}) } : {})} value={value} onChange={onChange} />
+      <OptionTiles picture label={label} testID={testID} items={items} {...(more?.length ? { more, ...(moreLabel ? { moreLabel } : {}) } : {})} value={value} onChange={onChange} />
     </View>
   );
+}
+
+/** the gutter's profile. #5538: four stand in the row; a fifth — a drawn gutter's own «Euro», offered to no one — takes a row of its own
+ *  under them (DS §А2б, the second row), so «Traditional Box» is never broken inside a word */
+function ProfileTiles({ items, value, onChange }: { items: readonly GutterProfile[]; value: GutterProfile | null; onChange: (v: GutterProfile) => void }) {
+  const { t } = useI18n();
+  const tiles = items.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }));
+  return <Tiles label={t(k("profile"))} testID="attr-profile" items={tiles.slice(0, 4)} more={tiles.slice(4)} value={value} onChange={onChange} />;
 }
 
 /**
@@ -228,7 +236,7 @@ export function RunAttrsView({
         </>
       ) : (
       <>
-      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
+      <ProfileTiles items={profiles} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
       <FieldRow>
         <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} open={runOpen(a).includes("size")} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
         {/* «Для новых»: no storey — the colour takes its place, two short fields in one row (founder 27.11, #3015) */}
@@ -390,7 +398,7 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
   return (
     <View testID="attr-kind-page" style={{ gap: space[4] }}>
       <T v="caption" tone="mut">{t("mod.gutters.win.kindHint")}</T>
-      <Tiles label={t(k("profile"))} testID="attr-profile" items={profiles.map((p) => ({ key: p, label: t(k(`p.${p}`)), icon: PROFILE_ICON[p] }))} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
+      <ProfileTiles items={profiles} value={runOpen(a).includes("profile") ? null : a.profile} onChange={(profile) => onAttrs({ profile })} />
       <SizePick key={`${run.id}.${a.profile}`} testID="attr-size" offered={ch.offer.sizes[a.profile]} sizes={sizes} known={SIZES_BY_PROFILE[a.profile]} label={inch} open={runOpen(a).includes("size")} value={a.size} read={readOwnRunSize} hint="9″" onSize={(size) => onAttrs({ size })} />
     </View>
   );

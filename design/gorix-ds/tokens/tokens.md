@@ -470,6 +470,10 @@
 | `component.tileMin` | 78 |
 | `component.optionTile.h` | 76 |
 | `component.optionTile.maxW` | 120 |
+| `component.optionTile.picture` | 46 |
+| `component.optionTile.pictureCrop` | 18 |
+| `component.optionTile.pictureLine` | 2 |
+| `component.optionTile.pictureH` | 96 |
 | `component.valueIcon` | 22 |
 | `component.valueLabelMax` | 110 |
 | `component.listRow.h` | 56 |
