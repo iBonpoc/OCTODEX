@@ -1,0 +1,531 @@
+kind,id,file,title_or_note,template,component
+route,/clients,src/app/(tabs)/clients.tsx,"{t(""clients.title"")}",ListScreen,Clients
+route,/inbox,src/app/(tabs)/inbox.tsx,Redirect,свой,InboxRedirect
+route,/,src/app/(tabs)/index.tsx,Redirect,свой,Index
+route,/leads,src/app/(tabs)/leads.tsx,"{t(""sales.leads"")} | через импорт: src/features/lead/LeadCard.tsx",ListScreen,Leads
+route,/messages,src/app/(tabs)/messages.tsx,,свой,Messages
+route,/more,src/app/(tabs)/more.tsx,"{t(""nav.more"")}",свой,More
+route,/plan,src/app/(tabs)/plan.tsx,{dayTitle},CalendarScreen,Plan
+route,/today,src/app/(tabs)/today.tsx,{name},OverviewScreen,Today
+route,/triage,src/app/(tabs)/triage.tsx,"{t(""triage.title"")}",свой,Triage
+route,/visits,src/app/(tabs)/visits.tsx,"{t(""proto.home.queue"", { n: sync.queued }",OverviewScreen,Visits
+route,/+not-found,src/app/+not-found.tsx,"{t(""empty.page"")}",свой,NotFound
+route,/auth/callback,src/app/auth/callback.tsx,"{t(""auth.title"")}",свой,AuthCallback
+route,/auth/company,src/app/auth/company.tsx,"{t(""company.title"")}",свой,CompanySetup
+route,/auth/invite,src/app/auth/invite.tsx,"{t(""invite.title"")}",свой,AcceptInvite
+route,/auth/sign-in,src/app/auth/sign-in.tsx,"{t(""auth.title"")}",свой,SignIn
+route,/auth/terms,src/app/auth/terms.tsx,"{t(changed ? ""legal.gate.changedTitle"" : ""legal.gate.firstTitle"")}",свой,TermsGate
+route,/auth/trade,src/app/auth/trade.tsx,"{t(""first.trade.title"")}",свой,TradeStep
+route,/calls,src/app/calls.tsx,Redirect,свой,Calls
+route,/catalog/[id],src/app/catalog/[id].tsx,"{t(""cat.edit"")}",EditorScreen,CatalogItemScreen
+route,/catalog,src/app/catalog/index.tsx,{nameOf(it)},свой,Catalog
+route,/change-order/[id],src/app/change-order/[id].tsx,"{t(""chg.title"")}",ObjectScreen,ChangeOrderScreen
+route,/client/[id],src/app/client/[id].tsx,"{t(""clients.title"")} | через импорт: src/features/client/ClientCard.tsx",ObjectScreen (через импорт),ClientScreen
+route,/client/edit,src/app/client/edit.tsx,"{t(""clients.title"")}",EditorScreen,EditClient
+route,/client/files/[id],src/app/client/files/[id].tsx,"{t(""c3076.title"")}",свой,ClientFilesScreen
+route,/client/import,src/app/client/import.tsx,"{t(""client.import.title"")}",свой,ImportClients
+route,/client/imports,src/app/client/imports.tsx,"{t(""client.imports.title"")}",свой,Imports
+route,/company/[section],src/app/company/[section].tsx,"{t(""co.title"")}",свой,CompanySection
+route,/company/checklist/[id],src/app/company/checklist/[id].tsx,"{t(""chk2.template"")}",свой,ChecklistTemplateScreen
+route,/company/checklists,src/app/company/checklists.tsx,{x.name},свой,CompanyChecklists
+route,/company,src/app/company/index.tsx,"{t(""co.title"")}",свой,CompanyScreen
+route,/company/intake,src/app/company/intake.tsx,"{t(""intake.set.title"")}",свой,CompanyIntake
+route,/company/leads,src/app/company/leads.tsx,"{t(""co.leads.title"")}",свой,CompanyLeads
+route,/company/modules,src/app/company/modules.tsx,"{t(""mod.title"")}",свой,CompanyModules
+route,/company/modules/[key],src/app/company/modules/[key].tsx,"{t(""mod.title"")}",ModulePage,CompanyModulePage
+route,/company/payments,src/app/company/payments.tsx,"{t(""opay.title"")}",свой,CompanyPayments
+route,/company/schedule,src/app/company/schedule.tsx,"{t(""schs.title"")}",свой,CompanySchedule
+route,/credit-note/[id],src/app/credit-note/[id].tsx,"{t(""cn.title"")}",ObjectScreen,CreditNoteScreen
+route,/estimate/[id],src/app/estimate/[id].tsx,"{t(""est.detail"")} | через импорт: src/features/EstimateCard.tsx",ObjectScreen+ViewScreen (через импорт),EstimateScreen
+route,/estimate/new,src/app/estimate/new.tsx,"{t(""ue.newTitle"")} | через импорт: src/features/estimate/ClientView.tsx",ViewScreen (через импорт),EstimateBuilderScreen
+route,/estimate/signature,src/app/estimate/signature.tsx,"{t(""est.sig.title"")}",свой,MySignatureScreen
+route,/estimate/templates,src/app/estimate/templates.tsx,{x.name},свой,EstimateTemplates
+route,/estimates,src/app/estimates.tsx,"{[openE.number, openE.title].filter(Boolean).join("" · "") || t(""est.detail"")} | через импорт: src/features/EstimateCard.tsx",ListScreen,Estimates
+route,/expense/[id],src/app/expense/[id].tsx,"{t(""exp.one"")}",EditorScreen,ExpenseScreen
+route,/expense/new,src/app/expense/new.tsx,"{t(""exp.title"")}",свой,NewExpense
+route,/f/[token],src/app/f/[token].tsx,"{t(""intake.title"")}",свой,IntakePage
+route,/figures/[metric],src/app/figures/[metric].tsx,{t(TITLE[f])},свой,FigureScreen
+route,/finance,src/app/finance.tsx,Redirect,свой,Finance
+route,/help,src/app/help.tsx,"{t(""support.title"")}",свой,Help
+route,/invoice/[id],src/app/invoice/[id].tsx,"{t(""inv.title"")}",ObjectScreen,InvoiceScreen
+route,/invoice,src/app/invoice/index.tsx,"{t(""nav.money"")} | через импорт: src/features/invoice/InvoiceCard.tsx",ListScreen,Invoices
+route,/job/[id],src/app/job/[id].tsx,"{t(""jobs.title"")}",ObjectScreen,JobScreen
+route,/job/new,src/app/job/new.tsx,"{t(""job3.newJob"")}",свой,NewJob
+route,/job/plan,src/app/job/plan.tsx,"{t(""stock90.title"")}",EditorScreen,JobMaterials
+route,/job/schedule,src/app/job/schedule.tsx,"{t(""sch.title"")}",свой,ScheduleJob
+route,/jobs,src/app/jobs.tsx,"{c?.name ?? ""—""}",свой,Jobs
+route,/lead/[id],src/app/lead/[id].tsx,"{t(""lead.card"")} | через импорт: src/features/lead/LeadCard.tsx",ObjectScreen (через импорт),LeadScreen
+route,/lead/new,src/app/lead/new.tsx,"{t(found.asks ? ""leadMatch.title"" : ""proto.leads.dups"")}",EditorScreen,NewLead
+route,/legal/[doc],src/app/legal/[doc].tsx,"{t(""support.documents"")}",свой,LegalDocument
+route,/messages/[key],src/app/messages/[key].tsx,"{th.title || t(""w6.msg.thread"")}",свой,MessageThreadScreen
+route,/module/[key]/[screen],src/app/module/[key]/[screen].tsx,"экран берётся из registry модуля (src/modules/registry.ts moduleScreen); Gutters: draw, view, list, start, new, bench, settings*, prices",свой (динамически),ModuleScreenRoute
+route,/money,src/app/money.tsx,"{expenseTitle(x, (k) => t(`exp.cat.${k}",свой,Money
+route,/notifications,src/app/notifications.tsx,"{t(""notice.title"")}",свой,Notifications
+route,/p/[token],src/app/p/[token].tsx,"{t(""portal.document"")}",свой,ClientEstimatePage
+route,/payments,src/app/payments/index.tsx,"{t(""nav.money"")}",ListScreen,Payments
+route,/property/[id],src/app/property/[id].tsx,"{t(""prop.card"")}",ObjectScreen,PropertyScreen
+route,/purchase-order/[id],src/app/purchase-order/[id].tsx,"{t(""po.order"")}",свой,PurchaseOrderScreen
+route,/purchase-orders,src/app/purchase-orders/index.tsx,"{o.number ?? t(o.status === ""draft"" ? ""stock90.draftTitle"" : ""po.order"")}",свой,Purchasing
+route,/receipt/[id],src/app/receipt/[id].tsx,"{t(""rcpt.title"")}",ObjectScreen,ReceiptScreen
+route,/reports/[id],src/app/reports/[id].tsx,"{t(""rpt.title"")}",свой,Report
+route,/reports,src/app/reports/index.tsx,"{t(""rpt.title"")}",свой,Reports
+route,/search,src/app/search.tsx,"{t(""nav.searchTab"")}",ListScreen,Search
+route,/settings/delete-account,src/app/settings/delete-account.tsx,"{t(""acct.title"")}",свой,DeleteAccount
+route,/settings/design-system/[section],src/app/settings/design-system/[section].tsx,"{t(""empty.page"")} | через импорт: src/features/showcase/PartsObject.tsx",CalendarScreen+EditorScreen+ListScreen+ModulePage+ObjectScreen+OverviewScreen+ViewScreen (через импорт),DesignSystemSection
+route,/settings/design-system,src/app/settings/design-system/index.tsx,"{t(""empty.page"")}",свой,DesignSystemShowcase
+route,/settings,src/app/settings/index.tsx,"{t(""settings.look"")} | Redirect",свой,Settings
+route,/settings/profile,src/app/settings/profile.tsx,"{t(""nav.profile"")}",свой,Profile
+route,/settings/trash,src/app/settings/trash.tsx,"{t(""c5432.trash"")}",ListScreen,Trash
+route,/suppliers/[id],src/app/suppliers/[id].tsx,"{t(""sup.edit"")}",свой,SupplierScreen
+route,/suppliers,src/app/suppliers/index.tsx,Redirect,свой,Suppliers
+route,/tasks,src/app/tasks.tsx,"{t(""task.title"")}",ListScreen,Tasks
+route,/team,src/app/team.tsx,{m.name},свой,Team
+route,/visit/[id],src/app/visit/[id].tsx,"{t(""visit.title"")}",ObjectScreen,VisitScreen
+sheet,,src/app/auth/sign-in.tsx:433,"title={t(""auth.noMail"")} | save:нет | footer:нет | help:нет",,SignIn
+sheet,,src/app/change-order/[id].tsx:314,"title={lang(""chg.signTitle"")} | save:нет | footer:нет | help:нет",,ChangeOrderView
+sheet,,src/app/client/import.tsx:370,"title={pick ? t(FIELD_LABEL[pick]) : """"} | save:нет | footer:нет | help:нет",,ImportClients
+sheet,,src/app/client/imports.tsx:120,"title={t(""client.imports.undo"")} | save:нет | footer:нет | help:нет",,Imports
+sheet,,src/app/company/checklist/[id].tsx:198,"title={t(""chk2.pickServices"")} | save:нет | footer:нет | help:нет",,TemplateForm
+sheet,,src/app/company/intake.tsx:226,"title={t(""intake.set.keyTitle"")} | save:нет | footer:нет | help:нет",,CompanyIntake
+sheet,,src/app/company/intake.tsx:235,"title={ask?.kind === ""webhook"" ? t(""intake.set.newKey"") : t(""intake.set.rotate"")} | save:нет | footer:нет | help:нет",,CompanyIntake
+sheet,,src/app/company/intake.tsx:250,"title={t(""intake.set.heldTitle"")} | save:нет | footer:нет | help:нет",,CompanyIntake
+sheet,,src/app/company/leads.tsx:98,"title={t(""co.leads.assignee"")} | save:нет | footer:нет | help:нет",,CompanyLeads
+sheet,,src/app/estimate/new.tsx:2254,"title={t(""est.row.pickTitle"")} | save:нет | footer:нет | help:нет",,EstimateBuilder
+sheet,,src/app/estimate/new.tsx:2312,"title={taxAsk ? t(""ue.taxAskTitle"") : undefined} | save:нет | footer:нет | help:нет",,EstimateBuilder
+sheet,,src/app/estimate/new.tsx:2333,"title={t(""est.draft.ask"")} | save:нет | footer:нет | help:нет",,EstimateBuilder
+sheet,,src/app/estimate/new.tsx:2346,"title={t(""est.tpl.start"")} | save:нет | footer:нет | help:нет",,EstimateBuilder
+sheet,,src/app/estimate/templates.tsx:147,title={open?.name} | save:нет | footer:нет | help:нет,,EstimateTemplates
+sheet,,src/app/job/new.tsx:287,"title={t(""job3.new.pick"")} | save:нет | footer:нет | help:нет",,NewJob
+sheet,,src/app/purchase-order/[id].tsx:716,"title={colorAsk ? t(""stock90.chooseColor"", { what: attrName(colorAsk.ask.attr) }) : ""… | save:нет | footer:нет | help:нет",,PurchaseOrderScreen
+sheet,,src/app/purchase-order/[id].tsx:722,"title={t(""po.cancel"")} | save:нет | footer:нет | help:нет",,PurchaseOrderScreen
+sheet,,src/app/purchase-order/[id].tsx:730,"title={t(""po.receive"")} | save:нет | footer:нет | help:нет",,PurchaseOrderScreen
+sheet,,src/app/settings/delete-account.tsx:234,"title={transfer ? t(""acct.co.transferTo"", { name: transfer.co.name }) : undefined} | save:нет | footer:нет | help:нет",,DeleteAccount
+sheet,,src/app/settings/delete-account.tsx:252,"title={t(""acct.sure.title"")} | save:нет | footer:нет | help:нет",,DeleteAccount
+sheet,,src/app/suppliers/[id].tsx:220,"title={t(""sup.applyTitle"", { pct: ask?.pct ?? """", n: ask?.n ?? 0 })} | save:нет | footer:нет | help:нет",,SupplierScreen
+sheet,,src/app/team.tsx:138,"title={t(""team.invite"")} | save:нет | footer:нет | help:нет",,Team
+sheet,,src/app/team.tsx:180,"title={t(""team.linkTitle"")} | save:нет | footer:нет | help:нет",,LinkSheet
+sheet,,src/app/team.tsx:253,"title={member ? `${t(""team.pending"")}: ${member.name}` : t(""team.pending"")} | save:нет | footer:нет | help:нет",,InviteSheet
+sheet,,src/app/team.tsx:342,"title={who ? (off ? `${t(""team.disabled"")}: ${who.name}` : `${t(who.kind === ""sub"" ? … | save:да | footer:нет | help:нет",,MemberSheet
+sheet,,src/app/visit/[id].tsx:751,"title={t(""proto.visit.photos"")} | save:нет | footer:нет | help:нет",,VisitScreen
+sheet,,src/app/visit/[id].tsx:757,"title={t(""noShow.title"")} | save:нет | footer:нет | help:нет",,VisitScreen
+sheet,,src/features/CompanySwitcher.tsx:137,"title={t(""people.switch.title"")} | save:нет | footer:нет | help:нет",,CompanySheetHost
+sheet,,src/features/ContractStatement.tsx:287,"title={t(""inv.progress"")} | save:нет | footer:нет | help:да",,ContractStatement
+sheet,,src/features/EstimateCard.tsx:225,"title={t(""ue.pdf"")} | save:нет | footer:нет | help:нет",,useEstimateCore
+sheet,,src/features/EstimateCard.tsx:1256,"title={t(""ue.send"")} | save:нет | footer:нет | help:да",,SendSheet
+sheet,,src/features/EstimateCard.tsx:1707,"title={t(""est.tpl.saveAs"")} | save:нет | footer:нет | help:нет",,SaveTemplateSheet
+sheet,,src/features/EstimateConflictSheet.tsx:47,title={x?.title} | save:нет | footer:да | help:нет,,VersionSheet
+sheet,,src/features/EstimateReasonSheet.tsx:38,title={title} | save:нет | footer:нет | help:нет,,EstimateReasonSheet
+sheet,,src/features/EventForm.tsx:114,title={sheetTitle} | save:да | footer:нет | help:нет,,EventSheetBody
+sheet,,src/features/JobLinesBlock.tsx:183,"title={draft?.isNew ? t(""job5.lines.add"") : t(""job5.lines.edit"")} | save:да | footer:нет | help:нет",,JobLinesBlock
+sheet,,src/features/JobMaterialSheet.tsx:118,title={rowName(row)} | save:да | footer:да | help:нет,,MaterialForm
+sheet,,src/features/JobTypeTags.tsx:55,"title={t(""job5.type.pick"")} | save:нет | footer:нет | help:нет",,JobPickSheets
+sheet,,src/features/JobTypeTags.tsx:65,"title={t(""job5.tags"")} | save:да | footer:нет | help:нет",,JobPickSheets
+sheet,,src/features/LocationParts.tsx:69,"title={t(""loc7b.noticeTitle"")} | save:нет | footer:нет | help:нет",,LocationConsentSheet
+sheet,,src/features/PhotoSourceSheet.tsx:15,"title={t(""visit.addPhoto"")} | save:нет | footer:нет | help:нет",,PhotoSourceSheet
+sheet,,src/features/PhotoSourceSheet.tsx:32,"title={t(""c5473.failTitle"")} | save:нет | footer:нет | help:нет",,PhotoFailedSheet
+sheet,,src/features/PhotoStrip.tsx:127,"title={open ? viewTitle(open, true) : undefined} | save:нет | footer:нет | help:нет",,PhotoStrip
+sheet,,src/features/PickDaySheet.tsx:22,"title={t(""triage.pickTitle"")} | save:нет | footer:нет | help:нет",,PickDaySheet
+sheet,,src/features/PlanParts.tsx:307,"title={t(""plan5.unassigned"", { n: list.length })} | save:нет | footer:нет | help:нет",,UnassignedSheet
+sheet,,src/features/PlanParts.tsx:337,"title={t(""plan.waiting"", { n: list.length })} | save:нет | footer:нет | help:нет",,WaitingSheet
+sheet,,src/features/PlanParts.tsx:395,"title={t(""plan.addTitle"")} | save:нет | footer:нет | help:нет",,PlanAddSheet
+sheet,,src/features/PoSendSheet.tsx:155,"title={t(asked ? ""po5411.ask"" : ""po.send"")} | save:нет | footer:да | help:нет",,usePoSend
+sheet,,src/features/QuickPriceSheet.tsx:88,"title={t(""price.quick.title"")} | save:да | footer:да | help:да",,QuickPriceSheet
+sheet,,src/features/ServiceCategoryPicker.tsx:87,"title={t(""dir.title"")} | save:нет | footer:нет | help:нет",,ServiceCategorySheet
+sheet,,src/features/ServiceCategoryPicker.tsx:191,title=нет | save:нет | footer:нет | help:нет,,EditSheet
+sheet,,src/features/ServiceCategoryPicker.tsx:207,title={original} | save:да | footer:нет | help:нет,,EditSheet
+sheet,,src/features/SetupCards.tsx:71,"title={t(""first.install"")} | save:нет | footer:нет | help:нет",,SetupBlock
+sheet,,src/features/SignOutAskView.tsx:46,"title={t(""signout.title"")} | save:нет | footer:нет | help:нет",,useSignOutAsk
+sheet,,src/features/SignedCopy.tsx:166,"title={t(""copy5330.send"")} | save:нет | footer:нет | help:нет",,CopySheet
+sheet,,src/features/SimulatedCheckout.tsx:36,"title={t(""pay.checkout"")} | save:нет | footer:нет | help:нет",,SimulatedCheckout
+sheet,,src/features/SupplierParts.tsx:77,"title={t(""sup.pickTitle"")} | save:нет | footer:нет | help:нет",,SupplierPicker
+sheet,,src/features/SupplierTaxAsk.tsx:22,"title={t(""sup.taxAsk.title"", { name: supplier.name })} | save:нет | footer:нет | help:нет",,SupplierTaxAsk
+sheet,,src/features/VisitChecklist.tsx:179,"title={before ? t(""chk.noBefore"") : t(""chk.sheetTitle"", { n: lines.length })} | save:нет | footer:нет | help:нет",,MissingSheet
+sheet,,src/features/VisitChecklist.tsx:283,"title={t(""chk3.templates"")} | save:нет | footer:нет | help:нет",,ChecklistEditor
+sheet,,src/features/VisitChecklist.tsx:336,"title={t(""chk3.editTitle"")} | save:да | footer:нет | help:нет",,EditItemSheet
+sheet,,src/features/VisitForm.tsx:275,title={title} | save:да | footer:нет | help:нет,,VisitFormSheet
+sheet,,src/features/VisitForm.tsx:301,title=нет | save:нет | footer:нет | help:нет,,NotifySheet
+sheet,,src/features/VisitForm.tsx:327,"title={t(""vf.notify.title"")} | save:нет | footer:нет | help:нет",,NotifySheet
+sheet,,src/features/VisitForm.tsx:355,title=нет | save:нет | footer:нет | help:нет,,CancelNotifySheet
+sheet,,src/features/VisitForm.tsx:365,"title={t(""visitP2.notify.title"")} | save:нет | footer:нет | help:нет",,CancelNotifySheet
+sheet,,src/features/VisitForm.tsx:387,title=нет | save:нет | footer:нет | help:нет,,CancelVisitSheet
+sheet,,src/features/VisitForm.tsx:398,"title={t(""vc.title"")} | save:нет | footer:нет | help:нет",,CancelVisitSheet
+sheet,,src/features/cameraAccess.tsx:62,"title={t(""cam4186.title"")} | save:нет | footer:нет | help:нет",,CameraAccessHost
+sheet,,src/features/changeOrder/ChangeOrderSheet.tsx:254,"title={page === ""catalog"" ? t(""ue.fromCatalog"") : t(""chg.title"")} | save:нет | footer:да | help:да",,ChangeOrderSheet
+sheet,,src/features/changeOrder/DeclineSheet.tsx:33,title={t(words.title)} | save:нет | footer:да | help:нет,,DeclineSheet
+sheet,,src/features/client/ClientCard.tsx:458,"title={t(""c5105.routeWhich"")} | save:нет | footer:нет | help:нет",,ClientObject
+sheet,,src/features/client/ClientDuplicates.tsx:80,"title={t(""clientDup.sheetTitle"")} | save:нет | footer:нет | help:нет",,MergeSheet
+sheet,,src/features/client/ClientSections.tsx:447,"title={t(""c3072.pickJob"")} | save:нет | footer:нет | help:нет",,ClientVisits
+sheet,,src/features/client/ClientSheets.tsx:189,"title={t(""client.contacts"")} | save:да | footer:да | help:нет",,PeopleEditSheet
+sheet,,src/features/client/ClientSheets.tsx:271,"title={t(""tag.title"")} | save:да | footer:да | help:нет",,TagsSheet
+sheet,,src/features/client/ClientSheets.tsx:326,"title={t(""client.statusTitle"")} | save:да | footer:нет | help:нет",,StatusSheet
+sheet,,src/features/client/PropertySheets.tsx:60,title=нет | save:нет | footer:нет | help:нет,,PropertySheet
+sheet,,src/features/client/PropertySheets.tsx:78,"title={exists ? t(""prop.edit"") : t(step ? ""job3.new.newAddress"" : ""prop.new"")} | save:да | footer:нет | help:нет",,PropertySheet
+sheet,,src/features/client/PropertySheets.tsx:126,title=нет | save:нет | footer:нет | help:нет,,AccessSheet
+sheet,,src/features/client/PropertySheets.tsx:136,"title={t(""prop.access"")} | save:да | footer:нет | help:нет",,AccessSheet
+sheet,,src/features/client/PropertySheets.tsx:158,title=нет | save:нет | footer:нет | help:нет,,PropertyPeopleSheet
+sheet,,src/features/client/PropertySheets.tsx:167,"title={t(""prop.people"")} | save:да | footer:нет | help:нет",,PropertyPeopleSheet
+sheet,,src/features/comms/CallSheet.tsx:72,"title={t(""w6.call.title"")} | save:да | footer:нет | help:нет",,CallSheetBody
+sheet,,src/features/comms/MessageSheet.tsx:95,"title={t(""w6.msg.new"")} | save:да | footer:нет | help:нет",,MessageSheetBody
+sheet,,src/features/estimate/LinkedQtySheet.tsx:31,title={t(ask.titleKey)} | save:нет | footer:да | help:нет,,LinkedQtySheet
+sheet,,src/features/estimate/NotesTermsView.tsx:89,"title={open === ""terms"" ? t(""est.nt.terms"") : t(""est.nt.notes"")} | save:нет | footer:да | help:нет",,NotesTerms
+sheet,,src/features/estimate/OptionsCard.tsx:168,"title={t(""est.var.help"")} | save:нет | footer:нет | help:нет",,OptionsCard
+sheet,,src/features/estimate/OptionsCard.tsx:191,"title={t(""est.var.renameTitle"")} | save:нет | footer:нет | help:нет",,OptionsCard
+sheet,,src/features/estimatePickers.tsx:43,"title={t(""ue.fromCatalog"")} | save:нет | footer:нет | help:нет",,CatalogPicker
+sheet,,src/features/invoice/InvoiceCard.tsx:459,"title={t(""mny.remind.title"")} | save:нет | footer:нет | help:да",,InvoiceObject
+sheet,,src/features/invoice/RemindQueueSheet.tsx:86,"title={asked ? t(view?.asked === ""call"" ? ""r5374.askCall"" : ""r5374.ask"") : view ? t(""… | save:нет | footer:да | help:нет",,useRemindQueue
+sheet,,src/features/invoice/VoidInvoice.tsx:90,"title={t(""inv.void.title"")} | save:нет | footer:да | help:нет",,VoidInvoiceMenu
+sheet,,src/features/invoice/VoidInvoice.tsx:161,"title={t(""inv.void.title"")} | save:нет | footer:да | help:нет",,useVoidInvoice
+sheet,,src/features/job/CancelJob.tsx:44,"title={t(""job.cancel.title"")} | save:нет | footer:да | help:нет",,CancelJobSheet
+sheet,,src/features/lead/CloseSheet.tsx:32,"title={t(""lead.closeTitle"")} | save:нет | footer:нет | help:нет",,CloseSheet
+sheet,,src/features/lead/LeadCard.tsx:541,"title={t(""lead.makeClient"")} | save:нет | footer:нет | help:нет",,LeadObject
+sheet,,src/features/lead/LeadParts.tsx:243,"title={t(""lead.sec.contact"")} | save:да | footer:нет | help:нет",,ContactSheet
+sheet,,src/features/lead/LeadParts.tsx:273,"title={t(""lead.sec.address"")} | save:да | footer:нет | help:нет",,AddressSheet
+sheet,,src/features/lead/LeadParts.tsx:326,"title={t(""lead.sec.request"")} | save:да | footer:нет | help:нет",,RequestSheet
+sheet,,src/features/lead/LeadParts.tsx:395,"title={t(""lead.cost"")} | save:нет | footer:нет | help:нет",,CostSheet
+sheet,,src/features/lead/LeadParts.tsx:409,"title={t(""lead.assignee"")} | save:нет | footer:нет | help:нет",,AssigneeSheet
+sheet,,src/features/lead/LeadSheets.tsx:59,"title={t(""lead.call.title"")} | save:нет | footer:нет | help:нет",,CallResultSheet
+sheet,,src/features/lead/LeadSheets.tsx:86,"title={t(""lead.next.title"")} | save:нет | footer:нет | help:нет",,NextStepSheet
+sheet,,src/features/lead/LeadSheets.tsx:166,"title={t(""lead.snooze.title"")} | save:да | footer:нет | help:нет",,SnoozeSheet
+sheet,,src/features/lead/LeadSheets.tsx:185,"title={t(""lead.low.title"")} | save:нет | footer:нет | help:нет",,LostOrWaitSheet
+sheet,,src/features/lead/SourcePicker.tsx:82,"title={edit ? (edit.id ? t(""src.editTitle"") : t(""src.new"")) : t(""lead.source"")} | save:нет | footer:нет | help:нет",,SourceSheet
+sheet,,src/features/lead/matchQuestion.tsx:182,"title={t(""leadMatch.title"")} | save:нет | footer:нет | help:нет",,useMatchQuestion
+sheet,,src/features/payments/AdvanceSheet.tsx:68,"title={t(""mny.adv.applyTitle"", { amount: money(advance.amountCents) })} | save:нет | footer:нет | help:да",,AdvanceSheet
+sheet,,src/features/payments/CreditNoteSheet.tsx:166,"title={t(toRefund ? ""c5161.sheet.refund"" : only ? ""cn.way.apply"" : ""cn.choose"")} | save:нет | footer:нет | help:да",,CreditNoteSheet
+sheet,,src/features/payments/PaySheet.tsx:160,"title={`${t(""rcpt.title"")} ${paid.receiptNumber ?? """"}`.trim()} | save:нет | footer:да | help:нет",,PaySheet
+sheet,,src/features/payments/PaySheet.tsx:220,"title={t(""inv.takePayment"")} | save:нет | footer:да | help:да",,PaySheet
+sheet,,src/features/payments/PayWaysEditor.tsx:155,"title={isNew ? t(""pw.addTitle"") : t(""pw.editTitle"")} | save:да | footer:нет | help:нет",,PayWaysEditor
+sheet,,src/features/payments/RefundSheet.tsx:145,"title={t(""mny.refund.title"")} | save:нет | footer:нет | help:да",,RefundSheet
+sheet,,src/features/sheets.tsx:45,"title={t(""plan.assignTo"")} | save:нет | footer:нет | help:нет",,AssignSheet
+sheet,,src/features/sheets.tsx:107,"title={lead ? `${remind === undefined ? t(""inbox.reply"") : t(""lead.remind"")}: ${lead.… | save:нет | footer:нет | help:нет",,ReplySheet
+sheet,,src/features/showcase/ChoiceLists.tsx:183,"title={t(""ds.cw.whoLabel"")} | save:нет | footer:нет | help:нет",,ChoiceListsSection
+sheet,,src/features/showcase/ChoiceLists.tsx:186,"title={page === ""approved"" ? t(""ds.cw.howLabel"") : page === ""declined"" ? t(""ds.cw.why… | save:нет | footer:нет | help:нет",,ChoiceListsSection
+sheet,,src/features/showcase/Windows.tsx:34,"title={t(""ds.sheet.chainC"")} | save:нет | footer:нет | help:нет",,ChainSheetC
+sheet,,src/features/showcase/Windows.tsx:174,"title={t(""c5432.kind.task"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:243,"title={t(""ds.sheet.self"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:250,"title={t(""ds.sheet.chainA"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:259,"title={t(""ds.sheet.chainB"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:263,"title={item ?? """"} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:271,"title={t(""ds.sheet.stuck"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:283,"title={t(""ds.sheet.closeSave"")} | save:да | footer:да | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:296,"title={t(""ds.sheet.fit"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:305,"title={t(""ds.sheet.footer"")} | save:нет | footer:да | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:315,"title={t(""ds.sheet.medium"")} | save:нет | footer:да | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:325,"title={t(""ds.sheet.list"")} | save:нет | footer:нет | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:333,"title={t(""ds.sheet.helpTitle"")} | save:нет | footer:да | help:да",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:345,"title={t(""ds.sheet.large"")} | save:нет | footer:да | help:нет",,WindowsSection
+sheet,,src/features/showcase/Windows.tsx:348,"title={page === 1 ? t(""ds.sheet.pages"") : t(""ds.sheet.page2"")} | save:нет | footer:да | help:нет",,WindowsSection
+sheet,,src/features/tasks/TaskSheet.tsx:126,"title={value.id ? t(""task.edit"") : t(""task.new"")} | save:да | footer:нет | help:нет",,TaskSheetBody
+sheet,,src/modules/ModulePlaces.tsx:53,title={picking?.pick ? t(picking.pick.titleKey) : undefined} | save:нет | footer:нет | help:нет,,useModulePress
+sheet,,src/modules/gutters/draw/ChecksSheet.tsx:120,"title={t(k(""title""))} | save:нет | footer:нет | help:нет",,ChecksSheet
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2773,title={kindPage ? kindTitle : selTitle} | save:да | footer:да | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2789,title={newTitle} | save:да | footer:да | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2932,title={endTitle} | save:нет | footer:нет | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2947,title={cornerTitle} | save:да | footer:да | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2974,title=нет | save:нет | footer:нет | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2993,title={help.q} | save:нет | footer:нет | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/DrawScreen.tsx:2995,title=нет | save:нет | footer:нет | help:нет,,DrawCanvas
+sheet,,src/modules/gutters/draw/InputWindow.tsx:61,title=нет | save:нет | footer:нет | help:нет,,InputWindow
+sheet,,src/modules/gutters/draw/LinkSheet.tsx:150,"title={client ? t(""mod.gutters.link.pickPlace"", { name: client.name }) : t(start === … | save:нет | footer:нет | help:нет",,LinkSheet
+sheet,,src/modules/gutters/draw/NewDrawingAsk.tsx:45,"title={t(""mod.gutters.draw.ask.title"")} | save:да | footer:да | help:нет",,NewDrawingAsk
+sheet,,src/modules/gutters/draw/OpenChoicesSheet.tsx:39,"title={t(""mod.gutters.open.sheetTitle"")} | save:да | footer:да | help:нет",,OpenChoicesSheet
+sheet,,src/modules/gutters/draw/PlanSource.tsx:42,"title={t(""mod.gutters.plan.src.title"")} | save:нет | footer:нет | help:нет",,usePlanSource
+sheet,,src/modules/gutters/draw/SameSheet.tsx:34,"title={t(k(""sameTitle""))} | save:нет | footer:нет | help:нет",,SameSheet
+sheet,,src/modules/gutters/list/NewScreen.tsx:109,"title={t(""mod.gutters.start.pick"")} | save:нет | footer:нет | help:нет",,NewScreen
+sheet,,src/modules/gutters/prices/PricesScreen.tsx:305,"title={bindFor ? nameOf(bindFor.part) : """"} | save:нет | footer:нет | help:нет",,GutterPricesScreen
+sheet,,src/modules/gutters/prices/SupplierGroups.tsx:161,"title={ask ? tn(""mod.gutters.sup.askOwn"", ask.own, { name: ask.s.name }) : """"} | save:нет | footer:нет | help:нет",,SupplierGroups
+sheet,,src/modules/gutters/prices/TransitionSheet.tsx:55,"title={t(k(""title""))} | save:нет | footer:да | help:нет",,TransitionSheet
+sheet,,src/modules/gutters/settings/HangersPage.tsx:62,"title={open ? t(a(`k.${open}`)) : """"} | save:нет | footer:нет | help:нет",,HangersSettingsPage
+sheet,,src/modules/gutters/settings/MorePage.tsx:71,"title={t(v2(""joints""))} | save:нет | footer:нет | help:нет",,MoreSettingsPage
+sheet,,src/modules/gutters/settings/useGutterSettings.tsx:202,title={title} | save:да | footer:да | help:нет,,OfferSheet
+sheet,,src/modules/gutters/view/DeleteMeasurementSheet.tsx:27,"title={t(""mod.gutters.del.title"")} | save:нет | footer:нет | help:нет",,DeleteMeasurementSheet
+sheet,,src/modules/gutters/view/ViewScreen.tsx:747,"title={t(""mod.gutters.card.crewDocs"")} | save:нет | footer:нет | help:нет",,MeasurementView
+sheet,,src/nav/ClosedCompanyNotice.tsx:43,"title={t(""fr9.closed.title"", { company: shown.name })} | save:нет | footer:нет | help:нет",,ClosedCompanyNotice
+sheet,,src/nav/Fab.tsx:79,"title={t(""quick.title"")} | save:нет | footer:нет | help:нет",,FabSheet
+sheet,,src/nav/NameAsk.tsx:50,"title={t(""profile.name.ask"")} | save:нет | footer:нет | help:нет",,NameAsk
+sheet,,src/nav/RemovedCompanyNotice.tsx:50,"title={t(""rm.title"")} | save:нет | footer:нет | help:нет",,RemovedCompanyNotice
+sheet,,src/ui/filterBar.tsx:229,"title={open === ""*"" ? t(""fix.filters.title"") : (sheetGroups[0]?.title ?? t(""fix.filte… | save:нет | footer:нет | help:нет",,FilterBar
+sheet,,src/ui/heldSheet.ts:28,title=нет | save:нет | footer:нет | help:нет,,heldExit
+sheet,,src/ui/heldSheet.ts:29,title=нет | save:нет | footer:нет | help:нет,,heldExit
+sheet,,src/ui/listCard.tsx:647,title={title} | save:нет | footer:нет | help:нет,,StatusPicker
+sheet,,src/ui/overlays.tsx:1215,title={title} | save:нет | footer:нет | help:нет,,HelpButton
+sheet,,src/ui/peopleField.tsx:224,title={label} | save:да | footer:да | help:нет,,PeopleField
+sheet,,src/ui/pickerSheet.tsx:145,title={title} | save:да | footer:да | help:нет,,PickerSheet
+sheet,,src/ui/queueLine.tsx:68,"title={t(""ql.title"")} | save:нет | footer:нет | help:нет",,QueueSheet
+sheet,,src/ui/selectField.tsx:203,title={label} | save:нет | footer:нет | help:нет,,SelectField
+sheet,,src/ui/statusMenu.tsx:122,title={title} | save:нет | footer:нет | help:нет,,StatusMenu
+sheet,,src/ui/templates/ObjectScreen.tsx:220,title={sheet.title} | save:нет | footer:нет | help:нет,,useObjectParts
+sheet,,src/ui/templates/parts.tsx:46,title={ask?.title} | save:нет | footer:да | help:нет,,ConfirmSheet
+sheet,,src/ui/unsavedAskSheet.tsx:13,"title={t(""sheet.unsavedTitle"")} | save:нет | footer:нет | help:нет",,UnsavedAskSheet
+sheet,,src/ui/whyNotSheet.tsx:22,title={why?.title} | save:нет | footer:да | help:нет,,WhyNotSheet
+dialog,,src/app/(tabs)/leads.tsx,1,,
+dialog,,src/app/company/[section].tsx,1,,
+dialog,,src/app/company/modules/[key].tsx,1,,
+dialog,,src/app/estimate/new.tsx,1,,
+dialog,,src/app/job/[id].tsx,1,,
+dialog,,src/app/purchase-order/[id].tsx,1,,
+dialog,,src/features/RejectedEstimateChoice.tsx,1,,
+dialog,,src/features/client/ClientCard.tsx,1,,
+dialog,,src/features/invoice/VoidInvoice.tsx,1,,
+dialog,,src/features/lead/useLeadMatch.tsx,1,,
+dialog,,src/features/payments/PayWaysEditor.tsx,1,,
+dialog,,src/features/showcase/Windows.tsx,1,,
+dialog,,src/modules/gutters/draw/DrawScreen.tsx,1,,
+dialog,,src/ui/confirmDialog.tsx,3,,
+menu,Menu,src/app/(tabs)/triage.tsx:219,,,Triage
+menu,Menu,src/app/estimate/new.tsx:1879,,,EstimateBuilder
+menu,Menu,src/app/purchase-order/[id].tsx:674,,,PurchaseOrderScreen
+menu,Menu,src/features/EstimateCard.tsx:395,,,EstimateCardBody
+menu,ActionList,src/features/EstimateCard.tsx:1347,,,SendSheet
+menu,ActionList,src/features/EstimateCard.tsx:1351,,,SendSheet
+menu,Menu,src/features/NotesBlock.tsx:97,,,NotesBlock
+menu,Menu,src/features/NotesBlock.tsx:131,,,useNoteActions
+menu,ActionList,src/features/PhotoSourceSheet.tsx:16,,,PhotoSourceSheet
+menu,ActionList,src/features/SignedCopy.tsx:212,,,CopySheet
+menu,Menu,src/features/client/ClientSections.tsx:913,,,ClientDetails
+menu,Menu,src/features/estimate/LineRow.tsx:374,,,LineRowView
+menu,Menu,src/features/estimate/LineRow.tsx:511,,,LineRowView
+menu,Menu,src/features/estimate/OptionsCard.tsx:167,,,OptionsCard
+menu,Menu,src/features/estimate/SectionHeader.tsx:112,,,SectionHeaderView
+menu,Menu,src/features/estimate/SectionHeader.tsx:159,,,LooseHeader
+menu,Menu,src/features/invoice/VoidInvoice.tsx:74,,,VoidInvoiceMenu
+menu,Menu,src/features/objectFold/ObjectFold.tsx:88,,,ObjectFold
+menu,Menu,src/features/payments/PayWaysEditor.tsx:133,,,PayWaysEditor
+menu,ActionList,src/features/showcase/ChoiceLists.tsx:137,,,ChoiceListsSection
+menu,StatusMenu,src/features/showcase/ChoiceLists.tsx:159,,,ChoiceListsSection
+menu,StatusMenu,src/features/showcase/ChoiceLists.tsx:172,,,ChoiceListsSection
+menu,StatusMenu,src/features/showcase/ChoiceLists.tsx:180,,,ChoiceListsSection
+menu,ActionList,src/features/showcase/ChoiceLists.tsx:196,,,ChoiceListsSection
+menu,ActionList,src/features/showcase/ChoiceLists.tsx:202,,,ChoiceListsSection
+menu,Menu,src/modules/gutters/draw/DrawScreen.tsx:2920,,,DrawCanvas
+menu,Menu,src/modules/gutters/draw/LengthBody.tsx:75,,,UnitPick
+menu,ActionList,src/modules/gutters/draw/PlanSource.tsx:43,,,usePlanSource
+menu,Menu,src/modules/gutters/list/MeasurementsScreen.tsx:235,,,MeasurementsScreen
+menu,Menu,src/modules/gutters/view/CardHead.tsx:222,,,CardHead
+menu,Menu,src/modules/gutters/view/CardHead.tsx:232,,,CardHead
+menu,Menu,src/ui/banner.tsx:316,,,BannerMore
+menu,Menu,src/ui/groupedList.tsx:700,,,GroupRow
+menu,Menu,src/ui/listCard.tsx:479,,,QuickContacts
+menu,Menu,src/ui/multiValueField.tsx:81,,,KindButton
+menu,StatusMenu,src/ui/objectHeader.tsx:89,,,objectHeadSub
+menu,Menu,src/ui/pairs.tsx:171,,,ButtonMenu
+menu,Menu,src/ui/peopleField.tsx:214,,,PeopleField
+menu,Menu,src/ui/selectField.tsx:209,,,SelectField
+menu,Menu,src/ui/statusMenu.tsx:120,,,StatusMenu
+menu,ActionList,src/ui/statusMenu.tsx:125,,,StatusMenu
+menu,Menu,src/ui/stepLine.tsx:187,,,AddRow
+menu,Menu,src/ui/surfaces.tsx:559,,,Breadcrumbs
+menu,Menu,src/ui/templates/parts.tsx:32,,,MenuButton
+select,Chip,src/app/(tabs)/leads.tsx:37,,,-
+select,Chip,src/app/(tabs)/leads.tsx:99,,,LeadsList
+select,Segmented,src/app/(tabs)/plan.tsx:148,,,Plan
+select,FilterBar,src/app/(tabs)/plan.tsx:164,,,Plan
+select,Segmented,src/app/(tabs)/today.tsx:316,,,Today
+select,MultiChips,src/app/auth/trade.tsx:50,,,TradeStep
+select,SelectField,src/app/catalog/[id].tsx:201,,,CatalogItemScreen
+select,SelectField,src/app/catalog/[id].tsx:214,,,CatalogItemScreen
+select,SelectField,src/app/catalog/[id].tsx:271,,,CatalogItemScreen
+select,FilterBar,src/app/catalog/index.tsx:97,,,Catalog
+select,SelectField,src/app/client/edit.tsx:308,,,EditClient
+select,ChoiceChips,src/app/company/[section].tsx:231,,,CompanySection
+select,SelectField,src/app/company/[section].tsx:406,,,CompanySection
+select,ChoiceChips,src/app/company/[section].tsx:597,,,LicensesEditor
+select,ChoiceChips,src/app/company/checklist/[id].tsx:151,,,TemplateForm
+select,ChoiceChips,src/app/company/intake.tsx:142,,,CompanyIntake
+select,ChoiceChips,src/app/company/schedule.tsx:87,,,CompanySchedule
+select,ChoiceChips,src/app/company/schedule.tsx:128,,,CompanySchedule
+select,ChoiceChips,src/app/company/schedule.tsx:133,,,CompanySchedule
+select,PickerSheet,src/app/estimate/new.tsx:2270,,,EstimateBuilder
+select,PickerSheet,src/app/estimate/new.tsx:2291,,,EstimateBuilder
+select,SelectField,src/app/expense/[id].tsx:127,,,ExpenseForm
+select,SelectField,src/app/expense/[id].tsx:139,,,ExpenseForm
+select,SelectField,src/app/expense/[id].tsx:140,,,ExpenseForm
+select,ChoiceChips,src/app/expense/new.tsx:81,,,NewExpense
+select,ChoiceChips,src/app/expense/new.tsx:82,,,NewExpense
+select,ChoiceChips,src/app/expense/new.tsx:83,,,NewExpense
+select,SelectField,src/app/f/[token].tsx:167,,,IntakeBody
+select,SelectField,src/app/f/[token].tsx:184,,,IntakeBody
+select,FilterBar,src/app/job/[id].tsx:844,,,JobScreen
+select,SelectField,src/app/job/new.tsx:228,,,NewJob
+select,SelectField,src/app/job/new.tsx:256,,,NewJob
+select,PickerSheet,src/app/job/new.tsx:330,,,NewJob
+select,FilterBar,src/app/jobs.tsx:120,,,Jobs
+select,FilterBar,src/app/money.tsx:89,,,Money
+select,ChoiceChips,src/app/purchase-order/[id].tsx:484,,,PurchaseOrderScreen
+select,ChoiceList,src/app/purchase-order/[id].tsx:718,,,PurchaseOrderScreen
+select,ChoiceChips,src/app/purchase-order/[id].tsx:734,,,PurchaseOrderScreen
+select,FilterBar,src/app/purchase-orders/index.tsx:95,,,Orders
+select,FilterBar,src/app/purchase-orders/index.tsx:166,,,Suppliers
+select,FilterBar,src/app/reports/[id].tsx:50,,,Report
+select,Segmented,src/app/settings/index.tsx:57,,,AppSettingsSections
+select,Segmented,src/app/settings/index.tsx:70,,,AppSettingsSections
+select,SelectField,src/app/settings/profile.tsx:129,,,Profile
+select,Chip,src/app/settings/trash.tsx:36,,,Trash
+select,SelectField,src/app/suppliers/[id].tsx:148,,,SupplierScreen
+select,ChoiceChips,src/app/team.tsx:143,,,Team
+select,ChoiceChips,src/app/team.tsx:156,,,Team
+select,Segmented,src/features/ContractStatement.tsx:289,,,ContractStatement
+select,SelectField,src/features/EventForm.tsx:142,,,EventSheetBody
+select,ChoiceList,src/features/JobMaterialSheet.tsx:176,,,MaterialForm
+select,SelectField,src/features/ServiceCategoryPicker.tsx:61,,,ServiceCategoryRow
+select,ChoiceChips,src/features/ServiceCategoryPicker.tsx:130,,,ServiceCategoryEditor
+select,SelectField,src/features/VisitForm.tsx:154,,,VisitFormFields
+select,ChoiceChips,src/features/VisitForm.tsx:208,,,FreeWindows
+select,ChoiceList,src/features/changeOrder/ChangeOrderSheet.tsx:409,,,ChangeOrderSheet
+select,SelectField,src/features/client/ClientFiles.tsx:52,,,ClientFiles
+select,SelectField,src/features/client/ClientFiles.tsx:64,,,ClientFiles
+select,SelectField,src/features/client/ClientSheets.tsx:220,,,PeopleEditSheet
+select,SelectField,src/features/client/DocLanguageField.tsx:24,,,DocLanguageField
+select,SelectField,src/features/client/PropertySheets.tsx:100,,,PropertySheet
+select,ChoiceChips,src/features/comms/CallSheet.tsx:103,,,CallSheetBody
+select,ChoiceChips,src/features/comms/CallSheet.tsx:108,,,CallSheetBody
+select,ChoiceChips,src/features/comms/CallSheet.tsx:114,,,CallSheetBody
+select,FilterBar,src/features/comms/CommsScreen.tsx:55,,,CommsScreen
+select,ChoiceChips,src/features/comms/MessageSheet.tsx:124,,,MessageSheetBody
+select,ChoiceChips,src/features/comms/MessageSheet.tsx:133,,,MessageSheetBody
+select,ChoiceChips,src/features/comms/MessageSheet.tsx:144,,,MessageSheetBody
+select,SelectField,src/features/estimate/LineRow.tsx:457,,,LineRowView
+select,SelectField,src/features/estimate/LineRow.tsx:475,,,LineRowView
+select,ChoiceChips,src/features/estimatePickers.tsx:46,,,CatalogPicker
+select,PickerSheet,src/features/estimatePickers.tsx:111,,,ClientPicker
+select,Segmented,src/features/lead/CloseSheet.tsx:33,,,CloseSheet
+select,ChoiceList,src/features/lead/CloseSheet.tsx:44,,,CloseSheet
+select,ChoiceChips,src/features/lead/LeadCard.tsx:544,,,LeadObject
+select,ViewTabs,src/features/lead/LeadCard.tsx:576,,,LeadObject
+select,ChoiceChips,src/features/lead/LeadParts.tsx:250,,,ContactSheet
+select,SelectField,src/features/lead/LeadParts.tsx:342,,,RequestSheet
+select,ChoiceChips,src/features/lead/LeadSheets.tsx:167,,,SnoozeSheet
+select,SelectField,src/features/lead/LeadSheets.tsx:207,,,InterestPicker
+select,SelectField,src/features/lead/SourcePicker.tsx:30,,,SourceField
+select,SelectField,src/features/lead/SourcePicker.tsx:138,,,SourceForm
+select,ChoiceList,src/features/payments/CreditNoteSheet.tsx:178,,,CreditNoteSheet
+select,ChoiceList,src/features/payments/CreditNoteSheet.tsx:203,,,CreditNoteSheet
+select,ChoiceList,src/features/payments/CreditNoteSheet.tsx:224,,,CreditNoteSheet
+select,SelectField,src/features/payments/PayMethodField.tsx:79,,,PayMethodField
+select,Segmented,src/features/payments/PaySheet.tsx:255,,,PaySheet
+select,SelectField,src/features/payments/PayWaysEditor.tsx:158,,,PayWaysEditor
+select,ChoiceChips,src/features/payments/RefundSheet.tsx:180,,,RefundSheet
+select,SelectField,src/features/showcase/Choice.tsx:153,,,ChoiceSection
+select,ChoiceList,src/features/showcase/ChoiceLists.tsx:127,,,ChoiceListsSection
+select,ChoiceList,src/features/showcase/ChoiceLists.tsx:184,,,ChoiceListsSection
+select,ChoiceList,src/features/showcase/ChoiceLists.tsx:198,,,ChoiceListsSection
+select,SelectField,src/features/showcase/Fields.tsx:103,,,FieldsSection
+select,Segmented,src/features/showcase/Notices.tsx:267,,,SkeletonSample
+select,FilterBar,src/features/showcase/PartsLists.tsx:63,,,PartsLists
+select,ChoiceChips,src/features/showcase/PartsLists.tsx:65,,,PartsLists
+select,ViewSteps,src/features/showcase/PartsObject.tsx:187,,,PartsObject
+select,Segmented,src/features/showcase/PartsTemplates.tsx:227,,,PartsTemplates
+select,Segmented,src/features/showcase/PartsVisual.tsx:82,,,PartsVisual
+select,Segmented,src/features/showcase/PartsVisual.tsx:83,,,PartsVisual
+select,ViewTabs,src/features/showcase/PartsVisual.tsx:129,,,PartsVisual
+select,Segmented,src/features/showcase/Rows.tsx:125,,,LineSample
+select,PickerSheet,src/features/showcase/Rows.tsx:249,,,ManyPick
+select,ViewTabs,src/features/showcase/Selectors.tsx:84,,,SelectorsSection
+select,ViewTabs,src/features/showcase/Selectors.tsx:86,,,SelectorsSection
+select,PickerSheet,src/features/showcase/Selectors.tsx:110,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:134,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:135,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:136,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:138,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:141,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:143,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:144,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:145,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:151,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:152,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:161,,,SelectorsSection
+select,Segmented,src/features/showcase/Selectors.tsx:173,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:176,,,SelectorsSection
+select,SelectField,src/features/showcase/Selectors.tsx:184,,,SelectorsSection
+select,SelectField,src/features/showcase/ThemeSwitch.tsx:17,,,ShowcaseThemeField
+select,SelectField,src/features/showcase/registry.ts:140,,,-
+select,SelectField,src/features/tasks/TaskSheet.tsx:162,,,TaskSheetBody
+select,SelectField,src/features/tasks/TaskSheet.tsx:177,,,TaskSheetBody
+select,SelectField,src/features/tasks/TaskSheet.tsx:219,,,TaskSheetBody
+select,SelectField,src/modules/gutters/draw/AttrPanel.tsx:68,,,Choice
+select,SelectField,src/modules/gutters/draw/AttrPanel.tsx:265,,,CountRow
+select,Segmented,src/modules/gutters/draw/BarNumber.tsx:52,,,BarNumber
+select,SelectField,src/modules/gutters/draw/CornerSketch.tsx:129,,,Len
+select,SelectField,src/modules/gutters/draw/CornerSketch.tsx:177,,,CornerTriangle
+select,Segmented,src/modules/gutters/draw/LinkSheet.tsx:173,,,LinkSheet
+select,SelectField,src/modules/gutters/draw/MaterialQuestions.tsx:71,,,MaterialQuestions
+select,FilterBar,src/modules/gutters/list/MeasurementsScreen.tsx:217,,,MeasurementsScreen
+select,SelectField,src/modules/gutters/prices/TransitionSheet.tsx:72,,,TransitionSheet
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:31,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:34,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:37,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:40,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:44,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:49,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:54,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/DownspoutPage.tsx:58,,,DownspoutSettingsPage
+select,SelectField,src/modules/gutters/settings/EstimatePage.tsx:27,,,EstimateSettingsPage
+select,SelectField,src/modules/gutters/settings/EstimatePage.tsx:34,,,EstimateSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:25,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:28,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:31,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:35,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:40,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/GutterPage.tsx:46,,,GutterSettingsPage
+select,SelectField,src/modules/gutters/settings/HangersPage.tsx:71,,,HangersSettingsPage
+select,SelectField,src/modules/gutters/settings/MeasurePage.tsx:31,,,MeasureSettingsPage
+select,SelectField,src/modules/gutters/settings/MorePage.tsx:27,,,MoreSettingsPage
+select,SelectField,src/modules/gutters/settings/MorePage.tsx:62,,,MoreSettingsPage
+select,SelectField,src/modules/gutters/settings/MorePage.tsx:66,,,MoreSettingsPage
+select,PickerSheet,src/ui/arcColorPicker.tsx:247,,,ArcColorPicker
+select,SelectField,src/ui/colorField.tsx:54,,,ColorField
+select,Segmented,src/ui/controls.tsx:459,,,ViewSwitch
+select,ChipStrip,src/ui/controls.tsx:1278,,,ChoiceChips
+select,ChipsRow,src/ui/controls.tsx:1278,,,ChoiceChips
+select,ChipsRow,src/ui/controls.tsx:1279,,,ChoiceChips
+select,Segmented,src/ui/controls.tsx:1281,,,ChoiceChips
+select,SelectField,src/ui/controls.tsx:1294,,,ChoiceChips
+select,ChipStrip,src/ui/controls.tsx:1399,,,MultiChips
+select,SelectField,src/ui/dateField.tsx:98,,,DateField
+select,FilterBar,src/ui/filterBar.tsx:19,,,-
+select,Chip,src/ui/listCard.tsx:288,,,ListCard
+select,Chip,src/ui/listCard.tsx:289,,,ListCard
+select,Chip,src/ui/listCard.tsx:542,,,ListCardRow
+select,Chip,src/ui/listCard.tsx:543,,,ListCardRow
+select,Chip,src/ui/listCard.tsx:652,,,StatusPicker
+select,ModeToggle,src/ui/modeRow.tsx:64,,,ModeRow
+select,ChoiceList,src/ui/peopleField.tsx:91,,,PeoplePicker
+select,ChoiceList,src/ui/peopleField.tsx:93,,,PeoplePicker
+select,SelectField,src/ui/peopleField.tsx:194,,,PeopleField
+select,PickerSheet,src/ui/selectField.tsx:207,,,SelectField
+select,ChoiceList,src/ui/selectField.tsx:239,,,ValueList
+select,Segmented,src/ui/templates/ListScreen.tsx:111,,,ListScreen
+select,ChoiceChips,src/ui/templates/ListScreen.tsx:114,,,ListScreen
+select,ViewTabs,src/ui/templates/ObjectScreen.tsx:145,,,useObjectParts
+select,ViewSteps,src/ui/viewTabs.tsx:23,,,ViewTabs
+gutters,ModulePlaces,src/modules/ModulePlaces.tsx,Sheet x1,свой,useModulePress
+gutters,AttrPanel,src/modules/gutters/draw/AttrPanel.tsx,окно/экран (по имени),свой,useColorLabel
+gutters,ChecksSheet,src/modules/gutters/draw/ChecksSheet.tsx,Sheet x1,свой,ChecksSheet
+gutters,CornerSheet,src/modules/gutters/draw/CornerSheet.tsx,окно/экран (по имени),свой,CornerSheet
+gutters,DrawScreen,src/modules/gutters/draw/DrawScreen.tsx,Sheet x7,свой,DrawScreen
+gutters,EndSheet,src/modules/gutters/draw/EndSheet.tsx,окно/экран (по имени),свой,EndSheet
+gutters,InputWindow,src/modules/gutters/draw/InputWindow.tsx,Sheet x1,свой,InputWindow
+gutters,LinkSheet,src/modules/gutters/draw/LinkSheet.tsx,Sheet x1,свой,LinkSheet
+gutters,NewDrawingAsk,src/modules/gutters/draw/NewDrawingAsk.tsx,Sheet x1,свой,NewDrawingAsk
+gutters,OpenChoicesSheet,src/modules/gutters/draw/OpenChoicesSheet.tsx,Sheet x1,свой,OpenChoicesSheet
+gutters,PlanSource,src/modules/gutters/draw/PlanSource.tsx,Sheet x1,свой,usePlanSource
+gutters,SameSheet,src/modules/gutters/draw/SameSheet.tsx,Sheet x1,свой,SameSheet
+gutters,DownspoutPage,src/modules/gutters/settings/DownspoutPage.tsx,окно/экран (по имени),свой,DownspoutSettingsPage
+gutters,EstimatePage,src/modules/gutters/settings/EstimatePage.tsx,окно/экран (по имени),свой,EstimateSettingsPage
+gutters,GutterPage,src/modules/gutters/settings/GutterPage.tsx,окно/экран (по имени),свой,GutterSettingsPage
+gutters,HangersPage,src/modules/gutters/settings/HangersPage.tsx,Sheet x1,свой,HangersSettingsPage
+gutters,MeasurePage,src/modules/gutters/settings/MeasurePage.tsx,окно/экран (по имени),свой,MeasureSettingsPage
+gutters,MorePage,src/modules/gutters/settings/MorePage.tsx,Sheet x1,свой,MoreSettingsPage
+gutters,SettingsScreen,src/modules/gutters/settings/SettingsScreen.tsx,окно/экран (по имени),свой,GutterSettingsScreen
+gutters,useGutterSettings,src/modules/gutters/settings/useGutterSettings.tsx,Sheet x1,свой,FieldWarn
+gutters,MeasurementsScreen,src/modules/gutters/list/MeasurementsScreen.tsx,шаблон ObjectScreen,ObjectScreen,MeasurementsScreen
+gutters,NewScreen,src/modules/gutters/list/NewScreen.tsx,Sheet x1,свой,NewScreen
+gutters,StartScreen,src/modules/gutters/list/StartScreen.tsx,окно/экран (по имени),свой,StartScreen
+gutters,PricesScreen,src/modules/gutters/prices/PricesScreen.tsx,Sheet x1,свой,GutterPricesScreen
+gutters,SupplierGroups,src/modules/gutters/prices/SupplierGroups.tsx,Sheet x1,свой,SupplierGroups
+gutters,TransitionSheet,src/modules/gutters/prices/TransitionSheet.tsx,Sheet x1,свой,groupName
+gutters,CanvasView,src/modules/gutters/canvas/CanvasView.tsx,окно/экран (по имени),свой,useLive
+gutters,HouseView,src/modules/gutters/three/HouseView.tsx,окно/экран (по имени),свой,HouseView
+gutters,DeleteMeasurementSheet,src/modules/gutters/view/DeleteMeasurementSheet.tsx,Sheet x1,свой,DeleteMeasurementSheet
+gutters,MeasurementObject,src/modules/gutters/view/MeasurementObject.tsx,шаблон ObjectScreen,ObjectScreen,MeasurementObject
+gutters,ViewScreen,src/modules/gutters/view/ViewScreen.tsx,шаблон ObjectScreen; Sheet x1,ObjectScreen,ViewScreen
+gutters,BenchScreen,src/modules/gutters/bench/BenchScreen.tsx,окно/экран (по имени),свой,BenchScreen
