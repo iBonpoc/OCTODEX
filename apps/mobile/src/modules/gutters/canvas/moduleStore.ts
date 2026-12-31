@@ -8,7 +8,7 @@
 import type { DB } from "@/data/types";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
-import { settle } from "./agreed";
+import { agreedIds, settle } from "./agreed";
 import { dropElement, gutterData, storedData, K, KEY, measurementOf, ownFields as own, putElement, putSaved, withGutterData } from "../data";
 import type { ElementRow, MeasurementRow, MeasurementStore } from "./model";
 
@@ -51,10 +51,13 @@ export function restoreStatus(store: StoreLike, id: string, status: MeasurementR
 
 export function makeModuleStore(get: () => StoreLike, id: string, now = () => new Date().toISOString()): MeasurementStore {
   let base: MeasurementRow | null = null;
+  // #5522: the agreed documents the opened drawing is seen with; not opened from the store — none
+  let seen: string[] = [];
   return {
     async load() {
       const v = measurementOf(gutterData(get().db), id);
       base = v ? own(v.m) : null;
+      seen = v ? agreedIds(storedData(get().db), get().db.changeOrders, id) : [];
       return v;
     },
     async save(m, ch, rows) {
@@ -90,7 +93,7 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       // what the screen holds now is what its next change is counted from (#811 review: also when nothing changed here)
       base = mineNow;
       // #5522: agreed changes lie over this drawing — what everybody sees goes into the elements first, then the edit over it (canvas/agreed.ts)
-      const over = drawingChanged ? settle(storedData(db), db.changeOrders, m.id) : null, mine2 = new Set(ch.save.map((e) => e.id)), off = new Set([...ch.remove, ...(over?.remove ?? [])]);
+      const over = drawingChanged ? settle(storedData(db), db.changeOrders, m.id, seen, ch.remove) : null, mine2 = new Set(ch.save.map((e) => e.id)), off = new Set([...ch.remove, ...(over?.remove ?? [])]);
       for (const e of [...(over?.save ?? []).filter((x) => !mine2.has(x.id)), ...ch.save.map((x) => over?.mark(x) ?? x)]) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
       for (const x of off) send(K.eRemove, { id: x, ...(over?.co.length ? { co: over.co } : {}) }, (d) => withGutterData(d, dropElement(x, over?.co)));
     },

@@ -90,8 +90,9 @@ export interface CornerChoice {
   splashGuard?: boolean;
 }
 
-/** a part's number that stays: `n`; `tops` — the last numbers given to a gutter, a downspout, an outlet; `o` — it is an outlet's */
-export interface KeptNo { n: number; tops: [number, number, number]; o?: true }
+/** a part's number that stays: `n`; `tops` — the last numbers given to a gutter, a downspout, an outlet; `o` — it is an outlet's; `off` — the numbers of the
+ *  parts taken off (what: 0 a gutter, 1 a downspout, 2 an outlet; its number): put back, a part is called as the client knows it */
+export interface KeptNo { n: number; tops: [number, number, number]; o?: true; off?: Record<string, [0 | 1 | 2, number]> }
 export interface Drawing {
   runs: DrawnRun[];
   downspouts: DrawnDownspout[];

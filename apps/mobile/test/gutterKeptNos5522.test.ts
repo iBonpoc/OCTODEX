@@ -69,6 +69,14 @@ describe("unit:gutterKeptNos — the numbers stay after the signature (#5522)", 
     expect(blueprint(now, tFor("en"), { rough: false }).items.length).toBeGreaterThan(0);
     says(now, [3, 4, 5]);
   });
+  it("С2: taken off and put back — its own number, read from the elements alone too; a pipe back as an outlet — an outlet's", () => {
+    const off = stored(keepNos(signed, without(signed, "c", "b")));
+    const back = keepNos(off, plus(off, ds("c", "r2", 6)));
+    expect(partNos(back).ds.get("c")).toBe(3);
+    expect(partNos(stored(keepNos(back, plus(back, ds("b", "r1", 340))))).ds.get("b")).toBe(2);
+    expect(partNos(keepNos(off, plus(off, ds("c", "r2", 6, { outletOnly: true })))).outlet.get("c")).toBe(1);
+    for (const off of [3, [], { c: 3 }, { c: [1, 0] }, { c: [5, 1] }]) expect(keptNoOf({ n: 1, tops: [1, 1, 1], off })).toEqual({ n: 1, tops: [1, 1, 1] });
+  });
   it("С3: before the signature — as now: the numbers move, nothing is written", () => {
     const d = without(signed, "c");
     says(d, [1, 2, 3, 4]);

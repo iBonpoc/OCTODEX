@@ -75,6 +75,7 @@ describe("unit:gutterAgreed5522 — agreed is drawn", () => {
     const ten = now(db), back: Drawing = { ...ten, downspouts: [...ten.downspouts, NINE.downspouts[3]!] };
     db = agree(db, run(db, [edit(back, ten)]));
     expect(ds(db)).toContain("d3");
+    expect(partNos(now(db)).ds.get("d3")).toBe(4);
   });
   it("both made from the old drawing: a changed D3 does not come back over the document that took it off", () => {
     const db = world(), off = run(db), other = run(db, [edit(house(9, { 3: { size: "3x4" } }))]);
@@ -106,7 +107,7 @@ describe("unit:gutterAgreed5522 — what is written later", () => {
     expect(now(late).downspouts.find((x) => x.id === "d3")).toMatchObject({ size: "3x4", atIn: 60 });
   });
   it("the drawing saved over the agreed one, D3 not touched: D3 stays off, the edit stands, nobody's number moves", async () => {
-    const s = phone(agreedD3());
+    const yes = agreedD3(), s = phone(put(yes, () => ({ agreed: told(yes) })));
     await draw(s, (d) => moved(d, "d5", 200));
     expect(ds(s.db)).not.toContain("d3");
     expect(now(s.db).downspouts.find((x) => x.id === "d5")!.atIn).toBe(200);
@@ -133,6 +134,87 @@ describe("unit:gutterAgreed5522 — what is written later", () => {
     const s = phone(world());
     await draw(s, (d) => moved(d, "d5", 200));
     expect(s.ops.filter((o) => o.kind === "element.save").map((o) => [(o.payload.e as ElementRow).id, "co" in (o.payload.e as ElementRow).attrs])).toEqual([["d5", false]]);
+  });
+});
+
+describe("unit:gutterAgreed5522 — the last agreed document that touched the part decides", () => {
+  const back = (db: DB, id: string, from: Drawing) => { const is = now(db); return agree(db, run(db, [edit({ ...is, downspouts: [...is.downspouts, from.downspouts.find((x) => x.id === id)!] }, is)])); };
+  const off = (db: DB, id: string) => { const is = now(db); return agree(db, run(db, [edit(less(is, id), is)])); };
+  /** the server has answered for every agreed one */
+  const sure = (db: DB) => put(db, () => ({ agreed: told(db) }));
+  it("D3 off, D3 back, then D5 moved by hand: D3 stands, with its number, and stays after the read", async () => {
+    const db = sure(back(agreedD3(), "d3", NINE)), s = phone(db);
+    await draw(s, (d) => moved(d, "d5", 200));
+    expect(ds(s.db)).toHaveLength(9);
+    expect(partNos(now(s.db)).ds.get("d3")).toBe(4);
+    await draw(s, (d) => moved(d, "d3", 210));
+    expect(now(s.db).downspouts.find((x) => x.id === "d3")!.atIn).toBe(210);
+    // a technician's phone: the server tells the rows the stored one knows of by their ids alone
+    const his = put({ ...s.db, changeOrders: [] }, (g) => ({ agreed: g.agreed!.map((a) => ({ ...a, add: a.add!.map((r) => ({ id: r.id })) })) }));
+    expect(now(his).downspouts.find((x) => x.id === "d3")!.atIn).toBe(210);
+    expect(ds(his)).toHaveLength(9);
+    // …and off once more: off
+    expect(ds(off(s.db, "d3"))).not.toContain("d3");
+  });
+  it("settled between: D3 off, the drawing edited (its row is deleted), D3 back — with its own number, not the next one", async () => {
+    const s = phone(sure(agreedD3()));
+    await draw(s, (d) => moved(d, "d5", 200));
+    expect(storedData(s.db).elements.some((e) => e.id === "d3")).toBe(false);
+    const db = back(s.db, "d3", NINE);
+    expect(partNos(now(db)).ds.get("d3")).toBe(4);
+    expect(new Set(partNos(now(db)).ds.values()).size).toBe(9);
+  });
+  it("a new D9 on, off, on again, then D5 moved: it stands; deleted by hand — it does not come back", async () => {
+    const ten = house(10), one = agree(world(), run(world(), [edit(ten)])), s = phone(sure(back(off(one, "d9"), "d9", ten)));
+    expect(ds(s.db)).toContain("d9");
+    await draw(s, (d) => moved(d, "d5", 200));
+    expect(ds(s.db)).toContain("d9");
+    await draw(s, (d) => less(d, "d9"));
+    expect(ds(s.db)).not.toContain("d9");
+    expect(ds(put({ ...s.db, changeOrders: [] }, (g) => ({ dropped: undefined, agreed: g.agreed!.map((a) => ({ ...a, add: a.add!.map((r) => ({ id: r.id })) })) })))).not.toContain("d9");
+  });
+});
+
+describe("unit:gutterAgreed5522 — an edit knows only what was on its screen, and what the server has", () => {
+  const sized = (db: DB) => run(db, [edit(house(9, { 5: { size: "3x4" } }))]);
+  it("agreed while the canvas is open: the old screen's save does not come over it", async () => {
+    const db = world(), s = phone(db), st = makeModuleStore(() => s, "m"), v = (await st.load())!;
+    const next = agree(db, sized(db)), later = agree(next, run(next));
+    s.db = put(later, () => ({ agreed: told(later) }));
+    const row = toElements(moved(NINE, "d5", 200), "m").find((e) => e.id === "d5")!;
+    await st.save(v.m, { save: [row], remove: [] }, toElements(moved(NINE, "d5", 200), "m"));
+    expect(now(s.db).downspouts.find((x) => x.id === "d5")).toMatchObject({ size: "3x4" });
+    expect(ds(s.db)).not.toContain("d3");
+    expect(s.ops.some((o) => o.kind === "element.save" && "co" in (o.payload.e as ElementRow).attrs)).toBe(false);
+  });
+  it("a «yes» the server has not taken yet goes into no row: refused — D3 is back, the hand's edit stands", async () => {
+    const s = phone(agreedD3());
+    await draw(s, (d) => moved(d, "d5", 200));
+    expect(ds(s.db)).not.toContain("d3");
+    expect(s.ops.filter((o) => o.kind.startsWith("element.")).map((o) => [o.kind, (o.payload.e as ElementRow | undefined)?.id])).toEqual([["element.save", "d5"]]);
+    const refused = { ...s.db, changeOrders: [] };
+    expect(ds(refused)).toHaveLength(9);
+    expect(now(refused).downspouts.find((x) => x.id === "d5")!.atIn).toBe(200);
+    // …and so do the numbers: none of the refused document's is left on the row
+    expect(numbers(refused)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+  it("not taken yet, and its part edited or deleted by hand: the hand's word stands when the server says yes", async () => {
+    const db = world(), yes = agree(db, run(db, [edit(house(10, { 5: { size: "3x4" } }))])), s = phone(yes);
+    await draw(s, (d) => less(moved(d, "d5", 200), "d9"));
+    const taken = put(s.db, () => ({ agreed: told(yes), dropped: undefined }));
+    expect(now(taken).downspouts.find((x) => x.id === "d5")).toMatchObject({ size: "3x4", atIn: 200 });
+    // the server is told of D9 by a row with the mark, deleted
+    const d9 = s.ops.filter((o) => (o.payload.e as ElementRow | undefined)?.id === "d9" || o.payload.id === "d9");
+    expect(d9.map((o) => o.kind)).toEqual(["element.save", "element.remove"]);
+    expect((d9[0]!.payload.e as ElementRow).attrs.co).toEqual([yes.changeOrders![0]!.id]);
+  });
+  it("the server says the document does nothing to this drawing (its author may not): the phone takes its word", () => {
+    const db = agreedD3();
+    expect(now(put(db, () => ({ agreed: told(db).map((a) => ({ ...a, gone: [] })) })))).toEqual(now(world()));
+  });
+  it("one answer for one state, also when two lists of change orders are read in turn", () => {
+    const db = agreedD3(), other = { ...db, changeOrders: [] }, a = gutterData(db), b = gutterData(other);
+    expect([gutterData(db) === a, gutterData(other) === b]).toEqual([true, true]);
   });
 });
 

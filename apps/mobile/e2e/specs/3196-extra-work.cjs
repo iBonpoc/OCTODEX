@@ -125,6 +125,8 @@ exports.run = async (h) => {
   // #5522: a link is not a letter — the ways to send it are open, nothing says «Отправлено» yet
   await tid("co-send-sheet").waitFor({ timeout: 4000 });
   h.expect(await tid("co-send-copy").isVisible(), "the link way: the ways to send are open at once");
+  // once: the address does not open them again after a reload (#5522)
+  await p.waitForURL((u) => /\/change-order\//.test(u.pathname) && !u.searchParams.has("send"), { timeout: 4000 });
   await tid("sheet-close").click();
   await pressUndo(p, "Ссылка готова");
   const gone = () => p.waitForFunction(([ids]) => !(JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.changeOrders ?? []).some((c) => !ids.includes(c.id)), [ids0], { timeout: 4000 });

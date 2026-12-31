@@ -33,7 +33,7 @@ import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { ObjectScreen } from "@/ui/templates";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
 import type { ConsentShown } from "@/data/esign";
@@ -70,6 +70,8 @@ function ChangeOrderView() {
   const [declining, setDeclining] = useState(false);
   // #5522: the sheet that made the link leads here with the ways to send it open
   const [sending, setSending] = useState(sendNow === "1");
+  // …once: a reload or «Назад» to this address does not open it again
+  useEffect(() => { if (sendNow) router.setParams({ send: undefined }); }, [sendNow]);
   const idleHere = useIdleLinks().includes(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);

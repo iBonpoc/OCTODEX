@@ -38,22 +38,28 @@ function count<T extends { id: string }>(xs: readonly T[], kept: (x: T) => numbe
   return new Map(xs.map((x) => { const n = kept(x); return [x.id, n !== undefined && said.get(n) === x.id ? n : ++last]; }));
 }
 
-/** the drawing `now` with the numbers the client knows: what was in `before` keeps its number, what is new gets the next one, a number once given is given to nothing else */
+/** the drawing `now` with the numbers the client knows: what was in `before` keeps its number, what was taken off and is back gets its own again, what is new
+ *  — the next one; a number once given is given to nothing else */
 export function keepNos<D extends Pick<Drawing, "runs" | "downspouts">>(before: Pick<Drawing, "runs" | "downspouts">, now: D): D {
   const was = partNos(before), t = topsOf(before), max = (a: number, m: ReadonlyMap<string, number>) => Math.max(a, 0, ...m.values());
   const tops: KeptNo["tops"] = [max(t[0], was.run), max(t[1], was.ds), max(t[2], was.outlet)];
-  const next = (m: ReadonlyMap<string, number>, id: string, i: 0 | 1 | 2) => m.get(id) ?? ++tops[i];
+  const old: NonNullable<KeptNo["off"]> = Object.assign({}, ...[...before.runs, ...before.downspouts].map((x) => x.no?.off));
+  const next = (m: ReadonlyMap<string, number>, id: string, i: 0 | 1 | 2) => m.get(id) ?? (old[id]?.[0] === i ? old[id]![1] : ++tops[i]);
+  const here = new Set([...now.runs, ...now.downspouts].map((x) => x.id)), all = { ...old };
+  [was.run, was.ds, was.outlet].forEach((m, i) => m.forEach((n, id) => { all[id] = [i as 0 | 1 | 2, n]; }));
+  const gone = Object.entries(all).filter(([id]) => !here.has(id)), off = gone.length ? { off: Object.fromEntries(gone) } : {};
   const run = now.runs.map((r) => next(was.run, r.id, 0));
   const ds = now.downspouts.map((x) => (x.outletOnly ? next(was.outlet, x.id, 2) : next(was.ds, x.id, 1)));
   return {
     ...now,
-    runs: now.runs.map((r, i) => ({ ...r, no: { n: run[i]!, tops } })),
-    downspouts: now.downspouts.map((x, i) => ({ ...x, no: { n: ds[i]!, tops, ...(x.outletOnly ? { o: true as const } : {}) } })),
+    runs: now.runs.map((r, i) => ({ ...r, no: { n: run[i]!, tops, ...off } })),
+    downspouts: now.downspouts.map((x, i) => ({ ...x, no: { n: ds[i]!, tops, ...off, ...(x.outletOnly ? { o: true as const } : {}) } })),
   };
 }
 
 /** a stored one: whole numbers from 1 (a bad write — none) */
 export const keptNoOf = (v: unknown): KeptNo | undefined => {
   const x = v as Partial<KeptNo> | null | undefined, whole = (n: unknown, from: number) => typeof n === "number" && Number.isInteger(n) && n >= from;
-  return x && whole(x.n, 1) && Array.isArray(x.tops) && x.tops.length === 3 && x.tops.every((n) => whole(n, 0)) ? { n: x.n!, tops: [x.tops[0], x.tops[1], x.tops[2]], ...(x.o === true ? { o: true as const } : {}) } : undefined;
+  const off = x?.off && typeof x.off === "object" && !Array.isArray(x.off) ? Object.entries(x.off).filter(([, o]) => Array.isArray(o) && o.length === 2 && [0, 1, 2].includes(o[0]) && whole(o[1], 1)) : [];
+  return x && whole(x.n, 1) && Array.isArray(x.tops) && x.tops.length === 3 && x.tops.every((n) => whole(n, 0)) ? { n: x.n!, tops: [x.tops[0], x.tops[1], x.tops[2]], ...(x.o === true ? { o: true as const } : {}), ...(off.length ? { off: Object.fromEntries(off) } : {}) } : undefined;
 };

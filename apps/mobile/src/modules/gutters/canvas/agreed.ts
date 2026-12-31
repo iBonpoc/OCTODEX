@@ -3,10 +3,11 @@
  * yes: the «yes» is the change, so it cannot half-happen, and a refusal of the server takes both back. What a change order does to a drawing stands in its
  * own document (`made.after`); the server gives that part of it to whoever sees the drawing, without a sum or a word (gutter_agreed_changes).
  *
- * Whose word is the last, never by the clock (a late write of a phone that knew nothing would win):
- * - a part taken OFF is off whatever was written of it since — only a later agreed document that puts it on brings it back;
- * - a part put on or changed is as agreed, unless the stored row says it was written over that very document (`attrs.co` — the documents the phone had
- *   under its hand). A row without it was written by one that did not know: the agreed one stands.
+ * Whose word is the last, never by the clock (a late write of a phone that knew nothing would win): for each part — THE LAST AGREED DOCUMENT THAT TOUCHED IT.
+ * - it took the part off — it is off, whatever was written of it since;
+ * - it put it on or changed it — the part is as agreed, unless the stored row says it was written over that very document (`attrs.co` — the documents the
+ *   phone had on its screen): then the stored row stands, and an earlier «off» does not take it away. A row without the mark was written by one that did not know.
+ * A «yes» the server has not taken is drawn but written into no row (settle): a refusal gives the drawing back.
  * Pure; test/gutterAgreed5522.test.ts.
  */
 import type { ChangeOrder } from "@/data/types";
@@ -16,15 +17,17 @@ import { keepNos } from "./partNo";
 
 const KEY = "gutters";
 /** what one change order does to one drawing: `add` — put on, `set` — is another now (only if it is still there), `gone` — taken off */
-export interface AfterChange { of: string; gone?: string[]; add?: Row[]; set?: Row[] }
+export interface AfterChange { of: string; gone?: string[]; add?: (Row | Known)[]; set?: (Row | Known)[] }
 type Row = Pick<ElementRow, "id" | "kind" | "geom" | "attrs" | "confidence">;
+/** the stored row was written over the document: the server tells its id alone — the row stands, but the document did touch the part */
+type Known = { id: string; kind?: undefined };
 export interface Agreed extends AfterChange { co: string; status: ChangeOrder["status"]; at: string; seq: number }
 /** elements as stored, what the server said of the change orders, and what was deleted here over an agreed document (the server knows it by the row's `co`) */
 interface Stored { measurements: MeasurementRow[]; elements: ElementRow[]; agreed?: Agreed[]; dropped?: Record<string, string[]> }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-const rows = (v: unknown): Row[] => (Array.isArray(v) ? v : []).filter((r): r is Row => isObj(r) && typeof r.id === "string" && (r.kind === "run" || r.kind === "downspout") && isObj(r.geom) && isObj(r.attrs));
+const rows = (v: unknown): (Row | Known)[] => (Array.isArray(v) ? v : []).filter((r): r is Row | Known => isObj(r) && typeof r.id === "string" && (Object.keys(r).length === 1 || (r.kind === "run" || r.kind === "downspout") && isObj(r.geom) && isObj(r.attrs)));
 export const afterOf = (v: unknown): AfterChange | null => (isObj(v) && typeof v.of === "string" ? { of: v.of, gone: ids(v.gone), add: rows(v.add), set: rows(v.set) } : null);
 
 /** the part of the document: what is another than before, without the parts' numbers (they are counted where it is read) */
@@ -41,7 +44,8 @@ export function agreedFromRow(r: unknown): Agreed | null {
   return a && typeof x.co === "string" && typeof x.status === "string" ? { ...a, co: x.co, status: x.status as Agreed["status"], at: typeof x.at === "string" ? x.at : "", seq: typeof x.seq === "number" ? x.seq : 0 } : null;
 }
 
-/** the agreed ones in the order they were agreed; a «yes» of this phone the server has not answered yet — the last */
+/** the agreed ones in the order they were agreed; a «yes» of this phone the server has not answered yet — the last. The server's word goes before the
+ *  document's own: one that may do nothing to this drawing comes empty */
 function agreedOf(g: Stored, orders: readonly ChangeOrder[] | undefined): Agreed[] {
   const said = g.agreed ?? [], done = said.filter((a) => a.status === "approved"), have = new Set(done.map((a) => a.co));
   const mine = (orders ?? []).filter((c) => c.status === "approved" && !have.has(c.id)).flatMap((c): Agreed[] => {
@@ -51,11 +55,11 @@ function agreedOf(g: Stored, orders: readonly ChangeOrder[] | undefined): Agreed
     return (told.length ? told : own).map((a) => ({ ...a, co: c.id, status: "approved", at: c.approvedAt ?? "", seq: c.seq ?? Number.MAX_SAFE_INTEGER }));
   });
   const by = (a: Agreed, b: Agreed) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) || a.seq - b.seq || (a.co < b.co ? -1 : 1);
-  return [...done.sort(by), ...mine.sort(by)];
+  return [...[...done].sort(by), ...mine.sort(by)].filter((a) => a.gone?.length || a.add?.length || a.set?.length);
 }
 
 const coOf = (e: ElementRow | undefined): string[] => ids(e?.attrs.co);
-/** the documents a write to this drawing is made over */
+/** the documents this drawing is seen with: what a write made from it is made over (asked when the drawing is opened, not when it is saved) */
 export const agreedIds = (g: Stored, orders: readonly ChangeOrder[] | undefined, measurementId: string): string[] => [...new Set(agreedOf(g, orders).filter((a) => a.of === measurementId).map((a) => a.co))];
 
 function applied(list: readonly Agreed[], stored: readonly ElementRow[], dropped: Stored["dropped"], of: string): ElementRow[] {
@@ -63,9 +67,14 @@ function applied(list: readonly Agreed[], stored: readonly ElementRow[], dropped
   let now = [...stored];
   for (const a of list) {
     const before = fromElements(now), off = new Set(a.gone), here = new Set(now.map((e) => e.id));
-    const over = (id: string) => coOf(base.get(id)).includes(a.co) || !!dropped?.[id]?.includes(a.co);
-    const come = [...(a.add ?? []), ...(a.set ?? []).filter((r) => here.has(r.id))].filter((r) => !over(r.id));
-    const put = new Map(come.map((r): [string, ElementRow] => [r.id, { ...r, measurementId: of }]));
+    const put = new Map<string, ElementRow>();
+    for (const r of [...(a.add ?? []), ...(a.set ?? []).filter((x) => here.has(x.id))]) {
+      const row = base.get(r.id);
+      if (r.kind && !coOf(row).includes(a.co) && !dropped?.[r.id]?.includes(a.co)) put.set(r.id, { ...r, measurementId: of });
+      // written over it: the stored row, whatever an earlier document says; deleted over it — off
+      else if (row) put.set(r.id, row);
+      else off.add(r.id);
+    }
     now = [...now.filter((e) => !off.has(e.id)).map((e) => put.get(e.id) ?? e), ...[...put.values()].filter((r) => !here.has(r.id))];
     const d = keepNos(before, fromElements(now)), no = new Map([...d.runs, ...d.downspouts].map((x) => [x.id, x.no]));
     now = now.map((e) => (no.get(e.id) ? { ...e, attrs: { ...e.attrs, no: no.get(e.id) } } : e));
@@ -73,30 +82,39 @@ function applied(list: readonly Agreed[], stored: readonly ElementRow[], dropped
   return now;
 }
 
-const read = new WeakMap<object, { orders: unknown; out: unknown }>();
+const read = new WeakMap<object, WeakMap<object, unknown>>(), NONE = {};
 /** the module's data with the agreed changes in its drawings; nothing agreed — the very data. One answer for one state (screens compare by identity) */
 export function withAgreed<G extends Stored>(g: G, orders?: readonly ChangeOrder[]): G {
-  const had = read.get(g);
-  if (had && had.orders === orders) return had.out as G;
+  const had = read.get(g) ?? new WeakMap<object, unknown>(), known = had.get(orders ?? NONE);
+  if (known) return known as G;
   const list = agreedOf(g, orders), of = new Set(list.map((a) => a.of).filter((id) => g.measurements.some((m) => m.id === id) || g.elements.some((e) => e.measurementId === id)));
   let out = g;
   if (of.size) {
     const by = new Map([...of].map((id) => [id, applied(list.filter((a) => a.of === id), g.elements.filter((e) => e.measurementId === id), g.dropped, id)]));
     out = { ...g, elements: [...g.elements.filter((e) => !of.has(e.measurementId)), ...[...by.values()].flat()] };
   }
-  read.set(g, { orders, out });
+  read.set(g, had.set(orders ?? NONE, out));
   return out;
 }
 
 /**
- * A person draws on a drawing with agreed changes (a new estimate of the house): the first write puts what everybody sees into the elements, each row with
- * the documents it is made over — from here on they are plain rows, and the agreed documents do not come over a later edit.
+ * A person saves a drawing opened with agreed changes over it (`seen` — agreedIds when it was opened): the first write puts what the server has agreed into
+ * the elements, each row with the documents it is made over — from here on they are plain rows, and those documents do not come over a later edit.
+ * - A document that came after the drawing was opened is not among them: it was not on the screen, it lies over whatever is saved.
+ * - A «yes» the server has not taken goes into no row but the person's own (`mark`): he saw it, his word is later; its numbers stay out of that row too.
+ *   `cut` — what he deletes: a part that is only in such a document is written with the mark first, so the server knows it was deleted over it.
  */
-export function settle(g: Stored, orders: readonly ChangeOrder[] | undefined, measurementId: string): { save: ElementRow[]; remove: string[]; mark: (e: ElementRow) => ElementRow; co: string[] } {
-  const co = agreedIds(g, orders, measurementId);
-  const mark = (e: ElementRow): ElementRow => (co.length ? { ...e, attrs: { ...e.attrs, co } } : e);
-  if (!co.length) return { save: [], remove: [], mark, co };
-  const stored = g.elements.filter((e) => e.measurementId === measurementId), seen = withAgreed(g, orders).elements.filter((e) => e.measurementId === measurementId), on = new Set(seen.map((e) => e.id));
-  const knows = (e: ElementRow | undefined) => !!e && co.every((id) => coOf(e).includes(id));
-  return { save: seen.filter((e) => !knows(stored.find((x) => x.id === e.id))).map(mark), remove: stored.filter((e) => !on.has(e.id)).map((e) => e.id), mark, co };
+export function settle(g: Stored, orders: readonly ChangeOrder[] | undefined, measurementId: string, seen: readonly string[], cut: readonly string[] = []): { save: ElementRow[]; remove: string[]; mark: (e: ElementRow) => ElementRow; co: string[] } {
+  const co = [...seen];
+  if (!co.length) return { save: [], remove: [], mark: (e) => e, co };
+  const list = agreedOf(g, orders).filter((a) => a.of === measurementId && co.includes(a.co)), said = new Set((g.agreed ?? []).flatMap((a) => (a.status === "approved" ? [a.co] : [])));
+  const sure = list.filter((a) => said.has(a.co)), ids = sure.map((a) => a.co);
+  const stored = g.elements.filter((e) => e.measurementId === measurementId), was = new Map(stored.map((e) => [e.id, e]));
+  const is = new Map(applied(sure, stored, g.dropped, measurementId).map((e) => [e.id, e]));
+  const mark = (e: ElementRow): ElementRow => { const { no: _n, ...attrs } = e.attrs, no = is.get(e.id)?.attrs.no; return { ...e, attrs: { ...attrs, ...(no ? { no } : {}), co } }; };
+  const late = applied(list, stored, g.dropped, measurementId).filter((e) => cut.includes(e.id) && !is.has(e.id) && !was.has(e.id));
+  return {
+    save: [...[...is.values()].filter((e) => !ids.every((id) => coOf(was.get(e.id)).includes(id))).map((e) => ({ ...e, attrs: { ...e.attrs, co: [...new Set([...coOf(e), ...ids])] } })), ...late.map(mark)],
+    remove: stored.filter((e) => !is.has(e.id)).map((e) => e.id), mark, co,
+  };
 }
