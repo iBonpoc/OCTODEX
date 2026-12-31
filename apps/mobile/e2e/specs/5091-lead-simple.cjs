@@ -67,6 +67,9 @@ exports.run = async (h) => {
   await tid("field-email").waitFor({ timeout: 5000 });
   await tid("field-phone-error").waitFor({ timeout: 3000 });
   await input("field-email").fill("eve@");
+  // leave the field first: its error comes on blur and the page moves to it — a click in the same press would miss the line
+  await input("field-email").blur();
+  await tid("field-email-error").waitFor({ timeout: 3000 });
   await tid("new-lead-more").click();
   await p.getByTestId("field-email").waitFor({ state: "detached", timeout: 5000 });
   h.expect(/eve@/.test(await tid("new-lead-more").innerText()), "С3: what is typed is seen in the folded line");
