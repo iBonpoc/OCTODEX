@@ -32035,4 +32035,174 @@ select tst.fails_like($q$delete from public.gutter_measurements where id = '9e83
 rollback;
 \echo 'T830 the cut copy of the photo on a measurement: who reads, adds, removes it, its limit, the underlay ok'
 
+-- ---------------------------------------------------------------- T831 (#5555 PR 4, migration 20261226620000): the photo of the house on the client's page. It is given exactly
+-- when portal_estimate shows the page it stands on, and only a stored drawing of the estimate's own company; a stranger, another link, another version — nothing.
+begin;
+select tst.co_fix('831', false, 0), tst.co_fix('931', false, 0);
+create function tst.f831(p text) returns uuid language sql immutable as $$ select ('f8310000-0000-4000-8000-0000000000' || p)::uuid $$;
+create function tst.tok831(p text) returns text language sql immutable as $$ select repeat(p, 44) || '0831' $$;
+create function tst.co831() returns uuid language sql immutable as $$ select tst.co_id('831', '01') $$;
+insert into public.gutter_measurements (id, company_id, property_id, label) values
+  ('9e831000-0000-4000-8000-000000000001', tst.co831(), tst.co_id('831', '22'), 'T831'), ('9e831000-0000-4000-8000-000000000002', tst.co_id('931', '01'), tst.co_id('931', '22'), 'T831 other');
+set local session_replication_role = replica;
+-- a1, a2 — the copies of two versions; b1 — of another estimate; c1 — a photo, not a drawing; c2 — not stored yet; c3 — removed; c4 — of another company; c5 — a drawing of a
+-- job, not of a measurement; c6 — its name is another file's
+insert into public.files (id, company_id, kind, measurement_id, storage_key, upload_status, deleted_at)
+select tst.f831(x), co, k, m, co || '/' || coalesce(key, tst.f831(x)::text) || '.jpg', st, del
+  from (values ('a1', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001'::uuid, null, 'uploaded', null::timestamptz), ('a2', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null),
+               ('b1', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null), ('c1', tst.co831(), 'photo', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null),
+               ('c2', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploading', null), ('c3', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', now()),
+               ('c4', tst.co_id('931', '01'), 'drawing', '9e831000-0000-4000-8000-000000000002', null, 'uploaded', null), ('c5', tst.co831(), 'drawing', null, null, 'uploaded', null),
+               ('c6', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', tst.f831('c1')::text, 'uploaded', null)) v(x, co, k, m, key, st, del);
+update public.files set job_id = tst.co_id('831', '31') where id = tst.f831('c5');
+set local session_replication_role = origin;
+create function tst.pg831(p_id text, p_file text) returns jsonb language sql immutable as $$
+  select jsonb_build_object('id', p_id, 'title', 'Drawing', 'w', 10, 'h', 10, 'items', '[]'::jsonb, 'photo', jsonb_build_object('file', p_file, 'parts', '[]'::jsonb, 'notes', '[]'::jsonb,
+    'phone', '{"w": 358, "h": 296, "items": [{"t": "line", "x1": 10, "y1": 20, "x2": 300, "y2": 20, "sw": 5, "edge": 0.75, "ink": "story1", "look": "plain"}]}'::jsonb,
+    'paper', '{"w": 504, "h": 417, "items": [{"t": "line", "x1": 10, "y1": 20, "x2": 300, "y2": 20, "sw": 5, "edge": 0.75, "ink": "story1", "look": "plain"}]}'::jsonb)) $$;
+create function tst.v831(p_e text, p_no int, p_pages jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare co uuid := tst.co831(); e uuid := tst.co_id('831', p_e || '0'); v uuid := tst.co_id('831', p_e || p_no); o uuid := tst.co_id('831', p_e || (p_no + 4)); l uuid := tst.co_id('831', p_e || (p_no + 6));
+begin
+  if p_no = 1 then
+    insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (e, co, tst.co_id('831', '21'), tst.co_id('831', '22'), 'T831', tst.co_id('831', '15'));
+    insert into app.estimate_tokens (token, estimate_id, company_id) values (tst.tok831(p_e), e, co);
+  end if;
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, deposit_rule, calc_inputs) values (v, co, e, p_no, false, '{"kind":"none"}',
+    jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', o, 'name', 'Only', 'lines', jsonb_build_array(jsonb_build_object('id', l, 'name', 'Work', 'group', 'labor', 'quantity', '1', 'unit', 'ea', 'unitPriceCents', 40000)))),
+      'settings', '{"deposit": {"kind": "none"}}'::jsonb, 'pages', p_pages));
+  update public.estimates set current_version_id = v, status = 'draft' where id = e;
+  insert into public.estimate_options (id, company_id, version_id, name) values (o, co, v, 'Only');
+  insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values (l, co, o, 'labor', 'Work', 1, 40000, false);
+end $$;
+create function tst.send831(p_e text) returns void language plpgsql as $$
+begin
+  perform tst.co_as('831', '11'); set local role authenticated;
+  perform public.send_estimate(tst.co_id('831', p_e || '0'));
+  reset role; reset request.jwt.claim.sub;
+end $$;
+-- the file the function gives for a page, as the Edge Function calls it
+create function tst.got831(p_token text, p_page text) returns text language plpgsql as $$
+declare r jsonb;
+begin
+  set local role service_role;
+  r := public.portal_photo_open(p_token, p_page);
+  reset role;
+  if r ? 'path' and r ->> 'path' <> tst.co831() || '/' || (r ->> 'file') || '.jpg' then raise exception 'T831 a path of its own: %', r; end if;
+  return coalesce(r ->> 'file', r::text);
+end $$;
+-- the two functions side by side: every page the client could name, in the state of now. `p_want` — the file of the page «m:1» the client is shown, null — nothing
+create function tst.same831(p_e text, p_want text, p_what text) returns void language plpgsql as $$
+declare seen jsonb; x text; shown text;
+begin
+  seen := public.portal_estimate(tst.tok831(p_e));
+  foreach x in array array['m:1', 'm:2'] loop
+    select g ->> 'file' into shown from (select q -> 'photo' as g from jsonb_array_elements(coalesce(seen #> '{doc,pages}', '[]'::jsonb)) q where q ->> 'id' = x) z;
+    perform tst.ok(tst.got831(tst.tok831(p_e), x) is not distinct from shown, format('T831 %s: page %s — the page shows %s, the photo is %s', p_what, x, shown, tst.got831(tst.tok831(p_e), x)));
+    if x = 'm:1' then perform tst.ok(shown is not distinct from tst.f831(p_want)::text, format('T831 %s: the page itself shows %s', p_what, shown)); end if;
+  end loop;
+end $$;
+
+-- who may call it: the Edge Function alone
+select tst.ok(not has_function_privilege(r, 'public.portal_photo_open(text, text)', 'execute'), 'T831 not for ' || r) from unnest(array['anon', 'authenticated', 'public']) r;
+select tst.ok(has_function_privilege('service_role', 'public.portal_photo_open(text, text)', 'execute'), 'T831 the Edge Function calls it');
+set role anon;
+select tst.fails_like($q$select public.portal_photo_open('x', 'm:1')$q$, '%permission denied%', 'T831 nobody without an account asks the database');
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T831 …nor reads the rows of files');
+reset role;
+
+select tst.v831('b', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+select tst.v831('c', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('b1')::text)));
+select tst.v831('e', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+-- through its life: before the first send, sent (asking for the photo is not a view), viewed, being changed, sent again, past its day, signed, revoked
+select tst.same831('b', null, 'a link before the first send');
+select tst.send831(x) from unnest(array['b', 'c', 'e']) x;
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') = tst.f831('a1')::text and (select status = 'sent' and viewed_count = 0 from public.estimates where id = tst.co_id('831', 'b0')), 'T831 sent: the photo; asking for it is not a view');
+select tst.same831('b', 'a1', 'sent and viewed');
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') <> tst.got831(tst.tok831('c'), 'm:1'), 'T831 the same page id by another link — the photo of that estimate');
+select tst.ok(tst.got831(tst.tok831('b'), x) is null, 'T831 a page the document has not: ' || x) from unnest(array['m:9', '', tst.f831('a1')::text, '%', tst.co_id('831', 'b1')::text]) x;
+select tst.ok(tst.got831(x, 'm:1') is null, 'T831 no such link: ' || coalesce(x, 'null')) from unnest(array[null, '', tst.tok831('f'), tst.co_id('831', 'b0')::text, upper(tst.tok831('b'))]) x;
+select tst.ok(tst.got831(tst.tok831('b'), null) is null, 'T831 no page named');
+select tst.v831('b', 2, jsonb_build_array(tst.pg831('m:1', tst.f831('a2')::text)));
+select tst.same831('b', null, 'being changed');
+select tst.send831('b');
+select tst.same831('b', 'a2', 'sent again: the photo of the new version, not of the old one');
+set local session_replication_role = replica;
+update public.estimates set expires_at = tst.today() - 3 where id = tst.co_id('831', 'b0');
+set local session_replication_role = origin;
+select tst.same831('b', null, 'past its day');
+set local session_replication_role = replica;
+update public.estimates set expires_at = tst.today() + 3 where id = tst.co_id('831', 'b0');
+set local session_replication_role = origin;
+set role anon;
+select public.portal_accept(tst.tok831('b'), tst.co_id('831', 'b6'), '{}', 'T831 C', 'M1 1 L2 2', true);
+reset role;
+select tst.same831('b', 'a2', 'signed');
+-- every status there is: the same answer as the page's
+create function tst.each831() returns void language plpgsql as $$
+declare st text; was public.estimates;
+begin
+  select * into was from public.estimates where id = tst.co_id('831', 'e0');
+  foreach st in array array['draft', 'sent', 'viewed', 'awaiting_countersign', 'approved', 'declined', 'expired', 'cancelled_by_customer'] loop
+    set local session_replication_role = replica;
+    update public.estimates set status = st, declined_reason = case when st = 'declined' then 'other' end where id = was.id;
+    set local session_replication_role = origin;
+    perform tst.same831('e', case when st in ('draft', 'declined') then null else 'a1' end, 'status ' || st);
+  end loop;
+  set local session_replication_role = replica;
+  update public.estimates set status = 'sent', deleted_at = now() where id = was.id;
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a removed estimate');
+  set local session_replication_role = replica;
+  update public.estimates set deleted_at = null, link_revoked_at = now() where id = was.id;
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a revoked link whose key is still written');
+  set local session_replication_role = replica;
+  update public.estimates set link_revoked_at = null where id = was.id;
+  update public.companies set closed_at = now() where id = tst.co831();
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a closed company');
+  set local session_replication_role = replica;
+  update public.companies set closed_at = null where id = tst.co831();
+  set local session_replication_role = origin;
+end $$;
+select tst.each831();
+select tst.co_as('831', '11'); set role authenticated;
+select public.revoke_estimate_link(tst.co_id('831', 'e0'));
+reset role; reset request.jwt.claim.sub;
+select tst.same831('e', null, 'revoked');
+
+-- the file: what the document names is not believed
+create function tst.name831(p_file text) returns text language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages}', jsonb_build_array(tst.pg831('m:1', p_file))) where id = tst.co_id('831', 'c1');
+  delete from app.rate_hits;
+  set local session_replication_role = origin;
+  return tst.got831(tst.tok831('c'), 'm:1');
+end $$;
+select tst.ok(tst.name831(tst.f831('a1')::text) = tst.f831('a1')::text, 'T831 (the check itself: a good file is given)');
+select tst.ok(tst.name831(tst.f831(x)::text) is null, 'T831 not given: ' || w)
+  from (values ('c1', 'an ordinary photo'), ('c2', 'not stored yet'), ('c3', 'removed'), ('c4', 'of another company'), ('c5', 'a drawing of a job'), ('c6', 'under another file''s name'), ('dd', 'no such file')) v(x, w);
+select tst.ok(tst.name831(x) is null, 'T831 not an id: ' || x) from unnest(array['', '../x', tst.co831() || '/' || tst.f831('a1'), upper(tst.f831('a1')::text)]) x;
+-- the measurement is removed: the client has the document already, its photo stays; the file is removed — no photo
+select tst.name831(tst.f831('b1')::text);
+update public.gutter_measurements set deleted_at = now() where id = '9e831000-0000-4000-8000-000000000001';
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') = tst.f831('b1')::text, 'T831 a copy of a removed measurement is given on');
+set local session_replication_role = replica;
+update public.files set deleted_at = now() where id = tst.f831('b1');
+set local session_replication_role = origin;
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') is null, 'T831 its file is removed — none');
+update public.files set deleted_at = null where id = tst.f831('b1');
+
+-- how often: 60 in 10 minutes for a link; a made-up link writes nothing
+delete from app.rate_hits;
+select tst.got831(tst.tok831('f'), 'm:1');
+select tst.ok(not exists (select 1 from app.rate_hits), 'T831 a made-up link writes no row');
+select count(tst.got831(tst.tok831('c'), 'm:1')) from generate_series(1, 60);
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') ~ '^\{"wait": \d+\}$', 'T831 the 61st waits');
+select tst.ok((select count(*) = 60 and bool_and(key ~ '^page_photo:[0-9a-f]{64}$') from app.rate_hits), 'T831 a refused try writes no row; the link itself is not kept');
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') = tst.f831('a2')::text, 'T831 another link does not wait');
+rollback;
+\echo 'T831 the photo of the house on the client''s page: whose, when, which file, how often ok'
+
 \echo 'ALL TESTS PASSED'
