@@ -10,7 +10,7 @@
  * #4793 (founder 20.12): «Для новых …» says «Настройка всего чертежа»; one gutter's window says «Только этот gutter»; one gutter changed
  * alone stays changed, the next new ones follow the drawing's setting; both kept after the drawing is opened again.
  */
-const { skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters, pickTool, openDsMenu, openProps } = require("../gutters.cjs");
+const { openToolWindow, skipLength, pastDoubleTap, doubleTapUntil, pickAttr, attrShown, winSave, winClose, pairFits, tilesEven, enableGutters, pickTool, openDsMenu, openProps } = require("../gutters.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -33,10 +33,8 @@ exports.run = async (h) => {
     if ((await cell.getAttribute("aria-pressed")) !== "true") await cell.click(); // #4793: a press on the CHOSEN tool opens its window — only an unchosen one needs the pick first
     const b1 = await tid(`draw-tool-${tool}`).boundingBox(); // inside the window of a second tap: where the second tap goes
     h.expect(Math.abs(b1.y - b.y) < 1 && Math.abs(b1.x - b.x) < 1, `picking «${tool}» does not move the toolbar (${Math.round(b.y)} → ${Math.round(b1.y)})`);
-    // #4793 (founder 19.12): the tool is chosen now — ONE more press on it opens its new ones' properties (no double tap; a second press would land in the sheet)
-    await pastDoubleTap(p);
-    await tid(`draw-tool-${tool}`).getByRole("button").click();
-    await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
+    // #5559: the tool is chosen now — two more presses on the same place (its kinds, «Настройки») open its new ones' properties
+    await openToolWindow(p, tool);
   };
   const gone = () => p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   /** «Сохранить» of the window «Новые …» (#2987: the only way its change is kept) */
@@ -218,7 +216,8 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   const lineBtn = tid("draw-tool-line").getByRole("button");
   if ((await lineBtn.getAttribute("aria-pressed")) !== "true") { await lineBtn.click(); await pastDoubleTap(p); } // not chosen yet: the first press picks it
-  await lineBtn.click(); // the chosen tool pressed once more
+  await lineBtn.click(); // the chosen tool pressed once more: its kinds; the screen reader's focus is on «Настройки» there
+  await tid("fold-head").getByRole("button").or(tid("fold-head")).first().click();
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 5000 });
   await closeNew();
 
@@ -285,7 +284,7 @@ exports.run = async (h) => {
   h.expect((await chosen("attr-color")) === "Brown", `after leaving and opening again: «Для новых gutter» still brown (${await chosen("attr-color")})`);
   await closeNew();
 
-  // one tap on a tool that is NOT chosen just picks it (no properties; #4793: on the chosen one — it opens them)
+  // one tap on a tool that is NOT chosen just picks it
   await pastDoubleTap(p);
   await tid("draw-tool-ds").getByRole("button").click();
   await pastDoubleTap(p);

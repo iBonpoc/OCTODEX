@@ -120,7 +120,7 @@ exports.run = async (h) => {
   await inHand("o0", "O1", -30, 6, "flag-outlet");
   // by the top edge: the drawing is moved up under the header
   await load();
-  { const at = await middle(`mark-${M}-d0`), low = (await box(tid("draw-who"))).b, up = at[1] - low - 70, x = at[0] + 30, y = at[1] + 60;
+  { const at = await middle(`mark-${M}-d0`), low = (await box(tid("draw-who"))).b, up = at[1] - low - 70, x = at[0] + 30, y = at[1] - 60; // inside the house: under it, on a wide screen, the plate stands (#5559)
     await pickTool(p, "view"); // an empty place draws with «Gutter», moves the drawing here
     await canvasAt(p, x, y);
     await p.mouse.move(x, y); await p.mouse.down();

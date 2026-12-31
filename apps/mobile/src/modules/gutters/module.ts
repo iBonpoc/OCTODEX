@@ -13,7 +13,7 @@ import { addPageCopy, behindEstimate, asGutterData, clientStartFor, type GutterD
 import type { Estimate } from "@/data/types";
 import type { MeasurementRow } from "./canvas/model";
 import { drawingPick } from "./measurements";
-import { engineStaleMeasurements, estimateOfMeasurement, gutterLeadStep, measurementIdsOf, measurementsOfEstimate, measurementsOfJob, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
+import { catalogLine, engineStaleMeasurements, estimateOfMeasurement, gutterLeadStep, measurementIdsOf, measurementsOfEstimate, measurementsOfJob, repriceRun, stalePriceCount, staleMeasurements } from "./estimateLink";
 import { sampleCostInLine, starterWant } from "./prices";
 import { benchOfferedHere } from "./bench/visible";
 import { demoExample } from "./demo";
@@ -292,6 +292,8 @@ const gutters: ModuleDef = {
   recountDraft: (store, skip, known) => (require("./recount") as typeof import("./recount")).recountDraft(store as never, skip, known),
   // #5517: the number of downspouts changed in the estimate — the elbows, outlets and fasteners that go with it
   linkedQty: downspoutLinked,
+  // #5569: an item of the price list changed while the estimate is open
+  catalogLine: catalogLine,
   recountAsks: (db) => (require("./recount") as typeof import("./recount")).recountAsks(db),
   leadCreated: ({ ref, leadId }, store) => linkLead(store, ref, leadId),
   rebuild: rebuildOp,

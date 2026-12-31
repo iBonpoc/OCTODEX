@@ -59,6 +59,8 @@ export function useTooltip(label: string, opts: { below?: boolean; size: number;
   };
   const longPress = () => show(null);
   const say = (words: string) => show(words);
+  /** what was said is over (the mode went off): the words go with it */
+  const hush = () => setTouched(false);
   const own = touched ? said : null;
   const shown = tipShows(device, { hovered, focusedByKey, touched });
   const place = { position: "absolute", [opts.below ? "top" : "bottom"]: opts.size + component.tip.gap } as const;
@@ -84,5 +86,5 @@ export function useTooltip(label: string, opts: { below?: boolean; size: number;
   ) : null;
   // the said words get the tip's whole width to stand in, not the control's 44
   const bubble: ReactNode = plate && own ? <View pointerEvents="none" style={{ ...place, [opts.align === "end" ? "right" : "left"]: 0, width: component.tip.max, alignItems: opts.align === "end" ? "flex-end" : "flex-start" }}>{plate}</View> : plate;
-  return { events, longPress, say, bubble };
+  return { events, longPress, say, hush, bubble };
 }
