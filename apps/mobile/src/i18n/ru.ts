@@ -8189,6 +8189,8 @@ export const ru = {
   "est5516.hidden": "{name} — скрыта от клиента",
   "est5516.hiddenN": "Скрыты от клиента: {n}",
   "est5516.show": "Показать",
+  "est5569.taken": "Смета обновлена из каталога",
+  "ov5570.allEstimates": "Все сметы · {n}",
   // #5505 — «Требует действия»: the replaced price («att5505»)
   "att5505.recalcSeen": "Убрано из «Требует действия»",
   "att5505.openPrice": "Открыть цену",

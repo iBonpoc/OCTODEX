@@ -54,6 +54,7 @@ import {
   clientMainStep,
   clientNextStep,
   clientNowOf,
+  clientOpenEstimates,
   clientStateOf,
   clientTileKeys,
   clientToBill,
@@ -180,8 +181,8 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
   // the jobs going on that no row above speaks of (no visit ahead) — never lost from the overview
   const shownJobs = new Set([...ahead, ...needStep].map((v) => v.jobId));
   const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && !shownJobs.has(j.id));
-  // what moves with the client and has no row elsewhere on this page: an estimate with him or a draft, a lead just come
-  const waiting = f.now?.kind === "waiting" || f.now?.kind === "draft" ? f.now.estimate : undefined;
+  // what moves with the client and has no row elsewhere on this page: the estimates with him and the drafts (#5570), a lead just come
+  const open = clientOpenEstimates(r.estimates);
   const lead = f.now?.kind === "lead" ? f.now.lead : undefined;
   const openTasks = r.tasks.filter((x) => !x.doneAt);
   const toggleTask = (x: (typeof openTasks)[number]) => {
@@ -211,15 +212,21 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
         <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
           {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
         </ListGroup>
-        <ListGroup separate title={t("proto.client.now")} testID="client-ov-now">
-          {waiting ? (
+        <ListGroup
+          separate
+          title={t("proto.client.now")}
+          // the technician has no «Сметы» section to go to
+          all={open.all && office ? { label: t("ov5570.allEstimates", { n: open.all }), onPress: () => onSection("estimates"), testID: "client-estimates-all" } : undefined}
+          testID="client-ov-now"
+        >
+          {open.rows.map((e) => (
             <GroupRow
-              key={waiting.id}
-              testID={`client-ov-estimate-${waiting.id}`}
-              {...estimateRow(waiting, f.office ? isForeign(waiting) ? cashOr(true, 0, moneyWhole) : estimateSum(waiting, moneyWhole, t) : "", { status: estView(waiting).s, label: t(estView(waiting).l) }, words)}
-              onPress={() => router.push(`/estimate/${waiting.id}`)}
+              key={e.id}
+              testID={`client-ov-estimate-${e.id}`}
+              {...estimateRow(e, office ? isForeign(e) ? cashOr(true, 0, moneyWhole) : estimateSum(e, moneyWhole, t) : "", { status: estView(e).s, label: t(estView(e).l) }, words)}
+              onPress={() => router.push(`/estimate/${e.id}`)}
             />
-          ) : null}
+          ))}
           {lead ? (
             <GroupRow
               key={lead.id}

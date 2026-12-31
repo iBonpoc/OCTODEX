@@ -301,6 +301,18 @@ export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }:
   return null;
 }
 
+/**
+ * #5570 (founder 31.12: «в сметах у меня почему-то 2 сметы, а в обзоре 1»): the estimates of «Обзор» — not answered yet and the drafts, two of them: the newest
+ * that waits for an answer (never pushed out by newer drafts) and the newest of the others, the newest first; `all` — how many the «Сметы» section lists, when that is more than stands here (the answered ones are there too, so the two numbers are one).
+ */
+export function clientOpenEstimates(estimates: Estimate[]): { rows: Estimate[]; all?: number } {
+  const waits = (e: Estimate) => e.status === "sent" || e.status === "awaiting_countersign";
+  const open = estimates.filter((e) => e.status === "draft" || waits(e)).sort(newest);
+  const first = open.find(waits) ?? open[0];
+  const rows = open.filter((e) => e === first || e === open.find((x) => x !== first));
+  return { rows, ...(rows.length && estimates.length > rows.length ? { all: estimates.length } : {}) };
+}
+
 /** what the client is as a whole: the tiles and the plate follow it (client-card.html §6) */
 export type ClientState = "new" | "active" | "owes" | "archived" | "noService";
 

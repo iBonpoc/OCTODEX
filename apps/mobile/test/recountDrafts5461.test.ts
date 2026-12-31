@@ -322,6 +322,16 @@ describe("a cost typed by hand stays (К1 review №2)", () => {
         expect([now().unitPriceCents, now().unitCostCents], JSON.stringify([how, cost, rows])).toEqual([2000, want]);
       }
   });
+  it("#5569: a hand price and no cost — the cost of the list comes, the price stays; one that has a cost stays as it was saved", () => {
+    for (const [cost, want] of [[undefined, 2000], [1234, 1234]] as const) {
+      const { h, a, now } = legacy(cost);
+      set(h, (l) => (l.id === a.id ? ({ ...l, unitPriceCents: 9999 } as CustomLine) : (l as CustomLine)));
+      dearer(h);
+      recountDraft(h.store, none, read([was(a.catalogItemId!)]));
+      expect([now().unitPriceCents, now().unitCostCents]).toEqual([9999, want]);
+      expect(recountDraft(h.store, none, read([was(a.catalogItemId!)]))).toEqual([]);
+    }
+  });
   it("the history is not read: that line keeps the price AND the cost, the others are counted; read the next time — both move (К1 second review В)", () => {
     for (const how of ["price", "rule"] as const) {
       const { h, a, now } = legacy(1234);
