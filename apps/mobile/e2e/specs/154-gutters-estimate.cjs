@@ -8,7 +8,7 @@
  * - #4472: the lead has no «＋ Смета из замера» (the step is the module's `leadStep`); one estimate of the measurement. // i18n-old: ok
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -23,6 +23,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

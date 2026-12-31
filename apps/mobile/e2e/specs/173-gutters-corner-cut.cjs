@@ -10,7 +10,7 @@
  * Finds things by testID; waits on what it checks.
  */
 
-const { doubleTap, canvasAt, pickAttr, winSave, enableGutters } = require("../gutters.cjs");
+const { doubleTap, canvasAt, pickAttr, winSave, enableGutters, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -23,6 +23,7 @@ exports.run = async (h) => {
   const stroke = async (a, b) => {
     // the length sheet of the last gutter may still be leaving: draw on the canvas, not on it (GitHub 09.11, #479)
     await canvasAt(p, a[0], a[1]);
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

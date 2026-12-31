@@ -8,7 +8,7 @@
  *    #4490: the toast's «Вернуть» takes it all back — the estimate «отправлена» again, the same send time, its own lines only; «Готово» again joins.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, openView, backToCanvas, savedOnce, freeLead, enableGutters, pressUndo } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, freeLead, enableGutters, pressUndo, pickTool } = require("../gutters.cjs");
 const { todayKey } = require("../companyTime.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -25,6 +25,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

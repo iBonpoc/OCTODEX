@@ -10,7 +10,7 @@
  *   under a signed estimate can not be deleted (unit gutterLink.test.ts, db T161).
  * Finds things by testID; waits on what it checks.
  */
-const { linkToClient, skipLength, enableGutters } = require("../gutters.cjs");
+const { linkToClient, skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -27,6 +27,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.2, y);
     await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width * (0.2 + (0.4 * i) / 8), y);

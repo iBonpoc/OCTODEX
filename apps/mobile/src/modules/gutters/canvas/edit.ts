@@ -3,6 +3,8 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
+import { overBody } from "./grab";
+import { canPull } from "./endPick";
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
@@ -174,8 +176,10 @@ export function hitTest(d: Drawing, p: P, tolIn: number): Hit | null {
     take({ kind: "ds", id: s.id }, Math.hypot(p[0] - (r.a[0] + (r.b[0] - r.a[0]) * t), p[1] - (r.a[1] + (r.b[1] - r.a[1]) * t)));
   }
   for (const r of d.runs) {
-    take({ kind: "end", id: r.id, end: 0 }, Math.hypot(p[0] - r.a[0], p[1] - r.a[1]));
-    take({ kind: "end", id: r.id, end: 1 }, Math.hypot(p[0] - r.b[0], p[1] - r.b[1]));
+    for (const end of [0, 1] as const) {
+      const at = end ? r.b : r.a, dist = Math.hypot(p[0] - at[0], p[1] - at[1]);
+      if (dist <= tolIn && !overBody(d, at, p, tolIn)) take({ kind: "end", id: r.id, end }, dist); // the end does not take the gutter's own middle (#5521)
+    }
   }
   if (best) return (best as { h: Hit }).h;
   const n = nearestRun(d, p, tolIn);
@@ -335,15 +339,16 @@ export const SNAP_TOL_DEFAULT_IN = 50;
  * The width of a magnet's window — and, over a photo (#3557), its narrower angle too: a house stands on the picture at any angle, and a side
  * traced along its edge must keep to the edge, not to a step 5° off it.
  */
-export type Tol = number | { in: number; deg: number };
+export type Tol = number | { in: number; deg: number; /** #5546: the width across a direction, where it is less than that of another gutter's end: held on a direction over a photo the end stood up to 16 px off the point the finger put it on */ ray?: number };
 export const SNAP_PHOTO_DEG = 2.5;
 const widthOf = (t: Tol): number => (typeof t === "number" ? t : t.in);
+const rayOf = (t: Tol): number => (typeof t === "number" ? t : t.ray ?? t.in);
 
 /** the finger `dist` from the standing end, `diff` rad off a magnet's direction: inside its window? (`leave`: it is held already) */
 export function inWindow(diff: number, dist: number, tolIn: Tol, leave = false): boolean {
   if (diff > Math.PI / 2) return false;
   const k = leave ? SNAP_LEAVE_RATIO : 1;
-  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= widthOf(tolIn) * k;
+  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= rayOf(tolIn) * k;
 }
 
 /**
@@ -1116,7 +1121,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number, /** what is under th
     // a joint of three ends (#4096): taken whole
     return jointEnds(d, corner.at, d.runs.find((r) => r.id === h.id)).length >= 3 ? { kind: "joint", id: h.id, at: corner.at } : null;
   }
-  return runEnds(d, found)[h.id]?.[h.end]?.kind === "cap" ? { kind: "end", id: h.id, end: h.end } : null;
+  return canPull(d, h.id, h.end) ? { kind: "end", id: h.id, end: h.end } : null;
 }
 
 /** a one-finger stroke in progress */

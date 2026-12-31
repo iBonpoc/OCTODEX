@@ -244,6 +244,7 @@ async function pastDoubleTap(p) {
 // The downspout's menu (#1563, founder 14.11): it no longer opens by itself when one is put, nor on one tap with «Водосток» — two taps on its
 // mark open it, as on anything else. `near` (page px): the mark nearest to it (the one just put); none — the last mark drawn.
 async function openDsMenu(p, near) {
+  await editing(p);
   await pastDoubleTap(p); // the tap that put it is not the first half of these two
   const marks = await p.getByTestId("draw-svg").first().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   if (!marks.length) throw new Error("openDsMenu: no downspout mark on the drawing");
@@ -638,6 +639,18 @@ async function pickTool(p, tool) {
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
 }
 
+/**
+ * #5546: a ready drawing opens in «Смотреть», where a tap picks nothing and a finger only moves the drawing — a spec that picks, opens or moves a part
+ * switches to «Gutter» first. Another tool already on — left as it is (a press on the chosen one opens «Для новых», #4793).
+ */
+async function editing(p) {
+  const view = p.getByTestId("draw-tool-view").locator("visible=true").getByRole("button");
+  await view.waitFor({ timeout: 8000 });
+  if ((await view.getAttribute("aria-pressed")) !== "true") return;
+  await pickTool(p, "line");
+  await p.getByTestId("draw-frame").locator("visible=true").waitFor({ timeout: 4000 });
+}
+
 /** #5511: «Привязать» on a client asks for the address, one or many — his address is pressed */
 async function linkToClient(p, clientId, placeId) {
   const row = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -650,6 +663,7 @@ module.exports = {
   linkToClient,
   unpick,
   pickTool,
+  editing,
   headMain,
   openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

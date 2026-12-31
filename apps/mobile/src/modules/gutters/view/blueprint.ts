@@ -19,7 +19,7 @@ import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
-import { along as step, boxOf, dist, gone, hatch, hatchEnd, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
+import { along as step, boxOf, dist, gone, hatch, hatchEnd, cornerMark, cornerRound, mesh, mitre, shield, signLine, unit, type Pt } from "../canvas/signShapes";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -49,6 +49,8 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 /** a text's width in sheet units: the same estimate the canvas uses (labels.ts), no measuring on a server */
 const textW = (s: string, fs: number) => Math.ceil(Array.from(s).length * fs * 0.6);
+/** how far a point is from a line's piece */
+const offLine = (c: Pt, a: Pt, b: Pt) => { const x = b[0] - a[0], y = b[1] - a[1], k = Math.max(0, Math.min(1, ((c[0] - a[0]) * x + (c[1] - a[1]) * y) / (x * x + y * y || 1))), dx = c[0] - a[0] - k * x, dy = c[1] - a[1] - k * y; return Math.sqrt(dx * dx + dy * dy); };
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /** what already stands on the sheet, found by its place: a drawing of 50 gutters has thousands of pieces, and every word tries hundreds of places */
@@ -57,7 +59,11 @@ function placed() {
   const keys = (b: Box) => { const out: number[] = []; if (![b.x0, b.x1, b.y0, b.y1].every(Number.isFinite)) return out; for (let x = Math.floor(b.x0 / CELL); x <= Math.floor(b.x1 / CELL); x++) for (let y = Math.floor(b.y0 / CELL); y <= Math.floor(b.y1 / CELL); y++) out.push(x * 1e5 + y); return out; };
   return {
     push: (b: Box) => { all.push(b); for (const k of keys(b)) { const c = cells.get(k); if (c) c.push(b); else cells.set(k, [b]); } },
-    free: (b: Box) => !keys(b).some((k) => cells.get(k)?.some((x) => hit(x, b))),
+    free: (b: Box) => {
+      if (!Number.isFinite(b.x0 + b.x1 + b.y0 + b.y1)) return true; // (a broken length: never an endless walk)
+      for (let x = Math.floor(b.x0 / CELL); x <= Math.floor(b.x1 / CELL); x++) for (let y = Math.floor(b.y0 / CELL); y <= Math.floor(b.y1 / CELL); y++) { const c = cells.get(x * 1e5 + y); if (c) for (const q of c) if (hit(q, b)) return false; }
+      return true;
+    },
     size: () => all.length,
     /** the last ones taken away again (a plan that was only tried): in each cell they are the last too */
     cut: (n: number) => { while (all.length > n) for (const k of keys(all.pop()!)) cells.get(k)!.pop(); },
@@ -102,16 +108,21 @@ export function contours(d: Drawing): number[][] {
  *  phone), the paper's (sheetW) in a PDF */
 export function blueprint(d: Drawing, t: Tr, stamp: SheetStamp, width: number = DP.sheetW): Sheet {
   // a page takes so many pieces and no more, else the whole of it is dropped (docPages.ts `PAGE_LIMITS`): the strokes, the ties and the crosses of a very long
-  // drawing stand rarer — by what really came out, not by a guess of the length
-  for (let rare = 1; ; ) {
-    const s = sheetAt(d, t, stamp, width, rare), k = typeof s === "number" ? s : s.items.length / PAGE_LIMITS.items;
-    if (typeof s !== "number" && (k <= 1 || rare > RARE_MOST)) return s;
-    rare *= Math.max(1.2, k);
+  // drawing stand rarer. How rare is counted from the strokes alone, before a word is laid out: the sheet is laid out once — again only if its words took
+  // more than `PIECES` says
+  for (let least = 1; ; ) {
+    const { sheet, rare } = sheetAt(d, t, stamp, width, least), k = sheet.items.length / PAGE_LIMITS.items;
+    if (k <= 1 || rare > RARE_MOST) return sheet;
+    least = rare * Math.max(1.2, k);
   }
 }
 
-/** the sheet with its strokes `rare` times rarer; a number — it would not fit, by so many times */
-function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: number): Sheet | number {
+/** how many times a paper sheet was laid out (the tests read it: once a sheet) */
+export const sheetWork = { layouts: 0 };
+
+/** the sheet with its strokes at least `least` times rarer, and how rare they came out */
+function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: number): { sheet: Sheet; rare: number } {
+  sheetWork.layouts++;
   const W = Math.max(width, DP.sheetW / 3);
   const fmt = stamp.fmt ?? "ftin";
   const m = DP.margin;
@@ -271,31 +282,45 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   /** where its downspouts stand along a gutter: the strokes and the guard are broken there */
   const busyOn = (g: (typeof geo)[number]) => d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
   const atCorner = (p: Pt) => joints.some((j) => dist(j.at, p) < 1);
-  for (const g of geo) {
-    const from = g.work === "remove" ? DP.tick : DP.runW, end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, DP.extGap) : DP.extGap; };
-    segs(hatch(g.s, { from, w: DP.hatch, step: DP.hatchStep * rare, slant: DP.hatchSlant }, [end(g.a, g.u), end(g.b, [-g.u[0], -g.u[1]])], busyOn(g)), DP.signW);
-  }
-  for (const g of geo) {
+  /** the legs of a corner's bracket */
+  const legOf = (room: number) => Math.min(DP.tick * 1.6, room / 3);
+  /** the strokes of every gutter, `rare` times rarer: of the house's side, of the guard, of the old one */
+  const strokes = (rare: number) => geo.map((g) => {
     const off = g.work === "remove", guard = guardShare(g.r);
+    const from = off ? DP.tick : DP.runW, busy = busyOn(g), end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, j.f.kind === "in" ? legOf(j.room) + DP.extGap / 2 : DP.extGap) : DP.extGap; };
+    return {
+      side: hatch(g.s, { from, w: DP.hatch, step: DP.hatchStep * rare, slant: DP.hatchSlant }, [end(g.a, g.u), end(g.b, [-g.u[0], -g.u[1]])], busy),
+      ties: guard ? mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare).ties : [],
+      old: g.work === "new" ? undefined : gone(g.s, 0.5, off ? 0 : DP.tick * (guard ? 2.6 : 1.5), rare),
+    };
+  });
+  const room = PAGE_LIMITS.items - items.length - (PIECES.run + 2) * geo.length - PIECES.ds * d.downspouts.length;
+  let rare = least, marks = strokes(rare);
+  for (;;) {
+    const n = marks.reduce((k, x) => k + x.side.length + x.ties.length + (x.old ? x.old.crosses.length + 1 : 0), 0);
+    if (n <= room || rare > RARE_MOST) break;
+    rare *= Math.max(1.2, n / Math.max(room, PAGE_LIMITS.items / 10));
+    marks = strokes(rare);
+  }
+  for (const m of marks) segs(m.side, DP.signW);
+  for (const [i, g] of geo.entries()) {
+    const { ties, old } = marks[i]!;
+    const off = g.work === "remove";
     // from the 2nd storey up — a double line, as on the canvas
     if (!off && storyOf(g.r.attrs.story) > 1) for (const k of [-1, 1]) { const p = step(g.a, g.out, k * DP.runW * 0.6), q = step(g.b, g.out, k * DP.runW * 0.6); line([p[0], p[1]], [q[0], q[1]], DP.thinW); }
     else line(g.a, g.b, off ? DP.thinW : DP.runW);
     obstacle(g.a, g.b);
-    const busy = busyOn(g);
-    if (guard) { const m = mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare); segs(m.ties, DP.signW); m.ties.filter((_, i) => !i || dist(m.ties[i]![0]!, m.ties[i]![1]!) > DP.tick * 2).forEach(([p, q]) => obstacle([p![0], p![1]], [q![0], q![1]])); }
-    if (g.work !== "new") { const x = gone(g.s, 0.5, off ? 0 : DP.tick * (guard ? 2.6 : 1.5), rare); if (!off) { segs([x.line], DP.signW); obstacle([x.line[0][0], x.line[0][1]], [x.line[1][0], x.line[1][1]]); } segs(x.crosses, DP.thinW); }
+    segs(ties, DP.signW);
+    ties.filter((q, k) => !k || dist(q[0]!, q[1]!) > DP.tick * 2).forEach(([p, q]) => obstacle([p![0], p![1]], [q![0], q![1]]));
+    if (old) { if (!off) { segs([old.line], DP.signW); obstacle([old.line[0][0], old.line[0][1]], [old.line[1][0], old.line[1][1]]); } segs(old.crosses, DP.thinW); }
   }
-  const room = PAGE_LIMITS.items - PIECES.run * geo.length - PIECES.ds * d.downspouts.length;
-  if (items.length > room && rare <= RARE_MOST) return items.length / Math.max(room, PAGE_LIMITS.items / 10);
-  // corners: inside — an angle in the corner, with its splash guard a shield before it; outside — a bracket round it
+  // corners: a bracket round each, the same inside and outside (#5550); an inside one's splash guard — a shield before it
   for (const { f, at: p, out, d1, d2, room } of joints) {
-    const leg = Math.min(DP.tick * 1.6, room / 3), near = d.downspouts.some((s) => { const g = ofRun.get(s.runId); return g && f.runs.some((x) => x.id === s.runId) && dist(step(g.a, g.u, (g.L * s.atIn) / (runLengthIn(g.r) || 1)), p) < DP.dsR + leg + 1; });
+    const leg = legOf(room), near = d.downspouts.some((s) => { const g = ofRun.get(s.runId); return g && f.runs.some((x) => x.id === s.runId) && dist(step(g.a, g.u, (g.L * s.atIn) / (runLengthIn(g.r) || 1)), p) < DP.dsR + leg + 1; });
     if (leg < DP.tick / 2) continue;
     const sg = d.corners?.[f.id]?.splashGuard ?? (f.kind === "in" && !splashOff(d, f));
-    if (f.kind === "in") {
-      if (!near) for (const k of [0.4, 0.7, 1]) { const [, x, y] = insideCorner(p, d1, d2, leg * k); segs([[x, y]], DP.thinW); }
-      if (sg) { const s = shield(p, unit([d1[0] + d2[0], d1[1] + d2[1]]), leg + DP.dsR + DP.extGap, Math.min(DP.tick * 1.6, room / 2), DP.tick); segs([[...s.q, s.q[0]]], DP.thinW); segs(s.ribs, DP.signW); boxes.push(boxOf(s.q, 1)); words.push(boxOf(s.q, 1)); }
-    } else if (!near) segs([outsideCorner(p, out, d1, d2, DP.extGap, leg)], DP.thinW);
+    if (!near) segs([cornerMark(p, cornerRound(f.kind === "in", out), d1, d2, DP.extGap, leg)], DP.thinW);
+    if (f.kind === "in" && sg) { const s = shield(p, unit([d1[0] + d2[0], d1[1] + d2[1]]), leg + DP.dsR + DP.extGap, Math.min(DP.tick * 1.6, room / 2), DP.tick); segs([[...s.q, s.q[0]]], DP.thinW); segs(s.ribs, DP.signW); boxes.push(boxOf(s.q, 1)); words.push(boxOf(s.q, 1)); }
   }
 
   // end caps: a tick across the end
@@ -328,8 +353,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   /** how near two lines come, 0 — they cross */
   const between = (p: readonly [Pt, Pt], q: readonly [Pt, Pt]) => {
     if (crosses(p[0], p[1], q[0], q[1])) return 0;
-    const to = (c: Pt, [a, b]: readonly [Pt, Pt]) => { const v = [b[0] - a[0], b[1] - a[1]] as const, k = Math.max(0, Math.min(1, ((c[0] - a[0]) * v[0] + (c[1] - a[1]) * v[1]) / (v[0] ** 2 + v[1] ** 2 || 1))); return Math.hypot(c[0] - a[0] - k * v[0], c[1] - a[1] - k * v[1]); };
-    return Math.min(to(p[0], q), to(p[1], q), to(q[0], p), to(q[1], p));
+    return Math.min(offLine(p[0], q[0], q[1]), offLine(p[1], q[0], q[1]), offLine(q[0], p[0], p[1]), offLine(q[1], p[0], p[1]));
   };
   const dimLines = (g: (typeof geo)[number], o: number): { main: [Pt, Pt]; ext: { l: [Pt, Pt]; from: Pt }[] } => {
     const w = Math.sign(o), at = (p: Pt, k: number) => step(p, g.out, k), A = at(g.a, o), B = at(g.b, o);
@@ -418,17 +442,20 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   /** a thin leader runs over no word, no other gutter, no dimension line and no other leader (`mine` — the gutters it starts from) */
   const leads: [Pt, Pt][] = [];
   const clearWay = (from: Pt, to: Pt, mine: readonly string[], cross = false) =>
-    !words.some((b) => segmentHitsBox([from[0], from[1]], [to[0], to[1]], b)) && !geo.some((h) => !mine.includes(h.r.id) && crosses(from, to, h.a, h.b)) && !(cross ? [] : cuts).some((q) => over([from, to], q)) && !leads.some((q) => crosses(from, to, q[0], q[1]));
+    !words.some((b) => segmentHitsBox(from, to, b)) && !geo.some((h) => !mine.includes(h.r.id) && crosses(from, to, h.a, h.b)) && !(cross ? [] : cuts).some((q) => over([from, to], q)) && !leads.some((q) => crosses(from, to, q[0], q[1]));
   const lead = (from: Pt, to: Pt) => { line([from[0], from[1]], [to[0], to[1]], DP.thinW, "mut"); obstacle([from[0], from[1]], [to[0], to[1]]); leads.push([from, to]); };
+  /** over the strokes of a gutter's house side, or where its number goes (`number` below) */
+  const onHouse = (b: Box) => geo.some((h) => {
+    const [p, q] = [h.a, h.b].map((x) => step(x, h.out, -DP.runW - DP.hatch)) as unknown as [Pt, Pt], n = step([(h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2], h.out, -DP.numR - DP.extGap * 2);
+    return segmentHitsBox([p[0], p[1]], [q[0], q[1]], b) || (!tinySet.has(h) && hit(b, { x0: n[0] - DP.numR, y0: n[1] - DP.numR, x1: n[0] + DP.numR, y1: n[1] + DP.numR }));
+  });
   const insetOf = new Set<(typeof geo)[number]>();
   /** the corners whose word is already in an inset: each corner is said once on the sheet */
   const shown = new Set<string>();
-  for (const g of tiny) {
-    const pi = panelOf[g.n - 1]!;
-    const mid: [number, number] = [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2];
+  const cornersOf = (g: (typeof geo)[number]) => {
     // the words of the corners at its ends (left end by its place on the sheet); a corner already said in another inset is not said again
     const left = g.a[0] < g.b[0] || (g.a[0] === g.b[0] && g.a[1] <= g.b[1]) ? 0 : 1;
-    const cornerOf = (slot: number) => {
+    return [0, 1].map((slot) => {
       const e = slot === 0 ? left : 1 - left;
       // the corner of this end: of the corners on this gutter, the one nearest the end (and nearer to it than to the other end)
       const end = e === 0 ? g.r.a : g.r.b, other = e === 0 ? g.r.b : g.r.a;
@@ -436,38 +463,51 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
       if (!f || shown.has(f.id)) return null;
       if (Math.hypot(f.at[0] - other[0], f.at[1] - other[1]) < Math.hypot(f.at[0] - end[0], f.at[1] - end[1])) return null;
       return f;
-    };
-    const corners = [0, 1].map(cornerOf);
-    const said = corners.map((f) => {
-      if (!f) return null;
-      const word = t(f.kind === "in" ? "mod.gutters.draw.cornerIn" : f.kind === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
-      return `${word} ${Math.round(cornerCut(d, f, found).angleDeg)}°`;
     });
-    const lenS = lenText(g);
-    const padX = DP.tick * 3;
+  };
+  const wordsOf = (fs: ReturnType<typeof cornersOf>) => fs.map((f) => {
+    if (!f) return null;
+    const word = t(f.kind === "in" ? "mod.gutters.draw.cornerIn" : f.kind === "out" ? "mod.gutters.draw.cornerOut" : "mod.gutters.draw.cornerBay");
+    return `${word} ${Math.round(cornerCut(d, f, found).angleDeg)}°`;
+  });
+  const padX = DP.tick * 3;
+  const midOf = (g: (typeof geo)[number]): [number, number] => [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2];
+  /** where the leader comes to the frame */
+  const door = (b: Box, p: Pt): [number, number] => [Math.min(b.x1, Math.max(b.x0, p[0])), Math.min(b.y1, Math.max(b.y0, p[1]))];
+  /** the free frame nearest to the gutter, inside its panel; on a neighbour's strokes or in the place of its number, or with a leader over somebody else's lines — each is as bad as a long way */
+  const insetPlan = (g: (typeof geo)[number]): { g: (typeof geo)[number]; box: Box | null; cost: number } => {
+    const pi = panelOf[g.n - 1]!, mid = midOf(g);
     // the frame is wider when its words (a language with long ones) or its length would not fit side by side
-    const need = Math.max(said.reduce((n, w) => n + (w ? textW(w, DP.fontSm) + 4 : 0), 0) + DP.extGap * 2, textW(lenS, DP.font) + 4) + 2 * padX;
+    const need = Math.max(wordsOf(cornersOf(g)).reduce((n, w) => n + (w ? textW(w, DP.fontSm) + 4 : 0), 0) + DP.extGap * 2, textW(lenText(g), DP.font) + 4) + 2 * padX;
     const fw = Math.min(inner, Math.max(iw, Math.ceil(need)));
-    // the free frame nearest to the gutter, inside its panel
     const yTop = tops[pi]! + titleH, yMax = yTop + heights[pi]! - ih;
-    let best: Box | null = null;
-    let bd = Infinity;
+    let box: Box | null = null, cost = Infinity;
     for (let y = yTop; y <= yMax; y += 8)
       for (let x = m; x <= W - m - fw; x += 8) {
-        const b: Box = { x0: x - DP.extGap, y0: y - DP.extGap, x1: x + fw + DP.extGap, y1: y + ih + DP.extGap };
-        if (!free(b)) continue;
-        // (a frame whose leader would run over another's line — only when there is no other)
         const near = Math.hypot(x + fw / 2 - mid[0], y + ih / 2 - mid[1]);
-        if (near >= bd) continue;
-        const dd = near + (clearWay(mid, [Math.min(x + fw, Math.max(x, mid[0])), Math.min(y + ih, Math.max(y, mid[1]))], [g.r.id]) ? 0 : 1e4);
-        if (dd < bd) { bd = dd; best = { x0: x, y0: y, x1: x + fw, y1: y + ih }; }
+        if (near >= cost) continue;
+        const wide: Box = { x0: x - DP.extGap, y0: y - DP.extGap, x1: x + fw + DP.extGap, y1: y + ih + DP.extGap }, b: Box = { x0: x, y0: y, x1: x + fw, y1: y + ih };
+        if (!free(wide)) continue;
+        const to = door(b, mid);
+        const dd = near + (onHouse(wide) ? inner * 4 : 0) + (clearWay(mid, to, [g.r.id]) ? 0 : inner + (geo.filter((h) => h !== g && crosses(mid, to, h.a, h.b)).length + words.filter((q) => segmentHitsBox(mid, to, q)).length) * inner);
+        if (dd < cost) { cost = dd; box = b; }
       }
+    return { g, box, cost: box ? cost : inner * 50 };
+  };
+  // whose frame is put first decides whose leader is long: a few orders are tried, as for the dimension lines
+  const n1 = boxes.size(), w1 = words.length, l1 = leads.length;
+  const framed = tiny.length ? [tiny, [...tiny].reverse(), [...tiny].sort((a, b) => midOf(b)[1] - midOf(a)[1]), [...tiny].sort((a, b) => midOf(a)[0] - midOf(b)[0])].slice(0, tiny.length > 1 ? 4 : 1).map((order) => {
+    const plan = order.map((g) => { const x = insetPlan(g); if (x.box) { cornersOf(g).forEach((f) => f && shown.add(f.id)); boxes.push(x.box); words.push(x.box); leads.push([midOf(g), door(x.box, midOf(g))]); } return x; });
+    boxes.cut(n1); words.length = w1; leads.length = l1; shown.clear();
+    return plan;
+  }).reduce((a, b) => (b.reduce((n, x) => n + x.cost, 0) < a.reduce((n, x) => n + x.cost, 0) ? b : a)) : [];
+  for (const { box: best } of framed) if (best) { boxes.push(best); words.push(best); }
+  for (const { g, box: best } of framed) {
+    const mid = midOf(g);
     if (!best) { dim(g); continue; }
     insetOf.add(g);
+    const corners = cornersOf(g), said = wordsOf(corners), lenS = lenText(g), bx = best;
     corners.forEach((f) => f && shown.add(f.id));
-    const bx = best;
-    boxes.push(bx);
-    words.push(bx);
     const hdr = DP.fontSm * 2.2, cap = DP.fontSm * 1.8;
     const rect: [number, number][] = [[bx.x0, bx.y0], [bx.x1, bx.y0], [bx.x1, bx.y1], [bx.x0, bx.y1]];
     rect.forEach((p, i) => line(p, rect[(i + 1) % 4]!, DP.thinW));
@@ -494,8 +534,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
       text(cx, cy + DP.fontSm * 0.35, wd, DP.fontSm);
     });
     // the leader from the gutter to the frame
-    const to: [number, number] = [Math.min(bx.x1, Math.max(bx.x0, mid[0])), Math.min(bx.y1, Math.max(bx.y0, mid[1]))];
-    lead(mid, to);
+    lead(mid, door(bx, mid));
   }
 
   // the gutter's number in a circle, on the house side of its middle; where that place is taken (a short run next to
@@ -504,28 +543,25 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
     const off = DP.numR + DP.extGap * 2;
     const step = DP.numR * 2 + DP.extGap;
     const place = (along: number, away: number): [number, number] => [(g.a[0] + g.b[0]) / 2 + g.u[0] * along - g.out[0] * away, (g.a[1] + g.b[1]) / 2 + g.u[1] * along - g.out[1] * away];
-    const segDist = (c: [number, number], h: (typeof geo)[number]) => {
-      const vx = h.b[0] - h.a[0], vy = h.b[1] - h.a[1];
-      const t = Math.max(0, Math.min(1, ((c[0] - h.a[0]) * vx + (c[1] - h.a[1]) * vy) / (vx * vx + vy * vy || 1)));
-      return Math.hypot(c[0] - (h.a[0] + t * vx), c[1] - (h.a[1] + t * vy));
-    };
+    const segDist = (c: Pt, h: (typeof geo)[number]) => offLine(c, h.a, h.b);
+    const own = (c: [number, number]) => geo.every((h) => h === g || segDist(c, h) > segDist(c, g));
     /** free, and this gutter is the nearest one to it: the number never points at its neighbour (#1091) */
-    const fits = (c: [number, number]) =>
-      free({ x0: c[0] - DP.numR, y0: c[1] - DP.numR, x1: c[0] + DP.numR, y1: c[1] + DP.numR }) && geo.every((h) => h === g || segDist(c, h) > segDist(c, g));
+    const round = (c: [number, number]): Box => ({ x0: c[0] - DP.numR, y0: c[1] - DP.numR, x1: c[0] + DP.numR, y1: c[1] + DP.numR });
+    const open = (c: [number, number]) => inside(round(c)) && free(round(c));
+    const fits = (c: [number, number]) => open(c) && own(c);
     // near its gutter only: along it no further than the gutter itself reaches (a number beside another gutter points at the
     // wrong one, #1091), and a little further off the line; where nothing is free there, far out with a leader to the gutter
     const reach = Math.max(0, g.L / 2 - DP.numR);
     const near: [number, number][] = [];
     // the house side first, then the other side of the line (a short run in a bend has no room on the house side)
     for (const side of [1, -1]) for (const k of [0, 1]) for (const along of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 3, -3]) if (Math.abs(along * step) <= reach) near.push([along * step, side * (off + k * step)]);
-    const own = (c: [number, number]) => geo.every((h) => h === g || segDist(c, h) > segDist(c, g));
     let spot = near.map(([al, aw]) => place(al, aw)).find(fits);
     if (!spot) {
       // nowhere near it: the nearest free place all round, still nearest to this gutter, with a leader back to it
       const mx = (g.a[0] + g.b[0]) / 2, my = (g.a[1] + g.b[1]) / 2;
       const ring: [number, number][] = [];
       for (let r = off; r <= off + 10 * step; r += 4) for (let deg = 0; deg < 360; deg += 15) ring.push([mx + r * Math.cos((deg * Math.PI) / 180), my + r * Math.sin((deg * Math.PI) / 180)]);
-      const last = ring.find((c) => fits(c) && clearWay([mx, my], c, [g.r.id])) ?? ring.find((c) => fits(c) && clearWay([mx, my], c, [g.r.id], true)) ?? ring.find(fits) ?? ring.find(own) ?? place(0, off);
+      const last = ring.find((c) => fits(c) && clearWay([mx, my], c, [g.r.id])) ?? ring.find((c) => fits(c) && clearWay([mx, my], c, [g.r.id], true)) ?? ring.find(fits) ?? ring.find(open) ?? place(0, off);
       spot = last;
       const lx = last[0] - mx, ly = last[1] - my, ll = Math.hypot(lx, ly) || 1;
       lead([mx + (lx / ll) * DP.extGap, my + (ly / ll) * DP.extGap], [last[0] - (lx / ll) * DP.numR, last[1] - (ly / ll) * DP.numR]);
@@ -569,17 +605,27 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
     return null;
   };
   /** nearer to its own gutter than to any other: «D1» by gutter 3 is read as gutter 3's (#5521) */
-  const isOwn = (c: [number, number], g: (typeof geo)[number]) => { const o = between([c, c], [g.a, g.b]); return geo.every((h) => h === g || between([c, c], [h.a, h.b]) >= o - 1); };
+  const isOwn = (c: Pt, g: (typeof geo)[number]) => { const o = offLine(c, g.a, g.b); return geo.every((h) => h === g || offLine(c, h.a, h.b) >= o - 1); };
   /** no such place beside the mark: the nearest free one round it, by a thin leader that runs over no word, line or mark */
   const dsLead = (id: string, p: [number, number], g: (typeof geo)[number], name: string): boolean => {
     const b0 = boxAt(0, 0, name, DP.fontSm), hw = (b0.x1 - b0.x0) / 2, hh = (b0.y1 - b0.y0) / 2;
+    /** the free places round it, each looked at once */
+    const seen = new Map<number, { c: [number, number]; from: [number, number]; to: [number, number]; own?: boolean; way: [boolean?, boolean?] } | null>();
+    const spot = (far: number, deg: number): { c: [number, number]; from: [number, number]; to: [number, number]; own?: boolean; way: [boolean?, boolean?] } | null => {
+      const key = Math.round(far * 1e3) * 1e3 + deg, was = seen.get(key);
+      if (was !== undefined) return was;
+      const n: [number, number] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], e = Math.min(hw / (Math.abs(n[0]) || 1e-6), hh / (Math.abs(n[1]) || 1e-6));
+      const c: [number, number] = [p[0] + n[0] * (far + e), p[1] + n[1] * (far + e)], b = { x0: c[0] - hw, x1: c[0] + hw, y0: c[1] - hh, y1: c[1] + hh };
+      const from: [number, number] = [p[0] + n[0] * DP.dsR * 1.2, p[1] + n[1] * DP.dsR * 1.2], to: [number, number] = [p[0] + n[0] * far, p[1] + n[1] * far];
+      const x = inside(b) && free(b) && !dsMarks.some((m) => hit(m.box, b) || (m.id !== id && segmentHitsBox(from, to, m.box))) ? { c, from, to, way: [] as [boolean?, boolean?] } : null;
+      seen.set(key, x);
+      return x;
+    };
     // (first — where it is still its own gutter's; over a dimension line — only when there is no other way)
     for (const [own, most, cross] of [[true, 3, false], [false, 4.5, false], [false, 4.5, true], [false, 7, false], [false, 7, true]] as const) for (let far = DP.dsR + DP.extGap * 2; far < DP.dimOff * most; far += DP.extGap) for (let deg = 0; deg < 360; deg += 15) {
-      const n: [number, number] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)], e = Math.min(hw / (Math.abs(n[0]) || 1e-6), hh / (Math.abs(n[1]) || 1e-6));
-      const c: [number, number] = [p[0] + n[0] * (far + e), p[1] + n[1] * (far + e)], b = boxAt(c[0], c[1], name, DP.fontSm);
-      if (!inside(b) || !free(b) || (own && !isOwn(c, g)) || dsMarks.some((x) => hit(x.box, b))) continue;
-      const from: [number, number] = [p[0] + n[0] * DP.dsR * 1.2, p[1] + n[1] * DP.dsR * 1.2], to: [number, number] = [p[0] + n[0] * far, p[1] + n[1] * far];
-      if (dsMarks.some((x) => x.id !== id && segmentHitsBox(from, to, x.box)) || !clearWay(from, to, [g.r.id], cross)) continue;
+      const x = spot(far, deg);
+      if (!x || (own && !(x.own ??= isOwn(x.c, g))) || !(x.way[cross ? 1 : 0] ??= clearWay(x.from, x.to, [g.r.id], cross))) continue;
+      const { c, from, to } = x;
       lead(from, to);
       label(c[0], c[1], name, DP.fontSm);
       return true;
@@ -676,7 +722,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, rare: numb
   }
   if (byPhoto) text(m, y, t("mod.gutters.pdf.byPhoto"), DP.fontSm, "start");
 
-  return { w: W, h: Math.round(H), items };
+  return { sheet: { w: W, h: Math.round(H), items }, rare };
 }
 
 /** the sheet as an attached page of the estimate (P4b-2) or of a PDF: the core draws it */

@@ -29,7 +29,9 @@ export function clipSegment(a: [number, number], b: [number, number], q: Box): [
 }
 
 /** does the segment a–b cross the box (Liang–Barsky)? */
-export function segmentHitsBox(a: [number, number], b: [number, number], q: Box): boolean {
+export function segmentHitsBox(a: readonly [number, number], b: readonly [number, number], q: Box): boolean {
+  // (most of what is asked is far off: a sheet of 40 gutters asks a million times)
+  if ((a[0] < q.x0 && b[0] < q.x0) || (a[0] > q.x1 && b[0] > q.x1) || (a[1] < q.y0 && b[1] < q.y0) || (a[1] > q.y1 && b[1] > q.y1)) return false;
   let t0 = 0, t1 = 1;
   const dx = b[0] - a[0], dy = b[1] - a[1];
   for (const [p, d] of [[a[0] - q.x0, -dx], [q.x1 - a[0], dx], [a[1] - q.y0, -dy], [q.y1 - a[1], dy]] as const) {
@@ -51,6 +53,7 @@ export function segmentHitsBox(a: [number, number], b: [number, number], q: Box)
 
 /** do two segments cross? */
 export function crosses(p: readonly [number, number], q: readonly [number, number], a: readonly [number, number], b: readonly [number, number]): boolean {
+  if (Math.max(p[0], q[0]) < Math.min(a[0], b[0]) || Math.max(a[0], b[0]) < Math.min(p[0], q[0]) || Math.max(p[1], q[1]) < Math.min(a[1], b[1]) || Math.max(a[1], b[1]) < Math.min(p[1], q[1])) return false;
   const o = (u: readonly [number, number], v: readonly [number, number], w: readonly [number, number]) => Math.sign((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]));
   return o(p, q, a) * o(p, q, b) <= 0 && o(a, b, p) * o(a, b, q) <= 0 && (o(p, q, a) !== 0 || o(p, q, b) !== 0);
 }

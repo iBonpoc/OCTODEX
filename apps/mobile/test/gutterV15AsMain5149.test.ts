@@ -61,7 +61,7 @@ function numbers(x: (typeof CASES)[string], version: string) {
   const pdf = (kind: "client" | "crew") => drawingPdfHtml({ kind, drawing: d, spec, t, opts: { lang: "ru" }, company: { name: "A", licenses: [], contacts: [] }, who: "B", rough: false, date: "Dec 23, 2026", fmt: "ftin" } as never);
   const r = readRules(settings);
   const job = { id: "j", estimateId: "e" };
-  const sum = summaryOf(d, parts, null, false, over.dsPerStory === false);
+  const sum = summaryOf(d, parts, false, over.dsPerStory === false);
   return {
     card: measurementTotal(parts.filter((p) => p.key.startsWith("ds.")), [item] as never),
     review: houseCards(t, tn, spec, "ftin"),
