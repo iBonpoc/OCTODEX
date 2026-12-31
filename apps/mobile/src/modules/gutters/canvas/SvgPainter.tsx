@@ -73,7 +73,7 @@ const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; ne
   );
 });
 
-/** a corner: inside — a filled angle, with its splash guard a shield before it; outside — a bracket round it. Its box is centred on the corner (e2e and the eye find it by it) */
+/** a corner: a bracket round it, the same inside and outside (#5550); an inside one's splash guard — a shield before it. Its box is centred on the corner (e2e and the eye find it by it) */
 const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignCorner; near: number; color: string; look: Look }) {
   const { src, at: [x, y] } = k, R = drawing.dsR * 2 * (src.lifted ? drawing.liftScale : 1), w = mix(S.cornerW, near), box = S.zone;
   return (
@@ -81,10 +81,10 @@ const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignC
       <Rect id={`zone-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} fill="none" stroke="none" />
       {src.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={look.node} strokeWidth={drawing.labelGap} /> : null}
       {src.picked ? <Rect id={`picked-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} rx={radius.badge} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      {!k.mark ? null : src.kind === "in" ? <Path id={`in-${k.id}`} d={`${pathOf([k.mark])}Z`} fill={color} stroke={look.bg} strokeWidth={S.frameW / 2} /> : (
+      {!k.mark ? null : (
         <>
           {look.photo ? <Path d={pathOf([k.mark])} stroke={look.bg} strokeWidth={w + EDGE} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
-          <Path id={`out-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Path id={`${src.kind === "in" ? "in" : "out"}-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </>
       )}
       {k.shield ? (
@@ -114,11 +114,11 @@ const CapMark = memo(function CapMark({ k, color, look }: { k: SignCap; color: s
 
 /** a downspout's mark: a small square or disc by its kind (#4157), ribs inside; e2e find it by `ds-<id>`, `mark-<id>` */
 const DsMark = memo(function DsMark({ d, color, look }: { d: SignDs; color: string; look: Look }) {
-  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet || src.lifted, dashed = off && !src.lifted, ring = size + S.ring;
+  const [x, y] = d.at, { src, size } = d, off = src.work === "remove", hollow = src.dim || off || src.outlet, dashed = off, ring = size + S.ring;
   return (
     <G id={`ds-${d.id}`}>
-      {src.selected && !src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.lifted || src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
+      {src.selected || src.lifted ? <Rect id={`ring-${d.id}`} x={x - ring / 2} y={y - ring / 2} width={ring} height={ring} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
+      <Path id={`mark-${d.id}`} d={dsMarkPath(src.kind, x, y, size)} fill={hollow ? look.bg : color} stroke={src.dim ? look.node : hollow ? color : look.bg} strokeWidth={hollow ? S.shieldW[1] : S.dsEdge / 2} strokeDasharray={dashed ? CUT : NO_DASH} strokeLinejoin="round" />
       <Path id={`ribs-${d.id}`} d={dsRibsPath(src.kind, x, y, size) || "M0 0"} stroke={hollow ? color : look.bg} strokeWidth={S.dsRibW} fill="none" />
     </G>
   );
@@ -137,14 +137,14 @@ const Handle = memo(function Handle({ h, look }: { h: SignHandle; look: Look }) 
 });
 
 const Label = memo(function Label({ l, plate, ink, tr = 0 }: { l: SceneLabel; plate: string; ink: string; tr?: number }) {
-  const rows = l.rows ?? [l.text];
+  const rows = l.rows ?? [l.text], own = (i: number) => !!l.own && i >= l.own.row && i < l.own.row + l.own.n;
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       {/* on the canvas's own ground (the grid does not run through the words); a plate — in the hand, off its sign, over a photo */}
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={plate} />
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + l.fs * 0.35} fontSize={l.fs} fontFamily={l.kind === "len" ? font.families.medium : font.families.semibold} fill={ink} textAnchor="middle">
+        <SvgText key={i} x={own(i) ? l.x + l.own!.dx : l.align ? l.x + (l.align === "start" ? -1 : 1) * (l.w / 2 - space[1]) : l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + l.fs * 0.35} fontSize={l.fs} fontFamily={l.kind === "len" ? font.families.medium : font.families.semibold} fill={ink} textAnchor={own(i) ? "middle" : l.align ?? "middle"}>
           {row}
         </SvgText>
       ))}
@@ -174,6 +174,7 @@ export function SvgPainter({ scene, w, h, testID, pad = 0, turnDeg = 0, overPhot
         {s.flow.length ? <Path id="flow" d={pathOf(s.flow)} stroke={c.ink} strokeWidth={drawing.edgeW} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
         {s.corners.map((k) => <CornerMark key={k.id} k={k} near={s.near} color={of(part.fitting, k.src)} look={look} />)}
         {s.caps.map((k) => <CapMark key={k.id} k={k} color={of(ofStory(k.src.story), k.src)} look={look} />)}
+        {s.end ? <Rect id="ring-end" x={s.end.at[0] - s.end.half} y={s.end.at[1] - s.end.half} width={2 * s.end.half} height={2 * s.end.half} rx={radius.checkbox} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
         {s.handles.map((x) => <Handle key={`${x.id}:${x.end}`} h={x} look={look} />)}
         {/* the picked one last: it lies over a neighbour's mark, not under it (#5234) */}
         {[...s.ds].sort((a, b) => +a.src.selected - +b.src.selected).map((d) => (d.hidden ? null : <DsMark key={d.id} d={d} color={of(d.src.outlet ? part.fitting : part.ds, d.src)} look={look} />))}

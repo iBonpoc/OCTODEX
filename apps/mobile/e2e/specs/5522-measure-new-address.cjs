@@ -13,7 +13,7 @@
  *    лида уже черновик на А, ТОГДА на Б своя смета, прежняя на А не тронута, у лида видны обе.
  * А7 ДАНО клиент с одним адресом, замер есть; на карточке «Чертёж» его открывает, «Новый замер» спрашивает адрес; «назад» — карточка.
  */
-const { enableGutters, skipLength, savedOnce, linkToClient } = require("../gutters.cjs");
+const { enableGutters, skipLength, savedOnce, linkToClient, pickTool } = require("../gutters.cjs");
 const { objCreate } = require("../objectScreen.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
@@ -48,6 +48,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     await sheetGone(p);
     const b = await tid("draw-surface").boundingBox(), y = b.y + b.height * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.25, y);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.25 + (0.45 * i) / 12), y);

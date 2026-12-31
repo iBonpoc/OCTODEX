@@ -6,7 +6,7 @@
  * - one more, then the app left at once (another page — pagehide) and the measurement opened by its address → four.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -24,6 +24,7 @@ exports.run = async (h) => {
   // one gutter, and it is there before the next (a slow machine: GitHub 09.11 drew two of three)
   const stroke = async (a, b) => {
     const n = await lines();
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

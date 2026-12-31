@@ -50,23 +50,23 @@ exports.run = async (h) => {
   h.expect(/покажем место и поставим downspout/.test(said), `the row says its press leads to the fix (${said})`);
   await h.shot("sheet");
 
-  // the press: the sheet closes, Gutter № 2 picked, the chip under it
+  // the press: the sheet closes, Gutter № 2 picked, its window with the row (#5546)
   await row.click({ position: { x: 40, y: 12 } });
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
-  const chip = tid("draw-ds-load");
+  const chip = tid("attr-ds-load");
   await chip.waitFor({ timeout: 8000 });
-  h.expect(/Поставить downspout/.test(await chip.innerText()), "the chip «Поставить downspout»");
+  h.expect(/Поставить downspout/.test(await chip.innerText()), "the row «Поставить downspout» of its window");
   await h.shot("chip");
 
   await chip.click();
   await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "downspout" && e.geom?.runId === r2).length >= 1, [KEY, R2], { timeout: 8000 });
-  await p.getByTestId("draw-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  await p.getByTestId("attr-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   // rule 5: «Вернуть» on the toast takes them off again (the leader of shift 63)
   h.expect(/Поставлено downspout: \d+/.test(await tid("toast-text").first().innerText()), "the toast says what was put");
   const left = before - 1;
   if (left > 0) await tid("draw-checks").filter({ hasText: new RegExp(`Проверить ${left}(\\D|$)`) }).waitFor({ timeout: 8000 });
   else await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
-  h.expect(true, "Gutter № 2 has its downspout, «Проверить» one less, the plate gone");
+  h.expect(true, "Gutter № 2 has its downspout, «Проверить» one less, the row gone");
   await h.shot("put");
   await pressUndo(p);
   await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout" && e.geom?.runId === r2).length === 0, [KEY, R2], { timeout: 8000 });

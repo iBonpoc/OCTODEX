@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useListPanel } from "@/nav/listPanel";
@@ -24,7 +24,12 @@ import { useToast } from "@/ui/overlays";
 import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
-import { canTrash, trashBlock } from "@/features/trash";
+import { SelectBar } from "@/ui/selectBar";
+import { useListSelection, useMarks } from "@/ui/useListSelection";
+import { useConfirm } from "@/ui/confirmDialog";
+import { packSaid, TRASH_NOTE } from "@/features/trashPack";
+import { TRASH_WHY } from "@/features/useTrash";
+import { canTrash, trashBlock, packAfterAsk } from "@/features/trash";
 import { useHelp } from "@/features/help/useHelp";
 
 /** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
@@ -61,10 +66,13 @@ export default function Leads() {
   return <LeadsList />;
 }
 
+const NONE: readonly string[] = [];
+
 function LeadsList() {
   useTick();
   const { t, day } = useI18n();
   const help = useHelp("leads");
+  const pickHelp = useHelp("leadsSelect");
   const helpAction = useHelp("leadsAction");
   const helpWork = useHelp("leadsWork");
   const store = useStore();
@@ -81,6 +89,10 @@ function LeadsList() {
   const [closing, setClosing] = useState<Lead | null>(null);
   const closeHeld = useHeldSheet(closing);
   const office = role !== "tech";
+  // #5432 (DS Б14, spec 38 §4.2): several at once — the owner, the admin and the office
+  const maySelect = role === "director" || role === "dispatcher";
+  const sel = useListSelection();
+  const [askDialog, ask] = useConfirm();
   const team = office && db.members.filter((m) => !m.pending).length > 1;
 
   const open = filterLeads(db, role, { filter: "open", q });
@@ -143,6 +155,7 @@ function LeadsList() {
     // #5432: a lead with nothing on it is deleted right from the row (long press, a swipe)
     if (canTrash(db, role, "lead", l.id) && !trashBlock(db, "lead", l.id)) swipeRight.push({ key: "delete", label: t("c5432.delete"), icon: "trash", tone: "bad", onPress: () => toast.show(t("c5432.gone.lead"), store.trashRecords("lead", [l.id])), testID: `lead-row-delete-${l.id}` });
     const sv = leadStatusView[l.status];
+    const block = sel.active ? trashBlock(db, "lead", l.id) : null;
     return {
       key: l.id,
       testID: `lead-row-${l.id}`,
@@ -172,13 +185,43 @@ function LeadsList() {
             ]
           : undefined,
       swipe: { left: swipeLeft, right: swipeRight },
-      onPress: () => panel.open(l.id),
-      selected: l.id === panel.openId,
+      picking: sel.active,
+      picked: sel.active && marks.marked.includes(l.id),
+      why: block ? t(TRASH_NOTE[block]) : undefined,
+      onPress: () => (!sel.active ? panel.open(l.id) : block ? toast.show(t(TRASH_WHY[block])) : sel.toggle(l.id)),
+      selected: !sel.active && l.id === panel.openId,
     };
   };
   // 1280: the open lead beside the list, `/leads?open=<id>` (spec 06 «Панель 1280»); the rows in the groups' order; 390/820 — its screen
   const panel = useListPanel(groups.flatMap((g) => g.rows.map((l) => l.id)), (id) => `/lead/${id}`, (id) => db.leads.some((x) => x.id === id && canSeeLead(role, db.me, x)));
   const openL = panel.openId ? db.leads.find((x) => x.id === panel.openId && canSeeLead(role, db.me, x)) : undefined;
+  const shown = groups.flatMap((g) => g.rows.map((l) => l.id));
+  const free = (id: string) => !trashBlock(db, "lead", id);
+  // 1280: the open card goes first — one Esc, one thing to leave (Б14)
+  const pick = () => {
+    if (panel.openId) panel.close();
+    sel.start();
+  };
+  // the question waits; what it is about may change meanwhile — read after the answer, not from this render
+  const now = useRef({ db, role });
+  now.current = { db, role };
+  const remove = async () => {
+    const ids = marks.marked;
+    const cut = await packAfterAsk("lead", ids, async () => (await ask({
+      testID: "leads-delete-many",
+      title: t("c5432.sel.ask", { n: ids.length }),
+      text: t("c5432.sel.askText"),
+      actions: [
+        { key: "no", label: t("common.cancel"), tone: "cancel", testID: "leads-delete-many-no" },
+        { key: "yes", label: t("c5432.delete"), tone: "danger", testID: "leads-delete-many-yes" },
+      ],
+    })) === "yes", () => now.current);
+    if (!cut) return;
+    sel.cancel();
+    const said = packSaid(cut, now.current.db);
+    toast.show(t(said.key, { ...said.params, ...(said.why ? { why: t(said.why).toLowerCase() } : {}) }), store.trashRecords("lead", cut.go));
+  };
+  const marks = useMarks(sel, sel.active ? shown.filter(free) : NONE, () => void remove());
   const newLead = () => router.push("/lead/new");
   const visible = db.leads.filter((l) => canSeeLead(role, db.me, l));
   return (
@@ -198,10 +241,21 @@ function LeadsList() {
         aside={openL ? <LeadAside key={openL.id} id={openL.id} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
         row={row}
         more={[
+          ...(maySelect && shown.some(free) ? [{ key: "select", label: t("c5432.sel.start"), icon: "checklist" as const, testID: "leads-more-select" }] : []),
           { key: "trash", label: t("c5432.trash"), icon: "trash" as const, testID: "leads-more-trash" },
           ...(role === "director" ? [{ key: "settings", label: t("c5432.leadSettings"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
         ]}
-        onMore={(k) => router.push(k === "trash" ? "/settings/trash" : "/company/leads")}
+        onMore={(k) => (k === "select" ? pick() : router.push(k === "trash" ? "/settings/trash" : "/company/leads"))}
+        selection={{
+          active: sel.active,
+          help: pickHelp,
+          pickTitle: t("c5432.sel.leads"),
+          count: marks.marked.length,
+          allPicked: marks.all,
+          onAll: marks.onAll,
+          onCancel: sel.cancel,
+          bar: <SelectBar picked={marks.marked.length} action={{ label: t("c5432.delete"), icon: "trash", bad: true, onPress: () => void remove(), testID: "leads-select-delete" }} />,
+        }}
         empty={
           <Empty
             icon="leads"
@@ -213,6 +267,7 @@ function LeadsList() {
           />
         }
       />
+      {askDialog}
       <ReplySheet leadId={reply} onClose={() => setReply(null)} />
       {callHeld.value ? (
         <CallResultSheet

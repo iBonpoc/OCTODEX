@@ -8,7 +8,7 @@
  * - #5537: over a dark roof and over a light yard the strokes to the house are seen — 3 : 1 to what is under them.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool } = require("../gutters.cjs");
+const { enableGutters, pickTool, editing } = require("../gutters.cjs");
 const { photoKit } = require("../photoKit.cjs");
 const { halvesPng } = require("../roofPng.cjs");
 const KEY = "octo.db.v5", M = "e2e5531";
@@ -31,6 +31,7 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 });
+  await editing(p); // a drawing opened is for looking (#5546)
   await settle(p);
 
   const count = (sel) => p.locator(`[data-testid="draw-svg"]:visible ${sel}`).count();

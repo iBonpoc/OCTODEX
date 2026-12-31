@@ -14,9 +14,10 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const svg = () => p.getByTestId("draw-svg").first();
   const rows = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, a: e.geom.a, b: e.geom.b, open: !!e.attrs.openEnds })).sort((u, v) => (u.id < v.id ? -1 : 1)), KEY);
-  const stroke = async (a, b) => {
+  const stroke = async (a, b, hold = 0) => {
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
+    if (hold) { const t0 = await p.evaluate(() => performance.now()); await p.waitForFunction(([t, ms]) => performance.now() - t > ms, [t0, hold]); }
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
     await p.mouse.up();
     await skipLength(p);
@@ -33,6 +34,7 @@ exports.run = async (h) => {
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const b = await p.getByTestId("draw-surface").boundingBox();
   const y = b.y + b.height * 0.45;
+  await pickTool(p, "line");
   await stroke([b.x + b.width * 0.1, y], [b.x + b.width * 0.4, y]);
   await waitRuns(1);
   const caps = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
@@ -85,13 +87,13 @@ exports.run = async (h) => {
   await pickTool(p, "ds");
   const xAt = await capAt(x.id, x.end), xFar = await capAt(x.id, 1 - x.end);
   const dx = xFar[0] - xAt[0], dy = xFar[1] - xAt[1], dl = Math.hypot(dx, dy);
-  await stroke(xAt, [xAt[0] + (dx / dl) * 30, xAt[1] + (dy / dl) * 30]);
+  await stroke(xAt, [xAt[0] + (dx / dl) * 30, xAt[1] + (dy / dl) * 30], 650); // held first (#5521)
   await W("x pulled: mark gone", ([k, id]) => { const e = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).find((q) => q.id === id); return !!e && !e.deletedAt && !e.attrs.openEnds; }, [KEY, x.id], { timeout: 8000 });
   h.expect((await rows()).find((r) => r.id === x.id).open === false, "the pulled cap lost its «split» mark: the end is its own again");
   // 2) back onto the joint (a corner of two now): a joint of three ends is not made by a pull — it stays where it was, the toast says why
   const jAt = jScreen; // the joint (a corner of two now) — the point taken from its mark before
   const xNow = await capAt(x.id, x.end);
-  await stroke(xNow, jAt);
+  await stroke(xNow, jAt, 650);
   await tid("toast-text").filter({ hasText: /Стык из трёх концов не делаем/ }).first().waitFor({ timeout: 5000 });
   // the end follows the finger until the point where it is refused (the last frame stays, as with every refusal): it is NOT at the joint,
   // and the joint keeps its two ends

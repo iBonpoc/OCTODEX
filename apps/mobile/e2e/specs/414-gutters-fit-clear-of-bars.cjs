@@ -8,7 +8,7 @@
  *   the left by its grip) — the drawing does not move by itself.
  * Waits until the view has settled (two equal measures) before it measures. Finds things by testID.
  */
-const { skipLength, canvasAt, sheetGone, fitAll, enableGutters } = require("../gutters.cjs");
+const { skipLength, canvasAt, sheetGone, fitAll, enableGutters, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -82,6 +82,7 @@ exports.run = async (h) => {
   const b = await p.getByTestId("draw-surface").boundingBox();
   const stroke = async (a, c) => {
     await canvasAt(p, a[0], a[1]);
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(a[0] + ((c[0] - a[0]) * i) / 10, a[1] + ((c[1] - a[1]) * i) / 10);

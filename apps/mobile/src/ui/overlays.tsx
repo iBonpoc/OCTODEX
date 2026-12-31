@@ -1243,9 +1243,10 @@ interface ToastItem {
  * keyboard on «Вернуть»; with VoiceOver a toast with «Вернуть» has none); the plate is swiped away to either side, Esc on the web.
  * Nothing is written when it leaves — the action was done when it was made, so replacing or swiping loses no data.
  * `grow` — the id of the toast on screen, which then stays and takes the new text and «Вернуть» with 5 fresh seconds (a series of
- * deletions is one toast «Удалено позиций: N»). `act` — the button's own word («Показать»), else «Вернуть». `show` returns the toast's id; `showing(id)` — is it the toast on screen.
+ * deletions is one toast «Удалено позиций: N»). `act` — the button's own word («Показать»), else «Вернуть». `show` returns the toast's id; `showing(id)` — is it the toast on screen;
+ * `hide(id)` — its «Вернуть» is no longer true (something was done on top of it): it leaves, others stay.
  */
-type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => number; showing: (id: number) => boolean };
+type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => number; showing: (id: number) => boolean; hide: (id: number) => void };
 const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
@@ -1340,6 +1341,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [put],
   );
   const done = useCallback((id: number, o?: { undone?: boolean; at?: number; refusal?: number | null }) => put(toastLeave(current.current, { id, now: Date.now(), ...o })), [put]);
+  const hide = useCallback((id: number) => done(id), [done]);
   const act = useCallback((id: number, undo: () => boolean | void) => {
     acting.current = id;
     try {
@@ -1391,7 +1393,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [on, done]);
   return (
-    <ToastCtx.Provider value={{ show, showing }}>
+    <ToastCtx.Provider value={{ show, showing, hide }}>
       <ToastShownCtx.Provider value={on}>
         {children}
         <ToastView item={slot.cur} refusal={slot.refusal} onDone={done} onLate={late} onAct={act} onHold={hold} onLetGo={letGo} onFocus={focus} />

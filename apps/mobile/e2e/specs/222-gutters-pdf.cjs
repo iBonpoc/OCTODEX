@@ -6,7 +6,7 @@
  *   it (ru here; founder 02.12, #3524: «внутри приложения каждый видит на своём языке интерфейса»), no $.
  * The web shows the document in the document view (#4821): the spec reads the view's HTML, nothing prints by itself.
  */
-const { skipLength, openView, docsFor, enableGutters } = require("../gutters.cjs");
+const { skipLength, openView, docsFor, enableGutters, pickTool } = require("../gutters.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 
 exports.run = async (h) => {
@@ -18,6 +18,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

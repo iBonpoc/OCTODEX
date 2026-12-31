@@ -13,7 +13,7 @@
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
 const line = require("../estimateLine.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
-const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters } = require("../gutters.cjs");
+const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickTool } = require("../gutters.cjs");
 const { watchPrint, printCount, openedDoc, closeDoc } = require("../docView.cjs");
 const DB_KEY = "octo.db.v5";
 
@@ -29,6 +29,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

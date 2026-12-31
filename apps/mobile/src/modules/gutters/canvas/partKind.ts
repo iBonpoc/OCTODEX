@@ -15,12 +15,12 @@ export const runWork = (r: Pick<DrawnRun, "attrs">): PartWork => (r.attrs.instal
 export const dsWork = (d: Pick<DrawnDownspout, "install" | "tearOff">, run?: Pick<DrawnRun, "attrs">): PartWork =>
   d.install === false || (run && runWork(run) === "remove") ? "remove" : d.tearOff ? "replace" : "new";
 
-/** how many elbows and offsets go up with a downspout, as the estimate counts them; an outlet alone, a Rain Chain and an old pipe have none */
+/** how many elbows — bought or bent on site — and offsets go up with a downspout, as the estimate counts them; an outlet alone, a Rain Chain and an old pipe have none */
 export function fittingsOf(d: DrawnDownspout, run?: Pick<DrawnRun, "attrs">, rules?: ElbowRules): { elbows: number; offsets: number } {
   if (d.outletOnly || d.chain || dsWork(d, run) === "remove") return { elbows: 0, offsets: 0 };
   const all = dsFittings(d, rules);
-  const n = (what: "elbow" | "offset") => all.reduce((s, f) => s + (f.what === what ? f.qty : 0), 0);
-  return { elbows: n("elbow"), offsets: n("offset") };
+  const n = (what: "elbow" | "bend" | "offset") => all.reduce((s, f) => s + (f.what === what ? f.qty : 0), 0);
+  return { elbows: n("elbow") + n("bend"), offsets: n("offset") };
 }
 
 type Line = Pick<DrawnRun, "a" | "b" | "lengthIn">;

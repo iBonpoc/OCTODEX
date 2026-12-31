@@ -8,7 +8,8 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead, TrashKind } from "../src/data/types";
-import { canTrash, newerEstimate, trashChain, clientHas, trashFacts, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
+import { packSaid } from "../src/features/trashPack";
+import { packAfterAsk, trashCut, canTrash, newerEstimate, trashChain, clientHas, trashFacts, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashDaysLeft, trashFromServer, trashId, trashParent, trashShown, trashedEstimateIds } from "../src/features/trash";
 import gutters from "../src/modules/gutters/module";
 import { registerModule } from "../src/modules/registry";
 import { newEstimateId } from "../src/modules/gutters/estimateLink";
@@ -21,6 +22,35 @@ const lead = (over: Partial<Lead> = {}): Lead => ({ ...seed.leads[0]!, id: "L", 
 const est = (over: Partial<Estimate> = {}): Estimate => ({ ...seed.estimates[0]!, id: "E", status: "draft", sentAt: undefined, leadId: undefined, createdBy: "me", ...over }) as Estimate;
 const base = (over: Partial<DB> = {}): DB => ({ ...seed, me: "me", leads: [], estimates: [], jobs: [], cancelledJobs: [], visits: [], cancelledVisits: [], tasks: [], invoices: [], payments: [], expenses: [], trash: undefined, trashedEstimates: undefined, ...over });
 const task = (id: string, over: object) => ({ ...seed.tasks[0]!, id, title: id, createdBy: "me", ...over }) as DB["tasks"][number];
+
+describe("unit:trash — a pack (DS Б14)", () => {
+  const L = (id: string) => lead({ id });
+  const ids = Array.from({ length: 25 }, (_, i) => `l${i}`);
+  const db = (over: Partial<DB> = {}) => base({ leads: ids.map(L), ...over });
+  it("an estimate made and a lead deleted while the question stood open: cut by what is known after the answer", async () => {
+    let now = db();
+    const cut = await packAfterAsk("lead", ids, async () => {
+      now = db({ leads: ids.slice(1).map(L), estimates: [est({ leadId: "l5" })] });
+      return true;
+    }, () => ({ db: now, role: "director" }));
+    expect(cut!.go).toHaveLength(23);
+    expect(cut!.kept).toEqual(["l5"]);
+    expect(packSaid(cut!, now)).toEqual({ key: "c5432.sel.partWhy", params: { n: 23, k: 1 }, why: "c5432.note.estimate" });
+  });
+  it("«Отмена» — nothing; 20 and fewer are not asked about", async () => {
+    expect(await packAfterAsk("lead", ids, async () => false, () => ({ db: db(), role: "director" }))).toBeNull();
+    const ask = vi.fn(async () => false);
+    expect((await packAfterAsk("lead", ids.slice(0, 20), ask, () => ({ db: db(), role: "director" })))!.go).toHaveLength(20);
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it("nothing went — never «в Корзине»", () => {
+    const d = db({ estimates: [est({ leadId: "l1" })], visits: [{ ...seed.visits[0]!, id: "V", leadId: "l2" }] });
+    expect(packSaid(trashCut(d, "director", "lead", ["l1"]), d).key).toBe("c5432.sel.zeroWhy");
+    expect(packSaid(trashCut(d, "director", "lead", ["l1", "l2"]), d).key).toBe("c5432.sel.zero");
+    expect(packSaid(trashCut(d, "director", "lead", ["gone"]), d).key).toBe("c5432.sel.already");
+    expect(packSaid(trashCut(d, "director", "lead", ["l3", "l4"]), d)).toEqual({ key: "c5432.sel.gone", params: { n: 2 } });
+  });
+});
 
 describe("unit:trash — why it cannot be deleted", () => {
   it("an estimate: only a draft the client never saw", () => {

@@ -3,7 +3,7 @@
  * canvas is left — the next gutter's window opens in it (no 2 taps per gutter); a canvas opened again starts in the company's format.
  * Spec 72 §4.3 С7в. Every view. Finds things by testID; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -12,6 +12,7 @@ exports.run = async (h) => {
   const draw = async (yAt) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * yAt;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.1, y);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.1 + (0.3 * i) / 12), y);

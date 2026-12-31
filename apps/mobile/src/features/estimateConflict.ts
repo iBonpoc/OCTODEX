@@ -24,8 +24,12 @@ export function whoChanged(db: Pick<DB, "me" | "members">, e: Pick<Estimate, "st
   return m?.name && m.name !== "—" ? { kind: "name", who: m.name } : { kind: "none" };
 }
 
-/** the card's one line («Главная», «Требует действия», «Профиль»): who, without the time */
-export function conflictLabel(db: Pick<DB, "me" | "members" | "estimates">, r: RejectedOp): { key: DictKey; params?: { who: string } } | null {
+/** the card's one line («Главная», «Требует действия», «Профиль»): who, without the time; #5432 — which lead of the pack stayed in the list */
+export function conflictLabel(db: Pick<DB, "me" | "members" | "estimates"> & Partial<Pick<DB, "leads">>, r: RejectedOp): { key: DictKey; params?: { who: string } } | null {
+  if (r.kind === "trash.put") {
+    const who = db.leads?.find((x) => r.href === `/lead/${x.id}`)?.name.trim();
+    return who ? { key: "c5432.sel.stays", params: { who } } : null;
+  }
   const e = r.reason === "estimate_changed_meanwhile" && r.estimateEdit ? db.estimates.find((x) => r.href === `/estimate/${x.id}`) : undefined;
   if (!e) return null;
   const w: Who = unreadVersion(db, r) ? { kind: "none" } : whoChanged(db, e);

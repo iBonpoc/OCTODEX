@@ -82,9 +82,9 @@ exports.run = async (h) => {
   await openWindow();
   await press("attr-outlet-make");
   await dsStored("ds.filter((a) => a.outletOnly === true).length === 1", "С11в: an outlet only again");
-  // the picked outlet's chip (crm-review): «Outlet O1 · 2×3» — the toast stands in its place for 5 s, then the chip comes back
+  // the picked outlet as a screen reader hears it: «Outlet O1 · 2×3» — the toast stands in its place for 5 s, then the chip comes back
   h.expect(await waited(p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 9000 })), "the toast leaves after its 5 s");
-  await textIs("draw-summary", "Outlet O1 · \\d", "С11в: the chip of the picked outlet says «Outlet O1 · <size>»");
+  await textIs("draw-selected", "Outlet O1 · \\d", "С11в: the picked outlet is named «Outlet O1 · <size>»");
   await h.shot("outlet-chip");
   await openWindow();
   await textIs(wide ? "attr-title" : "sheet-title", "^Outlet O1$", "С11в: the window is titled «Outlet O1»");
