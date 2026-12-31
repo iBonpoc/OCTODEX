@@ -89,10 +89,11 @@ exports.run = async (h) => {
   // the draft is another client's now: neither the photo nor the page of the first house, the send is held and says why; his again — the page is back
   const give = async (to) => { const st = await state(), e = st.db.estimates.find((x) => x.id === eid), was = { customerId: e.customerId, propertyId: e.propertyId }, at0 = to ?? st.db.properties.find((x) => x.customerId !== e.customerId); Object.assign(e, { customerId: at0.customerId, propertyId: at0.propertyId ?? at0.id }); await h.seed(KEY, st); return was; };
   const first = await give();
-  await h.go(`/estimate/${eid}?send=1`);
-  await tid("send-check-page-house-open").waitFor({ timeout: 8000 });
+  await h.go(`/estimate/${eid}`);
   await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo));
   h.expect((await p.getByTestId("est-drawing-page").count()) === 0, "another house: no drawing to show, nothing to choose");
+  await h.go(`/estimate/${eid}?send=1`);
+  await tid("send-check-page-house-open").waitFor({ timeout: 8000 });
   await h.shot("other-house");
   await h.go("/today");
   await give(first);
