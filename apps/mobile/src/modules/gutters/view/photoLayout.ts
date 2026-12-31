@@ -25,7 +25,8 @@ export const STORY_LOOK: Readonly<Record<Story, LineLook>> = { 1: "plain", 2: "c
 const inkOf = (s: Story): PhotoInk => `story${s}`;
 
 export type PhotoItem =
-  | { t: "gutter"; id: string; x1: number; y1: number; x2: number; y2: number; sw: number; ink: PhotoInk; look: LineLook }
+  /** `sw` — the whole width, its dark outline `edge` on each side within it: the outline is as thin on a wide line as on any other, else it hides the colour of the storey below */
+  | { t: "gutter"; id: string; x1: number; y1: number; x2: number; y2: number; sw: number; edge: number; ink: PhotoInk; look: LineLook }
   | { t: "lead"; of: string; x1: number; y1: number; x2: number; y2: number }
   | { t: "corner"; id: string; x: number; y: number; r: number; ink: "corner" }
   | { t: "downspout"; id: string; x: number; y: number; /** half of its side */ r: number; ink: "downspout" }
@@ -83,6 +84,8 @@ type Pt = readonly [number, number];
 interface Place { box: Box; /** the box with its leader and the air: two that are apart by it are apart */ hull: Box; lead?: readonly [[number, number], [number, number]]; cost: number }
 interface Word { key: string; of: string; what: "length" | "ds" | "no"; s: string; ink: PhotoInk; w: number; h: number; places: Place[] }
 
+/** the outline of a line on each side, a share of a plain line's width */
+const EDGE = 0.15;
 const GAP = 2; // the least air between two things on the page
 /** what a word with no place costs: a length has the table, a D has only the drawing — it is the last to give way */
 const lostOf = (w: { what: "length" | "ds" | "no" }) => (w.what === "ds" ? 1e5 : 1e4);
@@ -96,6 +99,7 @@ const hullOf = (a: Pt, b: Pt): Box => ({ x0: Math.min(a[0], b[0]), y0: Math.min(
 /** two boxes with a common point: a level line's own box has no height */
 const touch = (p: Box, q: Box) => p.x0 <= q.x1 && q.x0 <= p.x1 && p.y0 <= q.y1 && q.y0 <= p.y1;
 const r1 = (n: number) => Math.round(n * 10) / 10;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const toSeg = (p: Pt, a: Pt, b: Pt) => {
   const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1)));
   return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t);
@@ -285,7 +289,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   // ---- the page: the lower storeys first, the leaders, the marks, the words on top ----
   const label = (w: Word): PhotoItem[] => { const p = plan.get(w.key); return p ? [{ t: "label", of: w.of, what: w.what, x: r1(p.box.x0), y: r1(p.box.y0), w: w.w, h: w.h, s: w.s, fs, ink: w.ink }] : []; };
   const items: PhotoItem[] = [
-    ...[...lines].sort((p, q) => p.story - q.story).map((l): PhotoItem => ({ t: "gutter", id: l.r.id, x1: r1(l.a[0]), y1: r1(l.a[1]), x2: r1(l.b[0]), y2: r1(l.b[1]), sw: l.sw, ink: inkOf(l.story), look: STORY_LOOK[l.story] })),
+    ...[...lines].sort((p, q) => p.story - q.story).map((l): PhotoItem => ({ t: "gutter", id: l.r.id, x1: r1(l.a[0]), y1: r1(l.a[1]), x2: r1(l.b[0]), y2: r1(l.b[1]), sw: l.sw, edge: r2(sheet.line * EDGE), ink: inkOf(l.story), look: STORY_LOOK[l.story] })),
     ...words.flatMap((w): PhotoItem[] => { const q = plan.get(w.key)?.lead; return q ? [{ t: "lead", of: w.of, x1: r1(q[0][0]), y1: r1(q[0][1]), x2: r1(q[1][0]), y2: r1(q[1][1]) }] : []; }),
     ...circles.map((c): PhotoItem => ({ t: "corner", id: c.id, x: r1(c.p[0]), y: r1(c.p[1]), r: sheet.corner, ink: "corner" })),
     ...pipes.map((d): PhotoItem => ({ t: "downspout", id: d.x.id, x: r1(d.p[0]), y: r1(d.p[1]), r: sheet.ds, ink: "downspout" })),

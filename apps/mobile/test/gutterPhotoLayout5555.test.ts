@@ -146,6 +146,9 @@ describe("unit:gutterPhotoLayout5555", () => {
     for (const n of [3, 4]) {
       const l = check(house(Array.from({ length: n }, (_x, i) => [i + 1, true, box] as const), [[0, 12, 1], [40, 12, n]]), sheet);
       for (let s = 1; s <= n; s++) expect(new Set(all(l, "gutter").filter((g) => g.ink === `story${s}`).map((g) => g.sw)), `${s} of ${n}`).toEqual(new Set([sheet.line * (n - s + 1)]));
+      // the colour itself, without the outlines: over a unit of it on each side of the line above
+      const of = (s: number) => all(l, "gutter").find((g) => g.ink === `story${s}`)!;
+      for (let s = 1; s < n; s++) expect(of(s).sw / 2 - of(s).edge - of(s + 1).sw / 2, `${s} of ${n}`).toBeGreaterThan(1.5);
     }
     // two gutters of one storey over it are one storey
     const half = photoLayout(house([[1, false, [[0, 0], [40, 0]]], [2, false, [[0, 0], [20, 0], [40, 0]]]]), { x: -120, y: 240, w: 720, h: 480 }, sheet);
