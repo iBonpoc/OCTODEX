@@ -93,36 +93,36 @@ function WinTitle({ title, help }: { title: string; help?: SheetHelp }) {
  * «Демонтаж» and «Guard» of a gutter (#5550, the founder 30.12.2026: «нажимаешь — и появляется селектор»): two fields of the window's one kind, under them in words what
  * the answer does. A gutter comes off whole («от угла до угла»); a guard may lie on a part of it — then its feet are asked.
  */
-function OldAndGuard({ run, runs, onOld, onGuard, fmt }: { run: DrawnRun; runs: readonly DrawnRun[]; onOld: (to: OldScope) => void; onGuard: (to: GuardScope, inches?: number) => void; fmt: LenFormat }) {
+function OldAndGuard({ run, runs, began, onOld, onGuard, fmt }: { run: DrawnRun; runs: readonly DrawnRun[]; /** this gutter before the window's first edit */ began: DrawnRun; onOld: (to: OldScope) => void; onGuard: (to: GuardScope, inches?: number) => void; fmt: LenFormat }) {
   const { t } = useI18n();
   const old = oldScope(run), guard = guardScope(run), up = runs.filter(goesUp), len = fmtLen(runLengthIn(run), fmt);
   const others = (on: (r: DrawnRun) => boolean) => up.filter((r) => r.id !== run.id && on(r)).length;
   const oldElse = others((r) => oldScope(r) !== "none"), guardElse = others((r) => guardScope(r) !== "none");
-  // from «the whole house» to this gutter: what goes from the rest is said while the window is open
-  const [left, setLeft] = useState<{ old?: boolean; guard?: boolean }>({});
-  const leftBy = (was: GuardScope, to: GuardScope, before?: boolean) => (to === "run" || to === "part") && (was === "all" || !!before);
-  const oldKey = left.old && old === "run" ? "left" : old === "none" && oldElse ? "else" : old, guardKey = left.guard && (guard === "run" || guard === "part") ? "left" : guard === "none" && guardElse ? "else" : guard;
+  // the window began with «Весь дом»: the rest of the house loses it; answered in this window — the rest gets back what it had (canvas/workScope.ts)
+  const wasOld = oldScope(began) === "all", wasGuard = guardScope(began) === "all";
+  const oldKey = old === "run" && wasOld ? "left" : old === "all" && !wasOld ? "now" : old === "none" && oldElse ? "else" : old;
+  const guardKey = (guard === "run" || guard === "part") && wasGuard ? "left" : guard === "all" && !wasGuard ? "now" : guard === "none" && guardElse ? "else" : guard;
   const name = (s: GuardScope) => t(`mod.gutters.tg.${s}`);
   const items = <K extends GuardScope>(keys: readonly K[]) => keys.map((key) => ({ key, label: name(key), top: key === "none" }));
   return (
     <View testID="attr-work" style={{ gap: space[2] }}>
       <FieldRow>
-        <Choice label={t("mod.gutters.tg.old")} testID="attr-tearoff" items={items(["none", "run", "all"] as const)} value={old} onChange={(to) => { setLeft((x) => ({ ...x, old: leftBy(old, to, x.old) })); onOld(to); }} />
-        <Choice label={t("mod.gutters.tg.guard")} testID="attr-guard" items={items(["none", "run", "part", "all"] as const)} value={guard} onChange={(to) => { setLeft((x) => ({ ...x, guard: leftBy(guard, to, x.guard) })); onGuard(to); }} />
+        <Choice label={t("mod.gutters.tg.old")} testID="attr-tearoff" items={items(["none", "run", "all"] as const)} value={old} onChange={onOld} />
+        <Choice label={t("mod.gutters.tg.guard")} testID="attr-guard" items={items(["none", "run", "part", "all"] as const)} value={guard} onChange={(to) => onGuard(to)} />
       </FieldRow>
       <View style={{ gap: space[1] }}>
         <View testID="attr-tearoff-hint"><T v="caption" tone="mut">{t(`mod.gutters.tg.oldHint.${oldKey}`, { n: old === "none" ? oldElse : up.length })}</T></View>
         <View testID="attr-guard-hint"><T v="caption" tone="mut">{t(`mod.gutters.tg.guardHint.${guardKey}`, { n: guard === "none" ? guardElse : up.length, len, part: fmtLen(guardInches(run) ?? 0, fmt) })}</T></View>
       </View>
-      {guard === "part" ? <GuardLen key={run.id} run={run} onGuard={onGuard} fmt={fmt} /> : null}
+      {guard === "part" ? <GuardLen key={run.id} run={run} onGuard={onGuard} /> : null}
     </View>
   );
 }
 
 /** the feet of a guard on a part of the gutter, «из 30′»: read at once; more than the gutter or none goes in nowhere, said when the field is left (#3090 п.7) */
-function GuardLen({ run, onGuard, fmt }: { run: DrawnRun; onGuard: (to: GuardScope, inches?: number) => void; fmt: LenFormat }) {
+function GuardLen({ run, onGuard }: { run: DrawnRun; onGuard: (to: GuardScope, inches?: number) => void }) {
   const { t } = useI18n();
-  const max = runLengthIn(run), len = fmtLen(max, fmt), ft = (x: number) => String(Math.round((x / 12) * 10) / 10);
+  const max = runLengthIn(run), ft = (x: number) => String(Math.round((x / 12) * 10) / 10);
   const [min] = useState(() => Math.min(12, max, guardInches(run) || 12)); // from a foot — an older drawing's shorter one stays good
   const [text, setText] = useState(ft(guardInches(run) ?? partStart(run)));
   const [bad, setBad] = useState(false);
@@ -131,7 +131,7 @@ function GuardLen({ run, onGuard, fmt }: { run: DrawnRun; onGuard: (to: GuardSco
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-guard-len">
-        <TextField type="number" required value={text} suffix={t("mod.gutters.tg.partOf", { len })} label={t("mod.gutters.tg.partLen")} onChangeText={(v) => { setText(v); const n = read(v); if (n !== null) { setBad(false); onGuard("part", n); } }} onBlurText={() => setBad(read(text) === null)} />
+        <TextField type="number" required value={text} suffix={t("mod.gutters.tg.partOf", { len: ft(max) })} label={t("mod.gutters.tg.partLen")} onChangeText={(v) => { setText(v); const n = read(v); if (n !== null) { setBad(false); onGuard("part", n); } }} onBlurText={() => setBad(read(text) === null)} />
       </View>
       {bad ? <View testID="attr-guard-len-bad"><StatusChip status="warn" label={t("mod.gutters.tg.partBad", { from: ft(min), to: ft(max) })} soft /></View> : null}
     </View>
@@ -139,13 +139,13 @@ function GuardLen({ run, onGuard, fmt }: { run: DrawnRun; onGuard: (to: GuardSco
 }
 
 /** «Демонтаж» of a downspout (#5550): the old one comes off with the old gutter; «Нет» keeps it — by hand, so it stays when more is put on the gutter */
-function DsOld({ ds, run, onAttrs }: { ds: DrawnDownspout; run?: RunAttrs; onAttrs: (p: Partial<DsAttrs>) => void }) {
+function DsOld({ ds, run, onOld }: { ds: DrawnDownspout; run?: RunAttrs; onOld?: (yes: boolean) => void }) {
   const { t } = useI18n();
-  if (ds.install === false || run?.install === false) return null;
+  if (!onOld || ds.install === false || run?.install === false) return null;
   const on = !!ds.tearOff, off = !!run?.tearOff;
   return (
     <View style={{ gap: space[1] }}>
-      <Choice label={t("mod.gutters.tg.old")} testID="attr-ds-tearoff" items={[{ key: "no" as const, label: t("mod.gutters.tg.none"), top: true }, { key: "yes" as const, label: t("mod.gutters.tg.yes") }]} value={on ? "yes" : "no"} onChange={(v) => onAttrs({ tearOff: v === "yes" ? true : off ? false : undefined })} />
+      <Choice label={t("mod.gutters.tg.old")} testID="attr-ds-tearoff" items={[{ key: "no" as const, label: t("mod.gutters.tg.none"), top: true }, { key: "yes" as const, label: t("mod.gutters.tg.yes") }]} value={on ? "yes" : "no"} onChange={(v) => onOld(v === "yes")} />
       <View testID="attr-ds-tearoff-hint"><T v="caption" tone="mut">{t(`mod.gutters.tg.dsHint.${on ? "yes" : "no"}${off ? "With" : ""}`)}</T></View>
     </View>
   );
@@ -262,8 +262,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, onKind, no, ends, onFlip, scope, fix, runs, onOld, onGuard, help,
-}: { /** #5550: the drawing's gutters — how many more have it; the answers of «Демонтаж» and «Guard» */ runs?: readonly DrawnRun[]; onOld?: (to: OldScope) => void; onGuard?: (to: GuardScope, inches?: number) => void; /** «?» beside the column's title */ help?: SheetHelp; /** #5546: the line short of water's way out — «Поставить downspout» / «Передвинуть downspout», done at once by the owner */ fix?: { label: string; icon: IconKey; onPress: () => void }; /** #5546: «Повернуть лицевую сторону» — done at once by the owner (the window closes, the toast «Вернуть») */ onFlip?: () => void; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, onKind, no, ends, onFlip, scope, fix, runs, began, onOld, onGuard, help,
+}: { /** #5550: the drawing's gutters — how many more have it; the answers of «Демонтаж» and «Guard» */ runs?: readonly DrawnRun[]; began?: DrawnRun; onOld?: (to: OldScope) => void; onGuard?: (to: GuardScope, inches?: number) => void; /** «?» beside the column's title */ help?: SheetHelp; /** #5546: the line short of water's way out — «Поставить downspout» / «Передвинуть downspout», done at once by the owner */ fix?: { label: string; icon: IconKey; onPress: () => void }; /** #5546: «Повернуть лицевую сторону» — done at once by the owner (the window closes, the toast «Вернуть») */ onFlip?: () => void; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -289,7 +289,7 @@ export function RunAttrsView({
           {/* #4154 (founder 10.12: «я должен разворачивать свойства, если я хочу заменить тип гаттерса… одного»): the kind is the
               window's title (#4155); what is changed on site comes first — the storey, the colour; the kind — a page behind «Сменить вид ›» */}
           {/* #5550: what comes off and the guard — first: on 390 their words are seen without a scroll */}
-          {runs && onOld && onGuard && goesUp(run) ? <OldAndGuard run={run} runs={runs} onOld={onOld} onGuard={onGuard} fmt={ch.lenFormat} /> : null}
+          {runs && onOld && onGuard && goesUp(run) ? <OldAndGuard run={run} runs={runs} began={began ?? run} onOld={onOld} onGuard={onGuard} fmt={ch.lenFormat} /> : null}
           {/* #4419: the storey and the side of the house — a pair, the window keeps its height (design review #4419 №6) */}
           <FieldRow>
             <Choice label={t(k("story"))} testID="attr-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(storyOf(a.story)) as "1"} onChange={(n) => onAttrs({ story: Number(n) })} />
@@ -434,7 +434,7 @@ function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (
 
 /** #495 а PR-2 (founder #4583 «А», П49 С3): a rain chain's window — its storey and length only (empty — storey × storey height, as the
  *  estimate counts it); no elbows, offsets, bottom, top, size, colour or wall: a chain has none. Its kind — the tiles or «Сменить вид ›» */
-function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, onOutlet, rulesOver, help }: { help?: SheetHelp; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; run?: DrawnRun["attrs"]; title?: string; onRun?: string; onKind?: () => void; /** долги #4607: «Убрать downspout, оставить outlet» — as on a pipe (#4160) */ onOutlet?: () => void; rulesOver?: GutterRulesOverride }) {
+function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, onOutlet, rulesOver, help, onOld }: { help?: SheetHelp; onOld?: (yes: boolean) => void; ds: DrawnDownspout; onAttrs: (p: Partial<DsAttrs>) => void; ch: Choices; run?: DrawnRun["attrs"]; title?: string; onRun?: string; onKind?: () => void; /** долги #4607: «Убрать downspout, оставить outlet» — as on a pipe (#4160) */ onOutlet?: () => void; rulesOver?: GutterRulesOverride }) {
   const { t } = useI18n();
   const runStory = storyOf(run?.story);
   const ln = dsLengthLine({ ...ds, bottom: { kind: "none" } }, runStory, rulesOver);
@@ -447,7 +447,7 @@ function ChainView({ ds, onAttrs, ch, run, title, onRun, onKind, onOutlet, rules
         <Choice label={t(k("story"))} testID="attr-ds-story" items={(["1", "2", "3", "4"] as const).map((n) => ({ key: n, label: t(k("storyMenu"), { n }) }))} value={String(dsStoryShown(ds, runStory)) as "1"} onChange={(n) => onAttrs(dsStoryPatch(runStory, Number(n)))} />
         <DsLength key={ds.id} ds={ds} onAttrs={onAttrs} auto={t(k("heightAutoFt"), { ft: ln.ft })} label={t("mod.gutters.chain.len")} />
       </FieldRow>
-      <DsOld ds={ds} run={run} onAttrs={onAttrs} />
+      <DsOld ds={ds} run={run} onOld={onOld} />
       {onKind ? <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View> : <DsKindPick ds={ds} onAttrs={onAttrs} ch={ch} chain />}
       {/* as a pipe's (#4160): the same place, icon and testID, done at once, «Вернуть» 5 s brings the chain back; its words say what goes
           away — the chain (design-review долги #4607) */}
@@ -480,7 +480,7 @@ export function RunKindPage({ run, onAttrs, ch = MODULE_CHOICES }: { run: DrawnR
   );
 }
 
-export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, onKind, onRun, onOutlet, nowhere, below, scope, help }: { /** «?» beside the column's title */ help?: SheetHelp; /** #4793: «Только этот downspout, не весь чертёж» under the line of where it stands */ scope?: string; /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout & Pick<DsAttrs, "chosen">; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
+export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, title, rulesOver, onMore, onKind, onRun, onOutlet, nowhere, below, scope, help, onOld }: { /** #5550: the answer of «Демонтаж» */ onOld?: (yes: boolean) => void; /** «?» beside the column's title */ help?: SheetHelp; /** #4793: «Только этот downspout, не весь чертёж» under the line of where it stands */ scope?: string; /** #4197 PR-2b: an outlet only — the number of the gutter below its water falls on («Splash guard на нижнем gutter»; none — no row) */ below?: number; /** #4197 PR-2a: an outlet only with no gutter under it (`water.ts` `runBelow`) — its words say the water has nowhere to go */ nowhere?: boolean; /** #4160 (founder 10.12: «как мне удалить даунспот, а аутлет оставить?»): the action under «Сменить вид ›» — «Убрать downspout, оставить outlet» on a downspout, «Поставить downspout» on an outlet only; done at once (it saves the window, closes it, the toast «Вернуть» 5 s) */ onOutlet?: () => void; /** #4159 (founder 10.12: «должно быть понятно, к какому гаттерсу этот даунспот относится»): the line under the title — «Gutter № 2 · K-Style 5″ · 23′ 11″», its gutter as the canvas says it */ onRun?: string; /** #4158: a drawn downspout — its kind and size are a page behind «Сменить вид ›» (`DsKindPage`), as a gutter's (#4154) */ onKind?: () => void; /** spec 72 §4 (#3300): right after it is set down — the height only and «Ещё свойства ›» (this unfolds the rest) */ onMore?: () => void; /** the company's rules (settings): the length line counts by them, as the estimate does */ rulesOver?: GutterRulesOverride; /** spec 72 (#3300): the window's title in the side column; on the phone the sheet's head */ title?: string; ds: DrawnDownspout & Pick<DsAttrs, "chosen">; onAttrs: (p: Partial<DsAttrs>) => void; ch?: Choices; /** its gutter: «Как у gutter» */ run?: DrawnRun["attrs"]; /** «Новые водостоки» of this drawing (#1563 PR B): the same rows, its own title */ forNew?: boolean }) {
   const { t } = useI18n();
   const sizes = withCurrent(ch.offer.dsSizes[ds.shape], ds.size);
   // #5149: from the 1st storey there is no lower roof — not offered (one drawn so before still says what it is)
@@ -523,7 +523,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       </More>
     </>
   );
-  if (ds.chain && !forNew) return <ChainView help={help} ds={ds} onAttrs={onAttrs} ch={ch} run={run} title={title} onRun={onRun} onKind={onKind} onOutlet={onOutlet} rulesOver={rulesOver} />;
+  if (ds.chain && !forNew) return <ChainView help={help} onOld={onOld} ds={ds} onAttrs={onAttrs} ch={ch} run={run} title={title} onRun={onRun} onKind={onKind} onOutlet={onOutlet} rulesOver={rulesOver} />;
   return (
     <>
       {title ? <WinTitle title={title} help={help} /> : null}
@@ -569,7 +569,7 @@ export function DsAttrsView({ ds, onAttrs, ch = MODULE_CHOICES, run, forNew, tit
       {forNew ? null : <Choice label={t("mod.gutters.c17.strap")} testID="attr-strap" items={withCurrent<string>(DS_STRAPS, strap).map((x) => ({ key: x, label: strapWord(t, x) }))} value={strap} onChange={(wall) => onAttrs({ wall })} />}
       {/* #5457: a drain's length is asked only while an older estimate counts it by the foot (its finding leads here) */}
       {BOTTOM_HAS_LEN.has(ds.bottom.kind) || (ds.bottom.kind === "drain" && rulesOver?.counts17 === false) ? <FieldRow><BottomLen key={`${ds.id}.${ds.bottom.kind}`} ds={ds} onAttrs={onAttrs} /></FieldRow> : null}
-      {forNew ? null : <DsOld ds={ds} run={run} onAttrs={onAttrs} />}
+      {forNew ? null : <DsOld ds={ds} run={run} onOld={onOld} />}
       {onKind && !forNew ? (
         <>
           <View testID="attr-ds-kind-open"><ListRow title={t("mod.gutters.win.kindOpen")} chevron onPress={onKind} /></View>

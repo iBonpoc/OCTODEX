@@ -66,7 +66,7 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
   // #495 а PR-2: a rain chain too — what this one is (the next ones stay pipes; the window has no «Новые — так же» on a chain)
   // #535 (code-review): the outlet on choice is each downspout's own (the window «Для новых» has no such field — never passed on unseen)
   // #5550: whether the old one comes off is asked by the gutter it hangs on (workScope.ts `followHouse`), not by the one drawn before it
-  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, chosen: _n, tearOff: _to, ...looks } = el.attrs; // `chosen`: an older build may have copied it onto a drawn one (#5314)
+  const { outletOnly: _o, auto: _a, checkOk: _c, splashGuard: _s, chain: _ch, outlet: _ot, chosen: _n, tearOff: _to, tearOffBy: _tb, ...looks } = el.attrs; // `chosen`: an older build may have copied it onto a drawn one (#5314)
   // #4197: a splash guard is this outlet's own place
   const next = patchDs(ch, nd, looks);
   if (!next.ds) return next;
@@ -81,7 +81,7 @@ export function likeElement(ch: Choices, nd: NewDefaults, el: { kind: "run"; att
     const own = [...(size ? ["size"] : []), ...(color ? ["color"] : [])].join(" ");
     if (own) next.ds.chosen = own; else delete next.ds.chosen;
   }
-  const { along: _al2, outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, tearOff: _to2, ...ds } = next.ds;
+  const { along: _al2, outletOnly: _o2, auto: _a2, checkOk: _c2, splashGuard: _s2, chain: _ch2, outlet: _ot2, tearOff: _to2, tearOffBy: _tb2, ...ds } = next.ds;
   return { ...next, ds: ds as DsAttrs };
 }
 

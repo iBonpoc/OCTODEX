@@ -52,7 +52,7 @@ import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate"
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
-import { clearSign, followHouse, restoreSign, setGuard, setOld, signRuns, type GuardScope, type OldScope, type SignWhat } from "../canvas/workScope";
+import { answerDsOld, clearSign, followHouse, restoreSign, setGuard, setOld, signRuns, type GuardScope, type OldScope, type SignWhat } from "../canvas/workScope";
 import { signAt } from "../canvas/signs";
 import { canPull, deleteTarget, endOfLift, endPickedOf, hasCap, holdsCorner, type PickedEnd } from "../canvas/endPick";
 import { PickFlash, pickShape } from "../canvas/PickFlash";
@@ -1216,7 +1216,7 @@ function DrawCanvas() {
       now: () => ({ drawing: cur.current.drawing, hist: histRef.current }),
       put: (d, h) => { if (winRef.current) saveWin(); setHist(h); cur.current = { ...cur.current, drawing: setDrawing(d) }; nameIt(); flush(); },
       at: planAt,
-      withDs: autoDs && canSave ? (d, prev) => commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() }) : null,
+      withDs: autoDs && canSave ? (d, prev) => followHouse(cur.current.drawing, commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() })) : null,
       storedDs: () => (m ? drawingOf(gutterData(storeRef.current.db), m.id).downspouts : []),
       view, setView, size, turn: turnRad, touched,
     },
@@ -1368,8 +1368,9 @@ function DrawCanvas() {
     winCommit(setRunAttrs(cur.current.drawing, id, p, cur.current.ch));
   };
   /** «Демонтаж» and «Guard» of the gutter's window (#5550): on this gutter or on the whole house — the window's draft all the same */
-  const onOld = (to: OldScope) => { const id = cur.current.selected; if (id) winCommit(setOld(cur.current.drawing, id, to)); };
-  const onGuard = (to: GuardScope, inches?: number) => { const id = cur.current.selected; if (id) winCommit(setGuard(cur.current.drawing, id, to, inches)); };
+  const onOld = (to: OldScope) => { const id = cur.current.selected; if (id) winCommit(setOld(cur.current.drawing, id, to, winRef.current?.drawing)); };
+  const onGuard = (to: GuardScope, inches?: number) => { const id = cur.current.selected; if (id) winCommit(setGuard(cur.current.drawing, id, to, inches, winRef.current?.drawing)); };
+  const onDsOld = (yes: boolean) => { const id = cur.current.selected; if (id) winCommit(setDsAttrs(cur.current.drawing, id, answerDsOld(cur.current.drawing, id, yes), cur.current.ch)); };
   const onDsAttrs = (p: Partial<DsAttrs>) => {
     const id = cur.current.selected;
     if (id) winCommit(setDsAttrs(cur.current.drawing, id, p, cur.current.ch));
@@ -2393,7 +2394,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} runs={drawing.runs} onOld={onOld} onGuard={onGuard} help={wide ? winHelp : undefined} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} help={wide ? winHelp : undefined} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} runs={drawing.runs} began={(winDraft?.drawing ?? drawing).runs.find((r) => r.id === sel.id)} onOld={onOld} onGuard={onGuard} help={wide ? winHelp : undefined} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} onOld={onDsOld} help={wide ? winHelp : undefined} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || (!sel.outletOnly && !sel.chain)) ? (
         <ToggleRow

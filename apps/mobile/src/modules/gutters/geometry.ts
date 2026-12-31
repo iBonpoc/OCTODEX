@@ -83,6 +83,9 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
    *  attributes stay stored and unused (back to a pipe — the pipe it was, С6); the engine gets it as a chain (`toMeasurement` → `chains`):
    *  its length is `heightIn` (none — storey × storey height), its storey `story` (none — its gutter's). Rule 16: a new optional field */
   chain?: true;
+  /** #5550: whose mark `tearOff` is — "gutter": it came with the removal of the gutter it hangs on and goes with it (deleted, answered «Нет», moved onto another one);
+   *  none — the hand's own answer, «Да» or «Нет», which stays. Rule 16: optional, never the engine's */
+  tearOffBy?: "gutter";
   /** #5314: what the client has not chosen yet (canvas/undecided.ts) — «kind size color» */
   tbd?: string;
 }
@@ -542,7 +545,7 @@ export function toMeasurement(drawn: Drawing, defaultCorner: CornerChoice = { me
     ...(x.tearOff ? { tearOff: true } : {}), ...(x.install === false ? { install: false as const } : {}),
   }));
   const downspouts: MeasuredDownspout[] = onRun.filter((x) => !x.chain).map((x0) => {
-    const { atIn: _at, along: _al, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, tbd: _tbd, ...x } = x0;
+    const { atIn: _at, along: _al, auto: _auto, checkOk: _ok, splashGuard: _sg, seq: _seq, tbd: _tbd, tearOffBy: _tb, ...x } = x0;
     const on = x0.outletOnly && x0.splashGuard ? runBelow(d, x0)?.id : undefined;
     return { ...x, bottom: footColor(x), ...(on ? { splashGuardOn: on } : {}) };
   });

@@ -186,18 +186,25 @@ export function signWay(r: SignRun, what: "old" | "guard"): [Pt, Pt] | undefined
   if (what === "old") return r.gone && r.src.work === "replace" ? r.gone.line : undefined;
   return r.mesh && [along(r.a, r.n, r.mesh.off), along(along(r.a, r.n, r.mesh.off), r.u, r.mesh.end)];
 }
-/** the gutter's own part of the way to its sign: a tap a little off the line is still the gutter's */
-const SIGN_FROM = 2 / 3;
-/** the sign a finger is on (#5550, the founder: «появляется фильтр — я могу его выбрать, и так же… демонтаж»): beside the gutter, on its face's side, nearer to the
- *  sign than to the gutter; from there outwards it is as wide as a finger. The line itself, the house's side, an end — the gutter's */
+/** the sign a finger is on (#5550, the founder: «появляется фильтр — я могу его выбрать, и так же… демонтаж»): beside the gutter, on its face's side. The gutter comes first:
+ *  it has `oldOff` there and up to the middle of its sign, the guard — up to the middle of the old one's (between the two it has no more room than from its own middle); from there outwards (its own stroke too) the sign is as wide as a finger. Nearer
+ *  to another gutter's line than to the sign — that gutter's (a parallel eave, 12–48″ off). The line itself, the house's side, an end — the gutter's */
 export function signAt(s: Signs | undefined, p: Pt, reach: number): { what: "old" | "guard"; id: string } | undefined {
   let best: { what: "old" | "guard"; id: string; d: number } | undefined;
-  for (const r of s?.runs ?? []) for (const what of ["guard", "old"] as const) {
-    const way = signWay(r, what);
-    if (!way) continue;
-    const v: Pt = [p[0] - r.a[0], p[1] - r.a[1]], t = v[0] * r.u[0] + v[1] * r.u[1], out = v[0] * r.n[0] + v[1] * r.n[1], off = what === "old" ? r.gone!.off : r.mesh!.off, d = Math.abs(out - off);
-    if (t < 0 || t > dist(way[0], way[1]) || out < off * SIGN_FROM || out > off + reach || (best && best.d <= d)) continue;
-    best = { what, id: r.id, d };
+  for (const r of s?.runs ?? []) {
+    const v: Pt = [p[0] - r.a[0], p[1] - r.a[1]], t = v[0] * r.u[0] + v[1] * r.u[1], out = v[0] * r.n[0] + v[1] * r.n[1];
+    // the old one's is the outer of the two
+    for (const what of ["old", "guard"] as const) {
+      const way = signWay(r, what), off = what === "old" ? r.gone?.off ?? 0 : r.mesh?.off ?? 0, d = Math.abs(out - off);
+      if (!way || t < 0 || t > dist(way[0], way[1]) || out < (what === "guard" && r.gone ? off : Math.max(off, S.oldOff) - S.oldW) || out > off + reach) continue;
+      if (!best || d < best.d) best = { what, id: r.id, d };
+      break;
+    }
   }
-  return best && { what: best.what, id: best.id };
+  return best && !s!.runs.some((r) => r.id !== best!.id && toLine(p, r) <= best!.d) ? { what: best.what, id: best.id } : undefined;
+}
+/** how far a point is from a gutter's line, its ends included */
+function toLine(p: Pt, r: SignRun): number {
+  const t = Math.min(r.L, Math.max(0, (p[0] - r.a[0]) * r.u[0] + (p[1] - r.a[1]) * r.u[1]));
+  return dist(p, along(r.a, r.u, t));
 }

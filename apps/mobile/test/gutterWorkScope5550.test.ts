@@ -114,7 +114,8 @@ describe("the sign", () => {
     const d = setGuard(setOld(HOUSE, "a", "all"), "a", "part", 180), s = sc(d).signs, r = s.runs.find((x) => x.id === "a")!;
     const mid = (w: readonly (readonly number[])[]) => [(w[0]![0]! + w[1]![0]!) / 2, (w[0]![1]! + w[1]![1]!) / 2] as [number, number], m = mid([r.a, r.b]);
     expect(signAt(s, mid(signWay(r, "old")!), 22)).toEqual({ what: "old", id: "a" });
-    expect(signAt(s, mid(signWay(r, "guard")!), 22)).toEqual({ what: "guard", id: "a" });
+    const g = mid(signWay(r, "guard")!);
+    expect(signAt(s, [g[0] + r.n[0], g[1] + r.n[1]], 22)).toEqual({ what: "guard", id: "a" });
     expect(signAt(s, m, 22)).toBeUndefined();
     expect(signAt(s, [m[0] - r.n[0] * 15, m[1] - r.n[1] * 15], 22)).toBeUndefined();
     const picked = sc(d, { pickedSign: { what: "old", ids: ["a", "b"] } }).signs.runs.map((x) => [x.src.sign, x.src.signPale]);

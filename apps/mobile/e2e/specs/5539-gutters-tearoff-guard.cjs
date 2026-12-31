@@ -9,7 +9,9 @@
  */
 const { settle } = require("../settle.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
-const { enableGutters, pastDoubleTap, canvasAt, pickTool, sheetGone, doubleTap } = require("../gutters.cjs");
+const { enableGutters, pastDoubleTap, canvasAt, pickTool, sheetGone, doubleTap, docsFor, stands } = require("../gutters.cjs");
+const { openedDoc, closeDoc } = require("../docView.cjs");
+const path = require("path");
 const KEY = "octo.db.v5", M = "e2e5539";
 
 exports.run = async (h) => {
@@ -117,6 +119,12 @@ exports.run = async (h) => {
   await pastDoubleTap(p); await settle(p);
   // the whole house
   await open(await by("w1", 0.7));
+  // «Весь дом» by mistake, taken back in the same window: the other gutters have what they had
+  await pick("attr-tearoff", "Весь дом");
+  await says("attr-tearoff-hint", /«Нет» вернёт как было/);
+  await is((a) => walls(a).every((x) => x.tearOff), "the whole house, for a moment");
+  await pick("attr-tearoff", "Нет");
+  await is((a) => a.w0.tearOff && !a.w0.tearOffBy && a.d0.tearOff && !a.w1.tearOff && !a.w2.tearOff && !a.d1.tearOff, "«Нет» in the same window: only the gutter marked before keeps its removal");
   await pick("attr-tearoff", "Весь дом");
   await pick("attr-guard", "Весь дом");
   await tid("attr-tearoff-hint").first().scrollIntoViewIfNeeded();
@@ -127,7 +135,7 @@ exports.run = async (h) => {
   await tap(await by("w0", 0.5, await signOff("old", "w0")));
   h.expect((await count('[id^="picked-old-"]')) === 6, `put on the whole house, one tap picks it all (${await count('[id^="picked-old-"]')})`);
   await h.shot("9-sign-all");
-  await tap(await by("w0", 0.5, await signOff("guard", "w0")));
+  await tap(await by("w0", 0.5, (await signOff("guard", "w0")) + 1.5));
   h.expect((await count('[id^="picked-guard-"]')) === 6 && (await count('[id^="picked-old-"]')) === 0, "the mesh — the guard of the whole house, the removal is not picked any more");
   await h.shot("9b-guard-all");
   // the second tap on the sign opens the window of its gutter
@@ -162,4 +170,19 @@ exports.run = async (h) => {
   await tid("corner-splash").first().scrollIntoViewIfNeeded();
   await settle(p);
   await h.shot("11-corner");
+  // the crew's sheet says in words what is not as its gutter (the downspout's window is the phone's here)
+  if (!phone) return;
+  await h.go(`/module/gutters/view?m=${M}`);
+  await tid("view-screen").waitFor({ timeout: 8000 });
+  await docsFor(p, "view-pdf-crew");
+  const btn = tid("view-pdf-crew").first().getByRole("button");
+  await stands(btn);
+  await btn.click();
+  const html = await openedDoc(p, "<svg"), paper = await p.context().newPage();
+  h.expect(/D2[^<]*старый оставить/.test(html) && !/D1[^<]*старый оставить/.test(html), "the crew's sheet: the old downspout D2 stays, of the others nothing is said");
+  await paper.setViewportSize({ width: 816, height: 1056 });
+  await paper.setContent(html, { waitUntil: "load" });
+  await paper.screenshot({ path: path.join(__dirname, "..", "out", `5539-gutters-tearoff-guard-390-${h.layout.theme ?? "x"}-12-crew-sheet.png`) });
+  await paper.close();
+  await closeDoc(p);
 };
