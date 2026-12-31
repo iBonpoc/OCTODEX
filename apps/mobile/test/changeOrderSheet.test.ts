@@ -137,7 +137,7 @@ describe("unit:changeOrderSheet", () => {
     expect(cardSteps({ status: "sent", role: "director", canWrite: false, showMoney: true })).toEqual({ main: null, more: ["pdf"] });
   });
   it("отправленные: офису — «Клиент согласился» (по телефону), в «⋯» «Скопировать ссылку», подпись, отказ, отзыв; мастеру — подпись и «Клиент согласился» в «⋯», без ссылки (на ней суммы)", () => {
-    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", more: ["pdf", "link", "sign", "decline", "revoke"] });
+    expect(cardSteps({ status: "sent", role: "dispatcher", canWrite: true, showMoney: true })).toEqual({ main: "agree", second: "decline", more: ["pdf", "link", "sign", "revoke"] });
     expect(cardSteps({ status: "sent", role: "tech", canWrite: true, showMoney: false })).toEqual({ main: "sign", more: ["agree"] });
     expect(cardSteps({ status: "sent", role: "sales", canWrite: true, showMoney: true })).toEqual({ main: "sign", more: ["pdf", "link", "agree"] });
   });

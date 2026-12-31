@@ -19,9 +19,9 @@ import type { DB, Estimate, Job, Role } from "../src/data/types";
 import { isDeviceKey } from "../src/features/deleteAccount";
 import { tFor } from "../src/i18n/translate";
 import type { Drawing } from "../src/modules/gutters/geometry";
-import { cleanEdits, editOver, editsKey, loadEdits, saveEdits, signedEditTitle, signedEditWay, withEdit, withoutEdit } from "../src/modules/gutters/signedEdit";
+import { cleanEdits, draftsOfJob, editOver, editsKey, loadEdits, saveEdits, signedEditTitle, signedEditWay, withEdit, withoutEdit } from "../src/modules/gutters/signedEdit";
 import { gutterSignedChange } from "../src/modules/gutters/signedChange";
-import { house, less, NINE, world } from "./support/signedHouse";
+import { agree, house, less, NINE, world } from "./support/signedHouse";
 
 const t = tFor("ru");
 const as = (o: { e?: Partial<Estimate>; j?: Partial<Job> | null; me?: string } = {}): DB => {
@@ -81,6 +81,14 @@ describe("unit:gutterSignedEdit — the draft on this phone", () => {
     expect([editsKey(true, "co", null), editsKey(false)]).toEqual([null, "octo.mod.gutters.signedEdits.v1.demo"]);
     expect(isDeviceKey(key)).toBe(true);
     expect(editsKey(true, "co", "other")).not.toBe(key);
+  });
+  it("the job's row says what is left as a draft: over the drawing of now; agreed meanwhile, or another job's — no row", () => {
+    const [d] = withEdit([], "m", NINE, less(NINE, "d3"), at);
+    expect(draftsOfJob(world(), "J", [d!], t)).toEqual([{ measurementId: "m", what: "Убрать D4" }]);
+    expect(draftsOfJob({ ...world(), jobs: [] }, "J", [d!], t)).toEqual([]);
+    expect(draftsOfJob(world(), "J", [{ ...d!, measurementId: "other" }], t)).toEqual([]);
+    const db = world();
+    expect(draftsOfJob(agree(db, gutterSignedChange(db, "J", [{ measurementId: "m", before: NINE, now: less(NINE, "d3") }])!), "J", [d!], t)).toEqual([]);
   });
   it("kept over a reload, and it counts the same money; put back as it was — no draft", async () => {
     await saveEdits(key, (l) => withEdit(l, "m", NINE, less(NINE, "d3"), at));

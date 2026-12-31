@@ -8,6 +8,7 @@ import type { DB, Estimate, ID } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
 import { agreedThings, signedChangeDoc, type SignedChangeDoc, type SignedEdit, type SignedPart } from "@/features/changeOrder/signedChange";
 import { tFor } from "@/i18n/translate";
+import { afterChange } from "./canvas/agreed";
 import { drawingSigned } from "./canvas/readDrawing";
 import { withChoiceOf } from "./canvas/undecided";
 import type { GutterData } from "./data";
@@ -127,7 +128,10 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
   if (!edit.out.length && !edit.in.length && edit.parts.every((p) => p.change !== "all" && dec(p.change).isZero())) return null;
   const doc = signedChangeDoc(db, jobId, est, edit, o);
   if (!doc) return null;
-  return { ...doc, id: changeId(db, jobId, edits, edit), out: edit.out, in: edit.in, drifted };
+  // what the drawings are once the client says yes (canvas/agreed.ts): in the first of its lines, once
+  const after = edits.map((e) => afterChange(e.measurementId, e.before, e.now, alike)), first = doc.lines.findIndex((l) => l.made?.role === "part");
+  const lines = doc.lines.map((l, i) => (i === first && l.made?.role === "part" ? { ...l, made: { ...l.made, after } } : l));
+  return { ...doc, lines, id: changeId(db, jobId, edits, edit), out: edit.out, in: edit.in, drifted };
 }
 
 /** every thing an approved change of the job ever put on or took off */

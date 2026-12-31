@@ -241,7 +241,7 @@ const coMadeOf = (x: unknown): Pick<ChangeOrder["lines"][number], "made"> => {
   if (m?.role === "discount" || m?.role === "keep") return { made: { role: m.role } };
   if (m?.role !== "part" || typeof m.module !== "string" || typeof m.of !== "string" || typeof m.key !== "string") return {};
   const ids = (k: "own" | "out" | "in") => { const a = m[k]; return Array.isArray(a) && a.length && a.every((i) => typeof i === "string") ? { [k]: a as string[] } : {}; };
-  return { made: { role: "part", module: m.module, of: m.of, key: m.key, ...(typeof m.line === "string" ? { line: m.line } : {}), ...(m.off === true ? { off: true as const } : {}), ...(m.back === true ? { back: true as const } : {}), ...(m.same === true ? { same: true as const } : {}), ...ids("own"), ...ids("out"), ...ids("in") } };
+  return { made: { role: "part", module: m.module, of: m.of, key: m.key, ...(typeof m.line === "string" ? { line: m.line } : {}), ...(m.off === true ? { off: true as const } : {}), ...(m.back === true ? { back: true as const } : {}), ...(m.same === true ? { same: true as const } : {}), ...ids("own"), ...(Array.isArray(m.after) ? { after: m.after } : {}), ...ids("out"), ...ids("in") } };
 };
 /** a change_orders row → the phone's ChangeOrder (spec 82): the document's lines as the server keeps them (no costs); `sigs` — #3828 */
 export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures = new Map(), heads: Map<string, SignedHead> = new Map()): ChangeOrder {
@@ -476,6 +476,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     byId: async (table, cols, ids) => (await Promise.all(
       Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map((some) => pages<Row>(() => supabase.from(table).select(cols).eq("company_id", companyId).in("id", some), byId)),
     )).flat(),
+    rpc: (fn) => foreign(fn),
     sources: versions.filter((v) => openEstimates.has(s(v.estimate_id))).flatMap((v) => lineSources(v.calc_inputs)),
   }, hadModules);
   // step 14 (migration 20261108140000): the items of visits as rows, the templates. A server before it has no table:

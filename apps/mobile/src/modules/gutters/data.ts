@@ -33,6 +33,7 @@ import { uid } from "@/features/estimateDoc";
 import { canRetry, markPhoto } from "@/data/photoUpload";
 import { KEY } from "./deletedLines";
 import { liveUri } from "@/features/photoUri";
+import { type Agreed, agreedFromRow, withAgreed } from "./canvas/agreed";
 import { rowsNow } from "./canvas/readDrawing";
 import { underlayFits, underlayFromJson, type Underlay } from "./canvas/underlay";
 import { hasAny, newDefaultsFit, newDefaultsFromJson, storedDefaults, type NewDefaults } from "./canvas/toolDefaults";
@@ -53,6 +54,10 @@ export interface GutterData {
   elements: ElementRow[];
   /** the ones the estimates of open jobs were made from, and the ones this phone made; none — not known here */
   revisions?: RevisionRow[];
+  /** #5522: what the change orders do to the drawings, as the server said (canvas/agreed.ts) */
+  agreed?: Agreed[];
+  /** an element deleted here over agreed documents → those documents */
+  dropped?: Record<string, string[]>;
 }
 const EMPTY: GutterData = { measurements: [], elements: [] };
 
@@ -81,12 +86,15 @@ export function undoAll(store: Pick<ModuleStore, "undoTogether">, undos: readonl
  *  #1279 Б2; test/undoBrand.test.ts) */
 export const asUndo = (u: unknown): GuardedUndo | null => (u == null ? null : markOf(u) ? (u as GuardedUndo) : NO_UNDO);
 
-export function gutterData(db: Pick<DB, "moduleData"> | null | undefined): GutterData {
+/** the drawings are as agreed (canvas/agreed.ts): a change order the client said yes to is in them. What is stored — `storedData` */
+export const gutterData = (db: (Pick<DB, "moduleData"> & Partial<Pick<DB, "changeOrders">>) | null | undefined): GutterData => withAgreed(storedData(db), db?.changeOrders);
+/** as stored, without the agreed changes: what a write goes over */
+export function storedData(db: Pick<DB, "moduleData"> | null | undefined): GutterData {
   const g = db?.moduleData?.[KEY];
   if (!isObj(g) || !Array.isArray(g.measurements) || !Array.isArray(g.elements)) return EMPTY;
   return g as unknown as GutterData;
 }
-export const withGutterData = (db: DB, f: (g: GutterData) => GutterData): DB => ({ ...db, moduleData: { ...db.moduleData, [KEY]: f(gutterData(db)) } });
+export const withGutterData = (db: DB, f: (g: GutterData) => GutterData): DB => ({ ...db, moduleData: { ...db.moduleData, [KEY]: f(storedData(db)) } });
 
 /* ---------- local changes (the apply of each module.op) ---------- */
 export const putMeasurement = (m: MeasurementRow) => (g: GutterData): GutterData => ({ ...g, measurements: [...g.measurements.filter((x) => x.id !== m.id), m] });
@@ -96,7 +104,8 @@ export const putElement = (e: ElementRow) => (g: GutterData): GutterData => {
   const i = g.elements.findIndex((x) => x.id === e.id);
   return { ...g, elements: i < 0 ? [...g.elements, e] : g.elements.map((x, j) => (j === i ? e : x)) };
 };
-export const dropElement = (id: string) => (g: GutterData): GutterData => ({ ...g, elements: g.elements.filter((x) => x.id !== id) });
+/** `co` — the agreed documents it was deleted over: none of them brings it back */
+export const dropElement = (id: string, co: readonly string[] = []) => (g: GutterData): GutterData => ({ ...g, elements: g.elements.filter((x) => x.id !== id), ...(co.length ? { dropped: { ...g.dropped, [id]: [...co] } } : {}) });
 /** the snapshot «Смета» made: kept here too — the job's order is compared with it before the server is read */
 export const putRevision = (r: RevisionRow) => (g: GutterData): GutterData => ({ ...g, revisions: [...(g.revisions ?? []).filter((x) => x.id !== r.id), r] });
 export const dropMeasurement = (id: string) => (g: GutterData): GutterData => ({
@@ -251,7 +260,8 @@ export function replayGutters(data: unknown, op: { kind: string; payload: Record
     }
     case K.eRemove: {
       const gone = typeof p.id === "string" ? g.elements.find((x) => x.id === p.id) : undefined;
-      return gone ? { ...g, measurements: touchOf(g.measurements, gone.measurementId), elements: g.elements.filter((x) => x.id !== gone.id) } : data;
+      const co = Array.isArray(p.co) ? p.co.filter((x): x is string => typeof x === "string") : [];
+      return gone || (co.length && typeof p.id === "string") ? dropElement(p.id as string, co)(gone ? { ...g, measurements: touchOf(g.measurements, gone.measurementId) } : g) : data;
     }
     case K.mRemove:
       return typeof p.id === "string" && g.measurements.some((x) => x.id === p.id)
@@ -277,7 +287,7 @@ export function replayGutters(data: unknown, op: { kind: string; payload: Record
 }
 
 export function rebuildOp(op: { kind: string; payload: Record<string, unknown> }, d: DB): Record<string, unknown> | null {
-  const g = gutterData(d);
+  const g = storedData(d);
   if (op.kind === K.mSave) {
     const id = (op.payload.m as { id?: unknown } | undefined)?.id;
     const m = g.measurements.find((x) => x.id === id);
@@ -499,17 +509,20 @@ export async function loadGutters(read: ModuleRead): Promise<GutterData> {
   const had = isObj(read.had) && Array.isArray(read.had.revisions) ? (read.had.revisions as RevisionRow[]) : [];
   const have = new Set(had.map((r) => r.id));
   const ask = signed.filter((id) => !have.has(id));
-  const [ms, es, rs] = await Promise.all([
+  const [ms, es, rs, as] = await Promise.all([
     read.live("gutter_measurements", "id, property_id, lead_id, label, status, accuracy, underlay, new_defaults, updated_at"),
     read.live("gutter_measurement_elements", "id, measurement_id, kind, geom, attrs, confidence"),
     ask.length && read.byId ? read.byId("gutter_measurement_revisions", "id, measurement_id, elements, parts", ask).catch(() => null) : Promise.resolve([]),
+    // #5522: a server without it says nothing — the change orders of this phone do (the office's)
+    read.rpc ? read.rpc("gutter_agreed_changes") : Promise.resolve(null),
   ]);
+  const agreed = as?.map(agreedFromRow).filter((x): x is Agreed => !!x);
   const measurements = ms.map(measurementFromRow).filter((x): x is MeasurementRow => !!x);
   const ids = new Set(measurements.map((m) => m.id));
   const elements = es.map(elementFromRow).filter((x): x is ElementRow => !!x && ids.has(x.measurementId));
   const of = new Set(signed);
   const revisions = [...(rs ? had.filter((r) => of.has(r.id)) : had), ...(rs ?? []).map(revisionFromRow).filter((x): x is RevisionRow => !!x)];
-  return { measurements, elements, ...(revisions.length ? { revisions } : {}) };
+  return { measurements, elements, ...(revisions.length ? { revisions } : {}), ...(agreed?.length ? { agreed } : {}) };
 }
 
 /* ---------- photos (spec П21.10) ---------- */

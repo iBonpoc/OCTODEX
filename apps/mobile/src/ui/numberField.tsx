@@ -56,6 +56,8 @@ type Common = {
   bare?: boolean;
   /** #5146: the field waits for a number — the warn frame, the triangle; the words — for the screen reader (`TextField attention`, DS §11 п.2а) */
   attention?: string;
+  /** #5522: a quiet line under the field (what the number means); an error takes its place (`TextField hint`) */
+  hint?: string;
 };
 export type NumberFieldProps = Common &
   (
@@ -164,6 +166,7 @@ export function NumberField(props: NumberFieldProps) {
         suffix={unit}
         error={needed ? t("num.need.qty") : bad ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t(ERROR_KEY[props.kind])) : undefined}
         attention={props.attention}
+        hint={props.hint}
         field={props.field}
         testID={props.testID}
         autoFocus={props.autoFocus}

@@ -61,7 +61,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
   if (!readUse(settings).appendixInvoice) return [];
   const ids = jobMeasurements(db, x.job);
   if (!ids.length) return [];
-  const g = rowsIn(data);
+  const g = rowsIn(data, db.changeOrders);
   const method = readRules(settings).corner;
   // #5149: counted by the norms of the version that wrote the estimate's lines — the invoice's list stays what the client signed
   const est = db.estimates.find((e) => e.id === x.job.estimateId);

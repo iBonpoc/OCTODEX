@@ -39,7 +39,11 @@ import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
 import type { ConsentShown } from "@/data/esign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
-import { answerText } from "@/features/changeOrder/signedChangeWords";
+import { answerText, byCents, minusMoney, qtyPrice, qtyText } from "@/features/changeOrder/signedChangeWords";
+import { ChangeOrderSend } from "@/features/changeOrder/ChangeOrderSend";
+import { linkGone, linkMade, useLinkIdle } from "@/features/changeOrder/linkIdle";
+import { ButtonPair } from "@/ui/pairs";
+import { Collapsible } from "@/ui/collapsible";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
 import { SignedCopy, SignedCopyHost } from "@/features/SignedCopy";
 import { offersChangeOrderCopy } from "@/features/signedCopyRule";
@@ -56,7 +60,7 @@ export default function ChangeOrderScreen() {
 }
 
 function ChangeOrderView() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, send: sendNow } = useLocalSearchParams<{ id: string; send?: string }>();
   const store = useStore();
   const { db } = store;
   const { t, money, day } = useI18n();
@@ -64,6 +68,9 @@ function ChangeOrderView() {
   const toast = useToast();
   const [signing, setSigning] = useState(false);
   const [declining, setDeclining] = useState(false);
+  // #5522: the sheet that made the link leads here with the ways to send it open
+  const [sending, setSending] = useState(sendNow === "1");
+  const idleHere = useLinkIdle(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
   const co = (db.changeOrders ?? []).find((c) => c.id === id);
   const job = co ? db.jobs.find((j) => j.id === co.jobId) : undefined;
@@ -76,7 +83,9 @@ function ChangeOrderView() {
   // another person's deal of a salesman: its sums are not real (#4986)
   // (#5146: or its prices did not come — a person made office before the first reload)
   const showMoney = seesJobMoney(db, store.role, job.id) && !co.priceHidden;
-  const v = changeOrderView(co);
+  // made on this phone and not sent: never «ждём ответа» of a client who has nothing to answer
+  const idle = co.status === "sent" && idleHere;
+  const v = { ...changeOrderView(co), ...(idle ? { l: "chg.link.ready" as const } : {}) };
   const title = t("chg.row", { n: co.seq ?? 1 });
   const est = job.estimateId ? db.estimates.find((e) => e.id === job.estimateId) : undefined;
   const cust = db.customers.find((c) => c.id === job.customerId);
@@ -91,7 +100,7 @@ function ChangeOrderView() {
           .filter(Boolean)
           .join(" · ")
       : co.status === "sent"
-        ? t("chg.how.waiting")
+        ? t(idle ? "chg.link.idle" : "chg.how.waiting")
         : co.status === "declined"
           ? [t("chg.how.declined"), co.declinedAt ? day(co.declinedAt) : null, co.declinedReason?.trim() || null].filter(Boolean).join(" · ")
           : t("chg.how.draft");
@@ -124,7 +133,11 @@ function ChangeOrderView() {
   const send = () => {
     const r = store.sendChangeOrder(co.id);
     if (!r.ok) return toast.show(t(`chg.err.${r.reason}`), undefined, { tone: "bad" });
-    said(t("chg.sentDone"), r.undo);
+    // the link shows the sums: who sees none leaves it to the office
+    if (!showMoney) return said(t("chg.sentDone"), r.undo);
+    void linkMade(co.id);
+    said(t("chg.link.ready"), r.undo);
+    setSending(true);
   };
   // «Скопировать ссылку» of a sent one: the live link from the server (it only reads); none offline — say so, never a dead one
   const copyLink = async () => {
@@ -135,6 +148,7 @@ function ChangeOrderView() {
       () => true,
       () => false,
     );
+    if (copied) void linkGone(co.id);
     toast.show(copied ? t("ue.linkCopied") : t("chg.copyFail"), undefined, copied ? undefined : { tone: "bad" });
   };
   // В2 (#3730): «Отозвать ссылку» (office) — the link stops, a draft again
@@ -169,6 +183,9 @@ function ChangeOrderView() {
   const items = steps.more.map((k) => ({ ...STEP[k], key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, testID: `co-act-${k}` }));
   // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
   const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  // a made one: what changes no sum stands folded (who sees no sums — all of it)
+  const { paid, zero } = showMoney && co.lines.some((l) => l.made) ? byCents(shown) : { paid: shown, zero: [] as typeof shown };
+  const office = store.role === "director" || store.role === "dispatcher";
   const clientLang = docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt });
   const lang = tFor(clientLang);
   const signSum = signCents(co);
@@ -202,7 +219,7 @@ function ChangeOrderView() {
       // «Одна ДС» №4 (DS §1751 п.1, #2995): the sum first in the status line, as the invoice; the tech — no sum
       // #3975: the number is in the line over the name — not said twice in the status line
       subtitle={[showMoney ? signed(co.amountCents) : null, how].filter(Boolean).join(" · ")}
-      main={main && !paired ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
+      main={main && !paired && !steps.second ? { label: main.label, onPress: () => onMain(main.key), testID: "co-main", ...(yesNote && (main.key === "agree" || main.key === "sign") ? { reason: yesNote, note: true } : {}) } : undefined}
       sections={[]}
       section=""
       onSection={() => {}}
@@ -220,6 +237,14 @@ function ChangeOrderView() {
       }}
     >
       {paired && main ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} main={{ label: main.label, icon: STEP.pdf.icon, onPress: () => onMain(main.key), testID: "co-main" }} /> : null}
+      {/* #5522: the client's «yes» and «no» side by side — both are an answer to write down */}
+      {main && steps.second ? (
+        <View testID="co-answers" style={{ gap: space[2] }}>
+          <ButtonPair keepRow main={{ label: main.label, onPress: () => onMain(main.key), testID: "co-main" }} second={{ label: STEP[steps.second].label, onPress: () => setDeclining(true), testID: "co-no" }} />
+          {yesNote ? <View testID="co-main-reason"><T v="caption" tone="mut">{yesNote}</T></View> : null}
+        </View>
+      ) : null}
+      {idle && steps.more.includes("link") ? <StatusNote tone="warn" testID="co-link-idle" action={{ label: t("chg.sendMenu"), onPress: () => setSending(true), testID: "co-link-send" }}>{t("chg.link.idle")}</StatusNote> : null}
       {/* what the extra work is for (design review п.3): the reason as written, under the step */}
       {co.reason?.trim() ? (
         <View testID="co-reason">
@@ -230,19 +255,27 @@ function ChangeOrderView() {
       {copyTo && !paired ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} /> : null}
       {/* #5522: made in the drawing — what it and the sum are while the client has not said yes */}
       {answer ? <StatusNote tone="info" testID="co-answer">{answer}</StatusNote> : null}
+      {co.status === "sent" && !office && canWriteChangeOrder(db, store.role, job.id) ? <View testID="co-no-office"><T v="caption" tone="mut">{t("chg.declineOffice")}</T></View> : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
-        {shown.map((l) => (
+        {paid.map((l) => (
           <GroupRow
             key={l.id}
             compact
             title={l.name}
             // the tech: «Кол-во: 1» until the line keeps its unit (#3754 — then «1 ea»); a bare «1» read as a line number
-            subtitle={showMoney ? `${shownLineQty(l.quantity)} × ${money(l.unitPriceCents)}` : `${t("ue.qty")}: ${shownLineQty(l.quantity)}`}
-            value={showMoney ? money(roundCents(dec(l.quantity).mul(l.unitPriceCents))) : undefined}
+            subtitle={showMoney ? qtyPrice(t, l, money) : `${t("ue.qty")}: ${qtyText(t, l)}`}
+            value={showMoney ? minusMoney(money, roundCents(dec(l.quantity).mul(l.unitPriceCents))) : undefined}
           />
         ))}
       </ListGroup>
+      {zero.length ? (
+        <Collapsible testID="co-zero" title={t("chg.sig.zero")} count={zero.length}>
+          <ListGroup testID="co-lines-zero" inset={16}>
+            {zero.map((l) => <GroupRow key={l.id} compact title={l.name} subtitle={qtyText(t, l)} />)}
+          </ListGroup>
+        </Collapsible>
+      ) : null}
       {showMoney ? (
         <Card>
           {/* «Подытог» only with a tax: else it is the total twice (Одна ДС №4, as the estimate) */}
@@ -337,6 +370,7 @@ function ChangeOrderView() {
           </I18nOverride>
         </View>
       </Sheet>
+      {job.customerId && showMoney ? <ChangeOrderSend co={co} customerId={job.customerId} lang={clientLang} visible={sending && co.status === "sent"} onClose={() => setSending(false)} /> : null}
       <DeclineSheet visible={declining} onClose={() => setDeclining(false)} onSave={decline} />
     </ObjectScreen>
   );

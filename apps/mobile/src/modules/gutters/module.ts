@@ -277,7 +277,7 @@ const gutters: ModuleDef = {
     const dropped = appendixDropped(e, db);
     if (dropped) notes.push({ id: "appendix-full", labelKey: "mod.gutters.docAppx.full" as const, hintKey: "mod.gutters.docAppx.fullHint" as const, action: { id: "appendix-open", labelKey: "mod.gutters.drawing" as const, icon: "ruler" as const, href: `${view}?m=${encodeURIComponent(dropped)}` } });
     // #3557: the lengths go to the client «≈» — said at the send, with the way to check them; what is sent already stays as it went
-    const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters), x.id).runs.some((r) => r.byPhoto)) : undefined;
+    const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters, db.changeOrders), x.id).runs.some((r) => r.byPhoto)) : undefined;
     if (about) notes.push({ id: "by-photo", soft: true as const, labelKey: "mod.gutters.plan.ruler.about" as const, hintKey: "mod.gutters.pdf.byPhoto" as const, action: { id: "by-photo-check", labelKey: "mod.gutters.plan.check" as const, icon: "ruler" as const, href: `${draw}?m=${encodeURIComponent(about.id)}` } });
     return notes;
   },
@@ -295,6 +295,7 @@ const gutters: ModuleDef = {
   // #3615: the demo opens with Gutters on and one example measurement (the first demo client's house); #4533: and its price list
   // (the founder's starting costs) — a draft from a measurement in the demo has a sum
   demo: { example: (db) => demoExample(db), catalog: (db) => demoCatalog(db) },
+  jobDrafts: () => require("./view/SignedDraftRows").default,
   screens: {
     draw: () => require("./draw/DrawScreen").default,
     view: () => require("./view/ViewScreen").default,

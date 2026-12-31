@@ -224,6 +224,8 @@ export interface ModuleRead {
   live(table: string, cols: string): Promise<Record<string, unknown>[]>;
   /** its rows by id (a table of snapshots: nothing there is taken out) */
   byId?(table: string, cols: string, ids: readonly string[]): Promise<Record<string, unknown>[]>;
+  /** the module's own reader on the server (public.<fn>(company) → id, doc); null — a server that has none yet */
+  rpc?(fn: string): Promise<Record<string, unknown>[] | null>;
   /** `source` of the lines (what a module wrote in them) of the estimates of the company's open jobs */
   sources?: readonly unknown[];
   /** this module's data as the phone has it: what never changes is not read again, and stays when only its own read failed */
@@ -355,6 +357,9 @@ export interface ModuleDef {
    * thing to the lead through the store it is given (moduleOp). The lead form is the core's, unchanged (spec 14).
    */
   leadCreated?: (x: { ref: string; leadId: string }, store: ModuleStore) => import("@/data/undo").GuardedUndo | null | undefined;
+  /** #5522: the module's own rows of a job's «Изменение заказа» — what is changed in its things on this phone and not agreed yet («Убрать D3 · не согласовано ›»);
+   *  a component by a function (as `screens`): it reads the phone's memory. Nothing to say — it draws nothing */
+  jobDrafts?: () => import("react").ComponentType<{ jobId: string }>;
   /** its words on an open (draft / sent) estimate; `data` — DB.moduleData[key]. Pure: called on every render */
   estimateNotes?: (e: import("@/data/types").Estimate, db: import("@/data/types").DB, data: unknown) => ModuleNote[];
   /**
@@ -751,6 +756,9 @@ export const moduleFullScreen = (key: string | undefined, screen: string | undef
 export const moduleScreen = (key: string | undefined, screen: string | undefined): (() => import("react").ComponentType) | undefined =>
   // #2043: only its own screens — «constructor», «toString», «__proto__» are not screens (they came from Object.prototype)
   key && screen && defs.get(key)?.screens && Object.hasOwn(defs.get(key)!.screens!, screen) ? defs.get(key)!.screens![screen] : undefined;
+/** #5522: the rows of every module this company uses (`ModuleDef.jobDrafts`) */
+export const jobDrafts = (company: Company | null | undefined): { key: string; Rows: import("react").ComponentType<{ jobId: string }> }[] =>
+  [...defs.values()].filter((d) => d.jobDrafts && moduleActive(company, d.key)).map((d) => ({ key: d.key, Rows: d.jobDrafts!() }));
 export const moduleHref = (key: string, screen: string) => `/module/${key}/${screen}`;
 
 /**

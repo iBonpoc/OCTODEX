@@ -330,7 +330,7 @@ export function gutterPurchaseLines(job: Job, db: DB, data: unknown): ModulePurc
   const ids = jobMeasurements(db, job);
   if (!ids.length) return [];
   const all = (data as Partial<GutterData> | undefined) ?? {};
-  const g = rowsIn(data);
+  const g = rowsIn(data, db.changeOrders);
   const settings = db.company?.modules?.gutters?.settings;
   const method = readRules(settings).corner;
   const written = db.estimates.find((e) => e.id === job.estimateId);
@@ -391,22 +391,22 @@ export function chosenEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate
   if (!e.doc || asOrdered.has(e) || !e.doc.options.some((o) => o.lines.some(waitedForChoice))) return e;
   const data = db.moduleData?.gutters, settings = db.company?.modules?.gutters?.settings;
   const had = orderReads.get(e);
-  if (had && had.data === data && had.settings === settings && had.catalog === db.catalog) return had.e;
+  if (had && had.data === data && had.orders === db.changeOrders && had.settings === settings && had.catalog === db.catalog) return had.e;
   const out = settledEstimate(job, db, e);
   asOrdered.add(out);
-  orderReads.set(e, { data, settings, catalog: db.catalog, e: out });
+  orderReads.set(e, { data, orders: db.changeOrders, settings, catalog: db.catalog, e: out });
   return out;
 }
 /** the estimates made here: read again as they are */
 const asOrdered = new WeakSet<Estimate>();
-const orderReads = new WeakMap<Estimate, { data: unknown; settings: unknown; catalog: unknown; e: Estimate }>();
+const orderReads = new WeakMap<Estimate, { data: unknown; orders: unknown; settings: unknown; catalog: unknown; e: Estimate }>();
 
 function settledEstimate(job: Pick<Job, "estimateId">, db: DB, e: Estimate): Estimate {
   if (!e.doc) return e;
   const ids = jobMeasurements({ estimates: [e] }, job);
   const settings = db.company?.modules?.gutters?.settings;
   const g = (db.moduleData?.gutters as Partial<GutterData> | undefined) ?? {};
-  const rows = rowsIn(g);
+  const rows = rowsIn(g, db.changeOrders);
   const next = ids.map((id) => {
     const now = drawingOf(rows, id);
     const rev = signedRevision(g, e, id);

@@ -16,7 +16,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { SumRow } from "@/ui/sumRow";
 import { Card } from "@/ui/surfaces";
 import { signedLineCents, type SignedChangeDoc } from "./signedChange";
-import { boughtText, madeLineText, ownDocText, signedNotes, type Bought } from "./signedChangeWords";
+import { boughtText, byCents, madeLineText, ownDocText, signedNotes, type Bought } from "./signedChangeWords";
 
 export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, onPutKeep, onBadKeep, keepField }: {
   /** «Убрать D3» — the module's words */
@@ -34,6 +34,8 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
   const { t, money } = useI18n();
   const signed = (cents: number) => `${cents < 0 ? "−" : cents > 0 ? "+" : ""}${money(Math.abs(cents))}`;
   const work = doc.lines.filter((l) => l.made?.role !== "keep"), kept = doc.lines.filter((l) => l.made?.role === "keep");
+  const { paid, zero } = byCents(work);
+  const row = (l: SignedChangeDoc["lines"][number]) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l, money)} value={signed(signedLineCents(l))} />;
   return (
     <View testID="chg-made" style={{ gap: space[3] }}>
       {bought.length ? <Banner tone="warn" testID="chg-bought" title={t("chg.sig.bought", { list: boughtText(bought) })} hint={t("chg.sig.boughtHint")} action={{ label: t("chg.sig.putKeep"), onPress: onPutKeep }} /> : null}
@@ -46,17 +48,16 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
       <Card style={{ paddingTop: 0 }}>
         <Collapsible testID="chg-made-lines" title={title} value={signed(work.reduce((a, l) => a + signedLineCents(l), 0))}>
           <View style={{ gap: space[2] }}>
-            {work.map((l) => (
-              <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l)} value={signed(signedLineCents(l))} />
-            ))}
+            {paid.map(row)}
+            {zero.length ? <Collapsible testID="chg-made-zero" title={t("chg.sig.zero")} count={zero.length}><View style={{ gap: space[2] }}>{zero.map(row)}</View></Collapsible> : null}
           </View>
         </Collapsible>
-        {kept.map((l) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l)} value={signed(signedLineCents(l))} />)}
+        {kept.map(row)}
         {doc.taxCents ? <SumRow label={t("chg.tax")} value={signed(doc.taxCents)} testID="chg-made-tax" /> : null}
         <SumRow strong label={t("chg.total")} value={signed(doc.amountCents)} testID="chg-made-total" />
         <View testID="chg-own-doc"><T v="caption" tone="mut">{ownDocText(t, doc.amountCents)}</T></View>
       </Card>
-      {doc.keepMaxCents > 0 ? <NumberField kind="money" label={t("chg.sig.keepField")} cents={keep} zeroEmpty onChange={onKeep} onBad={onBadKeep} field={keepField} testID="chg-keep" /> : null}
+      {doc.keepMaxCents > 0 ? <NumberField kind="money" label={t("chg.sig.keepField")} cents={keep} zeroEmpty onChange={onKeep} onBad={onBadKeep} hint={t("chg.sig.keepHint")} field={keepField} testID="chg-keep" /> : null}
     </View>
   );
 }

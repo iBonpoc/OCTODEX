@@ -4123,6 +4123,7 @@ begin
                         'sales_foreign_estimate_options(uuid)', 'sales_foreign_estimate_versions(uuid)', 'sales_foreign_job_field_values(uuid)',  -- #4986
                         'sales_foreign_job_line_items(uuid)', 'sales_foreign_job_tags(uuid)', 'sales_foreign_jobs(uuid)',  -- #4986
                         'tech_activities(uuid)', 'tech_change_orders(uuid)', 'tech_job_line_items(uuid)',  -- #5146
+                        'gutter_agreed_changes(uuid)',  -- #5522
                         'sales_change_order_signatures(uuid)',  -- #5354
                         'tech_estimate_approvals(uuid)', 'tech_estimate_line_items(uuid)', 'tech_estimate_options(uuid)',
                         'tech_estimate_templates(uuid)', 'tech_estimate_versions(uuid)', 'tech_invoices(uuid)', 'tech_jobs(uuid)',
@@ -31817,5 +31818,83 @@ reset role;
 select tst.ok((select contract_total_cents = 239331 - 14685 from public.jobs where id = tst.co_id('827', '31')), 'T827 the job: $2,393.31 less $146.85');
 rollback;
 \echo 'T827 the change of a signed drawing: the phone''s sums are the server''s ok'
+
+-- ---------------------------------------------------------------- T828 (#5522, 20261226560000): what the agreed change orders do to the drawings — for who sees the
+-- drawing, without a sum, a name or a reason; a part taken off stays off whatever is written of it later
+begin;
+select tst.co_fix('828', true, 200000, 0, 0);
+select public.module_enable(tst.co_id('828', '01'), 'gutters') from (select tst.co_as('828', '11')) x;
+reset role;
+update public.memberships set role = 'subcontractor' where user_id = tst.co_id('828', '14');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values (tst.co_id('828', '23'), tst.co_id('828', '01'), tst.co_id('828', '21'), '2 Other St', 'Pasadena');
+insert into public.gutter_measurements (id, company_id, property_id) values
+  (tst.co_id('828', 'b1'), tst.co_id('828', '01'), tst.co_id('828', '22')),
+  (tst.co_id('828', 'b2'), tst.co_id('828', '01'), tst.co_id('828', '23')),
+  (tst.co_id('828', 'b3'), tst.co_id('828', '01'), null);
+-- the third one is counted in the job's estimate, linked to no address
+update public.estimate_versions set calc_inputs = jsonb_build_object('options', jsonb_build_array(jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('source',
+  jsonb_build_object('module', 'gutters', 'measurementId', tst.co_id('828', 'b3'))))))) where id = tst.co_id('828', '52');
+insert into public.gutter_measurement_elements (id, company_id, measurement_id, kind, geom, attrs) values
+  (tst.co_id('828', 'e1'), tst.co_id('828', '01'), tst.co_id('828', 'b1'), 'run', '{"a": [0, 0], "b": [480, 0]}', '{}'),
+  (tst.co_id('828', 'e3'), tst.co_id('828', '01'), tst.co_id('828', 'b1'), 'downspout', '{"atIn": 60}', '{}');
+create function pg_temp.t828_row(p_id uuid) returns jsonb language sql as $$
+  select jsonb_build_object('id', p_id, 'kind', 'downspout', 'geom', '{"atIn": 90}'::jsonb, 'attrs', '{"size": "3x4"}'::jsonb, 'confidence', 'drawn', 'secret', 'word828') $$;
+select jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('id', 'p1', 'name', 'name828', 'quantity', '1', 'unitPriceCents', -7828, 'taxable', false, 'made', jsonb_build_object(
+  'role', 'part', 'module', 'gutters', 'of', tst.co_id('828', 'b1'), 'key', 'key828', 'after', jsonb_build_array(
+    jsonb_build_object('of', tst.co_id('828', 'b1'), 'gone', jsonb_build_array(tst.co_id('828', 'e3')), 'add', jsonb_build_array(pg_temp.t828_row(tst.co_id('828', 'e4'))), 'set', jsonb_build_array(pg_temp.t828_row(tst.co_id('828', 'e1')))),
+    jsonb_build_object('of', tst.co_id('828', 'b2'), 'gone', jsonb_build_array(tst.co_id('828', 'e9'))),
+    jsonb_build_object('of', tst.co_id('828', 'b3'), 'gone', jsonb_build_array(tst.co_id('828', 'e8'))),
+    jsonb_build_object('of', '9e920000-0000-4000-8000-000000000001', 'gone', jsonb_build_array('9e920000-0000-4000-8000-0000000000e1'))))))) as t828_doc \gset
+create function pg_temp.t828(p_co uuid default tst.co_id('828', '01')) returns jsonb language sql as $$ select coalesce(jsonb_agg(doc order by doc ->> 'of'), '[]'::jsonb) from public.gutter_agreed_changes(p_co) $$;
+grant execute on function pg_temp.t828(uuid) to public;
+
+select tst.co_as('828', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('828', 'a1'), tst.co_id('828', '31'), :'t828_doc'::jsonb, 'reason828', -7828);
+select tst.ok((select array_agg(x ->> 'of' order by x ->> 'of') from jsonb_array_elements(pg_temp.t828()) x) = array[tst.co_id('828', 'b1')::text, tst.co_id('828', 'b3')::text],
+  'T828 the drawing of the job''s address and the one in its estimate; not another house''s, not another company''s');
+select tst.ok((select bool_and(x ->> 'status' = 'draft') from jsonb_array_elements(pg_temp.t828()) x), 'T828 not agreed yet: the status says so');
+select public.send_change_order(tst.co_id('828', 'a1')) ->> 'token' as t828_tok \gset
+select tst.ok(public.portal_change_order(:'t828_tok')::text !~ 'after|gone|geom|gutters|key828', 'T828 the client''s page has none of it');
+-- not agreed: the technician of the visit (he sees the change order) has it, the salesman of another deal does not
+reset role; select tst.co_as('828', '13'); set role authenticated;
+select tst.ok(pg_temp.t828() -> 0 ->> 'status' = 'sent', 'T828 the technician of the visit: the sent one, so the client can sign on his phone');
+reset role; select tst.co_as('828', '16'); set role authenticated;
+select tst.ok(pg_temp.t828() = '[]', 'T828 another deal''s salesman: not before it is agreed');
+reset role;
+-- agreed by the client's link: the same moment everybody who sees the drawing has it
+select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true); set role anon;
+select public.portal_accept_change_order(:'t828_tok', '<svg/>', true, -7828);
+select tst.blocked($q$select * from public.gutter_agreed_changes('00000000-0000-0000-0000-000000000000')$q$, 'T828 anon: closed');
+reset role;
+select tst.ok((select status = 'approved' from public.change_orders where id = tst.co_id('828', 'a1')), 'T828 the client signed by the link');
+select tst.ok((select signed_copy is null or signed_copy::text !~ 'after|gone|geom|gutters|key828' from public.change_order_approvals where change_order_id = tst.co_id('828', 'a1') limit 1), 'T828 the signed copy has none of it');
+select tst.ok((select signed_copy is not null from public.change_order_approvals where change_order_id = tst.co_id('828', 'a1') limit 1), 'T828 …and there is one');
+select tst.co_as('828', '16'); set role authenticated;
+select tst.ok(pg_temp.t828() -> 0 ->> 'status' = 'approved', 'T828 the salesman sees every drawing: agreed — he has it');
+reset role; select tst.co_as('828', '13'); set role authenticated;
+select tst.ok(pg_temp.t828() -> 0 ->> 'status' = 'approved' and pg_temp.t828() -> 0 -> 'gone' = jsonb_build_array(tst.co_id('828', 'e3')), 'T828 the technician: D3 is off');
+select tst.ok(pg_temp.t828()::text !~ '7828|name828|reason828|key828|word828|-78|Client|cents|price', 'T828 no sum, no name, no reason, nothing that is not of the drawing');
+select tst.ok((select array_agg(k order by k) from jsonb_object_keys(pg_temp.t828() -> 0) k) = array['add', 'at', 'co', 'gone', 'of', 'seq', 'set', 'status'], 'T828 only these fields');
+reset role; select tst.co_as('828', '14'); set role authenticated;
+select tst.ok(pg_temp.t828() = '[]', 'T828 a subcontractor: nothing');
+reset role;
+:as_owner_a
+select tst.ok(pg_temp.t828() = '[]', 'T828 another company: nothing');
+reset role;
+-- a late write of D3 (a phone with no network, an old build), of the gutter too: neither knew of the agreement
+update public.gutter_measurement_elements set geom = '{"atIn": 61}' where id in (tst.co_id('828', 'e3'), tst.co_id('828', 'e1'));
+select tst.co_as('828', '12'); set role authenticated;
+select tst.ok(pg_temp.t828() -> 0 -> 'gone' = jsonb_build_array(tst.co_id('828', 'e3')) and jsonb_array_length(pg_temp.t828() -> 0 -> 'set') = 1, 'T828 a late write changes nothing: D3 is off, the gutter is as agreed');
+-- drawn over the agreed one: the row says so — the row is the last word; deleted — it does not come back
+reset role;
+update public.gutter_measurement_elements set attrs = jsonb_build_object('co', jsonb_build_array(tst.co_id('828', 'a1'))) where id in (tst.co_id('828', 'e3'), tst.co_id('828', 'e1'));
+insert into public.gutter_measurement_elements (id, company_id, measurement_id, kind, geom, attrs, deleted_at) values
+  (tst.co_id('828', 'e4'), tst.co_id('828', '01'), tst.co_id('828', 'b1'), 'downspout', '{"atIn": 90}', jsonb_build_object('co', jsonb_build_array(tst.co_id('828', 'a1'))), now());
+select tst.co_as('828', '12'); set role authenticated;
+select tst.ok(pg_temp.t828() -> 0 -> 'set' = '[]' and pg_temp.t828() -> 0 -> 'add' = '[]', 'T828 drawn over it, or deleted over it: the row stands');
+select tst.ok(pg_temp.t828() -> 0 -> 'gone' = jsonb_build_array(tst.co_id('828', 'e3')), 'T828 …a part taken off stays off all the same');
+reset role;
+rollback;
+\echo 'T828 the agreed changes of a drawing: who sees the drawing, no money, off stays off ok'
 
 \echo 'ALL TESTS PASSED'

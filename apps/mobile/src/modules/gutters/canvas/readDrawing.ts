@@ -3,7 +3,10 @@
  * the photo are at the ruler's length of now (`planSide.follow`). A row written by a phone that did not know the new length yet reads right,
  * and is not scaled twice. Every reader of a drawing takes it from here, not from the rows alone. Pure.
  */
+import type { DB } from "@/data/types";
+import type { GutterData } from "../data";
 import type { Drawing } from "../geometry";
+import { withAgreed } from "./agreed";
 import { fromElements, toElements, type ElementRow, type MeasurementRow } from "./model";
 import { follow } from "./planSide";
 
@@ -25,8 +28,9 @@ export const drawingOf = (g: { measurements: readonly MeasurementRow[]; elements
  *  the drawing NOW — read at the length of now it would hide that change, and the order would stay at the signed feet. The rows are kept whole for it (`rowsNow`, makeEstimate) */
 export const drawingSigned = (rev: { elements: readonly ElementRow[] }): Drawing => fromElements(rev.elements);
 
-/** the module's rows out of what a place is given (unknown to the core), without data.ts (it pulls the cloud client) */
-export const rowsIn = (data: unknown): { measurements: MeasurementRow[]; elements: ElementRow[] } => {
-  const x = data as { measurements?: unknown; elements?: unknown } | undefined;
-  return { measurements: (Array.isArray(x?.measurements) ? x.measurements : []) as MeasurementRow[], elements: (Array.isArray(x?.elements) ? x.elements : []) as ElementRow[] };
+/** the module's rows out of what a place is given (unknown to the core), with the agreed changes in them (#5522), without data.ts (it pulls the cloud client) */
+export const rowsIn = (data: unknown, orders?: DB["changeOrders"]): { measurements: MeasurementRow[]; elements: ElementRow[] } => {
+  const x = data as Partial<GutterData> | undefined;
+  if (Array.isArray(x?.measurements) && Array.isArray(x.elements)) return withAgreed(x as GutterData, orders);
+  return withAgreed({ ...x, measurements: Array.isArray(x?.measurements) ? x.measurements : [], elements: Array.isArray(x?.elements) ? x.elements : [] }, orders);
 };

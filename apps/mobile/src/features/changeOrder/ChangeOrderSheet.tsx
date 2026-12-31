@@ -47,7 +47,8 @@ import {
 } from "./changeOrderSheetRule";
 import { ChangeOrderSign } from "./ChangeOrderSign";
 import { SignedChangeForm } from "./SignedChangeForm";
-import { signedHelp, wayText } from "./signedChangeWords";
+import { doneText, qtyText, signedHelp, wayStep, wayText } from "./signedChangeWords";
+import { linkMade } from "./linkIdle";
 import { boughtAlready, type SignedChangeDoc } from "./signedChange";
 import { jobMaterialRows } from "@/features/jobMaterials";
 import { modulePurchaseLines } from "@/modules/registry";
@@ -57,6 +58,8 @@ import type { ConsentShown } from "@/data/esign";
 export interface ReadyChange {
   /** «Убрать D3» */
   title: string;
+  /** the same in the client's language (rule 7): what the document says is changed — on the client's page, the PDF and in the job */
+  reason: string;
   /** the document; null — it cannot be counted on this phone. A stable function (`useCallback`): it counts the drawing twice */
   doc: (keepCents: number) => (SignedChangeDoc & { id: ID; drifted: boolean }) | null;
   /** the client agreed, or the link went to him */
@@ -97,8 +100,10 @@ export function ChangeOrderSheet({
   const [open, setOpen] = useState<string | null>(null);
   // a new item opens on its name (as the estimate); a catalog line comes folded (Одна ДС №4, 02.12)
   const [fresh, setFresh] = useState<string | null>(null);
-  const [page, setPage] = useState<"form" | "catalog">("form");
-  const [way, setWay] = useState<ChangeOrderWay>("manual");
+  const [page, setPage] = useState<"form" | "catalog" | "sign">("form");
+  // #5522: over the signed work the client's «yes» is never chosen beforehand
+  const start: ChangeOrderWay | null = made ? null : "manual";
+  const [way, setWay] = useState<ChangeOrderWay | null>(start);
   const [q, setQ] = useState("");
 
   // #5065: the number fields of the lines that hold a text which is not the number («12x»): the line keeps the number from before, so the
@@ -140,13 +145,13 @@ export function ChangeOrderSheet({
   const ready = made ? !!doc?.ready : sheetReady(lines);
   // #3866 (spec 82 §14.3 Ф4, Ф5; rule 5 — no countdown): the yes makes a new invoice that goes to the client at once — said
   // over the step before the tap («что будет», MainAction.note); the tech sees no sums — the words without one
-  const newInvoice = ready && way !== "link" ? newInvoiceCents(db, jobId, amountCents) : null;
+  const newInvoice = ready && way && way !== "link" ? newInvoiceCents(db, jobId, amountCents) : null;
   const newInvoiceNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   // #3867 (spec 82 §15.7): a minus past what is not billed and unpaid is no longer refused — the rest is a credit note, said
   // over the step before the tap (who sees sums: «Сверх выставленного $X — кредит-нота…»; the tech: «Офис вернёт или зачтёт
   // разницу»). Only a minus larger than the whole job is refused (the server's below_billed) — said under the lines, as before
   const limit = removeLimitCents(db, jobId);
-  const credit = ready && overRemoveLimit(amountCents, limit) ? -amountCents - limit : 0;
+  const credit = ready && way && overRemoveLimit(amountCents, limit) ? -amountCents - limit : 0;
   const wholeJob = db.jobs.find((j) => j.id === jobId);
   const jobCents = wholeJob?.amountCents ?? 0;
   const over = overWholeJob(wholeJob, amountCents);
@@ -185,7 +190,7 @@ export function ChangeOrderSheet({
     setKeep(0);
     setOpen(null);
     setPage("form");
-    setWay("manual");
+    setWay(start);
     setQ("");
   };
   const close = () => {
@@ -209,7 +214,7 @@ export function ChangeOrderSheet({
 
   /** false — refused, nothing is left behind: the next press may try again */
   const add = (svg?: string, shown?: ConsentShown) => {
-    if (!ready || taken.current) return;
+    if (!ready || !way || taken.current) return;
     taken.current = true;
     if (!put(svg, shown)) taken.current = false;
   };
@@ -218,7 +223,8 @@ export function ChangeOrderSheet({
     return false;
   };
   const put = (svg?: string, shown?: ConsentShown): boolean => {
-    const saved = store.saveChangeOrder({ ...(doc ? { id: doc.id } : {}), jobId, lines: coLines });
+    if (!way) return false;
+    const saved = store.saveChangeOrder({ ...(doc ? { id: doc.id } : {}), jobId, lines: coLines, ...(made ? { reason: made.reason } : {}) });
     if (!saved.ok) return refused(`chg.err.${saved.reason}`);
     if (way === "link") return sendLink(saved.id, saved.undo);
     const ok = store.approveChangeOrder(saved.id, way, svg, shown);
@@ -231,7 +237,7 @@ export function ChangeOrderSheet({
     haptics.success();
     // «Вернуть» takes back the whole of it: the approval and the change order itself (rule 5)
     toast.show(
-      store.online ? (made ? t("chg.sig.done", { what: made.title, amount: signedMoney(amountCents) }) : t("chg.added")) : t("offline.queued"),
+      store.online ? (made ? doneText(t, made.title, signedMoney(amountCents)) : t("chg.added")) : t("offline.queued"),
       store.undoTogether([saved.undo, ok.undo]),
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
@@ -253,44 +259,87 @@ export function ChangeOrderSheet({
       return refused(`chg.err.${r.reason}`);
     }
     haptics.success();
-    toast.show(store.online ? t(made ? "chg.sig.sent" : "chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
+    // #5522: a link is not a letter: it is «sent» once the person sends it — the card opens with the ways to
+    void linkMade(id);
+    toast.show(store.online ? t("chg.link.ready") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
     made?.onDone("sent", id);
     close();
-    router.push(`/change-order/${id}`);
+    router.push(`/change-order/${id}?send=1`);
     return true;
   };
 
   const footer =
-    page === "form" && way !== "on_site" ? (
+    page === "form" && (made || way !== "on_site") ? (
       <MainStep
         placement="bar"
         main={{
           // #3853: the link way — «Отправить клиенту»; a minus in all — «Убрать · −$X», never «Добавить · −$X» (design review #3854)
           label: addLabel(
-            way === "link" ? t("chg.sendMenu") : amountCents < 0 ? t("chg.removeAdd") : made && !amountCents ? t("chg.fab") : t("chg.add"),
+            made ? wayStep(t, way) : way === "link" ? t("chg.sendMenu") : amountCents < 0 ? t("chg.removeAdd") : t("chg.add"),
             amountCents,
             showMoney,
             money,
           ),
-          onPress: () => form.submit([...wrongNumbers(), ...problems], () => add()),
-          reason: ready ? (newInvoiceNote ?? creditNote) : needText,
+          disabled: ready && !way,
+          onPress: () => form.submit([...wrongNumbers(), ...problems], () => (made && way === "on_site" ? setPage("sign") : add())),
+          reason: ready ? (way ? (newInvoiceNote ?? creditNote) : t("chg.sig.choose")) : needText,
           note: ready && (newInvoiceNote || creditNote) ? true : undefined,
           testID: "chg-add",
         }}
       />
     ) : undefined;
 
+  const signing = (
+    <View testID="chg-sign" style={{ gap: space[3] }}>
+      {/* #5522: a page of its own — what the client signs, in their words */}
+      {made ? <T v="heading">{made.reason}</T> : null}
+      {made ? coLines.map((l) => <T key={l.id} v="body">{l.made?.role === "part" ? `${l.name} — ${qtyText(tFor(docLanguageFor(db, { customerId })), l)}` : l.name}</T>) : null}
+      {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR
+          language; the tech sees it here only, at the client's signature (nowhere else in the sheet) */}
+      <View testID="chg-sign-total">
+        <RowView style={{ justifyContent: "space-between" }}>
+          <T v="heading">
+            {tFor(docLanguageFor(db, { customerId }))("chg.total")}
+          </T>
+          <T v="title" tabular>
+            {`${amountCents < 0 ? "−" : "+"}${money(Math.abs(amountCents))}`}
+          </T>
+        </RowView>
+      </View>
+      {/* #3866: the client signs here — what follows is said to them, in THEIR language (rule 7, #3646) */}
+      {newInvoice !== null ? (
+        <View testID="chg-new-invoice">
+          <T v="caption" tone="mut">
+            {tFor(docLanguageFor(db, { customerId }))("chg.newInvoiceClient", { amount: money(newInvoice) })}
+          </T>
+        </View>
+      ) : null}
+      {/* #3867: the client signs a minus past what they paid — told in THEIR language what is owed back to them */}
+      {creditNote ? (
+        <View testID="chg-credit-note">
+          <T v="caption" tone="mut">
+            {tFor(docLanguageFor(db, { customerId }))("chg.creditNoteClient", { amount: money(credit) })}
+          </T>
+        </View>
+      ) : null}
+      {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
+      <I18nOverride lang={docLanguageFor(db, { customerId })}>
+        <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg, shown) => form.submit([...wrongNumbers(), ...problems], () => add(svg, shown))} />
+      </I18nOverride>
+    </View>
+  );
+
   return (
     <Sheet
       visible={visible}
       onClose={close}
-      title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
+      title={page === "catalog" ? t("ue.fromCatalog") : page === "sign" ? tFor(docLanguageFor(db, { customerId }))("chg.signTitle") : t("chg.title")}
       height="large"
       help={page !== "form" ? undefined : made
         ? { body: signedHelp(t, made.title, amountCents, money), ...(wholeJob?.estimateId ? { to: { href: `/estimate/${wholeJob.estimateId}` as Href, label: t("chg.sig.help.to") } } : {}) }
         : { body: t(showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") }}
       dirty={lines.length > 0 || keep > 0}
-      onBack={page === "catalog" ? () => setPage("form") : undefined}
+      onBack={page !== "form" ? () => setPage("form") : undefined}
       footer={footer}
     >
       {page === "catalog" ? (
@@ -334,6 +383,8 @@ export function ChangeOrderSheet({
             )}
           </Card>
         </View>
+      ) : page === "sign" ? (
+        signing
       ) : (
         <View testID="chg-sheet" style={{ gap: space[3] }}>
           {lines.length ? (
@@ -457,42 +508,7 @@ export function ChangeOrderSheet({
           />
           {/* #5161: the yes makes a new invoice — what comes off it by itself; not over the client's signature (the client holds the phone) */}
           {way === "manual" && newInvoice !== null && showMoney ? <NextInvoiceCredit jobId={jobId} amountCents={newInvoice} inForm testID="next-credit-co" /> : null}
-          {way === "on_site" ? (
-            <View testID="chg-sign" style={{ gap: space[3] }}>
-              {/* #3744 (founder: «Да показывать сумму»): the client signs a sum they see — «Итого +$X» over the pad, in THEIR
-                  language; the tech sees it here only, at the client's signature (nowhere else in the sheet) */}
-              <View testID="chg-sign-total">
-                <RowView style={{ justifyContent: "space-between" }}>
-                  <T v="heading">
-                    {tFor(docLanguageFor(db, { customerId }))("chg.total")}
-                  </T>
-                  <T v="title" tabular>
-                    {`${amountCents < 0 ? "−" : "+"}${money(Math.abs(amountCents))}`}
-                  </T>
-                </RowView>
-              </View>
-              {/* #3866: the client signs here — what follows is said to them, in THEIR language (rule 7, #3646) */}
-              {newInvoice !== null ? (
-                <View testID="chg-new-invoice">
-                  <T v="caption" tone="mut">
-                    {tFor(docLanguageFor(db, { customerId }))("chg.newInvoiceClient", { amount: money(newInvoice) })}
-                  </T>
-                </View>
-              ) : null}
-              {/* #3867: the client signs a minus past what they paid — told in THEIR language what is owed back to them */}
-              {creditNote ? (
-                <View testID="chg-credit-note">
-                  <T v="caption" tone="mut">
-                    {tFor(docLanguageFor(db, { customerId }))("chg.creditNoteClient", { amount: money(credit) })}
-                  </T>
-                </View>
-              ) : null}
-              {/* the client signs in THEIR language (rule 7, #3646); another line, sum or client — the consent and the stroke start over */}
-              <I18nOverride lang={docLanguageFor(db, { customerId })}>
-                <ChangeOrderSign company={companyForPortal(store.db, store.companyName ?? "").name} key={JSON.stringify([customerId, amountCents, coLines])} testID="chg-consent" onSign={(svg, shown) => form.submit([...wrongNumbers(), ...problems], () => add(svg, shown))} />
-              </I18nOverride>
-            </View>
-          ) : null}
+          {way === "on_site" && !made ? signing : null}
         </View>
       )}
     </Sheet>

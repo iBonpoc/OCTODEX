@@ -8,7 +8,8 @@
 import type { DB } from "@/data/types";
 import { leadWorkNext } from "@/data/leadWork";
 import { uid } from "@/features/estimateDoc";
-import { dropElement, gutterData, K, KEY, measurementOf, ownFields as own, putElement, putSaved, withGutterData } from "../data";
+import { settle } from "./agreed";
+import { dropElement, gutterData, storedData, K, KEY, measurementOf, ownFields as own, putElement, putSaved, withGutterData } from "../data";
 import type { ElementRow, MeasurementRow, MeasurementStore } from "./model";
 
 type ModuleOp = (module: string, change: { kind: string; payload: Record<string, unknown>; apply: (d: DB) => DB; coalesceKey?: string; made?: string[]; now?: true }) => unknown;
@@ -88,8 +89,10 @@ export function makeModuleStore(get: () => StoreLike, id: string, now = () => ne
       }
       // what the screen holds now is what its next change is counted from (#811 review: also when nothing changed here)
       base = mineNow;
-      for (const e of ch.save) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
-      for (const x of ch.remove) send(K.eRemove, { id: x }, (d) => withGutterData(d, dropElement(x)));
+      // #5522: agreed changes lie over this drawing — what everybody sees goes into the elements first, then the edit over it (canvas/agreed.ts)
+      const over = drawingChanged ? settle(storedData(db), db.changeOrders, m.id) : null, mine2 = new Set(ch.save.map((e) => e.id)), off = new Set([...ch.remove, ...(over?.remove ?? [])]);
+      for (const e of [...(over?.save ?? []).filter((x) => !mine2.has(x.id)), ...ch.save.map((x) => over?.mark(x) ?? x)]) send(K.eSave, { e: e as ElementRow & Record<string, unknown> }, (d) => drawnOnLead(d, withGutterData(d, putElement(e)), e.id, m.leadId), e.id);
+      for (const x of off) send(K.eRemove, { id: x, ...(over?.co.length ? { co: over.co } : {}) }, (d) => withGutterData(d, dropElement(x, over?.co)));
     },
   };
 }

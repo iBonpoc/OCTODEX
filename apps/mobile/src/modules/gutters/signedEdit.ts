@@ -10,8 +10,9 @@ import { foreignEstimate } from "@/features/foreignDeal";
 import type { DictKey } from "@/i18n";
 import { toElements, type ElementRow } from "./canvas/model";
 import { keepNos, partNos } from "./canvas/partNo";
-import { drawingSigned } from "./canvas/readDrawing";
-import { estimatesOf } from "./estimateLink";
+import { drawingOf, drawingSigned } from "./canvas/readDrawing";
+import { gutterData } from "./data";
+import { estimatesOf, measurementsOfJob } from "./estimateLink";
 import type { Drawing } from "./geometry";
 import { alike } from "./signedChange";
 
@@ -104,6 +105,13 @@ export function editOver(draft: SignedDraft, current: Drawing): { before: Drawin
   const runs = lay(current.runs, is.runs), on = new Set(runs.map((r) => r.id));
   const now: Drawing = { ...current, runs, downspouts: lay(current.downspouts, is.downspouts).filter((x) => on.has(x.runId) || current.downspouts.some((y) => y.id === x.id && !current.runs.some((r) => r.id === y.runId))) };
   return sameDrawing(current, now) ? null : { before: current, now };
+}
+
+/** the drafts of a job's own drawings that still have something to do, over the drawings of now, by what they do («Убрать D3») */
+export function draftsOfJob(db: DB, jobId: ID, edits: readonly SignedDraft[], t: Parameters<typeof signedEditTitle>[0]): { measurementId: ID; what: string }[] {
+  const job = db.jobs.find((j) => j.id === jobId), e = job && db.estimates.find((x) => x.id === job.estimateId), g = gutterData(db);
+  const own = new Set((measurementsOfJob(g, e) ?? []).map((m) => m.id));
+  return edits.filter((d) => own.has(d.measurementId)).flatMap((d) => { const x = editOver(d, drawingOf(g, d.measurementId)); return x ? [{ measurementId: d.measurementId, what: signedEditTitle(t, x.before, x.now) }] : []; });
 }
 
 export const loadEdits = async (key: string): Promise<SignedDraft[]> => cleanEdits(await AsyncStorage.getItem(key).catch(() => null));

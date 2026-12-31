@@ -172,7 +172,7 @@ export function cardSteps(a: {
   sumUnknown?: boolean;
   /** #5146: not his to delete — a technician's phone, a draft the office made or saved after him (the server refuses it) */
   notHis?: boolean;
-}): { main: CardStep | null; more: CardStep[] } {
+}): { main: CardStep | null; /** #5522: in one row with the main one — the client's «no» beside his «yes» */ second?: CardStep; more: CardStep[] } {
   const office = a.role === "director" || a.role === "dispatcher";
   const open = a.status === "draft" || a.status === "sent";
   const known = !a.sumUnknown;
@@ -194,9 +194,9 @@ export function cardSteps(a: {
   if (a.canWrite && a.showMoney && a.status === "sent") more.push("link");
   if (open && a.canWrite && known && main !== "agree") more.push("agree");
   if (main !== "sign" && ((open && a.canWrite && known) || signLater)) more.push("sign");
-  if (office && a.canWrite && a.status === "sent") more.push("decline", "revoke");
+  if (office && a.canWrite && a.status === "sent") more.push(...(main === "agree" ? [] : ["decline" as const]), "revoke");
   if (a.canWrite && a.status === "draft" && !a.notHis) more.push("delete");
-  return { main, more };
+  return { main, ...(main === "agree" ? { second: "decline" as const } : {}), more };
 }
 
 /**

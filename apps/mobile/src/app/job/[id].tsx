@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { useModulePress } from "@/modules/ModulePlaces";
-import { placeActions } from "@/modules/registry";
+import { jobDrafts, placeActions } from "@/modules/registry";
 import { rhythm, space } from "@octo/design-tokens";
 import { jobProfit, useStore } from "@/data/store";
 import { findJob } from "@/data/jobs";
@@ -571,6 +571,8 @@ export default function JobScreen() {
         // the number of the change is never cut off («Изменение заказа …», #5161)
         wrap
         titleNote={co.number}
+        // #5522: what is changed («Убрать D3»), as the document says it — in the client's language
+        subtitle={co.reason?.trim() || undefined}
         figureRight
         // on «Обзор» a declined one has no sum (it is not in the job's — design review: it read as counted in the title's sum)
         value={showMoney && !co.amountHidden && !(place === "overview" && co.status === "declined") ? signed(co.amountCents) : undefined}
@@ -682,6 +684,7 @@ export default function JobScreen() {
       {/* #4259: «Связано», the team and «Тип работы · Метки · Направление» are in «⌄» (one panel on every object) */}
       {/* #3849 (decision #3848): the job's change orders on its main page — the tech finds his own here */}
       {coSection}
+      {showMoney && canAddChangeOrder ? jobDrafts(store.db.company).map(({ key, Rows }) => <Rows key={key} jobId={j.id} />) : null}
       {showMoney && (j.amountCents > 0 || expenses.length > 0) ? (
         <ListGroup separate testID="job-facts">
           <GroupRow testID="job-profit" title={t("proto.job.profitNow")} value={profitWords} chevron onPress={() => open("money")} />

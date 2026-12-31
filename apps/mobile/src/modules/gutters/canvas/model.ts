@@ -98,8 +98,9 @@ const numbers = (a: { seq?: unknown; no?: unknown }): Pick<DrawnRun, "seq" | "no
   return { ...(seq === undefined ? {} : { seq }), ...(no ? { no } : {}) };
 };
 const withoutNumbers = <T extends object>(a: T): T => {
-  if (!("seq" in a) && !("no" in a)) return a;
-  const { seq: _s, no: _n, ...rest } = a as T & { seq?: unknown; no?: unknown };
+  if (!("seq" in a) && !("no" in a) && !("co" in a)) return a;
+  // (`co` — canvas/agreed.ts: of the row, not of the part)
+  const { seq: _s, no: _n, co: _c, ...rest } = a as T & { seq?: unknown; no?: unknown; co?: unknown };
   return rest as T;
 };
 
