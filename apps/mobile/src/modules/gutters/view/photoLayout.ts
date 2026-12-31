@@ -6,9 +6,11 @@
  *  - no end caps, no elbows, no outlets alone, nothing that only comes off: the client sees what he pays for;
  *  - no length and no D number is lost and none lies on another, on a line or on a mark: a tight place takes a leader; no place at all — the line's number stands on
  *    the drawing and its length goes to the table (`unplaced`).
- * The shapes are this file's own: PR 3 of #5555 gives them their place among the document's pages (features/docPages.ts).
+ * The shapes are this file's own and hold the drawing's ids; `photoPage.ts` beside turns them into the page of the document (features/photoPage.ts) — without them.
  */
+import { print } from "@octo/design-tokens";
 import { dec, wholeFt } from "@octo/estimating-engine";
+import type { PhotoInk, PhotoLook } from "@/features/photoPage";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { clipSegment, crosses, overlaps, segmentHitsBox, textWidth, type Box } from "../canvas/labels";
 import { partNos } from "../canvas/partNo";
@@ -17,16 +19,13 @@ import { storyOf } from "../canvas/scene";
 import { findCorners, houseSides, pointOn, runLengthIn, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 
 export type Story = 1 | 2 | 3 | 4;
-/** the colours by name only (stage 0 п.3): who draws the page knows them, nobody can put his own in */
-export type PhotoInk = "story1" | "story2" | "story3" | "story4" | "downspout" | "corner";
-/** how a storey's line looks besides its colour */
-export type LineLook = "plain" | "core" | "dots" | "dashes";
-export const STORY_LOOK: Readonly<Record<Story, LineLook>> = { 1: "plain", 2: "core", 3: "dots", 4: "dashes" };
+/** a storey's line without its colour */
+export const STORY_LOOK: Readonly<Record<Story, PhotoLook>> = { 1: "plain", 2: "core", 3: "dots", 4: "dashes" };
 const inkOf = (s: Story): PhotoInk => `story${s}`;
 
 export type PhotoItem =
   /** `sw` — the whole width, its dark outline `edge` on each side within it: the outline is as thin on a wide line as on any other, else it hides the colour of the storey below */
-  | { t: "gutter"; id: string; x1: number; y1: number; x2: number; y2: number; sw: number; edge: number; ink: PhotoInk; look: LineLook }
+  | { t: "gutter"; id: string; x1: number; y1: number; x2: number; y2: number; sw: number; edge: number; ink: PhotoInk; look: PhotoLook }
   | { t: "lead"; of: string; x1: number; y1: number; x2: number; y2: number }
   | { t: "corner"; id: string; x: number; y: number; r: number; ink: "corner" }
   | { t: "downspout"; id: string; x: number; y: number; /** half of its side */ r: number; ink: "downspout" }
@@ -41,11 +40,8 @@ export interface Unplaced { what: "length" | "ds"; id: string; /** the number on
 export interface PhotoFrame { x: number; y: number; w: number; h: number }
 /** the page's drawing: its width and the sizes on it, in the page's own units (px of a phone, pt of a paper) */
 export interface PhotoSheet { w: number; /** the smallest text of the sheet: no word is ever smaller */ fs: number; line: number; corner: number; ds: number }
-/** the two layouts (stage 0 п.5): a phone of 390 — text ≥ 12 px; a Letter / A4 page — ≥ 10 pt. (PR 2 of #5555 takes them to the design tokens) */
-export const PHOTO_SHEETS = {
-  phone: { w: 358, fs: 12, line: 5, corner: 4, ds: 4 },
-  paper: { w: 516, fs: 10, line: 6, corner: 4.5, ds: 5 },
-} as const satisfies Record<string, PhotoSheet>;
+/** the two layouts (stage 0 п.5): a phone of 390 — text ≥ 12 px; the paper — ≥ 10 pt (`print.photo`, DS §19.2а) */
+export const PHOTO_SHEETS = { phone: print.photo.phone, paper: print.photo.paper } as const satisfies Record<string, PhotoSheet>;
 
 export interface PhotoLayout { w: number; h: number; items: PhotoItem[]; unplaced: Unplaced[] }
 

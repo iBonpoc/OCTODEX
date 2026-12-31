@@ -8405,4 +8405,17 @@ export const en: Dict = {
   "mod.gutters.tg.help.ds": "This is the window of one downspout on the drawing: what it is made of, where the water goes and what happens to the old one.\n\nThe parts and the estimate are counted from it.\n\nSet the elbows, the storey and the bottom. “Tear-off”: “Yes” takes the old downspout down, “None” keeps it. If the gutter has a tear-off, “Yes” is already chosen here. Then “Save”.",
   "mod.gutters.tg.help.outlet": "This is the window of one outlet: a hole in the gutter with no downspout under it.\n\nThe water of an upper gutter goes into a lower one this way.\n\nNeed a pipe — tap “Put downspout”. With a gutter below, turn the splash guard on so the water does not splash out.",
   "mod.gutters.tg.help.corner": "This is the window of a corner where two gutters meet.\n\nThe part and the cut are counted by the kind of the corner.\n\nCheck whether it is “Outside” or “Inside”. Water of two roofs meets in an inside corner — a splash guard goes there; not needed — turn it off. Then “Save”.",
+  // #5555: the client's page with the drawing over the photo of the house
+  "mod.gutters.photoPage.title": "Your gutter layout",
+  "mod.gutters.photoPage.ds": "Downspouts",
+  "mod.gutters.photoPage.corners": "Corners",
+  "mod.gutters.photoPage.out": "{n} outside",
+  "mod.gutters.photoPage.in": "{n} inside",
+  "mod.gutters.photoPage.also": "Also included",
+  "mod.gutters.photoPage.optional": "{q} more — optional",
+  "mod.gutters.photoPage.optionalRow": "Optional",
+  "mod.gutters.photoPage.byNo": "Lengths by number",
+  "mod.gutters.photoPage.off": "No room on the drawing",
+  "mod.gutters.photoPage.line": "Gutter {n}",
+  "mod.gutters.photoPage.only": "Only the marked edges are included in this estimate.",
 };
