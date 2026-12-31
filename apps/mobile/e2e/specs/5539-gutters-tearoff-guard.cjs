@@ -8,7 +8,7 @@
  * - the splash guard is in the window of the inside corner, with its words.
  */
 const { settle } = require("../settle.cjs");
-const { pressEscUntilClosed, waited } = require("../sheet.cjs");
+const { pressEscUntilClosed } = require("../sheet.cjs");
 const { enableGutters, pastDoubleTap, canvasAt, pickTool, sheetGone, doubleTap } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5539";
 
@@ -35,12 +35,12 @@ exports.run = async (h) => {
   await settle(p);
 
   const kept = () => p.evaluate(([k, m]) => Object.fromEntries(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && !x.deletedAt).map((x) => [x.id.slice(m.length + 1), x.attrs])), [KEY, M]);
+  const walls = (a) => Object.entries(a).filter(([k]) => k[0] === "w").map(([, v]) => v);
   /** the drawing as the phone keeps it comes to `f` (it is written a moment after the edit) */
   const is = async (f, what) => {
-    const ok = await waited(p.waitForFunction(([k, m, src]) => {
-      const a = Object.fromEntries((JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements || []).filter((x) => x.measurementId === m && !x.deletedAt).map((x) => [x.id.slice(m.length + 1), x.attrs]));
-          return new Function("walls", `return (${src})`)(walls)(a);
-    }, [KEY, M, f.toString()], { timeout: 5000 }));
+    const till = Date.now() + 5000;
+    let ok = false;
+    while (!(ok = !!f(await kept())) && Date.now() < till) await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
     h.expect(ok, ok ? what : `${what} (${JSON.stringify(Object.entries(await kept()).map(([k, { tearOff, tearOffBy, guardsIn, guardBy }]) => [k, tearOff, tearOffBy, guardsIn, guardBy]))})`);
   };
   const count = (sel) => p.locator(`[data-testid="draw-svg"]:visible ${sel}`).count();
