@@ -225,9 +225,10 @@ export interface ModuleRead {
   /** its rows by id (a table of snapshots: nothing there is taken out) */
   byId?(table: string, cols: string, ids: readonly string[]): Promise<Record<string, unknown>[]>;
   /** the module's own reader on the server (public.<fn>(company) → id, doc); null — a server that has none yet */
-  rpc?(fn: string): Promise<Record<string, unknown>[] | null>;
+  rpc?(fn: string, args: { p_company_id: string }): Promise<Record<string, unknown>[] | null>;
   /** `source` of the lines (what a module wrote in them) of the estimates of the company's open jobs */
   sources?: readonly unknown[];
+  companyId?: string;
   /** this module's data as the phone has it: what never changes is not read again, and stays when only its own read failed */
   had?: unknown;
 }
