@@ -68,7 +68,7 @@ exports.run = async (h) => {
   const bar = await tid("draw-toolbar").innerText();
   const phone = (h.layout?.width ?? 390) < 600;
   h.expect(!/Gutter|Downspout|Назад|Вперёд|Этаж|Свойства/.test(bar), `no words on the toolbar (${bar.replace(/\n/g, " | ")})`);
-  for (const [id, w] of [["draw-tool-line", "Gutter"], ["draw-tool-ds", "Downspout"], ["draw-story", "Этаж"], ["draw-undo", "Назад"], ["draw-redo", "Вперёд"]]) {
+  for (const [id, w] of [["draw-tool-line", "Gutter"], ["draw-tool-ds", "Downspout"], ["draw-story", "этаж"], ["draw-undo", "Назад"], ["draw-redo", "Вперёд"]]) {
     const name = (await tid(id).getByRole("button").getAttribute("aria-label")) || "";
     h.expect(name.includes(w), `${id} is named «${w}» (${name})`);
   }
