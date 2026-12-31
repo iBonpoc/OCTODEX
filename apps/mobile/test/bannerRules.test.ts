@@ -49,9 +49,9 @@ describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () 
     const bad: BannerProps = { tone: "bad", title: "x", dismiss: { label: "Так задумано", onPress: () => {} } };
     expect([warn.tone, bad.tone]).toEqual(["warn", "bad"]);
   });
-  it("the full banner: words under the text on the phone, at the right from 820; nothing to say — nothing under", () => {
+  it("#5562: the full banner's words stand under the text on every width; nothing to say — nothing under", () => {
     expect(bannerLayout({ compact: false, side: false, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false, chevron: false });
-    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false, chevron: false });
+    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false, chevron: false });
     expect(bannerLayout({ compact: false, side: false, action: false, dismiss: false }).under).toBe(false);
   });
   it("compact on the phone: no word next to the title (it was cut to «Нет фото до н…», design review) — all in «⋯», the line is the action", () => {
@@ -68,8 +68,8 @@ describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () 
     expect(bannerLayout({ compact: true, side: false, action: true, dismiss: false, wordsInMenu: true }).chevron).toBe(true);
     // with a decision too: the words in «⋯», no «›»
     expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true, wordsInMenu: true })).toEqual({ inline: [], menu: ["action", "dismiss"], under: false, rowAction: true, chevron: false });
-    // only for the compact one: a full banner keeps its words at the right
-    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: false, wordsInMenu: true })).toEqual({ inline: ["action"], menu: [], under: false, rowAction: false, chevron: false });
+    // only for the compact one: a full banner keeps its words under the text
+    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: false, wordsInMenu: true })).toEqual({ inline: ["action"], menu: [], under: true, rowAction: false, chevron: false });
   });
   it("#4403: the title takes the line unless a compact banner from 820 has words in it — «⋯» at the right end at every width", () => {
     expect(titleGrows({ compact: true, side: true, inline: 1 })).toBe(false);

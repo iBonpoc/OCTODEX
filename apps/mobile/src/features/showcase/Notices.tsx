@@ -77,6 +77,8 @@ export function NoticesSection() {
           <T v="heading">{t("ds.banner.title")}</T>
           <T v="caption" tone="mut">{t("ds.banner.hint")}</T>
           <Banner tone="warn" testID="showcase-banner-warn" title={t("ds.banner.warnTitle")} hint={t("ds.banner.warnHint")} action={{ label: t("ds.banner.warnBtn"), onPress: () => setPressed(t("ds.banner.warnBtn")) }} />
+          {/* #5562 (Б9): two words — equal halves under the text, the decision left, the action right */}
+          <Banner tone="warn" testID="showcase-banner-pair" title={t("ds.banner.compactTitle")} hint={t("ds.banner.compactHint")} action={{ label: t("ds.banner.compactBtn"), onPress: () => setPressed(t("ds.banner.compactBtn")) }} dismiss={{ label: t("ds.banner.dismiss"), onPress: () => setPressed(t("ds.banner.dismiss")) }} />
           {/* #4403 (§15.3): compact with `wordsInMenu` — the words in «⋯» at every width, a press on the line is the action: the title
               with its count stays whole (the estimate editor's «Нет цены: 1 · себестоимости: 2», #5146: `facts` — each count keeps whole) */}
           <Banner

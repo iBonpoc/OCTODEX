@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, keptPairLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, halvesLayout, keptPairLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -198,5 +198,20 @@ describe("unit:pairLayout — three ways in a row (#5374, `ButtonPair first`)", 
   });
   it("where the thirds hold them — the icons stay", () => {
     expect(keptPairLayout(ways(["Звонок", "Письмо", "SMS"]), 440)).toBe("row");
+  });
+});
+
+describe("unit:pairLayout — halves (#5562): a Banner's words, equal across the card", () => {
+  const two = [{ label: "Оставить так" }, { label: "Поставить цены" }];
+  it("a row on the phone and on a wide column alike — never «by words»", () => {
+    expect(halvesLayout(two, 332)).toBe("row");
+    expect(halvesLayout(two, 1144)).toBe("row");
+  });
+  it("a bigger system text — a column", () => {
+    expect(halvesLayout(two, 332, component.buttonRow.twoRowsFromScale)).toBe("column");
+  });
+  it("a label longer than its half — two lines, still a row; one button — the column (full width)", () => {
+    expect(halvesLayout([{ label: "Взять цену из каталога" }, { label: "Открыть работу" }], 319)).toBe("wrap");
+    expect(halvesLayout([two[0]!], 319)).toBe("column");
   });
 });

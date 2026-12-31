@@ -32,6 +32,14 @@ exports.run = async (h) => {
   h.expect(/Модуль не подключён — только просмотр/.test(await vis("showcase-banner-warn").innerText()), "the warn banner says its state");
   h.expect((await p.getByTestId("showcase-banner-warn-close").count()) === 0, "a warn banner has no «✕»");
   await vis("showcase-banner-info-close").waitFor({ timeout: 3000 });
+  // #5562 (Б9): the words under the text across the whole card — one full width, two equal halves, the decision left
+  const frame = async (id) => (await vis(id).boundingBox());
+  const card = await frame("showcase-banner-warn");
+  const one = await frame("showcase-banner-warn-action");
+  h.expect(card.width - one.width <= 28, `one word takes the card's width (${one.width} of ${card.width})`);
+  const left = await frame("showcase-banner-pair-dismiss");
+  const right = await frame("showcase-banner-pair-action");
+  h.expect(Math.abs(left.width - right.width) <= 1 && Math.abs(left.y - right.y) <= 1 && left.x < right.x, `two equal words in a row, the decision left (${left.x}+${left.width}, ${right.x}+${right.width})`);
   await vis("showcase-banner-warn-action").getByRole("button", { name: "Подключить" }).click();
   h.expect((await last()).trim() === "Нажато: Подключить", `the banner's action answers: ${await last()}`);
   await vis("showcase-banner-info-close").getByRole("button", { name: "Скрыть" }).click();
