@@ -67,6 +67,13 @@ describe("unit:gutterPhotoPage5555", () => {
     expect([r.title, r.note]).toEqual(["Gutter", "Copper · by hand"]);
   });
 
+  it("часть строк вида скрыта — вид назван, числа нет", () => {
+    const d = named(docOf(A)), h: EstimateDoc = { ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.map((l) => (/^(?=.*work=downspout)(?=.*story=2)/.test((l as unknown as { source: { key: string } }).source.key) ? { ...l, clientVisible: false, unitPriceCents: 0 } : l)) })) } as EstimateDoc;
+    const r = pageOf(A, fA, h).parts[1]!.rows[0]!;
+    expect([r.title, r.value, r.more, r.sub]).toEqual(["Downspouts", "90 ft", undefined, undefined]);
+    expect(JSON.stringify(pageOf(A, fA, h))).not.toMatch(/undefined|NaN/);
+  });
+
   it("варианты сметы разные — таблицы каждого под его именем; одинаковые — один раз", () => {
     const d = named(docOf(A)), o = d.options[0]!, two = (lines: typeof o.lines) => ({ ...d, options: [{ ...o, name: "Good" }, { ...o, id: "o2", name: "Better", lines }] }) as EstimateDoc;
     expect(pageOf(A, fA, two(o.lines)).parts).toHaveLength(3);

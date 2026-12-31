@@ -7,6 +7,7 @@
  *  - feet are billed up to a whole foot, line by line, so the storeys may not add up to the total: then no storey says its feet.
  *  - a line changed for another («Заменить» keeps the module's `source`) or renamed is no more what its key says: its quantity counts, its name is said, the
  *    properties, storey and corner kind of the key are not.
+ *  - a thing whose lines are partly hidden or measured in something else is named without a number: «3» beside six on the picture is not true.
  * Apart from them, never in one object with what the client reads, — `layoutDiffs`: where the drawing and the lines do not agree, for the warning before the
  * estimate is sent. Hidden lines count there: hidden is on purpose.
  */
@@ -20,7 +21,7 @@ import { matchKey } from "../prices";
 import { onPage, sound, type Story } from "./photoLayout";
 
 /** a kind of gutter, downspout or guard: its line's name, the properties of its key (profile, size, material, colour …) for the small words in brackets — none of a replaced line */
-export interface KindFact extends Choice { key: string; name: string; attrs: Record<string, string>; ft: number }
+export interface KindFact extends Choice { key: string; name: string; attrs: Record<string, string>; ft?: number }
 /** what the client may add himself; `selected` — it is ticked: the estimate's sum has it, the totals of this page still say it apart */
 export interface Choice { optional?: true; selected?: true }
 /** pieces: in the estimate, and those the client may add (`selected` — so many of them are ticked) */
@@ -30,19 +31,19 @@ export interface GuardFact extends KindFact { /** the storeys it is drawn on; no
 export interface Facts {
   optionId: string;
   name: string;
-  /** `ft` — without what the client may add; one row a kind when they differ */
-  gutter?: { ft: number; kinds: KindFact[] };
+  /** `ft` — without what the client may add; one row a kind when they differ. No `ft` (here and below, no `count`) — not all of its lines are said */
+  gutter?: { ft?: number; kinds: KindFact[] };
   /** every storey that is drawn or paid for; no `ft` — the storeys do not add up to the total */
   floors: { story: Story; ft?: number }[];
   /** `count` — absent when the estimate has no line that counts them (only their feet); no `floors` — a line does not say its storey */
   downspouts?: Partial<CountFact> & { ft?: number; kinds: KindFact[]; /** `nos` — the drawing's own D numbers; none — another number of them is in the line */ floors: (CountFact & { story: Story; nos?: number[] })[] };
-  rainChain?: Choice & { ft: number; nos: number[] };
+  rainChain?: Choice & { ft?: number; nos: number[] };
   /** `outside` + `inside` = `count`, or neither is said */
-  corners?: CountFact & { outside?: number; inside?: number };
+  corners?: Partial<CountFact> & { outside?: number; inside?: number };
   /** the old system comes off: one position, no feet */
   removal?: Choice;
   guard: GuardFact[];
-  splashGuard?: CountFact;
+  splashGuard?: Partial<CountFact>;
 }
 /** for who sends the estimate, never for the client */
 export interface OptionDiffs {
@@ -51,7 +52,7 @@ export interface OptionDiffs {
   /** lines the client sees that are of no measurement: typed by hand, or of another one — not on this page */
   others: number;
 }
-export type Diff = QtyDiff | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string; /** the line is measured in something else now: its number is not on the page */ unit?: { was: string; now: string } };
+export type Diff = QtyDiff | { /** some lines of a thing are hidden from the client, the others are not: the page names it without a number */ what: "partHidden"; part: Is; lines: string[] } | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string; /** the line is measured in something else now: its number is not on the page */ unit?: { was: string; now: string } };
 export interface QtyDiff {
   what: "gutter" | "gutterKind" | "gutterFloor" | "downspouts" | "downspoutFloor" | "corners" | "cornerKind" | "removal" | "guard" | "guardKind" | "splashGuard";
   story?: Story;
@@ -76,7 +77,7 @@ const attrsOf = (key: string): Record<string, string> => Object.fromEntries(key.
 const piece = (key: string, qty: Dec): Piece => { const at = attrsOf(key); return { is: isOf(at), key, at, story: storyOf(Number(at.story)) as Story, qty }; };
 
 /** what the line of a key is of, on this page; any other part — nothing */
-type Is = "gutter" | "install" | "downspout" | "dsWork" | "chain" | "corner" | "removal" | "guard" | "splash";
+export type Is = "gutter" | "install" | "downspout" | "dsWork" | "chain" | "corner" | "removal" | "guard" | "splash";
 function isOf(at: Readonly<Record<string, string>>): Is | undefined {
   switch (at.work) {
     case "install": return "install";
@@ -100,6 +101,11 @@ function isOf(at: Readonly<Record<string, string>>): Is | undefined {
 
 const hiddenLine = (l: CustomLine) => l.clientVisible === false && l.unitPriceCents === 0; // (one with a price is a visible one: the engine's rule)
 
+/** «lf», «LF», «FT » are feet as well */
+const unitOf = (u: unknown) => { const x = String(u ?? "").trim().toLowerCase().replace(/\.$/, ""); return x === "lf" ? "ft" : x; };
+/** some of its lines the client does not see, or their number is of another unit; the rest he sees */
+const partly = (rs: readonly Row[], why: (r: Row) => boolean) => rs.some(why) && rs.some((r) => !r.hidden && r.qty.gt(0));
+
 /** the lines of the measurement in an option, those the engine counts (an emptied one is none); a quantity that is no number, nothing or less — no line */
 function rowsOf(lines: readonly CustomLine[], measurementId: string): Row[] {
   return activeLines([...lines]).flatMap((l): Row[] => {
@@ -111,7 +117,7 @@ function rowsOf(lines: readonly CustomLine[], measurementId: string): Row[] {
     if (!qty.isFinite() || !qty.gt(0)) return [];
     const p = piece(s.key, qty), base = { ...p, id: l.id, name: l.name, optional: !!l.optional, selected: !!l.optional && !!l.selected, hidden: hiddenLine(l) };
     // measured in something else (the unit is changed in the line itself, its name stays): its number is no feet and no pieces of this
-    const unit = typeof s.unit === "string" && l.unit !== s.unit ? { was: s.unit, now: l.unit } : undefined;
+    const unit = typeof s.unit === "string" && unitOf(l.unit) !== unitOf(s.unit) ? { was: s.unit, now: l.unit } : undefined;
     if (!unit && (typeof s.name !== "string" || l.name === s.name)) return [base];
     // another thing in its place
     return [{ ...base, was: typeof s.name === "string" ? s.name : l.name, key: `~${l.name}`, at: {}, story: undefined, ...(unit ? { unit, qty: ZERO } : {}) }];
@@ -148,53 +154,56 @@ export function layoutFacts(doc: Doc, measurementId: string, drawing: Drawing): 
   const drawnStories = [...new Set(storyByRun.values())];
 
   const options = doc.options.map((o): Facts => {
-    const seen = rowsOf(o.lines, measurementId).filter((r) => !r.hidden && r.qty.gt(0));
+    const rows = rowsOf(o.lines, measurementId), seen = rows.filter((r) => !r.hidden && r.qty.gt(0));
+    const part = (is: Is) => partly(rows.filter((r) => r.is === is), (r) => r.hidden || !!r.unit);
+    /** its kinds, without feet when not all of its lines are said */
+    const kindsOf = (is: Is): KindFact[] => (part(is) ? kinds(of(is)).map(({ ft: _ft, ...k }) => k) : kinds(of(is)));
     const of = (is: Is) => seen.filter((r) => r.is === is);
     const must = (rs: readonly Row[]) => rs.filter((r) => !r.optional);
     const byStory = (rs: readonly Row[]) => { const m = new Map<Story, Dec>(); for (const r of rs) if (r.story) m.set(r.story, (m.get(r.story) ?? ZERO).add(r.qty)); return m; };
 
     const gutter = of("gutter"), total = sum(must(gutter)), install = byStory(must(of("install")));
-    const adds = gutter.length > 0 && install.size > 0 && sum([...install.values()].map((qty) => ({ qty }))).sub(total).abs().lt("0.01");
+    const adds = gutter.length > 0 && install.size > 0 && !part("gutter") && !part("install") && sum([...install.values()].map((qty) => ({ qty }))).sub(total).abs().lt("0.01");
     // a storey only the client may add has no feet among those that add up to the total
     const stories = [...new Set<Story>([...drawnStories, ...install.keys()])].sort();
 
     const dsFt = of("downspout"), dsWork = of("dsWork"), dsStories = [...new Set(dsWork.flatMap((r) => r.story ?? []))].sort();
     const chain = of("chain"), corners = of("corner"), removal = of("removal"), splash = of("splash");
-    const cornerCount = count(corners), said = !cornerCount.optional && corners.length > 0;
+    const cornerCount = count(corners), said = !cornerCount.optional && corners.length > 0 && !part("corner");
     // bought corners say themselves which they are; those cut on site (one line for all) and at a bay — as drawn, while the line and the drawing agree
     const turns = !said ? {} : corners.every((r) => r.at.corner === "out" || r.at.corner === "in")
       ? { outside: n4(sum(corners.filter((r) => r.at.corner === "out"))), inside: n4(sum(corners.filter((r) => r.at.corner === "in"))) }
       : cornerCount.count === page.corners.length && corners.every((r) => r.was === undefined) && !unlike(corners, drawn("corner"), (x) => x.at.corner ?? "").length
         ? { outside: page.corners.length - inside, inside } : {};
-    const guard = kinds(of("guard")).map((g): GuardFact => {
+    const guard = kindsOf("guard").map((g): GuardFact => {
       const own = drawn("guard").filter((p) => p.key === g.key), on = page.runs.filter((r) => guardShare(r) > 0);
       // (one kind of guard on the drawing: whose storeys they are is known)
-      const sure = own.length > 0 && drawn("guard").every((p) => p.key === g.key) && agrees(dec(g.ft), sum(own));
+      const sure = g.ft !== undefined && own.length > 0 && drawn("guard").every((p) => p.key === g.key) && agrees(dec(g.ft), sum(own));
       return { ...g, ...(sure ? { stories: [...new Set(on.map((r) => storyByRun.get(r.id)!))].sort() } : {}) };
     });
 
     return {
       optionId: o.id,
       name: o.name,
-      ...(gutter.length ? { gutter: { ft: n4(total), kinds: kinds(gutter) } } : {}),
+      ...(gutter.length ? { gutter: { ...(part("gutter") ? {} : { ft: n4(total) }), kinds: kindsOf("gutter") } } : {}),
       floors: stories.map((story) => ({ story, ...(adds && install.has(story) ? { ft: n4(install.get(story)!) } : {}) })),
       ...(dsFt.length || dsWork.length ? {
         downspouts: {
-          ...(dsWork.length ? count(dsWork) : {}),
-          ...(dsFt.length ? { ft: n4(sum(must(dsFt))) } : {}),
-          kinds: kinds(dsFt),
+          ...(dsWork.length && !part("dsWork") ? count(dsWork) : {}),
+          ...(dsFt.length && !part("downspout") ? { ft: n4(sum(must(dsFt))) } : {}),
+          kinds: kindsOf("downspout"),
           // a line whose storey is not known (renamed, replaced): the storeys would not add up to the count, so none is said
-          floors: dsWork.some((r) => !r.story) ? [] : dsStories.map((story) => {
+          floors: part("dsWork") || dsWork.some((r) => !r.story) ? [] : dsStories.map((story) => {
             const rs = dsWork.filter((r) => r.story === story), nos = nosAt(story);
             return { story, ...count(rs), ...(sum(rs).eq(nos.length) ? { nos } : {}) };
           }),
         },
       } : {}),
-      ...(chain.length ? { rainChain: { ft: n4(sum(chain)), ...choice(chain), nos: page.downspouts.filter((x) => x.chain).map((x) => page.no.ds.get(x.id)!).sort((a, b) => a - b) } } : {}),
-      ...(corners.length ? { corners: { ...cornerCount, ...turns } } : {}),
+      ...(chain.length ? { rainChain: { ...(part("chain") ? {} : { ft: n4(sum(chain)) }), ...choice(chain), nos: page.downspouts.filter((x) => x.chain).map((x) => page.no.ds.get(x.id)!).sort((a, b) => a - b) } } : {}),
+      ...(corners.length ? { corners: part("corner") ? {} : { ...cornerCount, ...turns } } : {}),
       ...(removal.length ? { removal: choice(removal) } : {}),
       guard,
-      ...(splash.length ? { splashGuard: count(splash) } : {}),
+      ...(splash.length ? { splashGuard: part("splash") ? {} : count(splash) } : {}),
     };
   });
   const bare = options.map(({ optionId: _i, name: _n, ...f }) => JSON.stringify(f));
@@ -220,6 +229,8 @@ function unlike(l: readonly Piece[], d: readonly Piece[], by: (x: Piece) => stri
 function diffsOf(rows: readonly Row[], drawn: ReturnType<typeof drawnParts>): Diff[] {
   const out: Diff[] = [], of = (is: Is) => rows.filter((r) => r.is === is);
   for (const r of rows) if (r.is && r.was !== undefined) out.push({ what: "replaced", lineId: r.id, was: r.was, now: r.name, ...(r.unit ? { unit: r.unit } : {}) });
+  // (the removal is one position without a number: a hidden line of it changes nothing)
+  for (const is of ["gutter", "install", "downspout", "dsWork", "chain", "corner", "guard", "splash"] as const) if (partly(of(is), (r) => r.hidden)) out.push({ what: "partHidden", part: is, lines: of(is).filter((r) => r.hidden).map((r) => r.id) });
   const say = (what: QtyDiff["what"], d: Dec, l: Dec, of1: Pick<QtyDiff, "story" | "corner"> = {}) => { out.push({ what, ...of1, drawing: n4(d), lines: n4(l) }); };
   const compare = (is: Is, by: (x: Piece) => string) => unlike(of(is), drawn(is), by);
   /** (a replaced line is said already: that its kind is another one is no news) */

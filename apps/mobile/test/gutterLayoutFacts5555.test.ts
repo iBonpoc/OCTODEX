@@ -130,6 +130,34 @@ describe("unit:gutterLayoutFacts5555", () => {
     expect([g.gutter, g.diffs.map((x) => x.what)]).toEqual([undefined, ["replaced", "gutter"]]);
   });
 
+  it("«lf», «LF», «FT » — те же футы: строка не заменена, число на странице есть", () => {
+    for (const unit of ["lf", "LF", "FT ", "ft."]) {
+      const f = one(edit(docOf(A), "part=gutter", () => ({ unit })), A);
+      expect([f.gutter?.ft, f.gutter?.kinds[0]!.attrs.profile, f.diffs], unit).toEqual([238, one(docOf(A), A).gutter!.kinds[0]!.attrs.profile, []]);
+    }
+    expect(one(edit(docOf(A), "part=gutter", () => ({ unit: "ea" })), A).gutter).toBeUndefined();
+  });
+
+  it("часть строк вида скрыта за $0 — его числа нет: «3» при шести на рисунке неправда; отправитель предупреждён", () => {
+    const hide = { clientVisible: false as const, unitPriceCents: 0 }, doc = docOf(A);
+    const ds = one(edit(doc, "work=downspout", (l) => (l.source.key.includes("story=2") ? hide : {})), A), hid = by(doc, "work=downspout").filter((l) => l.source.key.includes("story=2")).map((l) => l.id);
+    expect([ds.downspouts!.count, ds.downspouts!.floors, ds.downspouts!.ft]).toEqual([undefined, [], 90]);
+    expect(ds.diffs).toEqual([{ what: "partHidden", part: "dsWork", lines: hid }]);
+    // two kinds of gutter, one hidden: no total, no feet of the other, no feet of the storeys
+    const two: Drawing = { ...A, runs: A.runs.map((r, i) => (i ? r : { ...r, attrs: { ...r.attrs, color: "bronze" } })) } as Drawing;
+    const g = one(edit(docOf(two), "part=gutter", (l) => (l.source.key.includes("bronze") ? hide : {})), two);
+    expect([g.gutter!.ft, g.gutter!.kinds.map((k) => k.ft), g.floors.some((x) => x.ft !== undefined)]).toEqual([undefined, [undefined], false]);
+    expect(g.diffs).toEqual([expect.objectContaining({ what: "partHidden", part: "gutter" })]);
+    const d = prefab(A), c = one(edit(docOf(d), "corner=in", () => hide), d);
+    expect([c.corners, c.diffs.map((x) => x.what)]).toEqual([{}, ["partHidden"]]);
+  });
+
+  it("часть строк вида в другой единице — тоже без числа, расхождение названо строкой", () => {
+    const f = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { quantity: "1", unit: "job" } : {})), A);
+    expect([f.downspouts!.count, f.downspouts!.floors]).toEqual([undefined, []]);
+    expect(f.diffs).toEqual(expect.arrayContaining([expect.objectContaining({ what: "replaced", unit: { was: "ea", now: "job" } })]));
+  });
+
   it("переименовали работу downspout одного этажа — всего штук как в строках, по этажам не говорим", () => {
     const f = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { name: "Second floor downspouts" } : {})), A);
     expect([f.downspouts!.count, f.downspouts!.floors]).toEqual([6, []]);

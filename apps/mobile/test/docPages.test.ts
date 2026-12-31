@@ -12,6 +12,7 @@ vi.mock("expo-clipboard", () => ({}));
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { clientPages, jsonbTextBytes, numericText, pagesHtml, pagesProblem, withSendablePages, PAGE_LIMITS } from "../src/features/docPages";
+import { docPhoto, photoProblem, type DocPhoto } from "../src/features/photoPageRule";
 import { clientDoc, DEFAULT_SETTINGS } from "../src/features/estimateDoc";
 import { estimateHtml } from "../src/features/estimatePdf";
 import { portalFromEstimate } from "../src/cloud/portal";
@@ -129,5 +130,31 @@ describe("the estimate and its pages", () => {
     expect(withSendablePages(doc(good)).pages).toBe(good);
     const none = doc();
     expect(withSendablePages(none)).toBe(none);
+  });
+});
+
+describe("#5555 PR 3: the drawing over the photo of the house in a page", () => {
+  const withPhoto = fx.cases.find((c) => c.name === "photo: the drawing over the photo goes whole")!.in as { photo: Record<string, unknown>; items: unknown[] }[];
+  it("the module's page as the document keeps it: passes both rules, hundredths, the file by its id only, no title twice", () => {
+    const { file: _f, ...rest } = withPhoto[0]!.photo as unknown as DocPhoto;
+    const p = docPhoto({ title: "Your gutter layout", ...rest, phone: { ...rest.phone, w: 358.123456, items: [{ t: "dot", x: 1 / 3, y: -0.001, r: 4, ink: "corner" }] } }, "0B9A2C1E-5555-4000-8000-00000000ABCD");
+    expect(p).toMatchObject({ file: "0b9a2c1e-5555-4000-8000-00000000abcd", phone: { w: 358.12, items: [{ x: 0.33, y: 0 }] } });
+    expect(p).not.toHaveProperty("title");
+    expect(photoProblem(p)).toBe(false);
+    expect(pagesProblem([{ ...withPhoto[0]!, photo: p }])).toBeNull();
+  });
+  it("more than 1000 shapes in a layout: the first ones are read, writing refused", () => {
+    const dots = Array.from({ length: 1001 }, () => ({ t: "dot", x: 1, y: 1, r: 1, ink: "corner" }));
+    const pg = [{ ...withPhoto[0]!, photo: { ...withPhoto[0]!.photo, paper: { w: 504, h: 400, items: dots } } }];
+    expect(clientPages(pg)[0]!.photo!.paper.items).toHaveLength(1000);
+    expect(pagesProblem(pg)).toBe("photo");
+  });
+  it("an estimate the server would refuse is sent without its pages; a good one keeps the photo's part", () => {
+    expect(clientDoc(doc(withPhoto)).pages![0]!.photo).toEqual(withPhoto[0]!.photo);
+    expect("pages" in withSendablePages(doc([{ ...withPhoto[0]!, photo: { ...withPhoto[0]!.photo, src: "https://x.test" } }]))).toBe(false);
+  });
+  it("until the picture is handed out (PR 4) the paper draws the white drawing of the same page, nothing of the photo", () => {
+    const h = pagesHtml([{ ...(fx.cases[0]!.in as object[])[0], photo: withPhoto[0]!.photo }]);
+    expect(h).toBe(pagesHtml(fx.cases[0]!.in));
   });
 });
