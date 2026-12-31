@@ -5,7 +5,7 @@ vi.mock("@/cloud/client", () => ({ supabase: {} }));
 vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import type { SignedChangeDoc } from "../src/features/changeOrder/signedChange";
-import { boughtText, leaveAsk, madeLineText, signedNotes } from "../src/features/changeOrder/signedChangeWords";
+import { answerText, boughtText, leaveAsk, madeLineText, ownDocText, signedHelp, signedNotes, wayText } from "../src/features/changeOrder/signedChangeWords";
 import { tFor } from "../src/i18n/translate";
 import { confirmLayout } from "../src/ui/confirmLayout";
 
@@ -44,4 +44,25 @@ describe("unit:signedChangeWords5522", () => {
     const a = leaveAsk(t, "Убрать D3"), l = confirmLayout(a.actions, !!a.close);
     expect([a.title, a.close, l.how, l.order.map((x) => x.label)]).toEqual(["Клиент ещё не согласился", "Продолжить правку", "row", ["Убрать правку", "Оставить черновик"]]);
   });
+  it("«?»: where I am with this very change as the example, what for, what to do, what a «no» leaves", () => {
+    const money = (c: number) => `$${c / 100}`, parts = (cents: number, l: "ru" | "en" | "es" = "ru") => signedHelp(tFor(l), "Убрать D3", cents, money).split("\n\n");
+    expect(parts(-14700)).toHaveLength(4);
+    expect(parts(-14700)[0]).toContain("«Убрать D3»: клиент платит на $147 меньше");
+    expect(parts(14700)[0]).toContain("на $147 больше");
+    expect(parts(0)[0]).not.toContain("$");
+    for (const l of ["en", "es"] as const) expect(parts(-14700, l)[0]).toContain("$147");
+  });
+  it("under the total: the signed estimate stays; under each way: what changes and when", () => {
+    expect([-1, 1, 0].map((c) => ownDocText(t, c).split("меняется. ")[1])).toEqual(["Это отдельный документ с минусом.", "Это отдельный документ с доплатой.", "Это отдельный документ, сумма та же."]);
+    expect(wayText(t, "manual")).toContain("изменятся сразу");
+    expect(wayText(t, "on_site")).toContain("изменятся сразу");
+    expect(wayText(t, "link")).toContain("До его ответа всё как было");
+  });
+  it("the card: waiting — what a «no» leaves; declined — all as it was; an ordinary change order and an agreed one — nothing", () => {
+    const co = (status: "draft" | "sent" | "approved" | "declined", part = true) => ({ status, lines: [{ id: "a", name: "x", quantity: "1", unitPriceCents: 1, ...(part ? { made: { role: "part" as const, module: "gutters", of: "m", key: "k" } } : {}) }] });
+    expect(answerText(t, co("sent"))).toContain("Если клиент откажется");
+    expect(answerText(t, co("declined"))).toBe("Чертёж и сумма остались прежними.");
+    expect([co("draft"), co("approved"), co("sent", false), co("declined", false)].map((x) => answerText(t, x))).toEqual([null, null, null, null]);
+  });
+  it("leaving says who sees the draft and that nothing has changed yet", () => expect(leaveAsk(t, "Убрать D3").text).toBe("Убрать D3: черновик видите только вы. Чертёж и сумма пока прежние."));
 });

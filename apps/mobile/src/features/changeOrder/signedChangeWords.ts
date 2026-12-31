@@ -1,7 +1,7 @@
 /** #5522: what a person is told about a change of the signed work before the client is asked, and the question on leaving it. Pure: test/signedChangeWords5522.test.ts */
 import type { DictKey } from "@/i18n";
 import type { ConfirmAsk } from "@/ui/confirmLayout";
-import type { ChangeOrderLine } from "@/data/types";
+import type { ChangeOrder, ChangeOrderLine } from "@/data/types";
 import type { boughtAlready, SignedChangeDoc, SignedCheck, SignedLeft } from "./signedChange";
 
 type Say = (key: DictKey, p?: Record<string, string | number>) => string;
@@ -47,3 +47,24 @@ export const leaveAsk = (t: Say, what: string): ConfirmAsk => ({
     { key: "keep", label: t("chg.sig.leave.keep"), tone: "primary", testID: "chg-leave-keep" },
   ],
 });
+
+type Way = "manual" | "on_site" | "link";
+const WAY: Record<Way, DictKey> = { manual: "chg.sig.way.manual", on_site: "chg.sig.way.onSite", link: "chg.sig.way.link" };
+/** under «Согласие клиента»: what each way gives, and when the sum and the drawing change */
+export const wayText = (t: Say, way: Way): string => t(WAY[way]);
+
+/** under the total: the signed estimate stays, this is a document of its own */
+export const ownDocText = (t: Say, cents: number): string => t(cents < 0 ? "chg.sig.doc.minus" : cents > 0 ? "chg.sig.doc.plus" : "chg.sig.doc.same");
+
+/** the «?» (DS Б7): where I am, what it is for, what to do, what a «no» leaves; the example is this very change. The fourth part (the link) is the sheet's */
+export const signedHelp = (t: Say, what: string, cents: number, money: (cents: number) => string): string =>
+  [
+    [t("chg.sig.help.where"), cents ? t(cents < 0 ? "chg.sig.help.eg.minus" : "chg.sig.help.eg.plus", { what, amount: money(Math.abs(cents)) }) : ""].filter(Boolean).join(" "),
+    t("chg.sig.help.why"),
+    t("chg.sig.help.do"),
+    t("chg.sig.help.no"),
+  ].join("\n\n");
+
+/** the change order's card: the client has not answered, or said no — what the drawing and the sum are now. Only a change made in a drawing */
+export const answerText = (t: Say, co: Pick<ChangeOrder, "status" | "lines">): string | null =>
+  !co.lines.some((l) => l.made?.role === "part") ? null : co.status === "sent" ? t("chg.sig.waiting") : co.status === "declined" ? t("chg.sig.declined") : null;

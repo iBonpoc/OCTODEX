@@ -11,11 +11,12 @@ import { Banner } from "@/ui/banner";
 import { Collapsible } from "@/ui/collapsible";
 import { NumberField } from "@/ui/numberField";
 import type { FieldBinding } from "@/ui/requiredForm";
+import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { SumRow } from "@/ui/sumRow";
 import { Card } from "@/ui/surfaces";
 import { signedLineCents, type SignedChangeDoc } from "./signedChange";
-import { boughtText, madeLineText, signedNotes, type Bought } from "./signedChangeWords";
+import { boughtText, madeLineText, ownDocText, signedNotes, type Bought } from "./signedChangeWords";
 
 export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, onPutKeep, onBadKeep, keepField }: {
   /** «Убрать D3» — the module's words */
@@ -53,6 +54,7 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
         {kept.map((l) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l)} value={signed(signedLineCents(l))} />)}
         {doc.taxCents ? <SumRow label={t("chg.tax")} value={signed(doc.taxCents)} testID="chg-made-tax" /> : null}
         <SumRow strong label={t("chg.total")} value={signed(doc.amountCents)} testID="chg-made-total" />
+        <View testID="chg-own-doc"><T v="caption" tone="mut">{ownDocText(t, doc.amountCents)}</T></View>
       </Card>
       {doc.keepMaxCents > 0 ? <NumberField kind="money" label={t("chg.sig.keepField")} cents={keep} zeroEmpty onChange={onKeep} onBad={onBadKeep} field={keepField} testID="chg-keep" /> : null}
     </View>

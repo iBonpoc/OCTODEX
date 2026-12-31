@@ -10,7 +10,7 @@ import { companyForPortal } from "@/cloud/portal";
 import { NextInvoiceCredit } from "@/features/payments/NextInvoiceCredit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
 import { useStore, type GuardedUndo } from "@/data/store";
@@ -47,6 +47,7 @@ import {
 } from "./changeOrderSheetRule";
 import { ChangeOrderSign } from "./ChangeOrderSign";
 import { SignedChangeForm } from "./SignedChangeForm";
+import { signedHelp, wayText } from "./signedChangeWords";
 import { boughtAlready, type SignedChangeDoc } from "./signedChange";
 import { jobMaterialRows } from "@/features/jobMaterials";
 import { modulePurchaseLines } from "@/modules/registry";
@@ -131,6 +132,7 @@ export function ChangeOrderSheet({
   const makeDoc = made?.doc;
   const doc = useMemo(() => (makeDoc && visible ? makeDoc(keep) : null), [makeDoc, visible, keep]);
   const bought = useMemo(() => (doc && doc.amountCents < 0 ? boughtAlready(jobMaterialRows(db, jobId, modulePurchaseLines(db, jobId)), doc.lines) : []), [doc, db, jobId]);
+  const signedMoney = (cents: number) => `${cents < 0 ? "−" : cents > 0 ? "+" : ""}${money(Math.abs(cents))}`;
   const coLines = made ? (doc?.lines ?? []) : lines.map((l) =>
     toChangeOrderLine(l, showMoney, minus.has(l.id)),
   );
@@ -229,7 +231,7 @@ export function ChangeOrderSheet({
     haptics.success();
     // «Вернуть» takes back the whole of it: the approval and the change order itself (rule 5)
     toast.show(
-      store.online ? t("chg.added") : t("offline.queued"),
+      store.online ? (made ? t("chg.sig.done", { what: made.title, amount: signedMoney(amountCents) }) : t("chg.added")) : t("offline.queued"),
       store.undoTogether([saved.undo, ok.undo]),
     );
     if (credit > 0 && showMoney) onCreditNote?.(saved.id);
@@ -251,7 +253,7 @@ export function ChangeOrderSheet({
       return refused(`chg.err.${r.reason}`);
     }
     haptics.success();
-    toast.show(store.online ? t("chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
+    toast.show(store.online ? t(made ? "chg.sig.sent" : "chg.sentDone") : t("offline.queued"), store.undoTogether([savedUndo, r.undo]));
     made?.onDone("sent", id);
     close();
     router.push(`/change-order/${id}`);
@@ -284,7 +286,9 @@ export function ChangeOrderSheet({
       onClose={close}
       title={page === "catalog" ? t("ue.fromCatalog") : t("chg.title")}
       height="large"
-      help={page === "form" ? { body: t(made ? "chg.sig.help" : showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") } : undefined}
+      help={page !== "form" ? undefined : made
+        ? { body: signedHelp(t, made.title, amountCents, money), ...(wholeJob?.estimateId ? { to: { href: `/estimate/${wholeJob.estimateId}` as Href, label: t("chg.sig.help.to") } } : {}) }
+        : { body: t(showMoney ? "c5280.sheet.changeOrder" : "c5280.tech.changeSheet") }}
       dirty={lines.length > 0 || keep > 0}
       onBack={page === "catalog" ? () => setPage("form") : undefined}
       footer={footer}
@@ -445,10 +449,10 @@ export function ChangeOrderSheet({
             onChange={setWay}
             items={sheetWays(showMoney).map((key) =>
               key === "manual"
-                ? { key, title: t("chg.way.manual"), subtitle: clientName || undefined, icon: "userCheck" as const }
+                ? { key, title: t("chg.way.manual"), subtitle: made ? wayText(t, key) : clientName || undefined, icon: "userCheck" as const }
                 : key === "on_site"
-                  ? { key, title: t("chg.way.onSite"), icon: "signature" as const }
-                  : { key, title: t("chg.way.link"), subtitle: t("chg.way.linkSub"), icon: "send" as const },
+                  ? { key, title: t("chg.way.onSite"), subtitle: made ? wayText(t, key) : undefined, icon: "signature" as const }
+                  : { key, title: t("chg.way.link"), subtitle: made ? wayText(t, key) : t("chg.way.linkSub"), icon: "send" as const },
             )}
           />
           {/* #5161: the yes makes a new invoice — what comes off it by itself; not over the client's signature (the client holds the phone) */}

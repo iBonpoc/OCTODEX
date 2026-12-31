@@ -30,6 +30,7 @@ import { shownLineQty } from "@/features/jobLines";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { StatusNote } from "@/ui/statusNote";
 import { Card, Divider, Empty, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { ObjectScreen } from "@/ui/templates";
 import { useState } from "react";
@@ -38,6 +39,7 @@ import { ChangeOrderSign } from "@/features/changeOrder/ChangeOrderSign";
 import type { ConsentShown } from "@/data/esign";
 import { tFor } from "@/i18n/translate";
 import { haptics } from "@/ui/haptics";
+import { answerText } from "@/features/changeOrder/signedChangeWords";
 import { DeclineSheet } from "@/features/changeOrder/DeclineSheet";
 import { SignedCopy, SignedCopyHost } from "@/features/SignedCopy";
 import { offersChangeOrderCopy } from "@/features/signedCopyRule";
@@ -178,6 +180,7 @@ function ChangeOrderView() {
   const yesNote = newInvoice === null ? undefined : showMoney ? t("chg.newInvoice", { amount: money(newInvoice) }) : t("chg.newInvoiceNoSum");
   // #5372: signed — «PDF клиенту» and the client's copy stand in ONE row in the content, the step's place; else the step as ever
   const copyTo = job.customerId && offersChangeOrderCopy(db, store.role, co) ? job.customerId : undefined;
+  const answer = answerText(t, co);
   const paired = !!copyTo && main?.key === "pdf";
   return (
     <ObjectScreen help={help}
@@ -225,6 +228,8 @@ function ChangeOrderView() {
       ) : null}
       {/* #5330: the client's copy of what they signed, by the word of the signature (under the name) */}
       {copyTo && !paired ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} /> : null}
+      {/* #5522: made in the drawing — what it and the sum are while the client has not said yes */}
+      {answer ? <StatusNote tone="info" testID="co-answer">{answer}</StatusNote> : null}
       <SectionTitle title={t("chg.lines")} />
       <ListGroup testID="co-lines" inset={16}>
         {shown.map((l) => (
