@@ -22,7 +22,9 @@ import { capAfterFlip, endCapAction } from "./endCapAction";
 
 const ICON: Record<"flip" | "remove" | "put", IconKey> = { flip: "repeat", remove: "trash", put: "endCap" };
 
-export function EndSheet({ capOff, side, onCap, onFlip }: {
+export function EndSheet({ capOff, side, onCap, onFlip, fix }: {
+  /** #5546: the gutter's line is short of a way out for its water — done at once by the owner */
+  fix?: { label: string; icon: IconKey; onPress: () => void };
   capOff: boolean;
   /** THIS end's cap side now, as the title («End Cap · L»): the face's row says where it goes after the flip */
   side: "L" | "R";
@@ -38,6 +40,7 @@ export function EndSheet({ capOff, side, onCap, onFlip }: {
   return (
     <View testID="end-sheet" style={{ gap: space[4] }}>
       <ChoiceGroup leadSlot={slot} testID="end-face">
+        {fix ? <ChoiceRow kind="action" testID="end-ds-load" title={fix.label} lead={{ icon: fix.icon }} leadSlot={slot} onPress={fix.onPress} /> : null}
         <ChoiceRow
           kind="action"
           testID="end-flip"

@@ -87,7 +87,7 @@ describe("#4160 PR-B: outlet only on the screens", () => {
     const o = shop.ds.find((x) => x.tag === "O1")!;
     expect(o.outlet).toBe(true);
     expect(o.elbows).toEqual([]);
-    const chip = summaryOf(d, [], null);
+    const chip = summaryOf(d, []);
     expect(chip && chip.kind === "total" ? chip.dsCount : -1).toBe(2);
   });
 });

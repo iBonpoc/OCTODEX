@@ -22,7 +22,7 @@ import { outletKey, outletOptions, outletPatch } from "./outletPick";
 import { ColorField } from "@/ui/colorField";
 import { ToggleRow } from "@/ui/toggleRow";
 import { OptionTiles } from "@/ui/optionTile";
-import { T } from "@/ui/primitives";
+import { T, type IconKey } from "@/ui/primitives";
 import { useSheetClose } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
@@ -181,8 +181,8 @@ function More({ open0, id, label, children }: { open0: boolean; id: string; labe
  * side column.
  */
 export function RunAttrsView({
-  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, onKind, no, ends, onFlip, scope,
-}: { /** #5546: «Повернуть лицевую сторону» — done at once by the owner (the window closes, the toast «Вернуть») */ onFlip?: () => void; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
+  run, onAttrs, onLength, ch = MODULE_CHOICES, forNew, title, lenUnit, onLenUnit, onKind, no, ends, onFlip, scope, fix,
+}: { /** #5546: the line short of water's way out — «Поставить downspout» / «Передвинуть downspout», done at once by the owner */ fix?: { label: string; icon: IconKey; onPress: () => void }; /** #5546: «Повернуть лицевую сторону» — done at once by the owner (the window closes, the toast «Вернуть») */ onFlip?: () => void; /** #4793 (founder 20.12): «Только этот gutter, не весь чертёж» — under the line of which gutter it is, one block */ scope?: string; /** #4100: the rows «Gutter end · L/R ›» of the free ends (draw/endRows.ts); their press closes this window first on the phone */ ends?: { end: 0 | 1; label: string; onPress: () => void }[]; /** #4159: the gutter's number (canvas/partNo.ts) — said in the line under the title, «Gutter № 2 · 23′ 11″» */ no?: number; /** #4154 (founder 10.12): a drawn line — the profile and size are not in sight; «Сменить вид ›» opens their page (`RunKindPage`) */ onKind?: () => void; /** #3919, #3913: the unit picked on this canvas — the length here and in the length window share it */ lenUnit?: LenUnit | null; onLenUnit?: (u: LenUnit) => void; /** spec 72 (#3300): the window's title in the side column (820/1280); on the phone it is the sheet's head — then none here */ title?: string; run: DrawnRun; onAttrs: (p: Partial<RunAttrs>) => void; onLength: (lengthIn: number | null) => void; ch?: Choices; /** «Новые желоба» of this drawing (#1563 PR B): no length, story, corners — the same rows otherwise */ forNew?: boolean; }) {
   const { t } = useI18n();
   const a = run.attrs;
   const profiles = withCurrent(ch.offer.profiles, a.profile);
@@ -200,6 +200,7 @@ export function RunAttrsView({
         </View>
       )}
       {forNew ? null : <ColumnLength run={run} onLength={onLength} fmt={ch.lenFormat} unit={lenUnit} onUnit={onLenUnit} />}
+      {fix ? <ActionRow testID="attr-ds-load" icon={fix.icon} label={fix.label} onPress={fix.onPress} /> : null}
       {/* the profile by its cross-section (#2986): tiles, the names of the supplier's chart; first —
           the sizes offered follow it, and under «Размер» it fell under the window's buttons (crm + design review #3007) */}
       {onKind && !forNew ? (
