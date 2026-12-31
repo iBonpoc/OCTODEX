@@ -32194,9 +32194,55 @@ set local session_replication_role = origin;
 select tst.ok(tst.got831(tst.tok831('c'), 'm:1') is null, 'T831 its file is removed — none');
 update public.files set deleted_at = null where id = tst.f831('b1');
 
+-- whose house: the id in the document proves nothing. Another client of the company (91) with his house (92), a second house of our client (93)
+delete from app.rate_hits;
+insert into public.customers (id, company_id, display_name) values (tst.co_id('831', '91'), tst.co831(), 'T831 Second');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  (tst.co_id('831', '92'), tst.co831(), tst.co_id('831', '91'), '9 Second St', 'Pasadena'), (tst.co_id('831', '93'), tst.co831(), tst.co_id('831', '21'), '3 Third St', 'Pasadena');
+-- (а) a draft with the photo of the first client's house is given to the second one and sent: the pages go with it, the photo does not
+select tst.v831('d', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+select tst.co_as('831', '11'); set role authenticated;
+update public.estimates set customer_id = tst.co_id('831', '91'), property_id = tst.co_id('831', '92') where id = tst.co_id('831', 'd0');
+select public.send_estimate(tst.co_id('831', 'd0')) as t831_second \gset
+reset role; reset request.jwt.claim.sub;
+select tst.ok(public.portal_estimate(:'t831_second') #>> '{doc,pages,0,photo,file}' = tst.f831('a1')::text and tst.got831(:'t831_second', 'm:1') is null, 'T831 a draft given to another client: not the house of the first one');
+-- …only the client was changed: the house is still the first one's
+set local session_replication_role = replica;
+update public.estimates set property_id = tst.co_id('831', '22') where id = tst.co_id('831', 'd0');
+set local session_replication_role = origin;
+select tst.ok(tst.got831(:'t831_second', 'm:1') is null, 'T831 the estimate''s house is not its client''s: none');
+-- (б) a technician writes into his draft the id of a file he does not see; the office sends it
+insert into public.gutter_measurements (id, company_id, property_id, label) values ('9e831000-0000-4000-8000-000000000003', tst.co831(), tst.co_id('831', '92'), 'T831 second house');
+set local session_replication_role = replica;
+insert into public.files (id, company_id, kind, measurement_id, storage_key, upload_status) values (tst.f831('d1'), tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000003', tst.co831() || '/' || tst.f831('d1') || '.jpg', 'uploaded');
+set local session_replication_role = origin;
+select tst.v831('f', 1, '[]'::jsonb);
+set local session_replication_role = replica;
+update public.estimates set created_by = tst.co_id('831', '14') where id = tst.co_id('831', 'f0');
+set local session_replication_role = origin;
+select tst.co_as('831', '14'); set role authenticated;
+select tst.ok(not exists (select 1 from public.files where id = tst.f831('d1')), 'T831 (the technician does not see the file)');
+update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages}', jsonb_build_array(tst.pg831('m:1', tst.f831('d1')::text))) where id = tst.co_id('831', 'f1');
+reset role; reset request.jwt.claim.sub;
+select tst.send831('f');
+select tst.ok(public.portal_estimate(tst.tok831('f')) #>> '{doc,pages,0,photo,file}' = tst.f831('d1')::text and tst.got831(tst.tok831('f'), 'm:1') is null, 'T831 an id written in by a technician: not another client''s house');
+-- every link of the measurement of this photo: its own house first, else its lead's, else the client of the lead
+insert into public.leads (id, company_id, source_id, contact_name, created_by, customer_id, property_id)
+select tst.co_id('831', x), tst.co831(), (select id from public.lead_sources where company_id = tst.co831() limit 1), 'T831 lead', tst.co_id('831', '11'), tst.co_id('831', c), tst.co_id('831', p)
+  from (values ('a1', '21', '22'), ('a2', '21', '93'), ('a3', '21', null), ('a4', '91', null), ('a5', null, null)) v(x, c, p);
+create function tst.house831(p_prop text, p_lead text) returns boolean language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.gutter_measurements set property_id = tst.co_id('831', p_prop), lead_id = tst.co_id('831', p_lead) where id = '9e831000-0000-4000-8000-000000000003';
+  set local session_replication_role = origin;
+  return tst.got831(tst.tok831('f'), 'm:1') is not null;
+end $$;
+select tst.ok(tst.house831(p, l) = w, format('T831 the measurement at %s, its lead %s: %s', p, l, w))
+  from (values ('22', null, true), ('22', 'a4', true), ('92', null, false), ('93', null, false), ('93', 'a1', false), (null, 'a1', true), (null, 'a2', false), (null, 'a3', true), (null, 'a4', false), (null, 'a5', false), (null, null, false)) v(p, l, w);
+
 -- how often: 60 in 10 minutes for a link; a made-up link writes nothing
 delete from app.rate_hits;
-select tst.got831(tst.tok831('f'), 'm:1');
+select tst.got831(tst.tok831('g'), 'm:1');
 select tst.ok(not exists (select 1 from app.rate_hits), 'T831 a made-up link writes no row');
 select count(tst.got831(tst.tok831('c'), 'm:1')) from generate_series(1, 60);
 select tst.ok(tst.got831(tst.tok831('c'), 'm:1') ~ '^\{"wait": \d+\}$', 'T831 the 61st waits');
