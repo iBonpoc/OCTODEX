@@ -754,6 +754,21 @@ export const moduleScreen = (key: string | undefined, screen: string | undefined
 export const moduleHref = (key: string, screen: string) => `/module/${key}/${screen}`;
 
 /**
+ * #5562: one level up of a module's own screen, so its «‹» always says where it goes (nav/hierarchy.ts). The module's tab is a root
+ * (none); its settings and prices (`places.settings`) sit under the module's page «Компания → Модули»; a section
+ * «settings-…» under the settings; anything else under the tab.
+ */
+export function moduleUp(key: string, screen: string): { href: string; labelKey: DictKey } | undefined {
+  const d = defs.get(key);
+  const tab = d?.places?.tab?.({ role: "director" }, undefined)?.[0];
+  if (!d || tab?.href === moduleHref(key, screen)) return undefined;
+  const settings = d.places?.settings?.({ role: "director" }, undefined) ?? [];
+  if (settings.some((a) => a.href === moduleHref(key, screen))) return { href: `/company/modules/${key}`, labelKey: d.nameKey ?? d.titleKey };
+  const root = screen.startsWith("settings-") ? settings.find((a) => a.href === moduleHref(key, "settings")) : tab;
+  return root?.href && root.labelKey ? { href: root.href, labelKey: root.labelKey } : undefined;
+}
+
+/**
  * The e2e runner's mark (e2e/run.cjs, #3615): `"example-off"` — the demo's modules on, without their examples (a module spec
  * counts the drawings it makes); `"off"` — no module switched on (a spec written before the demo had them: the nav, the
  * modules page as a new company sees it); `"on"` — as the site shows it. No mark — the demo as the founder and the site see it

@@ -8,6 +8,7 @@
  * Pure function (no React) — unit-tested in test/hierarchy.test.ts.
  */
 import { findJob } from "@/data/jobs";
+import { moduleUp } from "@/modules/registry";
 import type { DB, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { SETUP_STEPS, stepTitle, type SetupStep } from "@/features/companySetup";
@@ -156,6 +157,20 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       // spec 37: an order of a job sits under its job; one for stock under «Заказы поставщикам»
       const jid = (db.purchaseOrders ?? []).find((o) => o.id === id)?.jobId;
       return jid ? { section: "clients", kind: "po.order", up: toJob(jid) } : { section: "purchase-orders", kind: "po.order", up: { href: "/purchase-orders", label: K("more.buy.row") } };
+    }
+    case "change-order": {
+      // #5562: «Изменение заказа» sits under its job
+      const co = (db.changeOrders ?? []).find((o) => o.id === id);
+      return { section: "clients", kind: "chg.title", up: co ? toJob(co.jobId) : { href: "/jobs", label: K("jobs.title") } };
+    }
+    case "credit-note": {
+      // #5562: a credit is of a job; an unknown one goes to the invoices
+      const cn = (db.creditNotes ?? []).find((o) => o.id === id);
+      return { section: "invoices", kind: "cn.title", up: cn ? toJob(cn.jobId) : invList };
+    }
+    case "module": {
+      const up = moduleUp(id, seg[2] ?? "");
+      return up ? { up: { href: up.href, label: K(up.labelKey) } } : {};
     }
     case "suppliers":
       // spec 36: a supplier sits under «Поставщики»

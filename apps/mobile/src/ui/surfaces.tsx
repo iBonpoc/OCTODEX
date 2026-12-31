@@ -763,8 +763,10 @@ export function Screen({
   const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
   // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
   // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
-  const prev = up ? prevKey(navigation.getState?.(), routeKey) : null;
-  const came = prev ? historyLabel(shownScreen(prev)) : null;
+  // #5562: the word is said for every screen with a «back», also one the hierarchy has no parent for
+  const backKey = hasUp ? prevKey(navigation.getState?.(), routeKey) : null;
+  const prev = up ? backKey : null;
+  const came = backKey ? historyLabel(shownScreen(backKey)) : null;
   const upLabel = came
     ? "label" in came
       ? came.label
@@ -946,7 +948,8 @@ export function Screen({
     ) : avatar ? (
       <HeaderAvatar {...avatar} />
     ) : null;
-  const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
+  // #5562: «‹» is never without its word
+  const parent = kind === "object" && hasUp ? { label: upLabel ?? t("common.back"), onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
