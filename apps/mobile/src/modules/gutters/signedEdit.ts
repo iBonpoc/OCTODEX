@@ -8,8 +8,9 @@ import type { DB, Estimate, ID, Role } from "@/data/types";
 import { canWriteChangeOrder, seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
 import { foreignEstimate } from "@/features/foreignDeal";
 import type { DictKey } from "@/i18n";
-import { fromElements, toElements, type ElementRow } from "./canvas/model";
+import { toElements, type ElementRow } from "./canvas/model";
 import { keepNos, partNos } from "./canvas/partNo";
+import { drawingSigned } from "./canvas/readDrawing";
 import { estimatesOf } from "./estimateLink";
 import type { Drawing } from "./geometry";
 import { alike } from "./signedChange";
@@ -95,7 +96,7 @@ export const sameDrawing = (a: Drawing, b: Drawing): boolean => { const x = byId
  * it — what he took off, put on or changed. What he changed and somebody took off is off. Null — nothing of the draft is left to do.
  */
 export function editOver(draft: SignedDraft, current: Drawing): { before: Drawing; now: Drawing } | null {
-  const was = fromElements(draft.before), is = fromElements(draft.now), a = byId(was), b = byId(is);
+  const was = drawingSigned({ elements: draft.before }), is = drawingSigned({ elements: draft.now }), a = byId(was), b = byId(is);
   const lay = <T extends { id: ID }>(cur: readonly T[], his: readonly T[]): T[] => [
     ...cur.filter((x) => !a.has(x.id) || b.has(x.id)).map((x) => { const y = his.find((v) => v.id === x.id); return y && a.has(x.id) && !alike(a.get(x.id), y) ? y : x; }),
     ...his.filter((y) => !a.has(y.id) && !cur.some((x) => x.id === y.id)),

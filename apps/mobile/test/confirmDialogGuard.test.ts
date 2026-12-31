@@ -18,7 +18,9 @@ describe("design system: ConfirmDialog (DS Б3, #2381)", () => {
     expect(src).toMatch(/onRequestClose=\{\(\) => \(Platform\.OS !== "web" \|\| escDown\.current \? onPick\(back \? back\.key : null\) : undefined\)\}/);
     // #2774: the web's Esc closes it only from a press that went down while it was up (not the keyup of the Esc that asked)
     expect(src).toMatch(/if \(e\.key === "Escape"\) escDown\.current = true;/);
-    expect(src).not.toMatch(/<Pressable[^>]*onPress/);
+    // #5522: only a window whose way back is the «✕» (`close`) is also left by a tap beside it, and that answers nothing
+    expect(src.match(/<Pressable/g)).toHaveLength(1);
+    expect(src).toMatch(/\{ask\?\.close \? <Pressable[^>]*onPress=\{\(\) => onPick\(null\)\}[^>]*\/> : null\}/);
   });
   it("the estimate editor asks with useConfirm; a refused save keeps the edits and says so", () => {
     const src = read("src", "app", "estimate", "new.tsx");
