@@ -15,7 +15,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { SumRow } from "@/ui/sumRow";
 import { Card } from "@/ui/surfaces";
 import { signedLineCents, type SignedChangeDoc } from "./signedChange";
-import { boughtText, signedNotes, type Bought } from "./signedChangeWords";
+import { boughtText, madeLineText, signedNotes, type Bought } from "./signedChangeWords";
 
 export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, onBadKeep, keepField }: {
   /** «Убрать D3» — the module's words */
@@ -44,11 +44,11 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
         <Collapsible testID="chg-made-lines" title={title} value={signed(work.reduce((a, l) => a + signedLineCents(l), 0))}>
           <View style={{ gap: space[2] }}>
             {work.map((l) => (
-              <SumRow key={l.id} testID={`chg-made-${l.id}`} label={l.made?.role === "part" ? `${l.name} × ${l.quantity}${l.unit && l.unit !== "ea" ? `\u00a0${l.unit}` : ""}` : l.name} value={signed(signedLineCents(l))} />
+              <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l)} value={signed(signedLineCents(l))} />
             ))}
           </View>
         </Collapsible>
-        {kept.map((l) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={l.name} value={signed(signedLineCents(l))} />)}
+        {kept.map((l) => <SumRow key={l.id} testID={`chg-made-${l.id}`} label={madeLineText(t, l)} value={signed(signedLineCents(l))} />)}
         {doc.taxCents ? <SumRow label={t("chg.tax")} value={signed(doc.taxCents)} testID="chg-made-tax" /> : null}
         <SumRow strong label={t("chg.total")} value={signed(doc.amountCents)} testID="chg-made-total" />
       </Card>

@@ -71,7 +71,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
             <Glass strong style={{ borderRadius: NEST_OUTERS.dialog.r, padding: NEST_OUTERS.dialog.pad, gap: space[4] }}>
               <NestRadius r={NEST_OUTERS.dialog.r} pad={NEST_OUTERS.dialog.pad}>
               <View style={{ gap: space[2] }}>
-                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[2] }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T v="heading" {...({ nativeID: titleId } as object)}>
                       {ask.title}
@@ -88,7 +88,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
               <View style={{ flexDirection: layout.how === "row" ? "row" : "column", gap: space[2] }}>
                 {layout.order.map((a) => (
                   <View key={a.key} testID={a.testID} style={layout.how === "row" ? { flex: 1, minWidth: 0 } : undefined}>
-                    <Button label={a.label} full size={ask.close ? "bar" : undefined} variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
+                    <Button label={a.label} full {...(ask.close ? { size: "bar" as const, grow: true, style: { flexGrow: 1, paddingHorizontal: space[2] } } : null)} variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
                   </View>
                 ))}
               </View>
