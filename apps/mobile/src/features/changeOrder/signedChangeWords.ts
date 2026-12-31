@@ -21,7 +21,7 @@ export const minusMoney = (money: (cents: number) => string, cents: number): str
 export const qtyPrice = (t: Say, l: Pick<ChangeOrderLine, "quantity" | "unit" | "unitPriceCents">, money: (cents: number) => string): string => `${qtyText(t, l)} × ${minusMoney(money, l.unitPriceCents)}`;
 
 /** the document's own lines (the discount, what is kept) stand in it in the client's language (rule 7) — the sheet is the person's: his words. A part — its
- *  name and how many: «Elbow A — 3 шт.», by the foot with its price: «Gutter — 10 ft × −$7.00» */
+ *  name and how many: «Elbow A — 3 шт.», by the foot with its price: «Pipe — 10 ft × −$7.00» */
 export function madeLineText(t: Say, l: ChangeOrderLine, money: (cents: number) => string): string {
   const role = l.made?.role;
   if (role === "part" || !role) return `${l.name} — ${l.unit && l.unit !== "ea" && l.unitPriceCents ? qtyPrice(t, l, money) : qtyText(t, l)}`;

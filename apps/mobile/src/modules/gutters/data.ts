@@ -514,7 +514,7 @@ export async function loadGutters(read: ModuleRead): Promise<GutterData> {
     read.live("gutter_measurement_elements", "id, measurement_id, kind, geom, attrs, confidence"),
     ask.length && read.byId ? read.byId("gutter_measurement_revisions", "id, measurement_id, elements, parts", ask).catch(() => null) : Promise.resolve([]),
     // #5522: a server without it says nothing — the change orders of this phone do (the office's)
-    read.rpc ? read.rpc("gutter_agreed_changes") : Promise.resolve(null),
+    read.rpc && read.companyId ? read.rpc("gutter_agreed_changes", { p_company_id: read.companyId }) : Promise.resolve(null),
   ]);
   const agreed = as?.map(agreedFromRow).filter((x): x is Agreed => !!x);
   const measurements = ms.map(measurementFromRow).filter((x): x is MeasurementRow => !!x);

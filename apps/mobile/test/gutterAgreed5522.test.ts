@@ -152,10 +152,10 @@ describe("unit:gutterAgreed5522 — the technician's phone", () => {
   });
   it("read: the server's rows by a list; a server without the reader — as before; a broken row — left out", async () => {
     const db = agreedD3(), g = storedData(db), live = async (t: string) => (t === "gutter_measurements" ? g.measurements : g.elements.map((e) => ({ ...e, measurement_id: e.measurementId }))) as unknown as Record<string, unknown>[];
-    const got = await loadGutters({ live, rpc: async (fn) => (fn === "gutter_agreed_changes" ? [...told(db), { co: 1 }] : null) as unknown as Record<string, unknown>[] });
+    const got = await loadGutters({ live, companyId: "co", rpc: async (fn) => (fn === "gutter_agreed_changes" ? [...told(db), { co: 1 }] : null) as unknown as Record<string, unknown>[] });
     expect(got.agreed).toHaveLength(1);
     expect(ds({ ...db, changeOrders: [], moduleData: { gutters: got } } as DB)).not.toContain("d3");
-    expect((await loadGutters({ live, rpc: async () => null })).agreed).toBeUndefined();
+    expect((await loadGutters({ live, companyId: "co", rpc: async () => null })).agreed).toBeUndefined();
   });
 });
 

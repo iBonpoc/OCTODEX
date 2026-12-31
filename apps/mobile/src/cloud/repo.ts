@@ -476,6 +476,8 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     byId: async (table, cols, ids) => (await Promise.all(
       Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100)).map((some) => pages<Row>(() => supabase.from(table).select(cols).eq("company_id", companyId).in("id", some), byId)),
     )).flat(),
+    companyId,
+    // (the company's own reader, page by page: `foreign` asks it for this very company)
     rpc: (fn) => foreign(fn),
     sources: versions.filter((v) => openEstimates.has(s(v.estimate_id))).flatMap((v) => lineSources(v.calc_inputs)),
   }, hadModules);
