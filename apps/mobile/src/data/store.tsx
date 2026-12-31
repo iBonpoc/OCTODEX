@@ -47,6 +47,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { refreshDemoDates } from "./demoDates";
+import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashChain, trashParent } from "@/features/trash";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -82,7 +83,7 @@ import { deviceGeneration, flushAllWriters, onDeviceForgotten, todayKey, usePers
 import { clearSent, hasSendLock, keepMarked, markSending, noteSent, sendingElsewhere, sentOwed, withSendLock } from "./sendLock";
 import { cloudCacheKey, isNewCacheKey, othersCaches, othersCopies } from "./cacheKey";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
+import { backoffMs, classify, isAccessDenied, isModuleInactive, isTariff, isUnknownOp, isRowConflict, isStuck, isParentInTrash, isTrashRefusal, MAX_TRIES, maybeOpOnly, needsSignIn, STUCK_RETRY_MS } from "./outboxRetry";
 import { dependentsOf, isMoneyOp, liveOf, madeOnQueue, nextToSend, opsAbout, clientOpsOf, releaseOpsOf, waitingFor } from "./outboxDeps";
 /** how long «Send» waits for the estimate's own ops to reach the server before it says so (#4828) */
 /** #5387: how often a card the device refused is written again */
@@ -120,7 +121,7 @@ import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -182,6 +183,7 @@ import {
   type Visit,
   type VisitStep,
   type Task,
+  type TrashKind,
   type Source,
   type LeadStatus,
   type CallOutcome,
@@ -377,6 +379,9 @@ interface StoreCtx {
    * null: no such refusal or it kept no edits.
    */
   copyRejectedEstimate: (id: ID) => { estimateId: ID; undo: Undo } | null;
+  /** #5432: «Вернуть клиента» on the card of a change made for a client or a lead that is in «Корзина»: he (and his own client) comes back and the
+   *  change goes again behind him through the queue; the card goes. False — not in this person's «Корзина» and not in the lists: nothing is done */
+  resendAfterTrash: (rejectedId: ID) => boolean;
   /**
    * #5505 «Взять с этого телефона»: the edits kept on the card «изменили, пока ваши правки ждали» go over the version the person has just seen
    * (`seen`): a draft only — a sent or signed estimate is never changed this way (its card makes a copy). The card goes; the undo takes both
@@ -732,7 +737,10 @@ interface StoreCtx {
   saveCatalogItem: (it: CatalogItem) => Undo;
   /** #1913: one price for the whole price group of the item (catalog.groupPrice); not in a group — nothing */
   saveGroupPrice: (itemId: ID, v: GroupPriceInput) => Undo;
-  removeCatalogItem: (id: ID) => Undo;
+  /** #5432: into «Корзина» (features/trash.ts): what cannot be deleted, or is not this person's to delete, stays; «Вернуть» brings all of it back */
+  trashRecords: (kind: TrashKind, ids: readonly ID[]) => Undo;
+  /** «Вернуть» of a line of «Корзина»: "lead" / "customer" — that one first, nothing done; "gone" — not in «Корзина» any more */
+  restoreTrash: (objectId: ID) => "back" | "lead" | "customer" | "gone";
   /** #2227: one value of the item's variant (a module's colour) — its supplier code, supplier, pack; null — the value removed.
    *  Staff only; «Отменить» puts the value back as it was */
   setItemVariant: (itemId: ID, attr: string, value: string, data: ItemVariant | null) => Undo;
@@ -1261,6 +1269,8 @@ export function StoreProvider({
     try {
       // #4725: a failed read of the plan keeps the plan the phone knew
       const next = withKnownPlan(await loadCompanyDB(company.companyId, auth.userId, staleRole.current?.key === cacheKeyRef.current ? undefined : dbRef.current.moduleData), dbRef.current);
+      // #5432: «Корзина» was not read — as it was; the records of its lines are the phone's (another role — nothing kept)
+      if (staleRole.current?.key !== cacheKeyRef.current) Object.assign(next, trashAfterRead(next, dbRef.current));
       // signed out, another company or the device wiped while it loaded: the answer is not for this store (19 §6.12)
       if (stale(gen) || modeRef.current !== "cloud" || cacheKeyRef.current !== cloudCacheKey(company.companyId, auth.userId)) return;
       // #1633 A2: read with the role before (it changed meanwhile) — not this role's truth
@@ -1878,9 +1888,9 @@ export function StoreProvider({
           // template go now (each was built on this one's version), one card, the truth read again
           // #795: another phone saved or sent the estimate first — a retry never helps: the card now (the edits kept on it), not
           // after five tries that hold the queue (code-reviewer №10). PR-2: the same for a client's fields and a client's / lead's people
-          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e)) {
+          if ((item.op.k === "estimate.save" || item.op.k === "customer.update" || item.op.k === "customer.people" || item.op.k === "lead.people" || item.op.k === "job.update" || item.op.k === "job.tags" || item.op.k === "job.category" || item.op.k === "expense.update") && isRowConflict(e) || (item.op.k === "estimate.save" || item.op.k === "trash.put" || item.op.k === "trash.restore") && isTrashRefusal(e) || isParentInTrash(e)) {
             // #5505: a card only when two versions made by hand really differ
-            if (item.op.k === "estimate.save") {
+            if (item.op.k === "estimate.save" && isRowConflict(e)) {
               // still «being sent»: nobody takes it back or folds into it while the server is asked
               inFlight.current = item.id;
               const theirs = item.op.auto ? null : await estimateOnServer(item.op.id).catch(() => null);
@@ -1922,13 +1932,21 @@ export function StoreProvider({
                 continue;
               }
             }
+            const queued = outboxRef.current;
             outboxRef.current = outboxRef.current.filter((x) => x.id !== item.id);
             opPause.current.delete(item.id);
             deadOps.current.add(item.id);
             dropped = true;
-            const rej = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            const no = rejectedOf(item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
+            const later = no?.again ? laterOfRecord(queued, item, w) : [];
+            for (const g of later) {
+              opPause.current.delete(g.id);
+              deadOps.current.add(g.id);
+            }
+            outboxRef.current = outboxRef.current.filter((x) => !later.some((g) => g.id === x.id));
+            const rej = no && withLaterOfRecord(no, later);
             const had = rejectedRef.current;
-            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()));
+            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()), later);
             // #5505: the card this one took the place of does not come back from the queue
             outboxRef.current = withoutCards(outboxRef.current, (c) => had.some((x) => x.id === c.id) && !rejectedRef.current.some((x) => x.id === c.id));
             setOutbox(outboxRef.current);
@@ -3055,6 +3073,22 @@ export function StoreProvider({
         const gone = dismissRejected(rid);
         return { estimateId, undo: undoTogether([saved, gone]) };
       },
+      resendAfterTrash: (rid) => {
+        const rec = rejectedOps.find((x) => x.id === rid);
+        const store = valueRef.current;
+        // a second press before the render: sent already. With the time: the same record refused again is a card of the same id
+        const taken = `${rid}@${rec?.at}`;
+        if (!rec?.again || !store || takenCards.current.has(taken)) return false;
+        const { parent, op, rest = [] } = rec.again;
+        const chain = trashChain(dbRef.current, parent);
+        if (!chain) return false;
+        for (const id of chain) if (store.restoreTrash(id) !== "back") return false;
+        // what it makes comes with the read after it, as a restored record of another phone
+        takenCards.current.add(taken);
+        for (const x of [op, ...rest]) mutate("trash.resend", (d) => ({ ...d }), x);
+        dismissRejected(rid);
+        return true;
+      },
       watchEstimate,
       takeRejectedEstimate: (rid, seen) => {
         // a second press before the render: the card is taken already
@@ -3495,7 +3529,8 @@ export function StoreProvider({
       },
       saveTask: (t) => {
         const id = t.id ?? uid();
-        const task = { ...t, id };
+        const by = dbRef.current.tasks.find((x) => x.id === id);
+        const task: Task = { ...t, id, createdBy: by ? by.createdBy : dbRef.current.me };
         const undo = mutate(
           "task.save",
           (d) => ({ ...d, tasks: d.tasks.some((x) => x.id === id) ? d.tasks.map((x) => (x.id === id ? task : x)) : [...d.tasks, task] }),
@@ -3747,7 +3782,7 @@ export function StoreProvider({
         // the creator is remembered (a tech keeps seeing his lead)
         const owner = defaultLeadAssignee(d0.company, d0.members, d0.me);
         // provisional number for the screen; the server assigns the real one (it ignores what the app sends)
-        const last = Math.max(0, ...d0.leads.map((x) => Number(/^[A-Z]+-(\d+)$/.exec(x.number ?? "")?.[1] ?? 0)));
+        const last = Math.max(0, ...[...d0.leads, ...(d0.trash ?? []).flatMap((x) => x.kept?.leads ?? [])].map((x) => Number(/^[A-Z]+-(\d+)$/.exec(x.number ?? "")?.[1] ?? 0)));
         const number = `LEA-${String(last + 1).padStart(4, "0")}`;
         const full: Lead = { assigneeId: owner, createdBy: d0.me, ...lead, id, number, status: "new", receivedAt: new Date().toISOString(), serviceCategoryId: inheritCategory(d0, { kind: "lead" }, lead.serviceCategoryId) };
         const { name: _n, phone: _p, city: _c, address: _a, sourceId: _s, message: _m, number: _no, ...rest } = full;
@@ -4895,7 +4930,23 @@ export function StoreProvider({
           { k: "catalog.variant", itemId, attr, value, data: clean },
         );
       },
-      removeCatalogItem: (id) => mutate("catalog.remove", (d) => ({ ...d, catalog: d.catalog.filter((x) => x.id !== id) }), { k: "catalog.remove", id }),
+      trashRecords: (kind, ids) => {
+        const d0 = dbRef.current;
+        const go = [...new Set(ids)].filter((id) => canTrash(d0, role, kind, id) && !trashBlock(d0, kind, id));
+        if (!go.length) return NO_UNDO;
+        const at = new Date().toISOString();
+        return mutate("trash.put", (d) => moveToTrash(d, kind, go, at, role), { k: "trash.put", kind, ids: go });
+      },
+      restoreTrash: (objectId) => {
+        const d0 = dbRef.current;
+        const x = d0.trash?.find((y) => y.objectId === objectId);
+        if (!x) return "gone";
+        const first = trashParent(d0, x);
+        if (first) return first;
+        // no «Вернуть» on a return: it goes at once — the record of another phone comes with the read after it
+        mutate("trash.restore", (d) => restoreFromTrash(d, objectId), { k: "trash.restore", kind: x.kind, ids: [objectId] }, { now: true });
+        return "back";
+      },
       scheduleJob: (jobId, sch) => {
         const d0 = dbRef.current;
         const job = d0.jobs.find((j) => j.id === jobId);

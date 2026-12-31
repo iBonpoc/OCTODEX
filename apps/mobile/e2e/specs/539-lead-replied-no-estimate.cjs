@@ -18,7 +18,7 @@ exports.run = async (h) => {
   h.expect((await tid("lead-screen-actions").getByTestId("lead-answered").count()) === 0, "«Ответил» is not in the icon row");
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-answered").waitFor({ timeout: 3000 });
-  // #5381 (rule 34): «Закрыть лид» is not said in «⋯» — it is the last, after the line, in the badge's menu
+  // #5381 (rule 34): «Закрыть лид» is not said in «⋯» — it is the last in the badge's menu (#5432: not a red one — no line before it)
   h.expect((await p.getByTestId("lead-act-close").count()) === 0, "no «Закрыть лид» in «⋯»");
   await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-answered"));
   await tid("lead-header-status").click();
@@ -30,7 +30,7 @@ exports.run = async (h) => {
     const at = ids.indexOf("lead-header-status-close");
     return { last: at >= 0 && at === ids.length - 1, line: at > 0 && ids[at - 1] === "menu-divider" };
   });
-  h.expect(close.last && close.line, `«Закрыть лид» is last and after the line (${JSON.stringify(close)})`);
+  h.expect(close.last && !close.line, `«Закрыть лид» is last, with no line of the red ones (${JSON.stringify(close)})`);
   await require("../sheet.cjs").pressEscUntilClosed(p, tid("lead-header-status-close"));
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-answered").click();

@@ -92,7 +92,7 @@ export default function Clients() {
   const openC = panel.openId ? clients.find((c) => c.id === panel.openId) : undefined;
 
   /** archive in one tap with «Отменить» — the same move as the status picker (do-not-service needs a reason: the client's page) */
-  const archive = (c: Customer) => toast.show(`${c.name}: ${t(clientStatusChip.archived.l)}`, store.setCustomerStatus(c.id, "archived"));
+  const archive = (c: Customer) => toast.show(t("c5432.clientArchived", { name: c.name }), store.setCustomerStatus(c.id, "archived"));
   const row = (c: Customer) => {
     const st = statusOf(c);
     const m = office ? clientMoneyOf(db, c.id) : null;
@@ -121,7 +121,7 @@ export default function Clients() {
     const swipeRight: SwipeAction[] = [
       ...(sms ? [{ key: "sms", label: t("cc.sms"), icon: "sms" as const, testID: `client-row-swipe-sms-${c.id}`, onPress: () => openContact({ kind: "sms", icon: "sms", url: sms, value: c.phone ?? "" }) }] : []),
       // #5432: a debtor keeps it too — pale, the press says why (rule 33; the words of the card's status sheet, #3044)
-      ...(toArchive ? [{ key: "archive", label: t("swipe.archive"), icon: "box" as const, tone: "bad" as const, dim: !canArchive(db, c.id), testID: `client-row-swipe-archive-${c.id}`, onPress: () => (canArchive(db, c.id) ? archive(c) : toast.show(t("oc.client.archiveOwes", { amount: money(archiveOwes(db, c.id)) }))) }] : []),
+      ...(toArchive ? [{ key: "archive", label: t("swipe.archive"), icon: "box" as const, dim: !canArchive(db, c.id), testID: `client-row-swipe-archive-${c.id}`, onPress: () => (canArchive(db, c.id) ? archive(c) : toast.show(t("oc.client.archiveOwes", { amount: money(archiveOwes(db, c.id)) }))) }] : []),
     ];
     const status = overdue
       // the word with the figure (rule 2, design-review 27.11): «Просрочен 9 дн», not a bare «9 дн»
@@ -131,6 +131,7 @@ export default function Clients() {
         : dups.get(c.id)?.length
           ? { status: "warn" as const, label: t("clientDup.sign") }
           : undefined;
+    const inArchive = st === "archived" && !overdue;
     return {
       key: c.id,
       testID: `client-row-${c.id}`,
@@ -143,7 +144,9 @@ export default function Clients() {
       lead: { initials: initials(c.name) },
       // one money figure: the debt; none — a call icon (BUILD-SPEC §2.3 table)
       value: m && m.owesCents > 0 ? moneyWhole(m.owesCents) : undefined,
-      status: status ? { ...status, iconOnly: true } : undefined,
+      // #5432: «В архиве» with its word, not the sign alone
+      status: status && !inArchive ? { ...status, iconOnly: true } : undefined,
+      extraStatus: inArchive ? { status: "neutral" as const, label: t(clientStatusChip.archived.l) } : undefined,
       valueTop: true,
       // #3035: the client's own number under the sum
       refNo: c.number || undefined,
@@ -170,8 +173,8 @@ export default function Clients() {
       groups={groups}
       row={row}
       // «⋯» — import from CSV: the office's (owner, admin, office), not sales (04 §14.4)
-      more={canImportClients(role) ? [{ key: "import", label: t("client.import.menu"), icon: "invoice", testID: "clients-more-import" }, { key: "imports", label: t("client.imports.menu"), icon: "history", testID: "clients-more-imports" }] : undefined}
-      onMore={(k) => router.push(k === "import" ? "/client/import" : "/client/imports")}
+      more={[...(canImportClients(role) ? [{ key: "import", label: t("client.import.menu"), icon: "invoice" as const, testID: "clients-more-import" }, { key: "imports", label: t("client.imports.menu"), icon: "history" as const, testID: "clients-more-imports" }] : []), { key: "trash", label: t("c5432.trash"), icon: "trash" as const, testID: "clients-more-trash" }]}
+      onMore={(k) => router.push(k === "trash" ? "/settings/trash" : k === "import" ? "/client/import" : "/client/imports")}
       aside={openC ? <ClientAside key={openC.id} c={openC} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
       empty={
         <Empty

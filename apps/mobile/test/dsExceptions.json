@@ -135,7 +135,6 @@
       "auth/terms.tsx": 1,
       "auth/trade.tsx": 1,
       "calls.tsx": 1,
-      "catalog/[id].tsx": 1,
       "catalog/index.tsx": 1,
       "client/import.tsx": 1,
       "client/imports.tsx": 1,

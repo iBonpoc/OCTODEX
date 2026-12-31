@@ -12,6 +12,7 @@ import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type Par
 import type { DocAttachPage } from "@/features/docPages";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc, Lead } from "@/data/types";
+import { trashedEstimateIds } from "@/features/trash";
 import { estimateTitle, exemptDoc, namesHidden, newDoc, noPriceMark, titleToSave, uid } from "@/features/estimateDoc";
 import { companyTax } from "@/features/estimateTax";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
@@ -616,12 +617,12 @@ const ESTIMATE_NS = "3b8e6f2a-9c41-5d07-8e3a-2f6b0c9d4a17";
  * Two phones that both press «Готово» offline make the same id: the server keeps one estimate (its insert leaves an existing
  * row as it is, cloud/ops saveEstimate), the second save is a new version of it — never a second estimate for the job.
  * #5509: never the id of an estimate that is here: one made of this measurement and left by its lines (a person deleted them, another
- * measurement or his own lines stay in it) keeps its id — the next free one is taken, the same on both phones. One the phone does not have (in the trash)
- * cannot be told here.
+ * measurement or his own lines stay in it) keeps its id — the next free one is taken, the same on both phones. #5513: nor of one in «Корзина» — the
+ * server keeps its row: a save under that id goes nowhere, and «Вернуть» would bring the old one in the new one's place.
  */
-export function newEstimateId(db: Pick<DB, "company" | "estimates">, measurementId: string): string {
+export function newEstimateId(db: Pick<DB, "company" | "estimates" | "trash" | "trashedEstimates">, measurementId: string): string {
   const made = db.estimates.filter((e) => e.doc?.options?.some((o) => o.lines.some((l) => ofMeasurement(l, measurementId)))).length;
-  const taken = new Set(db.estimates.map((e) => e.id));
+  const taken = new Set([...db.estimates.map((e) => e.id), ...trashedEstimateIds(db)]);
   for (let n = made; ; n++) {
     const id = uuidV5(ESTIMATE_NS, `${db.company?.id ?? ""}:gutters:estimate:${measurementId}:${n}`);
     if (!taken.has(id)) return id;

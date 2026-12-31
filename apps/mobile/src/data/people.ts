@@ -196,7 +196,7 @@ export function peopleBaseOf(list: readonly Person[] | undefined): Person[] | un
 }
 /** Demo only: the next CLT number (the server numbers clients in the cloud). */
 export function nextClientNumber(d: DB): string {
-  const max = Math.max(0, ...d.customers.map((c) => Number(/^CLT-(\d+)$/.exec(c.number ?? "")?.[1] ?? 0)));
+  const max = Math.max(0, ...[...d.customers, ...(d.trash ?? []).flatMap((x) => x.kept?.customers ?? [])].map((c) => Number(/^CLT-(\d+)$/.exec(c.number ?? "")?.[1] ?? 0)));
   return `CLT-${String(max + 1).padStart(4, "0")}`;
 }
 

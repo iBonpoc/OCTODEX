@@ -70,7 +70,7 @@ export function ChoiceListsSection() {
       : []),
     { key: "client", title: t("ds.cw.makeClient"), icon: "userCheck", next: true, onPress: () => setLeadStep(t("ds.cw.makeClient")) },
     { key: "snooze", title: t("ds.cw.snooze"), icon: "clock", next: true, onPress: () => setLeadStep(t("ds.cw.snooze")) },
-    { key: "close", title: t("ds.cw.closeLead"), icon: "bad", next: true, danger: true, risk: t("ds.cw.closeRisk"), onPress: () => setLeadStep(t("ds.cw.closeLead")) },
+    { key: "close", title: t("ds.cw.closeLead"), icon: "close", next: true, onPress: () => setLeadStep(t("ds.cw.closeLead")) },
   ];
   const people = [
     // mockup G of #3388: «Не назначать» first, its icon at the avatar's size

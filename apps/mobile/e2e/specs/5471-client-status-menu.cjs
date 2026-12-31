@@ -1,7 +1,7 @@
 /**
  * e2e 5471 — #5381 PR 2: the client's status changes from a menu at its badge (DS §9 А10) instead of `StatusPicker`, every view.
- * ДАНО клиент без долга. КОГДА нажат бейдж. ТОГДА меню-глаголы «Сделать неактивным», «Не обслуживать» — без текущего статуса.
- * КОГДА «Сделать неактивным». ТОГДА сначала объяснение и подтверждение, затем «Неактивный», тост с «Вернуть» возвращает «Активный».
+ * ДАНО клиент без долга. КОГДА нажат бейдж. ТОГДА меню-глаголы «В архив», «Не обслуживать» — без текущего статуса.
+ * КОГДА «В архив». ТОГДА сначала объяснение и подтверждение, затем «В архиве», тост с «Вернуть» возвращает «Активный».
  * КОГДА «Не обслуживать». ТОГДА шторка с причиной.
  */
 const { pressUndo } = require("../gutters.cjs");
@@ -17,16 +17,16 @@ exports.run = async (h) => {
   await tid("client-header-status").click();
   await tid("client-header-status-archived").waitFor({ timeout: 4000 });
   const menu = await tid("menu-items").innerText();
-  h.expect(/Сделать неактивным[\s\S]*Не обслуживать/.test(menu) && !/Сделать активным/.test(menu), `verbs, not the statuses (${menu})`);
+  h.expect(/В архив[\s\S]*Не обслуживать/.test(menu) && !/Сделать активным/.test(menu), `verbs, not the statuses (${menu})`);
   h.expect((await p.getByRole("radio").locator("visible=true").count()) === 0, "no picker with radios");
   await h.shot("menu");
   await tid("client-header-status-archived").click();
   // said before it is done
-  await h.expectText(/Скрыт из списков, история и документы сохраняются/, "what «неактивный» does");
+  await h.expectText(/Скрыт из списков, история и документы сохраняются/, "what «в архиве» does");
   h.expect((await status("c3")) === "active", "nothing changes before the answer");
   await tid("client-archive-yes").click();
   await until("c3", "archived");
-  h.expect(/Неактивный/.test(await tid("client-header-status").innerText()), "the badge says «Неактивный»");
+  h.expect(/В архиве/.test(await tid("client-header-status").innerText()), "the badge says «В архиве»");
   await pressUndo(p);
   await until("c3", "active");
 

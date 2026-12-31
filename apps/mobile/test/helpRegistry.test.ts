@@ -113,8 +113,10 @@ describe("«?» реестр (#890): тексты на трёх языках, с
   const tr = (d: Record<string, string>) => (k: string) => d[k];
   const ids = Object.keys(HELP) as HelpId[];
   it.each(ids)("«%s»: текст есть на RU, EN и ES", (id) => {
-    const e = HELP[id] as { body: string; to?: { label: string } };
-    const keys = [e.body, ...((e as { tech?: string }).tech ? [(e as { tech?: string }).tech!] : []), ...(e.to ? [e.to.label] : [])];
+    const e = HELP[id] as { body: string; tech?: string; to?: { label: string }; also?: { label: string } };
+    const keys = [e.body, ...(e.tech ? [e.tech] : []), ...(e.to && !e.also ? [e.to.label] : [])];
+    // two ways stand in one row — one word each («Лиды», «Сметы», #5432)
+    if (e.to && e.also) for (const x of [e.to, e.also]) for (const d of [ru, en, es]) expect(String((d as Record<string, string>)[x.label] ?? "").trim().length, x.label).toBeGreaterThan(2);
     for (const [lang, d] of [["ru", ru], ["en", en], ["es", es]] as const) for (const k of keys) expect(String((d as Record<string, string>)[k] ?? "").trim().length, `${lang}: ${k}`).toBeGreaterThan(5);
   });
   it("каждая ссылка «?» ведёт на существующий маршрут", () => {
