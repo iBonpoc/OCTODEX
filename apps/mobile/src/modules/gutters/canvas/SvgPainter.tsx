@@ -73,7 +73,7 @@ const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; ne
   );
 });
 
-/** a corner: inside — a filled angle, with its splash guard a shield before it; outside — a bracket round it. Its box is centred on the corner (e2e and the eye find it by it) */
+/** a corner: a bracket round it, the same inside and outside (#5550); an inside one's splash guard — a shield before it. Its box is centred on the corner (e2e and the eye find it by it) */
 const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignCorner; near: number; color: string; look: Look }) {
   const { src, at: [x, y] } = k, R = drawing.dsR * 2 * (src.lifted ? drawing.liftScale : 1), w = mix(S.cornerW, near), box = S.zone;
   return (
@@ -81,10 +81,10 @@ const CornerMark = memo(function CornerMark({ k, near, color, look }: { k: SignC
       <Rect id={`zone-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} fill="none" stroke="none" />
       {src.lifted ? <Rect id={`lift-${k.id}`} x={x - R} y={y - R} width={R * 2} height={R * 2} rx={radius.chip} fill="none" stroke={look.node} strokeWidth={drawing.labelGap} /> : null}
       {src.picked ? <Rect id={`picked-${k.id}`} x={x - box} y={y - box} width={box * 2} height={box * 2} rx={radius.badge} fill="none" stroke={look.node} strokeWidth={S.pick} /> : null}
-      {!k.mark ? null : src.kind === "in" ? <Path id={`in-${k.id}`} d={`${pathOf([k.mark])}Z`} fill={color} stroke={look.bg} strokeWidth={S.frameW / 2} /> : (
+      {!k.mark ? null : (
         <>
           {look.photo ? <Path d={pathOf([k.mark])} stroke={look.bg} strokeWidth={w + EDGE} strokeLinecap="round" strokeLinejoin="round" fill="none" /> : null}
-          <Path id={`out-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Path id={`${src.kind === "in" ? "in" : "out"}-${k.id}`} d={pathOf([k.mark])} stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </>
       )}
       {k.shield ? (

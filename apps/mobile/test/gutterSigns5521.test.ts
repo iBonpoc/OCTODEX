@@ -289,4 +289,20 @@ describe("only the picture: the drawing, the parts and the money are as they wer
   it("the marks stand where the downspouts are: the picture moves nothing", () => {
     for (const z of SCALES) { const v = { k: z / 12, ox: 100, oy: 500 }, s = sceneOf(SIGNS_HOUSE, v, PHONE); for (const x of s.signs.ds) { const r = SIGNS_HOUSE.runs.find((q) => q.id === x.run.id)!, t = SIGNS_HOUSE.downspouts.find((q) => q.id === x.id)!.atIn / Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), p = toScreen(v, [r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t]); expect(x.at[0]).toBeCloseTo(p[0], 6); expect(x.at[1]).toBeCloseTo(p[1], 6); } }
   });
+  it("an inside and an outside corner have one sign — the same bracket, on the canvas and on paper (#5550, red before: a filled angle inside)", () => {
+    const run = (id: string, a: [number, number], b: [number, number]) => ({ id, a, b, attrs: { story: 1 } });
+    // an L of a house: one corner in, five out
+    const at: [number, number][] = [[0, 0], [480, 0], [480, 240], [240, 240], [240, 480], [0, 480]];
+    const d = { runs: at.map((p, i) => run(`w${i}`, p, at[(i + 1) % 6]!)), downspouts: [] } as unknown as Drawing;
+    const legs = (m: readonly (readonly [number, number])[]) => [Math.hypot(m[0]![0] - m[1]![0], m[0]![1] - m[1]![1]), Math.hypot(m[2]![0] - m[1]![0], m[2]![1] - m[1]![1])];
+    for (const z of SCALES) {
+      const { corners, runs } = sceneOf(d, { k: z / 12, ox: 60, oy: 700 }, { w: 2000, h: 2000 }).signs;
+      expect(corners.map((c) => c.src.kind).sort()).toEqual(["in", "out", "out", "out", "out", "out"]);
+      const looks = corners.map((c) => [...legs(c.mark!), Math.hypot(c.mark![1]![0] - c.at[0], c.mark![1]![1] - c.at[1])].map((x) => x.toFixed(3)).join());
+      expect(new Set(looks).size).toBe(1);
+      expect(Number(looks[0]!.split(",")[2])).toBeGreaterThan(2); // round the corner, not in it
+      // the strokes to the house do not cross it
+      for (const { mark: [p, q, r] } of corners as unknown as { mark: [[number, number], [number, number], [number, number]] }[]) for (const h of runs.flatMap((x) => x.hatch)) for (const [u, v] of [[p, q], [q, r]] as const) expect(crosses(h[0]!, h[1]!, u, v)).toBe(false);
+    }
+  });
 });

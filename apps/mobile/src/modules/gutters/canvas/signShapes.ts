@@ -100,10 +100,11 @@ export function gone(l: SignLine, near: number, off: number, rare = 1, seen: Pt 
   return { line: [A, B], crosses };
 }
 
-/** an inside corner — a filled angle in the corner itself; `d1`, `d2` — the ways along its gutters */
-export const insideCorner = (at: Pt, d1: Pt, d2: Pt, leg: number): [Pt, Pt, Pt] => [at, along(at, d1, leg), along(at, d2, leg)];
-/** an outside corner — a bracket round it, off the lines by `gap` */
-export const outsideCorner = (at: Pt, out: Pt, d1: Pt, d2: Pt, gap: number, leg: number): [Pt, Pt, Pt] => { const K = along(at, out, gap); return [along(K, d1, leg), K, along(K, d2, leg)]; };
+/** a corner — a bracket round it, off the lines by `gap`; the same for an inside and an outside one (#5550, the founder 30.12: «условное обозначение должно быть
+ *  одинаковое, как у внешнего, так и у наружного»). `round` — the way out of the angle between its gutters, `d1`, `d2` — the ways along them */
+export const cornerMark = (at: Pt, round: Pt, d1: Pt, d2: Pt, gap: number, leg: number): [Pt, Pt, Pt] => { const K = along(at, round, gap); return [along(K, d1, leg), K, along(K, d2, leg)]; };
+/** that way of a corner of this kind: `face` — its gutters' faces together; an inside corner's face is within the angle */
+export const cornerRound = (inside: boolean, face: Pt): Pt => (inside ? [-face[0], -face[1]] : face);
 /** a splash guard: a shield across the bisector of an inside corner (`into` — the way into the corner's angle), `m` px from it, 2·l long, `h` thick; the corners of the
  *  shield, and three ribs across it */
 export function shield(at: Pt, into: Pt, m: number, l: number, h: number): { q: [Pt, Pt, Pt, Pt]; ribs: Pt[][]; c: Pt } {

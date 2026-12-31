@@ -19,7 +19,7 @@ import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
 import { fitView, storyOf, toScreen } from "../canvas/scene";
-import { along as step, boxOf, dist, gone, hatch, hatchEnd, insideCorner, mesh, mitre, outsideCorner, shield, signLine, unit, type Pt } from "../canvas/signShapes";
+import { along as step, boxOf, dist, gone, hatch, hatchEnd, cornerMark, cornerRound, mesh, mitre, shield, signLine, unit, type Pt } from "../canvas/signShapes";
 import { dsMarkKind, isRibbed, isSquare, OUTLET, PRINT_LINK, PRINT_RIB_AT, PRINT_RIB_HALF, PRINT_TEETH, PRINT_TOOTH, SQUARE } from "../canvas/dsMark";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -282,10 +282,12 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
   /** where its downspouts stand along a gutter: the strokes and the guard are broken there */
   const busyOn = (g: (typeof geo)[number]) => d.downspouts.filter((x) => x.runId === g.r.id).map((x) => [(Math.min(1, Math.max(0, x.atIn / (runLengthIn(g.r) || 1)))) * g.L, DP.dsR + DP.extGap / 2] as const);
   const atCorner = (p: Pt) => joints.some((j) => dist(j.at, p) < 1);
+  /** the legs of a corner's bracket */
+  const legOf = (room: number) => Math.min(DP.tick * 1.6, room / 3);
   /** the strokes of every gutter, `rare` times rarer: of the house's side, of the guard, of the old one */
   const strokes = (rare: number) => geo.map((g) => {
     const off = g.work === "remove", guard = guardShare(g.r);
-    const from = off ? DP.tick : DP.runW, busy = busyOn(g), end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, DP.extGap) : DP.extGap; };
+    const from = off ? DP.tick : DP.runW, busy = busyOn(g), end = (p: Pt, way: Pt) => { const j = joints.find((x) => dist(x.at, p) < 1); return j ? hatchEnd(g.s, way, Math.abs(j.d1[0] * way[0] + j.d1[1] * way[1] - 1) < 1e-6 ? j.d2 : j.d1, from + DP.hatch, j.f.kind === "in" ? legOf(j.room) + DP.extGap / 2 : DP.extGap) : DP.extGap; };
     return {
       side: hatch(g.s, { from, w: DP.hatch, step: DP.hatchStep * rare, slant: DP.hatchSlant }, [end(g.a, g.u), end(g.b, [-g.u[0], -g.u[1]])], busy),
       ties: guard ? mesh(g.s, 0.5, DP.runW, g.L * guard, [atCorner(g.a), atCorner(g.b)], busy, rare).ties : [],
@@ -312,15 +314,13 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
     ties.filter((q, k) => !k || dist(q[0]!, q[1]!) > DP.tick * 2).forEach(([p, q]) => obstacle([p![0], p![1]], [q![0], q![1]]));
     if (old) { if (!off) { segs([old.line], DP.signW); obstacle([old.line[0][0], old.line[0][1]], [old.line[1][0], old.line[1][1]]); } segs(old.crosses, DP.thinW); }
   }
-  // corners: inside — an angle in the corner, with its splash guard a shield before it; outside — a bracket round it
+  // corners: a bracket round each, the same inside and outside (#5550); an inside one's splash guard — a shield before it
   for (const { f, at: p, out, d1, d2, room } of joints) {
-    const leg = Math.min(DP.tick * 1.6, room / 3), near = d.downspouts.some((s) => { const g = ofRun.get(s.runId); return g && f.runs.some((x) => x.id === s.runId) && dist(step(g.a, g.u, (g.L * s.atIn) / (runLengthIn(g.r) || 1)), p) < DP.dsR + leg + 1; });
+    const leg = legOf(room), near = d.downspouts.some((s) => { const g = ofRun.get(s.runId); return g && f.runs.some((x) => x.id === s.runId) && dist(step(g.a, g.u, (g.L * s.atIn) / (runLengthIn(g.r) || 1)), p) < DP.dsR + leg + 1; });
     if (leg < DP.tick / 2) continue;
     const sg = d.corners?.[f.id]?.splashGuard ?? (f.kind === "in" && !splashOff(d, f));
-    if (f.kind === "in") {
-      if (!near) for (const k of [0.4, 0.7, 1]) { const [, x, y] = insideCorner(p, d1, d2, leg * k); segs([[x, y]], DP.thinW); }
-      if (sg) { const s = shield(p, unit([d1[0] + d2[0], d1[1] + d2[1]]), leg + DP.dsR + DP.extGap, Math.min(DP.tick * 1.6, room / 2), DP.tick); segs([[...s.q, s.q[0]]], DP.thinW); segs(s.ribs, DP.signW); boxes.push(boxOf(s.q, 1)); words.push(boxOf(s.q, 1)); }
-    } else if (!near) segs([outsideCorner(p, out, d1, d2, DP.extGap, leg)], DP.thinW);
+    if (!near) segs([cornerMark(p, cornerRound(f.kind === "in", out), d1, d2, DP.extGap, leg)], DP.thinW);
+    if (f.kind === "in" && sg) { const s = shield(p, unit([d1[0] + d2[0], d1[1] + d2[1]]), leg + DP.dsR + DP.extGap, Math.min(DP.tick * 1.6, room / 2), DP.tick); segs([[...s.q, s.q[0]]], DP.thinW); segs(s.ribs, DP.signW); boxes.push(boxOf(s.q, 1)); words.push(boxOf(s.q, 1)); }
   }
 
   // end caps: a tick across the end
