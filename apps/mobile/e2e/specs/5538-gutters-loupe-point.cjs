@@ -1,5 +1,5 @@
 /**
- * e2e 5546 — the loupe over a photo shows the point where the part will stand (#5546, founder 30.12.2026, with a picture: «по центру получается прицел, гаттерс… сбоку торчит.
+ * e2e 5538 — the loupe over a photo shows the point where the part will stand (#5546, founder 30.12.2026, with a picture: «по центру получается прицел, гаттерс… сбоку торчит.
  * Почему он не доходит прям до точки?»; «нужно решить, когда оно появляется»). Every view, with a finger.
  * - a new gutter, a free end taken 15 px off: the loupe is there, the gutter reaches its very middle, a thin line joins it to that point on the canvas; it is over the finger, whole, under the
  *   header, not on its buttons; the word of the angle lies on no word of the drawing;

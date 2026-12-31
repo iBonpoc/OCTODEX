@@ -1,12 +1,12 @@
 /**
- * e2e 5530 — a touch picks the very part, and it lights red once (#5521, founder 30.12.2026: «когда я нажимаю на эндкапы… выбирается Gutters, а именно эндкапа не выбирается»; «каким-нибудь
+ * e2e 5537 — a touch picks the very part, and it lights red once (#5521, founder 30.12.2026: «когда я нажимаю на эндкапы… выбирается Gutters, а именно эндкапа не выбирается»; «каким-нибудь
  * красным морганием… что именно выбралось»; then «слишком долго моргает и красный сильно яркий цвет»). Every view: a downspout, an outlet, a corner, a gutter, an end with its cap — a thin muted red
  * outline round it at once, gone in half a second, nothing opened; an end: the ring is round the end, its gutter is not picked; 🗑 takes the End Cap alone, the bare end stays picked and 🗑 is off;
  * reduced motion — no flash, the frame at once.
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters, pastDoubleTap, canvasAt, editing } = require("../gutters.cjs");
-const KEY = "octo.db.v5", M = "e2e5530", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
+const KEY = "octo.db.v5", M = "e2e5537", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
 
 exports.run = async (h) => {
   const p = h.page;
