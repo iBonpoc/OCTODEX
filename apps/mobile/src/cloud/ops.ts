@@ -486,6 +486,21 @@ export class ServerError extends Error {
 export class PermanentError extends ServerError {
   override name = "PermanentError";
 }
+/** #5432: «Корзина» took some of the pack and not these — each with its own reason (`trash_<reason>`); the store makes a card of each */
+export class TrashRefusal extends PermanentError {
+  constructor(
+    readonly no: readonly { id: string; hint: string }[],
+    /** a part of a long pack refused whole (no rights): one card for all of it, not hundreds */
+    readonly whole: readonly string[] = [],
+    why?: ServerError,
+  ) {
+    // «refused» is a failure of the moment: while there is one the pack is asked again (what is in «Корзина» already answers «ok»)
+    const hint = why ? why.hint : (no.find((r) => r.hint === "trash_refused")?.hint ?? no[0]!.hint);
+    super(why?.message ?? `trash: ${hint}`, why?.status ?? 409, why?.code ?? "23514", hint);
+  }
+}
+/** public.trash_items / trash_restore take no more at once */
+const TRASH_PACK = 500;
 
 /** is the company's module active on the server now (= app.module_active)? undefined — the read failed */
 async function moduleActiveOnServer(companyId: string, module: string): Promise<boolean | undefined> {
@@ -1701,10 +1716,18 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
     }
     case "trash.put":
     case "trash.restore": {
-      const { data } = await read(supabase.rpc(op.k === "trash.put" ? "trash_items" : "trash_restore", { p_kind: op.kind, p_ids: op.ids }));
-      // several records: what the server could do is done; the first refusal is the card's
-      const no = ((data ?? []) as { ok: boolean; reason: string | null }[]).find((r) => !r.ok);
-      if (no) throw new PermanentError(`trash: ${no.reason ?? "refused"}`, 409, "23514", `trash_${no.reason ?? "refused"}`);
+      // several records: what the server could do is done; the refused ones are named
+      const no: { id: string; hint: string }[] = [];
+      for (let i = 0; i < op.ids.length; i += TRASH_PACK) {
+        const part = op.ids.slice(i, i + TRASH_PACK);
+        const { data } = await read(supabase.rpc(op.k === "trash.put" ? "trash_items" : "trash_restore", { p_kind: op.kind, p_ids: part })).catch((e: unknown) => {
+          // the names refused before it are not lost; no network, a busy server — the whole pack again later
+          if (no.length && e instanceof ServerError && classify(e) === "refusal") throw new TrashRefusal(no, op.ids.slice(i), e);
+          throw e;
+        });
+        for (const r of (data ?? []) as { id: string; ok: boolean; reason: string | null }[]) if (!r.ok) no.push({ id: r.id, hint: `trash_${r.reason ?? "refused"}` });
+      }
+      if (no.length) throw new TrashRefusal(no);
       return;
     }
     case "catalog.remove":

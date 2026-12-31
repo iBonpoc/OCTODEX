@@ -47,7 +47,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { refreshDemoDates } from "./demoDates";
-import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashChain, trashParent } from "@/features/trash";
+import { moveToTrash, restoreFromTrash, trashAfterRead, trashChain, trashParent, trashCut } from "@/features/trash";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -121,7 +121,7 @@ import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, trashRefusals, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1946,7 +1946,9 @@ export function StoreProvider({
             outboxRef.current = outboxRef.current.filter((x) => !later.some((g) => g.id === x.id));
             const rej = no && withLaterOfRecord(no, later);
             const had = rejectedRef.current;
-            if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()), later);
+            const each = trashRefusals(item, msg, Date.now(), w, e);
+            if (each.length) refused(item, (prev) => each.reduce<RejectedOp[]>((list, c) => keepRejected(list, c, Date.now()), prev));
+            else if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()), later);
             // #5505: the card this one took the place of does not come back from the queue
             outboxRef.current = withoutCards(outboxRef.current, (c) => had.some((x) => x.id === c.id) && !rejectedRef.current.some((x) => x.id === c.id));
             setOutbox(outboxRef.current);
@@ -2061,7 +2063,9 @@ export function StoreProvider({
             const no = autoRefused(all.item.op, (e as { hint?: unknown } | null)?.hint);
             if (no) autoNo.current.add(no);
             const rej = rejectedOf(all.item, msg, Date.now(), w, (e as { hint?: unknown } | null)?.hint);
-            if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()), all.gone);
+            const each = trashRefusals(all.item, msg, Date.now(), w, e);
+            if (each.length) refused(all.item, (prev) => each.reduce<RejectedOp[]>((list, c) => keepRejected(list, c, Date.now()), prev), all.gone);
+            else if (rej) refused(all.item, (prev) => keepRejected(prev, rej, Date.now()), all.gone);
           } else {
             outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tries: item.tries + 1, error: msg } : x));
           }
@@ -4932,7 +4936,7 @@ export function StoreProvider({
       },
       trashRecords: (kind, ids) => {
         const d0 = dbRef.current;
-        const go = [...new Set(ids)].filter((id) => canTrash(d0, role, kind, id) && !trashBlock(d0, kind, id));
+        const { go } = trashCut(d0, role, kind, ids);
         if (!go.length) return NO_UNDO;
         const at = new Date().toISOString();
         return mutate("trash.put", (d) => moveToTrash(d, kind, go, at, role), { k: "trash.put", kind, ids: go });

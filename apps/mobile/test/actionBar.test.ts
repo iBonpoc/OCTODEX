@@ -44,6 +44,8 @@ describe("unit:actionBar — only a screen without the tab bar pins one", () => 
     // DS §12.11: one rule for the Screen and the templates (useFooterShown) — a phone, and a route without the tab bar (or a screen that took the bar away: a module's full-screen step)
     const src = readFileSync(join(__dirname, "..", "src", "ui", "surfaces.tsx"), "utf8");
     expect(src).toMatch(/const footerShown = \(wide: boolean, routeName: string, barAway = false\) => !wide && \(barAway \|\| !showsTabBar\(routeName\)\)/);
-    expect(src).toMatch(/const footerOn = !!footer && footerShown\(wide, routeName, barAway\)/);
+    // DS Б14: the panel «Выбрано» alone stands from 820 too (ListScreen `selection`)
+    expect(src).toMatch(/const footerOn = !!footer && \(footerShown\(wide, routeName, barAway\) \|\| \(wide && !!footerWide\)\);/);
+    expect(files(join(__dirname, "..", "src")).filter((f) => /\bfooterWide=/.test(readFileSync(f, "utf8"))).map((f) => f.split("/").pop())).toEqual(["ListScreen.tsx"]);
   });
 });
