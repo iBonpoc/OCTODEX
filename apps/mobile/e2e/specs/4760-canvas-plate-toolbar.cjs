@@ -5,6 +5,7 @@
  * - the `shrink` button gives way in a tight row: the long words are cut, the round button beside stays whole.
  */
 const { settle } = require("../settle.cjs");
+const { pastDoubleTap } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -24,21 +25,36 @@ exports.run = async (h) => {
   h.expect((await counter()) === before + nPlate, "every press of the plate counts");
   const pb = await vis("showcase-btn-plate-box").boundingBox().catch(() => null);
 
-  const tools = vis("showcase-btn-toolbar");
+  // the folding toolbar (#5559); its rows and their second tap — e2e 5559, 55591
+  const tools = vis("showcase-fold");
   await tools.evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await settle(p);
   const cells = tools.getByRole("button");
-  // «Look» first (#5521), then what draws, the storey, 🗑 — in one row, all inside the screen (390 too)
+  // «Look» first (#5521), then what draws, the storey, back and forth, 🗑 — in one row, all inside the screen (390 too)
   const names = await cells.evaluateAll((es) => es.map((e) => e.getAttribute("aria-label") || e.textContent.trim()));
-  h.expect(names.join(" · ") === "Look · Line · Drop · Floor 1 · Delete", `the cells in their order: ${names.join(" · ")}`);
+  h.expect(names.join(" · ") === "Look · Line · Floor 1 · Undo · Redo · Delete", `the cells in their order: ${names.join(" · ")}`);
   const at = await cells.evaluateAll((es) => es.map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.right, q.top + q.height / 2]; })), vw = p.viewportSize().width;
   h.expect(at.every((q, i) => q[0] >= 0 && q[1] <= vw && Math.abs(q[2] - at[0][2]) < 1 && (!i || q[0] >= at[i - 1][1] - 1)), `one row, inside ${vw}, none over another: ${JSON.stringify(at)}`);
-  const b = await counter();
-  for (let i = 0; i < 4; i++) await cells.nth(i).click();
-  h.expect((await counter()) === b + 4, "the four live cells press");
-  await cells.nth(4).click({ force: true });
-  h.expect((await counter()) === b + 4, "a disabled cell does not press");
-  const pressed = await cells.nth(1).getAttribute("aria-pressed");
-  h.expect(pressed === "true", "the chosen tool says it is pressed");
+  const chosen = async (i) => (await cells.nth(i).getAttribute("aria-pressed")) === "true";
+  const on = (name) => tools.getByRole("button", { name, exact: true, pressed: true }).waitFor({ timeout: 5000 });
+  h.expect((await chosen(1)) && !(await chosen(0)), "the chosen tool says it is pressed, the other does not");
+  await cells.nth(0).click();
+  await on("Look");
+  h.expect(!(await chosen(1)), "a press on «Look» chooses it alone");
+  await cells.nth(1).click();
+  await on("Line");
+  h.expect(!(await chosen(0)) && (await tools.getByTestId("toolbar-fold").count()) === 0, "a press on «Line» chooses it alone and folds nothing out");
+  // the storey folds its row out: a floor pressed there is the floor of the cell
+  await cells.nth(2).click();
+  await tools.getByTestId("fold-f1").waitFor({ timeout: 5000 });
+  await pastDoubleTap(p); // a press right after the row has come is taken for a second tap
+  await tools.getByTestId("fold-f1").click();
+  await tools.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 5000 });
+  await tools.getByRole("button", { name: "Floor 2", exact: true }).waitFor({ timeout: 5000 });
+  const last = cells.nth(5);
+  h.expect(await last.evaluate((e) => !!e.closest('[aria-disabled="true"]') || e.disabled === true), "«Delete» says it is off");
+  await last.click({ force: true });
+  h.expect((await chosen(1)) && (await tools.getByTestId("toolbar-fold").count()) === 0, "a disabled cell does nothing");
   const box = await cells.nth(0).boundingBox();
   const zone = await cells.nth(0).getByTestId("press-hit-zone").boundingBox();
   h.expect(box.width >= 44 && box.height >= 40, `the cell is 44 wide and visible 40 (${box.width}×${box.height})`);

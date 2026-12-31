@@ -4,11 +4,12 @@
  * Ground `ov` with the hairline `bd`, radius `button` (a pressable one — one shape, #4694); the two presses have no divider between them. Rule 2: the colour is the
  * status' only — the alert is `status.warn.text` with the icon and the word.
  */
-import type { ReactNode } from "react";
-import { View } from "react-native";
-import { component, drawing, radius, size as sizes, space } from "@octo/design-tokens";
+import { useState, type ReactNode } from "react";
+import { Platform, View } from "react-native";
+import { component, drawing, font, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
+import { linesOf } from "@/ui/toolbarFold";
 
 /** an icon and its figure — «86′», «3 · 30′». `color` — a drawing's part (`drawing.part`): the plate is then the drawing's legend, the icon and the word in
  *  the colour of what they name (#5149) */
@@ -30,6 +31,9 @@ export function SummaryPlate({
   testID,
   then,
   alert,
+  say,
+  sayShort,
+  stretch,
 }: {
   /** the stats: `PlateStat`s, or one line of words */
   children?: ReactNode;
@@ -44,16 +48,32 @@ export function SummaryPlate({
   then?: { children: ReactNode; onPress: () => void; label: string; testID?: string };
   /** «Проверить N»: the warn icon and the word, the same size as the figures; none — no segment */
   alert?: { text: string; label?: string; onPress: () => void; testID?: string };
+  /** #5559: words in place of the figures for a while (what a row of the toolbar chooses): the plate keeps its size, its presses wait; no figures — the words alone */
+  say?: string;
+  /** said instead when `say` does not stand in two lines of a narrow plate; none — the words take the plate for the while they are shown, never cut */
+  sayShort?: string;
+  /** as wide as what it stands in (the toolbar under it, on a wide screen): one pair of edges, «Проверить N» at the right one */
+  stretch?: boolean;
 }) {
   const { c } = useTheme();
   // the height of a button on this width: 40 on a phone, 36 on a tablet / a computer (DS §7.1, rule 3)
   const { wide } = useDevice();
   const h = wide ? component.button.md : component.button.phone;
+  const [w, setW] = useState(0);
+  const has = !!children || !!alert;
+  const fits = (words: string) => w === 0 || linesOf(words, w - 2 * (space[3] + component.hairline), font.size.caption) <= 2;
+  const words = say && has && !fits(say) && sayShort ? sayShort : say;
+  /** the figures are in the plate (it keeps their size) */
+  const filled = has && !(words && !fits(words));
+  const hidden = words && filled ? { opacity: 0 } : null;
+  const off = words && filled ? ({ pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants", "aria-hidden": true, ...(Platform.OS === "web" ? { inert: true } : {}) } as object) : undefined;
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      onLayout={(e) => { const x = e.nativeEvent.layout.width; if (filled) setW(x); }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: stretch ? "stretch" : "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, ...({ userSelect: "none" } as object), borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
+      {filled || !words ? <View {...off} style={[{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }, stretch ? { flex: 1, justifyContent: "space-between" } : null, hidden]}>
       {children ? (
       <Press
         testID={testID}
@@ -96,6 +116,12 @@ export function SummaryPlate({
           <Icon name="warn" s={sizes.iconSm} color={c.status.warn.text} />
           <T v="caption" w="semibold" tone="warn" numberOfLines={1}>{alert.text}</T>
         </Press>
+      ) : null}
+      </View> : null}
+      {words ? (
+        <View testID="plate-say" pointerEvents="none" accessibilityLiveRegion="polite" style={[{ justifyContent: "center", paddingHorizontal: space[3] }, filled ? { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 } : null]}>
+          <T v="caption" w="semibold" numberOfLines={2} style={{ lineHeight: Math.round(font.size.caption * font.lineHeight.tight) }}>{words}</T>
+        </View>
       ) : null}
     </View>
   );
