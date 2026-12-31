@@ -84,18 +84,21 @@ function Row({ r }: { r: PhotoRow }) {
 }
 const Table = ({ p }: { p: PhotoPart }) => (p.rows.length ? <ListGroup title={p.title} inset={space[4]}>{p.rows.map((r, i) => <Row key={i} r={r} />)}</ListGroup> : null);
 
-/** `src` — the photo cut to the drawing's frame; none or broken — the same drawing on white, never an empty page */
-export function PhotoPageView({ page, src: raw }: { page: PhotoPage; src?: string }) {
+/** `src` — the photo cut to the drawing's frame; none or broken — the same drawing on white, never an empty page. `titled={false}` — its title and option stand over it already
+ *  (a folded page of the document) */
+export function PhotoPageView({ page, src: raw, titled = true }: { page: PhotoPage; src?: string; titled?: boolean }) {
   const [w, setW] = useState(0);
   const [broken, setBroken] = useState<string>();
-  const src = photoSrc(raw), under = underTitle(page);
+  const src = photoSrc(raw), under = titled ? underTitle(page) : page.where; // the folded heading names the option too
   const sheet = sheetFor(page, w);
   return (
     <View testID="photo-page" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>
-      <View style={{ gap: spaceHalf.hair }}>
-        <T v="heading" w="semibold">{page.title}</T>
-        {under ? <Facts s={under} /> : null}
-      </View>
+      {titled || under ? (
+        <View style={{ gap: spaceHalf.hair }}>
+          {titled ? <T v="heading" w="semibold">{page.title}</T> : null}
+          {under ? <Facts s={under} /> : null}
+        </View>
+      ) : null}
       <Picture sheet={sheet} src={src === broken ? undefined : src} label={[page.title, page.option?.name, page.where].filter(Boolean).join(", ")} onBroken={() => setBroken(src)} />
       {[...page.parts, ...(sheet.parts ?? [])].map((p, i) => <Table key={i} p={p} />)}
       {page.only || page.notes.length ? (

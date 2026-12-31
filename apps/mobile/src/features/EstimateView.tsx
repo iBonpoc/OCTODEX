@@ -14,7 +14,7 @@ import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDo
 import { totalShown } from "./estimate/noPrice";
 import { clientRows, type ClientRow } from "./clientLayout";
 import { lineDetails, lineTitleParts, totalsShown } from "./estimate/lineCard";
-import { DocBlock, DocPagesView } from "./DocPagesView";
+import { DocBlock, DocPagesView, type PagePhoto } from "./DocPagesView";
 import { useOuterNest } from "@/ui/nestedRadius";
 import { Button, StatusChip, Toggle } from "@/ui/controls";
 import { addonsOn, carryAddons, compareOptions, includedNames, type LineChange } from "./estimate/compareOptions";
@@ -43,6 +43,7 @@ export function EstimateView({
   openMarks,
   noMoney,
   onLine,
+  photoOf,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -66,6 +67,8 @@ export function EstimateView({
   noMoney?: boolean;
   /** #5381: the owner's card of an estimate that can be changed — a press on a line opens the editor on it (not the fold) */
   onLine?: (lineId: string) => void;
+  /** #5555: the client's page — where the photo under a page's drawing comes from (DocPagesView) */
+  photoOf?: PagePhoto;
 }) {
   const { t, money: money0 } = useI18n();
   const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
@@ -371,7 +374,7 @@ export function EstimateView({
           </DocBlock>
         </View>
       ) : null}
-      <DocPagesView pages={doc.pages} />
+      <DocPagesView pages={doc.pages} photoOf={photoOf} />
     </View>
   );
 }
