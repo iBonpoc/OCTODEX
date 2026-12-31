@@ -92,7 +92,7 @@ export default function NewExpense() {
     );
   return (
     <>
-    <Screen form title={t("exp.title")} help={help} back={guard.back} head={{ kind: "editor" }}>
+    <Screen form title={t("exp.title")} help={help} back={guard.back} creating>
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />

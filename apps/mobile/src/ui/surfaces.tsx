@@ -643,6 +643,7 @@ export function Screen({
   testID,
   form,
   head,
+  creating,
 }: {
   title: string;
   /** the screen's «?» (DS Б7, rule 33): its words, or its words and where to set / what is related (`to` — the link in the «?») */
@@ -724,6 +725,9 @@ export function Screen({
    * the Screen works the kind out: a parent (or «‹ Ещё») — an object; else a root. An editor says so (EditorScreen, the estimate).
    */
   head?: HeadSpec;
+  /** #5562: a form that MAKES a record and asks about unsaved input (useLeaveGuard) — it closes by «✕», as the editor's header;
+   *  looking at or editing a saved record stays «‹» */
+  creating?: boolean;
 }) {
   const kb = useKeyboardHeight();
   /** the pinned panel stands on a phone only, and not under the keyboard */
@@ -914,7 +918,7 @@ export function Screen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /* ---- the one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): one row of the same parts on every screen ---- */
-  const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
+  const kind: HeaderKind = head?.kind ?? (creating ? "editor" : hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
   /** an editor's header row as it stands: 52, more with a state of two lines (#5381) — the page starts under it */

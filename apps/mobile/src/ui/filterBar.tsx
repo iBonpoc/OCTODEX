@@ -325,27 +325,31 @@ export function FilterRow({ label, count, on, single, onToggle }: { label: strin
       accessibilityState={{ checked: on }}
       {...({ "aria-checked": on } as object)}
       accessibilityLabel={count === undefined ? label : `${label} · ${count}`}
-      style={{
-        minHeight: component.rowOption,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space[3],
-        paddingLeft: space[3],
-        // the room of «✓» in the corner is kept on every row: nothing moves when one is chosen
-        paddingRight: space[6],
-        borderRadius: radius.filter,
-        ...(on ? fillStyle(c) : { borderWidth: component.hairline, borderColor: c.bd }),
-      }}
     >
-      <T v="body" tone={empty && !on ? "mut" : undefined} style={{ flex: 1 }}>
-        {label}
-      </T>
-      {count !== undefined ? (
-        <T v="body" tone="mut" tabular>
-          {String(count)}
+      {/* the look in a box inside the touch zone, as a tab of ViewTabs; the room of «✓» in the corner is kept on every row:
+          nothing moves when one is chosen */}
+      <View
+        style={{
+          minHeight: component.rowOption,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space[3],
+          paddingLeft: space[3],
+          paddingRight: space[6],
+          borderRadius: radius.filter,
+          ...(on ? fillStyle(c) : { borderWidth: component.hairline, borderColor: c.bd }),
+        }}
+      >
+        <T v="body" tone={empty && !on ? "mut" : undefined} style={{ flex: 1 }}>
+          {label}
         </T>
-      ) : null}
-      {on ? <SelectedCheck /> : null}
+        {count !== undefined ? (
+          <T v="body" tone="mut" tabular>
+            {String(count)}
+          </T>
+        ) : null}
+        {on ? <SelectedCheck /> : null}
+      </View>
     </Press>
   );
 }
