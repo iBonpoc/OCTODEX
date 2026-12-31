@@ -10,6 +10,7 @@ import { tFor } from "@/i18n/translate";
 import { sumQty } from "@octo/estimating-engine";
 import type { DB, ID, PurchaseOrder, PurchaseOrderLine } from "@/data/types";
 import { jobMaterialRows, lineKey, supplierOf, unsetItems, type JobMaterialRow } from "./jobMaterials";
+import { keptDraft } from "./jobPurchaseOpen";
 import { keyVariant, needKey, variantFits } from "./jobMaterialRecord";
 import { draftsForJob, lineIsCounted, needsOfJob, ordersOfJob, unreadableNeeds, variantAsk, type DraftGroup, type ModulePurchaseLine, type OrderWords, type VariantAsk } from "./purchaseOrders";
 
@@ -154,7 +155,9 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   const targets = targetsOf(db, jobId, moduleLines, rows, o);
   // needs with a quantity that is not one: nothing is known about them, their lines stay
   const unreadable = unreadableNeeds(db, jobId, moduleLines);
-  const drafts = ordersOfJob(db, jobId).filter((x) => x.status === "draft").sort((a, b) => (a.id < b.id ? -1 : 1));
+  // #5533: a draft of before the job was completed is left as it is, and nothing is put into it
+  const all = ordersOfJob(db, jobId).filter((x) => x.status === "draft").sort((a, b) => (a.id < b.id ? -1 : 1));
+  const drafts = all.filter((x) => !keptDraft(db, x));
   const lines = new Map<ID, PurchaseOrderLine[]>(drafts.map((d) => [d.id, [...d.lines].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1))]));
   const held = new Map<string, Held[]>();
   const noVariant: DraftNoVariant[] = [];
@@ -276,7 +279,7 @@ export function planJobOrders(db: DB, jobId: ID, moduleLines: ModulePurchaseLine
   }));
   return {
     rows, change, make: [...make.values()], behind, gone, extra, noVariant, elsewhere, spare, unreadable: [...unreadable.values()],
-    open: drafts.filter((d) => !cancelled.has(d.id) && lines.get(d.id)!.length).map((d) => d.id),
+    open: [...drafts.filter((d) => !cancelled.has(d.id) && lines.get(d.id)!.length), ...all.filter((d) => !lines.has(d.id) && d.lines.length)].map((d) => d.id),
   };
 }
 
@@ -310,8 +313,10 @@ export function settledLine(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[]
 export function droppedNeeds(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[], prev: PurchaseOrder, next: PurchaseOrder, blocked = false): { catalogItemId: ID; variant?: { attr: string; value: string }; units?: string }[] {
   const needs = needsOfJob(db, jobId, moduleLines);
   const unset = unsetItems(needs);
+  // #5533: a draft of before the job was completed: what is taken out of it says nothing of what was agreed since, nor does what is in it
+  if (keptDraft(db, prev)) return [];
   const keys = (ls: readonly PurchaseOrderLine[]) => new Set(ls.flatMap((l) => draftKey(db, l, needs, unset)?.key ?? []));
-  const left = keys([...next.lines, ...ordersOfJob(db, jobId).filter((x) => x.status === "draft" && x.id !== next.id).flatMap((x) => x.lines)]);
+  const left = keys([...next.lines, ...ordersOfJob(db, jobId).filter((x) => x.status === "draft" && x.id !== next.id && !keptDraft(db, x)).flatMap((x) => x.lines)]);
   const taken = prev.lines.filter((l) => !next.lines.some((x) => x.id === l.id));
   const out = keys(taken);
   const told = new Map<string, { catalogItemId: ID; variant?: { attr: string; value: string }; units: string }>();
