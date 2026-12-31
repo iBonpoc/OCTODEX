@@ -97,6 +97,7 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
 
 /** the fields, top to bottom as in §7.1: date → person (with the day's load) → time (free slots) → length → note → warnings → summary */
 import { LOOK } from "@/ui/formLook";
+import { ActionList } from "@/ui/actionList";
 import { ProtoVisitFields, WhoPage } from "./ProtoVisitForm";
 
 export function VisitFormFields({ f, noteLabel = true, openWho }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean; openWho?: () => void }) {
@@ -350,11 +351,17 @@ export function NotifySheet({ visitId, onClose }: { visitId: ID | null; onClose:
     <Sheet visible={!!v} onClose={onClose} title={t("vf.notify.title")}>
       <T v="body">{text}</T>
       {/* DS §7.5 (#3065): the channel is a row of one choice (as the iOS share sheet), not a column of buttons; «Не сейчас» — the one quiet button */}
-      <View testID="vf-notify-channels">
+      {LOOK ? (
+        <ActionList testID="vf-notify-channels" label={t("vf.notify.title")} items={[
+          ...(sms ? [{ key: "sms", title: t("vf.notify.sms"), icon: "sms" as const, onPress: () => { Linking.openURL(sms).catch(() => {}); done(); } }] : []),
+          ...(mail ? [{ key: "mail", title: t("vf.notify.email"), icon: "mail" as const, onPress: () => { Linking.openURL(mail).catch(() => {}); done(); } }] : []),
+          { key: "copy", title: t("vf.notify.copy"), icon: "copy" as const, onPress: () => { Clipboard.setStringAsync(text).catch(() => {}); toast.show(t("vf.notify.copied")); done(); } },
+        ]} />
+      ) : <View testID="vf-notify-channels">
         {sms ? <ListRow title={t("vf.notify.sms")} left={<Icon name="sms" />} chevron={false} onPress={() => { Linking.openURL(sms).catch(() => {}); done(); }} /> : null}
         {mail ? <ListRow title={t("vf.notify.email")} left={<Icon name="mail" />} chevron={false} onPress={() => { Linking.openURL(mail).catch(() => {}); done(); }} /> : null}
         <ListRow title={t("vf.notify.copy")} left={<Icon name="copy" />} chevron={false} onPress={() => { Clipboard.setStringAsync(text).catch(() => {}); toast.show(t("vf.notify.copied")); done(); }} />
-      </View>
+      </View>}
       <Button label={t("vf.notify.later")} variant="ghost" full onPress={onClose} />
     </Sheet>
   );

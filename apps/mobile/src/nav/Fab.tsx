@@ -1,3 +1,5 @@
+import { LOOK } from "@/ui/formLook";
+import { ActionList } from "@/ui/actionList";
 import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useState } from "react";
 import { View } from "react-native";
@@ -77,7 +79,9 @@ export function FabSheet({ visible, onClose, ...p }: FabProps & { visible: boole
   const run = useRun(p);
   return (
     <Sheet visible={visible} onClose={onClose} title={t("quick.title")}>
-      <View style={{ gap: space[2] }}>
+      {LOOK ? (
+        <ActionList label={t("quick.title")} items={items.map((a) => ({ key: a.id, testID: `fab-${a.id}`, title: t(a.label), subtitle: a.hint ? t(a.hint) : undefined, icon: a.icon, screen: true, next: true, onPress: () => { run(a); } }))} />
+      ) : <View style={{ gap: space[2] }}>
         {items.map((a) => (
           <Press
             key={a.id}
@@ -105,7 +109,7 @@ export function FabSheet({ visible, onClose, ...p }: FabProps & { visible: boole
             </View>
           </Press>
         ))}
-      </View>
+      </View>}
     </Sheet>
   );
 }
