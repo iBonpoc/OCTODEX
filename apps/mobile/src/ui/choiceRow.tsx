@@ -1,8 +1,10 @@
 import { useId } from "react";
 import { Platform, View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
+import { component, nestedRadius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { CheckMark } from "./checkMark";
+import { chosenRow } from "./fill";
+import { NEST_OUTERS } from "./nestedRadiusPairs";
 import { Avatar } from "./controls";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
@@ -14,7 +16,7 @@ export type ChoiceRowLead = { icon: IconKey; large?: boolean } | { avatar: strin
 /**
  * One row of a choice window (DS §9в, #3388; founder «да» 02.12.2026 — #3429). 48 (`rowOption`; 44 on 820 / 1280), with a subtitle 56
  * (`choiceRow.sub`); on the left an icon 24 or an avatar 32; on the right ONE of: the thin check `ink` (a chosen value), «›» (the next
- * step), nothing. No fill and no `acc` on the chosen row. A dangerous action — red word with its red icon (`status.bad.text`, rule 2).
+ * step), nothing. No fill on the chosen row: the «Выбранное» frame and the check (#5562). A dangerous action — red word with its red icon (`status.bad.text`, rule 2).
  * The row stands in a group card (`ChoiceList`, `ActionList`): the side field 16, the hairline from the text. The rules — `choiceRowRule.ts`.
  */
 export function ChoiceRow({
@@ -40,7 +42,7 @@ export function ChoiceRow({
   lead?: ChoiceRowLead;
   /** the group's lead place (the widest lead): a row without a lead keeps it empty, so the titles line up */
   leadSlot?: number;
-  /** a choice row: chosen — the check on the right */
+  /** a choice row: chosen — the frame and the check on the right (#5562) */
   selected?: boolean;
   /** a choice of several: `option` + `aria-selected` instead of `radio` */
   multiple?: boolean;
@@ -88,12 +90,14 @@ export function ChoiceRow({
       accessibilityHint={hint}
       {...(web && hint ? ({ "aria-describedby": hintId } as object) : null)}
       style={{
-        minHeight,
+        // a chosen value: the frame and the check (#5562); the frame stands `hair` inside the card, the words stay where they were
+        ...(kind === "choice" ? { ...chosenRow(c, !!selected, nestedRadius(NEST_OUTERS.cardOnSheet.r, spaceHalf.hair)), margin: spaceHalf.hair } : null),
+        minHeight: kind === "choice" ? minHeight - 2 * spaceHalf.hair : minHeight,
         flexDirection: "row",
         alignItems: "center",
         gap: space[3],
-        paddingHorizontal: space[4],
-        paddingVertical: space[2],
+        paddingHorizontal: kind === "choice" ? space[4] - spaceHalf.hair - component.selectedBorder : space[4],
+        paddingVertical: kind === "choice" ? space[2] - component.selectedBorder : space[2],
         opacity: dim || off ? component.dimOpacity : 1,
       }}
     >

@@ -87,5 +87,5 @@
     - **29.3** Шторка с `TextField` или поиском — только `height="large"`.
     - **29.4** `StatusChip` с `onPress` не через `StatusMenu` — красное.
     - **29.5** В меню статуса нет пунктов главного шага `ActionBar` и пунктов «⋯» (модульный тест по объектам).
-    - **29.6** `OptionRows multiple` вне `Sheet` — красное; `FabSheet` и `ConfirmSheet` — нет.
+    - **29.6** `OptionRows multiple` вне `Sheet` — красное; `FabSheet` — нет.
     - **29.7** Значки пунктов меню и `ActionList` — только имена из `icons.json`; «›» у действия, которое делается сразу, — нет (`actionList.test.ts`).

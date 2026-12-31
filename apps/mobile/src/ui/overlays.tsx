@@ -38,6 +38,8 @@ import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
+import { chosenRow } from "./fill";
+import { FooterArea, FooterSlotCtx, useFooterSlot } from "./sheetFooter";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -85,9 +87,6 @@ export interface MenuItem<K extends string> {
   ownAsk?: boolean;
   /** #5432: a destructive item whose press gives «Вернуть» in its toast — nothing is asked before it (rule 5) */
   undoable?: boolean;
-  /** #5432: a destructive item that is for good and has no question of its own — the template asks «…? Это нельзя отменить».
-   *  Every destructive item says one of `ownAsk` · `undoable` · `final` (test/dangerMenu.test.ts); nothing said — asked */
-  final?: boolean;
   /** pale (`dimOpacity`) but pressable: the press explains why it cannot be done */
   dim?: boolean;
   /** #5432 (DS Б4): the second line under the word — why it cannot be done now («Клиент подписал»); never pale, the word and the icon are */
@@ -288,9 +287,9 @@ export function Menu<K extends string>({
               accessibilityLabel={it.note ? `${it.label}. ${it.note}` : it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
+              // a menu of values (#5562): the chosen one — the frame and the check at the right; a menu of commands — plain rows
+              style={[{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }, checks ? { ...chosenRow(c, !!it.selected, radius.tab), marginHorizontal: space[1], paddingHorizontal: space[4] - space[1] - component.selectedBorder } : null]}
             >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
               <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
                 <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
@@ -321,6 +320,7 @@ export function Menu<K extends string>({
                   <T v="caption">{it.hint}</T>
                 </View>
               ) : null}
+            {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
             </Press>
             </Fragment>
           ))}
@@ -474,6 +474,7 @@ export function Sheet({
   const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow });
   if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow };
   const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help, more } = seen.current;
+  const footerSlot = useFooterSlot();
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
@@ -1056,7 +1057,7 @@ export function Sheet({
                 >
                   {/* the content stays mounted under the help page (its fields, its choices are kept) */}
                   <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
+                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}><FooterSlotCtx.Provider value={footerSlot}>{children}</FooterSlotCtx.Provider></SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                   </Animated.View>
                   {helpPage.on && help ? (
                     <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
@@ -1082,10 +1083,10 @@ export function Sheet({
                 />
               </View>
             ) : null}
-            {footer && !ask ? (
-              <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
-                <SheetCloseCtx.Provider value={closeByOwnButton}>{footer}</SheetCloseCtx.Provider>
-              </View>
+            {!ask && !helpPage.on ? (
+              <SheetCloseCtx.Provider value={closeByOwnButton}>
+                <FooterArea slot={footerSlot} own={footer} />
+              </SheetCloseCtx.Provider>
             ) : null}
           </Glass>
           </SheetGround>

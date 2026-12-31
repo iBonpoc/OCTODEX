@@ -16,6 +16,7 @@ import { Button } from "@/ui/controls";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const QUIET = /^\/(auth|p|f|legal)(\/|$)/;
 
@@ -53,20 +54,22 @@ export function RemovedCompanyNotice() {
           <T v="body">{t("rm.text", { n: shown.n })}</T>
         </View>
         {busy ? <T v="caption">{t("sync.stuck.busy")}</T> : null}
-        {!sure ? (
-          <>
-            <Button testID="removed-keep" label={t("rm.keep")} variant="primary" full onPress={keep} />
-            <Button testID="removed-drop" label={t("rm.drop")} icon="trash" variant="secondary" full onPress={() => (setBusy(false), setSure(true))} />
-          </>
-        ) : (
-          <>
-            <T v="body" w="semibold">
-              {t("rm.sure", { n: shown.n })}
-            </T>
-            <Button testID="removed-drop-yes" label={t("rm.yes")} icon="trash" variant="secondary" full onPress={drop} />
-            <Button testID="removed-drop-no" label={t("rm.no")} variant="ghost" full onPress={() => setSure(false)} />
-          </>
-        )}
+        <SheetFooter>
+          {!sure ? (
+            <>
+              <Button testID="removed-keep" label={t("rm.keep")} variant="primary" full onPress={keep} />
+              <Button testID="removed-drop" label={t("rm.drop")} icon="trash" variant="secondary" full onPress={() => (setBusy(false), setSure(true))} />
+            </>
+          ) : (
+            <>
+              <T v="body" w="semibold">
+                {t("rm.sure", { n: shown.n })}
+              </T>
+              <Button testID="removed-drop-yes" label={t("rm.yes")} icon="trash" variant="secondary" full onPress={drop} />
+              <Button testID="removed-drop-no" label={t("rm.no")} variant="ghost" full onPress={() => setSure(false)} />
+            </>
+          )}
+        </SheetFooter>
       </View>
     </Sheet>
   );

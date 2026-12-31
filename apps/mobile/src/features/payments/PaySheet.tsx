@@ -164,7 +164,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
         footer={
           <View testID="pay-receipt-buttons">
             <ButtonPair
-              main={sendReceipt ? { label: t("w2m.rcpt.send"), accessibilityLabel: t("w2m.rcpt.sendA11y"), icon: "send", onPress: () => { sendReceipt(); close(); }, testID: "pay-receipt-send" } : { label: t("w2m.rcpt.ok"), icon: "check", onPress: close, testID: "pay-receipt-done" }}
+              main={sendReceipt ? { label: t("w2m.rcpt.send"), accessibilityLabel: t("w2m.rcpt.sendA11y"), icon: "send", onPress: () => { sendReceipt(); close(); }, testID: "pay-receipt-send" } : { label: t("w2m.rcpt.ok"), onPress: close, testID: "pay-receipt-done" }}
               second={sendReceipt ? { label: t("w2m.rcpt.ok"), onPress: close, testID: "pay-receipt-done" } : null}
             />
           </View>
@@ -227,7 +227,6 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
           <Button
             // no sum in the words while the field has none: the one that stood before is not what would be recorded
             label={badAmount || amount <= 0 ? t("inv.takePayment") : t("proto.money.pay.record", { amount: money(shown) })}
-            icon="check"
             size="bar"
             full
             // nothing to fix here: no sum of one's own (`fixed`)

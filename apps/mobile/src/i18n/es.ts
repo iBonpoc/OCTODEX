@@ -3120,6 +3120,7 @@ export const es: Dict = {
   "ds.sheet.helpTo": "Abrir catálogo",
   "ds.sheet.helpPicked": "Marcadas: {n}",
   "ds.sheet.helpPick": "Marcar",
+  "ds.sheet.sent": "Desde el contenido",
   "ds.sheet.body": "Texto de la hoja: una tarea corta e independiente sobre la pantalla.",
   "ds.sheet.line": "Línea",
   "ds.sheet.save": "Guardar",
@@ -3535,8 +3536,6 @@ export const es: Dict = {
   "ds.proto.pressed": "(muestra) {x}",
   // prototype v2: screen templates (BUILD-PLAN §1 поток Г)
   "tpl.more": "Más acciones",
-  "tpl.confirmTitle": "¿{x}?",
-  "tpl.confirmText": "Esto no se puede deshacer.",
   "tpl.searchIn": "Buscar: {x}",
   "tpl.pickDay": "Elegir día: {x}",
   "ds.sec.protoTemplates": "Plantillas de pantalla",
@@ -6952,7 +6951,6 @@ export const es: Dict = {
   // #3072 the client's «Выезды»
   "c3072.plan": "Programar una visita",
   "c3072.past": "Pasadas",
-  "c3072.pickJob": "¿Para qué trabajo es la visita?",
   "c3072.noPrice": "Sin precio",
   "c3072.newJob": "Nuevo trabajo",
   "c3072.active": "Activos",

@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * A reason before an action on a client-signed estimate (docs/specs/07 «E2b»): «don't sign — change it» or «decline».
@@ -41,15 +42,17 @@ export function EstimateReasonSheet({
           {hint}
         </T>
         <TextField type="note" value={text} onChangeText={setText} label={t("est.reason.placeholder")} placeholder={t("est.reason.placeholder")} required={required} />
-        <Button
-          label={confirmLabel}
-          full
-          disabled={!ok}
-          onPress={() => {
-            onConfirm(text.trim());
-            onClose();
-          }}
-        />
+        <SheetFooter>
+          <Button
+            label={confirmLabel}
+            full
+            disabled={!ok}
+            onPress={() => {
+              onConfirm(text.trim());
+              onClose();
+            }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

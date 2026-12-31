@@ -13,6 +13,7 @@ import { MAX_OPTIONS, OPTION_NAME_MAX } from "@/features/estimateDoc";
 import { gapMoney, twinOf } from "./compareOptions";
 import { useScreenScroll } from "@/ui/requiredForm";
 import { useReducedMotion } from "react-native-reanimated";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** the five steps of «?» and the closing «Общее для всех» (DS §8.10) — the e2e reads them by these ids */
 export const OPTION_HELP_STEPS = [1, 2, 3, 4, 5] as const;
@@ -185,15 +186,19 @@ export function OptionsCard(p: {
               {t("est.var.commonText")}
             </T>
           </View>
-          <Button label={t("common.gotIt")} icon="check" full onPress={() => setHelp(false)} />
+          <SheetFooter>
+            <Button label={t("common.gotIt")} full onPress={() => setHelp(false)} />
+          </SheetFooter>
         </View>
       </Sheet>
       <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")}>
         <View testID="est-var-rename" style={{ gap: space[3] }}>
           <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} label={t("est.var.renameTitle")} float />
-          <View testID="est-var-rename-done">
-            <Button label={t("ue.doneLine")} icon="check" full disabled={!renaming?.name.trim()} onPress={commitRename} />
-          </View>
+          <SheetFooter>
+            <View testID="est-var-rename-done">
+              <Button label={t("ue.doneLine")} full disabled={!renaming?.name.trim()} onPress={commitRename} />
+            </View>
+          </SheetFooter>
         </View>
       </Sheet>
     </View>

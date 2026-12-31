@@ -5,6 +5,7 @@ import { ActionList } from "@/ui/actionList";
 import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export type PhotoSourceKind = "camera" | "library";
 
@@ -34,7 +35,9 @@ export function PhotoFailedSheet({ visible, onClose, onDismiss, onOne }: { visib
         <T v="body" tone="mut">
           {t("c5473.failText")}
         </T>
-        <Button label={t("c5473.one")} icon="image" full testID="photo-failed-one" onPress={onOne} />
+        <SheetFooter>
+          <Button label={t("c5473.one")} icon="image" full testID="photo-failed-one" onPress={onOne} />
+        </SheetFooter>
       </View>
     </Sheet>
   );

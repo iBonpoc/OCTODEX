@@ -160,7 +160,7 @@ export function usePoSend({ order, prices, check, gone, onMarked, onClosed }: {
         <ButtonPair
           fill
           ids={{ main: "po-way-yes", second: "po-way-no" }}
-          main={{ label: t("po5411.yes"), icon: "check", onPress: () => reply(true) }}
+          main={{ label: t("po5411.yes"), onPress: () => reply(true) }}
           second={{ label: t("po5411.no"), variant: "secondary", onPress: () => reply(false) }}
         />
       ) : null}

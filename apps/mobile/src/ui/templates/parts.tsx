@@ -1,6 +1,6 @@
 /**
  * Shared parts of the five screen templates (BUILD-PLAN §1 поток Г): «＋» in the header (a Menu at the button — no floating «＋»,
- * no sheet), «⋯» (rare and dangerous steps; a dangerous one is red, last, and asks first in a sheet — rule 5), the «leave without
+ * no sheet), «⋯» (rare and dangerous steps; a dangerous one is red and last — rule 5), the «leave without
  * saving?» question of an editor, and the showcase frame that draws a template the way its Screen stands (the showcase is itself
  * a Screen; a Screen inside a Screen would nest two scrolls). All built from src/ui (Menu, Sheet, Button, IconButton) — nothing own.
  */
@@ -9,13 +9,9 @@ import { View } from "react-native";
 import { component, radius, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "../controls";
 import { HeaderButton, HeaderIcon } from "../headerIcon";
-import { Menu, Sheet, type MenuItem } from "../overlays";
-import { T } from "../primitives";
-import { RowView } from "../surfaces";
+import { Menu, type MenuItem } from "../overlays";
 import type { CreateAction, IconAction, MoreAction } from "./types";
-import { asksFirst, confirmWord } from "./templateRules";
 import type { HeaderKind } from "./headerMath";
 import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderStill } from "./screenHeader";
 
@@ -39,59 +35,12 @@ export function CreateButton({ create, onCreate, testID = "tpl-create" }: { crea
   return <MenuButton icon="plus" a11y={create.a11y} items={create.items} onSelect={onCreate} testID={testID} />;
 }
 
-/** the yes / no sheet of a dangerous step or of leaving an editor: the danger button names the step, «Отмена» keeps things as they are */
-export function ConfirmSheet({ ask, onClose }: { ask: { title: string; text: string; yes: string; onYes: () => void } | null; onClose: () => void }) {
-  const { t } = useI18n();
-  return (
-    <Sheet
-      visible={!!ask}
-      onClose={onClose}
-      title={ask?.title}
-      footer={
-        <RowView gap={space[2]}>
-          <View style={{ flex: 1 }}>
-            <Button testID="tpl-confirm-no" label={t("common.cancel")} variant="secondary" full onPress={onClose} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              testID="tpl-confirm-yes"
-              label={ask?.yes ?? ""}
-              variant="danger"
-              full
-              onPress={() => {
-                const yes = ask?.onYes;
-                onClose();
-                yes?.();
-              }}
-            />
-          </View>
-        </RowView>
-      }
-    >
-      <T v="body" tone="mut">
-        {ask?.text ?? ""}
-      </T>
-    </Sheet>
-  );
-}
-
-/** «⋯» of the header: always the last on the right; a `destructive` item for good asks in a sheet before it runs (`asksFirst`) */
+/** «⋯» of the header: always the last on the right. It asks nothing itself: a `destructive` item opens its own question
+ *  (`ownAsk`) or gives «Вернуть» (`undoable`) — the guard `dangerMenu.test.ts` */
 export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items: MoreAction; onMore: (key: string) => void; a11y?: string; testID?: string }) {
   const { t } = useI18n();
-  const [ask, setAsk] = useState<{ title: string; text: string; yes: string; onYes: () => void } | null>(null);
   if (!items.length) return null;
-  const pick = (k: string) => {
-    const item = items.find((i) => i.key === k);
-    const word = confirmWord(item?.label ?? "");
-    if (asksFirst(item)) setAsk({ title: t("tpl.confirmTitle", { x: word }), text: t("tpl.confirmText"), yes: word, onYes: () => onMore(k) });
-    else onMore(k);
-  };
-  return (
-    <>
-      <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={pick} testID={testID} />
-      <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
-    </>
-  );
+  return <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={onMore} testID={testID} />;
 }
 
 /** the round icons of the header (search, the bell) — the same look Screen gives `headerIcons` */

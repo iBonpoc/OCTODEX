@@ -32,6 +32,7 @@ import {
   savePayWay,
   togglePayWay,
 } from "@/features/payments/payWays";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** what the handle field asks for, by the way */
 const HANDLE_HINT: Record<PayWayKind, DictKey> = {
@@ -170,18 +171,20 @@ export function PayWaysEditor({ ways, onChange, readOnly, help }: { ways: PayWay
             <View testID="pw-handle">
               <TextField type={edit.kind === "paypal" ? "email" : edit.kind === "check" ? "company" : "text"} float required label={t(HANDLE_HINT[edit.kind])} value={edit.handle ?? ""} onChangeText={(handle) => setEdit({ ...edit, handle: handle.slice(0, PAY_HANDLE_MAX) })} />
             </View>
-            <View testID="pw-save">
-              <Button
-                label={t("pw.done")}
-                icon="check"
-                full
-                disabled={!payWayReady(edit)}
-                onPress={() => {
-                  onChange(savePayWay(ways, edit));
-                  setEdit(null);
-                }}
-              />
-            </View>
+            <SheetFooter>
+              <View testID="pw-save">
+                <Button
+                  label={t("pw.done")}
+                 
+                  full
+                  disabled={!payWayReady(edit)}
+                  onPress={() => {
+                    onChange(savePayWay(ways, edit));
+                    setEdit(null);
+                  }}
+                />
+              </View>
+            </SheetFooter>
           </View>
         ) : null}
       </Sheet>

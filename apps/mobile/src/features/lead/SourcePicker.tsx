@@ -9,11 +9,14 @@ import { Labeled } from "@/features/fields";
 import { sourceGroups, sourceInUse, sourceOf } from "@/features/leads";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
 import { CheckMark } from "@/ui/checkMark";
+import { chosenBleed } from "@/ui/fill";
+import { useTheme } from "@/theme/ThemeProvider";
 import { SelectField } from "@/ui/selectField";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export const sourceKindLabel = (k: SourceKind): DictKey => `src.kind.${k}` as DictKey;
 
@@ -57,17 +60,18 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
 }) {
   const { db } = useStore();
   const { t } = useI18n();
+  const { c } = useTheme();
   const [edit, setEdit] = useState<(Omit<Source, "id"> & { id?: string }) | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const groups = sourceGroups(db, value);
   const hidden = db.sources.filter((s) => !s.active && s.id !== value);
   const row = (s: Source) => (
+    <View key={s.id} style={chosenBleed(c, s.id === value)}>
     <ListRow
-      key={s.id}
       title={s.name}
       subtitle={[s.kind === "person" ? s.phone : undefined, !s.active ? t("src.hidden") : undefined].filter(Boolean).join(" · ") || undefined}
       left={<Icon name={s.kind === "person" ? "user" : s.kind === "ads" ? "chart" : s.kind === "own" ? "home" : "star"} />}
-      // the chosen one: CheckMark on the right (DS §9 «Выделение выбранного»), the pencil after it
+      // the chosen one: the frame and the CheckMark on the right (DS §9 «Выделение выбранного», #5562), the pencil after it
       right={
         <RowView gap={space[2]}>
           {s.id === value ? <CheckMark testID={`src-check-${s.id}`} /> : null}
@@ -77,6 +81,7 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
       selected={s.id === value}
       onPress={() => onPick(s.id)}
     />
+    </View>
   );
   return (
     <Sheet visible={visible} onClose={onClose} title={edit ? (edit.id ? t("src.editTitle") : t("src.new")) : t("lead.source")}>
@@ -149,7 +154,9 @@ function SourceForm({ value, onDone }: { value: Omit<Source, "id"> & { id?: stri
       <Labeled label={t("src.note")}>
         <TextField type="text" value={d.note ?? ""} onChangeText={(v) => set({ note: v })} placeholder={t("src.notePh")} />
       </Labeled>
-      <Button label={t("ue.save")} icon="check" full disabled={!ok} onPress={() => save()} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full disabled={!ok} onPress={() => save()} />
+      </SheetFooter>
       {d.id ? (
         <RowView style={{ justifyContent: "space-between" }}>
           <StatusChip status="neutral" label={used ? t("src.usedHint") : t("src.unusedHint")} soft />

@@ -26,6 +26,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Empty, Screen } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { withAfter } from "@/data/undo";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export default function EstimateTemplates() {
   const store = useStore();
@@ -148,9 +149,11 @@ export default function EstimateTemplates() {
         {open ? (
           <View testID="est-tpl-sheet" style={{ gap: space[3] }}>
             {!open.archivedAt ? (
-              <View testID="est-tpl-use">
-                <Button label={t("est.tpl.use")} icon="plus" full onPress={() => { setOpen(null); router.push(`/estimate/new?template=${open.id}`); }} />
-              </View>
+              <SheetFooter>
+                <View testID="est-tpl-use">
+                  <Button label={t("est.tpl.use")} icon="plus" full onPress={() => { setOpen(null); router.push(`/estimate/new?template=${open.id}`); }} />
+                </View>
+              </SheetFooter>
             ) : null}
             {edit ? (
               <>

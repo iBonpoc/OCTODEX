@@ -25,6 +25,7 @@ import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 
 export type CreditChoice =
@@ -287,9 +288,11 @@ export function CreditNoteSheet({
               <T v="caption">{t("cn.err.offline")}</T>
             </View>
           ) : null}
-          <View testID="cn-next">
-            <Button label={mainLabel} full disabled={!online || (next && !valid)} onPress={() => form.submit(problems, () => setStep("confirm"))} />
-          </View>
+          <SheetFooter>
+            <View testID="cn-next">
+              <Button label={mainLabel} full disabled={!online || (next && !valid)} onPress={() => form.submit(problems, () => setStep("confirm"))} />
+            </View>
+          </SheetFooter>
         </View>
       ) : (
         <View style={{ gap: space[3] }} testID="cn-confirm">
@@ -314,16 +317,18 @@ export function CreditNoteSheet({
               <T v="body">{t(`cn.err.${err}` as DictKey)}</T>
             </View>
           ) : null}
-          <View testID="cn-do">
-            <Button
-              label={busy ? t("mny.refund.busy") : doLabel}
-              variant={way === "refund" ? "danger" : "primary"}
-              icon="check"
-              full
-              disabled={busy || !online}
-              onPress={confirm}
-            />
-          </View>
+          <SheetFooter>
+            <View testID="cn-do">
+              <Button
+                label={busy ? t("mny.refund.busy") : doLabel}
+                variant={way === "refund" ? "danger" : "primary"}
+               
+                full
+                disabled={busy || !online}
+                onPress={confirm}
+              />
+            </View>
+          </SheetFooter>
           <Button label={t("mny.refund.back")} variant="secondary" full disabled={busy} onPress={() => setStep("form")} />
         </View>
       )}

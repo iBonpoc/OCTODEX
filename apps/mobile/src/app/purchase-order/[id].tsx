@@ -49,6 +49,7 @@ import { materialsBlock, orderHold, overWords, rowChoice, rowOfLine, rowOver } f
 import { lineKey } from "@/features/jobMaterials";
 import { variantWordOf } from "@/modules/registry";
 import type { CatalogItem, ID } from "@/data/types";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** #5314: a new order opened from a job: the job and its address are in it */
 function blankOf(db: { jobs: { id: string; propertyId?: string | null }[]; properties: { id: string; address: string; city?: string | null }[] }, jobId?: string): Partial<PurchaseOrder> {
@@ -754,9 +755,11 @@ export default function PurchaseOrderScreen() {
           <View testID="po-recv-all">
             <Button label={t("po.receiveAll")} variant="secondary" full onPress={() => { setReceiving(Object.fromEntries(found.lines.map((l) => [l.id, recvTotal ? l.qty : lineLeft(l) === "0" ? "" : lineLeft(l)]))); setFilled((n) => n + 1); }} />
           </View>
-          <View testID="po-recv-save">
-            <Button label={t("po.receiveSave")} icon="check" full onPress={() => recvForm.submit(wrongQty(recv.wrong, found.lines).map((x) => ({ ...x, text: t("num.bad.qty") })), () => void saveReceive())} />
-          </View>
+          <SheetFooter>
+            <View testID="po-recv-save">
+              <Button label={t("po.receiveSave")} full onPress={() => recvForm.submit(wrongQty(recv.wrong, found.lines).map((x) => ({ ...x, text: t("num.bad.qty") })), () => void saveReceive())} />
+            </View>
+          </SheetFooter>
         </View>
       </Sheet>
       {flow.sheet}

@@ -20,6 +20,7 @@ import { T } from "@/ui/primitives";
 import { initialsOf } from "@/ui/peopleFieldRule";
 import { matchAnswers } from "./matchAnswers";
 import { matchFacts } from "./matchFacts";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** «Тот же телефон · другое имя»: why this client is shown; `said` with the name — it is not typed yet, so it is not «another» */
 export function matchSigns(f: FoundClient, t: (k: DictKey) => string, said: readonly MatchSign[] = []): string {
@@ -209,7 +210,9 @@ export function useMatchQuestion<S, R>(rule: MatchRule<S, R>) {
               main={{ label: t("lead.thisIsHim"), variant: canServe(store.db, only.customer.id) ? undefined : "secondary", accessibilityLabel: rule.pickA11y?.(only.customer) ?? t("lead.thisIsHimA11y", { name: only.customer.name }), testID: `lead-match-${only.customer.id}-pick`, onPress: () => void pick(only) }}
             />
           ) : (
-            <Button {...newClient} icon="plus" full />
+            <SheetFooter>
+              <Button {...newClient} icon="plus" full />
+            </SheetFooter>
           )}
           {/* inside the sheet: the question stands over it */}
           {rule.inside}
