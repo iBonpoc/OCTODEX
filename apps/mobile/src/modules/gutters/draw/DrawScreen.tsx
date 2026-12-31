@@ -2727,6 +2727,17 @@ function DrawCanvas() {
       {handLoupe ? <HandLoupe {...handLoupe} of={loupeOf} /> : null}
       {swing && view ? <MagnetWord from={outerPt(toScreen(view, swing.a))} at={outerPt(toScreen(view, swing.b))} word={swing.held === "end" ? t("mod.gutters.draw.magnetEnd", { n: endOwner(swing.b) }) : `${swing.deg}°`} held={!!swing.held} free={open2} taken={wordsBy()} /> : null}
 
+      {/* the words of the canvas — one place for all of them, always the same: under the header at the left, clear of the round buttons and of the finger; no touch
+          lands on them and they take no room of the drawing (#5546, the founder's prototype) */}
+      {hintText && !gripping && !planRuler.asking && !dimOpen && !on3 && !handLoupe && !flag && covers.t > 0 ? (
+        <View testID="draw-hint" pointerEvents="none" style={{ position: "absolute", top: covers.t + space[2], left: (at === "left" && side ? covers.l : ins.left) + space[3], right: drawing.runs.length && compassAt ? size.w - compassAt.x0 + space[2] : ins.right + space[3] + panelSide, alignItems: "flex-start" }}>
+          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
+            <T v="caption" w="semibold">{hintText}</T>
+            {planRuler.ready && !planRuler.second ? <T v="caption" tone="mut">{t("mod.gutters.plan.ruler.eg")}</T> : null}
+          </View>
+        </View>
+      ) : null}
+
       {/* what is picked, for a screen reader only (#5546: nothing is written on the screen about it): said as it is picked, «activate» opens its window */}
       {selText && !on3 ? (
         <View testID="draw-selected" pointerEvents="none" accessible role="status" accessibilityLiveRegion="polite" accessibilityLabel={selText} accessibilityActions={canSave ? [{ name: "activate" }] : undefined} onAccessibilityAction={openSelWindow} style={{ position: "absolute", left: ins.left, top: ins.top, width: component.hairline, height: component.hairline, overflow: "hidden" }}>
@@ -2796,15 +2807,6 @@ function DrawCanvas() {
           </View>
         ) : null}
         {dimOpen && planNode && canSave ? <PhotoDim opacity={planDim} onLive={setDimLive} onKeep={keepDim} onClose={() => { setDimOpen(false); setDimSide(null); }} /> : null}
-        {hintText && !gripping && !planRuler.asking && !dimOpen ? (
-          // what a tap brings («Тяните — сдвинуть…») stands over the column and takes no room in it: a word near the bottom moved from under the second tap (#5546)
-          <View pointerEvents="none" style={hint === "move" ? { position: "absolute", left: 0, right: 0, bottom: "100%", marginBottom: space[2] } : null}>
-          <View testID="draw-hint" style={{ alignSelf: "center", paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-            <T v="caption" w="semibold" center>{hintText}</T>
-            {planRuler.ready && !planRuler.second ? <T v="caption" tone="mut" center>{t("mod.gutters.plan.ruler.eg")}</T> : null}
-          </View>
-          </View>
-        ) : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
         {(showPlate || showChecks) && !dimOpen ? (
