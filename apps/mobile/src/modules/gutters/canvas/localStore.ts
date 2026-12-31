@@ -22,6 +22,17 @@ export async function loadToolbarPlace(): Promise<ToolbarPlace> {
 }
 export const saveToolbarPlace = (p: ToolbarPlace) => AsyncStorage.setItem(TOOLBAR, p).catch(() => {});
 
+/** «Нажмите ещё раз — виды» was said for this company on this phone (#5559 CRM review: once, not at each drawing) */
+const foldTipKey = (company: string) => `octo.mod.gutters.foldTip.v1.${company}`;
+export const foldTipSeen = async (company: string): Promise<boolean> => {
+  try {
+    return (await AsyncStorage.getItem(foldTipKey(company))) !== null;
+  } catch {
+    return true;
+  }
+};
+export const keepFoldTip = (company: string) => AsyncStorage.setItem(foldTipKey(company), "1").catch(() => {});
+
 /** the toolbar dropped by its grip (founder 08.11, 09.11): it sticks to the nearest edge — bottom, left, right or top */
 export function placeAt(x: number, y: number, w: number, h: number): ToolbarPlace {
   const d = { left: x, right: w - x, bottom: h - y, top: y };

@@ -639,6 +639,30 @@ async function pickTool(p, tool) {
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
 }
 
+/** #5559: «Эт» folds the storeys out in the toolbar — storey `n` chosen there (the second of two quick taps is not taken on what has just come under the finger) */
+async function pickStory(p, n) {
+  await pastDoubleTap(p);
+  await p.getByTestId("draw-story").locator("visible=true").getByRole("button").click();
+  const at = p.getByTestId(`fold-story-${n}`).locator("visible=true");
+  await at.waitFor({ timeout: 4000 });
+  await pastDoubleTap(p);
+  await at.click();
+  await p.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 4000 });
+}
+
+/** #5559: the window «Для новых …»: the tool put on, pressed once more — its kinds fold out — and «Размер, цвет», on the same place, pressed */
+async function openToolWindow(p, tool) {
+  await pastDoubleTap(p);
+  await pickTool(p, tool);
+  await pastDoubleTap(p);
+  const b = await p.getByTestId(`draw-tool-${tool}`).locator("visible=true").boundingBox();
+  const at = [b.x + b.width / 2, b.y + b.height / 2];
+  await p.mouse.click(...at);
+  await p.getByTestId("fold-head").locator("visible=true").waitFor({ timeout: 4000 });
+  await p.mouse.click(...at);
+  await p.getByTestId("draw-new-defaults").locator("visible=true").first().waitFor({ timeout: 5000 });
+}
+
 /**
  * #5546: a ready drawing opens in «Смотреть», where a tap picks nothing and a finger only moves the drawing — a spec that picks, opens or moves a part
  * switches to «Gutter» first. Another tool already on — left as it is (a press on the chosen one opens «Для новых», #4793).
@@ -663,6 +687,8 @@ module.exports = {
   linkToClient,
   unpick,
   pickTool,
+  pickStory,
+  openToolWindow,
   editing,
   headMain,
   openSetPage, setPick, setShown,

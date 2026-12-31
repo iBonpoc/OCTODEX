@@ -23,7 +23,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { StatusNote } from "@/ui/statusNote";
 import { GestureDetector, PointerType, usePanGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import { computeGutterParts, resolveGutterRules } from "@octo/estimating-engine";
-import { breakpoint, component, drawing as dt, font, motion, radius, size as sizes, space } from "@octo/design-tokens";
+import { breakpoint, component, drawing as dt, font, motion, radius, size as sizes, space, z } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
 import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
@@ -42,15 +42,16 @@ import { Empty, ListRow, RowView } from "@/ui/surfaces";
 import { useHideTabBar } from "@/nav/tabBarHide";
 import { goTo } from "@/nav/go";
 import { setFooterInset, setToastRight } from "@/ui/footerInset";
-import { Toolbar, ToolButton } from "@/ui/toolbar";
+import { FoldScrim, Toolbar, type ToolCell, type ToolbarFold } from "@/ui/toolbar";
 import { SummaryPlate } from "@/ui/summaryPlate";
+import { draftFor, foldStands, kindChosen, toolPressed, type FoldKind } from "./toolRow";
 import { DrawLegend } from "./DrawLegend";
 import { CanvasView, useCanvasGestures, useLive } from "../canvas/CanvasView";
 import { labelTurnDeg, toInner, toOuter, turned, turnPad, type ScreenBox } from "../canvas/outerTurn";
 import { dsGrab, underFinger } from "../canvas/touch";
 import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate";
 import { withTiming } from "react-native-reanimated";
-import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
+import { tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { answerDsOld, clearSign, followHouse, restoreSign, setGuard, setOld, signRuns, type GuardScope, type OldScope, type SignWhat } from "../canvas/workScope";
 import { signAt } from "../canvas/signs";
@@ -71,9 +72,9 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, storyCircled, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
+import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
-import { dsKindOf, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { dsKindOf, dsKindPatch, dsKindsFor, OFFERED_PROFILES, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
 import { dsKindWords, runKindText as kindTextOf } from "./kindText";
 import { CornerSketch, CornerTriangle } from "./CornerSketch";
@@ -102,7 +103,7 @@ import { textWidth } from "../canvas/labels";
 import { runWork } from "../canvas/partKind";
 import { fitDrawing, fitKey, frameView, keepFit, sidesKey } from "../canvas/fitDrawing";
 import { dropFrame, plateBox, STORY_CELL_FALLBACK } from "./dropFrame";
-import { dropHaptic, forgetOldDraft, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
+import { dropHaptic, foldTipSeen, forgetOldDraft, keepFoldTip, loadToolbarPlace, placeAt, saveToolbarPlace, type ToolbarPlace } from "../canvas/localStore";
 import { makeModuleStore, restoreStatus } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, retryPhoto, retryable, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
@@ -137,7 +138,7 @@ import { toastLane } from "./toastLane";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
-import { buildScene, manyStories, showPlace, nextStoryOf, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
+import { buildScene, manyStories, showPlace, storyOf, toPlan, toScreen, zoomLimits, type Insets, type Scene, type Story, type View as PlanView } from "../canvas/scene";
 import { DS_MARK_R, LABEL_FONT, SvgPainter } from "../canvas/SvgPainter";
 import { GridLayer } from "../canvas/GridLayer";
 import { useJsGestureConfig } from "../canvas/jsGestureConfig";
@@ -1531,7 +1532,7 @@ function DrawCanvas() {
   const winShown = !!newSheet || (!!sel && (wide || sheet));
   const openNew = (tl: Exclude<Tool, "view">) => {
     setSelected(null);
-    setNewDraft(cur.current.newDef);
+    setNewDraft((x) => draftFor(x, cur.current.newDef)); // the open one goes on: «Размер, цвет» over the open column loses no edit
     setNewSheet(tl);
   };
   const closeNew = () => {
@@ -1709,12 +1710,9 @@ function DrawCanvas() {
     // «Отменить» puts back what was deleted and keeps what was drawn since
     toast.show(t("mod.gutters.draw.deleted"), localUndo(() => commit(restoreRemoved(cur.current.drawing, before, gone), cur.current.drawing, true))); // put back as it was: no recount (#1264)
   };
-  /** a series of «Эт» on one picked thing (#4156): the drawing before the first press, the drawing after the last, its toast */
-  const storySeries = useRef<{ id: string; before: Drawing; after: Drawing; toast: number } | null>(null);
-  // «Эт» (#4156, founder 10.12; it replaces #1608): a picked gutter — it and its chain through corners go one storey up (1→2→3→4→1);
-  // a picked downspout — its own «Этаж» (the key goes when it is its gutter's). Presses in a row on the same thing are ONE step of «Назад»
-  // and one toast «Этаж N · Вернуть» that takes the whole series back; the series ends when the pick changes, the toast is gone or another
-  // edit came between. The storey of the next lines follows (as the «Этаж» row of the window does). Nothing picked, a corner or an end cap —
+  // «Эт N» (#4156, #5559): the storeys fold out in the toolbar and one is chosen (it went round 1→2→3→4→1 before). A picked gutter — it and its
+  // chain through corners take the storey; a picked downspout — its own «Этаж» (the key goes when it is its gutter's): one step of «Назад», one toast
+  // «Этаж N · Вернуть». The storey of the next lines follows (as the «Этаж» row of the window does). Nothing picked, a corner or an end cap —
   // the storey of the next lines only, said by a toast with no «Вернуть» (nothing on the drawing changed — rule 5 is not about it).
   /** what «Эт» shows (#4156): the storey of the picked gutter or downspout, else of the next lines — and says which (design-review (д)) */
   const storyShown: { n: Story; say: DictKey } = (() => {
@@ -1726,50 +1724,37 @@ function DrawCanvas() {
   })();
   // #5149: the storey a tap with the downspout tool works on — the one the button says
   storyOn.current = storyShown.n;
-  const nextStory = () => {
-    const d = cur.current.drawing;
+  const toStory = (n: Story) => {
+    const before = cur.current.drawing;
     const id = cur.current.selected;
-    const run = id && !capPicked ? d.runs.find((r) => r.id === id) : undefined;
-    const ds = id && !run && !capPicked ? d.downspouts.find((s) => s.id === id) : undefined;
+    const run = id && !capPicked ? before.runs.find((r) => r.id === id) : undefined;
+    const ds = id && !run && !capPicked ? before.downspouts.find((s) => s.id === id) : undefined;
     if (!run && !ds) {
-      const n = nextStoryOf(story);
       setStoryN(n);
-      storySeries.current = null;
       const what = cur.current.pickedCorner ? "mod.gutters.draw.storyNewNotCorner" : capPicked ? "mod.gutters.draw.storyNewNotCap" : "mod.gutters.draw.storyNew";
       toast.show(t(what, { n }));
       return;
     }
-    const s0 = storySeries.current;
-    // an open draft of the window (820/1280: the column beside the canvas) ends the series — its own step must not mix with it (code-review №2)
-    const goOn = !!s0 && s0.id === id && s0.after === d && toast.showing(s0.toast) && !winRef.current;
-    const before = goOn ? s0!.before : d;
-    const runStory = (rid: string) => storyOf(d.runs.find((r) => r.id === rid)?.attrs.story);
-    const n = run ? nextStoryOf(storyOf(run.attrs.story)) : nextStoryOf(storyOf(dsStoryShown(ds!, runStory(ds!.runId))));
-    const next = run ? setStoryChain(d, run.id, n) : setDsAttrs(d, ds!.id, dsStoryPatch(runStory(ds!.runId), n), cur.current.ch);
-    if (next === d) return;
-    // the series is one step: the press before it is taken off the history and this one stands on the drawing before the series
-    if (goOn) setHist((h) => ({ ...h, past: h.past.slice(0, -1) }));
+    const runStory = (rid: string) => storyOf(before.runs.find((r) => r.id === rid)?.attrs.story);
+    const next = run ? setStoryChain(before, run.id, n) : setDsAttrs(before, ds!.id, dsStoryPatch(runStory(ds!.runId), n), cur.current.ch);
+    if (run) setStoryN(n);
+    if (next === before) return;
     commit(next, before);
     const after = cur.current.drawing;
-    if (run) setStoryN(n);
-    const lines = run ? d.runs.filter((r) => r.attrs.story !== after.runs.find((x) => x.id === r.id)?.attrs.story).length : 0;
+    const lines = run ? before.runs.filter((r) => r.attrs.story !== after.runs.find((x) => x.id === r.id)?.attrs.story).length : 0;
     const taller = dsHeightsChanged(before, after);
     const text = [
       t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
       ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
     ].join(" · ");
-    if (storyCircled(before, after)) {
-      // the series came back to where it began (1 → 2 → 3 → 4 → 1, #4175 code-review №3): no change — no step in «Назад», the same toast
-      // in place with no «Вернуть»; the next press begins a new series
-      setHist((h) => ({ ...h, past: h.past.slice(0, -1) }));
-      storySeries.current = null;
-      toast.show(text, undefined, goOn ? { grow: s0!.toast } : undefined);
-      return;
-    }
-    // «Вернуть» takes the storeys of the series back and keeps what was drawn after it (code-review №1)
-    const tid = toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }), goOn ? { grow: s0!.toast } : undefined);
-    storySeries.current = { id: id!, before, after, toast: tid };
+    // «Вернуть» takes the storeys back and keeps what was drawn after (code-review №1)
+    toast.show(text, localUndo(() => { const now = cur.current.drawing; commit(restoreStories(now, before, after), now, true); }));
   };
+  /**
+   * #5559 (founder 30.12): the row folded out in the toolbar — the kinds of the new gutters / downspouts, or the storeys. A press on a tool only puts it on;
+   * on the one ALREADY in use — its kinds, and «Размер, цвет» under the same finger: one more press there opens the window of the new ones (#4793)
+   */
+  const [fold, setFold] = useState<FoldKind | null>(null);
   /** how far the toolbar is dragged by its grip, px */
   const [gripAt, setGripAt] = useState<[number, number]>([0, 0]);
   /** the storey cell's width (its word makes it wider than the others), measured where it stands natural — the carried plate's frame counts it (#4794) */
@@ -1786,6 +1771,7 @@ function DrawCanvas() {
   const gripPan = usePanGesture({
     runOnJS: true,
     onActivate: () => {
+      setFold(null); // carried as it is, folded
       setGripping(true);
       haptics.light(); // picked up (DS §15.6, #1159)
     },
@@ -1916,28 +1902,65 @@ function DrawCanvas() {
     setNewSheet(null);
     setNewDraft(null);
   }, [selected]);
-  /** two taps on «Желоб» / «Водосток» in the toolbar: the properties of new ones (#1563 PR B); one tap picks the tool, as before */
-  const toolTap = useRef<LastTap | null>(null);
   /** a tool was just picked: the layout under the toolbar waits for the window of a second tap (the toolbar does not move under it) */
   const [toolFresh, setToolFresh] = useState(false);
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (freshTimer.current) clearTimeout(freshTimer.current); }, []);
-  const toolPress = (tl: Exclude<Tool, "view">) => {
-    const now = Date.now();
-    // #4793 (founder 19.12): a press on the tool that is ALREADY chosen opens the window of the new ones (the row «Как рисовать новые» left «⋯»); a quick
-    // double press on another one picks it and opens it, as before
-    if (cur.current.tool === tl || isDoubleTap(toolTap.current, now, tl, motion.doubleTapMs)) {
-      toolTap.current = null;
-      openNew(tl);
-      return;
+  /** the words in the plate for a while: what the eye is for, the kind just chosen */
+  const [said, setSaid] = useState<string | null>(null);
+  const [saidShort, setSaidShort] = useState<string | undefined>(undefined);
+  const saidTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (saidTimer.current) clearTimeout(saidTimer.current); }, []);
+  const sayFor = (words: string, ms: number, short?: string) => {
+    setSaid(words);
+    setSaidShort(short);
+    if (saidTimer.current) clearTimeout(saidTimer.current);
+    saidTimer.current = setTimeout(() => setSaid(null), ms);
+  };
+  const hush = () => { if (saidTimer.current) clearTimeout(saidTimer.current); setSaid(null); };
+  /** «Нажмите ещё раз — виды», once for a company on this phone: as a tool is put on over a drawing (null — not known yet) */
+  const [tipDue, setTipDue] = useState(false);
+  const companyId = company?.id ?? "demo";
+  useEffect(() => {
+    let on = true;
+    void foldTipSeen(companyId).then((seen) => on && setTipDue(!seen));
+    return () => { on = false; };
+  }, [companyId]);
+  const tipDone = () => { if (tipDue) { setTipDue(false); void keepFoldTip(companyId); } };
+  const unfold = (k: FoldKind) => {
+    touched.current = mine.current;
+    hush();
+    if (k !== "story") {
+      tipDone(); // found by itself
+      // the kinds are the new ones': nothing on the drawing is meant, nothing stays picked
+      setSelected(null);
+      setPickedCorner(null);
     }
-    toolTap.current = { at: now, id: tl };
+    setFold(k);
+  };
+  const foldUp = () => { touched.current = mine.current; setFold(null); };
+  /** the eye's first press on this canvas tells what it is for (founder 30.12: «не понимаю, что означает глаз») */
+  const [lookSaid, setLookSaid] = useState(false);
+  const lookPress = () => {
+    pick("view");
+    if (!lookSaid) {
+      setLookSaid(true);
+      sayFor(t("mod.gutters.draw.lookFirst"), motion.toastInfoMs);
+    }
+  };
+  const toolPress = (tl: Exclude<Tool, "view">) => {
+    if (toolPressed(cur.current.tool, tl) === "unfold") return unfold(tl);
     setToolFresh(true);
     if (freshTimer.current) clearTimeout(freshTimer.current);
     freshTimer.current = setTimeout(() => setToolFresh(false), motion.doubleTapMs + motion.durFast);
     pick(tl);
+    if (tipDue && drawing.runs.length) {
+      tipDone();
+      sayFor(t("mod.gutters.draw.foldTip"), motion.toastInfoMs);
+    }
   };
   const pick = (tl: Tool) => {
+    hush(); // what was said of the tool before
     touched.current = mine.current; // a tool is not a place: a ready drawing opened and «Gutter» pressed at once — the whole house still finds its place (#5521)
     if (tl === "view") setGhost(null);
     // «Водосток» needs the downspouts seen: the layer comes back on (a downspout is never put in the dark, #930 review)
@@ -2283,37 +2306,93 @@ function DrawCanvas() {
   /** 390 at the bottom: the row takes the width, six cells share it */
   const grow = !side && !wide && !flat;
   const lookWord = lookFits && !side;
+  // the row goes with what it was opened over: another tool or pick, the volume, a window, the ruler, the toolbar's other place
+  useEffect(() => setFold(null), [tool, on3, newSheet, at, wide, flat, win.width, planRuler.waits, waitRead]);
+  useEffect(() => setFold((x) => (foldStands(x, !!selected) ? x : null)), [selected]);
   // the tools show what is chosen (#1274): the gutter's profile, the downspout's kind
   const open = openOf(drawing);
   const lineIcon = runOpen(runFor(ch, story, newDef)).includes("profile") ? ("xsOpen" as const) : PROFILE_ICON[(runFor(ch, story, newDef).profile as GutterProfile)] ?? "channel";
   const dsIcon = (() => { const a = dsFor(ch, newDef); return dsOpen(a).includes("kind") ? ("downspout" as const) : dsKindOf(a.shape, a.dsStyle).icon; })(); // never a chain: «Новые» do not carry it
+  const newWhat = (k: "line" | "ds") => t(k === "line" ? "mod.gutters.draw.line" : "mod.gutters.draw.downspout").toLowerCase();
+  const kindIs = (k: "line" | "ds", kind: string) => t("mod.gutters.draw.foldNew", { what: newWhat(k), kind: kind.replace(/\s+/g, " ") });
+  /** the kinds of the new ones as the window «Для новых …» offers them, written by its own rules (`patchRun` / `patchDs`); a drawn «Euro» is offered to no one (#5538) */
+  const kindsOf = (k: "line" | "ds") => {
+    const pickKind = (is: (x: NewDefaults) => boolean, write: (x: NewDefaults) => NewDefaults, word: string) => {
+      foldUp();
+      const r = kindChosen({ def: newDef, draft: newDraft }, is, write);
+      if (!r) return;
+      setNewDef(r.def);
+      setNewDraft(r.draft); // the open column shows it
+      sayFor(kindIs(k, word), motion.longPressMs * 3, word.replace(/\s+/g, " "));
+    };
+    if (k === "line") {
+      return ch.offer.profiles.filter((p) => OFFERED_PROFILES.includes(p)).map((p) => {
+        const word = t(`mod.gutters.attr.p.${p}`);
+        const is = (x: NewDefaults) => { const run = runFor(ch, story, x); return !runOpen(run).includes("profile") && run.profile === p; };
+        return { key: p, icon: PROFILE_ICON[p], word, selected: is(newDef), onPress: () => pickKind(is, (x) => patchRun(ch, x, { profile: p }), word) };
+      });
+    }
+    const kindNow = (y: NewDefaults) => { const ds = dsFor(ch, y); return dsKindOf(ds.shape, ds.dsStyle); };
+    return dsKindsFor(ch.offer.dsStyles, kindNow(newDef)).map((x) => {
+      const word = t(`mod.gutters.attr.kind.${x.key}`);
+      const is = (y: NewDefaults) => !dsOpen(dsFor(ch, y)).includes("kind") && kindNow(y).key === x.key;
+      return { key: x.key, icon: x.icon, word, selected: is(newDef), onPress: () => pickKind(is, (y) => patchDs(ch, y, dsKindPatch(x)), word) };
+    });
+  };
+  const foldRow: ToolbarFold | null = !fold || waitRead ? null
+    : fold === "story" ? {
+      at: "story",
+      head: { icon: "close", label: t("mod.gutters.draw.foldClose"), onPress: foldUp },
+      options: ([1, 2, 3, 4] as const).map((n) => ({ key: `story-${n}`, word: t("mod.gutters.draw.storyShort", { n }), bar: c.drawing.story[n - 1]!, label: t("mod.gutters.draw.storyRun", { n }), selected: storyShown.n === n, onPress: () => { foldUp(); if (n !== storyShown.n) toStory(n); } })),
+      onClose: foldUp,
+    }
+    : {
+      at: fold,
+      head: { icon: "sliders", word: t("mod.gutters.draw.foldSet"), label: t("mod.gutters.draw.foldSetA11y", { what: newWhat(fold) }), onPress: () => { foldUp(); hush(); openNew(fold); } },
+      options: kindsOf(fold),
+      onClose: foldUp,
+    };
+  /** what the plate says instead of the figures: what the open row chooses, else the words of the moment */
+  const plateWords = !foldRow ? said : fold === "story" ? t(storyShown.say, { n: storyShown.n }) : kindIs(fold!, foldRow.options.find((o) => o.selected)?.word ?? t("mod.gutters.open.sheetTitle"));
+  /** the same in a plate too narrow for it: the kind or the storey itself */
+  const plateShort = !foldRow ? saidShort : fold === "story" ? t("mod.gutters.draw.storyRun", { n: storyShown.n }) : foldRow.options.find((o) => o.selected)?.word.replace(/\s+/g, " ");
+  const twin = !row && !grow && at === "bottom" && !planRuler.waits && lay.current.tbW > 0;
+  const tip = { below: at === "top", sayEnd: side && at === "right" };
+  const toolCells: ToolCell[] = [
+    { id: "view", testID: "draw-tool-view", icon: "eye", label: t("mod.gutters.draw.look"), a11y: t("mod.gutters.draw.lookA11y"), word: lookWord, say: lookWord || !lookSaid ? undefined : t("mod.gutters.draw.look"), selected: tool === "view", onPress: lookPress, ...tip },
+    ...(["line", "ds"] as const).map((k): ToolCell => {
+      const label = t(k === "line" ? "mod.gutters.draw.line" : "mod.gutters.draw.downspout");
+      return { id: k, testID: `draw-tool-${k}`, icon: k === "line" ? lineIcon : dsIcon, label, a11y: tool === k ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: tipDue && drawing.runs.length ? undefined : t(k === "line" ? "mod.gutters.draw.drawing" : "mod.gutters.draw.placing"), selected: tool === k, opens: tool === k && !closed, disabled: closed, onPress: () => toolPress(k), ...tip };
+    }),
+    { id: "story", testID: "draw-story", body: t("mod.gutters.draw.storyShort", { n: storyShown.n }), bar: c.drawing.story[storyShown.n - 1], label: t("mod.gutters.draw.storyCell"), a11y: t(storyShown.say, { n: storyShown.n }), opens: true, onPress: () => unfold("story"), ...tip },
+    { id: "undo", testID: "draw-undo", icon: "undo", label: t("mod.gutters.draw.undo"), onPress: doUndo, disabled: !canUndo, off: !canUndo, ...tip },
+    // «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from the accuracy mark at the top
+    { id: "redo", testID: "draw-redo", icon: "redo", label: t("mod.gutters.draw.redoShort"), onPress: doRedo, disabled: !canRedo, off: !canRedo, ...tip },
+    // the bin (#1274, founder 12.11: «🗑 в панели, виден всегда, активен только при выборе»): «Отменить» for 5 s after (rule 5). Without a pick it answers
+    // nothing, but still hears the long press that says its name
+    { id: "delete", testID: "draw-delete", icon: "trash", label: t("mod.gutters.draw.delete"), onPress: doDelete, disabled: !canDelete, off: !canDelete, ...tip },
+  ];
   // (none while the picture waits for its ruler: any stroke is the ruler, #3557)
   const tools = planRuler.waits ? null : (
     // #4615 design-review: while the measurement is read nothing on the toolbar works — it looks off (DS §7 «Недоступно»), as the panel under a window
     <Toolbar
       testID="draw-toolbar"
+      accessibilityLabel={t("mod.gutters.draw.tools")}
+      cells={toolCells}
+      end={grip}
+      fold={foldRow}
       row={!side}
+      stretch={grow}
       held={gripping}
+      covered={!wide && (!!newSheet || sheet)}
+      // the carried plate's frame counts the wide cells (#4794), as they stand natural
+      onCell={(id, len) => { if (id === "view" && lookWord) lookW.current = len; if (id === "story" && !grow && !side) storyW.current = len; }}
       pointerEvents={waitRead ? "none" : "auto"}
       aria-disabled={waitRead || undefined}
       accessibilityState={waitRead ? { disabled: true } : undefined}
       onLayout={onLay("tbW", (l) => l.width)}
-      // stretched at 390 its seven cells stand side by side: each keeps the finger's 44
-      style={{ ...(grow ? { gap: 0 } : {}), opacity: waitRead ? component.dimOpacity : 1, alignSelf: grow ? "stretch" : undefined, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}
-    >
-      <View testID="draw-tool-view" onLayout={(e) => { if (lookWord) lookW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="eye" label={t("mod.gutters.draw.look")} word={lookWord} say={lookWord ? undefined : t("mod.gutters.draw.look")} sayEnd={side && at === "right"} selected={tool === "view"} a11y={t("mod.gutters.draw.lookA11y")} onPress={() => pick("view")} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-tool-line" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={lineIcon} say={t("mod.gutters.draw.drawing")} sayEnd={side && at === "right"} label={t("mod.gutters.draw.line")} selected={tool === "line"} a11y={tool === "line" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.line") }) : undefined} onPress={() => toolPress("line")} grow={grow} disabled={closed} below={at === "top"} /></View>
-      <View testID="draw-tool-ds" style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon={dsIcon} say={t("mod.gutters.draw.placing")} sayEnd={side && at === "right"} label={t("mod.gutters.draw.downspout")} selected={tool === "ds"} a11y={tool === "ds" ? t("mod.gutters.draw.toolAgain", { tool: t("mod.gutters.draw.downspout") }) : undefined} onPress={() => toolPress("ds")} grow={grow} disabled={closed} below={at === "top"} /></View>
-      <View testID="draw-story" onLayout={(e) => { if (!grow) storyW.current = e.nativeEvent.layout.width; }} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton body={t("mod.gutters.draw.storyShort", { n: storyShown.n })} ring={c.drawing.story[storyShown.n - 1]} label={t("mod.gutters.draw.storyCell")} a11y={t(storyShown.say, { n: storyShown.n })} onPress={nextStory} grow={grow} below={at === "top"} /></View>
-      <View testID="draw-undo" {...({ "aria-disabled": !canUndo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="undo" label={t("mod.gutters.draw.undo")} onPress={doUndo} grow={grow} below={at === "top"} disabled={!canUndo} /></View>
-      {/* «Вперёд» beside «Назад» (founder 09.11): «Ещё» is gone — how it was measured and the toolbar's place open from
-          the accuracy mark at the top */}
-      <View testID="draw-redo" {...({ "aria-disabled": !canRedo || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="redo" label={t("mod.gutters.draw.redoShort")} onPress={doRedo} grow={grow} below={at === "top"} disabled={!canRedo} /></View>
-      {/* the bin (#1274, founder 12.11: «🗑 в панели, виден всегда, активен только при выборе»): «Отменить» for 5 s after (rule 5) */}
-      {/* the bin without a pick: a `disabled` button is deaf to the long press that says its name, so the cell is not disabled — it answers nothing, and the state is said here */}
-      <View testID="draw-delete" {...({ "aria-disabled": !canDelete || undefined } as object)} style={grow ? { flex: 1 } : { flexShrink: 0 }}><ToolButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={doDelete} grow={grow} disabled={!canDelete} below={at === "top"} /></View>
-      {grip}
-    </Toolbar>
+      style={{ opacity: waitRead ? component.dimOpacity : 1, alignSelf: grow ? "stretch" : undefined, flexShrink: 0, transform: [{ translateX: gripAt[0] }, { translateY: gripAt[1] }] }}
+    />
   );
   // the summary chip: the parts are the engine's (rule 8) from the drawing as it is when the finger rests — not on every frame of a drag
   const calmDrawing = useDeferredValue(drawing);
@@ -2565,7 +2644,7 @@ function DrawCanvas() {
       {/* no edge swipe back on the canvas (founder 09.11): drawing from the left edge left the screen */}
       <Stack.Screen options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
       {/* the drawing under everything */}
-      <View ref={canvasBox} collapsable={false} {...away3} onLayout={() => canvasBox.current?.measureInWindow((x: number, y: number) => { canvasAt.current = [x, y]; })} style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0, opacity: on3 ? 0 : 1 /* the photo and the drawing are not painted under the house (#5478) */ }}>
+      <View ref={canvasBox} collapsable={false} {...away3} {...(foldRow ? { pointerEvents: "none" as const } : {})} onLayout={() => canvasBox.current?.measureInWindow((x: number, y: number) => { canvasAt.current = [x, y]; })} style={{ position: "absolute", left: 0, right: panelSide, top: 0, bottom: 0, opacity: on3 ? 0 : 1 /* the photo and the drawing are not painted under the house (#5478) */ }}>
         <CanvasView
           turnable
           view={viewNow}
@@ -2617,7 +2696,9 @@ function DrawCanvas() {
       {/* top, ONE row (#1274, founder 12.11: «шапка — в одну строку»): back · the name (a lead, an address, «Привязать»; «Замер» before it is saved)
           · a small mark when the drawing is only on the phone (no cloud when all is saved) · fit · photos · «⋯» · «Готово»; a module that is off or
           past the trial says it under the row before the work starts */}
-      <View pointerEvents="box-none" onLayout={onLay("header", (l) => l.y + l.height)} style={{ paddingTop: ins.top + space[2], paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, gap: space[2] }}>
+      <View pointerEvents="box-none" onLayout={onLay("header", (l) => l.y + l.height)} style={{ paddingTop: ins.top + space[2], paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, gap: space[2], zIndex: foldRow && at === "top" ? z.dragged : undefined }}>
+        {/* an open row of the toolbar stuck to the top: the rest of the header waits under `FoldScrim` */}
+        <View pointerEvents={foldRow ? "none" : "box-none"} style={{ gap: space[2] }}>
         <RowView style={{ alignItems: "center", gap: space[1] }}>
           <View testID="draw-back"><IconButton icon="chevronLeft" label={t("mod.title")} onPress={back} /></View>
           <View onLayout={(e) => setHeadRoom(Math.round(e.nativeEvent.layout.width))} style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1] }}>
@@ -2730,6 +2811,7 @@ function DrawCanvas() {
         {canSave && !flat && anyOpen(open) && !planRuler.waits && !shortShown && !markShown(mark) && !gripping && !ghost ? (
           <Banner tone="info" compact wordBeside testID="draw-open" title={openShort(t, open)} hint={openList(t, open)} action={{ label: t("mod.gutters.open.choose"), onPress: () => setOpenSheet(true) }} />
         ) : null}
+        </View>
         {/* the toolbar stuck to the top (founder 09.11): under the header */}
         {at === "top" && !flat ? <View {...away3} style={{ alignItems: grow ? "stretch" : "center", opacity: on3 ? 0 : 1 }}>{tools}</View> : null}
       </View>
@@ -2820,7 +2902,7 @@ function DrawCanvas() {
           onLay("colY", (l) => l.y)(e);
           setBarH(Math.round(e.nativeEvent.layout.height));
         }}
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1 }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1, zIndex: foldRow && at !== "top" ? z.dragged : undefined }}
       >
         {/* the toolbar keeps its place (#1630): below the chip and the hints when at the bottom; beside them, at its own edge, when on a side
             or when the phone lies on its side — the chip coming and going never moves it under the finger */}
@@ -2828,7 +2910,7 @@ function DrawCanvas() {
         {row && toolsFirst ? tools : null}
         <View
           testID="draw-chips-block"
-          pointerEvents={chipsAside ? "none" : "box-none"}
+          pointerEvents={chipsAside || foldRow ? "none" : "box-none"}
           accessibilityElementsHidden={chipsAside}
           importantForAccessibility={chipsAside ? "no-hide-descendants" : "auto"}
           onLayout={(e) => {
@@ -2849,11 +2931,15 @@ function DrawCanvas() {
         {dimOpen && planNode && canSave ? <PhotoDim opacity={planDim} onLive={setDimLive} onKeep={keepDim} onClose={() => { setDimOpen(false); setDimSide(null); }} /> : null}
         {/* the summary chip (#1274, founder 12.11: «строки выбора нет — маленькая полупрозрачная плашка-сводка в нижнем углу», over the drawing, no row of its own):
             «Дальше: водостоки», else the totals; a tap opens the measurement's «Просмотр» (the materials and the sum) */}
-        {(showPlate || showChecks) && !dimOpen ? (
-          <View pointerEvents="box-none" style={{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }}>
+        {(showPlate || showChecks || plateWords) && !dimOpen ? (
+          // over a toolbar that stands by itself in the middle (820 / 1280, at the bottom) the plate is as wide as it: one pair of edges
+          <View pointerEvents={foldRow ? "none" : "box-none"} style={[{ alignItems: "flex-start", gap: space[2], flexShrink: 1 }, twin ? { alignSelf: "center", width: lay.current.tbW } : null]}>
             {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
                 opens «Просмотр замера» (the hint «Дальше» — the downspout tool), on «Проверить N» — the checks */}
             <SummaryPlate
+              say={plateWords ?? undefined}
+              sayShort={plateShort}
+              stretch={twin}
               testID={showPlate ? "draw-summary" : undefined}
               // the figures open the review (`done()`: the drawing is written first); #4819: also with no downspout yet
               // (the «＋ downspout» cell next to the figures is the tool's own zone) and on a phone on its side
@@ -2951,6 +3037,7 @@ function DrawCanvas() {
           </View>
         </View>
       ) : null}
+      {foldRow ? <FoldScrim onClose={foldUp} label={t("mod.gutters.draw.foldClose")} /> : null}
       <Sheet
         title={kindPage ? kindTitle : selTitle}
         help={winHelp}
