@@ -853,6 +853,26 @@ export const print = {
     sigDateMm: 26,
     boxMm: 4,
   },
+  /**
+   * #5555 (DS §19.2а): a module's drawing over the photo of the house — the client's page, on /p/ and on paper, the same in both themes. The storeys and the
+   * downspout are the canvas's own light colours (`themes.dark.drawing`) — no second set: they are seen over a photo because each has the dark `edge` round it — the canvas's own dark edge over a photo (`photoAim.shade`), `print.ink` is a shade too light for that
+   * (one of the two is ≥ 3:1 over ANY photo, test/photoPage.test.ts); `corner` — the one colour the canvas has not. Without colour a storey is told by its
+   * line: 1 plain, 2 a core `core`, 3 dots `dot`, 4 dashes `dash`, each `dotW` of the line's width. What the client may add himself is hollow: `hollow` of its inside is white. `veil` — white over the photo, so that the marks
+   * and not the roof are what a black-and-white print shows. `phone`, `paper` — the two layouts in their own units: px of a 390 phone (text ≥ 12), pt of the
+   * paper's inner width (text ≥ `contract.minPt`). `word…` — a length's plate, `wordFullW` — the edge of a filled one (a downspout's number); `swatch…` — a sign in the table.
+   */
+  photo: {
+    story: themes.dark.drawing.story,
+    downspout: themes.dark.drawing.part.ds,
+    corner: "#FFD23F",
+    edge: themes.dark.drawing.photoAim.shade,
+    veil: 0.2,
+    core: 0.18, dotW: 0.24, dot: [2, 5], dash: [7, 4], hollow: 0.5,
+    markW: 1.4, wordW: 1.3, wordFullW: 0.7, wordR: 3, leadW: 1, leadEdge: 0.5,
+    swatchW: 40, swatchH: 14, swatchLine: 10,
+    phone: { w: 358, fs: 12, line: 5, corner: 4, ds: 4 },
+    paper: { w: 504, fs: 10, line: 6, corner: 4.5, ds: 5 },
+  },
 } as const;
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */

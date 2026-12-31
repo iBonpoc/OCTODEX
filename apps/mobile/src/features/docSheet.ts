@@ -12,6 +12,7 @@ import { print as P } from "@octo/design-tokens";
 import type { PortalData } from "@/cloud/portal";
 import { licenseLine } from "@/cloud/portal";
 import { APP_NAME } from "@/config/product";
+import { photoCss } from "./photoPage";
 
 /** where the font faces go in a document's stylesheet — `withDocFonts` (docFonts.ts) puts Inter in when the document is shown or
  *  saved; the document itself stays free of the app's runtime */
@@ -83,7 +84,7 @@ export function tintOf(hex: string, a: number = D.tintAlpha): string {
 /* ---------- the stylesheet ---------- */
 export type SheetFamily = "client" | "work";
 
-/** the one stylesheet of the v7 documents; `small` — an estimate keeps `contract.minPt` (PR3) */
+/** the one stylesheet of the v7 documents; `small` — an estimate keeps `contract.minPt` (PR3); a drawing over the photo of the house (photoPage.ts) — a client's page only */
 export function sheetCss({ tint, family = "client", small = D.fontPt.small, pageLabel, footText = "" }: { tint: string; family?: SheetFamily; small?: number; pageLabel: [string, string, string]; footText?: string }): string {
   const work = family === "work";
   const ink = work ? D.work.ink : P.ink;
@@ -214,6 +215,7 @@ table.po.priced col.it { width: auto; }
 .attach tr { break-inside: avoid; page-break-inside: avoid; }
 .attach .grp td { font-weight: 600; border-bottom: ${pt(D.strongRulePt)} solid ${ink}; }
 .attach .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${work ? "" : photoCss(small)}
 @media screen { html body.sheet .foot { position: static; margin-top: ${mm(D.blockTopMm)}; } }`;
 }
 

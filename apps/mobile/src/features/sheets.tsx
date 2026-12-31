@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { leadWords } from "@/features/lead/leadWords";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
@@ -110,9 +111,9 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
           <T v="caption" tone="mut">
             {[leadSourceWord(db, lead.sourceId), lead.phone || lead.email].filter(Boolean).join(" · ")}
           </T>
-          {lead.message ? (
+          {leadWords(lead, db.catalog) ? (
             <T v="body" tone="mut">
-              “{lead.message}”
+              “{leadWords(lead, db.catalog)}”
             </T>
           ) : null}
           <TextField type="note" label={t("w6.msg.text")} value={text} onChangeText={setText} />

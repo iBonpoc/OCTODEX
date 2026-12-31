@@ -17,6 +17,8 @@ exports.run = async (h) => {
 
   // ---- С1: a lead
   await h.go("/lead/new");
+  // #5091: the source is under «Ещё»
+  await vis("new-lead-more").click();
   await vis("new-lead-source").waitFor({ timeout: 5000 });
   h.expect(/Выберите/.test(await vis("new-lead-source").innerText()), "the lead's source is empty by default");
   await input("field-phone").fill("(555) 203-4368");

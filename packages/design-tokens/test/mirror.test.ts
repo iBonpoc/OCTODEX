@@ -262,6 +262,16 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
       else expect(norm(String(x)), name).toBe(norm(v(`print-doc-${name}`)));
     }
   });
+  it("#5555: the drawing over a photo mirrors --print-photo-*; its storeys and downspout are the canvas's own colours, no second set", () => {
+    const { story, dot, dash, phone, paper, ...one } = print.photo;
+    const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    const same = (name: string, x: string | number) => (typeof x === "number" ? expect(px(`print-photo-${name}`), name).toBe(x) : expect(norm(v(`print-photo-${name}`)), name).toBe(norm(x)));
+    story.forEach((s, i) => same(`story${i + 1}`, s));
+    for (const [k, [on, off]] of Object.entries({ dot, dash })) { same(`${k}-on`, on); same(`${k}-off`, off); }
+    for (const [k, sheet] of Object.entries({ phone, paper })) for (const [n, x] of Object.entries(sheet)) same(`${k}-${n}`, x);
+    for (const [k, x] of Object.entries(one)) same(kebab(k), x);
+    expect([print.photo.story, print.photo.downspout, print.photo.edge]).toEqual([themes.dark.drawing.story, themes.dark.drawing.part.ds, themes.dark.drawing.photoAim.shade]);
+  });
   it("#1324: the contract floor (an estimate's PDF) mirrors print.css", () =>
     expect(print.contract).toEqual({ minPt: px("print-contract-min"), headingPt: px("print-contract-heading"), noticePt: px("print-contract-notice") }));
   it("#4319: the document's blocks mirror print.css (one set for every style)", () => {

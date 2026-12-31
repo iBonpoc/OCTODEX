@@ -86,7 +86,7 @@ describe("unit:gutterPhotoLayout5555", () => {
     const at = all(l, "gutter").map((g) => g.ink);
     expect(at).toEqual([...at].sort());
     expect(all(photoLayout(house([[4, true, [[0, 0], [30, 0], [30, 20], [0, 20]]]]), { x: -120, y: 120, w: 600, h: 480 }, PHOTO_SHEETS.phone), "gutter")[0]).toMatchObject({ ink: "story4", look: "dashes" });
-    expect(all(photoLayout(B, frameOf(B), PHOTO_SHEETS.phone, { corners: false }), "corner")).toEqual([]);
+    expect(all(photoLayout(B, frameOf(B), PHOTO_SHEETS.phone, { show: { runs: new Set(B.runs.map((r) => r.id)), ds: new Set(), optional: new Set(), corners: new Set() } }), "corner")).toEqual([]);
   });
 
   it.each(sheets)("эркер под углом и линия 1 ft, %s", (_, sheet) => {

@@ -168,7 +168,7 @@ function LeadsList() {
       valueTop: true,
       subtitle: shortAddress(l.address, l.city),
       addressLine: true,
-      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: leadSourceWord(db, l.sourceId) }) || undefined,
+      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: leadSourceWord(db, l.sourceId), catalog: db.catalog }) || undefined,
       refNo: l.number || undefined,
       lead: { initials: initials(l.name) },
       // a closed or won lead says its status

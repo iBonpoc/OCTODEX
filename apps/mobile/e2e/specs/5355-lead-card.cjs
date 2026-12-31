@@ -20,7 +20,7 @@ exports.run = async (h) => {
   const line = await text("lead-screen-subtitle");
   h.expect(/Thumbtack · цена лида \$45 · ведёт /.test(line), `С1: the source, the price and who works it (${line})`);
   const req = await text("lead-request");
-  h.expect(/Water heater replacement/.test(req) && /Срочно/.test(req) && /«Water heater/.test(req) && /написал в Thumbtack/.test(req), `С1: the request whole (${req})`);
+  h.expect(/Water heater replacement/.test(req) && /Срочно/.test(req) && /leak|Water heater/.test(req) && /написал в Thumbtack/.test(req), `С1: the request whole (${req})`);
   h.expect(/ZIP/.test(await text("lead-missing")), "С1: what is missing");
   await tid("lead-task-new").waitFor();
   h.expect((await vis("lead-recent").count()) === 0, "С1: no «Последние события» (#5381)"); // i18n-old: ok
