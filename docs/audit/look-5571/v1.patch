@@ -1,0 +1,565 @@
+diff --git a/apps/mobile/src/app/estimate/new.tsx b/apps/mobile/src/app/estimate/new.tsx
+index b2f3f57a9..436edd9f9 100644
+--- a/apps/mobile/src/app/estimate/new.tsx
++++ b/apps/mobile/src/app/estimate/new.tsx
+@@ -62,7 +62,7 @@ import { CountPill, FigureRow } from "@/ui/figures";
+ import type { IconKey } from "@/ui/primitives";
+ import { companyToday, dayKeyIn } from "@/features/zone";
+ import { dayOffsetOf, todayKey } from "@/features/calendar";
+-import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
++import { GroupHairline, GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
+ import { canServe, sameClient, visibleClients } from "@/features/clients";
+ import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
+ import { ButtonPair, ButtonRow } from "@/ui/pairs";
+@@ -2021,8 +2021,8 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
+             <SortableList
+               // #4497: each line its own card (ui/groupedList `useRecordEdge`: all corners `radius.inner` 14, #4661), `rhythm.cardGap` between two lines — the gap
+               // is part of the row's height (the drag counts it) and outside its card (features/estimate/rowCards)
+-              rowLook={(r, i) => rowCardLook(r, i, recordEdge, space[3])}
+-              rowGap={(r, i) => rowCardGap(view, r, i, rhythm.cardGap)}
++              rowLook={(r, i) => rowCardLook(r, i, recordEdge, space[3], view)}
++              rowGap={(r, i) => rowCardGap(view, r, i, 0)}
+               // #2424: a hidden line's dashed frame goes around the whole line, its «≡» too
+               rowFrame={(r) => r.type === "line" && isHidden(r.line)}
+               rows={view}
+@@ -2054,7 +2054,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
+                   />
+                 </View>
+               ) : r.type === "kind" ? (
+-                <View key={`k-${r.sectionId}-${r.group}`} testID={`est-sec-kind-${r.group}`} style={{ paddingLeft: r.depth === 1 ? space[4] : 0, paddingTop: space[3], paddingBottom: space[2] }}>
++                <View key={`k-${r.sectionId}-${r.group}`} testID={`est-sec-kind-${r.group}`} style={{ paddingRight: signed ? space[4] : size.hitMin, paddingLeft: r.depth === 1 ? space[4] : 0, paddingTop: space[3], paddingBottom: space[2] }}>
+                   <GroupHead sub title={t(`est.sec.${r.group}` as DictKey)} value={!signed && activeLines(r.lines).some((l) => !zeroQty(l) && lineOpen(l)) ? DASH : docMoney(sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0)} />
+                 </View>
+               ) : r.type === "add" ? (
+@@ -2066,6 +2066,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
+                 </View>
+               ) : (
+                 <View key={r.line.id} style={{ paddingLeft: r.depth === 1 ? space[4] : 0 }}>
++                  {view[i - 1]?.type === "line" ? <View style={{ paddingRight: space[4] }}><GroupHairline /></View> : null}
+                   <LineRow
+                     line={r.line}
+                     open={openId === r.line.id}
+@@ -2089,6 +2090,7 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
+                     revealInstant={revealRow.instant}
+                     revealField={revealRow.id === r.line.id ? revealRow.field : undefined}
+                     frame={false}
++                    sourceSaid={!!layoutOpt.sections?.some((x) => x.id === r.line.sectionId && x.kind === "module")}
+                     moreProblems={queue.some((x) => x.lineId !== r.line.id)}
+                     stopNote={lineStop?.id === r.line.id ? lineStop.text : undefined}
+                   />
+diff --git a/apps/mobile/src/features/EstimateView.tsx b/apps/mobile/src/features/EstimateView.tsx
+index df94ebe2b..f2df3ef56 100644
+--- a/apps/mobile/src/features/EstimateView.tsx
++++ b/apps/mobile/src/features/EstimateView.tsx
+@@ -4,7 +4,7 @@
+  */
+ import { useState, type ReactNode } from "react";
+ import { View } from "react-native";
+-import { component, space } from "@octo/design-tokens";
++import { component, size, space } from "@octo/design-tokens";
+ import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
+ import type { EstimateDoc } from "@/data/types";
+ import { NO_MONEY } from "@/features/foreignDeal";
+@@ -18,10 +18,13 @@ import { DocBlock, DocPagesView } from "./DocPagesView";
+ import { useOuterNest } from "@/ui/nestedRadius";
+ import { Button, StatusChip, Toggle } from "@/ui/controls";
+ import { addonsOn, carryAddons, compareOptions, includedNames, type LineChange } from "./estimate/compareOptions";
+-import { T } from "@/ui/primitives";
++import { Icon, Press, T } from "@/ui/primitives";
+ import { Card, RowView, SectionTitle } from "@/ui/surfaces";
+ import { GroupHead, GroupRow, ListGroup } from "@/ui/groupedList";
+ import { FoldFact, FoldRow } from "@/ui/foldRow";
++import { LineFace } from "@/ui/lineFace";
++import { LineMarks } from "@/features/LineMarks";
++import { rowFormula } from "./estimate/rowLine";
+ 
+ /** what a sum of a draft's variant says (the one rule, `totalShown`); null — every line has a price or the marks are not given */
+ function draftShown(o: CustomOption, totalCents: number, noPriceMarks?: ReadonlySet<string>) {
+@@ -220,6 +223,44 @@ export function EstimateView({
+         <Toggle label={l.name} on={!!l.selected} onChange={(on) => onAddons(on ? [...addonIds, l.id] : addonIds.filter((x) => x !== l.id))} />
+       )
+     ) : null;
++    // #5571: the office's card — the editor's very line; «›» stands where the editor's «≡» does
++    if (inBlock || onLine) {
++      const trailingW = inBlock ? size.hitMin - space[4] : size.hitMin;
++      const face = (
++        <LineFace
++          title={l.name}
++          desc={l.description}
++          formula={rowFormula(l, money, np || wait || !!noMoney)}
++          sum={noMoney ? undefined : np || wait ? "—" : `${l.optional && !l.selected ? "+" : "="} ${money(tot.lineTotals[r.i] ?? 0)}`}
++          quiet={!!l.optional && !l.selected}
++          padLeft={inBlock ? 0 : space[4]}
++          trailingW={trailingW}
++          trailing={onLine ? <View style={{ width: trailingW, alignItems: inBlock ? "flex-end" : "center" }}><Icon name="chevronRight" s={size.iconSm} color={c.mut} /></View> : null}
++          ids={{ sum: np ? `est-client-line-${l.id}-noprice` : undefined }}
++          below={
++            <>
++              {l.optional ? (
++                <RowView gap={space[1]}>
++                  <Icon name="plus" s={size.iconSm} color={c.mut} />
++                  <T v="caption" tone="mut">{t("ue.addon")}</T>
++                </RowView>
++              ) : null}
++              {np || wait ? <LineMarks marks={[wait ? "open" : "noPrice"]} lineId={l.id} flush /> : null}
++            </>
++          }
++        />
++      );
++      return (
++        <View key={l.id} testID={`est-client-line-${l.id}`}>
++          {onLine ? (
++            <Press onPress={() => onLine(l.id)} accessibilityRole="button" accessibilityLabel={[l.name, qty, sum].join(", ")} accessibilityHint={t("e5381.open")}>
++              {face}
++            </Press>
++          ) : face}
++          {aside ? <View style={{ alignItems: "flex-end", paddingBottom: space[3], paddingRight: trailingW }}>{aside}</View> : null}
++        </View>
++      );
++    }
+     return (
+       <FoldRow
+         key={l.id}
+@@ -235,8 +276,7 @@ export function EstimateView({
+         quiet={!!l.optional && !l.selected}
+         open={open}
+         onToggle={() => setOpenId(open ? null : l.id)}
+-        onOpen={onLine ? () => onLine(l.id) : undefined}
+-        hint={t(onLine ? "e5381.open" : open ? "estc.close" : "estc.open")}
++        hint={t(open ? "estc.close" : "estc.open")}
+         aside={aside}
+       >
+         {details ? <FoldFact label={t("estc.details")} value={details} testID={`est-client-line-${l.id}-details`} /> : null}
+diff --git a/apps/mobile/src/features/LineMarks.tsx b/apps/mobile/src/features/LineMarks.tsx
+index a978ade03..1e8a76723 100644
+--- a/apps/mobile/src/features/LineMarks.tsx
++++ b/apps/mobile/src/features/LineMarks.tsx
+@@ -5,19 +5,19 @@
+  * only the check before the first send reminds once — «Проверьте цены: в каталоге стоят примерные».
+  */
+ import { View } from "react-native";
+-import { space } from "@octo/design-tokens";
++import { component, space } from "@octo/design-tokens";
+ import type { LineMark } from "./estimateDoc";
+ import { useI18n } from "@/i18n";
+ import { StatusChip } from "@/ui/controls";
+ 
+ const KEY = { module: "ue.src.module", open: "est.open.line", noPrice: "ue.src.noPrice", gone: "ue.src.gone", priceKept: "ue.src.priceKept" } as const;
+ 
+-export function LineMarks({ marks, lineId }: { marks: LineMark[]; lineId: string }) {
++export function LineMarks({ marks, lineId, flush }: { marks: LineMark[]; lineId: string; /** #5571: in a line's face the marks' icons stand under the name's left edge */ flush?: boolean }) {
+   const { t } = useI18n();
+   const shown = marks.filter((m): m is Exclude<LineMark, "testPrice"> => m !== "testPrice");
+   if (!shown.length) return null;
+   return (
+-    <View testID={`ue-line-marks-${lineId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1] }}>
++    <View testID={`ue-line-marks-${lineId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1], marginLeft: flush ? -component.chip.px : 0 }}>
+       {shown.map((m) => (
+         <View key={m} testID={`ue-line-mark-${m}-${lineId}`}>
+           <StatusChip status={m === "module" ? "neutral" : "warn"} label={t(KEY[m])} soft={m === "module"} />
+diff --git a/apps/mobile/src/features/estimate/LineProfit.tsx b/apps/mobile/src/features/estimate/LineProfit.tsx
+index 612eae8d7..69d977a14 100644
+--- a/apps/mobile/src/features/estimate/LineProfit.tsx
++++ b/apps/mobile/src/features/estimate/LineProfit.tsx
+@@ -15,7 +15,7 @@ import { bottomFacts } from "./lineProfitWords";
+  * The figures only for who sees costs and never on «Экран для клиента»; a hidden line says its «расход» (LineRow), not a loss.
+  */
+ /** `spent`: the cost of this line with no price is already taken from the estimate's profit (`spendCounted`) — a catalog item has no estimate */
+-export function LineProfit({ line, costsVisible, clientScreen, open, spent }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean; spent?: boolean }) {
++export function LineProfit({ line, costsVisible, clientScreen, open, spent, inline }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean; spent?: boolean; /** #5571: inside the line's face — no padding of its own */ inline?: boolean }) {
+   const { t } = useI18n();
+   const own = costsVisible && !clientScreen;
+   const said = bottomFacts(line, { costsVisible, clientScreen }, t);
+@@ -35,5 +35,5 @@ export function LineProfit({ line, costsVisible, clientScreen, open, spent }: {
+     </View>
+   ) : null;
+   // a folded line: the whole width of the card, its own padding — the row's face stands over it without a gap
+-  return !body || open ? body : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2] }}>{body}</View>;
++  return !body || open || inline ? body : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2] }}>{body}</View>;
+ }
+diff --git a/apps/mobile/src/features/estimate/LineRow.tsx b/apps/mobile/src/features/estimate/LineRow.tsx
+index 3faed63b6..aa237e5c7 100644
+--- a/apps/mobile/src/features/estimate/LineRow.tsx
++++ b/apps/mobile/src/features/estimate/LineRow.tsx
+@@ -1,4 +1,3 @@
+-import { GroupRowBody } from "@/ui/groupedList";
+ import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
+ import { Platform, View, type GestureResponderEvent } from "react-native";
+ import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+@@ -27,7 +26,8 @@ import { SwipeRow, type SwipeBtn } from "./SwipeRow";
+ import { DashedFrame, HiddenMark } from "@/ui/dashedFrame";
+ import { useRowHandle, useRowHead } from "@/features/SortableList";
+ import { swipes } from "./swipeState";
+-import { docMoney, rowQtyLine, rowSum } from "./rowLine";
++import { docMoney, rowFormula, rowSum } from "./rowLine";
++import { LineFace } from "@/ui/lineFace";
+ import { dragEnd, holdStill } from "./rowGesture";
+ import { finePointer } from "@/ui/pointer";
+ import { spendRelease } from "@/ui/dragTouch";
+@@ -122,6 +122,8 @@ export interface LineRowProps {
+   stopNote?: string;
+   /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
+   frame?: boolean;
++  /** #5571: «Из замера» stands once, at the section's head — not on each of its folded lines */
++  sourceSaid?: boolean;
+ }
+ 
+ export const rowFieldId = (lineId: string, f: "name" | "qty" | "price" | "cost") => `est-${f}-${lineId}`;
+@@ -291,8 +293,6 @@ function LineRowView(p: LineRowProps) {
+     </>
+   );
+   const chips = chipsOf(true);
+-  // «Кратко»: the optional word is in the second line, not a chip under it
+-  const briefChips = chipsOf(false);
+   const sum = (
+     <View testID={`est-sum-${l.id}`}>
+       <T v="body" w="semibold" tabular tone={hidden || l.optional ? "mut" : "ink"}>
+@@ -300,67 +300,39 @@ function LineRowView(p: LineRowProps) {
+       </T>
+     </View>
+   );
+-  // the folded row's face (the open line has its own short head: the name stands once, in its field, #5481)
+-  const face = full ? (
+-          <View style={{ minHeight: size.rowMin, paddingVertical: space[2], paddingLeft: space[4], gap: space[1], justifyContent: "center" }}>
+-            <View testID={`est-title-${l.id}`}>
+-              <T v="body" w="semibold" tone={hidden ? "mut" : "ink"}>
+-                {l.name || t("est.row.unnamed")}
+-              </T>
+-            </View>
+-            {l.description ? (
+-              <View testID={`est-desc-${l.id}`}>
+-                <T v="caption" tone="mut" numberOfLines={2}>
+-                  {l.description}
+-                </T>
+-              </View>
+-            ) : null}
+-            <RowView style={{ justifyContent: "space-between" }}>
+-              <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
+-                <T v="caption" tone="mut" tabular>
+-                  {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
+-                </T>
+-              </View>
+-              {sum}
+-            </RowView>
+-            <RowView style={{ flexWrap: "wrap" }}>{chips}</RowView>
+-            <LineMarks marks={rowMarks} lineId={l.id} />
+-          </View>
+-        ) : (
+-          // #2387: the folded line is a GroupRow's inside (one look with every list of the app): the name 15/600 over
+-          // «кол-во × цена» 13, the sum 15 on the right; a hidden or optional line reads `mut`; its marks under the line
+-          <GroupRowBody
+-            title={l.name || t("est.row.unnamed")}
+-            subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
+-            value={right}
+-            quiet={hidden || !!l.optional}
+-            whole
+-            padRight={0}
+-            ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
+-            below={
+-              <>
+-                {hidden || spend !== null || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
+-                <LineMarks marks={rowMarks} lineId={l.id} />
+-              </>
+-            }
+-          />
+-        );
++  // #5571: a hidden line with no price says its quantity and «—», never «$0.00 ×»
++  const unpriced = hidden && !l.unitPriceCents;
++  // #5571: the folded row's face is the document's line (ui/lineFace) — name, «price × qty  = sum», then what else there is to say
++  const faceMarks = p.sourceSaid ? rowMarks.filter((m) => m !== "module") : rowMarks;
++  const tags = hidden || spend !== null || p.unhiddenMark || p.checkPrice || l.optional;
++  const profit = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={false} spent={!!spend && (!l.optional || !!l.selected)} inline />;
++  const face = (
++    <LineFace
++      title={l.name || t("est.row.unnamed")}
++      desc={full ? l.description : undefined}
++      formula={rowFormula(l, docMoney, noPriceNow || unpriced)}
++      // a choice not ticked is not in the sum — «+ $37.00», no «=»
++      sum={unpriced ? "—" : right === "—" ? right : `${l.optional && !l.selected ? "+" : "="} ${right}`}
++      quiet={hidden || (!!l.optional && !l.selected)}
++      trailingW={p.locked || !handleInHeader ? 0 : size.hitMin}
++      padRight={handleInHeader ? 0 : space[4]}
++      ids={{ title: `est-title-${l.id}`, desc: `est-desc-${l.id}`, formula: `est-times-${l.id}`, sum: `est-sum-${l.id}` }}
++      below={
++        <>
++          {tags ? <RowView style={{ flexWrap: "wrap" }}>{chips}</RowView> : null}
++          <LineMarks marks={faceMarks} lineId={l.id} flush />
++          {profit}
++        </>
++      }
++    />
++  );
+   if (!open) {
+     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
+     const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, spend ? t("est2.row.spend", { spend: docMoney(spend) }) : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
+     const body = (
+       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
+         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
+-        <View onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
+-          <RowView gap={0}>
+-            <View style={{ flex: 1 }}>{face}</View>
+-            {/* the trash's column stays empty: the sum and the name do not move when the line opens (#2421) */}
+-            {p.locked ? null : <View style={{ marginLeft: space[6], width: size.hitMin }} />}
+-            {/* «≡» of the list stands over this place, as on the open line */}
+-            {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
+-          </RowView>
+-        </View>
+-        {bottom}
++        <View onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>{face}</View>
+       </Press>
+     );
+     // the row's other actions are in «⋯» (and, under a finger, the swipe): no trash or buttons standing on every row (direction 20.11,
+diff --git a/apps/mobile/src/features/estimate/SectionHeader.tsx b/apps/mobile/src/features/estimate/SectionHeader.tsx
+index 25e06471a..579583810 100644
+--- a/apps/mobile/src/features/estimate/SectionHeader.tsx
++++ b/apps/mobile/src/features/estimate/SectionHeader.tsx
+@@ -94,6 +94,8 @@ function SectionHeaderView(p: SectionHeaderProps) {
+           <View style={{ flex: 1, minWidth: 0 }}>
+             <GroupHead
+               title={p.title}
++              actionsFirst
++              note={isModule ? t("ue.src.module") : undefined}
+               icon={p.depth === 0 && s.kind ? KIND_ICON[s.kind] : undefined}
+               // founder 21.11 («двоечка наезжает на цифру»): the count only on a folded group (DS §8.5) — an open one shows its lines
+               count={p.collapsed ? p.lineCount : undefined}
+@@ -101,7 +103,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
+               fold={{ open: !p.collapsed, onToggle: () => p.api.toggle(s.id), label: t("est.sec.toggle"), testID: `est-sec-toggle-${s.id}` }}
+               actions={p.locked ? null : (
+                 // in the column of the lines' trash: by the «⠿» at the right edge, `space[6]` away from the sum
+-                <View ref={moreRef} collapsable={false} testID={`est-sec-menu-${s.id}`} style={{ marginLeft: space[6], width: size.hitMin, alignItems: "center" }}>
++                <View ref={moreRef} collapsable={false} testID={`est-sec-menu-${s.id}`} style={{ width: size.hitMin, alignItems: "center" }}>
+                   <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
+                 </View>
+               )}
+diff --git a/apps/mobile/src/features/estimate/rowCards.ts b/apps/mobile/src/features/estimate/rowCards.ts
+index 5ec7adb55..f2fca90ae 100644
+--- a/apps/mobile/src/features/estimate/rowCards.ts
++++ b/apps/mobile/src/features/estimate/rowCards.ts
+@@ -8,11 +8,15 @@ import type { ViewStyle } from "react-native";
+ type Row = { type: string };
+ 
+ /** the look of a row: a line — the card's edge with all four corners; a title (not the first row) — its top margin */
+-export function rowCardLook(r: Row, i: number, edge: (first: boolean, last: boolean) => ViewStyle, titleGap: number): ViewStyle | undefined {
++export function rowCardLook(r: Row, i: number, edge: (first: boolean, last: boolean) => ViewStyle, titleGap: number, view: readonly Row[] = []): ViewStyle | undefined {
+   // the gap over a group's title is the title row's own top margin — the whole row (with its «⠿») moves down, so the handle stands on
+   // the title's line (design review: «ручка выше „⋯“»); the drag measures a row by what it draws
+   if (r.type !== "line") return i > 0 && r.type === "section" ? { marginTop: titleGap } : undefined;
+-  return edge(true, true);
++  // #5571 v1: one list — the lines that stand in a row are ONE card: the corners only at its ends
++  const top = view[i - 1]?.type !== "line";
++  const bottom = view[i + 1]?.type !== "line";
++  const e = edge(top, bottom);
++  return { ...e, borderTopLeftRadius: top ? e.borderTopLeftRadius : 0, borderTopRightRadius: top ? e.borderTopRightRadius : 0, borderBottomLeftRadius: bottom ? e.borderBottomLeftRadius : 0, borderBottomRightRadius: bottom ? e.borderBottomRightRadius : 0 };
+ }
+ 
+ /** the transparent gap over a line's card: only between two lines (the first line under a title — the title's own gap) */
+diff --git a/apps/mobile/src/features/estimate/rowLine.ts b/apps/mobile/src/features/estimate/rowLine.ts
+index b0ea120e1..be43c784a 100644
+--- a/apps/mobile/src/features/estimate/rowLine.ts
++++ b/apps/mobile/src/features/estimate/rowLine.ts
+@@ -7,6 +7,14 @@
+ import { fmtUsd, type CustomLine } from "@octo/estimating-engine";
+ import { isFeetUnit, shownQty, shownQtyUnit } from "@/features/estimateDoc";
+ 
++/** #5571: «$2.04/ft × 271 ft», «$2.30/ea × 18 ea» — price, unit, quantity; whole feet are said «271 ft», a part of a foot as on the drawing «40′ 5″».
++ *  No-break spaces: it breaks only after «×», never inside a price or a quantity. */
++export function rowFormula(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, noPrice = false): string {
++  const n = shownQty(l.quantity);
++  const qty = (isFeetUnit(l.unit) && /^\d+$/.test(n) ? `${n} ${l.unit}` : shownQtyUnit(l.quantity, l.unit).trim()).replace(/ /g, "\u00a0");
++  return noPrice ? qty : `${money(l.unitPriceCents)}${l.unit?.trim() ? `/${l.unit.trim().replace(/ /g, "\u00a0")}` : ""}\u00a0× ${qty}`;
++}
++
+ export function rowQtyLine(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, noPrice = false): string {
+   const qty = shownQtyUnit(l.quantity, l.unit).trim();
+   return noPrice || shownQty(l.quantity) === "1" ? qty : `${qty} × ${fmtUsd(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""}`;
+diff --git a/apps/mobile/src/features/estimateRows.ts b/apps/mobile/src/features/estimateRows.ts
+index f1c062d35..c9e35796b 100644
+--- a/apps/mobile/src/features/estimateRows.ts
++++ b/apps/mobile/src/features/estimateRows.ts
+@@ -4,7 +4,8 @@
+  */
+ import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
+ import type { CatalogItem } from "@/data/types";
+-import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
++import { rowFormula } from "@/features/estimate/rowLine";
++import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, uid } from "./estimateDoc";
+ 
+ /** «120 LF × $8.50» — the line under the name of a folded row */
+ export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
+@@ -96,7 +97,7 @@ export function rowFigures(l: CustomLine, costsVisible: boolean): { total: numbe
+ /** «$12.00 × 86 LF» — the folded row in «Подробно» (DS §8.3): the price first, then the quantity as the client reads it
+  *  (`shownQtyUnit`: «$1.50/ft × 21′ 7″») */
+ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string): string {
+-  return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
++  return rowFormula(l, money);
+ }
+ 
+ /** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
+diff --git a/apps/mobile/src/ui/groupedList.tsx b/apps/mobile/src/ui/groupedList.tsx
+index 7a35bd7cb..9b8f7bad1 100644
+--- a/apps/mobile/src/ui/groupedList.tsx
++++ b/apps/mobile/src/ui/groupedList.tsx
+@@ -129,7 +129,11 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
+  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
+  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
+  */
+-export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
++export function GroupHead({ actionsFirst, note, title, sub, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
++  /** #5571: «⋯» right after the title; the figure at the right edge — on the title's line if there is room, else under it */
++  actionsFirst?: boolean;
++  /** a quiet line under the title («Из замера»); with `actionsFirst` the figure stands on it */
++  note?: string;
+   title: string;
+   /** a group under a section's title (#5146 Б1, «What's in Better» → «Services»): quieter, `body` `mut` */
+   sub?: boolean;
+@@ -149,13 +153,13 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
+ }) {
+   const { c } = useTheme();
+   const words = (
+-    <RowView gap={space[2]} style={{ flex: 1, minWidth: 0 }}>
++    <RowView gap={space[2]} style={actionsFirst ? { flexShrink: 1, minWidth: 0 } : { flex: 1, minWidth: 0 }}>
+       {/* (the marks keep their size: only the title gives way) */}
+       {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
+       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
+       {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too). #5381: one word beside a sum has
+           nowhere to wrap — with the phone's bigger text «Материалы» ran over «$152.84»; it shrinks to its room, then breaks */}
+-      {fold && value != null && !sub && !/\s/.test(title) ? (
++      {fold && value != null && !sub && !actionsFirst && !/\s/.test(title) ? (
+         <FitText v="heading" text={title} floor={font.fitMinScale} wrapPast />
+       ) : (
+         <T v={sub ? "body" : "heading"} w={sub ? "semibold" : undefined} tone={sub ? "mut" : undefined} style={{ flexShrink: 1, minWidth: 0 }} numberOfLines={2}>
+@@ -170,17 +174,45 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
+       ) : null}
+     </RowView>
+   );
++  const titleBlock = fold ? (
++    <Press onPress={fold.onToggle} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={actionsFirst ? { flexShrink: 1, minWidth: 0 } : { flex: 1, minWidth: 0 }}>
++      {words}
++    </Press>
++  ) : (
++    words
++  );
++  const figure = value != null ? (
++    <View testID={valueTestID} style={{ marginLeft: actionsFirst ? "auto" : space[3], flexShrink: 0 }}>
++      <T v="heading" tabular numberOfLines={1}>
++        {value}
++      </T>
++    </View>
++  ) : null;
++  if (actionsFirst)
++    return (
++      <View testID={testID}>
++        <RowView gap={0} style={{ flexWrap: note ? "nowrap" : "wrap", minHeight: size.hitMin }}>
++          <RowView gap={0} style={{ flexShrink: 1, minWidth: 0 }}>
++            {titleBlock}
++            {actions}
++          </RowView>
++          {note ? null : figure}
++        </RowView>
++        {note ? (
++          <RowView gap={space[3]} style={{ alignItems: "baseline" }}>
++            <View style={{ flexShrink: 1, paddingLeft: fold ? size.iconSm + space[2] : 0 }}>
++              <T v="caption" tone="mut">{note}</T>
++            </View>
++            {figure}
++          </RowView>
++        ) : null}
++      </View>
++    );
+   return (
+     // (no gap after the figure: it ends where a row's figure ends — right before the actions' column, as the rows' sums before their trash)
+     <View testID={testID}>
+     <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions || help ? "center" : "baseline", minHeight: fold || actions ? size.hitMin : undefined }}>
+-      {fold ? (
+-        <Press onPress={fold.onToggle} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={{ flex: 1, minWidth: 0 }}>
+-          {words}
+-        </Press>
+-      ) : (
+-        words
+-      )}
++      {titleBlock}
+       {all ? (
+         <Press onPress={all.onPress} visibleHeight={size.iconMd} accessibilityRole="link" accessibilityLabel={all.label} testID={all.testID} containerStyle={{ marginLeft: space[3] }}>
+           <RowView gap={space[1]}>
+@@ -191,13 +223,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
+           </RowView>
+         </Press>
+       ) : null}
+-      {value != null ? (
+-        <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0 }}>
+-          <T v="heading" tabular numberOfLines={1}>
+-            {value}
+-          </T>
+-        </View>
+-      ) : null}
++      {figure}
+       {actions}
+     </RowView>
+     </View>
+diff --git a/apps/mobile/src/ui/lineFace.tsx b/apps/mobile/src/ui/lineFace.tsx
+new file mode 100644
+index 000000000..8d2bf6734
+--- /dev/null
++++ b/apps/mobile/src/ui/lineFace.tsx
+@@ -0,0 +1,61 @@
++/**
++ * #5571 — the face of an estimate's line, ONE for the document and the editor: the name (whole), under it one row
++ * «$2.04/ft × 271 ft» on the left and «= $552.84» at the right edge, on one baseline. Where the two do not fit (375, big text) the
++ * «= sum» goes to the next row as a whole, still at the right edge — nothing is cut or broken inside.
++ * `trailing` — the column of the line's own mark («›» in the document, «≡» in the editor): the same width keeps the sums in place.
++ */
++import type { ReactNode } from "react";
++import { View } from "react-native";
++import { space } from "@octo/design-tokens";
++import { T } from "./primitives";
++
++export function LineFace({ title, desc, formula, sum, quiet, below, padLeft = space[4], padRight = 0, trailing, trailingW = 0, ids }: {
++  title: string;
++  desc?: string;
++  formula?: string;
++  sum?: string;
++  quiet?: boolean;
++  below?: ReactNode;
++  padLeft?: number;
++  padRight?: number;
++  trailing?: ReactNode;
++  trailingW?: number;
++  ids?: { title?: string; desc?: string; formula?: string; sum?: string };
++}) {
++  return (
++    <View style={{ flexDirection: "row", alignItems: "stretch", paddingRight: padRight }}>
++      <View style={{ flex: 1, minWidth: 0, paddingVertical: space[3], paddingLeft: padLeft, gap: space[1] }}>
++        <View testID={ids?.title}>
++          <T v="body" w="semibold" tone={quiet ? "mut" : "ink"}>
++            {title}
++          </T>
++        </View>
++        {desc ? (
++          <View testID={ids?.desc}>
++            <T v="caption" tone="mut" numberOfLines={2}>
++              {desc}
++            </T>
++          </View>
++        ) : null}
++        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space[3], rowGap: space[1] }}>
++          {formula ? (
++            <View testID={ids?.formula} style={{ flexShrink: 1 }}>
++              <T v="caption" tone="mut" tabular>
++                {formula}
++              </T>
++            </View>
++          ) : null}
++          {sum ? (
++            <View testID={ids?.sum} style={{ marginLeft: "auto" }}>
++              <T v="body" w="semibold" tabular tone={quiet ? "mut" : "ink"} numberOfLines={1}>
++                {sum}
++              </T>
++            </View>
++          ) : null}
++        </View>
++        {below}
++      </View>
++      {trailingW ? <View style={{ width: trailingW, alignItems: "flex-end", justifyContent: "center" }}>{trailing}</View> : null}
++    </View>
++  );
++}
