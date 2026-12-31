@@ -52,7 +52,8 @@ exports.run = async (h) => {
   await p.goBack();
   await tid("draw-surface").waitFor({ timeout: 8000 });
   const m0s = await mOf(m0);
-  h.expect(m0s && !m0s.propertyId && !m0s.leadId, "С3: back from the empty form — the measurement is not linked");
+  // (#5495: red once on CI, not reproduced — the words say which half it was)
+  h.expect(m0s && !m0s.propertyId && !m0s.leadId, `С3: back from the empty form — the measurement is not linked (${m0s ? `linked: ${m0s.propertyId || m0s.leadId}` : `not in the storage: ${m0}`})`);
   h.expect((await db()).customers.length === n0, "С3: no client made");
 
   // С1–С2 (the measurement's review, the founder's way): «Привязать…» → «Новый клиент» → the form → back, linked
