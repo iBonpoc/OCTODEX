@@ -69,6 +69,11 @@ export function clientPhoto(v: unknown): DocPhoto | null {
   };
 }
 
+/** a text the database cannot keep (jsonb refuses it whole, «invalid input syntax for type json»): half of an emoji, or a zero character. An estimate with one would wait in
+ *  the queue for ever */
+export const brokenText = (s: string): boolean => /[\uD800-\uDFFF\u0000]/u.test(s);
+const broken = (v: unknown): boolean => (typeof v === "string" ? brokenText(v) : typeof v === "object" && v !== null && Object.entries(v).some(([k, x]) => brokenText(k) || broken(x)));
+
 /** two JSON values are one (a key of `undefined` is no key: it is not sent) */
 function same(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
@@ -77,7 +82,7 @@ function same(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
 }
 /** the server refuses it: not exactly what the client would be shown — and `unproven: true`, which he is not */
-export const photoProblem = (v: unknown): boolean => { const c = clientPhoto(v); return !c || !same(isObj(v) && v.unproven === true ? { ...c, unproven: true } : c, v); };
+export const photoProblem = (v: unknown): boolean => { const c = clientPhoto(v); return !c || broken(v) || !same(isObj(v) && v.unproven === true ? { ...c, unproven: true } : c, v); };
 
 const near = (x: number) => Math.round(x * 100) / 100 + 0;
 /** the page made by a module as the document keeps it: a hundredth of a unit is enough (the size of the document), the photo — by its id */

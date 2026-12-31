@@ -12,7 +12,7 @@
  * The core does not know who drew the page: the module names it and fills it.
  */
 import { print as P } from "@octo/design-tokens";
-import { clientPhoto, photoProblem, type DocPhoto } from "./photoPageRule";
+import { clientPhoto, photoProblem, brokenText, type DocPhoto } from "./photoPageRule";
 
 /** the same escape as docPdf's `esc` — this file stays a leaf (estimateDoc and ops.ts import it; docPdf imports them) */
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
@@ -220,6 +220,8 @@ export function pagesProblem(raw: unknown): PagesProblem | null {
     )
       return "shape";
   }
+  // (the server cannot even read it: the whole estimate would be refused, not the page)
+  for (const s of texts(raw)) if (brokenText(s)) return "shape";
   for (const s of texts(raw)) if (len(s) > PAGE_LIMITS.str) return "long";
   const ids = raw.map((p) => (p as Record<string, unknown>).id).filter((id): id is string => typeof id === "string");
   if (ids.some((id) => len(id) > PAGE_LIMITS.id)) return "long";

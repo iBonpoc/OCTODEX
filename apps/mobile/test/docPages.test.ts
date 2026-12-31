@@ -153,6 +153,14 @@ describe("#5555 PR 3: the drawing over the photo of the house in a page", () => 
     expect(clientDoc(doc(withPhoto)).pages![0]!.photo).toEqual(withPhoto[0]!.photo);
     expect("pages" in withSendablePages(doc([{ ...withPhoto[0]!, photo: { ...withPhoto[0]!.photo, src: "https://x.test" } }]))).toBe(false);
   });
+  it("half of an emoji or a zero character — the database cannot keep it: the pages stay behind, the estimate goes", () => {
+    for (const bad of ["Oak \uD83C St", "\uDFE0", "a\u0000b"]) {
+      const photo = { ...withPhoto[0]!.photo, where: bad };
+      expect([photoProblem(photo), pagesProblem([{ ...withPhoto[0]!, photo }]), pagesProblem([{ ...(fx.cases[0]!.in as object[])[0], title: bad }])]).toEqual([true, "shape", "shape"]);
+      expect("pages" in withSendablePages(doc([{ ...withPhoto[0]!, photo }]))).toBe(false);
+    }
+    expect(photoProblem({ ...withPhoto[0]!.photo, where: "Oak 🏠 St" })).toBe(false);
+  });
   it("until the picture is handed out (PR 4) the paper draws the white drawing of the same page, nothing of the photo", () => {
     const h = pagesHtml([{ ...(fx.cases[0]!.in as object[])[0], photo: withPhoto[0]!.photo }]);
     expect(h).toBe(pagesHtml(fx.cases[0]!.in));

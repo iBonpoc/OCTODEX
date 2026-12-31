@@ -75,7 +75,7 @@ returns jsonb language sql immutable set search_path = '' as $$
     jsonb_build_object('w', p -> 'w', 'h', p -> 'h',
       'items', coalesce((select jsonb_agg(q.v order by i.ord)
                            from jsonb_array_elements(case when jsonb_typeof(p -> 'items') = 'array' then p -> 'items' else '[]'::jsonb end) with ordinality i(value, ord)
-                                cross join lateral (select app.doc_photo_shape(i.value) as v) q   -- once per shape
+                                cross join lateral (select app.doc_photo_shape(i.value) as v offset 0) q   -- once per shape: without `offset 0` the planner puts the call into every place of q.v
                           where i.ord <= 1000 and q.v is not null), '[]'::jsonb))
     || case when jsonb_typeof(p -> 'parts') = 'array' then jsonb_build_object('parts', app.doc_photo_parts(p -> 'parts')) else '{}'::jsonb end
   end;
@@ -92,7 +92,7 @@ returns jsonb language sql immutable set search_path = '' as $$
          || case when jsonb_typeof(p -> 'only') = 'string' then jsonb_build_object('only', left(p ->> 'only', 200)) else '{}'::jsonb end
          || case when jsonb_typeof(p #> '{option,id}') = 'string' and jsonb_typeof(p #> '{option,name}') = 'string'
                  then jsonb_build_object('option', jsonb_build_object('id', left(p #>> '{option,id}', 200), 'name', left(p #>> '{option,name}', 200))) else '{}'::jsonb end
-    from (select app.doc_photo_sheet(p -> 'phone') as phone, app.doc_photo_sheet(p -> 'paper') as paper) x
+    from (select app.doc_photo_sheet(p -> 'phone') as phone, app.doc_photo_sheet(p -> 'paper') as paper offset 0) x
    where jsonb_typeof(p) = 'object' and jsonb_typeof(p -> 'file') = 'string'
      and p ->> 'file' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      and x.phone is not null and x.paper is not null;
@@ -112,7 +112,7 @@ returns jsonb language sql immutable set search_path = '' as $$
         'items', coalesce((select jsonb_agg(q.v order by i.ord)
                              from jsonb_array_elements(case when jsonb_typeof(g.value -> 'items') = 'array' then g.value -> 'items' else '[]'::jsonb end)
                                   with ordinality i(value, ord)
-                                  cross join lateral (select app.doc_prim(i.value) as v) q   -- once per shape
+                                  cross join lateral (select app.doc_prim(i.value) as v offset 0) q   -- once per shape
                             where i.ord <= 3000 and q.v is not null), '[]'::jsonb))
       || case when jsonb_typeof(g.value -> 'note') = 'string' then jsonb_build_object('note', left(g.value ->> 'note', 200)) else '{}'::jsonb end
       || case when jsonb_typeof(g.value -> 'head') = 'array' then jsonb_build_object('head', app.doc_cells(g.value -> 'head')) else '{}'::jsonb end
@@ -122,7 +122,7 @@ returns jsonb language sql immutable set search_path = '' as $$
             where r.ord <= 200 and jsonb_typeof(r.value) = 'array'), '[]'::jsonb)) else '{}'::jsonb end
       || case when f.photo is not null then jsonb_build_object('photo', f.photo) else '{}'::jsonb end as page
       from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) with ordinality g(value, ord)
-           cross join lateral (select case when g.ord <= 4 and jsonb_typeof(g.value) = 'object' then app.doc_photo(g.value -> 'photo') end as photo) f   -- once per page
+           cross join lateral (select case when g.ord <= 4 and jsonb_typeof(g.value) = 'object' then app.doc_photo(g.value -> 'photo') end as photo offset 0) f   -- once per page
      where g.ord <= 4 and jsonb_typeof(g.value) = 'object'
        and jsonb_typeof(g.value -> 'id') = 'string' and length(g.value ->> 'id') between 1 and 64
        and jsonb_typeof(g.value -> 'title') = 'string'

@@ -31839,6 +31839,14 @@ select jsonb_array_length(app.doc_pages(p)) as t829_n from (select jsonb_agg(jso
           jsonb_set(jsonb_set(:'t829_pages'::jsonb #> '{0,photo}', '{phone,items}', s.v), '{paper,items}', s.v))) p
         from generate_series(1, 4) k, (select jsonb_agg('{"t": "line", "x1": 1, "y1": 1, "x2": 2, "y2": 3, "sw": 1, "edge": 0.5, "ink": "story1", "look": "core"}'::jsonb) v from generate_series(1, 1000)) s) q \gset
 select tst.ok(:t829_n = 4 and clock_timestamp() - :'t829_t0'::timestamptz < interval '1.5 seconds', format('T829 4 × 2 × 1000 shapes read in %s (limit 1.5 s)', clock_timestamp() - :'t829_t0'::timestamptz));
+-- …and each shape is looked at once: counted, a clock does not say it (the planner may put a call into every place its result is read)
+begin;
+set local track_functions = 'pl';
+select jsonb_array_length(app.doc_pages(jsonb_set(jsonb_set(:'t829_pages'::jsonb, '{0,photo,phone,items}', s.v), '{0,photo,paper,items}', s.v))) as t829_one
+  from (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) v from generate_series(1, 100)) s \gset
+select tst.ok(:t829_one = 1 and f.calls = 200, format('T829 200 shapes of a page: %s calls of app.doc_photo_shape', f.calls)) from pg_stat_xact_user_functions f where f.schemaname = 'app' and f.funcname = 'doc_photo_shape';
+select tst.ok(exists (select 1 from pg_stat_xact_user_functions where schemaname = 'app' and funcname = 'doc_photo_shape'), 'T829 the calls are counted');
+rollback;
 -- the helpers are nobody's (rule 18)
 select tst.ok(not has_function_privilege(r, f, 'execute'), format('T829 %s cannot call %s', r, f))
   from unnest(array['anon', 'authenticated']) r, unnest(array['app.doc_photo_shape(jsonb)', 'app.doc_photo_parts(jsonb)', 'app.doc_photo_sheet(jsonb)', 'app.doc_photo(jsonb)', 'app.doc_pages(jsonb)', 'app.doc_pages_problem(jsonb)']) f;
