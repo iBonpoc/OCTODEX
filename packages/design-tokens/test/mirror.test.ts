@@ -71,6 +71,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(component.tip).toEqual({ fs: px("tip-fs"), px: px("tip-px"), py: px("tip-py"), radius: px("tip-radius"), max: px("tip-max"), gap: px("tip-gap"), touchIgnoreMs: px("tip-touch-ignore-ms") });
     expect(component.fab).toBe(px("fab"));
     expect(component.dockBtn).toBe(px("dock-btn"));
+    expect(component.toolbar).toEqual({ word: px("toolbar-word"), wordLine: px("toolbar-word-line"), wordTrack: px("toolbar-word-track"), pic: px("toolbar-pic"), bar: { w: px("toolbar-bar-w"), h: px("toolbar-bar-h") }, mark: px("toolbar-mark") });
     expect(component.tapeTick).toBe(px("tape-tick"));
     expect(component.brand).toEqual({ mark: px("brand-mark"), wait: px("brand-wait"), about: px("brand-about"), splash: px("brand-splash"), intro: px("brand-intro") });
     expect(component.estRow).toEqual({ qty: px("est-qty-w"), unit: px("est-unit-w") });

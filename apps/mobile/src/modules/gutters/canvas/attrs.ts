@@ -86,6 +86,9 @@ export const DS_KINDS = [
 ] as const;
 export type DsKind = (typeof DS_KINDS)[number];
 export const dsKindOf = (shape: string, style?: string): DsKind => DS_KINDS.find((x) => x.shape === shape && x.style === (style ?? "plain")) ?? DS_KINDS[0];
+/** the kinds a downspout is offered: the company's styles, and the one in hand; one pick sets both the shape and the style (the window's tiles, the toolbar's row) */
+export const dsKindsFor = (offered: readonly string[], now?: DsKind): DsKind[] => DS_KINDS.filter((x) => x.key === now?.key || offered.includes(x.style));
+export const dsKindPatch = (x: DsKind) => ({ shape: x.shape, dsStyle: x.style, chain: undefined });
 /** #495 а PR-2 (founder #4583 «А», П49): the fifth kind — a rain chain in the downspout's place (`DrawnDownspout.chain`); not a shape:
  *  the pipe's shape and style stay stored under it (back to a pipe — the one it was) */
 export const DS_CHAIN = { key: "chain", icon: "dsChain" } as const;

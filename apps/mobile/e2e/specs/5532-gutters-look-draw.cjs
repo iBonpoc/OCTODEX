@@ -10,7 +10,7 @@
  * - a new empty drawing opens for drawing at once; one line says how, until the first gutter is there.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength, editing } = require("../gutters.cjs");
+const { pickStory, enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength, editing } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5532";
 
 exports.run = async (h) => {
@@ -103,7 +103,7 @@ exports.run = async (h) => {
   h.expect(/^(Downspout )?D1\b/.test((await tid("draw-selected").first().innerText()).trim()), `D1 is still the picked one (${(await tid("draw-selected").first().innerText()).trim()})`);
   await h.shot("moved");
   // something done on top of it: «Вернуть» of the move would take back half — it goes with its toast, «Назад» walks back
-  await tid("draw-story").getByRole("button").click();
+  await pickStory(p, 2);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length && /сдвинут/.test(e.textContent)), null, { timeout: 3000 });
   await tid("draw-undo").getByRole("button").click();
   await p.waitForFunction(([k, id, v]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.atIn === v, [KEY, `${M}-d0`, moved.ds.d0], { timeout: 5000 });
@@ -155,6 +155,12 @@ exports.run = async (h) => {
   h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "a picked downspout: 🗑 is on");
   await pickTool(p, "view");
   await tid("draw-frame").waitFor({ state: "detached", timeout: 4000 });
+  // the eye's first press on this canvas says what it is for, in the plate over the toolbar (#5559)
+  h.expect((await tid("plate-say").first().innerText()).trim() === "Смотреть: листать чертёж, ничего не изменится", "the eye's first press says what it is for");
+  await tid("plate-say").waitFor({ state: "detached", timeout: 6000 });
+  await pickTool(p, "line");
+  await pastDoubleTap(p);
+  await pickTool(p, "view");
   if (h.layout.width >= 1280) h.expect((await tid("draw-tool-view").innerText()).trim() === "Смотреть" && (await tid("draw-tool-view").getByTestId("tooltip").count()) === 0, "a wide screen: «Смотреть» beside its eye");
   else h.expect((await tid("tooltip").first().innerText()).trim() === "Смотреть", "«Смотреть» over the pressed eye");
   h.expect((await parts()).runs === 4, "opened again — for looking; «Смотреть» takes the frame off");
