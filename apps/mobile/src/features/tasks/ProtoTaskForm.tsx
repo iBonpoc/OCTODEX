@@ -36,8 +36,11 @@ export function ProtoTaskForm(p: any) {
   const date = dueDay ? dayText(atMinute(dueDay, 12 * 60)) : "";
   const tail = p.mode === "allDay" ? " · весь день" : p.mode === "time" ? ` · ${time(atMinute(p.day, p.startMin)).replace(/ (AM|PM)$/, "")}–${time(atMinute(p.day, p.startMin + p.duration))}` : "";
   const time0 = p.mode === "time" ? tail.slice(3) : p.mode === "allDay" ? "весь день" : "";
-  const when = dueDay ? [word || date, word && p.mode === "none" ? date : "", time0].filter(Boolean).join(word && p.mode === "none" ? ", " : " · ") : "Без даты";
-  const pickDay = (k: DayKey, at?: string) => { p.setDay(k); p.setDueAt(at ?? atMinute(k, 9 * 60)); };
+  const when = dueDay ? [word, date, time0].filter(Boolean).join(" · ") : "Без даты";
+  // срок идёт за тем, что видно: со временем — начало, весь день — конец рабочего дня
+  const dueFor = (k: DayKey, m: string, min: number) => atMinute(k, m === "time" ? min : m === "allDay" ? 17 * 60 : 9 * 60);
+  const oldDue = p.value.startsAt && p.value.dueAt && isoDayKey(p.value.dueAt, tz) !== isoDayKey(p.value.startsAt, tz) ? dayText(p.value.dueAt) : "";
+  const pickDay = (k: DayKey, at?: string) => { p.setDay(k); p.setDueAt(p.mode === "none" && at ? at : dueFor(k, p.mode, p.startMin)); };
   const key = p.s ? `${p.draft.subjectType}:${p.draft.subjectId}` : null;
   const places = p.places.map((x: any) => ({ key: `${x.kind}:${x.subjectId}`, label: x.label }));
   const items = key && !places.some((x: any) => x.key === key) ? [{ key, label: p.s.label }, ...places] : places;
@@ -79,18 +82,19 @@ export function ProtoTaskForm(p: any) {
             const q = QUICK.find((x) => x.key === k);
             if (q) pickDay(addDays(todayKey(tz), q.n), dayAtHour(q.n, q.h));
           }}
-          items={[...QUICK.map((q) => ({ key: q.key as string, title: q.label })), { key: "other", title: "Другая дата…" }, { key: "none", title: "Без даты" }]}
+          items={[...QUICK.map((q) => ({ key: q.key as string, title: q.label })), { key: "other", title: dueDay && !QUICK.some((q) => dueDay === addDays(todayKey(tz), q.n)) ? `Другая дата · ${date}` : "Другая дата…" }, { key: "none", title: "Без даты" }]}
         />
+        {oldDue ? <T v="caption" tone="mut">{`Прежний срок был другим: ${oldDue}`}</T> : null}
         {calendar ? <DatePick value={p.day} onPick={(k) => { pickDay(k); setCalendar(false); }} /> : null}
         {dueDay ? (
           <View style={{ gap: space[2] }}>
-            <Segmented<"none" | "allDay" | "time"> full equal radio label="Время" testID="task-when-mode" value={p.mode} onChange={(m) => { p.setDay(dueDay); p.setMode(m); }} items={[{ key: "none", label: "Без времени" }, { key: "allDay", label: "Весь день" }, { key: "time", label: "Со временем" }]} />
+            <Segmented<"none" | "allDay" | "time"> full equal radio label="Время" testID="task-when-mode" value={p.mode} onChange={(m) => { p.setDay(dueDay); p.setMode(m); p.setDueAt(dueFor(dueDay, m, p.startMin)); }} items={[{ key: "none", label: "Без времени" }, { key: "allDay", label: "Весь день" }, { key: "time", label: "Со временем" }]} />
             <T v="caption" tone="mut">{p.mode === "none" ? "Только в списке задач, в Календаре не показывается" : "Будет видна в Календаре"}</T>
           </View>
         ) : null}
         {dueDay && p.mode === "time" ? (
           <RowCard>
-            <SelectField<string> testID="task-start" icon="clock" label="Начало" value={String(p.startMin)} list items={Array.from({ length: 48 }, (_, i) => ({ key: String(i * 30), label: time(atMinute(p.day, i * 30)) }))} onChange={(k) => p.setStartMin(Number(k))} />
+            <SelectField<string> testID="task-start" icon="clock" label="Начало" value={String(p.startMin)} list items={Array.from({ length: 48 }, (_, i) => ({ key: String(i * 30), label: time(atMinute(p.day, i * 30)) }))} onChange={(k) => { p.setStartMin(Number(k)); p.setDueAt(dueFor(p.day, "time", Number(k))); }} />
             <Stepper label="Длительность" unit="мин" value={p.duration} step={15} min={15} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={p.setDuration} />
           </RowCard>
         ) : null}

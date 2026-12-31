@@ -986,7 +986,7 @@ export function TextField({
         value={value}
         editable={!ro}
         onChangeText={(v) => { const nv = f.fmt ? f.fmt(v) : v; field?.edit(nv); onChangeText(nv); }}
-        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : type === "money" ? "$0.00" : "0"}
+        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : type === "money" ? "не указана" : "0"}
         placeholderTextColor={c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
@@ -1009,8 +1009,13 @@ export function TextField({
           : { flexDirection: "row", alignItems: multi ? "flex-start" : "center", gap: space[3], minHeight: PROTO.rowH, paddingHorizontal: space[3], paddingVertical: multi ? space[4] : 0 }}>
           {!head && !multi ? <><Icon name={icon ?? (type === "money" ? "dollar" : "pencil")} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{type === "money" ? label?.replace(/, \$$/, "") : label}{required ? <T tone="bad"> *</T> : null}</T></> : null}
           {!head && multi ? <Icon name="note" s={sizes.iconMd} color={c.mut} /> : null}
-          {prefix && value ? <T v={big || head ? "title" : "body"} tone="mut">{prefix}</T> : null}
-          {input2}
+          {prefix && value && !head ? <T tone="mut">{prefix}</T> : null}
+          {head && value && label ? (
+            <View style={{ flex: 1, minWidth: 0, paddingTop: space[1] }}>
+              <T v="caption" tone="mut">{label}</T>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>{prefix ? <T v="title" tone="mut">{prefix}</T> : null}{input2}</View>
+            </View>
+          ) : input2}
           
           {head && required && !value ? <T v="title" tone="bad">*</T> : null}
           {suffix ? <T tone="mut">{suffix}</T> : null}

@@ -1,4 +1,4 @@
-import { RowCard } from "@/ui/formLook";
+import { LOOK, RowCard } from "@/ui/formLook";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -245,7 +245,7 @@ export default function CatalogItemScreen() {
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
               {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
               <ReadOnly value={locked || outerRo}>
-                <MoneyField zeroEmpty={!found} cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float />
+                <MoneyField zeroEmpty={!found} cents={it.priceCents} onBad={onBad("price")} place={form.field("price")} onChange={(c) => set({ priceCents: c })} label={t("cat.price")} float {...(LOOK ? { required: true } : {})} />
               </ReadOnly>
             </View>
             {it.kind === "material" || noCosts ? null : (

@@ -179,13 +179,19 @@ export function SelectField<K extends string>({
           {proto ? (group ? (
             <>
               <Icon name={rowIcon} s={size.iconMd} color={c.mut} />
-              <T v="body" style={{ flexShrink: 0 }}>{label}<RequiredMark on={required} /></T>
-              <T v="body" tone={chosen ? "mut" : "ph"} numberOfLines={1} style={{ flex: 1, textAlign: "right" }}>{shown}{more ? ` ${more}` : ""}</T>
+              <T v="body" tone={shownError ? "bad" : "ink"} style={{ flexShrink: 0 }}>{label}<RequiredMark on={required} /></T>
+              <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={2} style={{ flex: 1, textAlign: "right" }}>{shown}{more ? ` ${more}` : ""}</T>
             </>
           ) : (
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <T v="caption" tone="mut" numberOfLines={1}>{label}<RequiredMark on={required} /></T>
-              <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={1}>{shown}{more ? ` ${more}` : ""}</T>
+            <View style={{ flex: 1, minWidth: 0, paddingVertical: space[1] }}>
+              {chosen || placeholder ? (
+                <>
+                  <T v="caption" tone="mut" numberOfLines={1}>{label}<RequiredMark on={required} /></T>
+                  <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={2} style={{ fontSize: font.size.input }}>{shown}{more ? ` ${more}` : ""}</T>
+                </>
+              ) : (
+                <T v="body" tone="ph" style={{ fontSize: font.size.input }} numberOfLines={1}>{label}<RequiredMark on={required} /></T>
+              )}
             </View>
           )) : (<>
           {onBorder || bare ? null : (
@@ -212,7 +218,7 @@ export function SelectField<K extends string>({
         </Press>
       </View>
       {shownError ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessibilityLiveRegion="polite" testID={(testID ?? field?.testID) ? `${testID ?? field?.testID}-error` : undefined}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], ...(proto && group ? { paddingHorizontal: space[3], paddingBottom: space[2] } : null) }} accessibilityLiveRegion="polite" testID={(testID ?? field?.testID) ? `${testID ?? field?.testID}-error` : undefined}>
           <Icon name="alert" s={size.iconSm} color={c.status.bad.text} />
           <T v="caption" tone="bad">
             {shownError}
