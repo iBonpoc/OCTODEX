@@ -122,6 +122,20 @@ describe("unit:gutterLayoutFacts5555", () => {
     expect([cut.corners, cut.diffs.map((x) => x.what)]).toEqual([{ count: 8 }, ["replaced"]]);
   });
 
+  it("в строке сменили единицу, имя прежнее — её число не футы и не штуки: на странице его нет, отправитель предупреждён", () => {
+    const ds = one(edit(docOf(A), "part=downspout", () => ({ quantity: "6", unit: "ea" })), A);
+    expect([ds.downspouts!.ft, ds.downspouts!.kinds, ds.downspouts!.count]).toEqual([undefined, [], 6]);
+    expect(ds.diffs).toEqual([expect.objectContaining({ what: "replaced", unit: { was: "ft", now: "ea" } })]);
+    const g = one(edit(docOf(A), "part=gutter", () => ({ quantity: "1", unit: "job" })), A);
+    expect([g.gutter, g.diffs.map((x) => x.what)]).toEqual([undefined, ["replaced", "gutter"]]);
+  });
+
+  it("переименовали работу downspout одного этажа — всего штук как в строках, по этажам не говорим", () => {
+    const f = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { name: "Second floor downspouts" } : {})), A);
+    expect([f.downspouts!.count, f.downspouts!.floors]).toEqual([6, []]);
+    expect(f.diffs.some((x) => x.what === "replaced")).toBe(true);
+  });
+
   it("очищенная строка (без имени и цены) — не строка, как в сумме сметы; без имени, но с ценой — строка", () => {
     const f = one(edit(docOf(A), "part=gutter", (l) => clearLine(l)), A);
     expect([f.gutter, f.diffs, f.others]).toEqual([undefined, [{ what: "gutter", drawing: 238, lines: 0 }], 0]);

@@ -34,7 +34,7 @@ export interface Facts {
   gutter?: { ft: number; kinds: KindFact[] };
   /** every storey that is drawn or paid for; no `ft` — the storeys do not add up to the total */
   floors: { story: Story; ft?: number }[];
-  /** `count` — absent when the estimate has no line that counts them (only their feet) */
+  /** `count` — absent when the estimate has no line that counts them (only their feet); no `floors` — a line does not say its storey */
   downspouts?: Partial<CountFact> & { ft?: number; kinds: KindFact[]; /** `nos` — the drawing's own D numbers; none — another number of them is in the line */ floors: (CountFact & { story: Story; nos?: number[] })[] };
   rainChain?: Choice & { ft: number; nos: number[] };
   /** `outside` + `inside` = `count`, or neither is said */
@@ -51,7 +51,7 @@ export interface OptionDiffs {
   /** lines the client sees that are of no measurement: typed by hand, or of another one — not on this page */
   others: number;
 }
-export type Diff = QtyDiff | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string };
+export type Diff = QtyDiff | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string; /** the line is measured in something else now: its number is not on the page */ unit?: { was: string; now: string } };
 export interface QtyDiff {
   what: "gutter" | "gutterKind" | "gutterFloor" | "downspouts" | "downspoutFloor" | "corners" | "cornerKind" | "removal" | "guard" | "guardKind" | "splashGuard";
   story?: Story;
@@ -65,7 +65,7 @@ export interface QtyDiff {
 export interface LayoutFacts { options: Facts[]; /** every option says the same: one table is enough */ same: boolean }
 
 type Dec = ReturnType<typeof dec>;
-interface Row extends Piece { id: string; name: string; /** the name the module wrote, when the line has another now */ was?: string; optional: boolean; selected: boolean; hidden: boolean }
+interface Row extends Piece { id: string; name: string; /** the name the module wrote, when the line has another now */ was?: string; unit?: { was: string; now: string }; optional: boolean; selected: boolean; hidden: boolean }
 /** a line, or a part of the drawing: `is` — what it is of, `at` — the properties of its key, `story` — of an install or a downspout */
 interface Piece { is?: Is; key: string; at: Record<string, string>; story?: Story; qty: Dec }
 const ZERO = dec(0);
@@ -110,9 +110,11 @@ function rowsOf(lines: readonly CustomLine[], measurementId: string): Row[] {
     try { qty = dec(String(l.quantity)); } catch { return []; }
     if (!qty.isFinite() || !qty.gt(0)) return [];
     const p = piece(s.key, qty), base = { ...p, id: l.id, name: l.name, optional: !!l.optional, selected: !!l.optional && !!l.selected, hidden: hiddenLine(l) };
-    if (typeof s.name !== "string" || l.name === s.name) return [base];
-    // another thing in its place: measured in something else — not even its quantity is of this
-    return [{ ...base, was: s.name, key: `~${l.name}`, at: {}, story: undefined, ...(s.unit !== undefined && l.unit !== s.unit ? { qty: ZERO } : {}) }];
+    // measured in something else (the unit is changed in the line itself, its name stays): its number is no feet and no pieces of this
+    const unit = typeof s.unit === "string" && l.unit !== s.unit ? { was: s.unit, now: l.unit } : undefined;
+    if (!unit && (typeof s.name !== "string" || l.name === s.name)) return [base];
+    // another thing in its place
+    return [{ ...base, was: typeof s.name === "string" ? s.name : l.name, key: `~${l.name}`, at: {}, story: undefined, ...(unit ? { unit, qty: ZERO } : {}) }];
   });
 }
 
@@ -181,7 +183,8 @@ export function layoutFacts(doc: Doc, measurementId: string, drawing: Drawing): 
           ...(dsWork.length ? count(dsWork) : {}),
           ...(dsFt.length ? { ft: n4(sum(must(dsFt))) } : {}),
           kinds: kinds(dsFt),
-          floors: dsStories.map((story) => {
+          // a line whose storey is not known (renamed, replaced): the storeys would not add up to the count, so none is said
+          floors: dsWork.some((r) => !r.story) ? [] : dsStories.map((story) => {
             const rs = dsWork.filter((r) => r.story === story), nos = nosAt(story);
             return { story, ...count(rs), ...(sum(rs).eq(nos.length) ? { nos } : {}) };
           }),
@@ -216,7 +219,7 @@ function unlike(l: readonly Piece[], d: readonly Piece[], by: (x: Piece) => stri
 
 function diffsOf(rows: readonly Row[], drawn: ReturnType<typeof drawnParts>): Diff[] {
   const out: Diff[] = [], of = (is: Is) => rows.filter((r) => r.is === is);
-  for (const r of rows) if (r.is && r.was !== undefined) out.push({ what: "replaced", lineId: r.id, was: r.was, now: r.name });
+  for (const r of rows) if (r.is && r.was !== undefined) out.push({ what: "replaced", lineId: r.id, was: r.was, now: r.name, ...(r.unit ? { unit: r.unit } : {}) });
   const say = (what: QtyDiff["what"], d: Dec, l: Dec, of1: Pick<QtyDiff, "story" | "corner"> = {}) => { out.push({ what, ...of1, drawing: n4(d), lines: n4(l) }); };
   const compare = (is: Is, by: (x: Piece) => string) => unlike(of(is), drawn(is), by);
   /** (a replaced line is said already: that its kind is another one is no news) */
