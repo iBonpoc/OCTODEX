@@ -7686,7 +7686,7 @@ export const es: Dict = {
   "helpscr.lead": "Esta es una persona que le contactó y aún no firmó un presupuesto. El botón principal muestra el siguiente paso, y la oficina puede agendar la visita. Cuando firme, aparecerá en «Clientes». Las etapas cambian solas: respuesta, visita, presupuesto enviado, firma.",
   "helpscr.client": "Aquí está todo sobre un cliente: direcciones, trabajos, dinero y mensajes. El botón principal indica qué hacer ahora. Los teléfonos y direcciones se abren con la flecha junto al nombre.",
   "helpscr.invoice": "Esta es la factura de un cliente: lo facturado, lo pagado y lo que falta. El botón principal hace el siguiente paso que usted puede dar. El dueño o el administrador pueden anular una factura sin pagos que no haga falta, en «⋯»: «Anular».",
-  "helpscr.property": "Esta es una dirección: de quién es, cómo llegar, cómo entrar y qué se hizo aquí. Toque una fila para ver sus trabajos, presupuestos o facturas. Para agendar una visita, toque «Agendar visita para presupuesto».",
+  "helpscr.property": "Esta es una dirección: de quién es, cómo llegar, cómo entrar y qué se hizo aquí. Toque una fila para ver sus trabajos, presupuestos o facturas. Para agendar una visita, toque «Agendar visita».",
   "helpscr.to.leadsWho": "Abrir el ajuste: quién atiende los prospectos",
   "helpscr.to.jobs": "Abrir Trabajos",
   "helpscr.leadsAction": "Aquí están las personas a quienes ya toca responder o recordar. El tiempo de la derecha indica cuánto llevan esperando; en rojo, demasiado. Toque el prospecto o llame o envíe un SMS con el botón de la derecha.",
@@ -8358,7 +8358,8 @@ export const es: Dict = {
   "c5526.why": "Compare las dos versiones y elija cuál queda.",
   // #5091: the new lead and «Что нужно клиенту»
   "c5091.ask": "¿Qué necesita el cliente?",
-  "c5091.askHint": "Toque para anotarlo",
+  "c5091.askHint": "Aún sin anotar",
+  "c5091.write": "Anotar",
   "c5091.writtenAt": "anotado {at}",
   "c5091.notSet": "Sin indicar",
   "c5091.noBudget": "$ sin indicar",
@@ -8368,6 +8369,7 @@ export const es: Dict = {
   "c5091.more.source": "origen",
   "c5091.jobVisits": "Visitas del trabajo",
   "c5091.help.request": "Esto es lo que pide el cliente de este prospecto. Le servirá en la visita para el presupuesto y en el presupuesto. Escríbalo con sus palabras, añada para cuándo y el presupuesto si los sabe, y toque «Guardar».",
+  "nav.search.why.words": "encontrado: lo que necesita el cliente",
   // #5550: the fields «Демонтаж» and «Guard» — their words, «?» of the windows
   "mod.gutters.tg.old": "Retiro",
   "mod.gutters.tg.guard": "Guard",

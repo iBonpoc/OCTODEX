@@ -34,6 +34,7 @@ import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, Empty, ListRow, RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
+import { usDate } from "@/features/purchaseOrders";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
@@ -147,9 +148,11 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
   const from = !words ? undefined : !src ? t("c5091.writtenAt", { at }) : l.message ? `${t("proto.leads.wroteIn", { source: src.name })} · ${at}` : `${src.name} · ${at}`;
   const title = words || t("c5091.ask");
   const hint = words ? undefined : t("c5091.askHint");
+  // nothing written: the word of the step where the «›» stands (DS §13.2) — the whole card is its button
+  const step = words ? undefined : t("c5091.write");
   return (
     <View testID="lead-request">
-      <Card onPress={onPress} accessibilityLabel={[title, hint, urgent, rest, from].filter(Boolean).join(". ")}>
+      <Card onPress={onPress} accessibilityLabel={[title, hint, step, urgent, rest, from].filter(Boolean).join(". ")}>
         <View testID="lead-request-row" style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
           <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
             {/* the client's own words — whole, plain text, not a heading */}
@@ -164,7 +167,11 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
             ) : null}
             {from ? <T v="caption" tone="mut">{from}</T> : null}
           </View>
-          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+          {step ? (
+            <T v="caption" w="semibold" style={{ color: c.accText }}>{step}</T>
+          ) : (
+            <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+          )}
         </View>
       </Card>
     </View>
@@ -303,7 +310,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
   const noBudget = foreignLead(l, store.db.me, role);
   // the words of the three fields of a lead in one text (`leadWords`); written back only when changed (`leadWordsPatch`)
   const [shown] = useState(() => leadWords(l, store.db.catalog));
-  const [d, setD] = useState({ words: shown, timeframe: l.timeframe, timeframeDate: l.timeframeDate ?? "", budgetCents: l.budgetCents ?? 0 });
+  const [d, setD] = useState({ words: shown, timeframe: l.timeframe, timeframeDate: usDate(l.timeframeDate), budgetCents: l.budgetCents ?? 0 });
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
   const dateOk = d.timeframe !== "date" || /^\d{2}\/\d{2}\/\d{4}$/.test(d.timeframeDate);
   const [d0] = useState(d);

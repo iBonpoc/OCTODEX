@@ -693,6 +693,8 @@ function LeadDups({ l }: { l: Lead }) {
           testID={`lead-dup-lead-${d.id}`}
           lead={{ initials: initials(d.name) }}
           title={t("lead.possibleDup", { date: day(d.receivedAt) })}
+          // the date is at the end of the name — it takes a second line beside the status, never cut
+          wrap
           subtitle={d.name}
           status={{ status: leadStatusView[d.status].status, label: t(leadStatusView[d.status].label) }}
           onPress={() => router.push(`/lead/${d.id}`)}

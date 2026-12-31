@@ -24,6 +24,12 @@ const parts = (l: Partial<Asked>, catalog: readonly Pick<CatalogItem, "id" | "na
 /** all of it, each on its line — the card and the field of the window */
 export const leadWords = (l: Partial<Asked>, catalog?: readonly Pick<CatalogItem, "id" | "name">[]): string => parts(l, catalog).join("\n");
 
+/** the scope of the visit booked from the lead: the same words as one line of the scope, none — empty */
+export const leadScope = (l: Partial<Asked>, catalog?: readonly Pick<CatalogItem, "id" | "name">[]): string[] => {
+  const w = leadWords(l, catalog);
+  return w ? [w] : [];
+};
+
 /** one line for a row: the first of them */
 export const leadWordsShort = (l: Partial<Asked>, catalog?: readonly Pick<CatalogItem, "id" | "name">[]): string => (parts(l, catalog)[0] ?? "").replace(/\s+/g, " ");
 

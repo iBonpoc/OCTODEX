@@ -2,10 +2,12 @@
  * e2e 5091 (#5091, founder 30.12: «всё должно быть удобно, просто и понятно») — a new lead and «Что нужно клиенту». Every view.
  * С1 ДАНО «Новый лид»; КОГДА имя, телефон и слова клиента — по Enter из поля в поле, одна кнопка ТОГДА лид записан, слова — в
  *    `message`; карточка показывает их и «записано …» (источника нет); поиск в «Лидах» находит его по этим словам.
- * С2 город и ZIP видны после начала улицы, Enter доводит до ZIP.
+ * С2 город и ZIP видны сразу, Enter доводит до ZIP.
  * С3 «Ещё» свёрнуто; «Сохранить» без телефона и с неверным email раскрывает его; введённый email виден в строке.
  * С4 старый лид с услугой: окно открыли и закрыли, «Сохранить» без правок — ничего не записано; текст изменили — он в `message`,
  *    `service` и `serviceItemId` очищены; «Вернуть» возвращает все три.
+ * С6 после Enter и возврата на улицу фокус никто не забирает. С7 «К дате»: сохранённый день показан как MM/DD/YYYY, «Сохранить»
+ *    работает. С8 старый лид только с услугой — слова видны в «Ответить».
  * С5 выезд по работе стоит под «Выезды по работе», не под «Выезды на оценку».
  */
 const { listSearch } = require("../listSearch.cjs");
@@ -23,7 +25,7 @@ exports.run = async (h) => {
   await h.go("/lead/new");
   await tid("new-lead-fields").waitFor({ timeout: 8000 });
   await focusIs("field-name");
-  h.expect((await p.getByTestId("new-lead-city").count()) === 0, "С2: no city before the street");
+  h.expect((await p.getByTestId("new-lead-city").count()) === 1 && (await p.getByTestId("field-zip").count()) === 1, "С2: the city and the ZIP are there at once");
   h.expect((await p.getByTestId("field-email").count()) === 0, "С3: the email is folded");
   await p.keyboard.type("Nora Whitfield");
   await p.keyboard.press("Enter");
@@ -70,6 +72,7 @@ exports.run = async (h) => {
   h.expect(/eve@/.test(await tid("new-lead-more").innerText()), "С3: what is typed is seen in the folded line");
   await tid("lead-save").click();
   await tid("field-email-error").waitFor({ timeout: 5000 });
+  h.expect(!/eve@/.test(await tid("new-lead-more").innerText()), "С3: unfolded, the line does not repeat the value");
   h.expect(!(await h.db()).leads.some((l) => l.name === "Eve Folded"), "С3: nothing saved");
 
   // ---- С4: an old lead with a service of the catalog
@@ -100,6 +103,29 @@ exports.run = async (h) => {
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).service === "Old own words", [KEY, id], { timeout: 5000 });
   h.expect((await three()) === before, `С4: «Вернуть» brings all three back (${await three()})`);
 
+  // ---- С7: «К дате» — the stored day is shown as typed, «Сохранить» works
+  const st3 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  Object.assign(st3.db.leads.find((l) => l.id === id), { timeframe: "date", timeframeDate: "2027-03-09", message: "", serviceItemId: undefined, service: "Old service only" });
+  await h.seed(KEY, st3);
+  await h.go(`/lead/${id}`);
+  await tid("lead-request-row").click();
+  await tid("lead-words").waitFor({ timeout: 5000 });
+  h.expect((await p.locator('input[aria-label^="Дата"]').last().inputValue()) === "03/09/2027", "С7: the date as MM/DD/YYYY");
+  await input("lead-words").fill("Old service only, and the back side");
+  await tid("lead-request-save").click();
+  await sheetGone(p);
+  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).message === "Old service only, and the back side", [KEY, id], { timeout: 5000 });
+  h.expect((await lead(id)).message === "Old service only, and the back side" && (await lead(id)).timeframeDate === "2027-03-09", "С7: saved, the date stays");
+
+  // ---- С8: an old lead with a service only — the reply and the booked visit have the words
+  const st4 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  Object.assign(st4.db.leads.find((l) => l.id === id), { message: "", service: "Old service only", status: "new", firstResponseAt: undefined });
+  await h.seed(KEY, st4);
+  await h.go(`/lead/${id}`);
+  await tid("lead-sms").click();
+  await tid("lead-reply").waitFor({ timeout: 5000 });
+  h.expect(/Old service only/.test(await tid("lead-reply").innerText()), "С8: «Ответить» says what the client needs");
+
   // ---- С5 (п.2 задачи): a job's visit is not under «Выезды на оценку»
   const st2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const sample = st2.db.visits[0];
@@ -109,4 +135,23 @@ exports.run = async (h) => {
   await tid("lead-job-visits").waitFor({ timeout: 8000 });
   const rows = (group) => tid(group).locator('[data-testid*="v-job"]').count();
   h.expect((await rows("lead-job-visits")) > 0 && (await rows("lead-visits")) === 0, "С5: the job's visit stands apart");
+  // ---- С6: the chain's move is made once — back on the street, nothing takes the focus away (ZIP, then the city)
+  for (const steps of [1, 2]) {
+    await h.go("/lead/new");
+    await tid("new-lead-fields").waitFor({ timeout: 8000 });
+    await input("new-lead-street").fill("1");
+    await input("new-lead-street").press("Enter");
+    await focusIs("new-lead-city");
+    if (steps === 2) {
+      await p.keyboard.type("Ojai");
+      await p.keyboard.press("Enter");
+      await focusIs("field-zip");
+      await input("new-lead-city").fill("");
+    }
+    await input("new-lead-street").fill("");
+    await input("new-lead-street").click();
+    await p.keyboard.type("45 Elm", { delay: 40 });
+    const got = [await input("new-lead-street").inputValue(), await input("new-lead-city").inputValue(), await input("field-zip").inputValue()];
+    h.expect(JSON.stringify(got) === JSON.stringify(["45 Elm", "", ""]), `С6: the street keeps what is typed (${JSON.stringify(got)})`);
+  }
 };

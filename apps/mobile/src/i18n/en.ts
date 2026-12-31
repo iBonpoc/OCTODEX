@@ -8358,7 +8358,8 @@ export const en: Dict = {
   "c5526.why": "Compare the two versions and choose which one stays.",
   // #5091: the new lead and «Что нужно клиенту»
   "c5091.ask": "What does the client need?",
-  "c5091.askHint": "Tap to write it down",
+  "c5091.askHint": "Not written down yet",
+  "c5091.write": "Write down",
   "c5091.writtenAt": "added {at}",
   "c5091.notSet": "Not set",
   "c5091.noBudget": "$ not set",
@@ -8368,6 +8369,7 @@ export const en: Dict = {
   "c5091.more.source": "source",
   "c5091.jobVisits": "Job visits",
   "c5091.help.request": "This is what the client of this lead asks for. You will need it at the estimate visit and in the estimate. Write it in your own words, add when it is needed and the budget if you know them, then tap “Save”.",
+  "nav.search.why.words": "found: what the client needs",
   // #5550: the fields «Демонтаж» and «Guard» — their words, «?» of the windows
   "mod.gutters.tg.old": "Tear-off",
   "mod.gutters.tg.guard": "Guard",
