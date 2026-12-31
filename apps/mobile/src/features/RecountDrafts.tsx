@@ -58,7 +58,7 @@ export function RecountDrafts() {
         const said = recountSaid(recountDrafts(x.store, (e) => edited.has(e) || x.store.recountRefused(e), known), x);
         if (said) x.toast.show(said);
         // #5555: the draft that is opened — its page with the drawing as it should be now (made by an older build, the drawing or its photo changed since). Said by nothing: no sum moves
-        const page = staleHere(x.store.db, path, open);
+        const page = staleHere(x.store.dbNow(), path, open); // as it is after the recount just above: the data of the render would write the old lines back
         if (page && !edited.has(page.id) && !x.store.recountRefused(page.id)) x.store.saveEstimate({ ...page, auto: true });
       });
     }, AFTER_ARRIVAL_MS);
