@@ -98,7 +98,7 @@ exports.returnToQuestion = async (h) => {
   await p.waitForFunction(([lid, cid]) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((x) => x.id === lid)?.customerId === cid, [lead.id, client.id], { timeout: 8000 });
 
   // «do not service» and «archived»: the badge and the reason (or what becomes active) whole, the client opens from both places
-  for (const [status, badge, words] of [["do_not_service", "Не обслуживаем", reason], ["archived", "Неактивный", "«Тот же клиент» вернёт в активные"]]) {
+  for (const [status, badge, words] of [["do_not_service", "Не обслуживаем", reason], ["archived", "В архиве", "«Тот же клиент» вернёт в активные"]]) {
     await seed(status);
     const rows = await tid("lead-dups").innerText();
     h.expect(rows.includes(badge) && rows.includes(words), `${status}: the block says it (${rows})`);

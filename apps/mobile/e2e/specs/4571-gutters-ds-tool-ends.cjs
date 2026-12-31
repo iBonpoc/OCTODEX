@@ -4,7 +4,7 @@
  * there (it picks what stands, the common rule of #1563); a tap on the gutter's own length still puts one (founder 15.11: «как сейчас —
  * оставить»). Every view. Finds things by testID and the stored drawing; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
+const { skipLength, sheetGone, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {

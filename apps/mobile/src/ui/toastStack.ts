@@ -9,6 +9,7 @@ import { swipeCloses } from "./sheetSwipe";
  *   order): the same text once, a growing one («1 из 5») in its own place; past the limit the oldest goes. A plain message
  *   said by the same action just before its «Вернуть» waits too (not wiped before anyone read it);
  * - a refusal (`bad`) is seen at once: a line over «Вернуть» on the same plate, with its own 5 s; a second one replaces it.
+ * A toast whose button is a step forward (`act`) is not «Вернуть»: a new message takes its place, and it takes the place of a refusal.
  * «Вернуть» is never put away to be shown again: its change goes to the server `SEND_AFTER_MS` after it was made, and no hold
  * keeps it past that. The clock runs by the wall clock (`until`). Pure: test/toastStack.test.ts.
  */
@@ -20,6 +21,8 @@ export interface StackItem {
   /** the moment it leaves (Date.now() scale) */
   until: number;
   undo?: unknown;
+  /** its button is a step forward («Открыть», «Показать»), not «Вернуть»: nothing is lost with it — it goes as a plain message (#5432) */
+  act?: string;
   /** a refusal: «не получилось / нельзя / нужна сеть» */
   bad?: boolean;
 }
@@ -53,12 +56,14 @@ function queued<T extends StackItem>(q: T[], next: T, grow: number | undefined):
 
 export function toastShow<T extends StackItem>(s: ToastSlot<T>, next: T, o: ShowState): ToastSlot<T> {
   if (o.grow !== undefined && s.cur?.id === o.grow && !next.bad) return { ...s, cur: { ...next, id: o.grow } };
-  const offered = !!s.cur?.undo && !o.acting && (!!o.reader || o.now < s.cur.until);
+  const offered = !!s.cur?.undo && !s.cur.act && !o.acting && (!!o.reader || o.now < s.cur.until);
   const without = o.grow === undefined ? s.waiting : s.waiting.filter((w) => w.id !== o.grow);
   if (next.undo) {
     // said by this same action a moment before its «Вернуть» («Позиция снова видна клиенту»): it waits, unread it is not wiped
     const unread = s.cur && !s.cur.undo && !s.cur.bad && !o.reader && next.at - s.cur.at < motion.toastArmMs ? s.cur : null;
     // a refusal still standing stays its time over it; what waits keeps waiting — unless this grew out of it
+    // «Возвращено · Открыть» answers the refusal before it: one plate, one message (#5432)
+    if (next.act) return { cur: next, refusal: null, waiting: unread ? queued(without, unread, undefined) : without };
     return { cur: next, refusal: s.refusal ?? (s.cur?.bad && o.now < s.cur.until ? s.cur : null), waiting: unread ? queued(without, unread, undefined) : without };
   }
   if (next.bad) return offered ? { ...s, refusal: next } : { cur: next, refusal: null, waiting: s.waiting };

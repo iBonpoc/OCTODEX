@@ -1,8 +1,8 @@
 /**
- * e2e 557 — a client who owes is not made inactive (#3044, spec 04 §4; the word «Неактивный» — founder #3040). Every view, the director:
- * - David Kim (c2, an overdue invoice): in the header's status sheet «Неактивный» is pale with «Должен $… — неактивным после оплаты»,
+ * e2e 557 — a client who owes is not made inactive (#3044, spec 04 §4; the word «В архиве» — #5432). Every view, the director:
+ * - David Kim (c2, an overdue invoice): in the header's status sheet «В архиве» is pale with «Должен $… — в архив после оплаты»,
  *   a tap does nothing; the list's swipe keeps «в архив» pale, the press says why (#5432);
- * - a paid-up client becomes «Неактивный» from the header and comes back «Активный» (the manual move back, map §5).
+ * - a paid-up client becomes «В архиве» from the header and comes back «Активный» (the manual move back, map §5).
  * By testID / roles; waits on what it checks.
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -20,14 +20,14 @@ exports.run = async (h) => {
   const free = db.customers.find((c) => owes(c.id) === 0 && (c.status ?? "active") === "active");
   h.expect(!!debtor && !!free, "the demo has a client who owes and one who does not");
 
-  // the debtor: «Неактивный» pale with the reason, a tap changes nothing
+  // the debtor: «В архиве» pale with the reason, a tap changes nothing
   await h.go(`/client/${debtor.id}`);
   await tid("client-header-status").click();
   const opt = tid("client-header-status-archived");
   await opt.waitFor({ timeout: 5000 });
   // the pale item: a press says why and changes nothing
   await opt.click();
-  await h.expectText(/Должен \$[\d,]+(\.\d\d)? — неактивным после оплаты/, "the reason is said");
+  await h.expectText(/Должен \$[\d,]+(\.\d\d)? — в архив после оплаты/, "the reason is said");
   h.expect((await status(debtor.id)) === "active", "the debtor stays active");
   await h.shot("debtor-menu");
 
@@ -56,7 +56,7 @@ exports.run = async (h) => {
   await tid("client-archive-yes").click();
   await p.waitForFunction(([k, id]) => (JSON.parse(localStorage.getItem(k) || "{}").db?.customers || []).find((c) => c.id === id)?.status === "archived", ["octo.db.v5", free.id], { timeout: 5000 });
   await tid("client-header-status").waitFor({ timeout: 5000 });
-  h.expect(/Неактивный/.test(await tid("client-header-status").innerText()), "the header says «Неактивный»");
+  h.expect(/В архиве/.test(await tid("client-header-status").innerText()), "the header says «В архиве»");
   await tid("client-header-status").click();
   await tid("client-header-status-active").click();
   await p.waitForFunction(([k, id]) => ((JSON.parse(localStorage.getItem(k) || "{}").db?.customers || []).find((c) => c.id === id)?.status ?? "active") === "active", ["octo.db.v5", free.id], { timeout: 5000 });

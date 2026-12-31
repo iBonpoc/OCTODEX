@@ -6,7 +6,7 @@
  * - С3: the window of the downspout on gutter № 2 is titled «Downspout D2», under it «Gutter № 2 · K-Style 5″ · <length>».
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, enableGutters, openDsMenu, dsMore, openProps, winClose } = require("../gutters.cjs");
+const { skipLength, enableGutters, doubleTapUntil, pastDoubleTap, dsMore, openProps, winClose } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 exports.autoDs = true; // every gutter gets its downspout by itself
@@ -50,9 +50,12 @@ exports.run = async (h) => {
   await h.shot("canvas");
 
   // the downspout on gutter № 2 (С3)
+  await settle(p);
   const marks = await p.getByTestId("draw-svg").first().locator('[id^="mark-"]').evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const near = marks.sort((u, v) => v[1] - u[1])[0]; // the lower gutter's
-  await openDsMenu(p, near);
+  await pastDoubleTap(p);
+  // (820 / 1280: the panel of gutter № 2 is open beside the canvas already — so wait for the DOWNSPOUT's title, not for any panel)
+  await doubleTapUntil(p, near[0], near[1], { fn: (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].some((e) => e.getClientRects().length > 0 && /^Downspout/.test((e.textContent || "").trim())), arg: wide ? "attr-title" : "sheet-title" }, "the downspout's window opens on two taps");
   if (await tid("attr-ds-more").count()) await dsMore(p);
   await textIs(wide ? "attr-title" : "sheet-title", "^Downspout D2$", "С3: the window is titled «Downspout D2»");
   await textIs("attr-ds-on", "^Gutter №\\s2 · K-Style 5″ · \\d", "С3: under the title — «Gutter № 2 · K-Style 5″ · <length>»");

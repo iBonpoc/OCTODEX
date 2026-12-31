@@ -387,6 +387,8 @@ export interface ModuleDef {
    * of another thing than what went out is no forgotten second draft (`leadDraftOf`) — and never knows what the thing is. Pure.
    */
   estimateThings?: (e: Pick<import("@/data/types").Estimate, "doc">) => string[];
+  /** #5432: the module has a measurement of this lead / at one of these addresses — the core does not delete them (spec 38 §4.3). Pure */
+  measured?: (of: { leadId?: string; propertyIds?: readonly string[] }, data: unknown) => boolean;
   leadStep?: (lead: { id: string; propertyId?: string }, db: import("@/data/types").DB, data: unknown) => ModuleLeadStep | null;
   /**
    * #4338: pages the module adds at the end of the client's INVOICE (the «Materials» appendix: what goes on the house — words only, no
@@ -639,6 +641,10 @@ export function moduleLeadStep(db: import("@/data/types").DB, leadId: string, no
   }
   return null;
 }
+
+/** #5432: any module has a measurement of it — asked of a switched-off module too: what it has on the phone still counts on the server */
+export const moduleMeasured = (db: import("@/data/types").DB, of: { leadId?: string; propertyIds?: readonly string[] }): boolean =>
+  allModules().some((d) => !!d.measured && d.measured(of, db.moduleData?.[d.key]));
 
 /** S11g: the lines every active module adds to a job's supplier order (a module that fails adds none) */
 export function modulePurchaseLines(db: import("@/data/types").DB, jobId: string, now = Date.now()): import("@/features/purchaseOrders").ModulePurchaseLine[] {

@@ -24,6 +24,7 @@ import { component, font, motion, pastels, radius, size, space, spaceHalf, statu
 import { useTheme } from "@/theme/ThemeProvider";
 import { Avatar } from "../controls";
 import { HeaderButton } from "../headerIcon";
+import { InSheetHead } from "../inSheetHead";
 import { Icon, Press, T, type IconKey } from "../primitives";
 import { HitBound } from "../hitBound";
 import { DemoDot, DemoPlate, useDemo } from "./demoMark";
@@ -855,7 +856,7 @@ const noRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as ViewSt
  * A sheet's head (DS «Шторка»): the row 52 — the title 22/700 on the left (a 12 line under it), «×» 32 on the right; no «←», no
  * avatar (a sheet with a step back keeps its «‹» before the title). testIDs `sheet-title`, `sheet-close`.
  */
-export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { title?: string; sub?: string; /** none — no «×»: the sheet asks «Сохранить изменения?», the question has its own answers (DS Б1, #4034) */ onClose?: () => void; closeLabel: string; back?: { label: string; onPress: () => void }; /** right after the title («?» of the sheet, DS Б7) */ after?: ReactNode }) {
+export function SheetHead({ title, sub, onClose, closeLabel, back, after, more }: { /** the sheet's «⋯», left of «×» */ more?: ReactNode; title?: string; sub?: string; /** none — no «×»: the sheet asks «Сохранить изменения?», the question has its own answers (DS Б1, #4034) */ onClose?: () => void; closeLabel: string; back?: { label: string; onPress: () => void }; /** right after the title («?» of the sheet, DS Б7) */ after?: ReactNode }) {
   const { c } = useTheme();
   const s = H.sheetClose;
   return (
@@ -881,6 +882,7 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after }: { ti
         </View>
         {after}
       </View>
+      {more ? <InSheetHead.Provider value>{more}</InSheetHead.Provider> : null}
       {onClose ? (
         <Press testID="sheet-close" onPress={onClose} visibleHeight={s} accessibilityRole="button" accessibilityLabel={closeLabel}>
           <View style={{ width: s, height: s, borderRadius: radius.iconButton, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>

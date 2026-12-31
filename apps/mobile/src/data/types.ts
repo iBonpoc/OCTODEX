@@ -637,6 +637,8 @@ export interface Task {
   endsAt?: string;
   allDay?: boolean;
   description?: string;
+  /** #5432: who added it (server: tasks.created_by) — a technician deletes only his own; none — not known */
+  createdBy?: ID;
 }
 
 /** An event or a day off (wave П-2b, server: calendar_events). userId absent = the whole company (an event only).
@@ -1521,7 +1523,37 @@ export interface PriceRecalc {
   at: string;
 }
 
+/** #5432 (docs/specs/38-deletion.md): what goes into «Корзина» — the server's kinds (public.trash_items) */
+export type TrashKind = "estimate" | "lead" | "customer" | "task" | "expense" | "catalog_item";
+/** a line of «Корзина». `kept` — the record as it was with what went with it, only on the phone that has it: «Вернуть» puts it back at once */
+export interface TrashEntry {
+  id: ID;
+  kind: TrashKind;
+  objectId: ID;
+  label: string;
+  at: string;
+  byId: ID;
+  /** the name, when the person is not in the company any more (the server's) */
+  byName?: string;
+  place?: string;
+  /** an estimate's number; its client's name (the server's); a lead's and a client's phone; the day of an expense */
+  number?: string;
+  who?: string;
+  phone?: string;
+  on?: string;
+  /** an expense's; an estimate's total */
+  amountCents?: number;
+  customerId?: ID;
+  leadId?: ID;
+  /** the server: what it stands on is deleted — that one first */
+  parent?: "lead" | "customer";
+  kept?: Partial<Pick<DB, "estimates" | "leads" | "customers" | "properties" | "tasks" | "expenses" | "catalog">>;
+}
 export interface DB {
+  /** #5432: «Корзина»; none — an older saved copy, a server without it */
+  trash?: TrashEntry[];
+  /** #5513: ids of deleted estimates (also those out of «Корзина» by age): the server keeps the rows, a new estimate takes another id */
+  trashedEstimates?: ID[];
   me: ID;
   members: Member[];
   sources: Source[];

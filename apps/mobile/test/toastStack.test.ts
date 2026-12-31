@@ -3,7 +3,7 @@ import { component, motion } from "@octo/design-tokens";
 import { SEND_AFTER_MS } from "../src/cloud/outboxTiming";
 import { NO_TOAST, toastHold, toastLeave, toastLeft, toastLetGo, toastLife, toastNext, toastReplace, toastShow, toastSwipeOut, toastTick, type ShowState, type ToastSlot } from "../src/ui/toastStack";
 
-type T = { id: number; at: number; until: number; text: string; undo?: true; bad?: boolean };
+type T = { id: number; at: number; until: number; text: string; undo?: true; act?: string; bad?: boolean };
 const t = (id: number, extra: Partial<T> = {}): T => ({ id, at: id, until: id + 5000, text: `t${id}`, ...extra });
 const u = (id: number): T => t(id, { undo: true });
 const no = (id: number): T => t(id, { bad: true });
@@ -112,6 +112,19 @@ describe("a refusal (#5478): seen at once, «Вернуть» stays", () => {
   it("a new «Вернуть» does not eat a refusal still standing", () => {
     expect(seen(show(both(), u(4000)))).toEqual(["t3000", "t4000", null]);
     expect(seen(show(show(NO_TOAST, no(1)), u(2)))).toEqual(["t1", "t2", null]);
+  });
+});
+
+describe("a button that is a step forward — «Открыть», «Показать» (#5432)", () => {
+  const go = (id: number): T => t(id, { undo: true, act: "Открыть" });
+  it("С3: takes the place of the refusal before it — also of one over «Вернуть»", () => {
+    expect(seen(show(show(NO_TOAST, no(1)), go(2)))).toEqual([null, "t2", null]);
+    expect(seen(show(show(show(NO_TOAST, u(1)), no(2)), go(3)))).toEqual([null, "t3", null]);
+  });
+  it("С3: is not kept as «Вернуть» is: a refusal, a plain message take its place at once", () => {
+    expect(seen(show(show(NO_TOAST, go(1)), no(2)))).toEqual([null, "t2", null]);
+    expect(seen(show(show(NO_TOAST, go(1)), t(2)))).toEqual([null, "t2", null]);
+    expect(seen(show(show(NO_TOAST, go(1)), u(2)))).toEqual([null, "t2", null]);
   });
 });
 

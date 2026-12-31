@@ -33,6 +33,7 @@ const LISTS: Record<string, string[]> = {
   calls: ["app/(tabs)/messages.tsx", "features/comms/CommsScreen.tsx"],
   money: ["app/money.tsx"],
   "reports/[id]": ["app/reports/[id].tsx"],
+  "settings/trash": ["app/settings/trash.tsx"], // #5432: the chips by kind
   // «Поиск» (#2350): ListScreen with `search.open` — the field always open, the scopes «Всё · Клиенты · …» one strip of chips
   search: ["app/search.tsx"],
 };
