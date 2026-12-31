@@ -1,4 +1,4 @@
-import { RowCard } from "@/ui/formLook";
+import { LOOK, RowCard } from "@/ui/formLook";
 import { useEffect, useRef, useState } from "react";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { View } from "react-native";
@@ -156,6 +156,12 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
   const left = db.invoices.find((i) => i.id === inv.id);
   const leftCents = left ? invoiceOwes(left) : 0;
 
+  const ofLine = (
+    <T v="caption" tone="mut" numberOfLines={1}>
+      {t("w2m.pay.of", { amount: money(balanceCents) })}
+    </T>
+  );
+
   if (paid)
     return (
       <Sheet
@@ -251,6 +257,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
         ) : (
           <View testID="pay-owed" style={{ gap: space[2] }}>
             <MoneyField key={filled} big cents={amount} onChange={setAmount} onBad={setBadAmount} place={form.field("pay-amount")} label={t("proto.money.pay.amount")} testID="pay-amount" />
+            {LOOK ? ofLine : null}
             {quick.length > 1 ? (
               // the quick amounts in one row (#2217): a tap puts the sum in the field; the one that matches is shown chosen
               <Segmented<QuickKey | "own">
@@ -270,9 +277,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
                 items={quick.map((q) => ({ key: q.key, label: t(QUICK_LABEL[q.key]) }))}
               />
             ) : null}
-            <T v="caption" tone="mut" numberOfLines={1}>
-              {t("w2m.pay.of", { amount: money(balanceCents) })}
-            </T>
+            {LOOK ? null : ofLine}
           </View>
         )}
         <RowCard><PayMethodField {...way.field} label={t("rcpt.method")} testID="pay-method" /></RowCard>

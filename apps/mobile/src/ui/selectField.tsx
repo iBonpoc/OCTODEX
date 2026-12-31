@@ -179,18 +179,18 @@ export function SelectField<K extends string>({
           {proto ? (group ? (
             <>
               <Icon name={rowIcon} s={size.iconMd} color={c.mut} />
-              <T v="body" tone={shownError ? "bad" : "ink"} style={{ flexShrink: 0 }}>{label}<RequiredMark on={required} /></T>
+              <T v="body" tone={shownError ? "bad" : "ink"} style={{ flexShrink: 0 }}>{label}<RequiredMark on={required && !chosen} /></T>
               <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={2} style={{ flex: 1, textAlign: "right" }}>{shown}{more ? ` ${more}` : ""}</T>
             </>
           ) : (
             <View style={{ flex: 1, minWidth: 0, paddingVertical: space[1] }}>
               {chosen || placeholder ? (
                 <>
-                  <T v="caption" tone="mut" numberOfLines={1}>{label}<RequiredMark on={required} /></T>
+                  <T v="caption" tone="mut" numberOfLines={1}>{label}<RequiredMark on={required && !chosen} /></T>
                   <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={2} style={{ fontSize: font.size.input }}>{shown}{more ? ` ${more}` : ""}</T>
                 </>
               ) : (
-                <T v="body" tone="ph" style={{ fontSize: font.size.input }} numberOfLines={1}>{label}<RequiredMark on={required} /></T>
+                <T v="body" tone="ph" style={{ fontSize: font.size.input }} numberOfLines={1}>{label}<RequiredMark on={required && !chosen} /></T>
               )}
             </View>
           )) : (<>
@@ -214,7 +214,7 @@ export function SelectField<K extends string>({
             </View>
           ) : null}
           </>)}
-          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          <Icon name={proto || long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>
       {shownError ? (

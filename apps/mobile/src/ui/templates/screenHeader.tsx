@@ -16,6 +16,7 @@
  * every part here reads it on the UI thread — only transform and opacity, no height. The row stands pinned over the page (its
  * plate `ov` + the line fade in as it folds); the big block is the page's first part and goes up with it.
  */
+import { LOOK } from "../formLook";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Platform, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
@@ -871,7 +872,7 @@ export function SheetHead({ title, sub, onClose, closeLabel, back, after, more }
       {/* «?» right after the title, «×» stays on the right; a long title gives way, «?» stays by it */}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[2] }}>
         <View testID="sheet-title" style={{ flexShrink: 1, minWidth: 0 }}>
-          <T v="title" w="bold" numberOfLines={2}>
+          <T v={LOOK ? "heading" : "title"} w="bold" numberOfLines={2}>
             {title ?? ""}
           </T>
           {sub ? (

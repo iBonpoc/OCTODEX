@@ -986,7 +986,7 @@ export function TextField({
         value={value}
         editable={!ro}
         onChangeText={(v) => { const nv = f.fmt ? f.fmt(v) : v; field?.edit(nv); onChangeText(nv); }}
-        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : type === "money" ? "не указана" : "0"}
+        placeholder={head ? "" : multi ? label ?? placeholder : type === "money" ? "не указана" : "0"}
         placeholderTextColor={c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
@@ -997,7 +997,7 @@ export function TextField({
           flex: 1, minWidth: 0, color: c.ink, outlineStyle: "none",
           textAlign: group && !multi && !head ? "right" : "left",
           fontFamily: head ? font.families.bold : font.families.regular,
-          fontSize: big ? font.size.display : head ? font.size.title : font.size.input,
+          fontSize: big ? font.size.display : head ? (String(label ?? "").length > 16 ? font.size.title : font.size.figure) : font.size.input,
           height: multi ? Math.max(textLine, textH) : big ? PROTO.fieldH : sizes.hitMin,
         } as object}
       />
@@ -1007,7 +1007,7 @@ export function TextField({
         <View style={head
           ? { flexDirection: "row", alignItems: "center", gap: space[2], minHeight: PROTO.fieldH, borderBottomWidth: component.hairline, borderBottomColor: badFrame ? c.status.bad.text : c.bd }
           : { flexDirection: "row", alignItems: multi ? "flex-start" : "center", gap: space[3], minHeight: PROTO.rowH, paddingHorizontal: space[3], paddingVertical: multi ? space[4] : 0 }}>
-          {!head && !multi ? <><Icon name={icon ?? (type === "money" ? "dollar" : "pencil")} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{type === "money" ? label?.replace(/, \$$/, "") : label}{required ? <T tone="bad"> *</T> : null}</T></> : null}
+          {!head && !multi ? <><Icon name={icon ?? (type === "money" ? "dollar" : "pencil")} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{type === "money" ? label?.replace(/, \$$/, "") : label}{required && !value ? <T tone="bad"> *</T> : null}</T></> : null}
           {!head && multi ? <Icon name="note" s={sizes.iconMd} color={c.mut} /> : null}
           {prefix && value && !head ? <T tone="mut">{prefix}</T> : null}
           {head && value && label ? (
@@ -1015,9 +1015,19 @@ export function TextField({
               <T v="caption" tone="mut">{label}</T>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>{prefix ? <T v="title" tone="mut">{prefix}</T> : null}{input2}</View>
             </View>
+          ) : head ? (
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" }}>
+              {!value ? (
+                <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, flexDirection: "row", alignItems: "flex-start", gap: spaceHalf.hair }}>
+                  <T v="title" tone="ph" numberOfLines={1} style={{ flexShrink: 1 }}>{label ?? placeholder}</T>
+                  {required ? <T v="body" tone="bad">*</T> : null}
+                </View>
+              ) : null}
+              {input2}
+            </View>
           ) : input2}
           
-          {head && required && !value ? <T v="title" tone="bad">*</T> : null}
+          
           {suffix ? <T tone="mut">{suffix}</T> : null}
         </View>
         {shownError ? (
@@ -1096,7 +1106,7 @@ export function TextField({
           ]}
         >
           {label}
-          <RequiredMark on={required} />
+          <RequiredMark on={required && !(LOOK && value)} />
         </Animated.Text>
       ) : null}
       {icon && !(inB && isFloat) ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}

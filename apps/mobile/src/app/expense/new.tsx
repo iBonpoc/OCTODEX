@@ -1,4 +1,4 @@
-import { LOOK, RowCard } from "@/ui/formLook";
+import { FormBottom, LOOK, RowCard } from "@/ui/formLook";
 import { useHelp } from "@/features/help/useHelp";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useRef, useState } from "react";
@@ -69,21 +69,47 @@ export default function NewExpense() {
         <Empty icon="wallet" title={t("exp.subNoJob")} hint={t("exp.subNoJobHint")} action={<Button label={t("common.back")} variant="secondary" onPress={back} />} testID="expense-sub-no-job" />
       </Screen>
     );
+  const saveButton = (
+      <Button
+        label={t("exp.save")}
+        icon={LOOK ? undefined : "check"}
+        size={LOOK ? "bar" : undefined}
+        full
+        testID="expense-save"
+        onPress={() =>
+          form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
+          // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
+          if (!jobId) return toast.show(t("c5105.expPick"), undefined, { tone: "bad" });
+          if (saved.current) return;
+          const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
+          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
+          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
+          if (undo === NO_UNDO) {
+            toast.show(t("exp.foreignRefused"), undefined, { tone: "bad" });
+            return;
+          }
+          saved.current = true;
+          toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
+          back();
+          })
+        }
+      />
+  );
   return (
-    <Screen form title={t("exp.title")} help={help} back={back}>
+    <Screen footerFlush={!!LOOK} footer={LOOK ? <FormBottom>{saveButton}</FormBottom> : undefined} form title={t("exp.title")} help={help} back={back}>
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
         {LOOK === "A" ? (
           <>
+            <Button label={t("exp.photo")} icon="camera" variant="secondary" full onPress={pick} testID="expense-photo" />
+            {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}
+            <T v="caption" tone="mut">{t("exp.aiNote")}</T>
             <TextField type="money" headline value={amount} onChangeText={setAmount} label={t("exp.amount")} prefix="$" field={form.field("amount")} />
             <RowCard>
               {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
               <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
               <ChoiceChips label="Работа" testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
             </RowCard>
-            <Button label={t("exp.photo")} icon="camera" variant="secondary" full onPress={pick} testID="expense-photo" />
-            {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}
-            <T v="caption" tone="mut">{t("exp.aiNote")}</T>
           </>
         ) : (<>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />
@@ -110,31 +136,7 @@ export default function NewExpense() {
           </View>
         ) : null}
       </FieldGroup>
-      {LOOK ? <View style={{ height: space[2] }} /> : null}
-      <Button
-        label={t("exp.save")}
-        icon={LOOK ? undefined : "check"}
-        size={LOOK ? "bar" : undefined}
-        full
-        testID="expense-save"
-        onPress={() =>
-          form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
-          // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
-          if (!jobId) return toast.show(t("c5105.expPick"), undefined, { tone: "bad" });
-          if (saved.current) return;
-          const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
-          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
-          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
-          if (undo === NO_UNDO) {
-            toast.show(t("exp.foreignRefused"), undefined, { tone: "bad" });
-            return;
-          }
-          saved.current = true;
-          toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
-          back();
-          })
-        }
-      />
+      {LOOK ? null : saveButton}
     </Screen>
   );
 }

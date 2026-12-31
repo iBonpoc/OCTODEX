@@ -96,7 +96,7 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
 }
 
 /** the fields, top to bottom as in §7.1: date → person (with the day's load) → time (free slots) → length → note → warnings → summary */
-import { LOOK, RowCard } from "@/ui/formLook";
+import { AddRow, LOOK, RowCard } from "@/ui/formLook";
 
 export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
   const { db, role } = useStore();
@@ -181,6 +181,18 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
           {w.key === "busy" ? t("vf.warn.busy", { ranges: w.visits.map(range).join(", ") }) : t(`vf.warn.${w.key}` as DictKey)}
         </StatusNote>
       ))}
+      {LOOK ? null : <VisitSummary f={f} />}
+    </View>
+  );
+}
+
+/** итог и что увидит клиент (прототип #5562: стоит над кнопкой целиком) */
+function VisitSummary({ f }: { f: ReturnType<typeof useVisitForm> }) {
+  const { db } = useStore();
+  const { t, day } = useI18n();
+  const techs = db.members.filter((m) => m.roles.includes("tech") && !m.pending);
+  return (
+    <View style={{ gap: space[1] }}>
       <T v="body" tone="mut">
         {f.allDay ? t("job5.allDaySummary", { date: day(f.value.start), who: f.techIds.length ? f.techIds.map((id) => techs.find((m) => m.id === id)?.name ?? "").filter(Boolean).join(", ") : t("vf.dispatcherAssigns") }) : t("vf.summary", {
           date: day(f.value.start),
@@ -202,7 +214,7 @@ function ProtoVisitRows({ f, planner, techs, load, noteLabel }: { f: ReturnType<
   const { c } = useTheme();
   const [note, setNote] = useState(!!f.note);
   return (
-    <>
+    <View style={{ gap: space[4] }}>
       <RowCard>
         <DateField testID="vf-date" label={t("sch.date")} value={f.day} quick={false} onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }} />
         {f.allDay ? null : <SelectField<string> testID="vf-start" label={t("sch.start")} value={String(f.startMin)} items={f.startItems.map((s) => ({ key: String(s.minute), label: time(atMinute(f.day, s.minute)) }))} onChange={(k) => f.setMinute(Number(k))} />}
@@ -219,8 +231,8 @@ function ProtoVisitRows({ f, planner, techs, load, noteLabel }: { f: ReturnType<
           </View>
         </View>
       ) : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
-      {noteLabel ? (note ? <RowCard><TextField type="note" value={f.note} onChangeText={f.setNote} label={t("lead.book.note")} /></RowCard> : <View style={{ alignSelf: "flex-start" }}><Button testID="vf-note-add" variant="ghost" tone="acc" icon="plus" label="Добавить заметку мастеру" onPress={() => setNote(true)} /></View>) : null}
-    </>
+      {noteLabel ? (note ? <RowCard><TextField type="note" value={f.note} onChangeText={f.setNote} label={t("lead.book.note")} /></RowCard> : <AddRow testID="vf-note-add" label="Добавить заметку мастеру" onPress={() => setNote(true)} />) : null}
+    </View>
   );
 }
 
@@ -305,7 +317,7 @@ export function VisitFormSheet({
   };
   return (
     <>
-      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save} footer={LOOK ? <Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /> : undefined}>
+      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save} footer={LOOK ? <View style={{ gap: space[2] }}><VisitSummary f={f} /><Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /></View> : undefined}>
         <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
         {note}
         <VisitFormFields f={f} noteLabel={withNote} />

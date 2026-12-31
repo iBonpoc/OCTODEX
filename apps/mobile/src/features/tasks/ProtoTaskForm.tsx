@@ -9,7 +9,7 @@ import { dayAtHour } from "@/features/lead/bookRules";
 import { atMinute, SCHEDULE_DEFAULTS } from "@/features/schedule";
 import { getZone } from "@/features/zone";
 import { DatePick } from "@/features/DatePick";
-import { LOOK, RowCard } from "@/ui/formLook";
+import { AddRow, LOOK, RowCard } from "@/ui/formLook";
 import { Button, Segmented, Stepper, TextField } from "@/ui/controls";
 import { SelectField } from "@/ui/selectField";
 import { OptionRows } from "@/ui/optionRow";
@@ -35,8 +35,9 @@ export function ProtoTaskForm(p: any) {
   const word = !dueDay ? "" : dueDay === todayKey(tz) ? "Сегодня" : dueDay === addDays(todayKey(tz), 1) ? "Завтра" : "";
   const date = dueDay ? dayText(atMinute(dueDay, 12 * 60)) : "";
   const tail = p.mode === "allDay" ? " · весь день" : p.mode === "time" ? ` · ${time(atMinute(p.day, p.startMin)).replace(/ (AM|PM)$/, "")}–${time(atMinute(p.day, p.startMin + p.duration))}` : "";
-  const time0 = p.mode === "time" ? tail.slice(3) : p.mode === "allDay" ? "весь день" : "";
-  const when = dueDay ? [word, date, time0].filter(Boolean).join(" · ") : "Без даты";
+  const dueTime = p.dueAt ? time(p.dueAt) : "";
+  const time0 = p.mode === "time" ? `${time(atMinute(p.day, p.startMin)).replace(/ (AM|PM)$/, "")}–${time(atMinute(p.day, p.startMin + p.duration))}` : p.mode === "allDay" ? "весь день" : dueTime;
+  const when = dueDay ? [word || date, time0].filter(Boolean).join(", ") : "Без даты";
   // срок идёт за тем, что видно: со временем — начало, весь день — конец рабочего дня
   const dueFor = (k: DayKey, m: string, min: number) => atMinute(k, m === "time" ? min : m === "allDay" ? 17 * 60 : 9 * 60);
   const oldDue = p.value.startsAt && p.value.dueAt && isoDayKey(p.value.dueAt, tz) !== isoDayKey(p.value.startsAt, tz) ? dayText(p.value.dueAt) : "";
@@ -88,8 +89,8 @@ export function ProtoTaskForm(p: any) {
         {calendar ? <DatePick value={p.day} onPick={(k) => { pickDay(k); setCalendar(false); }} /> : null}
         {dueDay ? (
           <View style={{ gap: space[2] }}>
-            <Segmented<"none" | "allDay" | "time"> full equal radio label="Время" testID="task-when-mode" value={p.mode} onChange={(m) => { p.setDay(dueDay); p.setMode(m); p.setDueAt(dueFor(dueDay, m, p.startMin)); }} items={[{ key: "none", label: "Без времени" }, { key: "allDay", label: "Весь день" }, { key: "time", label: "Со временем" }]} />
-            <T v="caption" tone="mut">{p.mode === "none" ? "Только в списке задач, в Календаре не показывается" : "Будет видна в Календаре"}</T>
+            <Segmented<"none" | "allDay" | "time"> full equal radio label="Время" testID="task-when-mode" value={p.mode} onChange={(m) => { p.setDay(dueDay); p.setMode(m); p.setDueAt(dueFor(dueDay, m, p.startMin)); }} items={[{ key: "none", label: "Не в Календаре" }, { key: "allDay", label: "Весь день" }, { key: "time", label: "Со временем" }]} />
+            <T v="caption" tone="mut">{p.mode === "none" ? `Срок ${dueTime}, только в списке задач` : "Будет видна в Календаре"}</T>
           </View>
         ) : null}
         {dueDay && p.mode === "time" ? (
@@ -110,7 +111,7 @@ export function ProtoTaskForm(p: any) {
           {who}
           {noteOpen ? note : null}
         </RowCard>
-        {noteOpen ? null : <View style={{ alignSelf: "flex-start" }}><Button testID="task-description-add" variant="ghost" tone="acc" icon="plus" label="Добавить описание" onPress={() => setNoteOpen(true)} /></View>}
+        {noteOpen ? null : <AddRow testID="task-description-add" label="Добавить описание" onPress={() => setNoteOpen(true)} />}
       </View>
     );
   else body = <View style={{ gap: space[3] }}>{title}{subject}{whenField}{who}{note}</View>;

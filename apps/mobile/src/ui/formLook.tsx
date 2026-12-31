@@ -1,8 +1,9 @@
 // ПРОТОТИП #5562 — не вливать. Два вида окон с полями: localStorage "octo.proto.form" = "A" | "B"; без него — как есть.
 import { Children, createContext, useContext, type ReactNode } from "react";
 import { View } from "react-native";
-import { component, radius, space } from "@octo/design-tokens";
+import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { Icon, Press, T } from "./primitives";
 
 export type FormLook = "A" | "B" | null;
 export const LOOK: FormLook = (() => {
@@ -36,4 +37,21 @@ export function RowCard({ children }: { children: ReactNode }) {
       </View>
     </InGroupCtx.Provider>
   );
+}
+
+/** «＋ Добавить …»: значок на одной линии со значками карточки */
+export function AddRow({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+  const { c } = useTheme();
+  return (
+    <Press testID={testID} onPress={onPress} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.hitMin, paddingHorizontal: space[3] }}>
+      <Icon name="plus" s={size.iconMd} color={c.accText} />
+      <T v="body" w="semibold" style={{ color: c.accText }}>{label}</T>
+    </Press>
+  );
+}
+
+/** один низ для окна и экрана-формы: сплошная полоса, главная кнопка во всю ширину */
+export function FormBottom({ children }: { children: ReactNode }) {
+  const { c } = useTheme();
+  return <View style={{ backgroundColor: c.bg, borderTopWidth: component.hairline, borderTopColor: c.bd, padding: space[4], gap: space[2] }}>{children}</View>;
 }

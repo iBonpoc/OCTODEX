@@ -8,6 +8,9 @@
  * active (DS §11 п.3) — a press with a missing required field is the form's `useRequiredForm().submit`.
  * `preview` — the showcase frame instead of the Screen.
  */
+import { T } from "../primitives";
+import { Button } from "../controls";
+import { LOOK, FormBottom } from "../formLook";
 import { useMemo, type ReactNode } from "react";
 import { ColumnGapCtx, EDITOR_COLUMN_GAP } from "../inBlock";
 import { View } from "react-native";
@@ -20,6 +23,8 @@ import { SECOND_KEY, moreItems, templateLayout } from "./templateRules";
 import type { MainAction, MoreAction, TemplateHelp } from "./types";
 
 export interface EditorScreenProps {
+  /** прототип #5562: свой низ формы там, где кнопка стояла в теле */
+  bottom?: import("react").ReactNode;
   title: string;
   /** the state line under the title in the header's one row («Черновик · сохранено 8:19»; «Демо» joins it as a word) */
   state?: string;
@@ -77,7 +82,7 @@ export function EditorScreen(p: EditorScreenProps) {
     <View style={{ gap: EDITOR_COLUMN_GAP }}>
       {p.children}
       {p.summary}
-      {layout.body.includes("main") ? step : null}
+      {layout.body.includes("main") && !LOOK ? step : null}
     </View>
     </ColumnGapCtx.Provider>
   );
@@ -88,7 +93,7 @@ export function EditorScreen(p: EditorScreenProps) {
           {body}
         </TemplateFrame>
       ) : (
-        <Screen testID={p.testID} help={p.help} title={p.title} head={p.big ? undefined : { kind: "editor", state: p.state }} subtitle={p.big ? p.state : undefined} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={layout.bottom.includes("main") && step ? step : undefined}>
+        <Screen testID={p.testID} help={p.help} title={p.title} head={p.big ? undefined : { kind: "editor", state: p.state }} subtitle={p.big ? p.state : undefined} footerFlush={LOOK ? true : undefined} back={back} right={right} onScrollBegin={p.onScrollBegin} form footer={LOOK && (p.bottom || save) ? <FormBottom>{p.bottom ?? (<>{save!.reason ? <T v="caption" tone="mut">{save!.reason}</T> : null}<Button testID={save!.testID} label={save!.label} size="bar" full onPress={save!.onPress} /></>)}</FormBottom> : layout.bottom.includes("main") && step ? step : undefined}>
           {body}
         </Screen>
       )}

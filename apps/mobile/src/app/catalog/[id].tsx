@@ -185,7 +185,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <EditorScreen big dirty={false} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
+    <EditorScreen bottom={<>{!ok ? (need ? <StatusNote tone="warn" testID="catalog-need">{t("cat.need")}</StatusNote> : <T v="caption" tone="mut">{t("cat.need")}</T>) : null}<View testID="catalog-save"><Button label={t("ue.save")} size="bar" full onPress={() => form.submit(wrong(), () => (ok ? save() : setNeed(true)))} /></View></>} big dirty={false} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
@@ -457,6 +457,7 @@ export default function CatalogItemScreen() {
         </Card>
       ) : null}
 
+      {LOOK ? null : (<>
       {/* what is missing: a quiet line until «Сохранить» is pressed, then the warning at the button — one place, as on the other forms
           (design review of #1728: not a line and a toast) */}
       {!ok ? (
@@ -472,6 +473,7 @@ export default function CatalogItemScreen() {
         {/* always there to press (DS §11 п.3, #1728): an item without a name or a price says so */}
         <Button label={t("ue.save")} icon="check" full onPress={() => form.submit(wrong(), () => (ok ? save() : setNeed(true)))} />
       </View>
+      </>)}
       <SupplierPicker
         visible={pickSup}
         onClose={() => setPickSup(false)}
