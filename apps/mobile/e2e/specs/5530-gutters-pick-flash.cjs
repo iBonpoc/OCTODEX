@@ -1,15 +1,16 @@
 /**
- * e2e 5530 — a touch picks the very part, and it lights red (#5521, founder 30.12.2026: «когда я нажимаю на эндкапы… выбирается Gutters, а именно эндкапа не выбирается»; «каким-нибудь красным
- * морганием подсвечивался… что именно выбралось»). Every view: a downspout, an outlet, a corner, a gutter, an end with its cap — a red ring (along the gutter — a red line) round it at once, gone in a
- * second, the usual frame stays; an end: the ring is round the end, its gutter is not picked; 🗑 takes the End Cap alone, the bare end stays picked and 🗑 is off.
+ * e2e 5530 — a touch picks the very part, and it lights red once (#5521, founder 30.12.2026: «когда я нажимаю на эндкапы… выбирается Gutters, а именно эндкапа не выбирается»; «каким-нибудь
+ * красным морганием… что именно выбралось»; then «слишком долго моргает и красный сильно яркий цвет»). Every view: a downspout, an outlet, a corner, a gutter, an end with its cap — a thin muted red
+ * outline round it at once, gone in half a second, nothing opened; an end: the ring is round the end, its gutter is not picked; 🗑 takes the End Cap alone, the bare end stays picked and 🗑 is off;
+ * reduced motion — no flash, the frame at once.
  */
 const { settle } = require("../settle.cjs");
-const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const { enableGutters, pastDoubleTap, canvasAt } = require("../gutters.cjs");
-const KEY = "octo.db.v5", M = "e2e5530";
+const KEY = "octo.db.v5", M = "e2e5530", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
 
 exports.run = async (h) => {
   const p = h.page;
+  await p.emulateMedia({ reducedMotion: "no-preference" }); // (the runner asks for less motion)
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   await h.go("/company/modules/gutters");
   await enableGutters(p);
@@ -32,24 +33,31 @@ exports.run = async (h) => {
     await settle(p);
   };
   const middle = async (id) => { const b = await p.locator(`[data-testid="draw-svg"]:visible [id="${id}"]`).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-  /** what is lit: the red shape's middle and its colour (null — nothing) */
-  const lit = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="draw-pick-flash"] rect, [data-testid="draw-pick-flash"] line')].pop(); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, ink: getComputedStyle(e).stroke, tag: e.tagName }; });
+  /** every flash as it came: its middle, its ink, whether it is filled, how long it was there (kept by the page: it is gone in a third of a second) */
+  const watch = () => p.evaluate(() => {
+    window.__lit = [];
+    new MutationObserver(() => {
+      const e = [...document.querySelectorAll('[data-testid="draw-pick-flash"] rect')].pop(), last = window.__lit[window.__lit.length - 1];
+      if (e && !(last && !last.gone)) { const b = e.getBoundingClientRect(), s = getComputedStyle(e); window.__lit.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, ink: s.stroke, fill: s.fill, at: performance.now() }); }
+      else if (!e && last && !last.gone) last.gone = performance.now();
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   const corner = await (async () => { await load(); return p.evaluate(() => document.querySelector('[data-testid="draw-svg"] [id^="zone-corner:"]')?.id ?? document.querySelector('[data-testid="draw-svg"] [id^="zone-"]:not([id*="cap:"])').id); })();
 
   for (const [what, id, off] of [["downspout", `mark-${M}-d0`], ["outlet", `mark-${M}-o0`], ["corner", corner], ["gutter", `run-${M}-w1`, [0, 30]], ["end", `bar-cap:${M}-w0:0`]]) {
     await load();
     const mid = await middle(id), at = [mid[0] + (off?.[0] ?? 0), mid[1] + (off?.[1] ?? 0)];
     await canvasAt(p, ...at);
+    await watch();
     await p.mouse.click(...at);
-    await p.getByTestId("draw-pick-flash").first().waitFor({ state: "attached", timeout: 2000 });
-    const s = await lit();
-    h.expect(s && s.ink === "rgb(255, 0, 0)" && Math.hypot(s.x - mid[0], s.y - mid[1]) <= 3 && s.tag === (what === "gutter" ? "line" : "rect"), `${what}: red, round it (${JSON.stringify(s)}; ${mid})`);
-    await h.shot(`lit-${what}`);
-    await p.getByTestId("draw-pick-flash").first().waitFor({ state: "detached", timeout: 3000 });
+    await p.waitForFunction(() => window.__lit[0]?.gone, null, { timeout: 4000 }).catch(() => h.expect(false, `${what}: it lit and went out`));
+    const [s, ...more] = await p.evaluate(() => window.__lit);
+    h.expect(more.length === 0 && s.ink === RED[h.layout.theme] && s.fill === "none" && Math.hypot(s.x - mid[0], s.y - mid[1]) <= 3, `${what}: one muted red outline round it (${JSON.stringify([s, ...more])}; ${mid})`);
+    h.expect(s.gone - s.at < 1000, `${what}: short (${Math.round(s.gone - s.at)} ms)`);
+    await pastDoubleTap(p);
+    h.expect(!(await p.locator('[aria-modal="true"]').locator("visible=true").count()), `${what}: one tap opens nothing`);
     if (what !== "end") continue;
     // the end alone: its ring, the gutter's own look as it was; 🗑 — the End Cap, then nothing more
-    if (await waitSheet(p)) { await pressEscUntilClosed(p); await sheetGone(p); }
-    await pastDoubleTap(p);
     const ring = await middle("ring-end");
     h.expect(Math.hypot(ring[0] - mid[0], ring[1] - mid[1]) <= 2, `the ring is round the end (${ring} / ${mid})`);
     h.expect((await tid("draw-selected").first().innerText()).includes("End cap"), "the plate says the End Cap");
@@ -62,6 +70,14 @@ exports.run = async (h) => {
     h.expect(!!(await middle("ring-end")) && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "the bare end stays picked, 🗑 is off");
     await h.shot("end-bare");
   }
+
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await load();
+  const at = await middle(`mark-${M}-d0`);
+  await canvasAt(p, ...at);
+  await watch();
+  await p.mouse.click(...at);
+  await p.locator(`[id="ring-${M}-d0"]:visible`).first().waitFor({ timeout: 3000 });
+  await pastDoubleTap(p);
+  h.expect((await p.evaluate(() => window.__lit.length)) === 0, "reduced motion: the frame at once, no flash");
 };
-/** the end's window comes a moment after the tap (#5535) */
-const waitSheet = (p) => p.locator('[aria-modal="true"]').first().waitFor({ state: "visible", timeout: 3000 }).then(() => true, () => false);

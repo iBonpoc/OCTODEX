@@ -575,7 +575,7 @@ export interface ThemeColors {
   /** the drawing canvas only (founder О3, 07.11.2026 — the one exception to «colour only for status»): a node, and the
    *  storeys 1..4 of a drawn line, always with the label «эт N»; ≥ 3:1 to the canvas (bg) in both themes */
   drawing: { node: string; /** the aim of a point put on a photo (#3557, founder 25.12.2026: «кружок ярко красный очень ярко»), the same in both themes: the mark, its light edge and
-   *  the dark one round it — over any photo one of the three is ≥ 3:1 */ photoAim: { mark: string; edge: string; shade: string }; /** what was just picked on the drawing lights red (#5521, founder 30.12.2026: «красным морганием»), the same in both themes; its light edge — over a dark photo and the pink storey */ pickFlash: { mark: string; edge: string }; story: readonly [string, string, string, string]; part: PartColors };
+   *  the dark one round it — over any photo one of the three is ≥ 3:1 */ photoAim: { mark: string; edge: string; shade: string }; /** what was just picked on the drawing lights red once (#5521, founder 30.12.2026: «красным морганием»; «слишком долго моргает и красный сильно яркий»): a muted red; its light edge — over a dark photo and the pink storey */ pickFlash: { mark: string; edge: string }; story: readonly [string, string, string, string]; part: PartColors };
   /** a module's tape measure only: `value` — the number or fraction right under the tape's centre, red and bold (founder 01.12.2026,
    *  #3319: «не красная полосочка… значения просто краснели и становились жирными»; the 5th exception of rule 2) = `status.bad.text`
    *  of the theme, ≥ 4.5:1 to the tape; no red line on the tape (was `needle`, 23.11, #2412). The yellow pill under the tape
@@ -664,7 +664,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
-    drawing: { node: "#F4F5F7", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#FF0000", edge: "#FFFFFF" }, story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
+    drawing: { node: "#F4F5F7", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#D65B55", edge: "#FFFFFF" }, story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
     tape: { value: "#FF817A" },
   },
   light: {
@@ -717,7 +717,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
-    drawing: { node: "#111215", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#FF0000", edge: "#FFFFFF" }, story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
+    drawing: { node: "#111215", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#B5433E", edge: "#FFFFFF" }, story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
     tape: { value: "#B10011" },
   },
 };
@@ -869,7 +869,7 @@ export const print = {
 export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
- *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `pickFlash…` what was just picked lights red (#5521): `Times` flashes in `Ms`, a line `W` with a light edge `Edge` on each side, `c.drawing.pickFlash`; `tight` two marks nearer than this stand in one frame;
+ *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `pickFlash…` what was just picked lights red (#5521): once, in and out in `Ms`, no stronger than `Op`, a thin outline `W` with a light edge `Edge` on each side, `Out` off the part's own frame, `c.drawing.pickFlash`; `tight` two marks nearer than this stand in one frame;
  *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `hatch` how far the slant strokes on the
  *  house's side reach (#5537: white on a dark edge — seen over any roof, by day and by night), `hatchOff` from the line, one every `hatchStep`, `hatchSlant` along it, `hatchW`
  *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a line's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
@@ -877,7 +877,7 @@ export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR:
  *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
 export const drawSign = {
   near: [11, 17], dsNear: [4, 16],
-  ds: [7, 14], dsMin: 4, flagPole: 64, flagSide: 40, flagW: 1.5, pickFlashMs: 900, pickFlashTimes: 2, pickFlashW: 2.5, pickFlashEdge: 1.5, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
+  ds: [7, 14], dsMin: 4, flagPole: 64, flagSide: 40, flagW: 1.5, pickFlashMs: 350, pickFlashOp: 0.7, pickFlashW: 1.5, pickFlashEdge: 1, pickFlashOut: 3, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
   run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
   hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
   mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],

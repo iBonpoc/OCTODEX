@@ -5,8 +5,8 @@ vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {}
 vi.mock("react-native-svg", () => ({ default: "Svg", G: "G", Line: "Line", Rect: "Rect" }));
 vi.mock("react-native-reanimated", () => ({ default: { View: "View" } }));
 vi.mock("@/theme/ThemeProvider", () => ({ useTheme: () => ({}) }));
-import { drawSign } from "@octo/design-tokens";
-import { flashHalfMs, pickShape } from "../src/modules/gutters/canvas/PickFlash";
+import { drawing, drawSign } from "@octo/design-tokens";
+import { lineBox, pickShape } from "../src/modules/gutters/canvas/PickFlash";
 import { DEFAULT_DS_ATTRS } from "../src/modules/gutters/canvas/model";
 import { buildScene, fitView } from "../src/modules/gutters/canvas/scene";
 import { setCapOff } from "../src/modules/gutters/canvas/edit";
@@ -38,5 +38,11 @@ describe("what lights red", () => {
     expect(pickShape(s, "a", null)).toMatchObject({ kind: "line" });
     expect(pickShape(s, null, null)).toBeNull();
   });
-  it("fewer than three flashes a second (WCAG 2.3.1)", () => expect(1000 / (2 * flashHalfMs)).toBeLessThan(3));
+  it("round a gutter: an outline along it, turned with it, not a stroke over it", () => {
+    const o = lineBox({ kind: "line", a: [10, 10], b: [10, 110] });
+    expect([o.at, o.deg]).toEqual([[10, 60], 90]);
+    expect(o.x).toBeGreaterThan(50);
+    expect(o.y).toBeGreaterThan(drawing.runW / 2 + drawSign.pickFlashW);
+  });
+  it("once and short: under half a second (the founder: «слишком долго моргает»)", () => expect(drawSign.pickFlashMs).toBeLessThan(500));
 });
