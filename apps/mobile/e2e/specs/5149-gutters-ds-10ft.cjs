@@ -106,7 +106,10 @@ exports.run = async (h) => {
   await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
   if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
-  h.expect((await dsWords()).filter((w) => /elbow|Гиб/.test(w)).join() === "D1 · 10′ · Гиб по месту × 3", `the picked one alone says its fittings, in words, and its feet (${await dsWords()})`);
+  // its name stands where it stood; the feet and the fittings — about it, or by the mark where there is no room (#5546)
+  const picked = await p.evaluate((m) => [...document.querySelectorAll(`[data-testid="draw-svg"] [id="lbl-ds:${m}-d0"] text, [data-testid="draw-svg"] [id="lbl-fit:${m}-d0"] text`)].filter((e) => e.getClientRects().length).map((e) => e.textContent.replace(/\u00a0/g, " ")).join(" · "), M);
+  h.expect(/D1/.test(picked) && /10′/.test(picked) && /Гиб по месту × 3/.test(picked), `the picked one says its fittings, in words, and its feet (${picked})`);
+  h.expect(!(await dsWords()).some((w) => !/D1/.test(w) && /elbow|Гиб/.test(w)), `…it alone (${await dsWords()})`);
   await h.shot("canvas-picked");
   await says("attr-ds-order", "В смету: 10 ft", "the window: 10 ft in the estimate");
   // #5521: one number of one part — the window beside says the same bends, and no elbow bought
@@ -121,22 +124,22 @@ exports.run = async (h) => {
   const options = await attrKeys(p, "attr-bottom");
   h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
 
-  // the quick taps on the words of what is picked: «D1 · Гиб по месту × 3» — the downspout's window, «90°» — the corner's
+  // two taps on the words are two taps on the part (#5521): «D1» — the downspout's window, «90°» — the corner's
   const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); };
-  const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return [b.x + b.width / 2, b.y + b.height / 2]; };
   await fresh();
   await tapOn(`[id="mark-${M}-d0"]`);
   await p.locator(`[id="lbl-ds:${M}-d0"]:visible`).first().waitFor({ timeout: 5000 });
   await pastDoubleTap(p); // (this tap is one on the words)
-  await tapOn(`[id="lbl-ds:${M}-d0"]`);
-  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on the picked downspout's words opens its window");
+  await p.mouse.click(...(await tapOn(`[id="lbl-ds:${M}-d0"]`)));
+  h.expect(await tid("attr-panel").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "two taps on the picked downspout's words open its window");
   await fresh();
   const w0 = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w0"]`).first().boundingBox();
   await p.mouse.click(w0.x + w0.width * 0.7, w0.y + w0.height / 2);
   await p.locator('[data-testid="draw-svg"]:visible [id^="lbl-corner:"]').first().waitFor({ timeout: 5000 });
   await pastDoubleTap(p);
-  await tapOn('[id^="lbl-corner:"]');
-  h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on «90°» of the picked gutter opens the corner's window");
+  await p.mouse.click(...(await tapOn('[id^="lbl-corner:"]')));
+  h.expect(await tid("corner-sheet").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "two taps on «90°» of the picked gutter open the corner's window");
 
   // the compass round and back: the whole drawing stands as it opened (the review 25.12)
   await fresh();

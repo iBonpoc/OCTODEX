@@ -90,7 +90,7 @@ describe("unit:gutterPartNo — one count of the parts' numbers (#4159)", () => 
     expect(tFor("es")("mod.gutters.win.dsOn", { n: 2, kind: "K", len: "1′" })).toBe("Gutter n.º 2 · K · 1′");
   });
   it("С4: far off a gutter says its length alone; near — with the number; the picked one says both at any zoom", () => {
-    const len = fmtLen(40, "ftin"), x: Drawing = { runs: [run("s", [0, 0], [40, 0])], downspouts: [] };
+    const len = fmtLen(160, "ftin"), x: Drawing = { runs: [run("s", [0, 0], [160, 0])], downspouts: [] };
     const said = (k: number, more: object = {}) => buildScene(x, { ...opts, view: { k, ox: 100, oy: 100 }, fmt: "ftin", ...more }).labels.find((l) => l.id === "len:s")?.text;
     expect([said(1), said(2), said(1, { selected: "s" })]).toEqual([len, `№1 · ${len}`, `№1 · ${len}`]);
   });

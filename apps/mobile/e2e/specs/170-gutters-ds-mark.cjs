@@ -32,7 +32,9 @@ exports.run = async (h) => {
     await p.waitForTimeout(200);
   };
   // the words over the downspouts, a word's rows joined (#5149)
-  const dsWords = () => svg().locator('[id^="lbl-ds:"]').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").trim()).join(" · ").replace(/^D1 · 10′ · /, "")));
+  // (#5546: its name stays where it stood, its feet and fittings — about it or by the mark)
+  const dsRows = () => svg().locator('[id^="lbl-ds:"] text, [id^="lbl-fit:"] text').evaluateAll((ts) => ts.map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()));
+  const dsWords = async () => [(await dsRows()).filter((x) => !/^(D1|10′|D1 · 10′)$/.test(x)).join(" · ")].filter(Boolean);
   const texts = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
   const g = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || [], KEY);
   const live = async (kind) => (await g()).filter((e) => e.kind === kind && !e.deletedAt);
@@ -56,7 +58,7 @@ exports.run = async (h) => {
   await pickTool(p, "ds");
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
-  await waitFor(async () => (await texts()).includes("D1 · 10′"), "«D1 · 10′» beside the mark: its number and its length");
+  await waitFor(async () => /^(D1 · 10′|D1.* 10′.*|10′.*D1)$/.test((await dsRows()).join(" ")), "«D1 · 10′» beside the mark: its number and its length");
   await waitFor(async () => (await dsWords()).some((w) => w === "Гиб по месту × 3"), `a plain one: its bends beside it, «Гиб по месту × 3» (${(await texts()).join(" ")})`);
 
   // elbows by style

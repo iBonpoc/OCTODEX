@@ -9,7 +9,7 @@
  * - the toolbar dropped at the top → it stands at the top.
  * Finds things by testID / id; waits on what it checks.
  */
-const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
+const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK, pickTool, pastDoubleTap } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -75,7 +75,7 @@ exports.run = async (h) => {
 
   // the corner's chip → the corner sheet; make it inside, the splash guard on → its mark; off → gone
   const chip = svg().locator('[id^="lbl-corner:"]').first();
-  await p.mouse.click(...(await centre(chip)));
+  { const at = await centre(chip); await p.mouse.click(...at); await p.mouse.click(...at); } // (two taps, as on the corner itself: #5521)
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   if (!(await tid("corner-splash").count())) {
     await tid("corner-kind").getByRole("radio", { name: "Inside", exact: true }).click();
@@ -96,7 +96,8 @@ exports.run = async (h) => {
   await pickDsKind(p, "rectRibbed"); // a corrugated one has a fittings word by default (3 × A); a plain one none (#1776)
   if (!wide) await winSave(p); // the window's own «Сохранить» (DS §7.3, #2412 PR3)
   await waitFor(async () => (await svg().locator('[id^="lbl-ds:"]').count()) === 1, "its fittings word");
-  await p.mouse.click(...(await centre(svg().locator('[id^="lbl-ds:"]').first())));
+  await pastDoubleTap(p);
+  { const at = await centre(svg().locator('[id^="lbl-ds:"]').first()); await p.mouse.click(...at); await p.mouse.click(...at); }
   await tid("attr-ds-length").waitFor({ timeout: 5000 }); // the downspout's window (#4158: its size is on «Вид downspout»)
   if (!wide) await closeSheet();
   // «Водосток» on a downspout: one tap picks it, two open it (#1563 — as with any tool), never a second one on top

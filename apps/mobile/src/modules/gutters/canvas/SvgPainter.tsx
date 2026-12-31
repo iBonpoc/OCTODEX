@@ -137,14 +137,14 @@ const Handle = memo(function Handle({ h, look }: { h: SignHandle; look: Look }) 
 });
 
 const Label = memo(function Label({ l, plate, ink, tr = 0 }: { l: SceneLabel; plate: string; ink: string; tr?: number }) {
-  const rows = l.rows ?? [l.text];
+  const rows = l.rows ?? [l.text], own = (i: number) => !!l.own && i >= l.own.row && i < l.own.row + l.own.n;
   // a turned canvas (#2988): the label turns back about its own middle — its words stay level on the screen
   return (
     <G id={`lbl-${l.id}`} transform={`rotate(${tr} ${l.x} ${l.y})`}>
       {/* on the canvas's own ground (the grid does not run through the words); a plate — in the hand, off its sign, over a photo */}
       <Rect x={l.x - l.w / 2} y={l.y - l.h / 2} width={l.w} height={l.h} rx={radius.canvasLabel} fill={plate} />
       {rows.map((row, i) => (
-        <SvgText key={i} x={l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + l.fs * 0.35} fontSize={l.fs} fontFamily={l.kind === "len" ? font.families.medium : font.families.semibold} fill={ink} textAnchor="middle">
+        <SvgText key={i} x={own(i) ? l.x + l.own!.dx : l.align ? l.x + (l.align === "start" ? -1 : 1) * (l.w / 2 - space[1]) : l.x - (l.edit ? LABEL_ICON / 2 : 0)} y={l.y + ((i + 0.5) / rows.length - 0.5) * l.h + l.fs * 0.35} fontSize={l.fs} fontFamily={l.kind === "len" ? font.families.medium : font.families.semibold} fill={ink} textAnchor={own(i) ? "middle" : l.align ?? "middle"}>
           {row}
         </SvgText>
       ))}

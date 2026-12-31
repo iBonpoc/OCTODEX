@@ -1,5 +1,5 @@
 /**
- * e2e 4239 — #4238: the hint «Зажмите конец или угол…» (hint "move", #818) is always seen. It used to come up while the length window
+ * e2e 4239 — #4238: the hint «Тяните — сдвинуть. Два касания — меню» (hint "move", #818) is always seen. It used to come up while the length window
  * of the first gutter was still open (under it on a phone) and the window's «Применить» with a typed length took it away with its commit —
  * on a fast device the person never saw it. Now it comes once the length window is closed, whatever was typed there.
  * - a gutter drawn: while its length window is open, no hint under it;
@@ -39,8 +39,8 @@ exports.run = async (h) => {
   await tid("quick-length-apply").getByRole("button").click();
   await tid("quick-length").waitFor({ state: "detached", timeout: 5000 });
   await sheetGone(p);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0 && /Зажмите конец или угол/.test(e.innerText)), null, { timeout: 5000 });
-  h.expect(/Зажмите конец или угол/.test(await hintShown()), `the hint «Зажмите конец…» is seen after the window (${await hintShown()})`);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0 && /Тяните — сдвинуть. Два касания — меню/.test(e.innerText)), null, { timeout: 5000 });
+  h.expect(/Тяните — сдвинуть. Два касания — меню/.test(await hintShown()), `the hint «Тяните — сдвинуть…» is seen after the window (${await hintShown()})`);
   await h.shot("hint-after-length");
   // the first thing done takes it away: «Назад»
   await tid("draw-undo").getByRole("button").first().click();

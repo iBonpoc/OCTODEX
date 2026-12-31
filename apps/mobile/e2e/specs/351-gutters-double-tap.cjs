@@ -72,9 +72,9 @@ exports.run = async (h) => {
   await p.mouse.click(...capAt);
   await frames();
   h.expect(JSON.stringify(await sides()) === JSON.stringify(s0), "a single tap on a cap flips nothing");
-  // #5535 (founder 30.12: «не могу в чертеже поставить или удалить эндкапу»): one tap on a free end opens its window — once a double tap can no longer come
-  await tid("end-sheet").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "#5535: one tap on a cap opens «Gutter end»"));
-  await closeSheet();
+  // #5521 (founder 30.12): the same at every part — one tap only picks, two open
+  await pastDoubleTap(p);
+  h.expect((await tid("end-sheet").count()) === 0, "one tap on a cap opens no window");
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
@@ -101,8 +101,8 @@ exports.run = async (h) => {
   await closeSheet();
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  await p.mouse.click(...capAt);
-  await tid("end-cap-on").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "#5535: one tap on a bare end: «Поставить End Cap»"));
+  await doubleTap(p, capAt[0], capAt[1]);
+  await tid("end-cap-on").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "two taps on a bare end: «Поставить End Cap»"));
   await tid("end-cap-on").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 });
   await p.waitForFunction((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 }); // «Поставить»: the mark is gone from the saved copy too
@@ -110,26 +110,11 @@ exports.run = async (h) => {
 
   // #1855 (founder 16.11: «выбираю End Cap и нажимаю удалить — удаляется весь желоб»): one tap on a cap picks the cap — the chip
   // says «End cap» — and 🗑 takes the cap off; the gutter stays; «Отменить» puts the cap back
-  // #5535: a finger that comes down again before the window is there (a line from this end, a hold, a pinch) comes instead of it
-  await pastDoubleTap(p);
-  await canvasAt(p, capAt[0], capAt[1]);
-  const down0 = Date.now();
-  await p.mouse.click(...capAt);
-  await p.mouse.down();
-  const quick = Date.now() - down0 < 250; // a loaded machine was too slow for the second press: nothing to say
-  await p.waitForFunction((t0) => performance.now() - t0 > 380, await p.evaluate(() => performance.now()), { polling: 20 });
-  h.expect(!quick || (await tid("end-sheet").count()) === 0, "#5535: a new touch within the double-tap time: no window under the finger");
-  await p.mouse.up();
-  await pastDoubleTap(p);
-  if (await tid("end-sheet").count()) await closeSheet();
-
   const runsN = (await els()).filter((e) => e.kind === "run").length;
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await p.mouse.click(...capAt);
   await p.waitForFunction(() => /End cap/.test([...document.querySelectorAll('[data-testid="draw-selected"]')].find((e) => e.getClientRects().length)?.textContent || ""), null, { timeout: 5000 }).catch(() => h.expect(false, "one tap on a cap: the chip says «End cap»"));
-  await tid("end-sheet").waitFor({ timeout: 5000 }); // #5535
-  await closeSheet();
   // #4909 п.8: the plate of the picked cap is the phone's other way to ITS window (#4793) — the end's, not the gutter's properties; from 820
   // the column is open and the plate is no button
   const capPlate = tid("draw-summary").first();

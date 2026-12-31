@@ -47,6 +47,14 @@ exports.run = async (h) => {
     await load(); // nothing is picked
     const at = await middle(id);
     await canvasAt(p, ...at);
+    // one tap picks: no window, and the part and its word stand where they stood; two — the window (#5521)
+    const word = (id.startsWith("lbl-") ? id : id.replace("mark-", id.endsWith("o0") ? "lbl-out:" : "lbl-ds:")), rows = () => p.evaluate((q) => { const e = [...document.querySelectorAll(`[data-testid="draw-svg"] [id="${q}"] text`)].find((x) => x.getClientRects().length && /^[DO]\d/.test(x.textContent)); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, word), was = await rows();
+    await p.mouse.click(...at);
+    await tid("draw-selected").first().waitFor({ timeout: 4000 });
+    await pastDoubleTap(p);
+    if (!wide) h.expect((await tid("attr-panel").count()) === 0, `${what}: one tap opens nothing`);
+    const now = await rows();
+    h.expect(Math.hypot(now[0] - was[0], now[1] - was[1]) < 2, `${what}: its word stands where it stood (${was} → ${now})`);
     await p.mouse.click(...at);
     await p.mouse.click(...at);
     await says(re);

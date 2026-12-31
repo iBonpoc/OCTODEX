@@ -46,11 +46,11 @@ exports.run = async (h) => {
   const endOpen = { fn: () => [...document.querySelectorAll('[data-testid="end-sheet"]')].some((e) => e.getClientRects().length > 0), arg: null };
   await doubleTapUntil(p, at[0], at[1], endOpen, "the end's window opens on two taps");
   await tid("end-sheet").waitFor({ timeout: 5000 });
-  // the chips «before» the toast are measured here, not right after the line is drawn (CHECKS §9 №165): the bubble «Зажмите конец или угол…»
+  // the chips «before» the toast are measured here, not right after the line is drawn (CHECKS §9 №165): the bubble «Тяните — сдвинуть…»
   // (`hint` "move", once per opening, when a gutter is first picked — since #4238 once the length window is closed) stands in the chips' block
   // until a tap; the first tap of the double tap has cleared it now, and the end picked is what stays picked under the toast
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 })
-    .catch(() => h.expect(false, "the bubble «Зажмите конец…» is gone after a tap on the canvas"));
+    .catch(() => h.expect(false, "the bubble «Тяните — сдвинуть…» is gone after a tap on the canvas"));
   const chips0 = await box("draw-chips-block");
   await tid("end-cap-off").click();
   await sheetGone(p);
