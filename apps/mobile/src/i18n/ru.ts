@@ -8408,6 +8408,20 @@ export const ru = {
   "mod.gutters.tg.help.ds": "Это окно одного downspout на чертеже: из чего он собран, куда идёт вода и что делаем со старым.\n\nПо этим данным считаем детали и смету.\n\nПоправьте elbow, этаж и низ. «Демонтаж»: «Да» — старый downspout снимем, «Нет» — оставим. Если на gutter стоит демонтаж, «Да» здесь уже выбрано. Потом «Сохранить».",
   "mod.gutters.tg.help.outlet": "Это окно одного outlet: отверстие в gutter без downspout под ним.\n\nТак вода с верхнего gutter уходит в нижний.\n\nНужен downspout — нажмите «Поставить downspout». Есть нижний gutter — включите splash guard, чтобы вода не выплёскивалась.",
   "mod.gutters.tg.help.corner": "Это окно угла, где сходятся два gutter.\n\nПо виду угла считаем деталь и раскрой.\n\nПроверьте, «Outside» это или «Inside». Во внутреннем углу вода приходит с двух крыш — там ставят splash guard; не нужен — выключите. Потом «Сохранить».",
+  // #5555: the client's page with the drawing over the photo of the house
+  "mod.gutters.photoPage.title": "Схема ваших gutters",
+  "mod.gutters.photoPage.ds": "Downspouts",
+  "mod.gutters.photoPage.corners": "Углы",
+  "mod.gutters.photoPage.out": "наружных: {n}",
+  "mod.gutters.photoPage.in": "внутренних: {n}",
+  "mod.gutters.photoPage.also": "Также входит",
+  "mod.gutters.photoPage.optional": "По желанию — добавляется, если вы выберете",
+  "mod.gutters.photoPage.story4up": "4 этаж и выше",
+  "mod.gutters.photoPage.onlyFilled": "Закрашенные края входят в смету; пустые добавляются, только если вы их выберете.",
+  "mod.gutters.photoPage.byNo": "Длины по номерам",
+  "mod.gutters.photoPage.off": "Не поместились на чертеже",
+  "mod.gutters.photoPage.line": "Gutter {n}",
+  "mod.gutters.photoPage.only": "В смету входят только отмеченные края.",
 } as const;
 
 export type DictKey = keyof typeof ru;

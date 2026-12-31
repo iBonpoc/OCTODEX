@@ -6,9 +6,11 @@
  *  - no end caps, no elbows, no outlets alone, nothing that only comes off: the client sees what he pays for;
  *  - no length and no D number is lost and none lies on another, on a line or on a mark: a tight place takes a leader; no place at all — the line's number stands on
  *    the drawing and its length goes to the table (`unplaced`).
- * The shapes are this file's own: PR 3 of #5555 gives them their place among the document's pages (features/docPages.ts).
+ * The shapes are this file's own and hold the drawing's ids; `photoPage.ts` beside turns them into the page of the document (features/photoPage.ts) — without them.
  */
+import { print } from "@octo/design-tokens";
 import { dec, wholeFt } from "@octo/estimating-engine";
+import type { PhotoInk, PhotoLook } from "@/features/photoPage";
 import { fmtLen, type LenFormat } from "../canvas/format";
 import { clipSegment, crosses, overlaps, segmentHitsBox, textWidth, type Box } from "../canvas/labels";
 import { partNos } from "../canvas/partNo";
@@ -17,35 +19,30 @@ import { storyOf } from "../canvas/scene";
 import { findCorners, houseSides, pointOn, runLengthIn, withoutDuplicates, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 
 export type Story = 1 | 2 | 3 | 4;
-/** the colours by name only (stage 0 п.3): who draws the page knows them, nobody can put his own in */
-export type PhotoInk = "story1" | "story2" | "story3" | "story4" | "downspout" | "corner";
-/** how a storey's line looks besides its colour */
-export type LineLook = "plain" | "core" | "dots" | "dashes";
-export const STORY_LOOK: Readonly<Record<Story, LineLook>> = { 1: "plain", 2: "core", 3: "dots", 4: "dashes" };
+/** a storey's line without its colour */
+export const STORY_LOOK: Readonly<Record<Story, PhotoLook>> = { 1: "plain", 2: "core", 3: "dots", 4: "dashes" };
 const inkOf = (s: Story): PhotoInk => `story${s}`;
 
 export type PhotoItem =
-  /** `sw` — the whole width, its dark outline `edge` on each side within it: the outline is as thin on a wide line as on any other, else it hides the colour of the storey below */
-  | { t: "gutter"; id: string; x1: number; y1: number; x2: number; y2: number; sw: number; edge: number; ink: PhotoInk; look: LineLook }
+  /** `sw` — the whole width, its dark outline `edge` on each side within it: the outline is as thin on a wide line as on any other, else it hides the colour of the storey below.
+   *  `opt` (here and below) — the client may add it: the mark of the same colour, but hollow */
+  | { t: "gutter"; id: string; opt?: true; x1: number; y1: number; x2: number; y2: number; sw: number; edge: number; ink: PhotoInk; look: PhotoLook }
   | { t: "lead"; of: string; x1: number; y1: number; x2: number; y2: number }
-  | { t: "corner"; id: string; x: number; y: number; r: number; ink: "corner" }
-  | { t: "downspout"; id: string; x: number; y: number; /** half of its side */ r: number; ink: "downspout" }
+  | { t: "corner"; id: string; opt?: true; x: number; y: number; r: number; ink: "corner" }
+  | { t: "downspout"; id: string; opt?: true; x: number; y: number; /** half of its side */ r: number; ink: "downspout" }
   /** a word in its box; `x`, `y` — the box's top left. `what`: a length, a downspout's number, or a line's number whose length is in the table (drawn apart from a length: filled with its storey's colour) */
-  | { t: "label"; of: string; what: "length" | "ds" | "no"; x: number; y: number; w: number; h: number; s: string; fs: number; ink: PhotoInk };
+  | { t: "label"; of: string; opt?: true; what: "length" | "ds" | "no"; x: number; y: number; w: number; h: number; s: string; fs: number; ink: PhotoInk };
 
 /** a word that has no place on the drawing: a row of the table under it */
 export interface Unplaced { what: "length" | "ds"; id: string; /** the number on the drawing («7», «D3») */ no: string; text: string; story: Story; /** its number stands on the drawing; false — there was no place even for it: nothing on the
-   *  drawing points to this row, so the page MUST show such rows apart, under words of their own («не поместились на чертеже»), never among the numbered ones */ marked: boolean }
+   *  drawing points to this row, so the page MUST show such rows apart, under words of their own («не поместились на чертеже»), never among the numbered ones */ marked: boolean; opt?: true }
 
 /** what of the house the page shows, inches of the canvas (y up): `x`, `y` — the top left corner */
 export interface PhotoFrame { x: number; y: number; w: number; h: number }
 /** the page's drawing: its width and the sizes on it, in the page's own units (px of a phone, pt of a paper) */
 export interface PhotoSheet { w: number; /** the smallest text of the sheet: no word is ever smaller */ fs: number; line: number; corner: number; ds: number }
-/** the two layouts (stage 0 п.5): a phone of 390 — text ≥ 12 px; a Letter / A4 page — ≥ 10 pt. (PR 2 of #5555 takes them to the design tokens) */
-export const PHOTO_SHEETS = {
-  phone: { w: 358, fs: 12, line: 5, corner: 4, ds: 4 },
-  paper: { w: 516, fs: 10, line: 6, corner: 4.5, ds: 5 },
-} as const satisfies Record<string, PhotoSheet>;
+/** the two layouts (stage 0 п.5): a phone of 390 — text ≥ 12 px; the paper — ≥ 10 pt (`print.photo`, DS §19.2а) */
+export const PHOTO_SHEETS = { phone: print.photo.phone, paper: print.photo.paper } as const satisfies Record<string, PhotoSheet>;
 
 export interface PhotoLayout { w: number; h: number; items: PhotoItem[]; unplaced: Unplaced[] }
 
@@ -109,8 +106,12 @@ const WAYS: readonly Pt[] = Array.from({ length: 24 }, (_, i) => [Math.cos((i * 
 /** how far a leader goes, in heights of the text: near first */
 const FAR = [2, 2.7, 3.5, 4.5, 6, 8, 10.5, 14, 18, 24];
 
-export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoSheet, opts: { /** the size of the text; never under the sheet's own */ fs?: number; fmt?: LenFormat; /** the corners are not in the estimate: they are not marked */ corners?: boolean } = {}): PhotoLayout {
-  const { runs, downspouts, corners, no, sideOf } = onPage(drawing);
+/** what of the drawing is shown: only these gutters and downspouts (all — no `show`), the numbers stay those of the whole drawing (`OnPage` of layoutFacts.ts) */
+export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string> }
+
+export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoSheet, opts: { /** the size of the text; never under the sheet's own */ fs?: number; fmt?: LenFormat; show?: Show } = {}): PhotoLayout {
+  const { runs, downspouts, corners, no, sideOf } = onPage(drawing), show = opts.show;
+  const opt = (id: string) => (show?.optional.has(id) ? { opt: true as const } : {});
   const k = sheet.w / frame.w, W = sheet.w, H = r1(frame.h * k), fs = Math.max(sheet.fs, opts.fs ?? sheet.fs);
   const at = (p: P): Pt => [(p[0] - frame.x) * k, (frame.y - p[1]) * k];
 
@@ -120,18 +121,20 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
     return { r, a, b, L, u, out: [-u[1] * s, u[0] * s] as Pt, story: storyOf(r.attrs.story) as Story, no: no.run.get(r.id) ?? 0 };
   });
   // a wall of several storeys: the upper gutter lies right over the lower one — each is wider by a line than the one over it, every colour is seen on both sides
+  const shown = show ? drawn.filter((l) => show.runs.has(l.r.id)) : drawn;
   const over0 = (l: (typeof drawn)[number]) => {
     const n = new Map<Story, number>();
     for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) {
       const p: Pt = [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
-      for (const s of new Set(drawn.filter((o) => o.story > l.story && toSeg(p, o.a, o.b) < sheet.line / 2).map((o) => o.story))) n.set(s, (n.get(s) ?? 0) + 1);
+      for (const s of new Set(shown.filter((o) => o.story > l.story && toSeg(p, o.a, o.b) < sheet.line / 2).map((o) => o.story))) n.set(s, (n.get(s) ?? 0) + 1);
     }
     return [...n.values()].filter((x) => x > 2).length;
   };
-  const lines = drawn.map((l) => ({ ...l, sw: sheet.line * (1 + over0(l)) }));
-  const byRun = new Map(lines.map((l) => [l.r.id, l]));
-  const pipes = downspouts.map((x) => ({ x, p: at(pointOn(byRun.get(x.runId)!.r, x.atIn)), l: byRun.get(x.runId)! }));
-  const circles = opts.corners === false ? [] : corners.map((c) => ({ id: c.id, p: at(c.at) }));
+  const lines = shown.map((l) => ({ ...l, sw: sheet.line * (1 + over0(l)) }));
+  // (a downspout may be in the estimate without its gutter: only the pipes are changed)
+  const byRun = new Map([...drawn.map((l) => ({ ...l, sw: 0 })), ...lines].map((l) => [l.r.id, l]));
+  const pipes = downspouts.filter((x) => !show || show.ds.has(x.id)).map((x) => ({ x, p: at(pointOn(byRun.get(x.runId)!.r, x.atIn)), l: byRun.get(x.runId)! }));
+  const circles = corners.filter((c) => !show || show.corners.has(c.id)).map((c) => ({ id: c.id, p: at(c.at) }));
   const marks = [...circles.map((c) => ({ p: c.p, r: sheet.corner })), ...pipes.map((d) => ({ p: d.p, r: sheet.ds }))];
 
   // ---- where a word may stand at all: inside the page, on no line and no mark; its leader over as few others as can be ----
@@ -287,18 +290,18 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   }
 
   // ---- the page: the lower storeys first, the leaders, the marks, the words on top ----
-  const label = (w: Word): PhotoItem[] => { const p = plan.get(w.key); return p ? [{ t: "label", of: w.of, what: w.what, x: r1(p.box.x0), y: r1(p.box.y0), w: w.w, h: w.h, s: w.s, fs, ink: w.ink }] : []; };
+  const label = (w: Word): PhotoItem[] => { const p = plan.get(w.key); return p ? [{ t: "label", of: w.of, what: w.what, x: r1(p.box.x0), y: r1(p.box.y0), w: w.w, h: w.h, s: w.s, fs, ink: w.ink, ...opt(w.of) }] : []; };
   const items: PhotoItem[] = [
-    ...[...lines].sort((p, q) => p.story - q.story).map((l): PhotoItem => ({ t: "gutter", id: l.r.id, x1: r1(l.a[0]), y1: r1(l.a[1]), x2: r1(l.b[0]), y2: r1(l.b[1]), sw: l.sw, edge: r2(sheet.line * EDGE), ink: inkOf(l.story), look: STORY_LOOK[l.story] })),
+    ...[...lines].sort((p, q) => p.story - q.story).map((l): PhotoItem => ({ t: "gutter", id: l.r.id, x1: r1(l.a[0]), y1: r1(l.a[1]), x2: r1(l.b[0]), y2: r1(l.b[1]), sw: l.sw, edge: r2(sheet.line * EDGE), ink: inkOf(l.story), look: STORY_LOOK[l.story], ...opt(l.r.id) })),
     ...words.flatMap((w): PhotoItem[] => { const q = plan.get(w.key)?.lead; return q ? [{ t: "lead", of: w.of, x1: r1(q[0][0]), y1: r1(q[0][1]), x2: r1(q[1][0]), y2: r1(q[1][1]) }] : []; }),
-    ...circles.map((c): PhotoItem => ({ t: "corner", id: c.id, x: r1(c.p[0]), y: r1(c.p[1]), r: sheet.corner, ink: "corner" })),
-    ...pipes.map((d): PhotoItem => ({ t: "downspout", id: d.x.id, x: r1(d.p[0]), y: r1(d.p[1]), r: sheet.ds, ink: "downspout" })),
+    ...circles.map((c): PhotoItem => ({ t: "corner", id: c.id, x: r1(c.p[0]), y: r1(c.p[1]), r: sheet.corner, ink: "corner", ...opt(c.id) })),
+    ...pipes.map((d): PhotoItem => ({ t: "downspout", id: d.x.id, x: r1(d.p[0]), y: r1(d.p[1]), r: sheet.ds, ink: "downspout", ...opt(d.x.id) })),
     ...words.flatMap(label),
   ];
   const unplaced = words.flatMap((w): Unplaced[] => {
-    if (w.what === "ds") return plan.has(w.key) ? [] : [{ what: "ds", id: w.of, no: w.s, text: w.s, story: pipes.find((d) => d.x.id === w.of)!.l.story, marked: false }];
+    if (w.what === "ds") return plan.has(w.key) ? [] : [{ what: "ds", id: w.of, no: w.s, text: w.s, story: pipes.find((d) => d.x.id === w.of)!.l.story, marked: false, ...opt(w.of) }];
     const l = byRun.get(w.of)!;
-    return w.what === "no" || !plan.has(w.key) ? [{ what: "length", id: w.of, no: String(l.no), text: long.get(w.of)!.s, story: l.story, marked: plan.has(w.key) }] : [];
+    return w.what === "no" || !plan.has(w.key) ? [{ what: "length", id: w.of, no: String(l.no), text: long.get(w.of)!.s, story: l.story, marked: plan.has(w.key), ...opt(w.of) }] : [];
   });
   return { w: W, h: H, items, unplaced };
 }

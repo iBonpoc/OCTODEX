@@ -8407,4 +8407,18 @@ export const es: Dict = {
   "mod.gutters.tg.help.ds": "Es la ventana de un downspout del plano: de qué se arma, a dónde va el agua y qué se hace con el viejo.\n\nCon esto se calculan las piezas y el presupuesto.\n\nAjuste los elbows, el piso y la parte de abajo. «Retiro»: «Sí» quita el downspout viejo, «No» lo deja. Si el gutter tiene retiro, aquí ya está «Sí». Luego «Guardar».",
   "mod.gutters.tg.help.outlet": "Es la ventana de un outlet: un hueco en el gutter sin downspout debajo.\n\nAsí el agua de un gutter de arriba baja a otro.\n\nSi hace falta el tubo, toque «Poner downspout». Si hay un gutter abajo, active el splash guard para que el agua no salpique.",
   "mod.gutters.tg.help.corner": "Es la ventana de una esquina donde se unen dos gutters.\n\nLa pieza y el corte se calculan según el tipo de esquina.\n\nRevise si es «Outside» o «Inside». En una esquina interior se junta el agua de dos techos: allí va un splash guard; si no hace falta, desactívelo. Luego «Guardar».",
+  // #5555: the client's page with the drawing over the photo of the house
+  "mod.gutters.photoPage.title": "Su plano de canaletas",
+  "mod.gutters.photoPage.ds": "Bajantes",
+  "mod.gutters.photoPage.corners": "Esquinas",
+  "mod.gutters.photoPage.out": "exteriores: {n}",
+  "mod.gutters.photoPage.in": "interiores: {n}",
+  "mod.gutters.photoPage.also": "También incluye",
+  "mod.gutters.photoPage.optional": "Opcional: se agrega solo si usted lo elige",
+  "mod.gutters.photoPage.story4up": "4.º piso y más",
+  "mod.gutters.photoPage.onlyFilled": "Los bordes rellenos están incluidos en este presupuesto; los huecos se agregan solo si usted los elige.",
+  "mod.gutters.photoPage.byNo": "Largos por número",
+  "mod.gutters.photoPage.off": "No cupieron en el plano",
+  "mod.gutters.photoPage.line": "Canaleta {n}",
+  "mod.gutters.photoPage.only": "Este presupuesto incluye solo los bordes marcados.",
 };
