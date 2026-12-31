@@ -14,6 +14,8 @@ import { DayStrip } from "@/ui/dayStrip";
 import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { HeaderIcons } from "@/ui/templates/parts";
 import { Card, RowView } from "@/ui/surfaces";
+import { SelectBar } from "@/ui/selectBar";
+import { toggleMark } from "@/ui/listSelection";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { ModeRow } from "@/ui/modeRow";
@@ -39,6 +41,7 @@ export function PartsLists() {
   const [date, setDate] = useState<DayKey>(todayKey());
   const [fold, setFold] = useState<string | null>("f1");
   const [chip, setChip] = useState("all");
+  const [picked, setPicked] = useState<string[]>([DEMO[0]!.id]);
   const [tile, setTile] = useState("overdue");
   const [taskDone, setTaskDone] = useState(false);
   const [disc, setDisc] = useState<"pct" | "off" | "fixed">("pct");
@@ -203,6 +206,25 @@ export function PartsLists() {
             </FoldRow>
           </ListGroup>
         </Card>
+        {/* DS Б14 «Режим выбора» (#5432): marked — `surf2`, the frame `ink` and the check; no action applies — pale, with the reason */}
+        <View style={{ gap: space[2] }} testID="showcase-select">
+          <ListGroup separate title={picked.length ? t("c5432.sel.n", { n: picked.length }) : t("c5432.sel.leads")}>
+            {DEMO.map((d, i) => (
+              <GroupRow
+                key={d.id}
+                picking
+                picked={picked.includes(d.id)}
+                why={i === 2 ? t("c5432.note.estimate") : undefined}
+                title={d.name}
+                subtitle={d.line}
+                lead={{ initials: d.initials }}
+                onPress={i === 2 ? said(t("c5432.why.estimate")) : () => setPicked(toggleMark(picked, d.id))}
+                testID={`showcase-select-${i + 1}`}
+              />
+            ))}
+          </ListGroup>
+          <SelectBar picked={picked.length} action={{ label: t("c5432.delete"), icon: "trash", bad: true, onPress: said(t("c5432.sel.gone", { n: picked.length })), testID: "showcase-select-delete" }} />
+        </View>
         {/* DS §5.5 (#3519, review of #3566): a row with a decision — the ONE step that settles it is a WORD (`verb`: on 390 under the
             words, from 820 at the right end), the contact ways are icons; the sum and the StatusPill the last line (`statusBelow`); a
             row that only opens its screen — «›» */}

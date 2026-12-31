@@ -55,8 +55,10 @@ vi.mock("@/data/outboxRetry", async (orig) => ({ ...(await orig<object>()), back
 import { render, settle, type Root } from "./support/miniReact";
 import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
-import { PermanentError, type Op } from "../src/cloud/ops";
+import { PermanentError, TrashRefusal, type Op } from "../src/cloud/ops";
 import { laterOfRecord, withLaterOfRecord, type RejectedOp } from "../src/data/outboxRejected";
+import { NO_UNDO } from "../src/data/undo";
+import { conflictLabel } from "../src/features/estimateConflict";
 import type { DB, Expense, Lead, TrashEntry } from "../src/data/types";
 
 type Value = {
@@ -224,6 +226,91 @@ describe("unit:trashStore — #5432", () => {
     await settle();
     expect(has(r)).toBe(true);
     expect(inTrash(r)).toEqual([]);
+  });
+  describe("«Выбрать» (DS Б14): several leads at once", () => {
+    const P = ["pack-1", "pack-2", "pack-3"];
+    const pack = () => ({ leads: [...P.map((id, i) => ({ ...mine().leads![0]!, id, name: `Lead ${i + 1}` })), ...mine().leads!] });
+    const put = (r: Root<{ children: null }>, ids = P) => (st(r).trashRecords as (k: string, ids: string[]) => () => void)("lead", ids);
+    const left = (r: Root<{ children: null }>) => st(r).db.leads.map((l) => l.id).filter((id) => P.includes(id));
+    it("one write for the pack, «Вернуть» brings all of them back and nothing is sent", async () => {
+      const r = await signedIn(pack());
+      const undo = put(r);
+      await settle();
+      expect(left(r)).toEqual([]);
+      undo();
+      await settle();
+      expect(left(r)).toEqual(P);
+      await tick();
+      expect(server.sends).toEqual([]);
+    });
+    it("again, or an id the phone does not have: NO_UNDO, nothing in the queue", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await settle();
+      expect(put(r)).toBe(NO_UNDO);
+      expect(put(r, ["nobody"])).toBe(NO_UNDO);
+      await tick();
+      expect(server.sends).toHaveLength(1);
+    });
+    it("offline: one record of the queue with all of them", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await settle();
+      const queued = [...storage.entries()].filter(([k]) => k.includes("outbox")).map(([, v]) => v).join("");
+      expect(queued.match(/trash\.put/g)).toHaveLength(1);
+      for (const id of P) expect(queued).toContain(id);
+    });
+    it("one that cannot be deleted is left out, the rest go", async () => {
+      const d = pack();
+      const r = await signedIn({ ...d, estimates: [{ ...company().estimates[0]!, id: "est-pack", leadId: P[1] }] });
+      put(r);
+      await tick();
+      expect(server.sends.map((x) => x.op)).toMatchObject([{ k: "trash.put", ids: [P[0], P[2]] }]);
+      expect(left(r)).toEqual([P[1]]);
+    });
+    it("the server refuses two of three: a card for each — its reason, its lead; the third stays deleted", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await tick();
+      server.sends[0]!.d.reject(new TrashRefusal([{ id: P[1]!, hint: "trash_hasDocs" }, { id: P[2]!, hint: "trash_noRight" }]));
+      await settle();
+      const cards = st(r).rejectedOps as RejectedOp[];
+      expect(cards.map((x) => [x.href, x.reason])).toEqual([[`/lead/${P[1]}`, "trash_hasDocs"], [`/lead/${P[2]}`, "trash_noRight"]]);
+      expect(new Set(cards.map((x) => x.id)).size).toBe(2);
+      await tick();
+      const trash = [{ kind: "lead", objectId: P[0], title: "Lead 1", at: new Date().toISOString() }];
+      server.loads.splice(0).forEach((d) => d.resolve({ ...company(), ...pack(), leads: pack().leads.filter((l) => l.id !== P[0]), trash }));
+      await settle();
+      expect(left(r)).toEqual([P[1], P[2]]);
+      expect(cards.map((c) => conflictLabel(st(r).db, c))).toEqual([{ key: "c5432.sel.stays", params: { who: "Lead 2" } }, { key: "c5432.sel.stays", params: { who: "Lead 3" } }]);
+    });
+    it("a failure of the moment is tried again; it stays — a card for each at the last try", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      for (let i = 0; i < 5; i++) {
+        expect(st(r).rejectedOps).toEqual([]);
+        await tick();
+        server.sends[i]!.d.reject(new TrashRefusal([{ id: P[0]!, hint: "trash_hasDocs" }, { id: P[1]!, hint: "trash_refused" }]));
+        await settle();
+      }
+      expect((st(r).rejectedOps as RejectedOp[]).map((x) => x.href)).toEqual([`/lead/${P[0]}`, `/lead/${P[1]}`]);
+    }, 30_000);
+    it("the second part of a long pack refused whole: the names of the first stay, one card for the rest", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await tick();
+      server.sends[0]!.d.reject(new TrashRefusal([{ id: P[0]!, hint: "trash_hasDocs" }], [P[1]!, P[2]!], refuse("trash_noRight") as PermanentError));
+      await settle();
+      expect((st(r).rejectedOps as RejectedOp[]).map((x) => [x.href, x.reason])).toEqual([[`/lead/${P[0]}`, "trash_hasDocs"], ["/leads", "trash_noRight"]]);
+    });
+    it("the pack refused whole: one card, it opens the list", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await tick();
+      server.sends[0]!.d.reject(refuse("trash_noRight"));
+      await settle();
+      expect(st(r).rejectedOps).toMatchObject([{ kind: "trash.put", href: "/leads" }]);
+    });
   });
   it("offline: the deletion waits in the queue and stands after a restart", async () => {
     const r = await signedIn(mine());

@@ -360,7 +360,7 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   if (reason === "lead_client_changed" && "leadId" in op && op.leadId) return { ...base, what: "change", href: `/lead/${op.leadId}`, reason };
   // #5432: «Удалить» or «Вернуть» the server did not take — the record is back where it was (the next read), the card says why
   if (op.k === "trash.put" || op.k === "trash.restore")
-    return { ...base, what: "change", href: op.k === "trash.put" ? trashHref(op.kind, op.ids[0]!) : "/settings/trash", labelKey: op.k === "trash.put" ? "c5432.rej.put" : "c5432.rej.restore", ...(reason ? { reason } : {}) };
+    return { ...base, what: "change", href: op.k === "trash.put" ? packHref(op.kind, op.ids) : "/settings/trash", labelKey: op.k === "trash.put" ? "c5432.rej.put" : "c5432.rej.restore", ...(reason ? { reason } : {}) };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
@@ -414,6 +414,23 @@ const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.t
 /** #5432: the page of a record of «Корзина» */
 export const trashHref = (kind: import("./types").TrashKind, id: string): string =>
   kind === "estimate" ? `/estimate/${id}` : kind === "lead" ? `/lead/${id}` : kind === "customer" ? `/client/${id}` : kind === "expense" ? `/expense/${id}` : kind === "catalog_item" ? `/catalog/${id}` : "/tasks";
+/** …of a pack refused whole (no rights): its list — never one record of it as if it alone were to blame */
+const packHref = (kind: import("./types").TrashKind, ids: readonly string[]): string => (kind === "lead" && ids.length > 1 ? "/leads" : trashHref(kind, ids[0]!));
+/** #5432 (DS Б14): the server took some of the pack — a card for each it did not, with its own reason and its own record */
+export function trashRefusals(item: OwnedItem, error: string, now: number, who: Owner | null, e: unknown): RejectedOp[] {
+  const op = item.op;
+  const no = (e as { no?: unknown } | null)?.no;
+  if ((op.k !== "trash.put" && op.k !== "trash.restore") || op.ids.length < 2 || !Array.isArray(no)) return [];
+  const card = (ids: string[], key: string, hint: unknown) => {
+    const c = rejectedOf({ ...item, op: { ...op, ids } }, error, now, who, hint);
+    return c ? [{ ...c, id: `${item.id}-${key}` }] : [];
+  };
+  const { whole = [], hint } = e as { whole?: readonly string[]; hint?: unknown };
+  return [
+    ...(no as { id: string; hint: string }[]).filter((r) => op.ids.includes(r.id)).flatMap((r) => card([r.id], r.id, r.hint)),
+    ...(whole.length ? card([...whole], "rest", hint) : []),
+  ];
+}
 /** where a subject (a note, a task, a message) lives */
 const subjectHref = (type: string, id: string): string | undefined =>
   type === "customer" ? `/client/${id}` : type === "lead" ? `/lead/${id}` : type === "job" ? `/job/${id}` : type === "estimate" ? `/estimate/${id}` : type === "property" ? `/property/${id}` : undefined;
@@ -456,7 +473,7 @@ export function changeHref(op: Op): string {
     case "task.save": return subjectHref(op.task.subjectType, op.task.subjectId) ?? "/tasks";
     case "activity.message": case "activity.call": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
     case "co.save": case "co.approve": case "co.delete": case "co.send": case "co.revoke": case "co.decline": return `/job/${op.jobId}`;
-    case "trash.put": return trashHref(op.kind, op.ids[0]!);
+    case "trash.put": return packHref(op.kind, op.ids);
     case "trash.restore": return "/settings/trash";
     case "company.visitSettings": return "/company/schedule";
     case "company.save": case "license.save": case "license.remove": case "contact.save": case "contact.remove": case "company.materialMarkup":
