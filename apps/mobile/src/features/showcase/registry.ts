@@ -140,7 +140,7 @@ export const PART_VARIANTS: readonly { part: string; prop: string; src: string; 
   { part: "SelectField", prop: "bare", src: "ui/selectField.tsx", use: "<SelectField bare", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "hideLabel", src: "ui/controls.tsx", use: "<Stepper hideLabel", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "compact", src: "ui/controls.tsx", use: "compact", shown: "Selectors.tsx" },
-  { part: "ViewTabs", prop: "look", src: "ui/viewTabs.tsx", use: 'look="chips"', shown: "PartsVisual.tsx" },
+  { part: "ViewTabs", prop: "look", src: "ui/viewTabs.tsx", use: 'look="fit"', shown: "PartsVisual.tsx" },
   { part: "ProgressWords", prop: "caption", src: "ui/figures.tsx", use: "<ProgressWords", shown: "PartsVisual.tsx" },
   { part: "TonePill", prop: "tone", src: "ui/figures.tsx", use: "<TonePill", shown: "PartsVisual.tsx" },
   { part: "CountPill", prop: "n", src: "ui/figures.tsx", use: "<CountPill", shown: "PartsVisual.tsx" },

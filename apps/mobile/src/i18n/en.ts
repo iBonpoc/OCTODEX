@@ -4319,9 +4319,6 @@ export const en: Dict = {
   "mod.gutters.card.noEstHere": "No estimate from it",
   "mod.gutters.card.kindLead": "Lead",
   "mod.gutters.card.kindClient": "Client",
-  "mod.gutters.card.kindM": "Measurement",
-  "mod.gutters.card.kindMLead": "Measurement · lead",
-  "mod.gutters.card.kindMClient": "Measurement · client",
   // #4364 PR-В (the founder 13.12: «не вижу, как создать смету из чертежа»): the step said by its goal
   "mod.gutters.now.needLead": "To make an estimate, choose a client",
   "mod.gutters.now.needLeadTech": "No client yet — the office will link one",
