@@ -10,13 +10,15 @@ import Svg, { G, Rect } from "react-native-svg";
 import { drawing, drawSign as S, radius } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { Scene } from "./scene";
+import { signWay } from "./signs";
 
 export type PickShape = { kind: "ring"; at: readonly [number, number]; half: number; r: number } | { kind: "line"; a: readonly [number, number]; b: readonly [number, number] };
 
 /** `corner` — the picked corner; a picked end is the scene's own; `selected` — a downspout or a gutter */
-export function pickShape(scene: Scene | null, selected: string | null, corner: string | null): PickShape | null {
+export function pickShape(scene: Scene | null, selected: string | null, corner: string | null, /** a sign by itself (#5550), on the gutter that was tapped */ sign?: { what: "old" | "guard"; id: string } | null): PickShape | null {
   if (!scene) return null;
   const s = scene.signs;
+  if (sign) { const r = s.runs.find((x) => x.id === sign.id), way = r && signWay(r, sign.what); return way ? { kind: "line", a: way[0], b: way[1] } : null; }
   if (corner) { const k = s.corners.find((x) => x.id === corner); return k ? { kind: "ring", at: k.at, half: S.zone, r: radius.badge } : null; }
   if (s.end) return { kind: "ring", at: s.end.at, half: s.end.half, r: radius.checkbox };
   const d = s.ds.find((x) => x.id === selected && !x.hidden);

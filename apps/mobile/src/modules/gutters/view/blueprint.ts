@@ -14,7 +14,7 @@ import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { PAGE_LIMITS, type DocAttachPage, type DocPrim } from "@/features/docPages";
-import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, splashOff, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { cornerCut, findCorners, guardInches, houseSides, runEnds, runLengthIn, splashOff, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
@@ -342,7 +342,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
   /** a gutter's length as the sheet says it: with the storey when there are several (the crew needs it) */
   const lenText = (g: (typeof geo)[number]) => {
     const len = `${g.r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(g.r), fmt)}`; // #3557: read off a photo — never shown to a client as exact
-    const what = [g.work === "remove" ? t("mod.gutters.sign.remove") : g.work === "replace" ? t("mod.gutters.sign.old") : "", guardShare(g.r) ? t("mod.gutters.sign.guard") : ""];
+    const what = [g.work === "remove" ? t("mod.gutters.sign.remove") : g.work === "replace" ? t("mod.gutters.sign.old") : "", guardShare(g.r) >= 1 ? t("mod.gutters.sign.guard") : guardShare(g.r) ? t("mod.gutters.sign.guardPart", { part: fmtLen(guardInches(g.r)!, fmt), len: fmtLen(runLengthIn(g.r), fmt) }) : ""]; // #5550: how much of it — where along the gutter the sheet does not know
     return [len, many ? t("mod.gutters.story", { n: storyOf(g.r.attrs.story) }) : "", ...what].filter(Boolean).join(" · ");
   };
   // dimension lines outside the house: extension lines, slash ticks, the length over the line
@@ -668,7 +668,11 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
     // where its water goes, in the words of the canvas: «D3 · 10′ · drain»; no room — it gives up its details
     const b = s.bottom, to = outlet ? "" : b?.kind === "drain" ? ` · ${t("mod.gutters.sign.drain")}` : b?.kind === "extension" ? ` · ${t("mod.gutters.sign.ext", { len: b.lengthIn ? fmtLen(b.lengthIn, fmt) : "" }).trim()}` : "";
     const long = stamp.rules && !outlet ? dsLen(s, g.r.attrs, no) : null;
-    for (const name of [...new Set([long && long + to, long, short + to, short])]) {
+    // #5550: its old one is not as its gutter's — said in words, and never given up for room: the crew takes down or leaves by this sheet
+    const up = !outlet && dsWork(s, g.r) !== "remove" && runWork(g.r) !== "remove", torn = !!g.r.attrs.tearOff;
+    // (never answered — an older drawing: nothing is said for it)
+    const tail = !up ? "" : s.tearOff && !torn ? ` · ${t("mod.gutters.sign.old")}` : s.tearOff === false && torn ? ` · ${t("mod.gutters.sign.keepOld")}` : "";
+    for (const name of [...new Set([long && long + to, long, short + to, short])].map((x) => x && x + tail)) {
       const c = name ? dsPlace(s.id, p, g, name) : null;
       if (c) return label(c[0], c[1], name!, DP.fontSm);
       if (name && dsLead(s.id, p, g, name)) return;
@@ -677,12 +681,12 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
     let q: [number, number] = [p[0] - g.out[0] * off, p[1] - g.out[1] * off];
     for (const along of [0, 1, -1, 2, -2]) {
       const c2: [number, number] = [p[0] - g.out[0] * off + g.u[0] * along * DP.fontSm * 2, p[1] - g.out[1] * off + g.u[1] * along * DP.fontSm * 2];
-      if (free(boxAt(c2[0], c2[1], short, DP.fontSm))) {
+      if (free(boxAt(c2[0], c2[1], short + tail, DP.fontSm))) {
         q = c2;
         break;
       }
     }
-    label(q[0], q[1], short, DP.fontSm);
+    label(q[0], q[1], short + tail, DP.fontSm);
   });
   for (const g of tiny) number(g);
 
