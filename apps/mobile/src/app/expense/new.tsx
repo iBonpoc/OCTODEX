@@ -79,7 +79,7 @@ export default function NewExpense() {
             <RowCard>
               {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
               <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
-              <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
+              <ChoiceChips label="Работа" testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
             </RowCard>
             <Button label={t("exp.photo")} icon="camera" variant="secondary" full onPress={pick} testID="expense-photo" />
             {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}

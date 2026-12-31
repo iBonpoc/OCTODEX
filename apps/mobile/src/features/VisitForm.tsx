@@ -1,3 +1,4 @@
+import { useTheme } from "@/theme/ThemeProvider";
 /**
  * The visit form (docs/specs/03-visit-and-plan.md §7.1, wave П2): one form for «Записать осмотр», «Запланировать
  * работу», «Перенести»; «Сообщить клиенту?» after saving; «Отменить выезд» (§7.4). Rules — features/schedule.ts.
@@ -7,7 +8,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Platform, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { space } from "@octo/design-tokens";
+import { space , radius } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
 import { visitContext, visitPropertyId } from "@/data/selectors";
@@ -198,21 +199,24 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
 /** прототип #5562, вид A: дата, начало и длительность — строки одной карточки; мастера — второй; заметка — строкой */
 function ProtoVisitRows({ f, planner, techs, load, noteLabel }: { f: ReturnType<typeof useVisitForm>; planner: boolean; techs: { id: ID; name: string }[]; load: (id: ID) => string; noteLabel: boolean }) {
   const { t, time } = useI18n();
+  const { c } = useTheme();
   const [note, setNote] = useState(!!f.note);
   return (
     <>
-      {f.allDay ? null : <FreeWindows f={f} />}
       <RowCard>
         <DateField testID="vf-date" label={t("sch.date")} value={f.day} quick={false} onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }} />
         {f.allDay ? null : <SelectField<string> testID="vf-start" label={t("sch.start")} value={String(f.startMin)} items={f.startItems.map((s) => ({ key: String(s.minute), label: time(atMinute(f.day, s.minute)) }))} onChange={(k) => f.setMinute(Number(k))} />}
         {f.allDay ? null : <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />}
       </RowCard>
+      {f.allDay ? null : <FreeWindows f={f} />}
       {f.allowAllDay ? <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} /> : null}
       {planner ? (
         <View style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("sch.tech")} · {t("vf.techsHint")}</T>
+          <View style={{ backgroundColor: c.in, borderRadius: radius.field, paddingHorizontal: space[3] }}>
           <OptionRows<string> multiple testID="vf-tech" label={t("sch.tech")} items={techs.map((m) => ({ key: m.id, title: m.name, subtitle: load(m.id) }))} value={f.techIds}
             onChange={(ids) => { const id = ids.find((x) => !f.techIds.includes(x)) ?? f.techIds.find((x) => !ids.includes(x)); if (id) f.toggleTech(id); f.setMinute(null); }} />
+          </View>
         </View>
       ) : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
       {noteLabel ? (note ? <RowCard><TextField type="note" value={f.note} onChangeText={f.setNote} label={t("lead.book.note")} /></RowCard> : <View style={{ alignSelf: "flex-start" }}><Button testID="vf-note-add" variant="ghost" tone="acc" icon="plus" label="Добавить заметку мастеру" onPress={() => setNote(true)} /></View>) : null}

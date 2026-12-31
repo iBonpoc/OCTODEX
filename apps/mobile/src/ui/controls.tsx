@@ -114,6 +114,7 @@ export function Button({
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
   const bar = size === "bar";
+  if (LOOK && variant === "primary" && (bar || full)) icon = undefined;
   const h = bar ? (LOOK ? PROTO.mainH : component.mainBar) : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
@@ -950,7 +951,7 @@ export function TextField({
     lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
   }, [up, reduce, lift]);
   // founder 02.12: «делаем 44», «смещение должно уходить за поле» — up, the label sits on the frame's top line, the frame cut under it
-  const iconShift = icon ? sizes.iconSm + space[2] : 0;
+  const iconShift = icon && !inB ? sizes.iconSm + space[2] : 0;
   const upPose = labelPose(true, rest, line, iconShift);
   const labelStyle = useAnimatedStyle(() => ({
     transform: inB ? [
@@ -985,7 +986,7 @@ export function TextField({
         value={value}
         editable={!ro}
         onChangeText={(v) => { const nv = f.fmt ? f.fmt(v) : v; field?.edit(nv); onChangeText(nv); }}
-        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : "0"}
+        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : type === "money" ? "$0.00" : "0"}
         placeholderTextColor={c.ph}
         multiline={multi}
         onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
@@ -997,7 +998,7 @@ export function TextField({
           textAlign: group && !multi && !head ? "right" : "left",
           fontFamily: head ? font.families.bold : font.families.regular,
           fontSize: big ? font.size.display : head ? font.size.title : font.size.input,
-          height: multi ? Math.max(textLine * 2, textH) : big ? PROTO.fieldH : sizes.hitMin,
+          height: multi ? Math.max(textLine, textH) : big ? PROTO.fieldH : sizes.hitMin,
         } as object}
       />
     );
@@ -1005,12 +1006,12 @@ export function TextField({
       <View ref={field?.anchorRef} testID={tid} collapsable={false}>
         <View style={head
           ? { flexDirection: "row", alignItems: "center", gap: space[2], minHeight: PROTO.fieldH, borderBottomWidth: component.hairline, borderBottomColor: badFrame ? c.status.bad.text : c.bd }
-          : { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: PROTO.rowH, paddingHorizontal: space[3] }}>
-          {!head && !multi ? <><Icon name={icon ?? "pencil"} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{label}{required ? <T tone="bad"> *</T> : null}</T></> : null}
+          : { flexDirection: "row", alignItems: multi ? "flex-start" : "center", gap: space[3], minHeight: PROTO.rowH, paddingHorizontal: space[3], paddingVertical: multi ? space[4] : 0 }}>
+          {!head && !multi ? <><Icon name={icon ?? (type === "money" ? "dollar" : "pencil")} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{type === "money" ? label?.replace(/, \$$/, "") : label}{required ? <T tone="bad"> *</T> : null}</T></> : null}
           {!head && multi ? <Icon name="note" s={sizes.iconMd} color={c.mut} /> : null}
           {prefix && value ? <T v={big || head ? "title" : "body"} tone="mut">{prefix}</T> : null}
           {input2}
-          {head && required && value ? <T tone="bad">*</T> : null}
+          
           {head && required && !value ? <T v="title" tone="bad">*</T> : null}
           {suffix ? <T tone="mut">{suffix}</T> : null}
         </View>
@@ -1093,7 +1094,7 @@ export function TextField({
           <RequiredMark on={required} />
         </Animated.Text>
       ) : null}
-      {icon ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
+      {icon && !(inB && isFloat) ? <Icon name={icon} s={sizes.iconSm} color={c.mut} /> : null}
       {prefix ? <T v={big ? "title" : undefined} tone="mut">{prefix}</T> : null}
       <TextInput
         ref={(n) => {

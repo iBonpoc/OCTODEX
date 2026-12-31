@@ -35,7 +35,8 @@ export function ProtoTaskForm(p: any) {
   const word = !dueDay ? "" : dueDay === todayKey(tz) ? "Сегодня" : dueDay === addDays(todayKey(tz), 1) ? "Завтра" : "";
   const date = dueDay ? dayText(atMinute(dueDay, 12 * 60)) : "";
   const tail = p.mode === "allDay" ? " · весь день" : p.mode === "time" ? ` · ${time(atMinute(p.day, p.startMin)).replace(/ (AM|PM)$/, "")}–${time(atMinute(p.day, p.startMin + p.duration))}` : "";
-  const when = dueDay ? `${word ? `${word}, ` : ""}${p.mode === "time" && word ? "" : date}${tail}`.replace(/, · /, " · ").replace(/, $/, "") : "Без даты";
+  const time0 = p.mode === "time" ? tail.slice(3) : p.mode === "allDay" ? "весь день" : "";
+  const when = dueDay ? [word || date, word && p.mode === "none" ? date : "", time0].filter(Boolean).join(word && p.mode === "none" ? ", " : " · ") : "Без даты";
   const pickDay = (k: DayKey, at?: string) => { p.setDay(k); p.setDueAt(at ?? atMinute(k, 9 * 60)); };
   const key = p.s ? `${p.draft.subjectType}:${p.draft.subjectId}` : null;
   const places = p.places.map((x: any) => ({ key: `${x.kind}:${x.subjectId}`, label: x.label }));
