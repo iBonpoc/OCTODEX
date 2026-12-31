@@ -5,7 +5,7 @@
  * С2 ДАНО новая работа с набранным названием КОГДА «назад» браузера ТОГДА «Сохранить изменения?», форма и название на месте;
  *    «Продолжить правку» — остаёмся; снова «назад» и «Не сохранять» — экран уходит к адресу.
  * С3 ДАНО новая работа с набранным названием КОГДА «‹» в шапке (где он есть) ТОГДА тот же вопрос.
- * By testID (rule 19): `job-new-title`, the question's `unsaved-discard` / `unsaved-keep`, the header's `hdr-back`.
+ * By testID (rule 19): `job-new-title`, the question's `unsaved-discard` / `unsaved-keep`, the header's `hdr-close`.
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 
@@ -51,11 +51,11 @@ exports.run = async (h) => {
   await sheetGone(p);
   await onPath(/^\/property\/p1$/, "С2: «Не сохранять» — the back goes on to the address");
 
-  // С3: the header's «‹» asks the same (where the header has one)
+  // С3: the header's «✕» asks the same (where the header has one)
   await open();
   await titleInput().fill("Guarded job");
-  if (await p.getByTestId("hdr-back").locator("visible=true").count()) {
-    await tid("hdr-back").click();
+  if (await p.getByTestId("hdr-close").locator("visible=true").count()) {
+    await tid("hdr-close").click();
     await askShown("С3: the header's back over a typed title asks");
     await tid("unsaved-discard").click();
     await sheetGone(p);

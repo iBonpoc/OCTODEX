@@ -60,8 +60,8 @@ exports.run = async (h) => {
   await tid("money-tile-void").click();
   await tid(`invoice-row-${inv.id}`).waitFor({ timeout: 5000 });
   const group = await tid("invoice-list-group-void").innerText();
-  h.expect(/Аннулированные · 1/.test(group) && /Аннулирован\b|Аннулирован/.test(group) && /Wrong amount/.test(group), `the group: the count, the word, the reason (${group})`);
-  h.expect(!/Аннулированные · \$/.test(group), "no sum for the voided");
+  h.expect(/Аннулированные\s+1(?!\d)/.test(group) && /Аннулирован\b|Аннулирован/.test(group) && /Wrong amount/.test(group), `the group: the count, the word, the reason (${group})`);
+  h.expect(!/Аннулированные[\s·]*\$/.test(group), "no sum for the voided");
   await h.shot("voided-list");
   await tid("money-tile-void").click();
   // pressed again — back to the debts
