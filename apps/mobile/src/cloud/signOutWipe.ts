@@ -10,6 +10,7 @@
  * the company's.
  * The person's refused changes (#5152, outboxRejected.ts) go by the same choice and only by it — the ones the window counted: a change
  * refused after the question stays. Other people's stay.
+ * The items the person went to from an estimate (`octo.trips.v1.<company>.<me>`, #5569: the company's costs are in them) go as the caches do.
  * The list of the person's companies kept for a start without the network (#5370, savedCompanies.ts) goes too.
  * What stays (rule 6, nothing only the phone has is lost): the outbox (only its owner sends it, outboxOwner.ts), the demo (and its drafts) — and a cache that still holds what only the phone knows: a
  * photo or a receipt the cloud refused (its file here and why, photoUpload.ts keepPhotoLocal / keepReceiptLocal: «Повторить»
@@ -25,6 +26,7 @@ import { parseRejected, REJECTED_KEEP_MS, freshRejected, rejectedAfterErase, wai
 import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { savedCompaniesKey } from "./savedCompanies";
 import { sweepSoon } from "@/data/localFiles";
+import { TRIPS_PREFIX } from "@/features/estimate/catalogTrips";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
 
 /** the mark of a sign-out wipe not finished: the person's id */
@@ -38,6 +40,10 @@ export const SIGNOUT_CARDS_KEY = "octo.signoutCards.v1";
 function cacheOf(k: string, me: string, gone: (companyId: string) => boolean, drafts: boolean): "mine" | "legacy" | null {
   // #1662: my drafts of the company (`<company>.<me>`) — only when the person chose to wipe them; never the demo's
   if (k.startsWith(DRAFTS_PREFIX)) return drafts && draftsCompany(k, me) !== null && gone(draftsCompany(k, me)!) ? "mine" : null;
+  if (k.startsWith(TRIPS_PREFIX)) {
+    const company = companyOf(k, TRIPS_PREFIX, me);
+    return company !== null && gone(company) ? "mine" : null;
+  }
   if (!k.startsWith(CLOUD_CACHE_PREFIX) || k === REJECTED_KEY) return null;
   const rest = k.slice(CLOUD_CACHE_PREFIX.length);
   const dot = rest.indexOf(".");
@@ -46,8 +52,9 @@ function cacheOf(k: string, me: string, gone: (companyId: string) => boolean, dr
 }
 
 /** the company of `me`'s drafts key (`octo.drafts.v1.<company>.<me>`); null — not mine, or the demo's */
-function draftsCompany(k: string, me: string): string | null {
-  const rest = k.slice(DRAFTS_PREFIX.length);
+const draftsCompany = (k: string, me: string) => companyOf(k, DRAFTS_PREFIX, me);
+function companyOf(k: string, prefix: string, me: string): string | null {
+  const rest = k.slice(prefix.length);
   const dot = rest.indexOf(".");
   return dot > 0 && rest.slice(dot + 1) === me ? rest.slice(0, dot) : null;
 }

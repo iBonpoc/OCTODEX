@@ -16,33 +16,25 @@ const parts = (d: Drawing) => computeGutterParts(toMeasurement(d)).parts;
 
 describe("the summary chip", () => {
   it("nothing drawn: no chip", () => {
-    expect(summaryOf({ runs: [], downspouts: [] }, [], null)).toBeNull();
+    expect(summaryOf({ runs: [], downspouts: [] }, [])).toBeNull();
   });
   it("gutters but no downspout yet: «Дальше: водостоки» with the gutters' total", () => {
     const d: Drawing = { runs: [A, B], downspouts: [] };
-    expect(summaryOf(d, parts(d), null)).toEqual({ kind: "nextDs", gutterFt: 70 });
+    expect(summaryOf(d, parts(d))).toEqual({ kind: "nextDs", gutterFt: 70 });
   });
   it("with downspouts: the gutters, the downspouts' count, the pipes in whole 10-ft sticks (the engine's)", () => {
     const d: Drawing = { runs: [A, B], downspouts: [ds("d1", "a", 24), ds("d2", "b", 24)] };
-    const s = summaryOf(d, parts(d), null);
+    const s = summaryOf(d, parts(d));
     expect(s).toMatchObject({ kind: "total", gutterFt: 70, dsCount: 2 });
     if (s?.kind !== "total") throw new Error("total expected");
     expect(s.pipeFt % 10).toBe(0); // 10-ft sticks: the pipes are a multiple of 10
     expect(s.pipeFt).toBeGreaterThanOrEqual(20); // two downspouts of a storey each: at least a stick apiece
     expect(s.pipeFt).toBe(Math.round(pipeFeet(parts(d))));
   });
-  it("something picked: the chip says it, whatever else there is", () => {
-    const d: Drawing = { runs: [A], downspouts: [ds("d1", "a", 24)] };
-    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null });
-  });
-  it("picked, gutters drawn, no downspout yet: the plate says only the picked one — one row, no «Дальше» under it (variant Г, #4750)", () => {
-    const d: Drawing = { runs: [A, B], downspouts: [] };
-    expect(summaryOf(d, parts(d), { text: "Желоб · 40′", dsIcon: null })).toEqual({ kind: "selected", text: "Желоб · 40′", dsIcon: null });
-  });
   it("three downspouts of one storey: the pipes are exactly 30 ft — 3 sticks of the engine, not a sum of heights", () => {
     const r = run("c", [0, 0], [312, 0], 312); // 26 ft of gutter
     const d: Drawing = { runs: [r], downspouts: [ds("d1", "c", 24), ds("d2", "c", 74), ds("d3", "c", 124)] };
-    const s = summaryOf(d, parts(d), null);
+    const s = summaryOf(d, parts(d));
     if (s?.kind !== "total") throw new Error("total expected");
     expect(s.gutterFt).toBe(26);
     expect(s.pipeFt).toBe(30);

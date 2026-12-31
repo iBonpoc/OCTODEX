@@ -141,4 +141,42 @@
   --print-doc-sig-line-mm:8;
   --print-doc-sig-date-mm:26;
   --print-doc-box-mm:4;
+
+  /* #5555 (DS §19.2а): чертёж на фото дома — страница клиента. Этажи и downspout — светлые цвета холста (theme.css, dark: --draw-story1..4, --draw-part-ds),
+     edge — тёмный край знака на фото (--draw-photo-aim-shade); второго набора нет; сторож — mirror.test.ts. veil — белая вуаль на фото; phone — px телефона 390, paper — pt листа.
+     Зеркало: index.ts → print.photo. */
+  --print-photo-story1:#7FD4FF;
+  --print-photo-story2:#FF90C6;
+  --print-photo-story3:#C0A2FE;
+  --print-photo-story4:#F0D2BC;
+  --print-photo-downspout:#8FE86A;
+  --print-photo-corner:#FFD23F;
+  --print-photo-edge:#000000;
+  --print-photo-veil:0.2;
+  --print-photo-core:0.18;
+  --print-photo-dot-w:0.24;
+  --print-photo-dot-on:2;
+  --print-photo-dot-off:5;
+  --print-photo-dash-on:7;
+  --print-photo-dash-off:4;
+  --print-photo-hollow:0.5;
+  --print-photo-mark-w:1.4;
+  --print-photo-word-w:1.3;
+  --print-photo-word-full-w:0.7;
+  --print-photo-word-r:3;
+  --print-photo-lead-w:1;
+  --print-photo-lead-edge:0.5;
+  --print-photo-swatch-w:40;
+  --print-photo-swatch-h:14;
+  --print-photo-swatch-line:10;
+  --print-photo-phone-w:358;
+  --print-photo-phone-fs:12;
+  --print-photo-phone-line:5;
+  --print-photo-phone-corner:4;
+  --print-photo-phone-ds:4;
+  --print-photo-paper-w:504;
+  --print-photo-paper-fs:10;
+  --print-photo-paper-line:6;
+  --print-photo-paper-corner:4.5;
+  --print-photo-paper-ds:5;
 }

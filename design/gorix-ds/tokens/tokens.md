@@ -67,6 +67,8 @@
 | `c.drawing.photoAim.mark` | `#FF0000` | `#FF0000` |
 | `c.drawing.photoAim.edge` | `#FFFFFF` | `#FFFFFF` |
 | `c.drawing.photoAim.shade` | `#000000` | `#000000` |
+| `c.drawing.pickFlash.mark` | `#B5433E` | `#D65B55` |
+| `c.drawing.pickFlash.edge` | `#FFFFFF` | `#FFFFFF` |
 | `c.drawing.story.0` | `#0B6290` | `#7FD4FF` |
 | `c.drawing.story.1` | `#A81E6C` | `#FF90C6` |
 | `c.drawing.story.2` | `#5B3FD6` | `#C0A2FE` |
@@ -359,6 +361,16 @@
 | `component.tip.touchIgnoreMs` | 800 |
 | `component.fab` | 52 |
 | `component.dockBtn` | 40 |
+| `component.toolbar.word` | 11 |
+| `component.toolbar.wordCol` | 10 |
+| `component.toolbar.wordLine` | 12 |
+| `component.toolbar.wordTrack` | -0.02 |
+| `component.toolbar.pic` | 24 |
+| `component.toolbar.cell` | 56 |
+| `component.toolbar.bar.w` | 24 |
+| `component.toolbar.bar.h` | 3 |
+| `component.toolbar.bar.r` | 2 |
+| `component.toolbar.mark` | 7 |
 | `component.tapeTick` | 16 |
 | `component.sheetRadius` | 24 |
 | `component.modalW` | 380 |

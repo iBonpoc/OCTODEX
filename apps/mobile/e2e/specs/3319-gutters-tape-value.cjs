@@ -5,7 +5,7 @@
  * at the foot red (`tape.value` = the theme's `status.bad.text`) and bold; a step of one mark (1/16″) gives the odd sixteenth its own red
  * label («n/16»). Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 /** `tape.value` per theme (packages/design-tokens: status.bad.text) and the old needle's red (must be gone) */
@@ -17,6 +17,7 @@ exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

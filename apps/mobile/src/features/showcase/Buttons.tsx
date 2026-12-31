@@ -10,7 +10,7 @@ import { Fab } from "@/nav/Fab";
 import { ActionBar, CardBar } from "@/ui/actionBar";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { PlateStat, SummaryPlate } from "@/ui/summaryPlate";
-import { Toolbar, ToolButton } from "@/ui/toolbar";
+import { Toolbar, ToolButton, type ToolbarFold } from "@/ui/toolbar";
 import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
@@ -95,12 +95,7 @@ export function ButtonsSection() {
         </View>
         <View testID="showcase-btn-toolbar" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.tools")}</T>
-          <Toolbar>
-            <ToolButton icon="pencil" label="Line" selected onPress={press} />
-            <ToolButton icon="downspout" label="Drop" selected={false} onPress={press} />
-            <ToolButton body="1" label="Floor 1" ring={c.drawing.story[0]} onPress={press} />
-            <ToolButton icon="trash" label="Delete" disabled onPress={press} />
-          </Toolbar>
+          <FoldingToolbar />
         </View>
         <View testID="showcase-btn-shrink" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.shrink")}</T>
@@ -276,6 +271,45 @@ export function ButtonsSection() {
         {/* #1822 (DS §8.0): the sign-in screen's buttons, live — Apple's own button only where Apple draws it (iPhone / iPad) */}
         {sample("social", t("c1822.dsNote"), <SocialButtons apple={socialButtons({ os: Platform.OS, appleAvailable: Platform.OS === "ios", googleWindow: true }).apple} google busy={false} onPress={press} />)}
       </Card>
+    </View>
+  );
+}
+
+/** the toolbar as it works (#5559): a press on the tool in use or on the floor folds the row out in place of the neighbours, the plate keeps its size; the words go to the plate above */
+function FoldingToolbar() {
+  const { t } = useI18n();
+  const { c } = useTheme();
+  const [tool, setTool] = useState<"look" | "line">("line");
+  const [kind, setKind] = useState(0);
+  const [floor, setFloor] = useState(0);
+  const [open, setOpen] = useState<"line" | "floor" | null>(null);
+  const close = () => setOpen(null);
+  const pic = ["pencil", "ruler", "compass"] as const;
+  const kinds = pic.map((icon, n) => ({ key: `k${n}`, icon, word: `Kind ${n + 1}`, selected: kind === n, onPress: () => { setKind(n); close(); } }));
+  const floors = [0, 1, 2, 3].map((n) => ({ key: `f${n}`, word: `Fl ${n + 1}`, bar: c.drawing.story[n]!, selected: floor === n, onPress: () => { setFloor(n); close(); } }));
+  const fold: ToolbarFold | null = !open ? null
+    : open === "floor" ? { at: "floor", head: { icon: "close", label: t("common.close"), onPress: close }, options: floors, onClose: close }
+    : { at: "line", head: { icon: "sliders", word: t("ds.cv.foldSet"), label: t("ds.cv.foldSet"), onPress: close }, options: kinds, onClose: close };
+  return (
+    <View style={{ gap: space[2], alignItems: "flex-start" }}>
+      <SummaryPlate label="86′" say={fold ? (open === "floor" ? `Fl ${floor + 1}` : `Line: Kind ${kind + 1}`) : undefined} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: close }}>
+        <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
+      </SummaryPlate>
+      <Toolbar
+        testID="showcase-fold"
+        fold={fold}
+        cells={[
+          { id: "look", icon: "eye", label: "Look", selected: tool === "look", onPress: () => setTool("look") },
+          { id: "line", icon: pic[kind], label: "Line", say: "Line", selected: tool === "line", opens: tool === "line", onPress: () => (tool === "line" ? setOpen("line") : setTool("line")) },
+          { id: "floor", body: `Fl ${floor + 1}`, bar: c.drawing.story[floor], label: `Floor ${floor + 1}`, opens: true, onPress: () => setOpen("floor") },
+          { id: "undo", icon: "undo", label: "Undo", onPress: close },
+          { id: "redo", icon: "redo", label: "Redo", disabled: true, off: true, onPress: close },
+          { id: "bin", icon: "trash", label: "Delete", disabled: true, off: true, onPress: close },
+        ]}
+        end={<View style={{ minHeight: size.hitMin, justifyContent: "center" }}><Icon name="grip" s={size.iconMd} color={c.ink} /></View>}
+      />
+      {/* one cell alone, with its word */}
+      <ToolButton icon="eye" label="Look" word selected={false} onPress={close} />
     </View>
   );
 }

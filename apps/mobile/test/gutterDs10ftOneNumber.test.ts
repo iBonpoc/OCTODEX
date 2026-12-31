@@ -46,7 +46,7 @@ const numbers = (d: ReturnType<typeof house>, over = toRulesOverride(undefined))
   const item = { id: "ds", kind: "material", name: "ds", unit: "ft", priceCents: 850, costCents: 850, vendorTaxBps: 0, markupBps: 0, attributes: matchAttrs(pipe) } as unknown as CatalogItem;
   const lines = linesFromParts(parts, [item], (p) => p.key, () => "l", "r", "m") as ModuleLine[];
   const spec = measureSpec(d, parts, { rules: over, m });
-  const sum = summaryOf(d, parts, null)!;
+  const sum = summaryOf(d, parts)!;
   const g = dsTotals(spec.ds);
   return {
     estimate: Number(lines.find((l) => l.source!.key.includes("part=downspout"))!.quantity),

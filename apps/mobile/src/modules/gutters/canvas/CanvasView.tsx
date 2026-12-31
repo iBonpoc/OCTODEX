@@ -67,8 +67,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
    * Not against the view the JS thread renders now: the two differ while a settle is on its way to the UI thread, and a commit taken
    * there before it would take that view twice (#1403, review: a finger lifts twice in one pinch → the drawing jumps).
    */
-  const commit = (S: number, Tx: number, Ty: number, bk: number, box: number, boy: number) => {
-    markMulti();
+  const commit = (S: number, Tx: number, Ty: number, bk: number, box: number, boy: number, /** one finger or the mouse moved it (#5521): the next tap is a tap */ one = false) => {
+    if (!one) markMulti();
     const t = { S, Tx, Ty };
     const z = now.current.zoom;
     const raw = bk > 0 ? commitRef({ k: bk, ox: box, oy: boy }, t, sent.current) : commitRef(now.current.view, t, []);
@@ -126,7 +126,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     "worklet";
     return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value, R: rawS.value };
   };
-  const put = (st: LiveState, req: Tf | null) => {
+  const put = (st: LiveState, req: Tf | null, one = false) => {
     "worklet";
     tx.value = st.Tx;
     ty.value = st.Ty;
@@ -134,18 +134,23 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     rawS.value = st.R ?? st.S;
     fx.value = 0;
     fy.value = 0;
-    if (st.seg && !seg.value) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
+    if (st.seg && !seg.value && !one) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
     seg.value = st.seg;
     nPinch.value = st.nPinch;
     nPan.value = st.nPan;
     if (st.edge !== 0 && st.edge !== edge.value) scheduleOnRN(edgeTick); // a tick on reaching a limit of the scale, once
     edge.value = st.edge;
-    if (req) scheduleOnRN(commit, req.S, req.Tx, req.Ty, vk.value, vox.value, voy.value); // with the view it is against here
+    if (req) scheduleOnRN(commit, req.S, req.Tx, req.Ty, vk.value, vox.value, voy.value, one); // with the view it is against here
   };
   const end = () => {
     "worklet";
     const st = state();
     put(st, endGesture(st));
+  };
+  const endOne = () => {
+    "worklet";
+    const st = state();
+    put(st, endGesture(st), true);
   };
   // The configs are made ONCE (again only if `panPointers` changes): RNGH 3 keys its handler on the config object
   // (useClonedAndRemappedConfig → useGesture's effect), and a new object on every render of the screen sent the config to the native
@@ -229,7 +234,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     const st = state();
     if (zoom) {
       put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, { scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y }), pinchLimit(kMin.value, kMax.value, vk.value)));
-    } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers));
+    } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers), true);
   };
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mouseEnd = () => {
@@ -246,7 +251,11 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
         idle.current = setTimeout(mouseEnd, WHEEL_IDLE_MS);
       },
       drag: (dx: number, dy: number) => scheduleOnUI(mouseFrame, false, dx, dy, 0, 0),
-      dragEnd: mouseEnd,
+      dragEnd: () => {
+        if (idle.current) clearTimeout(idle.current);
+        idle.current = null;
+        scheduleOnUI(endOne);
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [panPointers],

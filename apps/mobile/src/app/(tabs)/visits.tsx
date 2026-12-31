@@ -1,4 +1,5 @@
 import { joinAddress } from "@/features/addressLine";
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { Linking, Platform } from "react-native";
 import { visitUrgency } from "@/features/urgency";
 import { router } from "expo-router";
@@ -80,7 +81,7 @@ export default function Visits() {
       status: soon ? undefined : { status: st.status, label: t(st.label) },
       title: customer?.name ?? lead?.name ?? "—",
       // DS §12.12 «Дальше»: «работа · адрес» in one line, the route — the dark button of the pair; the «тройка цифр»; no hint
-      sub: [job?.title ?? lead?.service, addr].filter(Boolean).join(" · "),
+      sub: [job?.title ?? (lead ? leadWordsShort(lead, db.catalog) : undefined), addr].filter(Boolean).join(" · "),
       trio: [
         { value: focus.allDay ? t("plan5.allDay") : duration(focus.durationMin), label: t("w2a.onSite") },
         { value: t("w2a.ofN", { a: focus.checklist.filter((x) => x.done).length, b: focus.checklist.length }), label: t("w2a.checklist") },
@@ -174,7 +175,7 @@ export default function Visits() {
               testID="visits-row"
               lead={v.allDay ? { icon: "calendar" } : { time: hm.top, sub: hm.bottom || undefined }}
               title={customer?.name ?? lead?.name ?? "—"}
-              subtitle={[st && restShown[i] === "word" ? t(st.label) : null, job?.title ?? lead?.service].filter(Boolean).join(" · ")}
+              subtitle={[st && restShown[i] === "word" ? t(st.label) : null, job?.title ?? (lead ? leadWordsShort(lead, db.catalog) : undefined)].filter(Boolean).join(" · ")}
               status={st && restShown[i] === "pill" ? { status: st.status, label: t(st.label) } : undefined}
               onPress={() => router.push(`/visit/${v.id}`)}
             />

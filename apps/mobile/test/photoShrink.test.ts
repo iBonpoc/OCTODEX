@@ -56,7 +56,7 @@ vi.mock("../src/data/localFiles", () => ({
   keptHere: (u: string) => void kept.push(u),
 }));
 
-const { fitLongSide, prepareForCloud, prepPicked, shrinkPicked, PHOTO_LONG_SIDE, PHOTO_QUALITY, PHOTO_SMALL_SIDE, PHOTO_SMALL_QUALITY } = await import("../src/data/photoShrink");
+const { cutForPage, fitLongSide, prepareForCloud, prepPicked, shrinkPicked, PHOTO_LONG_SIDE, PHOTO_QUALITY, PHOTO_SMALL_SIDE, PHOTO_SMALL_QUALITY } = await import("../src/data/photoShrink");
 /** the file made, or the test fails (never the original) */
 const shrinkPhoto = async (img: { uri: string; width?: number; height?: number }) => {
   const r = await prepareForCloud(img, false);
@@ -289,5 +289,29 @@ describe("the crop (#3557): cut from the picked photo, then made smaller — onc
       Object.assign(g, { fetch: was[0], createImageBitmap: was[1], document: was[2] });
       URL.createObjectURL = was[3];
     }
+  });
+});
+
+describe("#5555: the photo of the client's page — cut to the house, at most 1600 px", () => {
+  beforeEach(() => void Object.assign(log, { cropped: [], src: { width: 2048, height: 1536 } }));
+  const px = { x: 100, y: 50, w: 1801, h: 1201 }, of = { w: 2048, h: 1536 };
+  it("exactly the pixels of the crop, then the long side to 1600; a new JPEG", async () => {
+    const r = await cutForPage("file:///kept.jpg", px, of, false);
+    expect(log.cropped).toEqual([{ originX: 100, originY: 50, width: 1801, height: 1201 }]);
+    expect(log.resized).toEqual([{ width: 1600, height: 1067 }]);
+    expect(log.saved).toEqual([{ compress: PHOTO_QUALITY, format: "jpeg" }]);
+    expect(r).toMatchObject({ ok: true, uri: "file:///out-1600x1067.jpg" });
+  });
+  it("the whole photo is made anew too, never the kept file itself; a small cut is not made larger", async () => {
+    expect(await cutForPage("file:///kept.jpg", { x: 0, y: 0, w: 2048, h: 1536 }, of, false)).toMatchObject({ ok: true, uri: "file:///out-1600x1200.jpg" });
+    log.resized = [];
+    expect(await cutForPage("file:///kept.jpg", { x: 0, y: 0, w: 900, h: 600 }, of, false)).toMatchObject({ ok: true, uri: "file:///out-900x600.jpg" });
+    expect(log.resized).toEqual([]);
+  });
+  it("a picture that stands otherwise than the crop was counted on (turned by its EXIF): not cut at all", async () => {
+    log.src = { width: 1536, height: 2048 };
+    expect((await cutForPage("file:///turned.jpg", px, of, false)).ok).toBe(false);
+    expect((await cutForPage("file:///turned.jpg", { x: 0, y: 0, w: 2048, h: 1536 }, of, false)).ok).toBe(false);
+    expect(log.saved).toEqual([]);
   });
 });

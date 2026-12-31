@@ -9,14 +9,14 @@ import type { Drawing } from "../geometry";
 import { dryChains } from "./checks";
 import { clipSegment } from "./labels";
 import type { Scene, SceneCap, SceneCorner, SceneDs, SceneRun } from "./scene";
-import { along, boxAt, boxesMeet, boxOf, dist, gone, hatch, hatchEnd, houseBand, insideCorner, mesh, mitre, mix, outsideCorner, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
+import { along, boxAt, boxesMeet, boxOf, dist, gone, hatch, hatchEnd, houseBand, cornerMark, cornerRound, mesh, mitre, mix, shield, signLine, smooth, unit, type Pt, type SignBox, type SignLine } from "./signShapes";
 
 export interface SignRun extends SignLine {
   id: string; src: SceneRun; w: number;
   /** the house's side: where its strokes lie (no word goes there), the strokes */ band: [Pt, Pt, Pt, Pt]; hatch: Pt[][];
-  mesh?: { ties: Pt[][]; mid: Pt[][] };
+  mesh?: { ties: Pt[][]; mid: Pt[][]; /** how far off the line its middle is, how wide it is, how far along the gutter it goes */ off: number; w: number; end: number };
   /** what comes off: beside the new gutter, or in its own place («Только снять»: there is no other line then) */
-  gone?: { line: [Pt, Pt]; crosses: Pt[][] };
+  gone?: { line: [Pt, Pt]; crosses: Pt[][]; /** how far off the line */ off: number };
 }
 export interface SignCorner { id: string; src: SceneCorner; at: Pt; /** none — no room for it at this zoom */ mark?: Pt[]; shield?: { q: Pt[]; ribs: Pt[][]; c: Pt } }
 export interface SignCap { id: string; src: SceneCap; at: Pt; bar: [Pt, Pt] }
@@ -30,6 +30,8 @@ export interface Signs {
   nearHouse: number;
   runs: SignRun[]; corners: SignCorner[]; caps: SignCap[]; ds: SignDs[]; groups: SignGroup[];
   handles: SignHandle[];
+  /** the end picked by itself (#5521): the middle and the half of its ring */
+  end?: { at: Pt; half: number };
   /** a gutter with nowhere for its water */
   warns: { id: string; at: Pt }[];
   /** where the water of the picked gutter goes */
@@ -42,6 +44,7 @@ export const ONE = S.one;
 
 export interface SignsIn extends Pick<Scene, "runs" | "corners" | "caps" | "ds"> {
   d: Drawing;
+  pickedEnd?: { id: string; end: 0 | 1 };
   /** the corners' gutters, by the corner's id */
   joints: ReadonlyMap<string, readonly { id: string; end: 0 | 1 }[]>;
   /** px to an inch */
@@ -87,7 +90,7 @@ export function buildSigns(q: SignsIn): Signs {
   const runOf = new Map(runs.map((r) => [r.id, r]));
   const ds: SignDs[] = q.ds.flatMap((x) => {
     const run = runOf.get(homes.get(x.id) ?? "");
-    return run ? [{ id: x.id, src: x, at: outP(x.at), run, size: x.lifted ? S.dsHeld : Math.max(S.dsMin, Math.min(base * (x.outlet ? S.outlet : 1), run.L / 3)) }] : [];
+    return run ? [{ id: x.id, src: x, at: outP(x.at), run, size: Math.max(S.dsMin, Math.min(base * (x.outlet ? S.outlet : 1), run.L / 3)) }] : [];
   });
   const free = ds.filter((x) => !x.src.lifted);
   for (const x of free) for (const o of free) if (o !== x) x.size = Math.max(S.dsMin, Math.min(x.size, dist(x.at, o.at) - S.pick));
@@ -104,9 +107,14 @@ export function buildSigns(q: SignsIn): Signs {
     groups.push({ id, of, one, box, at: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2] });
   }
   /** the marks that are drawn, as boxes */
-  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected && !x.src.lifted ? S.ring / 2 + 1 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
+  const taken: { p: Pt; r: number }[] = [...ds.filter((x) => !x.hidden).map((x) => ({ p: x.at, r: x.size / 2 + (x.src.selected || x.src.lifted ? S.ring / 2 + 1 : 0) })), ...groups.filter((g) => g.one).map((g) => ({ p: g.at, r: ONE }))];
   const offMarks = (b: SignBox) => !taken.some((m) => boxesMeet(b, boxAt(m.p, m.r * 2, m.r * 2), 0.5));
 
+  /** a corner's bracket, off the marks near it; an inside one lies on the house's side — the strokes start past it */
+  const brackets = new Map(joints.flatMap((j) => {
+    const leg = Math.min(mix(S.corner, near), j.room / 3), mark = cornerMark(j.at, cornerRound(j.c.kind === "in", j.out), j.d1, j.d2, (j.two ? S.run2 : 4) / 2 + mix(S.cornerGap, near), leg);
+    return leg >= S.least && offMarks(boxOf(mark, 1)) ? [[j, { mark, leg }] as const] : [];
+  }));
   for (const r of runs) {
     const cut = q.seen && clipSegment([...r.a], [...r.b], q.seen), seen: Pt = q.seen ? (cut ? [dist(r.a, cut[0]), dist(r.a, cut[1])] : [0, 0]) : [0, Infinity];
     const { src } = r, from = half(src) + 1.2, busy = ds.filter((x) => x.run === r).map((x) => [(x.at[0] - r.a[0]) * r.u[0] + (x.at[1] - r.a[1]) * r.u[1], x.size / 2 + S.pick] as const);
@@ -115,29 +123,21 @@ export function buildSigns(q: SignsIn): Signs {
       const c: Pt = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
       return [(c[0] - r.a[0]) * r.u[0] + (c[1] - r.a[1]) * r.u[1], (Math.abs(r.u[0]) * (b.x1 - b.x0) + Math.abs(r.u[1]) * (b.y1 - b.y0)) / 2 + S.pick] as const;
     });
-    const hf = hatchFrom(src), endOf = (p: Pt) => { const j = cornerAt(p); if (!j) return S.hatchEnd; const mine: Pt = p === r.a ? r.u : [-r.u[0], -r.u[1]], other = j.d1[0] === mine[0] && j.d1[1] === mine[1] ? j.d2 : j.d1; return hatchEnd(r, mine, other, hf + deep, S.hatchEnd); };
+    const hf = hatchFrom(src), endOf = (p: Pt) => { const j = cornerAt(p); if (!j) return S.hatchEnd; const mine: Pt = p === r.a ? r.u : [-r.u[0], -r.u[1]], other = j.d1[0] === mine[0] && j.d1[1] === mine[1] ? j.d2 : j.d1; return hatchEnd(r, mine, other, hf + deep, j.c.kind === "in" && brackets.get(j) ? brackets.get(j)!.leg + S.pick : S.hatchEnd); };
     r.hatch = hatch(r, { from: hf, w: deep, step: mix(S.hatchStep, nh), slant: mix(S.hatchSlant, nh) }, [endOf(r.a), endOf(r.b)], inWay, seen);
-    if (src.guard) r.mesh = mesh(r, near, from, r.L * src.guard, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen);
-    if (src.work !== "new") r.gone = gone(r, near, src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff, 1, seen);
+    if (src.guard) { const w = mix(S.mesh, near), end = r.L * src.guard; r.mesh = { ...mesh(r, near, from, end, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen), off: from + w / 2, w, end }; }
+    if (src.work !== "new") { const off = src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff; r.gone = { ...gone(r, near, off, 1, seen), off }; }
   }
 
-  const corners = joints.map(({ c, at, out, d1, d2, room, two }): SignCorner => {
-    const made: SignCorner = { id: c.id, src: c, at };
-    const gap = Math.min(...taken.map((m) => dist(m.p, at) - m.r - 1), 99);
-    if (c.kind === "in") {
-      const leg = Math.min(mix(S.cornerIn, near), room / 3, gap);
-      if (leg >= S.least) made.mark = insideCorner(at, d1, d2, leg);
-      if (c.splash) {
-        const into = unit([d1[0] + d2[0], d1[1] + d2[1]]), m0 = Math.max(Math.max(leg, 0) * Math.SQRT1_2 + mix(S.shieldOff, near), S.shieldFrom), h = mix(S.shieldH, near);
-        // (it lies over the filling of «2 DS» — the frame is only a ground; off the marks themselves)
-        for (let i = 0, l = mix(S.shield, near); i < 20; i++, l = Math.max(S.shieldLeast, l - S.shieldStep)) {
-          const t = shield(at, into, m0 + i * S.shieldStep, l, h);
-          if (offMarks(boxOf(t.q, 1))) { made.shield = t; break; }
-        }
+  const corners = joints.map((q0): SignCorner => {
+    const { c, at, d1, d2, room } = q0, made: SignCorner = { id: c.id, src: c, at, mark: brackets.get(q0)?.mark };
+    if (c.kind === "in" && c.splash) {
+      const into = unit([d1[0] + d2[0], d1[1] + d2[1]]), m0 = Math.max(Math.min(mix(S.corner, near), room / 3) * Math.SQRT1_2 + mix(S.shieldOff, near), S.shieldFrom), h = mix(S.shieldH, near);
+      // (it lies over the filling of «2 DS» — the frame is only a ground; off the marks themselves)
+      for (let i = 0, l = mix(S.shield, near); i < 20; i++, l = Math.max(S.shieldLeast, l - S.shieldStep)) {
+        const t = shield(at, into, m0 + i * S.shieldStep, l, h);
+        if (offMarks(boxOf(t.q, 1))) { made.shield = t; break; }
       }
-    } else {
-      const leg = Math.min(mix(S.cornerOut, near), room / 3), t = outsideCorner(at, out, d1, d2, (two ? S.run2 : 4) / 2 + mix(S.cornerGap, near), leg);
-      if (leg >= S.least && offMarks(boxOf(t, 1))) made.mark = t;
     }
     return made;
   });
@@ -150,14 +150,15 @@ export function buildSigns(q: SignsIn): Signs {
   });
 
   const handles: SignHandle[] = [], flow: Pt[][] = [];
-  for (const r of runs) if (r.src.selected && !r.src.lifted) {
+  for (const r of runs) if ((r.src.selected || q.pickedEnd?.id === r.id) && !r.src.lifted) {
     for (const end of [0, 1] as const) {
+      if (!r.src.selected && q.pickedEnd?.end !== end) continue; // an end picked by itself: its own handle
       const from = end ? r.b : r.a, j = cornerAt(from), dir = j ? unit(j.c.kind === "in" ? [-(j.d1[0] + j.d2[0]), -(j.d1[1] + j.d2[1])] : j.out) : end ? r.u : ([-r.u[0], -r.u[1]] as const);
       const sit = q.corners.some((c) => c.lifted) || q.caps.some((c) => c.lifted);
       if (!sit) handles.push({ id: j ? j.c.id : `cap:${r.id}:${end}`, runId: r.id, end, from, at: along(from, dir, j ? S.handleCorner : HANDLE_END), deg: (Math.atan2(dir[1], dir[0]) * 180) / Math.PI });
     }
     const own = ds.filter((x) => x.run === r);
-    if (!own.length || r.src.work === "remove") continue;
+    if (!own.length || !r.src.selected || r.src.work === "remove") continue;
     const n = Math.floor(r.L / Math.max(S.flowStep, r.L / 5)), off = r.src.work === "replace" || r.src.guard ? S.flowOff[1] : S.flowOff[0];
     for (let i = 0; i < n; i++) {
       const p = along(r.a, r.u, ((i + 0.5) * r.L) / n), to = own.reduce((a, b) => (dist(a.at, p) < dist(b.at, p) ? a : b)), dd = (to.at[0] - p[0]) * r.u[0] + (to.at[1] - p[1]) * r.u[1];
@@ -172,8 +173,38 @@ export function buildSigns(q: SignsIn): Signs {
     const r = chain.map((x) => runOf.get(x.id)!).reduce((a, b) => (b.L > a.L ? b : a));
     return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(hatchFrom(r.src) + deep + S.warnOff)) }];
   });
-  return { near, nearHouse: nh, runs, corners, caps, ds, groups, handles, warns, flow };
+  const pe = q.pickedEnd, pr = pe && runOf.get(pe.id), pc = pe && caps.find((c) => c.src.runId === pe.id && c.src.end === pe.end);
+  const end = pr && pe && !pr.src.lifted && !pc?.src.lifted ? { at: pc?.at ?? (pe.end ? pr.b : pr.a), half: (mix(S.cap, near) * 2 + S.ring) / 2 } : undefined;
+  return { near, nearHouse: nh, runs, corners, caps, ds, groups, handles, warns, flow, ...(end ? { end } : {}) };
 }
 
 /** the ends of the finger's reach on a handle: its square and a little */
 export const handleAt = (s: Signs | undefined, p: Pt): SignHandle | undefined => s?.handles.find((h) => Math.abs(p[0] - h.at[0]) <= HANDLE + S.reach && Math.abs(p[1] - h.at[1]) <= HANDLE + S.reach);
+
+/** the way of a sign beside its gutter, on the face's side: the guard's mesh, the old gutter's line (#5550) */
+export function signWay(r: SignRun, what: "old" | "guard"): [Pt, Pt] | undefined {
+  if (what === "old") return r.gone && r.src.work === "replace" ? r.gone.line : undefined;
+  return r.mesh && [along(r.a, r.n, r.mesh.off), along(along(r.a, r.n, r.mesh.off), r.u, r.mesh.end)];
+}
+/** the sign a finger is on (#5550, the founder: «появляется фильтр — я могу его выбрать, и так же… демонтаж»): beside the gutter, on its face's side. The gutter comes first:
+ *  it has `oldOff` there and up to the middle of its sign, the guard — up to the middle of the old one's (between the two it has no more room than from its own middle); from there outwards (its own stroke too) the sign is as wide as a finger. Nearer
+ *  to another gutter's line than to the sign — that gutter's (a parallel eave, 12–48″ off). The line itself, the house's side, an end — the gutter's */
+export function signAt(s: Signs | undefined, p: Pt, reach: number): { what: "old" | "guard"; id: string } | undefined {
+  let best: { what: "old" | "guard"; id: string; d: number } | undefined;
+  for (const r of s?.runs ?? []) {
+    const v: Pt = [p[0] - r.a[0], p[1] - r.a[1]], t = v[0] * r.u[0] + v[1] * r.u[1], out = v[0] * r.n[0] + v[1] * r.n[1];
+    // the old one's is the outer of the two
+    for (const what of ["old", "guard"] as const) {
+      const way = signWay(r, what), off = what === "old" ? r.gone?.off ?? 0 : r.mesh?.off ?? 0, d = Math.abs(out - off);
+      if (!way || t < 0 || t > dist(way[0], way[1]) || out < (what === "guard" && r.gone ? off : Math.max(off, S.oldOff) - S.oldW) || out > off + reach) continue;
+      if (!best || d < best.d) best = { what, id: r.id, d };
+      break;
+    }
+  }
+  return best && !s!.runs.some((r) => r.id !== best!.id && toLine(p, r) <= best!.d) ? { what: best.what, id: best.id } : undefined;
+}
+/** how far a point is from a gutter's line, its ends included */
+function toLine(p: Pt, r: SignRun): number {
+  const t = Math.min(r.L, Math.max(0, (p[0] - r.a[0]) * r.u[0] + (p[1] - r.a[1]) * r.u[1]));
+  return dist(p, along(r.a, r.u, t));
+}

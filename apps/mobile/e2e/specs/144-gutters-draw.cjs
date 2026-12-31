@@ -15,7 +15,7 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK, pickTool } = require("../gutters.cjs");
+const { pickStory, skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
@@ -35,6 +35,7 @@ exports.run = async (h) => {
   };
   const box = async () => p.getByTestId("draw-surface").boundingBox();
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -67,7 +68,7 @@ exports.run = async (h) => {
   const bar = await tid("draw-toolbar").innerText();
   const phone = (h.layout?.width ?? 390) < 600;
   h.expect(!/Gutter|Downspout|Назад|Вперёд|Этаж|Свойства/.test(bar), `no words on the toolbar (${bar.replace(/\n/g, " | ")})`);
-  for (const [id, w] of [["draw-tool-line", "Gutter"], ["draw-tool-ds", "Downspout"], ["draw-story", "Этаж"], ["draw-undo", "Назад"], ["draw-redo", "Вперёд"]]) {
+  for (const [id, w] of [["draw-tool-line", "Gutter"], ["draw-tool-ds", "Downspout"], ["draw-story", "этаж"], ["draw-undo", "Назад"], ["draw-redo", "Вперёд"]]) {
     const name = (await tid(id).getByRole("button").getAttribute("aria-label")) || "";
     h.expect(name.includes(w), `${id} is named «${w}» (${name})`);
   }
@@ -120,7 +121,7 @@ exports.run = async (h) => {
   await waitFor(async () => /Gutter/.test(await tid("draw-selected").innerText().catch(() => "")), "picked the run");
   const strokes = () => svg().locator("line:not([id^=halo])").evaluateAll((ls) => ls.map((l) => l.getAttribute("stroke")).join());
   const before = await strokes();
-  await tid("draw-story").click();
+  await pickStory(p, 2);
   await waitFor(async () => /2/.test(await tid("draw-story").innerText()), "the story button says 2 — the picked run's storey");
   await waitFor(async () => (await strokes()) !== before, "the picked run takes the colour of storey 2");
   await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: "Этаж 2" }).first().waitFor({ timeout: 5000 });

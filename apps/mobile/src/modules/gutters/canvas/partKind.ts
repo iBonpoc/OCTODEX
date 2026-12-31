@@ -5,7 +5,7 @@
  * has, not where they are. Pure.
  */
 import { dsFittings, type ElbowRules } from "./attrs";
-import { drawnLengthIn, type DrawnDownspout, type DrawnRun } from "../geometry";
+import { drawnLengthIn, guardInches, type DrawnDownspout, type DrawnRun } from "../geometry";
 
 /** `new` — goes up; `replace` — goes up and the old one comes off; `remove` — only comes off. «Stays as it is» is not in the drawing's data */
 export type PartWork = "new" | "replace" | "remove";
@@ -15,19 +15,19 @@ export const runWork = (r: Pick<DrawnRun, "attrs">): PartWork => (r.attrs.instal
 export const dsWork = (d: Pick<DrawnDownspout, "install" | "tearOff">, run?: Pick<DrawnRun, "attrs">): PartWork =>
   d.install === false || (run && runWork(run) === "remove") ? "remove" : d.tearOff ? "replace" : "new";
 
-/** how many elbows and offsets go up with a downspout, as the estimate counts them; an outlet alone, a Rain Chain and an old pipe have none */
+/** how many elbows — bought or bent on site — and offsets go up with a downspout, as the estimate counts them; an outlet alone, a Rain Chain and an old pipe have none */
 export function fittingsOf(d: DrawnDownspout, run?: Pick<DrawnRun, "attrs">, rules?: ElbowRules): { elbows: number; offsets: number } {
   if (d.outletOnly || d.chain || dsWork(d, run) === "remove") return { elbows: 0, offsets: 0 };
   const all = dsFittings(d, rules);
-  const n = (what: "elbow" | "offset") => all.reduce((s, f) => s + (f.what === what ? f.qty : 0), 0);
-  return { elbows: n("elbow"), offsets: n("offset") };
+  const n = (what: "elbow" | "bend" | "offset") => all.reduce((s, f) => s + (f.what === what ? f.qty : 0), 0);
+  return { elbows: n("elbow") + n("bend"), offsets: n("offset") };
 }
 
 type Line = Pick<DrawnRun, "a" | "b" | "lengthIn">;
 const lengthOf = (r: Line) => r.lengthIn ?? drawnLengthIn(r);
 /** the part of a gutter under a gutter guard, 0…1 from its start: the drawing holds the covered inches, not where they lie. 0 — no guard */
 export function guardShare(r: Line & Pick<DrawnRun, "attrs">): number {
-  const g = r.attrs.guardsIn;
+  const g = guardInches(r);
   if (typeof g !== "number" || !(g > 0) || runWork(r) === "remove") return 0;
   return Math.min(1, g / (lengthOf(r) || 1));
 }

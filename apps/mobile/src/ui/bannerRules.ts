@@ -41,8 +41,8 @@ export function dismissible(tone: BannerTone): boolean {
 
 export type BannerSlot = "action" | "dismiss";
 /**
- * Where the banner's words go (§15.3, Б9). The full banner: the action and the decision side by side — on the phone under the
- * text, from 820 at the right. The compact one (one line 44): from 820 the words stand right after the title; on the phone a word
+ * Where the banner's words go (§15.3, Б9). The full banner: the action and the decision under the text on every width, across the
+ * whole card (#5562, founder 31.12). The compact one (one line 44): from 820 the words stand right after the title; on the phone a word
  * next to the title cuts it to «Нет фото до н…» (design review of #4028), so the title keeps the line: every word goes into «⋯»,
  * and a press on the line itself is the action (`rowAction`), as a press on an iOS banner.
  */
@@ -71,7 +71,7 @@ export function bannerLayout(o: {
     return {
       inline: has,
       menu: [],
-      under: !o.side && has.length > 0,
+      under: has.length > 0,
       rowAction: false,
       chevron: false,
     };

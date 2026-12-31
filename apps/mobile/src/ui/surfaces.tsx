@@ -1191,7 +1191,9 @@ export function Screen({
       if (!sv) return void done?.();
       sv.measureInWindow((_sx, sy) => {
         node.measureInWindow((_x, y) => {
-          sv.scrollTo({ y: scrollTargetY({ offset: offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
+          // #5495: from where the page IS (the browser), not from the last scroll event: a jump made a moment after the page moved
+          // (a finger, the browser holding the view as a card grows above) read the old place and threw the page elsewhere
+          sv.scrollTo({ y: scrollTargetY({ offset: realTop() ?? offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
           // the scroll event of a jump comes a frame later: a caller that focuses a field waits for it (a scroll right after
           // the focus is a drag to «on-drag» keyboard dismiss, and the field loses it)
           if (done) requestAnimationFrame(() => requestAnimationFrame(done));

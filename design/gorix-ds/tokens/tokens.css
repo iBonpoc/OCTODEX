@@ -218,6 +218,16 @@
   --component-tip-touch-ignore-ms: 800;
   --component-fab: 52px;
   --component-dock-btn: 40;
+  --component-toolbar-word: 11;
+  --component-toolbar-word-col: 10;
+  --component-toolbar-word-line: 12;
+  --component-toolbar-word-track: -0.02;
+  --component-toolbar-pic: 24;
+  --component-toolbar-cell: 56;
+  --component-toolbar-bar-w: 24px;
+  --component-toolbar-bar-h: 3px;
+  --component-toolbar-bar-r: 2;
+  --component-toolbar-mark: 7px;
   --component-tape-tick: 16;
   --component-sheet-radius: 24;
   --component-modal-w: 380;
@@ -496,6 +506,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #B5433E;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #0B6290;
   --c-drawing-story-1: #A81E6C;
   --c-drawing-story-2: #5B3FD6;
@@ -570,6 +582,8 @@
     --c-drawing-photo-aim-mark: #FF0000;
     --c-drawing-photo-aim-edge: #FFFFFF;
     --c-drawing-photo-aim-shade: #000000;
+    --c-drawing-pick-flash-mark: #D65B55;
+    --c-drawing-pick-flash-edge: #FFFFFF;
     --c-drawing-story-0: #7FD4FF;
     --c-drawing-story-1: #FF90C6;
     --c-drawing-story-2: #C0A2FE;
@@ -644,6 +658,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #D65B55;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #7FD4FF;
   --c-drawing-story-1: #FF90C6;
   --c-drawing-story-2: #C0A2FE;

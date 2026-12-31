@@ -86,6 +86,9 @@ export const DS_KINDS = [
 ] as const;
 export type DsKind = (typeof DS_KINDS)[number];
 export const dsKindOf = (shape: string, style?: string): DsKind => DS_KINDS.find((x) => x.shape === shape && x.style === (style ?? "plain")) ?? DS_KINDS[0];
+/** the kinds a downspout is offered: the company's styles, and the one in hand; one pick sets both the shape and the style (the window's tiles, the toolbar's row) */
+export const dsKindsFor = (offered: readonly string[], now?: DsKind): DsKind[] => DS_KINDS.filter((x) => x.key === now?.key || offered.includes(x.style));
+export const dsKindPatch = (x: DsKind) => ({ shape: x.shape, dsStyle: x.style, chain: undefined });
 /** #495 а PR-2 (founder #4583 «А», П49): the fifth kind — a rain chain in the downspout's place (`DrawnDownspout.chain`); not a shape:
  *  the pipe's shape and style stay stored under it (back to a pipe — the one it was) */
 export const DS_CHAIN = { key: "chain", icon: "dsChain" } as const;
@@ -370,12 +373,20 @@ export function dsCode(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offset
   return s;
 }
 
+/** the bends of a downspout bent on site (a plain rectangular one with no elbow bought) — nothing to buy: the estimate, «Просмотр замера» and the paper say «Гиб по месту × 3» (`dsLine`), not elbows. 0 — ready elbows */
+export function siteBends(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "elbowBend"> & DsEnd, rules: ElbowRules = DEFAULT_GUTTER_RULES): number {
+  const shape = a.shape === "round" ? "round" : "rect";
+  return bendOf({ ...a, shape }) === "field" ? Object.values(elbowCounts(a, rules)).reduce((n, q) => n + Math.max(0, q), 0) : 0;
+}
+
 /** the same fittings one by one, for the words («3 elbow A», «1 offset 4″»; the designer's review of #5234: «AAA» tells a person nothing) */
-export type DsFitting = { what: "elbow" | "offset"; qty: number; /** the style's letter, the angle of a round one («45°»), an offset's inches («4″») */ of: string };
+export type DsFitting = { what: "elbow" | "bend" | "offset"; qty: number; /** the style's letter, the angle of a round one («45°»), an offset's inches («4″») */ of: string };
 export function dsFittings(a: Pick<DsAttrs, "shape" | "dsStyle" | "elbows" | "offsets" | "elbowBend"> & DsEnd, rules: ElbowRules = DEFAULT_GUTTER_RULES): DsFitting[] {
-  const round = a.shape === "round";
+  const round = a.shape === "round", bends = siteBends(a, rules);
   return [
-    ...Object.entries(elbowCounts(a, rules)).filter(([, q]) => q > 0).map(([s, qty]) => ({ what: "elbow" as const, qty, of: round ? `${s}°` : s })),
+    // (#5521 review: the canvas said «3 elbow A» of the bends, the window beside it — Elbow A 0)
+    ...(bends > 0 ? [{ what: "bend" as const, qty: bends, of: "" }] : []),
+    ...Object.entries(boughtElbowCounts(a, rules)).filter(([, q]) => q > 0).map(([s, qty]) => ({ what: "elbow" as const, qty, of: round ? `${s}°` : s })),
     ...(a.offsets ?? defaultOffsetsFor({ shape: round ? "round" : "rect", ...(a.bottom ? { bottom: a.bottom } : {}) }, rules)).filter((o) => o.qty > 0).map((o) => ({ what: "offset" as const, qty: o.qty, of: `${o.lengthIn}″` })),
   ];
 }

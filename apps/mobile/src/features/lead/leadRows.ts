@@ -4,10 +4,11 @@
  * - `leadWaitLabel` — how long the client waits for our reply, the StatusPill on the right of the row («12 мин»), null when it is not our reply;
  * - `leadRowLine` — the one line under the name: «где он сейчас · что нужно · город» (a new lead — only «что · город»: the pill says the wait).
  */
-import type { Lead } from "@/data/types";
+import type { CatalogItem, Lead } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { isClosedLead, leadStatusView, type LeadTurn } from "@/features/leads";
 import { waitShort } from "@/features/shortTime";
+import { leadWordsShort } from "@/features/lead/leadWords";
 
 type Tr = (k: DictKey, p?: Record<string, string | number>) => string;
 
@@ -28,16 +29,14 @@ export function leadWaitPlace(turn: LeadTurn): "pill" | "line" | null {
   return turn.status === "bad" ? "pill" : "line";
 }
 
-/** what the client asked for, short: the service, else the first words of the message */
-export function leadWhat(l: Pick<Lead, "service" | "message">, max = 32): string {
-  const s = (l.service ?? "").trim();
-  if (s) return s;
-  const m = (l.message ?? "").trim().replace(/\s+/g, " ");
+/** what the client asked for, short (#5091: `leadWordsShort` — message → service → the item's name), cut to the row */
+export function leadWhat(l: Pick<Lead, "service" | "message" | "serviceItemId">, max = 32, catalog?: readonly Pick<CatalogItem, "id" | "name">[]): string {
+  const m = leadWordsShort(l, catalog);
   return m.length > max ? `${m.slice(0, max - 1).trimEnd()}…` : m;
 }
 
 /** «Ответили · Interior painting · Arcadia»; the status word is left out for a new lead (the pill tells the wait) */
-export function leadRowLine(l: Lead, turn: LeadTurn, o: { t: Tr; day: (iso: string) => string; source?: string }): string {
+export function leadRowLine(l: Lead, turn: LeadTurn, o: { t: Tr; day: (iso: string) => string; source?: string; catalog?: readonly Pick<CatalogItem, "id" | "name">[] }): string {
   const { t } = o;
   const where =
     turn.kind === "snoozed"
@@ -49,7 +48,7 @@ export function leadRowLine(l: Lead, turn: LeadTurn, o: { t: Tr; day: (iso: stri
         : turn.kind === "reply" || l.status === "new" || l.status === "won" || isClosedLead(l)
           ? ""
           : t(leadStatusView[l.status].label);
-  return [where, leadWhat(l) || o.source, l.city].filter(Boolean).join(" · ");
+  return [where, leadWhat(l, 32, o.catalog) || o.source, l.city].filter(Boolean).join(" · ");
 }
 
 /** the one main step of the lead (object-cards «Лид», «Порядок главной в коде») */

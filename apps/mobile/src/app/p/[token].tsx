@@ -2,7 +2,7 @@ import { APP_NAME } from "@/config/product";
 import { telHref } from "@/features/contactLinks";
 import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
@@ -15,6 +15,7 @@ import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
 import { acceptPortal, afterRefusal, asSigned, fetchPortal, isOffline, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { pagePhotos } from "@/cloud/portalPhoto";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
@@ -249,6 +250,9 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   }, [back3ds.paid, data.invoices.length]);
   const [optionId, setOptionId] = useState<string | null>(null);
   const [addonIds, setAddonIds] = useState<string[]>([]);
+  // #5555: the photo under the drawing — by this link; the office's preview on its own phone has none (the drawing stands on white)
+  const remote = data.source === "cloud" && !view;
+  const photoOf = useMemo(() => (remote ? pagePhotos(token) : async () => undefined), [remote, token]);
 
   const approved = (data.status === "approved" || data.status === "awaiting_countersign") && data.approval; // E2a: the client has signed
   const chosen = approved ? data.approval!.optionId : optionId ?? mainOption(doc).id;
@@ -336,7 +340,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
       {/* being changed (#5381) — `UpdatingPage`, never here */}
       {data.status === "draft" ? null : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView photoOf={photoOf} doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">

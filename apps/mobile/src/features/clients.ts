@@ -2,6 +2,7 @@
  * Client card logic (docs/specs/04-clients-and-properties.md §4, §7): status label, tags, money, search, history,
  * who sees what. Pure — tested in test/clients.test.ts.
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { estimateCents } from "./estimate/sumText";
 import { isClientSigned } from "@/features/estimateStatus";
 import { joinAddress } from "@/features/addressLine";
@@ -189,7 +190,7 @@ export function clientHistory(db: DB, customerId: ID, role: Role): HistoryItem[]
   const money = canSeeClientMoney(role);
   const leadIds = new Set(db.leads.filter((l) => l.customerId === customerId).map((l) => l.id));
   for (const l of db.leads.filter((x) => x.customerId === customerId)) {
-    out.push({ id: `lead-${l.id}`, at: l.receivedAt, kind: "talk", icon: "inbox", title: "client.h.lead", detail: l.service ?? l.number, href: `/lead/${l.id}` });
+    out.push({ id: `lead-${l.id}`, at: l.receivedAt, kind: "talk", icon: "inbox", title: "client.h.lead", detail: leadWordsShort(l, db.catalog) || l.number, href: `/lead/${l.id}` });
   }
   for (const e of db.estimates.filter((x) => x.customerId === customerId)) {
     if (e.sentAt) out.push({ id: `est-sent-${e.id}`, at: e.sentAt, kind: "docs", icon: "send", title: "client.h.estimateSent", detail: e.title, href: `/estimate/${e.id}`, cents: money && !e.moneyHidden && !e.pricesHidden ? estimateCents(e) : undefined });

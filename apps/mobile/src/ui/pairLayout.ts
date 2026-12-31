@@ -44,6 +44,19 @@ export function keptPairLayout(buttons: readonly { label: string; icon?: boolean
 }
 
 /**
+ * #5562 (founder 31.12, DS Б9): the words of a `Banner` — always the two equal halves across the whole card, never «by words»
+ * on a wide column. A bigger system text (≥ `buttonRow.twoRowsFromScale`, DS §4.3) — a column; a label longer than its half at
+ * the usual text — `wrap` (two lines, as `keepRow`). Not measured yet — a row.
+ */
+export function halvesLayout(buttons: readonly { label: string; icon?: boolean }[], width?: number, fontScale = 1): "row" | "column" | "wrap" {
+  if (buttons.length < 2 || fontScale >= component.buttonRow.twoRowsFromScale) return "column";
+  if (!width) return "row";
+  const half = (width - space[2] * (buttons.length - 1)) / buttons.length;
+  // the halves have the small side padding (`space[2]`, not the lone button's `space[4]`)
+  return buttons.every((b) => buttonNeed(b.label, !!b.icon) - (space[4] - space[2]) * 2 <= half) ? "row" : "wrap";
+}
+
+/**
  * #4015 PR 5: the labels a pair is laid out by — the second's own, or the longest of the place's possible seconds (`layoutLabels`),
  * so a pair whose second changes with the place («Подписать здесь» ↔ «Смета») keeps one layout and nothing under it moves.
  */

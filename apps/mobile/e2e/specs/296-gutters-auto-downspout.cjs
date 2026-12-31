@@ -19,6 +19,7 @@ exports.run = async (h) => {
   const runsOf = async () => (await els()).filter((e) => e.kind === "run");
   const waitDs = (n, what) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "downspout").length === want, [KEY, n], { timeout: 8000 }).catch(async () => h.expect(false, `${what}: ${JSON.stringify((await dsOf()).map((s) => s.geom))}`));
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

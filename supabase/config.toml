@@ -39,6 +39,10 @@ verify_jwt = true
 [functions.stripe-pay]
 verify_jwt = false
 
+# Фото дома под чертежом на /p/ (#5555, docs/specs/46 §5.2): the client's browser has no JWT — the /p/ token is checked in public.portal_photo_open.
+[functions.portal-photo]
+verify_jwt = false
+
 # Вебхук Stripe (docs/specs/35, 20г): Stripe has no JWT — its signature over the raw body is checked first.
 [functions.stripe-webhook]
 verify_jwt = false

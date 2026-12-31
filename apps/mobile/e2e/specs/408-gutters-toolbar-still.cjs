@@ -5,7 +5,7 @@
  * very edge; the chip and the hints are above it. Here: the toolbar stays where it is while the chip comes and goes, and a gutter
  * right under the «Водосток» cell gets nothing from taps on the cell. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap, enableGutters } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -16,6 +16,7 @@ exports.run = async (h) => {
   const kinds = async () => (await els()).map((e) => e.kind).sort().join(",");
   const runs = (n, what) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === want, [KEY, n], { timeout: 8000 }).catch(() => h.expect(false, what));
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -132,7 +133,7 @@ exports.run = async (h) => {
   h.expect(!!ub && ub.x <= at[0] && ub.x + ub.width >= at[0] && Math.abs(ub.y + ub.height / 2 - at[1]) <= 12, `the second gutter passes under the cell (${JSON.stringify(ub)}, cell centre ${at})`);
   const before = await kinds();
 
-  // taps on the cell, one after another: the first picks the tool, the next (#4793: a press on the CHOSEN tool) opens «Новые водостоки» — a sheet on the
+  // taps on the cell, one after another: the first picks the tool, the next (#5559: a press on the CHOSEN tool, then on «Настройки» under it) opens «Новые водостоки» — a sheet on the
   // phone, the side column wider, closed before the next tap; the toolbar never moves, the gutter under the cell gets nothing
   const defaultsShown = () => [...document.querySelectorAll('[data-testid="draw-new-defaults"]')].some((e) => e.getClientRects().length > 0);
   for (const n of [1, 1, 1]) {
@@ -141,6 +142,10 @@ exports.run = async (h) => {
     await p.mouse.click(at[0], at[1]);
     await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-tool-ds"] [aria-pressed="true"]')].length > 0, null, { timeout: 3000 });
     if (was) {
+      // #5559: its kinds in place of the neighbours, the plate the same; one more tap on the same place — «Настройки»
+      await tid("fold-head").waitFor({ timeout: 4000 });
+      h.expect((await box("draw-toolbar")) === still, `the row folded out: the toolbar stays (${still} → ${await box("draw-toolbar")})`);
+      await p.mouse.click(at[0], at[1]);
       await p.waitForFunction(defaultsShown, null, { timeout: 5000 }).catch(() => h.expect(false, "a press on the chosen «Водосток»: its new ones' properties"));
       // «Новые водостоки» has «Закрыть / Сохранить» at the bottom, as a downspout's window (#2987): nothing changed — «Закрыть» closes at once
       if (h.layout.width > 390) await tid("attr-win-close").getByRole("button").click();

@@ -20,6 +20,8 @@ exports.run = async (h) => {
   await p.getByPlaceholder("Улица, дом, офис").last().fill("45 Oak St");
   await p.getByPlaceholder("Pasadena").last().fill("Glendale");
   // a new source — a person (#4368: the field starts empty — «Выберите источник», nothing guessed)
+  // #5091: the source is under «Ещё»
+  await p.getByTestId("new-lead-more").locator("visible=true").first().click();
   await p.getByTestId("new-lead-source").locator("visible=true").first().getByRole("button").first().click();
   await p.waitForTimeout(300);
   await h.sheet().getByRole("button", { name: "Новый источник" }).click();
