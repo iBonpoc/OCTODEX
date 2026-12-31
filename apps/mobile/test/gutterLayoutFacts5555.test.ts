@@ -16,7 +16,7 @@ const edit = (doc: EstimateDoc, has: string, f: (l: Line) => Partial<CustomLine>
   expect(by(doc, has).length).toBeGreaterThan(0);
   return { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.flatMap((l) => { if (!(l as Line).source?.key.split("|").includes(has)) return [l]; const x = f(l as Line); return x ? [{ ...l, ...x }] : []; }) })) } as EstimateDoc;
 };
-const NONE: OnPage & { none: true } = { none: true, runs: new Set(), ds: new Set(), corners: new Set(), optional: new Set(), proven: false };
+const NONE: OnPage & { none: true } = { none: true, runs: new Set(), ds: new Set(), corners: new Set(), optional: new Set(), feet: new Map(), proven: false };
 /** the numbers of the page and, from the other function, what is for the sender */
 const one = (doc: EstimateDoc, d: Drawing, id = "m1") => { const f = layoutFacts(doc, id, d).options[0]!; return { ...f.in, opt: f.optional, page: f.page ?? { ...NONE }, ...layoutDiffs(doc, id, d)[0]! }; };
 /** a thing of the catalog, as «Заменить» puts it in */

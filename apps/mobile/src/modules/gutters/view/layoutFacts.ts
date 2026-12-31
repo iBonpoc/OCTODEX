@@ -19,9 +19,10 @@ import type { EstimateDoc } from "@/data/types";
 import { guardShare } from "../canvas/partKind";
 import { storyOf } from "../canvas/scene";
 import { countsIn, KEY, sourceOf } from "../deletedLines";
-import { toMeasurement, type CornerChoice, type Drawing } from "../geometry";
+import { runLengthIn, toMeasurement, type CornerChoice, type Drawing, type DrawnRun } from "../geometry";
 import { matchKey } from "../prices";
 import { onPage, sound, type Story } from "./photoLayout";
+import { wholeLengths } from "./wholeLengths";
 
 /** a kind of gutter, downspout or guard: its line's name, the properties of its key (profile, size, material, colour …) for the small words in brackets — none of a replaced line */
 export interface KindFact { key: string; name: string; attrs: Record<string, string>; ft?: number }
@@ -53,6 +54,8 @@ export interface OnPage {
   optional: ReadonlySet<string>;
   /** the corners that are marked; of a corner the client may add — in `optional` too */
   corners: ReadonlySet<string>;
+  /** what each length read off the photo says, whole feet: together — the numbers printed under the drawing (`wholeLengths`). By the drawing: a number a person changed in a line changes no length */
+  feet: ReadonlyMap<string, number>;
   /** the lines are just what is drawn, and the option has no other gutters beside them. Not — a line is hidden, changed for another, in another unit or of another length: what is marked may be not what is paid for */
   proven: boolean;
 }
@@ -169,6 +172,17 @@ function drawnParts(drawing: Drawing, how: Counted = {}): Drawn {
 /** as many, whatever the kinds: as drawn, or each line up to a whole foot */
 const asMany = (l: readonly Piece[], d: readonly Piece[], is?: Is) => agrees(sum(l), sum(d), is) || sum(l).eq(d.reduce((n, x) => n.add(wholeFt(x.qty)), ZERO));
 
+/** the lengths of the page's gutters: by the line each is billed in — as the engine itself puts it — and by its storey */
+function feetOf(runs: readonly DrawnRun[], state: ReadonlyMap<string, State>, storyBy: ReadonlyMap<string, Story>, how: Counted): Map<string, number> {
+  const lines = new Map<string, string>();
+  const lineOf = (r: DrawnRun) => {
+    const { profile, size, material, gauge, finish, color, tbd } = r.attrs, k = JSON.stringify([profile, size, material, gauge, finish, color, tbd]);
+    if (!lines.has(k)) lines.set(k, computeGutterParts(toMeasurement({ runs: [r], downspouts: [] }, how.corner), how.rules).parts.find((p) => p.use !== "purchase" && p.section === "gutter" && p.unit === "ft")?.key ?? k);
+    return lines.get(k)!;
+  };
+  return wholeLengths(runs.filter((r) => state.has(r.id)).map((r) => { const s = state.get(r.id)!; return { id: r.id, ft: dec(runLengthIn(r)).div(12), byPhoto: !!r.byPhoto, line: `${s} ${lineOf(r)}`, floor: `${s} ${storyBy.get(r.id)}` }; }));
+}
+
 type Doc = Pick<EstimateDoc, "options">;
 type Page = ReturnType<typeof onPage>;
 /** a hidden line is in the estimate too: the client gets it, he is only not told. In the estimate, or his to add */
@@ -272,7 +286,7 @@ function pageOf(rows: readonly Row[], drawing: Drawing, page: Page, storyBy: Rea
   const pairs = ([["gutter", "install"], ["downspout", "dsWork"]] as const).every(([a, b]) => of(a).length > 0 === of(b).length > 0);
   const plain = !rows.some((r) => r.is && r.is !== "removal" && (r.hidden || r.unit || r.was !== undefined));
   return {
-    page: { runs: ids(runs, ...STATES), ds: ids(ds, ...STATES), corners: ids(corners, ...STATES), optional: new Set([...ids(runs, "optional"), ...ids(ds, "optional"), ...ids(corners, "optional")]), proven: same && pairs && plain && !others },
+    page: { runs: ids(runs, ...STATES), ds: ids(ds, ...STATES), corners: ids(corners, ...STATES), optional: new Set([...ids(runs, "optional"), ...ids(ds, "optional"), ...ids(corners, "optional")]), feet: feetOf(page.runs, runs, storyBy, how), proven: same && pairs && plain && !others },
     drawn, pipes, guarded: { in: ids(runs, "in"), optional: ids(runs, ...(sure("guard") ? ["optional" as const] : STATES)) },
   };
 }

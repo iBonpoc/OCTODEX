@@ -136,7 +136,7 @@ export function photoPages(t: Tr, doc: Pick<EstimateDoc, "options">, measurement
   return (facts.same ? facts.options.slice(0, 1) : facts.options).flatMap((f): PhotoPage[] => {
     const on = f.page;
     if (!on) return [];
-    const show = { runs: on.runs, ds: on.ds, optional: on.optional, corners: on.corners }, parts = tables(t, st, f, on);
+    const show = { runs: on.runs, ds: on.ds, optional: on.optional, corners: on.corners, feet: on.feet }, parts = tables(t, st, f, on);
     const some = (is: boolean) => [...on.runs].some((id) => on.optional.has(id) === is);
     const only = on.proven && some(false) ? { only: t(some(true) ? "mod.gutters.photoPage.onlyFilled" : "mod.gutters.photoPage.only") } : {};
     const notes = [...(o.rough ? [`${t("mod.gutters.pdf.byPhoto")}.`] : []), ...(o.source ? [o.source] : [])];

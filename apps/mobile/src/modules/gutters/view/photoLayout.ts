@@ -70,10 +70,13 @@ export function onPage(drawing: Drawing): { runs: DrawnRun[]; downspouts: DrawnD
   };
 }
 
-/** a length for the client: read off the photo — whole feet, up, by the estimate's own rule (`wholeFt`, the founder 26.12), entered by hand — as it was entered */
-export function clientLength(r: DrawnRun, fmt: LenFormat = "ftin"): string {
+/** a length for the client: read off the photo — whole feet, `feet` of `wholeLengths` (they add up to the total under the drawing), by itself — up as it is billed; entered by hand — as it was entered */
+export function clientLength(r: DrawnRun, fmt: LenFormat = "ftin", feet?: number): string {
   const n = runLengthIn(r);
-  return fmtLen(r.byPhoto && fmt === "ftin" ? wholeFt(dec(n).div(12)).toNumber() * 12 : n, fmt);
+  if (!r.byPhoto || fmt !== "ftin") return fmtLen(n, fmt);
+  const ft = feet ?? wholeFt(dec(n).div(12)).toNumber();
+  // (more walls under a foot than the total has feet)
+  return ft ? fmtLen(ft * 12, fmt) : "<1′";
 }
 
 type Pt = readonly [number, number];
@@ -107,7 +110,7 @@ const WAYS: readonly Pt[] = Array.from({ length: 24 }, (_, i) => [Math.cos((i * 
 const FAR = [2, 2.7, 3.5, 4.5, 6, 8, 10.5, 14, 18, 24];
 
 /** what of the drawing is shown: only these gutters and downspouts (all — no `show`), the numbers stay those of the whole drawing (`OnPage` of layoutFacts.ts) */
-export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string> }
+export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string>; /** whole feet of the lengths read off the photo (`wholeLengths`) */ feet?: ReadonlyMap<string, number> }
 
 export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoSheet, opts: { /** the size of the text; never under the sheet's own */ fs?: number; fmt?: LenFormat; show?: Show } = {}): PhotoLayout {
   const { runs, downspouts, corners, no, sideOf } = onPage(drawing), show = opts.show;
@@ -256,7 +259,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
 
   // a length with no place says its line's number, the length is in the table; still no place for a number or a D — the lines round it say numbers too (they are
   // narrower), a few more each time, at last all of them. The page kept is the one with the fewest words that have no place at all, then with the shortest table
-  const nos = pipes.map(dsWord), long = new Map(lines.map((l) => [l.r.id, lineWord(l, clientLength(l.r, opts.fmt), "length")])), short = new Map<string, Word>();
+  const nos = pipes.map(dsWord), long = new Map(lines.map((l) => [l.r.id, lineWord(l, clientLength(l.r, opts.fmt, show?.feet?.get(l.r.id)), "length")])), short = new Map<string, Word>();
   const numbered = (l: (typeof lines)[number]) => { let w = short.get(l.r.id); if (!w) short.set(l.r.id, (w = lineWord(l, String(l.no), "no"))); return w; };
   const spotOf = (w: Word): Pt => { const l = byRun.get(w.of); return l ? [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2] : pipes.find((d) => d.x.id === w.of)!.p; };
   const only = new Set<string>();
