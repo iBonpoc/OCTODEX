@@ -47,7 +47,7 @@ import { leadStatusToDb } from "@/cloud/statusMap";
 /** app lead status → public.leads.status */
 const dbStatus = (s: LeadStatus): string => leadStatusToDb[s];
 import { refreshDemoDates } from "./demoDates";
-import { canTrash, moveToTrash, restoreFromTrash, trashAfterRead, trashBlock, trashChain, trashParent } from "@/features/trash";
+import { moveToTrash, restoreFromTrash, trashAfterRead, trashChain, trashParent, trashCut } from "@/features/trash";
 import { makeSeed } from "./seed";
 import { normalizeDB } from "./normalize";
 import { peopleOf as clientPeople, cleanPeople, docLanguageFor, goesAt, leadPeopleOf, mainContact, nextClientNumber, peopleBaseOf, requestLanguage, withEstimateLanguage, withLanguageSource, withRequestLanguage } from "./people";
@@ -4936,7 +4936,7 @@ export function StoreProvider({
       },
       trashRecords: (kind, ids) => {
         const d0 = dbRef.current;
-        const go = [...new Set(ids)].filter((id) => canTrash(d0, role, kind, id) && !trashBlock(d0, kind, id));
+        const { go } = trashCut(d0, role, kind, ids);
         if (!go.length) return NO_UNDO;
         const at = new Date().toISOString();
         return mutate("trash.put", (d) => moveToTrash(d, kind, go, at, role), { k: "trash.put", kind, ids: go });

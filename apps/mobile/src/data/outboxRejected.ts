@@ -421,12 +421,15 @@ export function trashRefusals(item: OwnedItem, error: string, now: number, who: 
   const op = item.op;
   const no = (e as { no?: unknown } | null)?.no;
   if ((op.k !== "trash.put" && op.k !== "trash.restore") || op.ids.length < 2 || !Array.isArray(no)) return [];
-  return (no as { id: string; hint: string }[])
-    .filter((r) => op.ids.includes(r.id))
-    .flatMap((r) => {
-      const card = rejectedOf({ ...item, op: { ...op, ids: [r.id] } }, error, now, who, r.hint);
-      return card ? [{ ...card, id: `${item.id}-${r.id}` }] : [];
-    });
+  const card = (ids: string[], key: string, hint: unknown) => {
+    const c = rejectedOf({ ...item, op: { ...op, ids } }, error, now, who, hint);
+    return c ? [{ ...c, id: `${item.id}-${key}` }] : [];
+  };
+  const { whole = [], hint } = e as { whole?: readonly string[]; hint?: unknown };
+  return [
+    ...(no as { id: string; hint: string }[]).filter((r) => op.ids.includes(r.id)).flatMap((r) => card([r.id], r.id, r.hint)),
+    ...(whole.length ? card([...whole], "rest", hint) : []),
+  ];
 }
 /** where a subject (a note, a task, a message) lives */
 const subjectHref = (type: string, id: string): string | undefined =>

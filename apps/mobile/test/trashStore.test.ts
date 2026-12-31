@@ -57,6 +57,7 @@ import { StoreProvider } from "../src/data/store";
 import { makeSeed } from "../src/data/seed";
 import { PermanentError, TrashRefusal, type Op } from "../src/cloud/ops";
 import { laterOfRecord, withLaterOfRecord, type RejectedOp } from "../src/data/outboxRejected";
+import { NO_UNDO } from "../src/data/undo";
 import { conflictLabel } from "../src/features/estimateConflict";
 import type { DB, Expense, Lead, TrashEntry } from "../src/data/types";
 
@@ -242,6 +243,15 @@ describe("unit:trashStore — #5432", () => {
       await tick();
       expect(server.sends).toEqual([]);
     });
+    it("again, or an id the phone does not have: NO_UNDO, nothing in the queue", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await settle();
+      expect(put(r)).toBe(NO_UNDO);
+      expect(put(r, ["nobody"])).toBe(NO_UNDO);
+      await tick();
+      expect(server.sends).toHaveLength(1);
+    });
     it("offline: one record of the queue with all of them", async () => {
       const r = await signedIn(pack());
       put(r);
@@ -285,6 +295,14 @@ describe("unit:trashStore — #5432", () => {
       }
       expect((st(r).rejectedOps as RejectedOp[]).map((x) => x.href)).toEqual([`/lead/${P[0]}`, `/lead/${P[1]}`]);
     }, 30_000);
+    it("the second part of a long pack refused whole: the names of the first stay, one card for the rest", async () => {
+      const r = await signedIn(pack());
+      put(r);
+      await tick();
+      server.sends[0]!.d.reject(new TrashRefusal([{ id: P[0]!, hint: "trash_hasDocs" }], [P[1]!, P[2]!], refuse("trash_noRight") as PermanentError));
+      await settle();
+      expect((st(r).rejectedOps as RejectedOp[]).map((x) => [x.href, x.reason])).toEqual([[`/lead/${P[0]}`, "trash_hasDocs"], ["/leads", "trash_noRight"]]);
+    });
     it("the pack refused whole: one card, it opens the list", async () => {
       const r = await signedIn(pack());
       put(r);

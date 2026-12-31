@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useListPanel } from "@/nav/listPanel";
@@ -27,8 +27,9 @@ import { ListScreen } from "@/ui/templates";
 import { SelectBar } from "@/ui/selectBar";
 import { useListSelection, useMarks } from "@/ui/useListSelection";
 import { useConfirm } from "@/ui/confirmDialog";
-import { TRASH_NOTE, TRASH_WHY } from "@/features/useTrash";
-import { canTrash, trashBlock } from "@/features/trash";
+import { packSaid, TRASH_NOTE } from "@/features/trashPack";
+import { TRASH_WHY } from "@/features/useTrash";
+import { canTrash, trashBlock, packAfterAsk } from "@/features/trash";
 import { useHelp } from "@/features/help/useHelp";
 
 /** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
@@ -65,14 +66,13 @@ export default function Leads() {
   return <LeadsList />;
 }
 
-/** more than this many at once are asked about first (DS Б14, spec 38 §5.3) */
-const ASK_FROM = 20;
 const NONE: readonly string[] = [];
 
 function LeadsList() {
   useTick();
   const { t, day } = useI18n();
   const help = useHelp("leads");
+  const pickHelp = useHelp("leadsSelect");
   const helpAction = useHelp("leadsAction");
   const helpWork = useHelp("leadsWork");
   const store = useStore();
@@ -197,22 +197,29 @@ function LeadsList() {
   const openL = panel.openId ? db.leads.find((x) => x.id === panel.openId && canSeeLead(role, db.me, x)) : undefined;
   const shown = groups.flatMap((g) => g.rows.map((l) => l.id));
   const free = (id: string) => !trashBlock(db, "lead", id);
+  // 1280: the open card goes first — one Esc, one thing to leave (Б14)
+  const pick = () => {
+    if (panel.openId) panel.close();
+    sel.start();
+  };
+  // the question waits; what it is about may change meanwhile — read after the answer, not from this render
+  const now = useRef({ db, role });
+  now.current = { db, role };
   const remove = async () => {
     const ids = marks.marked;
-    if (ids.length > ASK_FROM) {
-      const yes = await ask({
-        testID: "leads-delete-many",
-        title: t("c5432.sel.ask", { n: ids.length }),
-        text: t("c5432.sel.askText"),
-        actions: [
-          { key: "no", label: t("common.cancel"), tone: "cancel", testID: "leads-delete-many-no" },
-          { key: "yes", label: t("c5432.delete"), tone: "danger", testID: "leads-delete-many-yes" },
-        ],
-      });
-      if (yes !== "yes") return;
-    }
+    const cut = await packAfterAsk("lead", ids, async () => (await ask({
+      testID: "leads-delete-many",
+      title: t("c5432.sel.ask", { n: ids.length }),
+      text: t("c5432.sel.askText"),
+      actions: [
+        { key: "no", label: t("common.cancel"), tone: "cancel", testID: "leads-delete-many-no" },
+        { key: "yes", label: t("c5432.delete"), tone: "danger", testID: "leads-delete-many-yes" },
+      ],
+    })) === "yes", () => now.current);
+    if (!cut) return;
     sel.cancel();
-    toast.show(t(ids.length === 1 ? "c5432.gone.lead" : "c5432.sel.gone", { n: ids.length }), store.trashRecords("lead", [...ids]));
+    const said = packSaid(cut, now.current.db);
+    toast.show(t(said.key, { ...said.params, ...(said.why ? { why: t(said.why).toLowerCase() } : {}) }), store.trashRecords("lead", cut.go));
   };
   const marks = useMarks(sel, sel.active ? shown.filter(free) : NONE, () => void remove());
   const newLead = () => router.push("/lead/new");
@@ -238,9 +245,10 @@ function LeadsList() {
           { key: "trash", label: t("c5432.trash"), icon: "trash" as const, testID: "leads-more-trash" },
           ...(role === "director" ? [{ key: "settings", label: t("c5432.leadSettings"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
         ]}
-        onMore={(k) => (k === "select" ? sel.start() : router.push(k === "trash" ? "/settings/trash" : "/company/leads"))}
+        onMore={(k) => (k === "select" ? pick() : router.push(k === "trash" ? "/settings/trash" : "/company/leads"))}
         selection={{
           active: sel.active,
+          help: pickHelp,
           pickTitle: t("c5432.sel.leads"),
           count: marks.marked.length,
           allPicked: marks.all,

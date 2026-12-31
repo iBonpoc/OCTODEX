@@ -7,7 +7,7 @@
  * С5. More than 20 (120 leads) — asked first; all go, all come back. С6. Sales have no «Выбрать».
  */
 const { listSearch } = require("../listSearch.cjs");
-const { escOnPage } = require("../sheet.cjs");
+const { escOnPage, pressEscUntilClosed } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -72,6 +72,13 @@ exports.run = async (h) => {
   await h.expectText(/Выбрано: 2/, "С1 two marked");
   h.expect(new URL(p.url()).pathname === "/leads" && !new URL(p.url()).searchParams.get("open"), `С1 a press does not open (${p.url()})`);
   h.expect((await n()) === 2, "С1 how many go");
+  // «?» of the mode stands where the list's stands
+  await p.getByRole("button", { name: /^Справка: Выбрано/ }).locator("visible=true").first().click();
+  await h.sheet().filter({ hasText: "Бледные удалить нельзя" }).first().waitFor({ timeout: 5000 });
+  await clear("Бледные удалить нельзя");
+  await h.shot("help");
+  await pressEscUntilClosed(p);
+  h.expect((await n()) === 2, "Esc closed the «?», the marks stay");
   // С2
   h.expect(/Есть смета/.test(await tid("lead-row-sel-3").innerText()), "С2 the reason on the card");
   await tid("lead-row-sel-3").click();
@@ -110,6 +117,16 @@ exports.run = async (h) => {
   await leads(1, 4);
   await undo();
   await leads(5, 0);
+  // Б14, 1280: the card open beside the list goes when picking starts — one Esc leaves the mode, nothing is under it
+  if (p.viewportSize().width >= 1280) {
+    await tid("lead-row-sel-0").click();
+    await tid("list-panel").waitFor({ timeout: 5000 });
+    await start();
+    await p.waitForFunction(() => !new URL(location.href).searchParams.get("open"), null, { timeout: 5000 });
+    await escOnPage(p);
+    await gone("leads-select-delete");
+    h.expect((await p.getByTestId("list-panel").locator("visible=true").count()) === 0, "one Esc and the list is clean");
+  }
   // С4
   const two = async () => {
     await start();

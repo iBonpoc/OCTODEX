@@ -31,6 +31,8 @@ export interface ListSelectionView {
   /** the title before anything is marked («Выберите лиды») */
   pickTitle: string;
   count: number;
+  /** the mode's own «?» — what can be picked, what happens to it; in the place of the list's */
+  help?: TemplateHelp;
   allPicked: boolean;
   onAll: () => void;
   onCancel: () => void;
@@ -199,7 +201,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   return (
     <Screen
       testID={p.testID}
-      help={sel ? undefined : p.help}
+      help={sel ? sel.help : p.help}
       title={title}
       subtitle={p.subtitle}
       onRefresh={onRefresh}

@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: { fn: string; args: unknown }[] = [];
 const writes: string[] = [];
-let answer: { data: unknown; error: unknown } = { data: [], error: null };
+let answer: { data: unknown; error: unknown; status?: number } = { data: [], error: null };
+/** the answers of a pack sent in parts, in order; then `answer` */
+let parts: (typeof answer)[] = [];
 let estimate: Record<string, unknown> = {};
 const chain = (table: string): Record<string, unknown> => {
   let write = false;
@@ -19,7 +21,7 @@ const chain = (table: string): Record<string, unknown> => {
   return c;
 };
 vi.mock("../src/cloud/client", () => ({
-  supabase: { from: (t: string) => chain(t), rpc: (fn: string, args: unknown) => (calls.push({ fn, args }), Promise.resolve(answer)) },
+  supabase: { from: (t: string) => chain(t), rpc: (fn: string, args: unknown) => (calls.push({ fn, args }), Promise.resolve(parts.shift() ?? answer)) },
 }));
 
 import { applyOp, type Op } from "../src/cloud/ops";
@@ -57,6 +59,17 @@ describe("unit:opsTrash — #5432", () => {
     await applyOp({ k: "trash.put", kind: "lead", ids }, "c", "u");
     expect(calls.map((x) => (x.args as { p_ids: string[] }).p_ids.length)).toEqual([500, 120]);
     expect(calls.flatMap((x) => (x.args as { p_ids: string[] }).p_ids)).toEqual(ids);
+  });
+  it("the second part refused whole: the names of the first are kept with it; no answer — the plain failure, the pack goes again", async () => {
+    const ids = Array.from({ length: 620 }, (_, i) => `l${i}`);
+    const send = () => applyOp({ k: "trash.put", kind: "lead", ids }, "c", "u").then(() => null, (x: unknown) => x);
+    const first = { data: [{ id: "l3", ok: false, reason: "hasDocs" }], error: null };
+    parts = [first, { data: null, error: { message: "permission denied", code: "42501" }, status: 403 }];
+    expect(await send()).toMatchObject({ code: "42501", status: 403, no: [{ id: "l3", hint: "trash_hasDocs" }], whole: ids.slice(500) });
+    parts = [first, { data: null, error: { message: "busy" }, status: 503 }];
+    const e = await send();
+    expect(e).toMatchObject({ status: 503 });
+    expect(e).not.toHaveProperty("no");
   });
   it("С5: a save of an estimate that is in «Корзина»: refused with its own reason, no version is written", async () => {
     estimate = { status: "draft", current_version_id: "v0", customer_id: "c1", property_id: "p1", deleted_at: "2026-12-30T00:00:00Z" };

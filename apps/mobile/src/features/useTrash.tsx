@@ -9,6 +9,7 @@ import type { MenuItem } from "@/ui/overlays";
 import { useToast } from "@/ui/overlays";
 import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
 import { canTrash, trashBlock, type ClientHas, type TrashBlock } from "./trash";
+import { TRASH_NOTE } from "./trashPack";
 
 /** what the toast says after «Удалить» */
 export const TRASH_GONE = {
@@ -16,11 +17,6 @@ export const TRASH_GONE = {
   task: "c5432.gone.task", expense: "c5432.gone.expense", catalog_item: "c5432.gone.catalog",
 } as const satisfies Record<TrashKind, DictKey>;
 
-/** the second line of the pale «Удалить» */
-export const TRASH_NOTE = {
-  signed: "c5432.note.signed", sentOnce: "c5432.note.sent", hasEstimate: "c5432.note.estimate", booked: "c5432.note.booked",
-  wasBooked: "c5432.note.wasBooked", measured: "c5432.note.measured", hasDocs: "c5432.note.hasDocs",
-} as const satisfies Record<TrashBlock, DictKey>;
 /** …and what the press says; what to do — the screen's `way`, or the same words */
 export const TRASH_WHY = {
   signed: "c5432.why.signed", sentOnce: "c5432.why.sent", hasEstimate: "c5432.why.estimate", booked: "c5432.why.booked",
