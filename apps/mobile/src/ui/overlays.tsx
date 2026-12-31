@@ -38,7 +38,7 @@ import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
-import { LOOK } from "./formLook";
+import { FRAME_MARK, LOOK } from "./formLook";
 import { ChoiceMark } from "./choiceMark";
 import { SheetHead } from "./templates/screenHeader";
 
@@ -290,12 +290,12 @@ export function Menu<K extends string>({
               accessibilityLabel={it.note ? `${it.label}. ${it.note}` : it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
+              style={[{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }, FRAME_MARK && it.selected ? { marginHorizontal: space[2], paddingHorizontal: space[2] - component.floatField.focusW, borderWidth: component.floatField.focusW, borderColor: c.acc, borderRadius: radius.field, backgroundColor: c.surf2 } : null]}
             >
-              {checks ? (LOOK ? <ChoiceMark selected={!!it.selected} /> : <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View>) : null}
+              {checks && !FRAME_MARK ? (LOOK ? <ChoiceMark selected={!!it.selected} /> : <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View>) : null}
               {it.lead ?? null}
-              <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
-                <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
+              <View style={fit && !FRAME_MARK ? { flexShrink: 1 } : { flex: 1 }}>
+                <T v="body" w={fit && it.selected && !FRAME_MARK ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
                   {it.label}
                 </T>
                 {it.note ? (
@@ -306,6 +306,7 @@ export function Menu<K extends string>({
                   </View>
                 ) : null}
               </View>
+              {FRAME_MARK && checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
               {it.icon ? (
                 <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>

@@ -1,8 +1,8 @@
-import { LOOK } from "./formLook";
+import { FRAME_MARK, LOOK } from "./formLook";
 import { ChoiceMark } from "./choiceMark";
 import { useId } from "react";
 import { Platform, View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
+import { component, radius, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { CheckMark } from "./checkMark";
 import { Avatar } from "./controls";
@@ -94,7 +94,7 @@ export function ChoiceRow({
       accessibilityLabel={choiceSaid(title, subtitle, choiceShowsValue(shape) ? value : undefined)}
       accessibilityHint={hint}
       {...(web && hint ? ({ "aria-describedby": hintId } as object) : null)}
-      style={{
+      style={{ 
         minHeight,
         flexDirection: "row",
         alignItems: "center",
@@ -102,6 +102,7 @@ export function ChoiceRow({
         paddingHorizontal: space[4],
         paddingVertical: space[2],
         opacity: dim || off ? component.dimOpacity : 1,
+        ...(LOOK && FRAME_MARK && kind === "choice" && selected ? { borderWidth: component.floatField.focusW, borderColor: c.acc, borderRadius: radius.field, backgroundColor: c.surf2, marginHorizontal: space[1], marginVertical: space[1], paddingHorizontal: space[4] - space[1] - component.floatField.focusW } : null),
       }}
     >
       {lead && "icon" in lead ? (
@@ -140,7 +141,9 @@ export function ChoiceRow({
           </T>
         </View>
       ) : null}
-      {LOOK && kind === "choice" ? (
+      {LOOK && FRAME_MARK && kind === "choice" ? (
+        <View style={{ width: size.iconMd, alignItems: "center" }}>{selected ? <Icon name="check" s={size.iconMd} color={c.ink} /> : null}</View>
+      ) : LOOK && kind === "choice" && !FRAME_MARK ? (
         <ChoiceMark multiple={multiple} selected={!!selected} testID={testID && selected ? `${testID}-check` : undefined} />
       ) : acc === "check" ? (
         <View style={{ width: size.iconMd, alignItems: "center" }}>

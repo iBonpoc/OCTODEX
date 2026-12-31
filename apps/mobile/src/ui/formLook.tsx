@@ -14,6 +14,8 @@ export const LOOK: FormLook = (() => {
     return null;
   }
 })();
+/** «frame» — без квадратиков: выбранная строка подсвечена, рамка acc, «✓» справа; иначе квадрат / радио */
+export const FRAME_MARK: boolean = typeof localStorage !== "undefined" && localStorage.getItem("octo.proto.mark") === "frame";
 /** prototype values: in the product they become tokens */
 export const PROTO = { fieldH: 56, rowH: 52, mainH: 52, labelSize: 13 } as const;
 
@@ -43,7 +45,7 @@ export function RowCard({ children }: { children: ReactNode }) {
 export function AddRow({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   return (
-    <Press testID={testID} onPress={onPress} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.hitMin, paddingHorizontal: space[3] }}>
+    <Press testID={testID} onPress={onPress} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: size.hitMin, paddingHorizontal: LOOK === "A" ? space[3] : 0 }}>
       <Icon name="plus" s={size.iconMd} color={c.accText} />
       <T v="body" w="semibold" style={{ color: c.accText }}>{label}</T>
     </Press>

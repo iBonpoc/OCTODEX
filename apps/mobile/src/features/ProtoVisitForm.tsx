@@ -1,5 +1,5 @@
 // ПРОТОТИП #5562 — не вливать: запись на выезд. Расчёты занятости не менялись (freeSlots, overlaps). Строки по-русски — в продукте i18n.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { component, radius, size, space } from "@octo/design-tokens";
 import type { ID } from "@/data/types";
@@ -103,6 +103,13 @@ export function ProtoVisitFields({ f, planner, noteLabel, openWho }: { f: Form; 
   const [all, setAll] = useState(false);
   const range = (v: { start: string; durationMin: number }) => `${time(v.start)}–${time(new Date(Date.parse(v.start) + v.durationMin * 60_000).toISOString())}`;
   const people = usePeople(f.day, f.startMin, f.duration, f.exceptId, f.allDay);
+  // прототип: по умолчанию свободный (в продукте сейчас — тот, кто ведёт лид, правило Р3 — решить отдельно); только новая запись
+  useEffect(() => {
+    const first = people[0];
+    const now = people.find((p) => p.key === f.techIds[0]);
+    if (!f.exceptId && f.techIds.length === 1 && now && first && now.rank > 0 && first.rank === 0) f.toggleTech(first.key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // выбранные видны всегда, остальные места — свободным первым
   const chosen = f.techIds.map((id) => people.find((p) => p.key === id)!).filter(Boolean);
   const rest = people.filter((p) => !f.techIds.includes(p.key));
@@ -132,7 +139,7 @@ export function ProtoVisitFields({ f, planner, noteLabel, openWho }: { f: Form; 
         <View style={{ gap: space[1] }}>
         <SelectField<string> testID="vf-who" icon="user" label={t("sch.tech")} value={whoValue === "v" ? "v" : null} placeholder={whoText} items={[{ key: "v", label: whoText }]} onOpen={openWho} opens="list" onChange={() => {}} />
           {worst ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], paddingLeft: space[3] }}>
               <Icon name={worst.status.icon} s={size.iconXs} color={worst.status.tone === "neutral" ? c.mut : c.status[worst.status.tone].text} />
               <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>{chosen.length > 1 ? `${worst.title}: ` : ""}{worst.status.text}</T>
             </View>

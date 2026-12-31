@@ -127,7 +127,7 @@ export function ProtoTaskForm(p: any) {
     />
   );
   return (
-    <Sheet visible={p.visible} onExited={p.onExited} onClose={p.onClose} title={page ? "Когда" : p.value.id ? "Задача" : "Новая задача"} onBack={page ? () => setPage(false) : undefined} dirty={p.dirty} onSave={p.trySave} more={page ? undefined : p.more} footer={footer}>
+    <Sheet visible={p.visible} onExited={p.onExited} onClose={p.onClose} title={page ? "Когда" : p.value.id ? "Задача" : "Новая задача"} onBack={page ? () => setPage(false) : undefined} help={page ? undefined : { body: "Задача — дело с исполнителем: что сделать, к чему оно относится и когда. Со временем или на весь день видна в Календаре." }} dirty={p.dirty} onSave={p.trySave} more={page ? undefined : p.more} footer={footer}>
       {body}
     </Sheet>
   );

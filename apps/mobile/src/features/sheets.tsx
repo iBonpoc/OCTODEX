@@ -47,7 +47,7 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
     toast.show(gone.length ? `${said} · ${t("acct.takenOff", { names: gone.join(", ") })}` : said, undo);
   };
   return (
-    <Sheet visible={!!v} onClose={onClose} title={t("plan.assignTo")}>
+    <Sheet visible={!!v} onClose={onClose} title={t("plan.assignTo")} help={LOOK ? { body: "Отметьте, кто поедет на выезд. Свободные — сверху." } : undefined}>
       {/* several people — rows with a check, not «✓ » in the text (spec 56 §3 row 7, §9.3 №4); the load of the day under each */}
       {LOOK ? <ProtoAssign visit={v} picked={picked} onChange={setPicked} /> : (
       <OptionRows<ID>

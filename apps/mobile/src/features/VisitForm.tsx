@@ -293,7 +293,7 @@ export function VisitFormSheet({
   };
   return (
     <>
-      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={who ? "Мастер" : title} onBack={who ? () => setWho(false) : undefined} dirty={f.dirty} onSave={f.past ? undefined : save}
+      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={who ? "Мастер" : title} help={LOOK && !who ? { body: "Выберите день и время, затем мастера. Клиент увидит окно прибытия — оно показано над кнопкой." } : undefined} onBack={who ? () => setWho(false) : undefined} dirty={f.dirty} onSave={f.past ? undefined : save}
         footer={LOOK ? (who ? <Button testID="vf-who-done" label={`Готово · ${f.techIds.length}`} size="bar" full onPress={() => setWho(false)} /> : <View style={{ gap: space[2] }}><VisitSummary f={f} /><Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /></View>) : undefined}>
         {LOOK && who ? <WhoPage f={f} /> : (<>
           <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />

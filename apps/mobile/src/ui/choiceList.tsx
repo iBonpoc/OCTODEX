@@ -1,3 +1,4 @@
+import { FRAME_MARK } from "./formLook";
 import { Children, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -24,7 +25,7 @@ export function ChoiceGroup({ children, leadSlot = 0, testID }: { children: Reac
       <View testID={testID}>
         {rows.map((r, i) => (
           <View key={i}>
-            {i ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd, marginLeft: inset }} /> : null}
+            {i && !FRAME_MARK ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.bd, marginLeft: inset }} /> : null}
             {r}
           </View>
         ))}
