@@ -395,7 +395,9 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
           </View>
         </View>
       ) : "initials" in lead ? (
-        <Avatar initials={lead.initials} s={component.avatar.md} />
+        <View style={pale}>
+          <Avatar initials={lead.initials} s={component.avatar.md} />
+        </View>
       ) : "time" in lead ? (
         // minWidth, not width: a larger system text grows the column (and pushes the name) instead of cutting «10:20» or running into
         // the name (#3655, DS §4.3); the hours of a group still stand in one column at the usual size

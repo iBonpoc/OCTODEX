@@ -7,6 +7,7 @@
  * С5. More than 20 (120 leads) — asked first; all go, all come back. С6. Sales have no «Выбрать».
  */
 const { listSearch } = require("../listSearch.cjs");
+const { escOnPage } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -98,8 +99,17 @@ exports.run = async (h) => {
   await gone("leads-select-delete");
   await leads(5, 0);
   await start();
-  await p.keyboard.press("Escape");
+  await escOnPage(p);
   await gone("leads-select-delete");
+  // web keys (Б14): Ctrl + A marks all, Delete deletes; «Вернуть» brings them back
+  await start();
+  await p.keyboard.press("Control+a");
+  await h.expectText(/Снять все/, "С3 Ctrl + A — all");
+  h.expect((await n()) >= 4, "С3 Ctrl + A — all that may go");
+  await p.keyboard.press("Delete");
+  await leads(1, 4);
+  await undo();
+  await leads(5, 0);
   // С4
   const two = async () => {
     await start();
@@ -137,7 +147,7 @@ exports.run = async (h) => {
   await undo();
   await leads(120, 0);
   // С6
-  await p.evaluate(() => localStorage.setItem("octo.role.v1", JSON.stringify("sales")));
+  await h.seed("octo.role.v1", "sales");
   await h.go("/leads");
   await menu();
   h.expect((await p.getByTestId("leads-more-select").locator("visible=true").count()) === 0, "С6 the office's only");

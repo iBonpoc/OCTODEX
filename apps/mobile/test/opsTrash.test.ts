@@ -44,6 +44,20 @@ describe("unit:opsTrash — #5432", () => {
     expect(isTrashRefusal(e)).toBe(true);
     expect(isTrashRefusal({ hint: "trash_refused" })).toBe(false);
   });
+  it("a pack: every refused one is named with its own reason; one of the moment — the pack is tried again", async () => {
+    answer = { data: [{ id: "a", ok: false, reason: "hasDocs" }, { id: "b", ok: true, reason: null }, { id: "c", ok: false, reason: "noRight" }], error: null };
+    const send = () => applyOp({ k: "trash.put", kind: "lead", ids: ["a", "b", "c"] }, "c", "u").then(() => null, (x: unknown) => x);
+    expect(await send()).toMatchObject({ hint: "trash_hasDocs", no: [{ id: "a", hint: "trash_hasDocs" }, { id: "c", hint: "trash_noRight" }] });
+    answer = { data: [{ id: "a", ok: false, reason: "hasDocs" }, { id: "c", ok: false, reason: "refused" }], error: null };
+    expect(isTrashRefusal(await send())).toBe(false);
+  });
+  it("more than the server takes at once (500) goes in parts", async () => {
+    answer = { data: [], error: null };
+    const ids = Array.from({ length: 620 }, (_, i) => `l${i}`);
+    await applyOp({ k: "trash.put", kind: "lead", ids }, "c", "u");
+    expect(calls.map((x) => (x.args as { p_ids: string[] }).p_ids.length)).toEqual([500, 120]);
+    expect(calls.flatMap((x) => (x.args as { p_ids: string[] }).p_ids)).toEqual(ids);
+  });
   it("С5: a save of an estimate that is in «Корзина»: refused with its own reason, no version is written", async () => {
     estimate = { status: "draft", current_version_id: "v0", customer_id: "c1", property_id: "p1", deleted_at: "2026-12-30T00:00:00Z" };
     const doc = { options: [{ id: "o1", name: "A", lines: [] }], settings: { tax: { enabled: false, rateBps: 0, groups: {} }, deposit: { kind: "none" }, discount: null } };

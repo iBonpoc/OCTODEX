@@ -246,7 +246,7 @@ function LeadsList() {
           allPicked: marks.all,
           onAll: marks.onAll,
           onCancel: sel.cancel,
-          bar: <SelectBar picked={marks.marked.length} actions={[{ key: "delete", label: t("c5432.delete"), icon: "trash", bad: true, n: marks.marked.length, onPress: () => void remove(), testID: "leads-select-delete" }]} />,
+          bar: <SelectBar picked={marks.marked.length} action={{ label: t("c5432.delete"), icon: "trash", bad: true, onPress: () => void remove(), testID: "leads-select-delete" }} />,
         }}
         empty={
           <Empty

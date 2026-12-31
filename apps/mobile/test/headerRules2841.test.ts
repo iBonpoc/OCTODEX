@@ -36,7 +36,9 @@ describe("#2841 the back label", () => {
 describe("#2841 titles", () => {
   it("a list title has no number", () => {
     const s = read("src/ui/templates/ListScreen.tsx");
-    expect(s).toMatch(/const title = p\.title;/);
+    // the one exception — DS Б14 «Выбрано: 3»: only while the list picks (`sel` = selection.active), never the number of records
+    expect(s).toMatch(/const sel = p\.selection\?\.active \? p\.selection : undefined;/);
+    expect(s).toMatch(/const title = sel \? \(sel\.count \? t\("c5432\.sel\.n", \{ n: sel\.count \}\) : sel\.pickTitle\) : p\.title;/);
     expect(s).not.toMatch(/count\?: number/);
   });
   it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice (#5105, inv1) — the work big, its number over it, the client under it", () => {
