@@ -3,7 +3,8 @@
  * end cap и удалять её одну»). A tap on a free end with a cap picks that end; 🗑 then takes the cap off (the end stays a free
  * end «без заглушки», as its sheet's row does) and the gutter stays. Pure: the canvas screen keeps the picked end.
  */
-import { findCorners, runEnds, type Drawing } from "../geometry";
+import { findCorners, runEnds, sameStory, type Drawing } from "../geometry";
+import type { Lift } from "./edit";
 
 export type PickedEnd = { id: string; end: 0 | 1 } | null;
 
@@ -19,6 +20,17 @@ export function isFreeEnd(d: Pick<Drawing, "runs">, id: string, end: 0 | 1): boo
   const r = d.runs.find((x) => x.id === id), found = findCorners(d);
   return !!r && !found.some((c) => c.runs.some((x) => x.id === id && x.end === end)) && (!!r.noCap?.[end] || runEnds(d, found)[id]?.[end]?.kind === "cap");
 }
+
+/** an end the finger can pull: free, with its cap or without, and no other gutter standing right at it (a straight joint is not pulled apart: a line goes on from it) */
+export function canPull(d: Pick<Drawing, "runs">, id: string, end: 0 | 1): boolean {
+  const r = d.runs.find((x) => x.id === id);
+  if (!r || !isFreeEnd(d, id, end)) return false;
+  const p = end ? r.b : r.a, near = (q: readonly [number, number]) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= 1;
+  return hasCap(d, id, end) || !d.runs.some((o) => o.id !== id && sameStory(o, r) && (near(o.a) || near(o.b)));
+}
+
+/** what is the picked one once `x` is taken by a hold: an end is picked itself, not left on what was picked before (🗑 took the old end's cap off instead of the gutter) */
+export const endOfLift = (x: Lift): PickedEnd => (x.kind === "end" ? { id: x.id, end: x.end } : null);
 
 /** what 🗑 removes: the picked end's cap (none on it — nothing: the end is picked, not its gutter), else the picked element (a gutter, a downspout), else nothing */
 export function deleteTarget(d: Pick<Drawing, "runs">, selected: string | null, end: PickedEnd): { kind: "cap"; id: string; end: 0 | 1 } | { kind: "element"; id: string } | null {

@@ -31,13 +31,13 @@ export function lineBox({ a, b }: Extract<PickShape, { kind: "line" }>) {
   return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const, x: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + y, y, r: radius.checkbox, deg: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI };
 }
 
-export function PickFlash({ of, w, h, pad, turnDeg }: { of: PickShape; w: number; h: number; pad: number; turnDeg: number }) {
+export function PickFlash({ of, w, h, pad, turnDeg, onOver }: { /** it has been seen: not shown again for the same pick */ onOver: () => void; of: PickShape; w: number; h: number; pad: number; turnDeg: number }) {
   const { mark, edge } = useTheme().c.drawing.pickFlash;
   const still = useReducedMotion(), o = useSharedValue(0), [over, setOver] = useState(false);
   useEffect(() => {
     if (still) return;
     o.value = withSequence(withTiming(S.pickFlashOp, { duration: S.pickFlashMs / 3 }), withTiming(0, { duration: (S.pickFlashMs * 2) / 3 }));
-    const id = setTimeout(() => setOver(true), S.pickFlashMs);
+    const id = setTimeout(() => { setOver(true); onOver(); }, S.pickFlashMs);
     return () => clearTimeout(id);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useAnimatedStyle(() => ({ opacity: o.value }));

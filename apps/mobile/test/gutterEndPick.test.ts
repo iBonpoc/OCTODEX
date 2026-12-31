@@ -3,8 +3,8 @@
  * 🗑 with a cap picked takes the cap off, the gutter stays; with the gutter picked (its body) — the gutter.
  */
 import { describe, expect, it } from "vitest";
-import { deleteTarget, hasCap } from "../src/modules/gutters/canvas/endPick";
-import { setCapOff } from "../src/modules/gutters/canvas/edit";
+import { canPull, deleteTarget, endOfLift, hasCap } from "../src/modules/gutters/canvas/endPick";
+import { liftTarget, setCapOff } from "../src/modules/gutters/canvas/edit";
 
 const run = (id: string, a: [number, number], b: [number, number], noCap?: [boolean, boolean]) => ({ id, a, b, attrs: { story: 1 } as never, ...(noCap ? { noCap } : {}) });
 const one = { runs: [run("r", [0, 0], [240, 0])], downspouts: [] } as never;
@@ -31,5 +31,20 @@ describe("a cap picked on its own (#1855)", () => {
     expect(deleteTarget(setCapOff(one, "r", 1, true), "r", { id: "r", end: 1 })).toBeNull(); // the end is picked, not its gutter (#5521; red before: the gutter went)
     expect(deleteTarget(one, "d", { id: "r", end: 1 })).toEqual({ kind: "element", id: "d" });
     expect(deleteTarget(one, null, { id: "r", end: 1 })).toBeNull();
+  });
+  it("an end without its cap is pulled as one with it; a straight joint is not (#5546, red before: the drawing went under the finger)", () => {
+    const bare = setCapOff(one, "r", 1, true);
+    expect(canPull(one, "r", 1)).toBe(true);
+    expect(canPull(bare, "r", 1)).toBe(true);
+    expect(liftTarget(bare, [240, 0], 10)).toEqual({ kind: "end", id: "r", end: 1 });
+    const joint = { runs: [run("r", [0, 0], [240, 0]), run("s", [240, 0], [480, 0])], downspouts: [] } as never;
+    expect(canPull(joint, "r", 1)).toBe(false);
+    expect(canPull(setCapOff(joint, "r", 1, true), "r", 1)).toBe(false);
+    expect(canPull(corner, "r", 1)).toBe(false);
+  });
+  it("what a hold takes is the picked one itself: an end — that end, anything else — no end stays picked (#5546)", () => {
+    expect(endOfLift({ kind: "end", id: "r", end: 0 })).toEqual({ id: "r", end: 0 });
+    expect(endOfLift({ kind: "run", id: "r" })).toBeNull();
+    expect(endOfLift({ kind: "ds", id: "d" })).toBeNull();
   });
 });

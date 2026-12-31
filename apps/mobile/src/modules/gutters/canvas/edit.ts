@@ -4,6 +4,7 @@
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
 import { overBody } from "./grab";
+import { canPull } from "./endPick";
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
@@ -1120,7 +1121,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number, /** what is under th
     // a joint of three ends (#4096): taken whole
     return jointEnds(d, corner.at, d.runs.find((r) => r.id === h.id)).length >= 3 ? { kind: "joint", id: h.id, at: corner.at } : null;
   }
-  return runEnds(d, found)[h.id]?.[h.end]?.kind === "cap" ? { kind: "end", id: h.id, end: h.end } : null;
+  return canPull(d, h.id, h.end) ? { kind: "end", id: h.id, end: h.end } : null;
 }
 
 /** a one-finger stroke in progress */

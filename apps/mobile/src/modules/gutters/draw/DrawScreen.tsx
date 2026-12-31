@@ -52,7 +52,7 @@ import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate"
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
-import { deleteTarget, hasCap, isFreeEnd, type PickedEnd } from "../canvas/endPick";
+import { canPull, deleteTarget, endOfLift, hasCap, isFreeEnd, type PickedEnd } from "../canvas/endPick";
 import { PickFlash, pickShape } from "../canvas/PickFlash";
 import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
@@ -418,9 +418,9 @@ function DrawCanvas() {
   /** a finger (or the mouse) touched the screen: from now the view is the person's, it never fits itself again (rule 27) */
   const touched = useRef(false);
   /** …and whether it was before this touch */
-  const mine = useRef(false);
+  const mine = useRef(false); // …already before this very press (`pick`): the wheel and the keyboard say it too, no touch comes first
   const onTouchView = useCallback((v: PlanView) => {
-    touched.current = true;
+    touched.current = mine.current = true;
     setView(v);
   }, []);
   // a pinch or a pan commits through `onTouchView`: the view is the person's even if the touch never reached the JS responder (#1667 review)
@@ -456,7 +456,7 @@ function DrawCanvas() {
     const { drawing: d, size: s } = cur.current;
     const moves = (normAngle(live.r.value) || 0) !== end;
     if (moves && s.w > 0 && d.runs.length) {
-      touched.current = true; // the person's view now: it does not fit itself back unturned
+      touched.current = mine.current = true; // the person's view now: it does not fit itself back unturned
       // the same whole-drawing view as the opening's, at that turn (#4243, #5149): a full round comes back to it
       setView(fit(d, s, end));
     }
@@ -737,6 +737,7 @@ function DrawCanvas() {
     haptics.light();
     heldDs.current = target.kind === "ds" ? target.id : null;
     setSelected(target.id);
+    setPickedEnd(endOfLift(target));
     setLifted(target);
   };
   // made once (#1403): a new config on every render registered the gesture again, in the middle of a pinch too
@@ -783,7 +784,7 @@ function DrawCanvas() {
       const goUnder = () => {
         panAt.current = [e.absoluteX, e.absoluteY];
         panned.current = true;
-        touched.current = true;
+        touched.current = mine.current = true;
       };
       if (tl === "view") return goUnder(); // «Смотреть» (#5546, founder 30.12: «отключить все функции… просто свободно его двигать»): over a part and after a hold too
       const p0 = plan(downAt.current[0], downAt.current[1]);
@@ -818,7 +819,7 @@ function DrawCanvas() {
             takeTick({ kind: "corner", id: endHere.id, cornerId: corner.id }); // picked up (already, if the hold ran out first: #1272)
             return;
           }
-          if (!corner && runEnds(d, findCorners(d))[endHere.id]?.[endHere.end]?.kind === "cap") {
+          if (!corner && canPull(d, endHere.id, endHere.end)) {
             dragRef.current = { kind: "pull", id: endHere.id, end: endHere.end, before: d, from: p0, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
             setSelected(endHere.id);
             takeTick({ kind: "end", id: endHere.id, end: endHere.end }); // picked up (already, if the hold ran out first: #1272)
@@ -848,7 +849,7 @@ function DrawCanvas() {
       if (grab === "draw") {
         const a = strokeStart(d, h, p0, tolIn());
         // on the picked gutter's ring (a free end): along the gutter it is a pull, across it a new gutter (decided on the first move)
-        const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && runEnds(d, findCorners(d))[h.id]?.[h.end]?.kind === "cap";
+        const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && canPull(d, h.id, h.end);
         dragRef.current = { kind: "line", a, from: p0, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
         setGhost({ a, b: a });
         return;
@@ -1071,6 +1072,7 @@ function DrawCanvas() {
       if (lab?.id === "ruler") return liftTap.current ? undefined : ruler.current.press();
       if (lab?.id.startsWith("len:")) {
         setSelected(lab.id.slice(4));
+        setPickedEnd(null); // the length is the gutter's: its end picked before is not the picked one any more
         // 820/1280: the column on the right already holds this gutter's length (its tape) — no window over it, one place to edit
         // (design-review #3066 №13); 390: the length window
         if (!cur.current.wide) setLenEdit(lab.id.slice(4));
@@ -2466,6 +2468,8 @@ function DrawCanvas() {
   /** the drawn layers reach past the canvas when it may turn (#2988): its corners are never empty */
   const pad = size.w > 0 ? turnPad(size.w, size.h) : 0;
   const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
+  // once for a pick: what is taken or drawn meanwhile does not bring the outline a second time (#5546)
+  useEffect(() => { if (lifted || ghost) setFlash(0); }, [lifted, ghost]);
   const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner) : null;
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
@@ -2502,7 +2506,7 @@ function DrawCanvas() {
       at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] as const,
       free: open2,
       not: compassBox,
-      name: from !== undefined && from !== s.runId ? `${name} · Gutter № ${nos.run.get(s.runId) ?? ""}` : name,
+      name: from !== undefined && from !== s.runId ? `${name} · ${t("mod.gutters.outlet.splashOn", { n: nos.run.get(s.runId) ?? "" })}` : name,
       far: [`${way.arrows[0]} ${len[0]}`, `${len[1]} ${way.arrows[1]}`] as const,
     };
   })();
@@ -2539,7 +2543,7 @@ function DrawCanvas() {
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
               {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={rulerSeen.b && toScreen(view, rulerSeen.b)} aim={!!planRuler.aim} red={planRuler.open} w={size.w} h={size.h} pad={pad} /> : null}
               {scene ? <SvgPainter overPhoto={!!planNode} scene={scene} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} testID="draw-svg" /> : null}
-              {flashOf ? <PickFlash key={flash} of={flashOf} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} /> : null}
+              {flashOf ? <PickFlash key={flash} onOver={() => setFlash(0)} of={flashOf} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} /> : null}
               {gA && gB && !planRuler.waits ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>
