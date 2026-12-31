@@ -1,3 +1,4 @@
+import { RowCard } from "@/ui/formLook";
 import { useEffect, useRef, useState } from "react";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { View } from "react-native";
@@ -274,7 +275,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
             </T>
           </View>
         )}
-        <PayMethodField {...way.field} label={t("rcpt.method")} testID="pay-method" />
+        <RowCard><PayMethodField {...way.field} label={t("rcpt.method")} testID="pay-method" /></RowCard>
         {hasRef && !fixed ? (
           <TextField type="identifier" value={ref} onChangeText={setRef} label={t("inv.reference")} placeholder={t("proto.money.pay.ref")} />
         ) : null}

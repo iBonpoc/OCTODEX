@@ -1,3 +1,4 @@
+import { RowCard } from "@/ui/formLook";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -188,8 +189,9 @@ export default function CatalogItemScreen() {
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
-          <TextField type="title" value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" required />
+          <TextField type="title" headline value={it.name} onChangeText={(v) => set({ name: v })} label={t("cat.name")} float testID="catalog-name-field" required />
         </View>
+        <RowCard>
         {/* #5146 А5 (founder 23.12: «описание видит клиент… должно быть под названием») */}
         <View testID="catalog-desc">
           <TextField type="text" multiline rows={1} value={it.description ?? ""} onChangeText={(v) => set({ description: v || undefined })} label={t("cat.desc")} float />
@@ -220,6 +222,7 @@ export default function CatalogItemScreen() {
             onChange={(u) => (u === OWN ? setPickedOwn(true) : (setPickedOwn(false), set({ unit: u })))}
           />
         </FieldRow>
+        </RowCard>
         {locked ? (
           <View testID="catalog-kind-locked">
             <T v="caption" tone="mut">{t("cat.kind.locked")}</T>
@@ -237,7 +240,7 @@ export default function CatalogItemScreen() {
       {it.kind === "service" || it.kind === "labor" || (it.kind === "material" && noCosts) ? (
         <FieldGroup block>
           {/* #5146: who sees costs — the cost of a labour or a service too, and what it leaves */}
-          <FieldRow testID="catalog-price-cost">
+          <RowCard><FieldRow testID="catalog-price-cost">
             <View testID="catalog-price">
               {/* #1807: counted by the server from a cost this person does not see — shown, not changed */}
               {/* #4740: the label inside the field, as every field (founder 19.12 #4729) — not a caption over it */}
@@ -251,7 +254,7 @@ export default function CatalogItemScreen() {
                 <MoneyField zeroEmpty={it.costCents === undefined} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} onChange={(c) => set({ costCents: c })} onClear={() => set({ costCents: undefined })} label={t("cat.costOwn")} float />
               </View>
             )}
-          </FieldRow>
+          </FieldRow></RowCard>
           {locked ? (
             <View testID="catalog-price-locked">
               <T v="caption" tone="mut">{t("price.fromCost.locked")}</T>

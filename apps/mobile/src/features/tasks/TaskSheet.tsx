@@ -26,6 +26,8 @@ import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { SUBJECT_KIND, subjectLink, taskAssignees, taskPlaces, taskSubject } from "./tasks";
 import { goneId } from "@/features/team";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { LOOK, RowCard } from "@/ui/formLook";
+import { ProtoTaskForm } from "./ProtoTaskForm";
 
 /**
  * The one task form (docs/specs/13 §3.7, 20 §7): what it is tied to (on top, opens it — a saved task's, not from its own screen,
@@ -122,6 +124,15 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
   const go = subjectLink(s?.href, { saved: !!value.id, here });
   const places = draft.subjectId ? [] : taskPlaces(db, role, placeQuery).slice(0, 20);
 
+  if (LOOK)
+    return (
+      <ProtoTaskForm
+        {...{ visible, onExited, onClose, dirty, trySave, draft, value, title, setTitle, dueAt, setDueAt, mode, setMode, day, setDay, startMin, setStartMin, duration, setDuration, description, setDescription, assigneeId, setAssigneeId, people, form, s, go, toggleDone }}
+        places={taskPlaces(db, role, "")}
+        setSubject={setSubject}
+        more={trash.items.length ? <MoreButton items={trash.items} onMore={trash.run} testID="task-more" /> : undefined}
+      />
+    );
   return (
     <Sheet visible={visible} onExited={onExited} onClose={onClose} title={value.id ? t("task.edit") : t("task.new")} dirty={dirty} onSave={trySave} more={trash.items.length ? <MoreButton items={trash.items} onMore={trash.run} testID="task-more" /> : undefined}>
       <View style={{ gap: space[3] }}>

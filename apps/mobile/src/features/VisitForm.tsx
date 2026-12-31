@@ -95,6 +95,8 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
 }
 
 /** the fields, top to bottom as in §7.1: date → person (with the day's load) → time (free slots) → length → note → warnings → summary */
+import { LOOK, RowCard } from "@/ui/formLook";
+
 export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
   const { db, role } = useStore();
   const planner = canPlan([role]);
@@ -107,6 +109,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
   };
   return (
     <View style={{ gap: space[3] }}>
+      {LOOK === "A" ? <ProtoVisitRows f={f} planner={planner} techs={techs} load={load} noteLabel={noteLabel} /> : (<>
       {/* the day — one row, the calendar opens under it (DS А7, spec 56 §3: «день в форме — DateField»); the company's days */}
       <DateField
         testID="vf-date"
@@ -171,6 +174,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
         </Field>
       ) : null}
+      </>)}
       {f.warnings.map((w) => (
         <StatusNote key={w.key} tone="warn">
           {w.key === "busy" ? t("vf.warn.busy", { ranges: w.visits.map(range).join(", ") }) : t(`vf.warn.${w.key}` as DictKey)}
@@ -188,6 +192,31 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       {/* what the client is told (§7.1 п. 8): the window from the start, company time zone (П4a) */}
       <T v="caption" tone="mut">{f.allDay ? t("job5.clientDay") : clientSees(f.value.start, db, t)}</T>
     </View>
+  );
+}
+
+/** прототип #5562, вид A: дата, начало и длительность — строки одной карточки; мастера — второй; заметка — строкой */
+function ProtoVisitRows({ f, planner, techs, load, noteLabel }: { f: ReturnType<typeof useVisitForm>; planner: boolean; techs: { id: ID; name: string }[]; load: (id: ID) => string; noteLabel: boolean }) {
+  const { t, time } = useI18n();
+  const [note, setNote] = useState(!!f.note);
+  return (
+    <>
+      {f.allDay ? null : <FreeWindows f={f} />}
+      <RowCard>
+        <DateField testID="vf-date" label={t("sch.date")} value={f.day} quick={false} onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }} />
+        {f.allDay ? null : <SelectField<string> testID="vf-start" label={t("sch.start")} value={String(f.startMin)} items={f.startItems.map((s) => ({ key: String(s.minute), label: time(atMinute(f.day, s.minute)) }))} onChange={(k) => f.setMinute(Number(k))} />}
+        {f.allDay ? null : <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />}
+      </RowCard>
+      {f.allowAllDay ? <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} /> : null}
+      {planner ? (
+        <View style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("sch.tech")} · {t("vf.techsHint")}</T>
+          <OptionRows<string> multiple testID="vf-tech" label={t("sch.tech")} items={techs.map((m) => ({ key: m.id, title: m.name, subtitle: load(m.id) }))} value={f.techIds}
+            onChange={(ids) => { const id = ids.find((x) => !f.techIds.includes(x)) ?? f.techIds.find((x) => !ids.includes(x)); if (id) f.toggleTech(id); f.setMinute(null); }} />
+        </View>
+      ) : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
+      {noteLabel ? (note ? <RowCard><TextField type="note" value={f.note} onChangeText={f.setNote} label={t("lead.book.note")} /></RowCard> : <View style={{ alignSelf: "flex-start" }}><Button testID="vf-note-add" variant="ghost" tone="acc" icon="plus" label="Добавить заметку мастеру" onPress={() => setNote(true)} /></View>) : null}
+    </>
   );
 }
 
@@ -272,11 +301,11 @@ export function VisitFormSheet({
   };
   return (
     <>
-      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save}>
+      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save} footer={LOOK ? <Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /> : undefined}>
         <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
         {note}
         <VisitFormFields f={f} noteLabel={withNote} />
-        <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
+        {LOOK ? null : <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />}
       </Sheet>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); onClose(); }} />
     </>

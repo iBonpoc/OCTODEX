@@ -1,3 +1,4 @@
+import { useInGroup } from "./formLook";
 import { Children, isValidElement, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { component, radius, space } from "@octo/design-tokens";
@@ -180,10 +181,17 @@ export function ButtonMenu({ main, menu, testID, ids }: {
  * «с — по», a quantity and a unit. In a row of equal shares `space[2]` apart while the width holds each at `pair.fieldMin`
  * (`fieldRowLayout`), else the usual column of a form. Fields inside take the row's width (`flex: 1`, as in `RowView`).
  */
+function Line() {
+  const { c } = useTheme();
+  return <View style={{ height: component.hairline, backgroundColor: c.bd, marginLeft: space[3] + space[5] + space[3] }} />;
+}
+
 export function FieldRow({ children, testID }: { children: ReactNode; testID?: string }) {
   const [w, setW] = useState(0);
   const items = Children.toArray(children).filter((c) => isValidElement(c));
   const how = fieldRowLayout(w, items.length, useFontScale());
+  const group = useInGroup();
+  if (group) return <>{items.map((c, i) => (<View key={i}>{i > 0 ? <Line /> : null}{c}</View>))}</>;
   if (how === "column")
     return (
       <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>

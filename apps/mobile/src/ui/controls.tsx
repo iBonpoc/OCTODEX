@@ -114,7 +114,7 @@ export function Button({
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
   const bar = size === "bar";
-  const h = bar ? component.mainBar : component.button[size ?? (wide ? "md" : "phone")];
+  const h = bar ? (LOOK ? PROTO.mainH : component.mainBar) : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
   // DS §7.4 (#4120): the main one with nothing to do yet (`idle`, «Сохранить» before an edit) is the cell `surf2` with `mut` words in
@@ -765,6 +765,8 @@ export interface FieldAction {
   menu?: boolean;
 }
 
+import { LOOK, PROTO, useInGroup } from "./formLook";
+
 export function TextField({
   value,
   onChangeText,
@@ -796,7 +798,10 @@ export function TextField({
   attention,
   required: requiredProp,
   hint,
+  headline,
 }: {
+  /** прототип #5562, вид A: главное поле окна крупно и без рамки */
+  headline?: boolean;
   value: string;
   onChangeText: (s: string) => void;
   /** what the field holds: keyboard, autofill and formatting follow from it */
@@ -868,7 +873,10 @@ export function TextField({
   const f = FIELD[type];
   const multi = wrap || (multiline ?? f.multiline ?? false);
   // #3430 / #5481: the floating label is every field's own — never on a search, on the one big value of a sheet, or where `float={false}`
-  const isFloat = float && !!label && !big && type !== "search";
+  const group = useInGroup();
+  const head = LOOK === "A" && (!!headline || !!big);
+  const inB = LOOK === "B" && type !== "search";
+  const isFloat = !head && !group && float && !!label && (!big || inB) && type !== "search";
   const [focused, setFocused] = useState(false);
   // a multi-line field grows with its text (the browser's textarea does not by itself)
   const [textH, setTextH] = useState(0);
@@ -878,10 +886,10 @@ export function TextField({
   const textLine = Math.round(font.size.input * font.lineHeight.body);
   const inRow = useInRow();
   const line = Math.round(textLine * Math.max(1, useFontScale()));
-  const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
+  const h = (inB ? PROTO.fieldH : big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
   // the frame is `h` with its border, so the input inside is 2 less: a field stands as tall as the selector beside it (#5481)
-  const minH = one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
+  const minH = inB ? line : one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const len = useRef(value.length);
   len.current = value.length;
@@ -936,7 +944,7 @@ export function TextField({
   const up = labelUp(fState);
   const reduce = useReducedMotion();
   const padTop = one ? Math.max(0, (h - line) / 2 - component.hairline) : multi ? space[2] : 0;
-  const rest = restTop(h, line, multi, padTop);
+  const rest = inB ? (PROTO.fieldH - line) / 2 : restTop(h, line, multi, padTop);
   const lift = useSharedValue(up ? 1 : 0);
   useEffect(() => {
     lift.value = reduce ? (up ? 1 : 0) : withTiming(up ? 1 : 0, { duration: motion.durFast, easing: Easing.bezier(...motion.easeOut) });
@@ -945,7 +953,11 @@ export function TextField({
   const iconShift = icon ? sizes.iconSm + space[2] : 0;
   const upPose = labelPose(true, rest, line, iconShift);
   const labelStyle = useAnimatedStyle(() => ({
-    transform: [
+    transform: inB ? [
+      { translateX: 0 },
+      { translateY: (space[2] - spaceHalf.hair - rest) * lift.value },
+      { scale: 1 + (PROTO.labelSize / font.size.input - 1) * lift.value },
+    ] : [
       { translateX: upPose.x * lift.value },
       { translateY: upPose.y * lift.value },
       { scale: 1 + (upPose.scale - 1) * lift.value },
@@ -960,28 +972,76 @@ export function TextField({
     return () => clearTimeout(id);
   }, [focused, still]);
   const focusFrame = isFloat && focused && !toned;
+  const cut = isFloat && !inB;
+  const restB = (PROTO.fieldH - textLine) / 2 - component.hairline;
   const fw = focusFrame ? component.floatField.focusW : 1;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
   const frameColor = toned ? toned : focusFrame ? c.ink : c.bdField;
+  if (head || group) {
+    const input2 = (
+      <TextInput
+        ref={(n) => { input.current = n; field?.inputRef(n); }}
+        value={value}
+        editable={!ro}
+        onChangeText={(v) => { const nv = f.fmt ? f.fmt(v) : v; field?.edit(nv); onChangeText(nv); }}
+        placeholder={head ? label ?? placeholder : multi ? label ?? placeholder : "0"}
+        placeholderTextColor={c.ph}
+        multiline={multi}
+        onContentSizeChange={multi && Platform.OS === "web" ? (e) => setTextH(Math.ceil(e.nativeEvent.contentSize.height)) : undefined}
+        keyboardType={f.kb ?? "default"}
+        inputMode={f.kb === "decimal-pad" ? "decimal" : "text"}
+        accessibilityLabel={requiredName(a11yLabel ?? label ?? placeholder, required, "input")}
+        style={{
+          flex: 1, minWidth: 0, color: c.ink, outlineStyle: "none",
+          textAlign: group && !multi && !head ? "right" : "left",
+          fontFamily: head ? font.families.bold : font.families.regular,
+          fontSize: big ? font.size.display : head ? font.size.title : font.size.input,
+          height: multi ? Math.max(textLine * 2, textH) : big ? PROTO.fieldH : sizes.hitMin,
+        } as object}
+      />
+    );
+    return (
+      <View ref={field?.anchorRef} testID={tid} collapsable={false}>
+        <View style={head
+          ? { flexDirection: "row", alignItems: "center", gap: space[2], minHeight: PROTO.fieldH, borderBottomWidth: component.hairline, borderBottomColor: badFrame ? c.status.bad.text : c.bd }
+          : { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: PROTO.rowH, paddingHorizontal: space[3] }}>
+          {!head && !multi ? <><Icon name={icon ?? "pencil"} s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flexShrink: 0 }}>{label}{required ? <T tone="bad"> *</T> : null}</T></> : null}
+          {!head && multi ? <Icon name="note" s={sizes.iconMd} color={c.mut} /> : null}
+          {prefix && value ? <T v={big || head ? "title" : "body"} tone="mut">{prefix}</T> : null}
+          {input2}
+          {head && required && value ? <T tone="bad">*</T> : null}
+          {head && required && !value ? <T v="title" tone="bad">*</T> : null}
+          {suffix ? <T tone="mut">{suffix}</T> : null}
+        </View>
+        {shownError ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[1], paddingHorizontal: head ? 0 : space[3], paddingVertical: space[1] }} testID={tid ? `${tid}-error` : undefined}>
+            <Icon name="alert" s={sizes.iconSm} color={c.status.bad.text} />
+            <T v="caption" tone="bad">{shownError}</T>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
-    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat ? labelOverhang(line) : 0, marginBottom: isFloat && inRow ? labelOverhang(line) : 0, paddingTop: 0 }}>
+    <View ref={field?.anchorRef} testID={tid} collapsable={false} style={{ gap: space[1], marginTop: isFloat && !inB ? labelOverhang(line) : 0, marginBottom: isFloat && inRow && !inB ? labelOverhang(line) : 0, paddingTop: 0 }}>
     <View
       style={{
         minHeight: h,
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : toned ? toned : c.bdField,
-        borderTopColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        borderColor: cut ? "transparent" : toned ? toned : focusFrame ? c.ink : c.bdField,
+        borderTopColor: cut ? "transparent" : toned ? toned : focusFrame ? c.ink : c.bdField,
         backgroundColor: c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
         paddingHorizontal: space[3],
         // the same frame as a one-line field of this height (e2e 343 compares them)
         paddingVertical: padTop,
+        ...(inB ? { alignItems: "flex-start" as const, paddingTop: isFloat && label ? space[5] + spaceHalf.hair : restB, paddingBottom: space[1] } : null),
         gap: space[2],
       }}
       onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
@@ -990,7 +1050,7 @@ export function TextField({
       onStartShouldSetResponder={prefix || suffix ? () => !ro : undefined}
       onResponderRelease={prefix || suffix ? () => input.current?.focus() : undefined}
     >
-      {isFloat && frameBox.w > 0 ? (
+      {cut && frameBox.w > 0 ? (
         <Svg
           pointerEvents="none"
           width={frameBox.w}
@@ -1229,6 +1289,22 @@ export function Stepper({
       <Icon name={icon} s={sizes.iconSm} />
     </Press>
   );
+  const group = useInGroup();
+  if (LOOK && !hideLabel)
+    return (
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: group ? PROTO.rowH : PROTO.fieldH, paddingHorizontal: space[3] }, group ? null : { borderWidth: component.hairline, borderColor: c.bdField, borderRadius: radius.field, backgroundColor: c.in }]} accessibilityLabel={label} accessibilityValue={{ now: value }}>
+        {group ? <><Icon name="hourglass" s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flex: 1 }}>{label}</T></> : null}
+        {group ? null : (
+          <View style={{ flex: 1 }}>
+            <T v="caption" tone="mut">{label}</T>
+            <T v="body" tabular>{`${value} ${unit ?? ""}`}</T>
+          </View>
+        )}
+        {btn("minus", -step, `${label} −${step}`)}
+        {group ? <T v="body" tabular style={{ minWidth: component.stepperValueW, textAlign: "center" }}>{`${value} ${unit ?? ""}`}</T> : null}
+        {btn("plus", step, `${label} +${step}`)}
+      </View>
+    );
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: compact ? space[2] : space[3], minHeight: sizes.hitMin }} accessibilityLabel={label} accessibilityValue={{ now: value }}>
       {hideLabel ? null : (

@@ -38,6 +38,7 @@ import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
+import { LOOK } from "./formLook";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -1083,7 +1084,7 @@ export function Sheet({
               </View>
             ) : null}
             {footer && !ask ? (
-              <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
+              <View testID="sheet-footer" style={{ paddingTop: LOOK ? space[4] : space[2] }}>
                 <SheetCloseCtx.Provider value={closeByOwnButton}>{footer}</SheetCloseCtx.Provider>
               </View>
             ) : null}

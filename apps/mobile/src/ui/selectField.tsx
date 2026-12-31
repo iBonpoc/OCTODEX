@@ -17,6 +17,7 @@ import { useFontScale } from "./fontScale";
 import { RequiredMark, useRequiredCtx, useRequiredName } from "./requiredMark";
 import { Icon, Press, T } from "./primitives";
 import { useReadOnly } from "./readOnly";
+import { LOOK, PROTO, useInGroup } from "./formLook";
 
 /** a longer list is not a menu (DS А2, Б0: more than 6 → a sheet-list; #3635) */
 export const MENU_MAX = component.select.menuMaxItems;
@@ -52,7 +53,10 @@ export function SelectField<K extends string>({
   opens,
   more,
   required: requiredProp,
+  icon,
 }: {
+  /** прототип #5562, вид A: значок строки */
+  icon?: import("./primitives").IconKey;
   /** #5229: a choice must be made — the red «*» after the label, «обязательно» in the name */
   required?: boolean;
   label: string;
@@ -112,12 +116,14 @@ export function SelectField<K extends string>({
   const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
   const long = way !== "menu";
   const { wide } = useDevice();
-  const onBorder = !!labelOnBorder && !bare;
+  const group = useInGroup();
+  const proto = !!LOOK && !bare;
+  const onBorder = !!labelOnBorder && !bare && !proto;
   const inRow = useInRow();
   // the phone's bigger text: the frame grows with the line, as the text field beside it
   const textLine = Math.round(font.size.input * font.lineHeight.body);
   const line = Math.round(textLine * Math.max(1, useFontScale()));
-  const height = (onBorder ? (wide ? component.field.h : component.field.phone) : size.fieldPhone) + line - textLine;
+  const height = proto ? (group ? PROTO.rowH : PROTO.fieldH) : (onBorder ? (wide ? component.field.h : component.field.phone) : size.fieldPhone) + line - textLine;
   const [picker, setPicker] = useState(false);
   // web: the focus goes back to the row when the sheet closes — Esc, a pick or the ✕ (DS А3), as the menu does
   const opener = useRef<Element | null>(null);
@@ -133,6 +139,7 @@ export function SelectField<K extends string>({
   };
   useFieldScroll(field);
   useFieldGroup(field);
+  const rowIcon = icon ?? (testID?.includes("date") ? "calendar" : testID?.includes("start") ? "clock" : testID?.includes("job") ? "wrench" : testID?.includes("vendor") ? "cart" : testID?.includes("categor") ? "tag" : testID?.includes("method") ? "wallet" : testID?.includes("unit") ? "ruler" : "layers");
   const press = useSharedValue(1);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
@@ -160,15 +167,27 @@ export function SelectField<K extends string>({
             alignItems: "center",
             // the label on the border (or none): the row holds only the value and «⌄» — they stand close, as a menu button's (#4707: Inter is wider,
             // «Onto lower roof» in a half-width field at 1280 had no room left at 8); a label in the row keeps 8 from its value
-            gap: onBorder || bare ? space[1] : space[2],
+            gap: proto && group ? space[3] : onBorder || bare ? space[1] : space[2],
             paddingHorizontal: space[3],
             borderRadius: radius.field,
-            borderWidth: component.hairline,
+            borderWidth: proto && group ? 0 : component.hairline,
             // with the label on the border the frame is drawn by `BorderLabel`, cut under the label
             borderColor: onBorder ? "transparent" : shownError ? c.status.bad.text : c.bdField,
-            backgroundColor: c.in,
+            backgroundColor: proto && group ? "transparent" : c.in,
           }}
         >
+          {proto ? (group ? (
+            <>
+              <Icon name={rowIcon} s={size.iconMd} color={c.mut} />
+              <T v="body" style={{ flexShrink: 0 }}>{label}<RequiredMark on={required} /></T>
+              <T v="body" tone={chosen ? "mut" : "ph"} numberOfLines={1} style={{ flex: 1, textAlign: "right" }}>{shown}{more ? ` ${more}` : ""}</T>
+            </>
+          ) : (
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T v="caption" tone="mut" numberOfLines={1}>{label}<RequiredMark on={required} /></T>
+              <T v="body" tone={chosen ? "ink" : "ph"} numberOfLines={1}>{shown}{more ? ` ${more}` : ""}</T>
+            </View>
+          )) : (<>
           {onBorder || bare ? null : (
             // a field with a person («Кто», «Бригада»): the label is short and always whole — the names give way (#3539 review)
             <T v="body" style={lead || more ? { flexGrow: 1, flexShrink: 0 } : { flex: 1 }} numberOfLines={1}>
@@ -188,6 +207,7 @@ export function SelectField<K extends string>({
               </T>
             </View>
           ) : null}
+          </>)}
           <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>

@@ -1,3 +1,4 @@
+import { LOOK, RowCard } from "@/ui/formLook";
 import { useHelp } from "@/features/help/useHelp";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useRef, useState } from "react";
@@ -72,6 +73,19 @@ export default function NewExpense() {
     <Screen form title={t("exp.title")} help={help} back={back}>
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
+        {LOOK === "A" ? (
+          <>
+            <TextField type="money" headline value={amount} onChangeText={setAmount} label={t("exp.amount")} prefix="$" field={form.field("amount")} />
+            <RowCard>
+              {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
+              <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
+              <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
+            </RowCard>
+            <Button label={t("exp.photo")} icon="camera" variant="secondary" full onPress={pick} testID="expense-photo" />
+            {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}
+            <T v="caption" tone="mut">{t("exp.aiNote")}</T>
+          </>
+        ) : (<>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />
         {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}
         <T v="caption" tone="mut">
@@ -81,6 +95,7 @@ export default function NewExpense() {
         {VENDORS.length ? <ChoiceChips label={t("exp.vendor")} testID="expense-vendor" value={vendor} onChange={setVendor} items={VENDORS.map((v) => ({ key: v, label: v }))} /> : null}
         <ChoiceChips<ExpenseCategory> label={t("exp.category")} testID="expense-category" value={category} onChange={setCategory} items={CATS.map((c) => ({ key: c, label: t(`exp.cat.${c}`) }))} />
         <ChoiceChips label={t("exp.job")} testID="expense-job" value={jobId} onChange={setJobId} items={jobs} />
+        </>)}
         {asked.refused !== undefined && !asked.foreign ? (
           <View testID="expense-job-refused">
             <StatusNote tone="info">{t("c5105.expRefused", { job: asked.refused || t("c5105.expThisJob") })}</StatusNote>
@@ -95,9 +110,11 @@ export default function NewExpense() {
           </View>
         ) : null}
       </FieldGroup>
+      {LOOK ? <View style={{ height: space[2] }} /> : null}
       <Button
         label={t("exp.save")}
-        icon="check"
+        icon={LOOK ? undefined : "check"}
+        size={LOOK ? "bar" : undefined}
         full
         testID="expense-save"
         onPress={() =>
