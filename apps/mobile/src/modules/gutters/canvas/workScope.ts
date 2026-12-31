@@ -104,6 +104,7 @@ export function followHouse(prev: Drawing, next: Drawing): Drawing {
   const stood = new Set(prev.downspouts.map((x) => x.id)), torn = new Set(d.runs.filter((r) => goesUp(r) && r.attrs.tearOff).map((r) => r.id));
   if (torn.size && d.downspouts.some((x) => !stood.has(x.id) && torn.has(x.runId) && withGutter(x) && x.tearOff === undefined))
     d = { ...d, downspouts: d.downspouts.map((x) => (!stood.has(x.id) && torn.has(x.runId) && withGutter(x) && x.tearOff === undefined ? { ...x, tearOff: true } : x)) };
-  if (d.runs.some((r) => r.attrs.guardsIn !== guardInches(r))) d = { ...d, runs: d.runs.map((r) => (r.attrs.guardsIn !== guardInches(r) ? { ...r, attrs: { ...r.attrs, guardsIn: guardInches(r) } } : r)) };
+  const stale = (r: DrawnRun) => r.attrs.guardBy !== "part" && r.attrs.guardsIn !== guardInches(r); // a part keeps its own feet: the gutter pulled back has them again
+  if (d.runs.some(stale)) d = { ...d, runs: d.runs.map((r) => (stale(r) ? { ...r, attrs: { ...r.attrs, guardsIn: guardInches(r) } } : r)) };
   return d;
 }

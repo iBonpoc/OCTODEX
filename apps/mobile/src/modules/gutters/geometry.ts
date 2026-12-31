@@ -87,9 +87,11 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   tbd?: string;
 }
 
-/** the inches of a gutter under a guard: put on the whole of it, they are its length — also after it was pulled longer (#5550); none — undefined */
-export const guardInches = (r: Pick<DrawnRun, "a" | "b" | "lengthIn" | "attrs">): number | undefined =>
-  r.attrs.guardsIn && (r.attrs.guardBy === "run" || r.attrs.guardBy === "all") ? r.lengthIn ?? drawnLengthIn(r) : r.attrs.guardsIn;
+/** the inches of a gutter under a guard: put on the whole of it, they are its length — also after it was pulled longer (#5550); a part is never more than the gutter; none — undefined */
+export const guardInches = (r: Pick<DrawnRun, "a" | "b" | "lengthIn" | "attrs">): number | undefined => {
+  const { guardsIn: g, guardBy: by } = r.attrs, len = r.lengthIn ?? drawnLengthIn(r);
+  return !g ? g : by === "run" || by === "all" ? len : by === "part" ? Math.min(g, len) : g;
+};
 
 export interface CornerChoice {
   method: "cut" | "strip" | "prefab";

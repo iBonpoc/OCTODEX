@@ -54,7 +54,7 @@ import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
 import { clearSign, followHouse, restoreSign, setGuard, setOld, signRuns, type GuardScope, type OldScope, type SignWhat } from "../canvas/workScope";
 import { signAt } from "../canvas/signs";
-import { canPull, deleteTarget, endOfLift, hasCap, isFreeEnd, type PickedEnd } from "../canvas/endPick";
+import { canPull, deleteTarget, endOfLift, endPickedOf, hasCap, holdsCorner, type PickedEnd } from "../canvas/endPick";
 import { PickFlash, pickShape } from "../canvas/PickFlash";
 import { NewDrawingAsk } from "./NewDrawingAsk";
 import { OpenChoicesSheet } from "./OpenChoicesSheet";
@@ -744,7 +744,7 @@ function DrawCanvas() {
     if (!r.light || !target) return;
     haptics.light();
     heldDs.current = target.kind === "ds" ? target.id : null;
-    setSelected(target.id);
+    if (!holdsCorner(cur.current.drawing, target, cur.current.pickedCorner)) setSelected(target.id); // (the picked corner stays the picked one)
     setPickedEnd(endOfLift(target));
     setLifted(target);
   };
@@ -803,7 +803,7 @@ function DrawCanvas() {
       // picked (a corner, or the same gutter grown straight on); from the picked gutter's ring along it — a pull, across — a new line (#504)
       const sel = cur.current.selected, end = h?.kind === "end" ? h : null;
       const corner = end ? findCorners(d).find((c) => c.runs.some((x) => x.id === end.id && x.end === end.end)) : undefined;
-      const pe = cur.current.pickedEnd, onEnd = !!pe && pe.id === sel;
+      const pe = endPickedOf(d, sel, cur.current.pickedEnd), onEnd = !!pe;
       const itself = !!h && (!end ? h.id === sel && !onEnd : corner ? corner.id === cur.current.pickedCorner : onEnd && pe.id === end.id && pe.end === end.end);
       const ofPicked = !!end && (end.id === sel || !!corner?.runs.some((x) => x.id === sel));
       const grab = grabRule({ tool: tl, hit: h?.kind ?? null, held, picked: itself, ofPicked, movable: !end || !!corner || canPull(d, end.id, end.end), canSave: cur.current.canSave });
@@ -1236,7 +1236,7 @@ function DrawCanvas() {
   const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
   const was = wordsKept.current, keptHere = was && view && was.turn === turnRad && view.k < was.k * 1.33 && view.k > was.k * 0.75 ? was : undefined;
   /** a free end picked by itself, with a cap or bare (#5521) */
-  const endPicked = useMemo(() => (pickedEnd && pickedEnd.id === selected && isFreeEnd(drawing, pickedEnd.id, pickedEnd.end) ? pickedEnd : null), [pickedEnd, selected, drawing]);
+  const endPicked = useMemo(() => endPickedOf(drawing, selected, pickedEnd), [pickedEnd, selected, drawing]);
   const scene = useMemo(
     () =>
       view && size.w > 0
