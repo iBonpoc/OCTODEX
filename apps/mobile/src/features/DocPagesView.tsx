@@ -9,7 +9,7 @@ import { View } from "react-native";
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { font, print as P, radius, space } from "@octo/design-tokens";
 import { clientPages, diamondPath, fillOf, inkOf, type DocAttachPage, type DocPrim } from "./docPages";
-import { PhotoPageView } from "./PhotoPageView";
+import { PhotoPageView, PhotoPicture } from "./PhotoPageView";
 import { T } from "@/ui/primitives";
 import { Card } from "@/ui/surfaces";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -115,6 +115,8 @@ function TablePage({ pg }: { pg: { id: string; title: string; rows?: string[][] 
 /** where the photo of a page comes from: a `data:` picture; undefined — there is none, the drawing stands on white */
 export type PagePhoto = (page: DocAttachPage) => Promise<string | undefined>;
 
+const NONE: PagePhoto = async () => undefined;
+
 /** #5555: the opened page with the drawing over the photo of the house. The drawing is there at once, the photo comes under it when it is loaded */
 function OpenedPhoto({ pg, photo, photoOf }: { pg: DocAttachPage; photo: NonNullable<DocAttachPage["photo"]>; photoOf: PagePhoto }) {
   const [got, setGot] = useState<{ file: string; src?: string }>();
@@ -127,18 +129,18 @@ function OpenedPhoto({ pg, photo, photoOf }: { pg: DocAttachPage; photo: NonNull
   return <PhotoPageView page={{ ...photo, title: pg.title }} src={got?.file === photo.file ? got.src : undefined} titled={false} />;
 }
 
-/** `photoOf` — the client's page shows the drawing over the photo; without it a page is its white drawing (`items`), as on the employee's screens */
+/** `photoOf` — where the photo under a drawing comes from; without it the drawing stands on white */
 export function DocPagesView({ pages: raw, photoOf }: { pages: unknown; photoOf?: PagePhoto }) {
   const flush = useOuterNest() !== null;
   const pages = clientPages(raw);
   if (!pages.length) return null;
   return (
     <View style={{ gap: space[3] }}>
-      {pages.map((pg) => (photoOf && pg.photo ? (
+      {pages.map((pg) => (pg.photo ? (
         // no card round it: the sheet takes the whole width, its words are then 12 px on a phone (DS §19.2а)
         <View key={pg.id} testID={`doc-page-${pg.id}`}>
-          <Collapsible testID={`doc-page-${pg.id}-toggle`} title={[pg.title, pg.photo.option?.name].filter(Boolean).join(" · ")} preview={pg.items.length ? <DocSheet sheet={pg} /> : undefined}>
-            <OpenedPhoto pg={pg} photo={pg.photo} photoOf={photoOf} />
+          <Collapsible testID={`doc-page-${pg.id}-toggle`} title={[pg.title, pg.photo.option?.name].filter(Boolean).join(" · ")} preview={<PhotoPicture sheet={pg.photo.phone} label={pg.title} small />}>
+            <OpenedPhoto pg={pg} photo={pg.photo} photoOf={photoOf ?? NONE} />
           </Collapsible>
         </View>
       ) : pg.rows?.length && !pg.items.length ? <TablePage key={pg.id} pg={pg} /> : (

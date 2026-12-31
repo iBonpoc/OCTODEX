@@ -5,6 +5,7 @@
  *  - each option of the estimate has its own numbers (good / better); the lines the client may add himself are counted apart, `optional`, by the very same rules;
  *  - a hidden line and a line of nothing are not said; a line without the module's `source` (typed by hand) is not known for what it is — only counted, `others`;
  *  - feet are billed up to a whole foot, line by line, so the storeys may not add up to the total: then no storey says its feet.
+ *  - feet rounded up by hand stay: up to 5 % over the drawing is a reserve, it is said as the line says it (`roomy`).
  *  - a line changed for another («Заменить» keeps the module's `source`) or renamed is no more what its key says: its quantity counts, its name is said, the
  *    properties, storey and corner kind of the key are not.
  *  - a thing whose lines are partly hidden or measured in something else, or say another number than the picture beside them shows, is named without a number:
@@ -153,7 +154,10 @@ function kinds(rows: readonly Row[]): KindFact[] {
 }
 
 /** the feet of a line are the drawing's: as drawn, or up to a whole foot (since version 18) */
-const agrees = (line: Dec, drawn: Dec) => line.sub(drawn).abs().lt("0.01") || line.eq(wholeFt(drawn));
+const agrees = (line: Dec, drawn: Dec, is?: Is) => line.sub(drawn).abs().lt("0.01") || line.eq(wholeFt(drawn)) || roomy(line, drawn, is);
+/** feet a person rounded up by hand (240 for 238): up to 5 % over the drawing is a reserve, not a disagreement. Less than is drawn is one, and so is a piece too many */
+const RESERVE = "1.05", BY_FOOT: ReadonlySet<Is> = new Set<Is>(["gutter", "install", "downspout", "chain", "guard"]);
+const roomy = (line: Dec, drawn: Dec, is?: Is) => !!is && BY_FOOT.has(is) && drawn.gt(0) && line.gte(drawn) && line.lte(drawn.mul(RESERVE));
 
 /** the drawing counted by the engine, by the lines' keys */
 type Drawn = (is: Is) => Piece[];
@@ -163,7 +167,7 @@ function drawnParts(drawing: Drawing, how: Counted = {}): Drawn {
   return (is) => all.filter((p) => p.is === is);
 }
 /** as many, whatever the kinds: as drawn, or each line up to a whole foot */
-const asMany = (l: readonly Piece[], d: readonly Piece[]) => agrees(sum(l), sum(d)) || sum(l).eq(d.reduce((n, x) => n.add(wholeFt(x.qty)), ZERO));
+const asMany = (l: readonly Piece[], d: readonly Piece[], is?: Is) => agrees(sum(l), sum(d), is) || sum(l).eq(d.reduce((n, x) => n.add(wholeFt(x.qty)), ZERO));
 
 type Doc = Pick<EstimateDoc, "options">;
 type Page = ReturnType<typeof onPage>;
@@ -263,7 +267,7 @@ function pageOf(rows: readonly Row[], drawing: Drawing, page: Page, storyBy: Rea
 
   const kindOf = (is: Is) => (x: Piece) => (is === "corner" ? x.at.corner ?? "" : x.key), partOf = (is: Is, s: State) => (is === "downspout" || is === "dsWork" || is === "chain" ? pipes[s](is) : drawn[s](is));
   // each thing the lines have is just what is drawn; what they do not have at all is not in the estimate
-  const same = (["gutter", "install", "downspout", "dsWork", "chain", "corner", "guard", "splash"] as const).every((is) => !of(is).length || STATES.every((s) => (onRuns.has(is) && !ofState(of(is), s).length ? true : !unlike(ofState(of(is), s), partOf(is, s), kindOf(is)).length)));
+  const same = (["gutter", "install", "downspout", "dsWork", "chain", "corner", "guard", "splash"] as const).every((is) => !of(is).length || STATES.every((s) => (onRuns.has(is) && !ofState(of(is), s).length ? true : !unlike(ofState(of(is), s), partOf(is, s), kindOf(is), is).length)));
   // the thing and its work go together
   const pairs = ([["gutter", "install"], ["downspout", "dsWork"]] as const).every(([a, b]) => of(a).length > 0 === of(b).length > 0);
   const plain = !rows.some((r) => r.is && r.is !== "removal" && (r.hidden || r.unit || r.was !== undefined));
@@ -279,7 +283,7 @@ function partFacts(rows: readonly Row[], page: Page, on: Set2 | undefined, state
   const drawn: Drawn = on ? on.drawn[state] : () => [], piped: Drawn = on ? on.pipes[state] : () => [];
   const part = (is: Is) => partly(rows.filter((r) => r.is === is), (r) => r.hidden || !!r.unit);
   /** its number is what the picture shows */
-  const told = (is: Is, d: Drawn = drawn) => !part(is) && asMany(of(is), d(is));
+  const told = (is: Is, d: Drawn = drawn) => !part(is) && asMany(of(is), d(is), is);
   const kindsOf = (is: Is, d?: Drawn): KindFact[] => (told(is, d) ? kinds(of(is)) : kinds(of(is)).map(({ ft: _ft, ...k }) => k));
   const runs = page.runs.filter((r) => on?.page.runs.has(r.id) && own(r.id)), pipes = page.downspouts.filter((x) => on?.page.ds.has(x.id) && own(x.id));
   const nosOf = (ds: readonly { id: string }[]) => ds.map((x) => page.no.ds.get(x.id)!).sort((a, b) => a - b);
@@ -347,10 +351,25 @@ export function layoutDiffs(doc: Doc, measurementId: string, drawing: Drawing, h
   });
 }
 
+const IS_OF: Record<QtyDiff["what"], Is> = {
+  gutter: "gutter", gutterKind: "gutter", gutterFloor: "install", downspouts: "dsWork", downspoutFloor: "dsWork", downspoutFt: "downspout", rainChain: "chain",
+  corners: "corner", cornerKind: "corner", removal: "removal", guard: "guard", guardKind: "guard", splashGuard: "splash",
+};
+/** the line a difference is about — where whoever sends the estimate puts it right; none — the estimate has no such line. The longest of several */
+export function diffLine(doc: Doc, measurementId: string, optionId: string, d: Diff): string | undefined {
+  if (d.what === "replaced") return d.lineId;
+  if (d.what === "partHidden" || d.what === "otherGutters") return d.lines[0];
+  const rows = rowsOf(doc.options.find((o) => o.id === optionId)?.lines ?? [], measurementId).sort((a, b) => b.qty.cmp(a.qty)), of = (...is: Is[]) => rows.filter((r) => !!r.is && is.includes(r.is));
+  // (which of the gutters are in cannot be told: by their work, or by the gutter itself)
+  if (d.what === "noPage") return (of("install")[0] ?? of("gutter")[0])?.id;
+  const mine = of(IS_OF[d.what]);
+  return (mine.find((r) => (!d.story || r.story === d.story) && (!d.corner || r.at.corner === d.corner)) ?? mine[0])?.id;
+}
+
 /** the same thing by `by` in the lines and in the drawing: where the two are not the same */
-function unlike(l: readonly Piece[], d: readonly Piece[], by: (x: Piece) => string) {
+function unlike(l: readonly Piece[], d: readonly Piece[], by: (x: Piece) => string, is?: Is) {
   const ks = [...new Set([...d, ...l].map(by))].sort();
-  return ks.map((k) => ({ k, l: sum(l.filter((x) => by(x) === k)), d: sum(d.filter((x) => by(x) === k)) })).filter((x) => !agrees(x.l, x.d));
+  return ks.map((k) => ({ k, l: sum(l.filter((x) => by(x) === k)), d: sum(d.filter((x) => by(x) === k)) })).filter((x) => !agrees(x.l, x.d, is));
 }
 
 function diffsOf(rows: readonly Row[], drawn: Drawn): Diff[] {
@@ -359,12 +378,12 @@ function diffsOf(rows: readonly Row[], drawn: Drawn): Diff[] {
   // (the removal is one position without a number: a hidden line of it changes nothing)
   for (const is of ["gutter", "install", "downspout", "dsWork", "chain", "corner", "guard", "splash"] as const) if (partly(of(is), (r) => r.hidden)) out.push({ what: "partHidden", part: is, lines: of(is).filter((r) => r.hidden).map((r) => r.id) });
   const say = (what: QtyDiff["what"], d: Dec, l: Dec, of1: Pick<QtyDiff, "story" | "corner"> = {}) => { out.push({ what, ...of1, drawing: n4(d), lines: n4(l) }); };
-  const compare = (is: Is, by: (x: Piece) => string) => unlike(of(is), drawn(is), by);
+  const compare = (is: Is, by: (x: Piece) => string) => unlike(of(is), drawn(is), by, is);
   /** (a replaced line is said already: that its kind is another one is no news) */
   const swapped = (is: Is) => of(is).some((r) => r.was !== undefined);
-  const whole = (is: Is, what: QtyDiff["what"]) => { if (!asMany(of(is), drawn(is))) say(what, sum(drawn(is)), sum(of(is))); };
+  const whole = (is: Is, what: QtyDiff["what"]) => { if (!asMany(of(is), drawn(is), is)) say(what, sum(drawn(is)), sum(of(is))); };
   /** as many feet, but of another kind (a colour changed after the estimate was written) */
-  const kind = (is: Is, what: QtyDiff["what"]) => { if (asMany(of(is), drawn(is)) && !swapped(is) && compare(is, (x) => x.key).length) say(what, sum(drawn(is)), sum(of(is))); };
+  const kind = (is: Is, what: QtyDiff["what"]) => { if (asMany(of(is), drawn(is), is) && !swapped(is) && compare(is, (x) => x.key).length) say(what, sum(drawn(is)), sum(of(is))); };
   whole("gutter", "gutter");
   kind("gutter", "gutterKind");
   for (const x of compare("install", (y) => String(y.story ?? ""))) if (x.k) say("gutterFloor", x.d, x.l, { story: Number(x.k) as Story });

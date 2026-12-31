@@ -12,6 +12,7 @@
  * The core does not know who drew the page: the module names it and fills it.
  */
 import { print as P } from "@octo/design-tokens";
+import { photoPageHtml } from "./photoPage";
 import { clientPhoto, photoProblem, brokenText, type DocPhoto } from "./photoPageRule";
 
 /** the same escape as docPdf's `esc` — this file stays a leaf (estimateDoc and ops.ts import it; docPdf imports them) */
@@ -274,9 +275,12 @@ export function sheetSvg(sheet: { w: number; h: number; items: unknown[] }): str
   return `<svg viewBox="0 0 ${n(w)} ${n(h)}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto">${items.map(primSvg).join("")}</svg>`;
 }
 
-export function pagesHtml(raw: unknown): string {
+/** what the document knows only when it is printed: the photos that have come, by their file's id (`data:` pictures, `pagePhotosFor`), and whose document it is */
+export interface PagesPrint { photos?: ReadonlyMap<string, string>; head?: { company: string; doc: string } }
+export function pagesHtml(raw: unknown, o: PagesPrint = {}): string {
   return clientPages(raw)
     .map((pg) => {
+      if (pg.photo) return photoPageHtml({ ...pg.photo, title: pg.title }, { src: o.photos?.get(pg.photo.file), head: o.head });
       const svg = pg.items.length ? sheetSvg(pg) : "";
       const head = pg.head?.length ? `<thead><tr>${pg.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : "";
       // a row of one word is a group's heading (#4338: the module's own group name): it spans the table

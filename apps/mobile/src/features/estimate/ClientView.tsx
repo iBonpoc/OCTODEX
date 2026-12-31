@@ -19,6 +19,7 @@ import { isSignedEstimate } from "./notesTerms";
 import { openIds } from "./noPrice";
 import { docProblems } from "./lineProblems";
 import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
+import { withModulePages } from "@/modules/registry";
 import { T } from "@/ui/primitives";
 import { ViewScreen } from "@/ui/templates/ViewScreen";
 
@@ -43,6 +44,9 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
     if (existing && isSignedEstimate(existing)) return existing;
     // the same cleaning as «Готово»: no empty lines, a tax exempt client without tax
     const clean = exemptDoc({ ...doc, options: doc.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!customer?.taxExempt);
+    // #5555: the page with the drawing as the save makes it; one that went out and was not touched keeps its own
+    const kept = existing && existing.status !== "draft" && existing.doc === doc;
+    const whole = kept ? clean : withModulePages(store.db, { id: estimateId, doc: clean });
     return {
       ...existing,
       ...at,
@@ -52,7 +56,7 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
       status: "sent",
       approval: undefined,
       countersign: undefined,
-      doc: clean,
+      doc: whole,
       totalCents: optionTotals(clean, mainOption(clean)).total,
       title: title.trim() || estimateTitle(clean, tFor(lang)("ue.title")),
     };

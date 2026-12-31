@@ -137,7 +137,7 @@ import { eventProblems } from "@/features/planFeed";
 import { overlayModuleOps } from "./moduleOverlay";
 import { keepQueuedPhotos } from "./photoOverlay";
 import { foldRun, keepQueuedRecords, readGateCodes, touchedBy } from "./recordOverlay";
-import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withModuleNames, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
+import { enabledLocally, keepModuleData, moduleActive, moduleDef, modulePurchaseHold, modulePurchaseKnown, modulePurchaseLines, variantWordOf, withModuleNames, withModulePages, withPurchaseEstimate, withoutTerm } from "@/modules/registry";
 import { cleanCatalogItem } from "@/features/catalogExtras";
 import { sameValue, undoOwn } from "@/data/undoOwn";
 import { markOf, markUndo, NO_UNDO, type GuardedUndo } from "@/data/undo";
@@ -4238,7 +4238,9 @@ export function StoreProvider({
         // #1304: a new estimate without Terms (a module, a template, an editor that did not set them) takes the company's
         // default in the client's language; an existing one never gets the key here (its client keeps seeing the default)
         const withTerms = !prev && norm.terms === undefined ? { ...norm, terms: termsForNew(dbRef.current, { customerId, leadId: leadId0 }).text } : norm;
-        const saved = docForSave(prev?.status, withTerms, uid);
+        const kept = docForSave(prev?.status, withTerms, uid);
+        // #5555: the modules' pages for the client are of the very lines that are saved
+        const saved = { ...kept, doc: withModulePages(dbRef.current, { id, doc: kept.doc }) };
         const linesFrom = saved.linesFrom;
         // the mark of «the last estimate» goes into the document itself (the server's rows have no save time of their own)
         const savedAt = new Date().toISOString();

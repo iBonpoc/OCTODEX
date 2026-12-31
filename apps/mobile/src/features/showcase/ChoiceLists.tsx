@@ -11,7 +11,24 @@ import { PeopleField, type PersonItem } from "@/ui/peopleField";
 import { StatusMenu, type StatusMenuItem } from "@/ui/statusMenu";
 import { T } from "@/ui/primitives";
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
+import { PhotoPicture } from "@/features/PhotoPageView";
+import type { PhotoSheet } from "@/features/photoPage";
 import { SECTIONS } from "./registry";
+
+/** every mark of the client's page with a drawing (DS §19.2а), and a hollow one — what he may add himself */
+const HOUSE: PhotoSheet = {
+  w: 358, h: 220,
+  items: [
+    { t: "line", x1: 60, y1: 50, x2: 230, y2: 50, sw: 5, edge: 0.75, ink: "story2", look: "core" },
+    { t: "line", x1: 230, y1: 50, x2: 230, y2: 140, sw: 5, edge: 0.75, ink: "story2", look: "core" },
+    { t: "line", x1: 60, y1: 170, x2: 300, y2: 170, sw: 5, edge: 0.75, ink: "story1", look: "plain", opt: true },
+    { t: "dot", x: 230, y: 50, r: 6, ink: "corner" },
+    { t: "box", x: 60, y: 50, r: 6, ink: "downspout" },
+    { t: "word", x: 120, y: 58, w: 40, h: 18, s: "32′", fs: 12, ink: "story2" },
+    { t: "word", x: 30, y: 28, w: 28, h: 18, s: "D1", fs: 12, ink: "downspout", full: true },
+    { t: "word", x: 160, y: 178, w: 40, h: 18, s: "46′", fs: 12, ink: "story1" },
+  ],
+};
 
 type Who = "nobody" | "ivan" | "emily" | "carlos";
 
@@ -36,6 +53,7 @@ export function ChoiceListsSection() {
   const { t } = useI18n();
   const s = SECTIONS.find((x) => x.id === "choice-windows")!;
   const [who, setWho] = useState<Who>("ivan");
+  const [drawingPage, setDrawingPage] = useState<"none" | "scheme">("scheme");
   const [sent, setSent] = useState(false);
   const [step, setStep] = useState<string | null>(null);
   const [whoOpen, setWhoOpen] = useState(false);
@@ -130,6 +148,12 @@ export function ChoiceListsSection() {
         </View>
         <Button testID="showcase-choice-list-open" variant="secondary" label={t("ds.cw.openSheet")} onPress={() => setWhoOpen(true)} />
       </Card>
+      {/* #5555 (DS §19.2а): a choice of how a thing looks — the picture of what is chosen stands under the list */}
+      <View testID="showcase-choice-drawing"><Card>
+        <T v="heading">{t("dp5576.title")}</T>
+        <ChoiceList testID="showcase-choice-drawing-list" label={t("dp5576.title")} items={(["none", "scheme"] as const).map((k) => ({ key: k, title: t(`dp5576.${k}`), subtitle: t(`dp5576.${k}Sub`) }))} value={drawingPage} onChange={setDrawingPage} />
+        {drawingPage === "scheme" ? <PhotoPicture small sheet={HOUSE} label={t("dp5576.scheme")} width={HOUSE.w} /> : null}
+      </Card></View>
       <Card>
         <T v="heading">{t("ds.cw.actTitle")}</T>
         <T v="caption" tone="mut">{t("ds.cw.actHint")}</T>

@@ -4,9 +4,9 @@
  * round it: on a phone of 390 its words are then 12 px, in a card they would be smaller. Where there is room for it with words of 12 px — the paper's layout.
  */
 import { useState } from "react";
-import { Image, View, type LayoutChangeEvent } from "react-native";
+import { Image, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Line, Rect, Text as SvgText } from "react-native-svg";
-import { component, font, print as P, radius, space, spaceHalf } from "@octo/design-tokens";
+import { component, font, print as P, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { ListGroup } from "@/ui/groupedList";
 import { useNestedRadius } from "@/ui/nestedRadius";
@@ -24,10 +24,22 @@ function Fig({ f }: { f: Figure }) {
 }
 const figs = (fs: readonly Figure[]) => fs.map((f, i) => <Fig key={i} f={f} />);
 
-function Picture({ sheet, src, label, onBroken }: { sheet: PhotoSheet; src?: string; label: string; onBroken: () => void }) {
+/** a photo on this phone and the part of it the page shows, shares of it: what the page will be before its copy is cut (the choice in the estimate) */
+export interface CutPhoto { uri: string; x: number; y: number; w: number; h: number }
+const pct = (n: number): `${number}%` => `${n * 100}%`;
+
+/** the drawing over its photo. `small` — a picture of the page, not the page: no name of its own for a test or a screen reader */
+export function PhotoPicture({ sheet, src, cut, label, onBroken, small, width }: { sheet: PhotoSheet; src?: string; cut?: CutPhoto; label: string; onBroken?: () => void; small?: boolean; /** the widest it is */ width?: number }) {
   const { c } = useTheme(), r = useNestedRadius(radius.tip);
+  if (cut) return (
+    <View testID="photo-page-cut" accessible accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: sheet.w / sheet.h, width: "100%", ...(width ? { maxWidth: width, alignSelf: "center" } : {}), borderRadius: r, overflow: "hidden", backgroundColor: P.paper }}>
+      <Image source={{ uri: cut.uri }} onError={onBroken} resizeMode="stretch" style={{ position: "absolute", left: pct(-cut.x / cut.w), top: pct(-cut.y / cut.h), width: pct(1 / cut.w), height: pct(1 / cut.h) }} accessibilityIgnoresInvertColors />
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: P.paper, opacity: P.photo.veil }} />
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}><Svg viewBox={`0 0 ${sheet.w} ${sheet.h}`} width="100%" height="100%">{figs(drawPhoto(sheet.items))}</Svg></View>
+    </View>
+  );
   return (
-    <View testID="photo-page-picture" accessible accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: sheet.w / sheet.h, borderRadius: r, overflow: "hidden", backgroundColor: P.paper, ...(src ? {} : { borderWidth: component.hairline, borderColor: c.bd }) }}>
+    <View testID={small ? undefined : "photo-page-picture"} accessible={!small} accessibilityRole="image" accessibilityLabel={label} style={{ aspectRatio: sheet.w / sheet.h, width: "100%", ...(width ? { maxWidth: width, alignSelf: "center" as const } : {}), borderRadius: r, overflow: "hidden", backgroundColor: P.paper, ...(src ? {} : { borderWidth: component.hairline, borderColor: c.bd }) }}>
       {src ? (
         <>
           <Image testID="photo-page-photo" source={{ uri: src }} onError={onBroken} resizeMode="stretch" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} accessibilityIgnoresInvertColors />
@@ -35,7 +47,7 @@ function Picture({ sheet, src, label, onBroken }: { sheet: PhotoSheet; src?: str
         </>
       ) : null}
       {/* (over the photo by its own layer: on the web what is not positioned lies under what is) */}
-      <View testID="photo-page-drawing" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+      <View testID={small ? undefined : "photo-page-drawing"} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
         <Svg viewBox={`0 0 ${sheet.w} ${sheet.h}`} width="100%" height="100%">{figs(drawPhoto(sheet.items))}</Svg>
       </View>
     </View>
@@ -90,7 +102,9 @@ export function PhotoPageView({ page, src: raw, titled = true }: { page: PhotoPa
   const [w, setW] = useState(0);
   const [broken, setBroken] = useState<string>();
   const src = photoSrc(raw), under = titled ? underTitle(page) : page.where; // the folded heading names the option too
-  const sheet = sheetFor(page, w);
+  // a tall house is not taller than the screen it is read on (what stands over it left out) — nor narrower than a phone's sheet: its words would be too small
+  const { height } = useWindowDimensions(), most = Math.max(page.phone.w, (height - 3 * size.hitMin) * (page.phone.w / page.phone.h));
+  const sheet = sheetFor(page, Math.min(w, most));
   return (
     <View testID="photo-page" onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ gap: space[3] }}>
       {titled || under ? (
@@ -99,7 +113,7 @@ export function PhotoPageView({ page, src: raw, titled = true }: { page: PhotoPa
           {under ? <Facts s={under} /> : null}
         </View>
       ) : null}
-      <Picture sheet={sheet} src={src === broken ? undefined : src} label={[page.title, page.option?.name, page.where].filter(Boolean).join(", ")} onBroken={() => setBroken(src)} />
+      <PhotoPicture sheet={sheet} width={most} src={src === broken ? undefined : src} label={[page.title, page.option?.name, page.where].filter(Boolean).join(", ")} onBroken={() => setBroken(src)} />
       {[...page.parts, ...(sheet.parts ?? [])].map((p, i) => <Table key={i} p={p} />)}
       {page.only || page.notes.length ? (
         <View style={{ gap: spaceHalf.hair }}>

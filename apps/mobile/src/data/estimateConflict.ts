@@ -99,7 +99,7 @@ export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
   // a tax that is off says nothing, whatever rate stands in it
   if (!same([d1, t1.enabled ? t1 : 0, p1, h1], [d2, t2.enabled ? t2 : 0, p2, h2])) other.add("settings");
   if ((mine.doc.note ?? "") !== (theirs.doc.note ?? "") || (mine.doc.terms ?? null) !== (theirs.doc.terms ?? null)) other.add("words");
-  if (!same(mine.doc.pages ?? [], theirs.doc.pages ?? [])) other.add("pages");
+  if (!same(mine.doc.pages ?? [], theirs.doc.pages ?? []) || mine.doc.drawingPage !== theirs.doc.drawingPage || mine.doc.drawingSource !== theirs.doc.drawingSource) other.add("pages");
   const many = Math.max(mine.doc.options.length, theirs.doc.options.length) > 1;
   if (mine.doc.options.length !== theirs.doc.options.length) other.add("layout");
   for (let i = 0; i < Math.max(mine.doc.options.length, theirs.doc.options.length); i++) {

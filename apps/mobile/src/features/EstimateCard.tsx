@@ -73,6 +73,9 @@ import { UnsentEdits } from "@/features/estimate/UnsentEdits";
 import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { joinAddress } from "@/features/addressLine";
 import { ClientView } from "@/features/estimate/ClientView";
+import { DrawingPagePick } from "@/features/estimate/DrawingPagePick";
+import { freshPages } from "@/features/estimate/freshPages";
+import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
 import { heldWhile, useRecountHold } from "./recountHold";
 import { docMoney } from "@/features/estimate/rowLine";
 import { ActionList, type ActionItem } from "@/ui/actionList";
@@ -178,6 +181,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) }) : null;
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
+  const photoOf = usePagePhotos();
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"), undefined, { tone: "bad" });
@@ -188,7 +192,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
     const p = asSigned(portalFromEstimate(db, e, store.companyName ?? APP_NAME));   // #5384: signed — as it was signed
     // #4852: «Review and sign online: …» — the client's live link (a draft's is not published yet)
     const signUrl = e.token && !e.linkRevokedAt && !store.estimateSendHold(e.id) && canSignOnline(e, companyToday()) ? clientLink(e.token) : undefined;
-    saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl }), estimateFileName(p)).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
+    void photosFor(p.doc?.pages, photoOf).then((photos) => saveEstimatePdf(estimateHtml(p, { lang: p.lang, signUrl, photos }), estimateFileName(p))).catch(() => toast.show(t("err.pdfSave"), undefined, { tone: "bad" }));
   };
 
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
@@ -225,6 +229,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
         <Sheet visible={pdfOpen} onClose={() => setPdfOpen(false)} title={t("ue.pdf")}>
           <SendCheck
             id="pdf-check"
+            onLeave={() => setPdfOpen(false)}
             issues={pdfIssues}
             canForce={mayForce(pdfIssues)}
             onChoose={chooseOf(notes, () => setPdfOpen(false))}
@@ -246,7 +251,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
 }
 
 export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend?: boolean; frame?: EstimateFrame }) {
-  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, money, money0, day, toast, setSendOpen, st, q, universal, facts, margin, job, notes, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
+  const { foreign, office, hidden, hiddenWords, closed, openSign, store, db, t, money, money0, day, toast, setSendOpen, st, q, universal, facts, margin, job, notes, canEdit, canSend, actions, act, sheets } = useEstimateCore(e, openSend);
   // #4858 PR3б-2: «Способ ⌄» of the deposit; #4573: none picked beforehand — the button leads to the field
   const depForm = useRequiredForm();
   const depWay = usePayWay(db.company?.payment, depForm);
@@ -338,6 +343,8 @@ export function EstimateCardBody({ e, openSend, frame }: { e: Estimate; openSend
         readOnly={hidden || !canChangeEstimateCategory(e.status, store.role)}
         onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))}
       />
+
+      {canEdit ? <DrawingPagePick e={e} /> : null}
 
       {universal ? (
         <>
@@ -791,6 +798,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         </View>
       ) : null}
       {e.status === "approved" && a ? <SignedVisits e={e} jobId={job?.id} /> : null}
+      {canEdit && !signing && !signOpen ? <DrawingPagePick e={e} /> : null}
       {docView}
       {/* #2997: before the work is done the rest is not billed from the estimate — the statement's buttons are quiet (one accent) */}
       {job && e.status === "approved" ? <ContractStatement jobId={job.id} quiet={job.status !== "done"} /> : null}
@@ -1021,11 +1029,12 @@ const openLine = (id: string, lineId: string) => router.push(`/estimate/new?id=$
 function ClientDocSheet({ e, optionId, addonIds, priced, onLine }: { e: Estimate; optionId: string; addonIds: string[]; /** #5146: the technician signs it for the company — he reads the sums of what he signs */ priced?: boolean; /** #5381: never for a signed one */ onLine?: (lineId: string) => void }) {
   const { db, role } = useStore();
   const lang = estimateLanguage(db, e);
+  const photoOf = usePagePhotos();
   return (
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
         <View testID="est-client-doc">
-          <EstimateView doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} onLine={onLine} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || (!priced && officeEstimate(e, { role, me: db.me }))} />
+          <EstimateView photoOf={photoOf} doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} onLine={onLine} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || (!priced && officeEstimate(e, { role, me: db.me }))} />
         </View>
       </I18nOverride>
     </ClientSheet>
@@ -1051,6 +1060,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e: Estim
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
   const clientLang = estimateLanguage(store.db, e);
   const shown = useMemo(() => clientDoc(doc), [doc]);
+  const photoOf = usePagePhotos();
   // #4822 п.Б: the estimate's one document now (no «Смета» tab) — the client picks an option or an extra only where they can sign here;
   // else it reads as the document (no switches on a sent estimate the office cannot have signed on this phone)
   const signable = !issues && canCountersign(store.db, store.db.me) && canSignDraftOnSite(store.role, e.status);
@@ -1059,7 +1069,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e: Estim
       <ClientSheet lang={clientLang}>
         <I18nOverride lang={clientLang}>
           <View testID="sign-client-doc" style={{ gap: space[3] }}>
-            <EstimateView doc={shown} optionId={optionId} onOption={signable ? (id) => { setPicked(true); setOptionId(id); } : undefined} addonIds={addonIds} onAddons={signable ? (ids) => { setPicked(true); setAddonIds(ids); } : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} onLine={picked ? undefined : onLine} />
+            <EstimateView photoOf={photoOf} doc={shown} optionId={optionId} onOption={signable ? (id) => { setPicked(true); setOptionId(id); } : undefined} addonIds={addonIds} onAddons={signable ? (ids) => { setPicked(true); setAddonIds(ids); } : undefined} readOnly={!signable} terms={clientTerms(store.db, e)} noPriceMarks={noPriceMarks} openMarks={openMarks} onLine={picked ? undefined : onLine} />
           </View>
         </I18nOverride>
         <Divider />
@@ -1138,7 +1148,9 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
     // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
     // #4828: the link the server made when the sheet opened (publish_estimate_link) — never one the server has not seen
     const token = liveToken ?? (!e.linkRevokedAt && e.token ? e.token : newToken());
-    return { token, url: clientLink(token), seen: e.customerId, ...(pre.resave ? { resave: pre.resave } : {}) };
+    // #5555: the page with the drawing goes out as it should be now, even when nothing opened the estimate since the drawing changed
+    const resave = pre.resave ?? freshPages(store.db, e);
+    return { token, url: clientLink(token), seen: e.customerId, ...(resave ? { resave } : {}) };
   };
   /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
    *  re-saved first (04 §12) */
@@ -1278,7 +1290,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           {/* a module's word that holds nothing (#3557 «Длины по фото, примерно»): one line and its way out */}
           {softNotes(store.db, e).map((n) => (
             <StatusNote key={`${n.module}-${n.id}`} testID={`send-note-${n.id}`} tone="warn" action={n.action ? { label: t(n.action.labelKey), testID: `send-note-${n.id}-go`, onPress: () => { close(); router.push(n.action!.href as never); } } : undefined}>
-              {t(n.labelKey)}
+              {t(n.labelKey, n.params)}
             </StatusNote>
           ))}
           {twins ? (
@@ -1322,6 +1334,7 @@ function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onC
           ) : issues ? (
             <SendCheck
               id="send-check"
+              onLeave={close}
               onChoose={chooseOf(estimateNotes(store.db, e), close)}
               issues={issues.issues}
               notes={notes}
@@ -1385,10 +1398,10 @@ function ModuleNoteCard({ n, readOnly }: { n: ModuleNote & { module: string }; /
     <Card status="warn">
       <View testID={`module-${n.module}-${n.id}`} style={{ gap: space[2] }}>
         <View style={{ flexDirection: "row" }}>
-          <StatusChip status="warn" label={t(n.labelKey)} />
+          <StatusChip status="warn" label={t(n.labelKey, n.params)} />
         </View>
         <T v="caption" tone="mut">
-          {t(n.hintKey)}
+          {t(n.hintKey, n.params)}
         </T>
         {btn ? (
           <View testID={`module-${n.module}-${btn.id}`} style={{ flexDirection: "row" }}>
@@ -1416,7 +1429,7 @@ const chooseOf = (notes: readonly ModuleNote[], close?: () => void) => {
   const h = notes.find((n) => n.hold)?.hold;
   return h ? () => { close?.(); router.push(h.href as never); } : undefined;
 };
-function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
+function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onLeave, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; /** #5555: a note's own way out is another screen: the sheet the check is in closes first */ onLeave?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
   const { t } = useI18n();
   // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
   const pick = issues.open.length > 0 && onChoose;
@@ -1439,11 +1452,16 @@ function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onForce
       {notes.map((n) => (
         <View key={`${"module" in n ? String(n.module) : ""}-${n.id}`} testID={`${id}-module`} style={{ gap: space[1] }}>
           <View style={{ flexDirection: "row" }}>
-            <StatusChip status="warn" label={t(n.labelKey)} />
+            <StatusChip status="warn" label={t(n.labelKey, n.params)} />
           </View>
           <T v="caption" tone="mut">
-            {t(n.hintKey)}
+            {t(n.hintKey, n.params)}
           </T>
+          {n.inCheck && n.action && onEdit ? (
+            <View testID={`${id}-${n.action.id}`} style={{ flexDirection: "row" }}>
+              <Button label={t(n.action.labelKey)} icon={n.action.icon} variant="secondary" size="sm" onPress={() => { onLeave?.(); router.push(n.action!.href as never); }} />
+            </View>
+          ) : null}
         </View>
       ))}
       <T v="caption" tone="mut">

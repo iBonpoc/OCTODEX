@@ -15,6 +15,7 @@ import type { DocLang } from "@/i18n/translate";
 import type { EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
 import { acceptPortal, afterRefusal, asSigned, fetchPortal, isOffline, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
 import { pagePhotos } from "@/cloud/portalPhoto";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
@@ -250,9 +251,10 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   }, [back3ds.paid, data.invoices.length]);
   const [optionId, setOptionId] = useState<string | null>(null);
   const [addonIds, setAddonIds] = useState<string[]>([]);
-  // #5555: the photo under the drawing — by this link; the office's preview on its own phone has none (the drawing stands on white)
+  // #5555: the photo under the drawing — by this link; the office's preview on its own phone — by the phone's own files
   const remote = data.source === "cloud" && !view;
-  const photoOf = useMemo(() => (remote ? pagePhotos(token) : async () => undefined), [remote, token]);
+  const own = usePagePhotos();
+  const photoOf = useMemo(() => (remote ? pagePhotos(token) : own), [remote, token, own]);
 
   const approved = (data.status === "approved" || data.status === "awaiting_countersign") && data.approval; // E2a: the client has signed
   const chosen = approved ? data.approval!.optionId : optionId ?? mainOption(doc).id;
@@ -315,7 +317,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
-    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
+    void photosFor(paper.doc?.pages, photoOf).then((photos) => saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl, photos }), estimateFileName(paper), paper.lang)).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
   };
 
   return (
