@@ -5,14 +5,51 @@
 --     drawing's id, the parts taken off (ids), put on and changed (id, kind, geom, attrs, confidence). No sum, no name, no reason, no client.
 --   * who: exactly who sees the drawing (app.gutter_sees — the rule of gutter_measurements_select). A change order not agreed yet — only who sees the change
 --     order itself (the client signs on a technician's phone with no network: his drawing changes there at once).
---   * only a drawing of the change order's own job (of its address, or counted in its estimate), and only of an author who may write such a change: the
---     office, a salesman (app.change_order_can_write let him write it, and they see every drawing), a technician — of his own estimate alone (signedEditWay on the
---     phone). His role is asked, not whether he still works here: a drawing agreed once does not change when he leaves. Any other document is told EMPTY: the
---     phones that read the change order itself take the server's word over it — a technician's made-up `after` changes nobody's drawing.
+--   * whose change counts is settled WHEN IT IS WRITTEN (trigger t20_drawing_change on change_orders, whatever way the row is written): the office and a salesman
+--     (app.change_order_can_write let him), a technician — for his own estimate alone (signedEditWay on the phone). Anybody else's `made.after` is taken out of the
+--     line, unless it stood there already; the line and its sum stay. The reader asks nobody's role: a person made a technician later, or gone, changes nothing
+--     that was agreed. What was written before this migration was checked by nobody (no phone wrote it yet): it is taken out here, once.
+--   * only a drawing of the change order's own job (of its address, or counted in its estimate). Another one is told EMPTY: the phones that read the change order
+--     itself take the server's word over it.
 --   * for each part the last agreed document that touched it decides (the phone, agreed.ts). A part taken off is told always: a later write of it by a phone that
 --     did not know does not bring it back. A part put on or changed is told whole; when the stored row (a deleted one too) says it was written over this very
 --     change order (attrs.co) — by its id alone: the row stands, and the phone knows that the part was given back.
--- Rule 16: one new function, nothing altered. Rule 18: revoke all from public, anon; execute to authenticated. Test: core_rls.sql T828.
+-- Rule 16: new functions and a trigger, no column altered. Rule 18: revoke all from public, anon; execute to authenticated. Test: core_rls.sql T828.
+
+-- the lines without what they do to a drawing, but for what `p_old` had in the same line
+create function app.co_lines_without_after(p_lines jsonb, p_old jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  select jsonb_agg(case when jsonb_typeof(l.value -> 'made') = 'object' and l.value -> 'made' ? 'after'
+                             and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(p_old) = 'array' then p_old else '[]'::jsonb end) o
+                                              where o.value -> 'id' = l.value -> 'id' and o.value #> '{made,module}' is not distinct from l.value #> '{made,module}'
+                                                and o.value #> '{made,after}' = l.value #> '{made,after}')
+                        then l.value #- '{made,after}' else l.value end order by l.ordinality)
+    from jsonb_array_elements(p_lines) with ordinality l;
+$$;
+revoke all on function app.co_lines_without_after(jsonb, jsonb) from public, anon, authenticated;
+
+create function app.tg_change_order_drawing()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := auth.uid();
+begin
+  -- no signed-in person: the server itself (a restore, a migration); the client's page writes no document
+  if v_uid is null or jsonb_typeof(new.doc -> 'lines') is distinct from 'array' or jsonb_array_length(new.doc -> 'lines') = 0
+     or app.is_staff(new.company_id)
+     or exists (select 1 from public.jobs j join public.estimates e on e.id = j.estimate_id and e.company_id = j.company_id
+                 where j.id = new.job_id and j.company_id = new.company_id and e.created_by = v_uid) then
+    return new;
+  end if;
+  new.doc := jsonb_set(new.doc, '{lines}', app.co_lines_without_after(new.doc -> 'lines', case when tg_op = 'UPDATE' and new.job_id = old.job_id then old.doc -> 'lines' end));
+  return new;
+end;
+$$;
+revoke all on function app.tg_change_order_drawing() from public, anon, authenticated;
+
+update public.change_orders c set doc = jsonb_set(c.doc, '{lines}', app.co_lines_without_after(c.doc -> 'lines', null))
+ where jsonb_typeof(c.doc -> 'lines') = 'array' and jsonb_array_length(c.doc -> 'lines') > 0 and c.doc -> 'lines' is distinct from app.co_lines_without_after(c.doc -> 'lines', null);
+
+create trigger t20_drawing_change before insert or update of doc, job_id on public.change_orders
+  for each row execute function app.tg_change_order_drawing();
 
 create function app.gutter_after_rows(p_rows jsonb, p_measurement uuid, p_co uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
@@ -29,7 +66,7 @@ revoke all on function app.gutter_after_rows(jsonb, uuid, uuid) from public, ano
 create function public.gutter_agreed_changes(p_company_id uuid)
 returns table (id text, doc jsonb) language sql stable security definer set search_path = '' as $$
   with told as materialized (
-    select c.id as co, c.created_by, c.job_id, c.status, c.approved_at, c.seq, a.value as v
+    select c.id as co, c.job_id, c.status, c.approved_at, c.seq, a.value as v
       from public.change_orders c
       cross join lateral jsonb_array_elements(case when jsonb_typeof(c.doc -> 'lines') = 'array' then c.doc -> 'lines' else '[]'::jsonb end) l
       cross join lateral jsonb_array_elements(case when jsonb_typeof(l.value #> '{made,after}') = 'array' then l.value #> '{made,after}' else '[]'::jsonb end) a
@@ -53,10 +90,7 @@ returns table (id text, doc jsonb) language sql stable security definer set sear
           or exists (select 1 from public.estimate_versions v
                       where v.company_id = p_company_id and v.estimate_id = j.estimate_id
                         and jsonb_path_exists(v.calc_inputs, '$.options[*].lines[*].source ? (@.module == "gutters" && @.measurementId == $m)',
-                                              jsonb_build_object('m', m.id::text))))
-         and (exists (select 1 from public.memberships a
-                       where a.company_id = p_company_id and a.user_id = t.created_by and a.role in ('owner', 'admin', 'office', 'sales'))
-              or exists (select 1 from public.estimates e where e.company_id = p_company_id and e.id = j.estimate_id and e.created_by = t.created_by)) as ok) o
+                                              jsonb_build_object('m', m.id::text)))) as ok) o
    where app.gutter_sees(m.company_id, m.created_by, m.lead_id, m.property_id)
      and (t.status = 'approved'
           or app.has_role(p_company_id, array['owner', 'admin', 'office'])

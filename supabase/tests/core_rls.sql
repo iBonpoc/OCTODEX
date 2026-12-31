@@ -31845,6 +31845,8 @@ select jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('id', 'p
     jsonb_build_object('of', tst.co_id('828', 'b2'), 'gone', jsonb_build_array(tst.co_id('828', 'e9'))),
     jsonb_build_object('of', tst.co_id('828', 'b3'), 'gone', jsonb_build_array(tst.co_id('828', 'e8'))),
     jsonb_build_object('of', '9e920000-0000-4000-8000-000000000001', 'gone', jsonb_build_array('9e920000-0000-4000-8000-0000000000e1'))))))) as t828_doc \gset
+create function pg_temp.t828_doc(p_x text) returns jsonb language sql security definer as $$ select doc from public.change_orders where id = tst.co_id('828', p_x) $$;
+grant execute on function pg_temp.t828_doc(text) to public;
 create function pg_temp.t828(p_co uuid default tst.co_id('828', '01')) returns jsonb language sql as $$ select coalesce(jsonb_agg(doc order by doc ->> 'of'), '[]'::jsonb) from public.gutter_agreed_changes(p_co) $$;
 grant execute on function pg_temp.t828(uuid), pg_temp.t828_row(uuid) to public;
 
@@ -31905,29 +31907,52 @@ reset role;
 update public.gutter_measurement_elements set attrs = jsonb_build_object('co', jsonb_build_array(tst.co_id('828', 'a1'), tst.co_id('828', 'a2'))) where id = tst.co_id('828', 'e3');
 select tst.co_as('828', '13'); set role authenticated;
 select tst.ok((select x -> 'add' = jsonb_build_array(jsonb_build_object('id', tst.co_id('828', 'e3'))) from jsonb_array_elements(pg_temp.t828()) x where x ->> 'co' = tst.co_id('828', 'a2')::text), 'T828 given back and settled: told by its id');
--- a technician writes an `after` of his own: of the job's drawing and of another house's — nobody's drawing changes, agreed or not
-select public.change_order_save(tst.co_id('828', 'a3'), tst.co_id('828', '31'), replace(:'t828_doc', '-7828', '100')::jsonb, 'r', 100);
-create function pg_temp.t828_his() returns boolean language sql as $$
-  select count(*) > 0 and bool_and(x -> 'gone' = '[]' and x -> 'add' = '[]' and x -> 'set' = '[]') from jsonb_array_elements(pg_temp.t828()) x where x ->> 'co' = tst.co_id('828', 'a3')::text $$;
-grant execute on function pg_temp.t828_his() to public;
-select tst.ok(pg_temp.t828_his(), 'T828 a technician''s made-up change: empty on his own phone');
-reset role; select tst.co_as('828', '12'); set role authenticated;
-select public.change_order_approve(tst.co_id('828', 'a3'), 'manual', null, false, 100, tst.co_ver(tst.co_id('828', 'a3')));
-select tst.ok(pg_temp.t828_his(), 'T828 …and on the office''s, agreed: the phone takes the server''s word over the document');
--- the estimate is his own: it is his to change
+-- a technician writes an `after` of his own: it is not kept, by the function or by a write of the row itself; the line and its sum are
+select replace(:'t828_doc', '-7828', '100') as t828_plus \gset
+select public.change_order_save(tst.co_id('828', 'a3'), tst.co_id('828', '31'), :'t828_plus'::jsonb, 'r', 100);
+select tst.ok(pg_temp.t828_doc('a3') -> 'lines' = (:'t828_plus'::jsonb #- '{lines,0,made,after}') -> 'lines', 'T828 a technician''s made-up `after` is not written; the rest of the line is');
+reset role;
+insert into public.change_orders (id, company_id, job_id, number, seq, doc, amount_cents, tax_cents, status)
+values (tst.co_id('828', 'a4'), tst.co_id('828', '01'), tst.co_id('828', '31'), 'CO-828', 828, :'t828_plus'::jsonb, 100, 0, 'draft');
+select tst.ok(pg_temp.t828_doc('a4')::text !~ '"after"', 'T828 …an insert of the row neither');
+update public.change_orders set doc = :'t828_plus'::jsonb where id = tst.co_id('828', 'a4');
+select tst.ok(pg_temp.t828_doc('a4')::text !~ '"after"', 'T828 …an update neither');
+-- the office saves its own over it later: the office's word is kept; then the technician writes the row: what stood there stays, what he adds does not
+select tst.co_as('828', '12');
+update public.change_orders set doc = :'t828_plus'::jsonb where id = tst.co_id('828', 'a4');
+select tst.ok(pg_temp.t828_doc('a4') = :'t828_plus'::jsonb, 'T828 the office wrote it: kept');
+select tst.co_as('828', '13');
+update public.change_orders set doc = jsonb_set(:'t828_plus'::jsonb, '{lines,1}', jsonb_set(:'t828_plus'::jsonb -> 'lines' -> 0, '{id}', '"p2"'), true) where id = tst.co_id('828', 'a4');
+select tst.ok(pg_temp.t828_doc('a4') -> 'lines' -> 0 = :'t828_plus'::jsonb -> 'lines' -> 0 and not (pg_temp.t828_doc('a4') #> '{lines,1,made}') ? 'after', 'T828 a technician over the office''s: what stood stays, his own is not added');
+update public.change_orders set doc = jsonb_set(:'t828_plus'::jsonb, '{lines,0,made,after,0,gone}', jsonb_build_array(tst.co_id('828', 'e1'))) where id = tst.co_id('828', 'a4');
+select tst.ok(pg_temp.t828_doc('a4')::text !~ '"after"', 'T828 …changed by him: not kept');
+update public.change_orders set status = 'approved', approval_method = 'manual', approved_at = now() where id in (tst.co_id('828', 'a3'), tst.co_id('828', 'a4'));
+select tst.co_as('828', '12'); set role authenticated;
+select tst.ok(not exists (select 1 from jsonb_array_elements(pg_temp.t828()) x where x ->> 'co' in (tst.co_id('828', 'a3')::text, tst.co_id('828', 'a4')::text)), 'T828 …agreed: nobody''s drawing changes');
+-- the estimate is his own: his change is written
 reset role;
 set local session_replication_role = replica;
 update public.estimates set created_by = tst.co_id('828', '13') where id = tst.co_id('828', '51');
 set local session_replication_role = origin;
-select tst.co_as('828', '12'); set role authenticated;
-select tst.ok(not pg_temp.t828_his(), 'T828 a technician''s change of his own estimate counts');
--- the office person who made the first one is not here any more: what was agreed stays agreed
+select tst.co_as('828', '13'); set role authenticated;
+select public.change_order_save(tst.co_id('828', 'a5'), tst.co_id('828', '31'), :'t828_plus'::jsonb, 'r', 100);
+select tst.ok(pg_temp.t828_doc('a5') -> 'lines' = :'t828_plus'::jsonb -> 'lines', 'T828 a technician''s change of his own estimate is written');
+-- the office person who made the first one is a technician now, then is not here at all: what was agreed stays agreed
+create function pg_temp.t828_first() returns boolean language sql as $$
+  select coalesce((select x -> 'gone' = jsonb_build_array(tst.co_id('828', 'e3')) from jsonb_array_elements(pg_temp.t828()) x where x ->> 'co' = tst.co_id('828', 'a1')::text and x ->> 'of' = tst.co_id('828', 'b1')::text), false) $$;
+grant execute on function pg_temp.t828_first() to public;
+reset role;
+set local session_replication_role = replica;
+update public.memberships set role = 'tech' where user_id = tst.co_id('828', '12');
+set local session_replication_role = origin;
+select tst.co_as('828', '11'); set role authenticated;
+select tst.ok(pg_temp.t828_first(), 'T828 its author was made a technician: the drawing stays as agreed');
 reset role;
 set local session_replication_role = replica;
 update public.memberships set deleted_at = now() where user_id = tst.co_id('828', '12');
 set local session_replication_role = origin;
 select tst.co_as('828', '11'); set role authenticated;
-select tst.ok((select x -> 'gone' <> '[]' from jsonb_array_elements(pg_temp.t828()) x where x ->> 'co' = tst.co_id('828', 'a1')::text and x ->> 'of' = tst.co_id('828', 'b1')::text), 'T828 its author left: the drawing stays as agreed');
+select tst.ok(pg_temp.t828_first(), 'T828 …he left: the same');
 reset role;
 rollback;
 \echo 'T828 the agreed changes of a drawing: who sees the drawing, no money, off stays off ok'

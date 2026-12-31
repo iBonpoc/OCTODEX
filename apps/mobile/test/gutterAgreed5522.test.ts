@@ -16,6 +16,7 @@ import { partNos } from "../src/modules/gutters/canvas/partNo";
 import { drawingOf, rowsIn } from "../src/modules/gutters/canvas/readDrawing";
 import { gutterData, type GutterData, loadGutters, replayGutters, storedData } from "../src/modules/gutters/data";
 import type { Drawing } from "../src/modules/gutters/geometry";
+import { measurementState } from "../src/modules/gutters/measurements";
 import { gutterPurchaseLines } from "../src/modules/gutters/purchase";
 import { agree, D3, edit, house, key, less, NINE, run, word, world } from "./support/signedHouse";
 
@@ -197,6 +198,10 @@ describe("unit:gutterAgreed5522 — an edit knows only what was on its screen, a
     expect(now(refused).downspouts.find((x) => x.id === "d5")!.atIn).toBe(200);
     // …and so do the numbers: none of the refused document's is left on the row
     expect(numbers(refused)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    // …and the drawing says that this edit has nobody's consent: «Изменён после подписи» (the list, the card)
+    const m = { ...storedData(refused).measurements[0]!, propertyId: "p" };
+    expect(measurementState(refused, m, true)).toMatchObject({ state: "signed", changed: true });
+    expect(measurementState(agreedD3(), { ...storedData(agreedD3()).measurements[0]!, propertyId: "p" }, true)).toMatchObject({ state: "signed", changed: false });
   });
   it("not taken yet, and its part edited or deleted by hand: the hand's word stands when the server says yes", async () => {
     const db = world(), yes = agree(db, run(db, [edit(house(10, { 5: { size: "3x4" } }))])), s = phone(yes);

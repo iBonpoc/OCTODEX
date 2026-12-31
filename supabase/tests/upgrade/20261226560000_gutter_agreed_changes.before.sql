@@ -1,0 +1,8 @@
+-- Before #5522 path Б: a change order whose line already says what it does to a drawing (nobody checked who wrote it), and a plain one.
+insert into public.companies (id, name) values ('cacc0000-0000-4000-8000-000000005522', 'Upgrade Agreed Drawing Co');
+insert into public.customers (id, company_id, display_name) values ('5acc0000-0000-4000-8000-000000055201', 'cacc0000-0000-4000-8000-000000005522', 'Client (test)');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values ('5acc0000-0000-4000-8000-000000055202', 'cacc0000-0000-4000-8000-000000005522', '5acc0000-0000-4000-8000-000000055201', '1 Test St', 'Pasadena');
+insert into public.jobs (id, company_id, title, customer_id, property_id, status) values ('5acc0000-0000-4000-8000-000000055203', 'cacc0000-0000-4000-8000-000000005522', 'Job (test)', '5acc0000-0000-4000-8000-000000055201', '5acc0000-0000-4000-8000-000000055202', 'scheduled');
+insert into public.change_orders (id, company_id, job_id, number, seq, doc, amount_cents, tax_cents, status) values
+  ('5acc0000-0000-4000-8000-000000055204', 'cacc0000-0000-4000-8000-000000005522', '5acc0000-0000-4000-8000-000000055203', 'CO-1', 1, '{"lines": [{"id": "p1", "name": "Part (test)", "quantity": "1", "unitPriceCents": 100, "made": {"role": "part", "module": "gutters", "after": [{"of": "m", "gone": ["d"]}]}}]}', 100, 0, 'sent'),
+  ('5acc0000-0000-4000-8000-000000055205', 'cacc0000-0000-4000-8000-000000005522', '5acc0000-0000-4000-8000-000000055203', 'CO-2', 2, '{"lines": [{"id": "p1", "name": "Part (test)", "quantity": "1", "unitPriceCents": 100, "made": {"role": "part", "module": "gutters"}}]}', 100, 0, 'sent');
