@@ -52,6 +52,8 @@ import { nextQuarter, northTurn, normAngle, sideUp } from "../canvas/viewRotate"
 import { withTiming } from "react-native-reanimated";
 import { isDoubleTap, tapRule, type LastTap } from "../canvas/doubleTap";
 import { blinkPlan, dimAt } from "../canvas/dsBlink";
+import { clearSign, followHouse, restoreSign, setGuard, setOld, signRuns, type GuardScope, type OldScope, type SignWhat } from "../canvas/workScope";
+import { signAt } from "../canvas/signs";
 import { canPull, deleteTarget, endOfLift, hasCap, isFreeEnd, type PickedEnd } from "../canvas/endPick";
 import { PickFlash, pickShape } from "../canvas/PickFlash";
 import { NewDrawingAsk } from "./NewDrawingAsk";
@@ -298,6 +300,10 @@ function DrawCanvas() {
   /** a corner picked (#3066, spec 33-canvas-ui §3 «нажатие — выбрать угол»): the corner, not its gutter — nothing else is `selected` then */
   const [pickedCorner, setPickedCorner] = useState<string | null>(null);
   useEffect(() => { if (selected && pickedCorner) setPickedCorner(null); }, [selected, pickedCorner]);
+  /** a sign picked by itself (#5550): «Демонтаж» or the guard of this gutter — with all it was put on as one (`signRuns`); nothing else is `selected` then */
+  const [signTap, setSignTap] = useState<{ what: SignWhat; id: string } | null>(null);
+  useEffect(() => { if ((selected || pickedCorner) && signTap) setSignTap(null); }, [selected, pickedCorner, signTap]);
+  const pickedSign = useMemo(() => { const ids = signTap ? signRuns(drawing, signTap.what, signTap.id) : []; return signTap && ids.length ? { ...signTap, ids } : null; }, [signTap, drawing]);
   // the drawing changed (a gutter drawn, an end pulled, the length set): what is picked is the gutter, not its cap — the lift of a
   // stroke on the web is a tap on its end
   const pulledEnd = useRef(false); // …unless it was that end itself the finger pulled: it stays the picked one (#5546)
@@ -627,7 +633,8 @@ function DrawCanvas() {
     (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[]) => {
       const made = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
-      const next = commitAuto(made, prev, placed, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
+      const auto = commitAuto(made, prev, placed, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
+      const next = placed ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
       if (next === prev) return;
       // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
       // with «Вернуть» — the edit stays, what the program did does not (#1246, #5149; canvas/dsUndo.ts)
@@ -711,7 +718,7 @@ function DrawCanvas() {
   /** the downspout this hold picked up: its word went to another place as it was picked — the drag after the hold still is of it (#5546) */
   const heldDs = useRef<string | null>(null);
   /** the downspout or outlet the last tap picked, where and when: its word moves as it is picked, the second tap falls where the word was (#5546) */
-  const tapped1 = useRef<{ h: Hit; at: [number, number]; ms: number } | null>(null);
+  const tapped1 = useRef<{ h: Hit; at: [number, number]; ms: number; /** it was its sign (#5550) */ sign?: SignWhat } | null>(null);
   const clearHold = () => {
     if (holdTimer.current) clearTimeout(holdTimer.current);
     holdTimer.current = null;
@@ -1064,7 +1071,7 @@ function DrawCanvas() {
         return;
       }
       // the second tap close after the first one is on the same part, whatever has come under the finger meanwhile (its handles, its words: #5546)
-      const t1 = tapped1.current, again = t1 && lastTap.current && !liftTap.current && Date.now() - t1.ms <= motion.doubleTapMs && Math.hypot(ex - t1.at[0], ey - t1.at[1]) <= sizes.hitMin / 2 ? t1.h : null;
+      const t1 = tapped1.current, again = t1 && lastTap.current && !liftTap.current && Date.now() - t1.ms <= motion.doubleTapMs && Math.hypot(ex - t1.at[0], ey - t1.at[1]) <= sizes.hitMin / 2 ? t1 : null;
       tapped1.current = null;
       const lab = cur.current.canSave && !again ? labelAt() : undefined;
       // (the lift of a drag is a tap on the spot on the web: it opens no label it ended over — a downspout dragged under its own word, spec 170)
@@ -1085,16 +1092,19 @@ function DrawCanvas() {
       // what is under the finger; a tap on a downspout that is there never puts a second one on top — with any tool it is the common rule
       // (#1563, founder 14.11: «если выбран даунспот — меню сразу, если жёлоб — надо два раза»): one tap picks, two open its properties
       // (#5149: a mark with its length inside is wider than a finger's reach of its point — any part of it is the downspout)
-      const h: Hit | null = again ?? (labCorner ? { kind: "end", id: labCorner.id, end: labCorner.end } : under([ex, ey]));
+      const h0: Hit | null = again?.h ?? (labCorner ? { kind: "end", id: labCorner.id, end: labCorner.end } : under([ex, ey]));
+      // «×» or the mesh beside a gutter (#5550): the sign itself — where no end, corner or downspout is; «Downspout» puts one on the gutter all the same
+      const onSign = again ? (again.sign && { what: again.sign, id: again.h.id }) : tl === "line" && !liftTap.current && (!h0 || h0.kind === "run") ? signAt(sceneRef.current?.signs, onScreen([ex, ey]), sizes.hitMin / 2) : undefined;
+      const h: Hit | null = onSign ? { kind: "run", id: onSign.id } : h0;
       const rl = !h && !liftTap.current && overPhoto.current ? ruler.current.shown : null;
       if (rl && nearLine(p, rl.a, rl.b) <= tolIn()) return ruler.current.press();
       const found = h?.kind === "end" ? findCorners(d) : [];
       const corner = h?.kind === "end" ? found.find((f) => f.runs.some((x) => x.id === h.id && x.end === h.end)) : undefined;
-      const key = !h ? "" : corner ? `corner:${corner.id}` : h.kind === "end" ? `end:${h.id}:${h.end}` : h.id;
+      const key = !h ? "" : corner ? `corner:${corner.id}` : h.kind === "end" ? `end:${h.id}:${h.end}` : onSign ? `sign:${onSign.what}:${h.id}` : h.id;
       // the decision is `tapRule` (canvas/doubleTap.ts, unit-tested): one tap picks, two open — the same for every tool
       const tapped = tapRule({ tool: tl, onDs: h?.kind === "ds", onEnd: h?.kind === "end", lift: liftTap.current, key, id: h ? h.id : null, last: lastTap.current, now: Date.now(), windowMs: motion.doubleTapMs });
       lastTap.current = tapped.last;
-      if (tapped.last && h) tapped1.current = { h, at: [ex, ey], ms: Date.now() };
+      if (tapped.last && h) tapped1.current = { h, at: [ex, ey], ms: Date.now(), ...(onSign ? { sign: onSign.what } : {}) };
       if (tapped.act.do === "ignore") return;
       if (tapped.act.do === "place") {
         const id = Crypto.randomUUID();
@@ -1129,6 +1139,16 @@ function DrawCanvas() {
           return;
         }
         setPickedCorner(null);
+        if (onSign) {
+          haptics.selection();
+          setSelected(null);
+          setPickedEnd(null);
+          setSignTap(onSign);
+          setFlash((n) => n + 1);
+          if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
+          return;
+        }
+        setSignTap(null);
         if ((h ? h.id : null) !== cur.current.selected) haptics.selection();
         setSelected(h ? h.id : null);
         // a tap on a free end picks the end itself (#5521): 🗑 takes its cap off, not the gutter (#1855)
@@ -1233,6 +1253,7 @@ function DrawCanvas() {
             selected: endPicked ? null : selected,
             pickedEnd: endPicked,
             pickedCorner,
+            pickedSign,
             lift: lifted,
             // О3: the colour is never the only sign — every run's label says its storey
             lenWithStory: true,
@@ -1254,7 +1275,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, endPicked, pickedCorner, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
+    [drawing, view, size, turnRad, selected, endPicked, pickedCorner, pickedSign, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
   );
   sceneRef.current = scene;
   if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
@@ -1270,7 +1291,9 @@ function DrawCanvas() {
   const pickedC = pickedCorner ? scene?.corners.find((k) => k.id === pickedCorner) : undefined;
   // #4159: one count of the parts' numbers — the canvas, the windows, the chip below and the PDF say the same (canvas/partNo.ts)
   const nos = useMemo(() => partNos(drawing), [drawing]);
-  const selText = pickedC
+  const selText = pickedSign
+    ? t(`mod.gutters.tg.sel.${pickedSign.what}`, { n: pickedSign.ids.length })
+    : pickedC
     ? t("mod.gutters.draw.selCorner", { kind: t(`mod.gutters.attr.ck.${pickedC.kind}`), deg: pickedC.angleDeg })
     : !sel
     ? null
@@ -1344,6 +1367,9 @@ function DrawCanvas() {
     if (p.story !== undefined) setStoryN(storyOf(p.story));
     winCommit(setRunAttrs(cur.current.drawing, id, p, cur.current.ch));
   };
+  /** «Демонтаж» and «Guard» of the gutter's window (#5550): on this gutter or on the whole house — the window's draft all the same */
+  const onOld = (to: OldScope) => { const id = cur.current.selected; if (id) winCommit(setOld(cur.current.drawing, id, to)); };
+  const onGuard = (to: GuardScope, inches?: number) => { const id = cur.current.selected; if (id) winCommit(setGuard(cur.current.drawing, id, to, inches)); };
   const onDsAttrs = (p: Partial<DsAttrs>) => {
     const id = cur.current.selected;
     if (id) winCommit(setDsAttrs(cur.current.drawing, id, p, cur.current.ch));
@@ -1655,10 +1681,18 @@ function DrawCanvas() {
     commit(next, before);
     toast.show(t(off ? "mod.gutters.draw.capRemoved" : "mod.gutters.draw.capPut"), localUndo(() => { const now = cur.current.drawing; commit(setCapOff(now, id, end, !off), now, true); }));
   };
-  const canDelete = !!pickedCorner || !!deleteTarget(drawing, selected, pickedEnd);
+  const canDelete = !!pickedCorner || !!pickedSign || !!deleteTarget(drawing, selected, pickedEnd);
   const doDelete = () => {
     // a picked corner: 🗑 takes the joint apart (crm-review #3066 №2) — the gutters stay, each with its own end cap; «Вернуть» on the toast
     if (!selected && cur.current.pickedCorner) return splitAt(cur.current.pickedCorner);
+    // a picked sign (#5550): only it goes — off every gutter it was put on as one; the gutters stay
+    if (!selected && pickedSign) {
+      const { what, ids } = pickedSign, was = drawing;
+      commit(clearSign(drawing, what, ids));
+      setSignTap(null);
+      toast.show(t(what === "old" ? "mod.gutters.tg.oldOff" : "mod.gutters.tg.guardOff"), localUndo(() => commit(restoreSign(cur.current.drawing, was, what, ids), cur.current.drawing, true)));
+      return;
+    }
     const target = deleteTarget(drawing, selected, pickedEnd);
     if (!selected || !target) return;
     if (target.kind === "cap") {
@@ -2307,7 +2341,7 @@ function DrawCanvas() {
   // #5149: «Не хватает downspout» puts them too; «Воде далеко до слива» moves the one that stands badly («Передвинуть downspout»)
   const fixOf = (d: Drawing, h: DrawingHint): Drawing => {
     const r = readRules(settings);
-    return fixHint(d, h, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() });
+    return followHouse(d, fixHint(d, h, { spacingIn: r.runPerDsFt * 12, edgeIn: r.dsEdgeIn, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() }));
   };
   /** the finding has its fix under the picked gutter (a line whose water no move helps — an outlet only — has none: no button that does nothing) */
   const fixable = (h: DrawingHint) => PUT_CODES.has(h.code) || movable.has(h.key);
@@ -2343,6 +2377,9 @@ function DrawCanvas() {
   };
   /** #5546: the row of the picked gutter's window and of its end's — «Поставить downspout» / «Передвинуть downspout» (it was a plate under the pick) */
   const fixRow = loadable ? { label: fixLabel, icon: loadable.code === "far_ds" ? dsIcon : ("plus" as const), onPress: loadNow } : undefined;
+  /** «?» of the window (rule 33): where I am · what for · what to do · where it is set (the prices — not a technician's) */
+  const toPrices = store.role === "tech" ? undefined : { href: moduleHref("gutters", "prices") as Href, label: t("mod.gutters.view.helpTo") };
+  const winHelp = !sel || kindPage ? undefined : { body: t("a" in sel ? "mod.gutters.tg.help.run" : sel.outletOnly ? "mod.gutters.tg.help.outlet" : "mod.gutters.tg.help.ds"), to: toPrices };
   const attrs = !sel ? null : (
     <>
       {kindPage ? (
@@ -2356,7 +2393,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} runs={drawing.runs} onOld={onOld} onGuard={onGuard} help={wide ? winHelp : undefined} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} help={wide ? winHelp : undefined} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || (!sel.outletOnly && !sel.chain)) ? (
         <ToggleRow
@@ -2373,6 +2410,7 @@ function DrawCanvas() {
   const showChecks = canSave && !planRuler.waits && !gripping && !ghost && checksN > 0;
   // the window of what is picked for a screen reader: the canvas is no button (#4793); a finger opens it by two taps
   const openSelWindow = () => {
+    if (pickedSign) { setSelected(pickedSign.id); return setSheet(true); }
     if (pickedC) return setCornerSheet(pickedC.id);
     if (capPicked && pickedEnd) return setEndSheet({ id: pickedEnd.id, end: pickedEnd.end });
     setDsBrief(null);
@@ -2396,10 +2434,11 @@ function DrawCanvas() {
   }, [selected, pickedCorner, canSave, quickRun, sheet, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   // «Смотреть»: nothing is picked while it is on (#5546) — so the bin has nothing to take either
   useEffect(() => {
-    if (tool !== "view" || !(selected || pickedCorner)) return;
+    if (tool !== "view" || !(selected || pickedCorner || signTap)) return;
     setSelected(null);
+    setSignTap(null);
     setPickedCorner(null);
-  }, [tool, selected, pickedCorner]);
+  }, [tool, selected, pickedCorner, signTap]);
   // «Просмотр. Чтобы менять…» is an answer to a tap: it goes by itself
   useEffect(() => {
     if (hint !== "view") return;
@@ -2450,7 +2489,7 @@ function DrawCanvas() {
     if (!o || !s0) return;
     // put back as the rule wants: one step of «Назад», no second pass of the automatic downspouts (`placed`)
     // every short chain at once (code-reviewer #1576: with two short the button fixed only the first, the warning stayed)
-    commit(refillChain(cur.current.drawing, short.flatMap((c) => c.runIds), { ...o, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() }), cur.current.drawing, true);
+    commit(followHouse(cur.current.drawing, refillChain(cur.current.drawing, short.flatMap((c) => c.runIds), { ...o, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() })), cur.current.drawing, true);
   };
 
   const ghostLen = ghost ? Math.round(Math.hypot(ghost.b[0] - ghost.a[0], ghost.b[1] - ghost.a[1])) : 0;
@@ -2469,7 +2508,7 @@ function DrawCanvas() {
   const planNode = planOn && planU && planUri && size.w > 0 ? <UnderlayLayer key="plan" live={live} size={size} pad={pad} uri={planUri} onSeen={planPhoto.onSeen} underlay={planU} opacity={planDim} testID="draw-plan" /> : null;
   // once for a pick: what is taken or drawn meanwhile does not bring the outline a second time (#5546)
   useEffect(() => { if (lifted || ghost) setFlash(0); }, [lifted, ghost]);
-  const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner) : null;
+  const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner, pickedSign) : null;
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const compassBox = compassAt && { l: compassAt.x0, t: compassAt.y0, r: compassAt.x1, b: compassAt.y1 + (away ? space[2] + sizes.hitMin : 0) };
@@ -2913,6 +2952,7 @@ function DrawCanvas() {
       ) : null}
       <Sheet
         title={kindPage ? kindTitle : selTitle}
+        help={winHelp}
         onBack={kindPage ? () => setKindPage(false) : undefined}
         visible={!wide && sheet && !!attrs && !newSheet}
         onClose={() => { discardWin(); setSheet(false); }}
@@ -3089,6 +3129,7 @@ function DrawCanvas() {
       {/* half the screen on the phone (#3071, design review №8): the corner on the canvas stays in view while its kind changes; pulled up — all of it */}
       <Sheet
         title={cornerTitle}
+        help={{ body: t("mod.gutters.tg.help.corner"), to: toPrices }}
         visible={canSave && !!corner}
         onClose={() => { discardWin(); setCornerSheet(null); }}
         height="medium"

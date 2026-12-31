@@ -29,7 +29,8 @@ export function dsFor(ch: Choices, nd?: NewDefaults): DsAttrs {
 
 /** a row of «Новые желоба» changed: the same rules as a gutter's own row (`changeRun`: a new profile takes its size and kit, …) */
 export function patchRun(ch: Choices, nd: NewDefaults, patch: Partial<RunAttrs>): NewDefaults {
-  const { story: _s, facade: _fc, ...rest } = patch; // #4419: the side is where this one hangs, not what the next ones look like
+  // #4419: the side is where this one hangs, not what the next ones look like; #5550: nor what comes off here and its guard — «Весь дом» gives them to a new gutter (workScope.ts)
+  const { story: _s, facade: _fc, tearOff: _to, tearOffBy: _tb, guardsIn: _g, guardBy: _gb, ...rest } = patch;
   return { ...nd, run: changeRun(runFor(ch, 1, nd), rest, ch) };
 }
 

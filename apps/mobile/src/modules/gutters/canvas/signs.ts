@@ -14,9 +14,9 @@ import { along, boxAt, boxesMeet, boxOf, dist, gone, hatch, hatchEnd, houseBand,
 export interface SignRun extends SignLine {
   id: string; src: SceneRun; w: number;
   /** the house's side: where its strokes lie (no word goes there), the strokes */ band: [Pt, Pt, Pt, Pt]; hatch: Pt[][];
-  mesh?: { ties: Pt[][]; mid: Pt[][] };
+  mesh?: { ties: Pt[][]; mid: Pt[][]; /** how far off the line its middle is, how wide it is, how far along the gutter it goes */ off: number; w: number; end: number };
   /** what comes off: beside the new gutter, or in its own place («Только снять»: there is no other line then) */
-  gone?: { line: [Pt, Pt]; crosses: Pt[][] };
+  gone?: { line: [Pt, Pt]; crosses: Pt[][]; /** how far off the line */ off: number };
 }
 export interface SignCorner { id: string; src: SceneCorner; at: Pt; /** none — no room for it at this zoom */ mark?: Pt[]; shield?: { q: Pt[]; ribs: Pt[][]; c: Pt } }
 export interface SignCap { id: string; src: SceneCap; at: Pt; bar: [Pt, Pt] }
@@ -125,8 +125,8 @@ export function buildSigns(q: SignsIn): Signs {
     });
     const hf = hatchFrom(src), endOf = (p: Pt) => { const j = cornerAt(p); if (!j) return S.hatchEnd; const mine: Pt = p === r.a ? r.u : [-r.u[0], -r.u[1]], other = j.d1[0] === mine[0] && j.d1[1] === mine[1] ? j.d2 : j.d1; return hatchEnd(r, mine, other, hf + deep, j.c.kind === "in" && brackets.get(j) ? brackets.get(j)!.leg + S.pick : S.hatchEnd); };
     r.hatch = hatch(r, { from: hf, w: deep, step: mix(S.hatchStep, nh), slant: mix(S.hatchSlant, nh) }, [endOf(r.a), endOf(r.b)], inWay, seen);
-    if (src.guard) r.mesh = mesh(r, near, from, r.L * src.guard, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen);
-    if (src.work !== "new") r.gone = gone(r, near, src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff, 1, seen);
+    if (src.guard) { const w = mix(S.mesh, near), end = r.L * src.guard; r.mesh = { ...mesh(r, near, from, end, [!!cornerAt(r.a), !!cornerAt(r.b)], busy, 1, seen), off: from + w / 2, w, end }; }
+    if (src.work !== "new") { const off = src.work === "remove" ? 0 : src.guard ? mix(S.oldOffMesh, near) : S.oldOff; r.gone = { ...gone(r, near, off, 1, seen), off }; }
   }
 
   const corners = joints.map((q0): SignCorner => {
@@ -180,3 +180,24 @@ export function buildSigns(q: SignsIn): Signs {
 
 /** the ends of the finger's reach on a handle: its square and a little */
 export const handleAt = (s: Signs | undefined, p: Pt): SignHandle | undefined => s?.handles.find((h) => Math.abs(p[0] - h.at[0]) <= HANDLE + S.reach && Math.abs(p[1] - h.at[1]) <= HANDLE + S.reach);
+
+/** the way of a sign beside its gutter, on the face's side: the guard's mesh, the old gutter's line (#5550) */
+export function signWay(r: SignRun, what: "old" | "guard"): [Pt, Pt] | undefined {
+  if (what === "old") return r.gone && r.src.work === "replace" ? r.gone.line : undefined;
+  return r.mesh && [along(r.a, r.n, r.mesh.off), along(along(r.a, r.n, r.mesh.off), r.u, r.mesh.end)];
+}
+/** the gutter's own part of the way to its sign: a tap a little off the line is still the gutter's */
+const SIGN_FROM = 2 / 3;
+/** the sign a finger is on (#5550, the founder: «появляется фильтр — я могу его выбрать, и так же… демонтаж»): beside the gutter, on its face's side, nearer to the
+ *  sign than to the gutter; from there outwards it is as wide as a finger. The line itself, the house's side, an end — the gutter's */
+export function signAt(s: Signs | undefined, p: Pt, reach: number): { what: "old" | "guard"; id: string } | undefined {
+  let best: { what: "old" | "guard"; id: string; d: number } | undefined;
+  for (const r of s?.runs ?? []) for (const what of ["guard", "old"] as const) {
+    const way = signWay(r, what);
+    if (!way) continue;
+    const v: Pt = [p[0] - r.a[0], p[1] - r.a[1]], t = v[0] * r.u[0] + v[1] * r.u[1], out = v[0] * r.n[0] + v[1] * r.n[1], off = what === "old" ? r.gone!.off : r.mesh!.off, d = Math.abs(out - off);
+    if (t < 0 || t > dist(way[0], way[1]) || out < off * SIGN_FROM || out > off + reach || (best && best.d <= d)) continue;
+    best = { what, id: r.id, d };
+  }
+  return best && { what: best.what, id: best.id };
+}

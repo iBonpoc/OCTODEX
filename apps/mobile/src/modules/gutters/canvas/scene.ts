@@ -108,6 +108,8 @@ export interface SceneRun {
   work: PartWork;
   /** the share of it under a gutter guard, 0…1 from its start; none — no guard */
   guard?: number;
+  /** its sign is picked, not the gutter (#5550): the old one's removal or the guard */
+  sign?: "old" | "guard";
   /** picked up by a long press on its middle (#4099): taken whole */
   lifted?: boolean;
 }
@@ -154,6 +156,8 @@ export interface SceneOpts {
   pickedEnd?: { id: string; end: 0 | 1 } | null;
   /** a corner picked on its own (#3066): its mark gets the ring, no gutter is picked */
   pickedCorner?: string | null;
+  /** a sign picked by itself (#5550): on every gutter it was put on as one */
+  pickedSign?: { what: "old" | "guard"; ids: readonly string[] } | null;
   /** what is picked up by a hold or dragged (#1272): the point is drawn bigger, and the free ends it can stick to are marked */
   lift?: import("./edit").Lift | null;
   /** the room of a split corner's two caps: each is drawn this much along its own gutter */
@@ -226,7 +230,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
     const guard = guardShare(r);
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), work: runWork(r), ...(guard ? { guard } : {}), selected: r.id === o.selected, face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), work: runWork(r), ...(guard ? { guard } : {}), selected: r.id === o.selected, ...(o.pickedSign?.ids.includes(r.id) ? { sign: o.pickedSign.what } : {}), face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);

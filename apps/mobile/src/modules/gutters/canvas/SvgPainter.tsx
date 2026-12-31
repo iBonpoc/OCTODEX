@@ -12,7 +12,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { dsMarkPath, dsRibsPath } from "./dsMark";
 import type { PartWork } from "./partKind";
 import { capZoneHalf, LABEL_ICON, type Scene, type SceneLabel } from "./scene";
-import { HANDLE, ONE, type SignCap, type SignCorner, type SignDs, type SignHandle, type SignRun } from "./signs";
+import { HANDLE, ONE, type SignCap, type SignCorner, type SignDs, type SignHandle, type SignRun, signWay } from "./signs";
 import { mix, pathOf, type Pt } from "./signShapes";
 
 const FS = font.size.caption;
@@ -44,13 +44,20 @@ const House = memo(function House({ r, w, edge, look }: { r: SignRun; w: number;
 
 const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; near: number; color: string; look: Look }) {
   const { src, a, b, w } = r, off = src.work === "remove", line = pathOf([[a, b]]), x = r.gone && pathOf(r.gone.crosses), guard = r.mesh && pathOf(r.mesh.ties);
-  const held = src.selected || src.lifted;
+  const held = src.selected || src.lifted, sign = src.sign && signWay(r, src.sign), frame = (src.sign === "guard" ? r.mesh?.w ?? 0 : 2 * mix(S.cross, near)) + S.halo;
   return (
     <G>
       {/* paths, not <line>: e2e count the gutters' lines */}
       {look.photo ? <Path id={`edge-${r.id}`} d={line} stroke={look.bg} strokeWidth={(held ? w + S.halo : w) + EDGE} strokeLinecap="round" fill="none" /> : null}
       {/* picked up whole (#4099): the halo grows by the lift's scale, as a lifted end grows (#1272) */}
       {held ? <Line id={`halo-${r.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={look.node} strokeWidth={(w + S.halo) * (src.lifted ? drawing.liftScale : 1)} strokeLinecap="round" /> : null}
+      {/* its sign is picked (#5550): a frame round the sign, the sign itself as it is — on each gutter it was put on as one */}
+      {sign ? (
+        <G id={`picked-${src.sign}-${r.id}`}>
+          <Path d={pathOf([sign])} stroke={look.node} strokeWidth={frame} strokeLinecap="round" fill="none" />
+          <Path d={pathOf([sign])} stroke={look.bg} strokeWidth={frame - 2 * S.dsEdge} strokeLinecap="round" fill="none" />
+        </G>
+      ) : null}
       {/* what only comes off: the thin line of the old one is the whole gutter */}
       <Line id={`run-${r.id}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={color} strokeWidth={off ? S.oldW : w} strokeLinecap={off ? "butt" : "round"} />
       {/* from the 2nd storey up — a double line: the colour is not the only sign */}

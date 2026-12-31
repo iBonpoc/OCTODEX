@@ -49,6 +49,12 @@ export interface DrawnRun {
     /** #4419: the side of the house it hangs on (draw/facade.ts; not `houseSide` above — the side of its line the house is on) — the sheet names its panel by it; rule 16: optional, none — not said.
      *  A word for the drawing only: never sent to the engine (`toMeasurement`), whose strict catalogMatch would lose the price */
     facade?: Facade;
+    /** #5550: how the old gutter's removal (`tearOff`) was put — "all": on the whole house, picked and taken off as one; none — on this gutter alone. Rule 16: optional;
+     *  words of the drawing only, never the engine's */
+    tearOffBy?: "all";
+    /** #5550: how the guard was put — on the whole of this gutter ("run"), a part of it ("part"), the whole house ("all"); whole, its feet follow the gutter's length
+     *  (`guardInches`). None — an older drawing: `guardsIn` as it stands. Rule 16: optional, never the engine's */
+    guardBy?: "run" | "part" | "all";
     /** #5314: what the client has not chosen yet (canvas/undecided.ts) — «profile size color»; rule 16: optional, none — all is chosen */
     tbd?: string;
   };
@@ -80,6 +86,10 @@ export interface DrawnDownspout extends Omit<MeasuredDownspout, "runId" | "splas
   /** #5314: what the client has not chosen yet (canvas/undecided.ts) — «kind size color» */
   tbd?: string;
 }
+
+/** the inches of a gutter under a guard: put on the whole of it, they are its length — also after it was pulled longer (#5550); none — undefined */
+export const guardInches = (r: Pick<DrawnRun, "a" | "b" | "lengthIn" | "attrs">): number | undefined =>
+  r.attrs.guardsIn && (r.attrs.guardBy === "run" || r.attrs.guardBy === "all") ? r.lengthIn ?? drawnLengthIn(r) : r.attrs.guardsIn;
 
 export interface CornerChoice {
   method: "cut" | "strip" | "prefab";
@@ -503,8 +513,8 @@ export function toMeasurement(drawn: Drawing, defaultCorner: CornerChoice = { me
   const ends = runEnds(d, found);
   const runs: MeasuredRun[] = d.runs.map((r) => {
     // the corner methods are the drawing's, not the engine's run input
-    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, dsLoad: _dl, checkOk: _ok, facade: _fc, tbd: _tbd, ...attrs } = r.attrs;
-    return { ...attrs, id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
+    const { cornerMethod: _cm, cornerDeg: _cd, noSplash: _ns, openEnds: _oe, dsAuto: _da, dsAutoOff: _dao, dsLoad: _dl, checkOk: _ok, facade: _fc, tbd: _tbd, tearOffBy: _tb, guardBy: _gb, ...attrs } = r.attrs, guardsIn = guardInches(r);
+    return { ...attrs, ...(guardsIn === undefined ? {} : { guardsIn }), id: r.id, lengthIn: runLengthIn(r), houseSide: side(r), ends: ends[r.id]! };
   });
   const byId = new Map(d.runs.map((r) => [r.id, r]));
   const corners: MeasuredCorner[] = found.map((f) => {
