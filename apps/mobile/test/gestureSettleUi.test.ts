@@ -187,7 +187,7 @@ describe("#1403 guard: the wiring in CanvasView, the drawing screen and the grid
   const src = (f: string) => readFileSync(join(__dirname, "../src/modules/gutters", f), "utf8");
   const canvas = src("canvas/CanvasView.tsx");
   it("a commit carries the view it is against on the UI thread; the JS thread builds the view on it", () => {
-    expect(canvas).toMatch(/scheduleOnRN\(commit, req\.S, req\.Tx, req\.Ty, vk\.value, vox\.value, voy\.value\)/);
+    expect(canvas).toMatch(/scheduleOnRN\(commit, req\.S, req\.Tx, req\.Ty, vk\.value, vox\.value, voy\.value, one\)/);
     expect(canvas).toMatch(/commitRef\(\{ k: bk, ox: box, oy: boy \}, t, sent\.current\)/);
     // every settle sent is noted with its step, so a commit taken before it ran gets the step once (the clamp)
     expect(canvas).toMatch(/step: ref \? stepOf\(ref, v\) : null/);

@@ -3,7 +3,7 @@
  * gutter goes, a toast says so with «Отменить», the saved rows follow (one live gutter of the pair), and the corner stays one.
  * Every view. Finds things by testID / the stored rows; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -11,6 +11,7 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const live = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length, KEY);
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

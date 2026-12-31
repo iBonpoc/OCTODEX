@@ -3,10 +3,11 @@
  * приподнять и перетащить в таком случае?»; spec 33 П35, variant А of the lead). Every view.
  * - С1 a corner of two gutters; a long press on the middle of the first and a move: the gutter moves WHOLE — its length and direction
  *   stay, both ends moved by the same step; the neighbour's near end follows it, the neighbour's far end stays;
- * - С2 the same drag without the hold (the tool «Желоб»): a new gutter as before, the first one did not move.
+ * - С2 without the hold (#5546): nobody picked it — the drawing goes, nothing is drawn or moved; picked by a tap — it moves at once.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters, canvasAt } = require("../gutters.cjs");
+const { skipLength, enableGutters, canvasAt, pickTool, unpick, pastDoubleTap } = require("../gutters.cjs");
+const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -15,6 +16,7 @@ exports.run = async (h) => {
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, a: e.geom.a, b: e.geom.b })), KEY);
   const waitRuns = (n) => p.waitForFunction(([k, want]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === want, [KEY, n], { timeout: 8000 });
   const stroke = async (a, b2) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b2[0] - a[0]) * i) / 12, a[1] + ((b2[1] - a[1]) * i) / 12);
@@ -76,11 +78,18 @@ exports.run = async (h) => {
   h.expect(same(joinedB === 0 ? B1.b : B1.a, farB0), `С1 the neighbour's far end stayed (${JSON.stringify(farB0)})`);
   await h.shot("moved");
 
-  // С2: the same drag without the hold — a new gutter (as ever), A stays where it is
-  const am1 = [am[0] - 20, am[1] - 30];
-  await canvasAt(p, am1[0], am1[1]);
-  await stroke(am1, [am1[0], am1[1] - b.height * 0.2]);
-  await waitRuns(3);
-  const A2 = (await runs()).find((r) => r.id === A0.id);
-  h.expect(same(A2.a, A1.a) && same(A2.b, A1.b), `С2 without the hold A did not move (${JSON.stringify(A2)})`);
+  // С2: without the hold — not picked: the drawing goes, A stays on its place and nothing is drawn; picked — A goes at once
+  const lineAt = () => p.locator(`[data-testid="draw-svg"]:visible [id="run-${A0.id}"]`).first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const drag = async (dx, dy) => { const [x, y] = await lineAt(); await canvasAt(p, x, y); await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(x + (dx * i) / 10, y + (dy * i) / 10); await p.mouse.up(); await settle(p); };
+  await unpick(p);
+  await settle(p);
+  const p0 = await lineAt(), r2 = await runs();
+  await drag(0, 60);
+  h.expect((await lineAt())[1] - p0[1] > 25, `С2 not picked: the drawing goes (${p0} → ${await lineAt()})`);
+  h.expect(JSON.stringify(await runs()) === JSON.stringify(r2), "С2 …nothing drawn, A where it was");
+  await p.mouse.click(...(await lineAt()));
+  await p.locator(`[data-testid="draw-svg"]:visible [id="halo-${A0.id}"]`).first().waitFor({ state: "attached", timeout: 4000 });
+  await pastDoubleTap(p);
+  await drag(0, -40);
+  await stored((rs) => { const A = rs.find((r) => r.id === A0.id); return rs.length === 2 && !!A && !same(A.a, A1.a) && same(vec(A), vec(A0)); }, "С2 picked: A goes with the finger at once, whole");
 };

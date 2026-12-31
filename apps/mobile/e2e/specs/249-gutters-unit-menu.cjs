@@ -5,7 +5,7 @@
  * - the menu closes on a choice and the sheet stays.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -17,6 +17,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

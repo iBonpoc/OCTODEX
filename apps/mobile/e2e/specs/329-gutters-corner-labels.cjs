@@ -3,7 +3,7 @@
  * «внутр.» / «эркер»; «· эт N» after a length only when the drawing has more than one storey. Every view. Finds things by the svg's
  * own texts; waits on what it checks (no pauses).
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -12,6 +12,7 @@ exports.run = async (h) => {
   const svg = () => p.getByTestId("draw-svg").first();
   const texts = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()).filter(Boolean));
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

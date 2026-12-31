@@ -5,7 +5,7 @@
  * colours and stripes of the plan. On 820/1280 the column says what to press, an open window is back with the plan
  * with what was typed; the plan's toolbar at any edge and its banner are out of reach in 3D; the arrows of the keyboard turn the house (#5399).
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, editing } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -193,6 +193,7 @@ exports.run = async (h) => {
     await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
     await settle(p);
     await press("draw-tool-ds");
+    await settle(p); // (the tool's hint takes its place: the drawing may fit itself anew)
     const line = await p.evaluate(() => { const r = document.querySelector('[data-testid="draw-svg"] [id="run-e2e3dopen-0-0"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // pressed by the page itself on the frame the mark is there: the blink is shorter than a test's own click
     await p.evaluate(() => { const n = () => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length, n0 = n(), go = () => (n() > n0 ? document.querySelector('[data-testid="draw-3d-toggle"] [role="button"], [data-testid="draw-3d-toggle"] button').click() : requestAnimationFrame(go)); requestAnimationFrame(go); });
@@ -210,6 +211,7 @@ exports.run = async (h) => {
   // the mark nearest to the middle: the header and the plates lie over the edges
   const m1 = await p.evaluate(([x, y]) => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], [sb.x + sb.width / 2, sb.y + sb.height / 2]);
   h.expect(!!m1, "the mark of the downspout is on the plan");
+  await editing(p); // a drawing opened is for looking (#5546)
   await p.mouse.click(m1.x, m1.y);
   await settle(p);
   const on = () => tid("draw-delete").first().evaluate((e) => !e.querySelector('[aria-disabled="true"]') && e.getAttribute("aria-disabled") !== "true");

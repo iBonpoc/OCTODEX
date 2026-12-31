@@ -40,6 +40,7 @@ exports.run = async (h) => {
     await winSave(p); // the window's own «Сохранить» (DS §7.3, #2412 PR3): its edits kept
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

@@ -2,7 +2,9 @@
  * #4750 (founder 19.12, DS §19а): the canvas toolbar — a floating plate of tool cells. `Toolbar` is the plate (`ov`, hairline `bd`,
  * radius `card`); `ToolButton` is a cell: the picture only (its word is read aloud, shown by `title` on the web and written over it on a
  * long press), visible `dockBtn` 40 in a zone of 44, a square of radius `iconButton` (one shape, #4694). The chosen tool is the ONE
- * inverted cell (`ink` fill, the icon in `bg`); the storey's `ring` is its colour on the edge, never «selected»; off — `dimOpacity`.
+ * cell with the frame «Выбранное» (`fillStyle`); the storey's `ring` is its colour on the edge, never «selected»; off — `dimOpacity`.
+ * A mode is told in a word (#5521 review: an eye alone reads as «show / hide»): `say` — over the cell for a moment when the press turns it on; `word` —
+ * beside the icon, where the plate has room.
  */
 import { type ReactNode } from "react";
 import { View, type ViewProps } from "react-native";
@@ -39,6 +41,9 @@ export function ToolButton({
   disabled,
   dim,
   below,
+  say,
+  sayEnd,
+  word,
   testID,
 }: {
   icon?: IconKey;
@@ -57,16 +62,22 @@ export function ToolButton({
   dim?: boolean;
   /** the long-press tip under the cell instead of over it */
   below?: boolean;
+  /** a mode: what the press that turns it on says over the cell */
+  say?: string;
+  /** … from the cell's right edge: the plate stands at the right side of the screen */
+  sayEnd?: boolean;
+  /** `label` beside the icon */
+  word?: boolean;
   testID?: string;
 }) {
   const { c } = useTheme();
   const s = component.dockBtn;
   // the one tip of the app (#4864): the mouse after `tipDelayMs`, the keyboard focus, the long press on a touch screen
-  const tip = useTooltip(label, { below, size: s });
+  const tip = useTooltip(label, { below, size: s, align: sayEnd ? "end" : "start" });
   return (
     <Press
       testID={testID}
-      onPress={disabled ? () => {} : onPress}
+      onPress={disabled ? () => {} : () => { if (say && !selected) tip.say(say); onPress(); }}
       onLongPress={tip.longPress}
       delayLongPress={motion.longPressMs}
       accessibilityRole="button"
@@ -79,8 +90,9 @@ export function ToolButton({
     >
       <View
         style={[
-          { minWidth: s, height: s, paddingHorizontal: body ? space[1] : 0, borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" },
-          selected ? fillStyle(c) : ring ? { borderWidth: drawing.ringW, borderColor: ring } : null,
+          { minWidth: s, height: s, paddingHorizontal: body ? space[1] : word ? space[2] : 0, flexDirection: "row", gap: space[1], borderRadius: radius.iconButton, alignItems: "center", justifyContent: "center" },
+          // (a cell with its word is as wide as what is in it: the frame's room is kept, or the chosen one would push its neighbours from under the second tap)
+          selected ? fillStyle(c) : ring ? { borderWidth: drawing.ringW, borderColor: ring } : word ? { borderWidth: component.selectedBorder, borderColor: "transparent" } : null,
           disabled ? { opacity: component.dimOpacity } : null,
         ]}
       >
@@ -89,6 +101,7 @@ export function ToolButton({
         ) : icon ? (
           <Icon name={icon} s={sizes.iconMd} color={selected ? c.ink : selected === false || dim ? c.mut : c.ink} />
         ) : null}
+        {word && !body ? <T v="caption" w="semibold" tone={selected ? undefined : "mut"} numberOfLines={1}>{label}</T> : null}
       </View>
       {tip.bubble}
     </Press>

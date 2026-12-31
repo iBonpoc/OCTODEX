@@ -1,7 +1,7 @@
 /**
  * e2e 170 — водосток на холсте и продолжение линии (просьба основателя 08.11; docs/specs/33-gutters-canvas.md П20.11).
  * Every view.
- * - a downspout put on a gutter: «D1 · 10′» beside its mark (#5521); picked — its fittings under it in words (#5149; a corrugated one by default 3 × A → «3 elbow A»; a plain one its 3 bends on site → the same, «Расход v2»);
+ * - a downspout put on a gutter: «D1 · 10′» beside its mark (#5521); picked — its fittings under it in words (#5149; a corrugated one by default 3 × A → «3 elbow A»; a plain one buys none: its bends as the estimate says them, «Гиб по месту × 3», #5521);
  * - elbows by style in the panel: B +1 → «3 elbow A · 1 elbow B», A −1 → «2 elbow A · 1 elbow B»; v43: «Колено A · 60° ⌄ · − n +» (the angle is written only when it is not 75°),
  *   «Смещение B» is its own row, the downspout's own storey («Этаж») and the height line under the row («Высота 10 ft» / «Высота 20 ft»);
  * - dragged by the finger, it slides along its run (the store's atIn changes, it stays on the run);
@@ -32,7 +32,9 @@ exports.run = async (h) => {
     await p.waitForTimeout(200);
   };
   // the words over the downspouts, a word's rows joined (#5149)
-  const dsWords = () => svg().locator('[id^="lbl-ds:"]').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll("text")].map((x) => (x.textContent || "").trim()).join(" · ").replace(/^D1 · 10′ · /, "")));
+  // (#5546: its name stays where it stood, its feet and fittings — about it or by the mark)
+  const dsRows = () => svg().locator('[id^="lbl-ds:"] text, [id^="lbl-fit:"] text').evaluateAll((ts) => ts.map((x) => (x.textContent || "").replace(/\u00a0/g, " ").trim()));
+  const dsWords = async () => [(await dsRows()).filter((x) => !/^(D1|10′|D1 · 10′)$/.test(x)).join(" · ")].filter(Boolean);
   const texts = () => svg().locator("text").evaluateAll((ts) => ts.map((t) => (t.textContent || "").trim()));
   const g = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || [], KEY);
   const live = async (kind) => (await g()).filter((e) => e.kind === kind && !e.deletedAt);
@@ -51,13 +53,13 @@ exports.run = async (h) => {
   await drag([x0, y], [x1, y]);
   await waitFor(async () => (await live("run")).length === 1, "one gutter");
 
-  // a downspout: «D1 · 10′» beside it; a plain one is bent on site by default — its 3 bends over it, «AAA» («Расход v2» §2.1 п.6: the
-  // drawing shows what the engine counts)
+  // a downspout: «D1 · 10′» beside it; a plain one is bent on site by default — its 3 bends beside it in the words of the estimate («Расход v2» §2.1 п.6; #5521 review: it said
+  // «3 elbow A» while its window said Elbow A 0)
   await pickTool(p, "ds");
   await p.mouse.click(x0 + (x1 - x0) * 0.3, y + 2);
   await waitFor(async () => (await svg().locator(DS_MARK).count()) === 1, "a downspout mark");
-  await waitFor(async () => (await texts()).includes("D1 · 10′"), "«D1 · 10′» beside the mark: its number and its length");
-  await waitFor(async () => (await dsWords()).some((w) => w === "3 elbow A"), `a plain one: its bends beside it, «3 elbow A» (${(await texts()).join(" ")})`);
+  await waitFor(async () => /^(D1 · 10′|D1.* 10′.*|10′.*D1)$/.test((await dsRows()).join(" ")), "«D1 · 10′» beside the mark: its number and its length");
+  await waitFor(async () => (await dsWords()).some((w) => w === "Гиб по месту × 3"), `a plain one: its bends beside it, «Гиб по месту × 3» (${(await texts()).join(" ")})`);
 
   // elbows by style
   // the menu opened by itself when it was put (founder 09.11)
@@ -100,7 +102,7 @@ exports.run = async (h) => {
   const mark = await svg().locator(DS_MARK).first().boundingBox();
   const c = [mark.x + mark.width / 2, mark.y + mark.height / 2];
   await canvasAt(p, c[0], c[1]); // nothing of the closed menu over the mark any more
-  await drag(c, [x0 + (x1 - x0) * 0.8, y + 20]);
+  await drag(c, [x0 + (x1 - x0) * 0.8, y + 20], 650); // held first: on 1280 the saved window lets go of it (#5521)
   await waitFor(async () => (await live("downspout"))[0].geom.atIn > at0 + 12, "dragged: further along the run");
   h.expect((await live("run")).length === 1, "dragging a downspout draws no line");
   h.expect((await live("downspout")).length === 1, "dragging a downspout puts no second one");

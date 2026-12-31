@@ -1,6 +1,6 @@
 /**
  * #3830 — the end cap window's review tails (design-reviewer + crm-reviewer, 09.12.2026, both agreed):
- * п.1 the end cap's window is an action sheet (no «Сохранить»; partWindow test), п.4 after «Сменить сторону лица» the line's face is
+ * п.1 the end cap's window is an action sheet (no «Сохранить»; partWindow test), п.4 after «Повернуть лицевую сторону» the line's face is
  * lit for a moment (`flippedRuns`, `flashFace`; since #5521 — the house's band on its new side).
  */
 import { describe, expect, it } from "vitest";

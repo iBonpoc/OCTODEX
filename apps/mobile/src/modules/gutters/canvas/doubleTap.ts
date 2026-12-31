@@ -24,9 +24,9 @@ export type TapDo =
   | { do: "pick"; id: string | null }
   /** two taps on the same thing: open its properties */
   | { do: "open"; id: string }
-  /** two taps on the empty place with «Желоб»: the whole drawing */
+  /** two taps on the empty place with «Желоб» or «Смотреть»: the whole drawing */
   | { do: "fit" }
-  /** two taps on the empty place with another tool: nothing */
+  /** two taps on the empty place with «Водосток»: nothing */
   | { do: "none" };
 
 /**
@@ -39,7 +39,7 @@ export type TapDo =
  * `key`: the thing under the finger as the double tap compares it (an end, a corner, a gutter, a downspout); "" — nothing. `id`: its element.
  * `onEnd`: the finger is on a gutter's end or a corner (#487) — «Водосток» picks it, never puts a downspout on it.
  */
-export function tapRule(o: { tool: "line" | "ds"; onDs: boolean; onEnd?: boolean; lift: boolean; key: string; id: string | null; last: LastTap | null; now: number; windowMs: number }): { act: TapDo; last: LastTap | null } {
+export function tapRule(o: { tool: "view" | "line" | "ds"; onDs: boolean; onEnd?: boolean; lift: boolean; key: string; id: string | null; last: LastTap | null; now: number; windowMs: number }): { act: TapDo; last: LastTap | null } {
   if (o.tool === "ds" && o.lift) return { act: { do: "ignore" }, last: null };
   // #487 (founder 09.11: «нажимаешь на уже стоящий элемент — угол, заглушку, водосток — ставится новый водосток»): «Водосток» puts one only
   // on a gutter's own length or the empty place; on what stands there — a downspout, a corner, an end (its cap) — it is the common rule
@@ -47,6 +47,6 @@ export function tapRule(o: { tool: "line" | "ds"; onDs: boolean; onEnd?: boolean
   const dbl = !o.lift && isDoubleTap(o.last, o.now, o.key, o.windowMs);
   const last = dbl || o.lift ? null : { at: o.now, id: o.key };
   if (!dbl) return { act: { do: "pick", id: o.id }, last };
-  if (!o.id) return { act: o.tool === "line" ? { do: "fit" } : { do: "none" }, last };
+  if (!o.id) return { act: o.tool === "ds" ? { do: "none" } : { do: "fit" }, last };
   return { act: { do: "open", id: o.id }, last };
 }

@@ -496,6 +496,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #B5433E;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #0B6290;
   --c-drawing-story-1: #A81E6C;
   --c-drawing-story-2: #5B3FD6;
@@ -570,6 +572,8 @@
     --c-drawing-photo-aim-mark: #FF0000;
     --c-drawing-photo-aim-edge: #FFFFFF;
     --c-drawing-photo-aim-shade: #000000;
+    --c-drawing-pick-flash-mark: #D65B55;
+    --c-drawing-pick-flash-edge: #FFFFFF;
     --c-drawing-story-0: #7FD4FF;
     --c-drawing-story-1: #FF90C6;
     --c-drawing-story-2: #C0A2FE;
@@ -644,6 +648,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #D65B55;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #7FD4FF;
   --c-drawing-story-1: #FF90C6;
   --c-drawing-story-2: #C0A2FE;

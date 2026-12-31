@@ -7,7 +7,7 @@
  * - a tap outside and Esc = «Отменить» (the gutter just drawn goes); «Применить» saves; a wrong value does not close it;
  * - 820/1280: the length input is the centred sheet window as before.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -20,6 +20,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);

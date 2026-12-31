@@ -8,7 +8,7 @@
  * - «Новый замер» opens an empty canvas; a second drawing makes a second card, the newest first.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, pressWhenStill, editDrawing, enableGutters } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, editDrawing, enableGutters, pickTool } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -25,6 +25,7 @@ exports.run = async (h) => {
   const stroke = async (f) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * f;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.2, y);
     await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width * (0.2 + (0.4 * i) / 8), y);

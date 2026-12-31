@@ -6,7 +6,7 @@
  *   the new run is in the phone's data; «Править чертёж» comes back to the SAME canvas (one canvas, not a second one over it).
  * The measurement is put in before the app loads (h.seed). Finds things by testID; waits on what it checks.
  */
-const { enableGutters, skipLength, canvasAt, editDrawing, unpick } = require("../gutters.cjs");
+const { enableGutters, skipLength, canvasAt, editDrawing, unpick, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4776";
 const [R1, R2] = [`${M}-r1`, `${M}-r2`];
@@ -57,6 +57,7 @@ exports.run = async (h) => {
   // a stroke, and an IMMEDIATE press on the plate: the new run is written before the review opens
   const b = await p.getByTestId("draw-surface").locator("visible=true").first().boundingBox();
   const y = b.y + b.height * 0.72;
+  await pickTool(p, "line"); // a ready drawing opens for looking (#5521)
   await canvasAt(p, b.x + b.width * 0.2, y);
   await p.mouse.move(b.x + b.width * 0.2, y);
   await p.mouse.down();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
-import { boughtElbowCounts, boughtElbowPatch, changeDs, dsCode, dsStoryPatch, dsStoryShown, elbowCounts, type DsAttrs } from "../src/modules/gutters/canvas/attrs";
+import { boughtElbowCounts, boughtElbowPatch, changeDs, dsCode, dsFittings, dsStoryPatch, dsStoryShown, elbowCounts, siteBends, type DsAttrs } from "../src/modules/gutters/canvas/attrs";
 import { DEFAULT_DS_ATTRS, fromElements, toElements, type ElementRow } from "../src/modules/gutters/canvas/model";
 import { MODULE_CHOICES, newDsAttrs } from "../src/modules/gutters/settings";
 import { partName } from "../src/modules/gutters/prices";
@@ -49,6 +49,17 @@ describe("G2: a plain one — the window counts bought elbows, the estimate the 
     expect(elbowCounts(plain)).toEqual({ A: 3, B: 0 });
     expect(dsCode(plain)).toBe("AAA");
     expect(elbowCounts({ ...plain, elbowBend: "field", elbows: [{ style: "A", qty: 0 }] })).toEqual({ A: 3, B: 0 });
+  });
+  it("one number of one part (#5521 review: the canvas said «3 elbow A», the window beside it — Elbow A 0): the canvas, the window and the estimate", () => {
+    const kinds: DsAttrs[] = [plain, { ...plain, elbowBend: "ready", elbows: [{ style: "A", qty: 2 }, { style: "B", qty: 1 }] }, { ...DEFAULT_DS_ATTRS, dsStyle: "corrugated" }, { ...DEFAULT_DS_ATTRS, dsStyle: "corrugated", bottom: { kind: "drain" } }, { ...DEFAULT_DS_ATTRS, shape: "round", size: "3" }];
+    for (const a of kinds) {
+      const said = dsFittings(a), n = (w: string) => said.filter((f) => f.what === w).reduce((k, f) => k + f.qty, 0), est = bends(a), at = JSON.stringify(a);
+      expect(n("elbow"), at).toBe(Object.values(boughtElbowCounts(a)).reduce((k, q) => k + q, 0));
+      expect(n("elbow"), at).toBe(est.elbows.reduce((k, e) => k + Number(e.split("=")[1]), 0));
+      expect(n("bend"), at).toBe(siteBends(a));
+      expect(n("bend") + (n("bend") ? 2 * n("offset") : 0), at).toBe(Number(est.bends ?? 0));
+    }
+    expect(dsFittings(plain)).toEqual([{ what: "bend", qty: 3, of: "" }]);
   });
   it("plain ↔ corrugated drops elbowBend (п.7): the kind's own bending", () => {
     const ready = apply(plain, boughtElbowPatch(plain, "A", 2));
