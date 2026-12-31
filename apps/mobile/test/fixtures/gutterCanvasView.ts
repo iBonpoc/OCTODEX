@@ -24,7 +24,7 @@ const lenOf = (x: DrawnDownspout, r: DrawnRun["attrs"]) => { const ft = dsLabelF
 export const sceneOf = (d: Drawing, view: View, s: Size, more: Partial<SceneOpts> = {}) => buildScene(d, {
   view, viewport: s, clear: cover, fontSize: FONT, padX: space[1], dsPad: MARK_R, lenWithStory: true, selected: null,
   dsLenText: lenOf, dsText: (n) => `D${n}`, outletText: (n) => `O${n}`, storyText: (n) => `эт ${n}`, runText: (n, len) => `№ ${n} · ${len}`, cornerText: (_k, _s, a) => `${a}°`,
-  signText: { guard: "guard", splash: "splash guard", old: "снять старый", remove: "снять", drain: "drain", ext: (l) => `ext ${l}`, group: (n) => `${n} DS` }, ...more,
+  signText: { guard: "guard", guardPart: (p: string, l: string) => `guard ${p} / ${l}`, splash: "splash guard", old: "снять старый", remove: "снять", drain: "drain", ext: (l) => `ext ${l}`, group: (n) => `${n} DS` }, ...more,
 });
 export const fitIn = (d: Drawing, s: Size, more: Partial<FitIn> = {}): FitIn => ({
   drawing: d, size: s, turn: 0, insets: { t: e(cover.t) + g, r: g, b: e(cover.b) + g, l: g }, compass: { x0: s.w - 113, y0: 108, x1: s.w - 12, y1: 152 } /* «3D» and the compass in one row */, more: [], words: true, dsR: MARK_R, font: FONT,
