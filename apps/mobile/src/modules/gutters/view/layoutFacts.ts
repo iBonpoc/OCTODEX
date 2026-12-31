@@ -7,16 +7,18 @@
  *  - feet are billed up to a whole foot, line by line, so the storeys may not add up to the total: then no storey says its feet.
  *  - a line changed for another («Заменить» keeps the module's `source`) or renamed is no more what its key says: its quantity counts, its name is said, the
  *    properties, storey and corner kind of the key are not.
- *  - a thing whose lines are partly hidden or measured in something else is named without a number: «3» beside six on the picture is not true.
+ *  - a thing whose lines are partly hidden or measured in something else, or say another number than the picture beside them shows, is named without a number:
+ *    «3» beside six on the picture is not true.
+ *  - the picture shows no more than the estimate has. Which gutters are in it cannot be told — there is no page at all (`page: null`), not the whole house.
  * Apart from them, never in one object with what the client reads, — `layoutDiffs`: where the drawing and the lines do not agree, for the warning before the
  * estimate is sent. Hidden lines count there: hidden is on purpose.
  */
-import { activeLines, computeGutterParts, dec, wholeFt, type CustomLine } from "@octo/estimating-engine";
+import { activeLines, computeGutterParts, dec, wholeFt, type CustomLine, type GutterRulesOverride } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { guardShare } from "../canvas/partKind";
 import { storyOf } from "../canvas/scene";
-import { countsIn, sourceOf } from "../deletedLines";
-import { toMeasurement, type Drawing } from "../geometry";
+import { countsIn, KEY, sourceOf } from "../deletedLines";
+import { toMeasurement, type CornerChoice, type Drawing } from "../geometry";
 import { matchKey } from "../prices";
 import { onPage, sound, type Story } from "./photoLayout";
 
@@ -48,8 +50,9 @@ export interface OnPage {
   runs: ReadonlySet<string>; ds: ReadonlySet<string>;
   /** …those of them the client may add */
   optional: ReadonlySet<string>;
-  corners: "in" | "optional" | "out";
-  /** the lines are just what is drawn. Not — a line is hidden, changed for another, in another unit or of another length: what is marked may be not what is paid for */
+  /** the corners that are marked; of a corner the client may add — in `optional` too */
+  corners: ReadonlySet<string>;
+  /** the lines are just what is drawn, and the option has no other gutters beside them. Not — a line is hidden, changed for another, in another unit or of another length: what is marked may be not what is paid for */
   proven: boolean;
 }
 export interface Facts {
@@ -59,8 +62,11 @@ export interface Facts {
   in: PartFacts;
   /** … and what the client may add himself, all of it apart: in no number of `in` */
   optional: PartFacts;
-  page: OnPage;
+  /** null — nothing of the drawing is in the option, or which of its gutters are cannot be told (`noPage` of layoutDiffs) */
+  page: OnPage | null;
 }
+/** how the lines were counted: the company's rules at that version of them (`rulesOfVersion`) and its way of corners. None — the engine's own */
+export interface Counted { rules?: GutterRulesOverride; corner?: CornerChoice }
 /** for who sends the estimate, never for the client */
 export interface OptionDiffs {
   optionId: string;
@@ -68,9 +74,9 @@ export interface OptionDiffs {
   /** lines the client sees that are of no measurement: typed by hand, or of another one — not on this page */
   others: number;
 }
-export type Diff = QtyDiff | { /** some lines of a thing are hidden from the client, the others are not: the page names it without a number */ what: "partHidden"; part: Is; lines: string[] } | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string; /** the line is measured in something else now: its number is not on the page */ unit?: { was: string; now: string } };
+export type Diff = QtyDiff | { /** there is no page of this option, and why: nothing of the drawing is in it, or its lines do not say which of the gutters are */ what: "noPage"; why: "empty" | "lines" } | { /** gutters that are not of this drawing, typed by hand or of another measurement: the page cannot say that only the marked ones are included */ what: "otherGutters"; lines: string[] } | { /** some lines of a thing are hidden from the client, the others are not: the page names it without a number */ what: "partHidden"; part: Is; lines: string[] } | { what: "replaced"; lineId: string; /** the module wrote … */ was: string; /** … and the line says now */ now: string; /** the line is measured in something else now: its number is not on the page */ unit?: { was: string; now: string } };
 export interface QtyDiff {
-  what: "gutter" | "gutterKind" | "gutterFloor" | "downspouts" | "downspoutFloor" | "corners" | "cornerKind" | "removal" | "guard" | "guardKind" | "splashGuard";
+  what: "gutter" | "gutterKind" | "gutterFloor" | "downspouts" | "downspoutFloor" | "downspoutFt" | "rainChain" | "corners" | "cornerKind" | "removal" | "guard" | "guardKind" | "splashGuard";
   story?: Story;
   /** of `cornerKind`: which corners; none — those cut on site, their line does not say */
   corner?: string;
@@ -149,128 +155,196 @@ function kinds(rows: readonly Row[]): KindFact[] {
 /** the feet of a line are the drawing's: as drawn, or up to a whole foot (since version 18) */
 const agrees = (line: Dec, drawn: Dec) => line.sub(drawn).abs().lt("0.01") || line.eq(wholeFt(drawn));
 
-/** the drawing counted by the engine, by the lines' keys — only what no setting of the company changes: how long a downspout is, it does not say */
-function drawnParts(drawing: Drawing) {
-  const all = computeGutterParts(toMeasurement(sound(drawing))).parts.filter((p) => p.use !== "purchase").map((p) => piece(matchKey(p), dec(p.qty)));
-  return (is: Is) => all.filter((p) => p.is === is);
+/** the drawing counted by the engine, by the lines' keys */
+type Drawn = (is: Is) => Piece[];
+function drawnParts(drawing: Drawing, how: Counted = {}): Drawn {
+  if (!drawing.runs.length) return () => [];
+  const all = computeGutterParts(toMeasurement(sound(drawing), how.corner), how.rules).parts.filter((p) => p.use !== "purchase").map((p) => piece(matchKey(p), dec(p.qty)));
+  return (is) => all.filter((p) => p.is === is);
 }
+/** as many, whatever the kinds: as drawn, or each line up to a whole foot */
+const asMany = (l: readonly Piece[], d: readonly Piece[]) => agrees(sum(l), sum(d)) || sum(l).eq(d.reduce((n, x) => n.add(wholeFt(x.qty)), ZERO));
 
 type Doc = Pick<EstimateDoc, "options">;
 type Page = ReturnType<typeof onPage>;
-type State = "in" | "optional" | "out";
-/** a hidden line is in the estimate too: the client gets it, he is only not told */
-const stateOf = (rs: readonly Row[]): State => (!rs.length ? "out" : rs.every((r) => r.optional) ? "optional" : "in");
+/** a hidden line is in the estimate too: the client gets it, he is only not told. In the estimate, or his to add */
+type State = "in" | "optional";
+const STATES = ["in", "optional"] as const;
+const ofState = (rs: readonly Row[], s: State) => rs.filter((r) => r.optional === (s === "optional"));
 
-/** the drawing of these gutters alone, counted */
-function partsOf(drawing: Drawing, runs: ReadonlySet<string>) {
-  return runs.size ? drawnParts({ ...drawing, runs: drawing.runs.filter((r) => runs.has(r.id)), downspouts: drawing.downspouts.filter((x) => runs.has(x.runId)) }) : () => [];
+/** names of gutters as people type them, and lengths: a line of one's own with either may be a gutter that is not on this drawing */
+const GUTTERY = /gutter|down\s?spout|eaves?\s?trough|canalet|canal[oó]n|bajante|водосто|водослив|ж[её]лоб|гаттер|даунспаут/i;
+const FEET = /^(l\.?\s?f|lin(ear)?\.?\s?(ft|feet|foot)|ft|feet|foot|фт|фут(а|ов)?|pies?)\.?$/i;
+/** the lines the client sees that may be gutters of another place: of another measurement, or typed by hand. A service of another kind (painting) is none */
+function otherGutters(lines: readonly CustomLine[], measurementId: string): string[] {
+  return activeLines([...lines]).filter((l) => {
+    if (hiddenLine(l) || countsIn(l, measurementId)) return false;
+    const s = sourceOf(l), is = s?.module === KEY && typeof s.key === "string" ? isOf(attrsOf(s.key)) : undefined;
+    return (is !== undefined && is !== "removal" && is !== "splash") || GUTTERY.test(l.name) || FEET.test(String(l.unit ?? "").trim());
+  }).map((l) => l.id);
 }
 
-function pageOf(rows: readonly Row[], drawing: Drawing, page: Page, storyBy: ReadonlyMap<string, Story>): OnPage {
-  const of = (is: Is) => rows.filter((r) => r.is === is), gutter = of("gutter"), install = of("install"), work = of("dsWork"), pipe = of("downspout"), chain = of("chain"), corner = of("corner");
-  const ids = (m: ReadonlyMap<string, State>, ...s: State[]) => new Set([...m].filter(([, x]) => s.includes(x)).map(([id]) => id));
-  const every = (f: (story: Story) => State) => new Map(page.runs.map((r) => [r.id, f(storyBy.get(r.id)!)]));
-  /** the lines of a thing are these gutters of the drawing, to the foot: those in the estimate and those the client may add */
-  const agree = (is: "gutter" | "install", m: ReadonlyMap<string, State>) =>
-    !of(is).length || (["in", "optional"] as const).every((s) => !unlike(of(is).filter((r) => r.optional === (s === "optional")), partsOf(drawing, ids(m, s))(is), (x) => x.key).length);
-  // the work says its storeys; without it — the gutter itself, all of it one way
-  const byWork = install.length > 0 && install.every((r) => r.story), whole = every(() => stateOf(gutter));
-  let runs = byWork ? every((s) => stateOf(install.filter((r) => r.story === s))) : install.length ? every(() => stateOf(install)) : whole;
-  let proven = agree("gutter", runs) && agree("install", runs);
-  // the feet of the gutter are of the whole house, though a storey has no line of work: nothing paid for is left out of the picture, but it is not sure either
-  if (!proven && gutter.length && [...whole.values()].some((x) => x !== "out") && agree("gutter", whole)) runs = whole;
+/** what of the drawing is in these lines and what the client may add, with both counted as the lines are */
+interface Set2 { page: OnPage; drawn: Record<State, Drawn>; pipes: Record<State, Drawn>; /** the gutters a guard of these lines may be on */ guarded: Record<State, ReadonlySet<string>> }
 
-  const pipes = page.downspouts.filter((x) => !x.chain), counted = work.length > 0 && work.every((r) => r.story);
-  const ds = new Map(page.downspouts.map((x): [string, State] => [x.id, x.chain ? stateOf(chain) : stateOf(counted ? work.filter((r) => r.story === storyBy.get(x.runId)) : work.length ? work : pipe)]));
-  if (work.length || pipe.length) proven &&= counted && [...new Set([...work.map((r) => r.story!), ...pipes.map((x) => storyBy.get(x.runId)!)])].every((s) => {
-    const rs = work.filter((r) => r.story === s), n = pipes.filter((x) => storyBy.get(x.runId) === s).length;
-    return !rs.length || (new Set(rs.map((r) => r.optional)).size === 1 && sum(rs).eq(n));
-  });
-
-  // (the pipe itself in the estimate and its work to add, or some of it so and some so: no mark says that)
-  const ways = (rs: readonly Row[]) => [...new Set(rs.map((r) => r.optional))].sort().join();
-  if (ways(chain).includes(",") || (pipe.length && work.length && ways(pipe) !== ways(work))) proven = false;
-
-  const corners = stateOf(corner), shown = ids(runs, "in", "optional");
-  if (corners !== "out") {
-    const like = (rs: readonly Row[], on: ReadonlySet<string>) => !unlike(rs, partsOf(drawing, on)("corner"), (x) => x.at.corner ?? "").length;
-    proven &&= like(corner, shown) && (corners === "optional" || like(corner.filter((r) => !r.optional), ids(runs, "in")));
+/**
+ * The gutters of the page, by the storeys of the work (the module writes a line for each): never more than the lines pay for. null — they do not say which:
+ * a storey whose gutter is in the material and not in the work, or fewer feet than those gutters have.
+ */
+function runsOf(rows: readonly Row[], page: Page, storyBy: ReadonlyMap<string, Story>, count: (runs: ReadonlySet<string>) => Drawn): Map<string, State> | null {
+  const gutter = rows.filter((r) => r.is === "gutter"), install = rows.filter((r) => r.is === "install"), every = [...gutter, ...install];
+  if (!every.length) return new Map();
+  const all = page.runs.map((r) => r.id), byWork = install.length > 0 && install.every((r) => r.story);
+  const states = new Set(every.map((r) => r.optional));
+  // no storeys in the lines: the whole drawing in one way, or it is not known what
+  if (!byWork && states.size > 1) return null;
+  const out = new Map(all.flatMap((id): [string, State][] => {
+    const rs = byWork ? install.filter((r) => r.story === storyBy.get(id)) : every;
+    return rs.length ? [[id, rs.every((r) => r.optional) ? "optional" : "in"]] : [];
+  }));
+  // (a line in another unit has no feet: the other one must say them)
+  const known = [gutter, install].filter((rs) => rs.length && !rs.some((r) => r.unit));
+  if (!known.length) return null;
+  for (const s of STATES) {
+    const d = count(new Set([...out].filter(([, x]) => x === s).map(([id]) => id)));
+    for (const rs of known) {
+      const is = rs[0]!.is!, l = ofState(rs, s), pieces = d(is), floors = is === "install" && byWork;
+      const covers = (x: readonly Piece[], y: readonly Piece[]) => sum(x).gte(sum(y).sub("0.01"));
+      if (floors ? [1, 2, 3, 4].some((n) => !covers(l.filter((r) => r.story === n), pieces.filter((r) => r.story === n))) : !covers(l, pieces)) return null;
+      // more feet of material than those storeys have, and there are other storeys: some of them may be paid for
+      if (is === "gutter" && out.size < all.length && !asMany(l, pieces)) return null;
+    }
   }
-  proven &&= ![...gutter, ...install, ...work, ...pipe, ...chain, ...corner].some((r) => r.hidden || r.unit || r.was !== undefined);
-  return { runs: shown, ds: ids(ds, "in", "optional"), optional: new Set([...ids(runs, "optional"), ...ids(ds, "optional")]), corners, proven };
+  return out;
 }
 
-/** what these lines say: those of the estimate, or those the client may add; `on` — the gutters and downspouts of the drawing that are theirs */
-function partFacts(rows: readonly Row[], page: Page, on: OnPage, own: (id: string) => boolean, storyBy: ReadonlyMap<string, Story>, drawn: ReturnType<typeof drawnParts>): PartFacts {
-  const seen = rows.filter((r) => !r.hidden && r.qty.gt(0)), of = (is: Is) => seen.filter((r) => r.is === is);
+/** the downspouts and Rain Chains of the page: those whose lines say which they are, the others are not drawn */
+function pipesOf(rows: readonly Row[], page: Page, storyBy: ReadonlyMap<string, Story>, count: (ds: ReadonlySet<string>) => Drawn): Map<string, State> {
+  const of = (is: Is) => rows.filter((r) => r.is === is), out = new Map<string, State>();
+  const put = (ds: readonly { id: string }[], s: State) => { for (const x of ds) out.set(x.id, s); };
+  const pipes = page.downspouts.filter((x) => !x.chain), chains = page.downspouts.filter((x) => x.chain), idsOf = (ds: readonly { id: string }[]) => new Set(ds.map((x) => x.id));
+  /** all of them at once: only when every line is one way and there is enough in them */
+  const whole = (rs: readonly Row[], ds: readonly { id: string }[], is: Is) => {
+    for (const s of STATES) if (ds.length && ofState(rs, s).length && !rs.some((r) => r.unit) && (s === "in" || !ofState(rs, "in").length) && sum(ofState(rs, s)).gte(sum(count(idsOf(ds))(is)).sub("0.01"))) put(ds, s);
+  };
+  const work = of("dsWork");
+  if (work.length && work.every((r) => r.story)) for (const story of new Set(work.map((r) => r.story!))) {
+    const rs = work.filter((r) => r.story === story), ds = pipes.filter((x) => storyBy.get(x.runId) === story), s = ofState(rs, "in").length ? "in" : "optional";
+    // (fewer than are drawn: which of them, the line does not say)
+    if (sum(ofState(rs, s)).gte(ds.length)) put(ds, s);
+  }
+  else if (work.length) whole(work, pipes, "dsWork");
+  else whole(of("downspout"), pipes, "downspout");
+  whole(of("chain"), chains, "chain");
+  return out;
+}
+
+function pageOf(rows: readonly Row[], drawing: Drawing, page: Page, storyBy: ReadonlyMap<string, Story>, others: boolean, how: Counted): Set2 | "empty" | "lines" {
+  const byRuns = (runs: ReadonlySet<string>) => drawnParts({ ...drawing, runs: drawing.runs.filter((r) => runs.has(r.id)), downspouts: drawing.downspouts.filter((x) => runs.has(x.runId)) }, how);
+  const byDs = (ds: ReadonlySet<string>) => (ds.size ? drawnParts({ ...drawing, downspouts: drawing.downspouts.filter((x) => ds.has(x.id)) }, how) : () => []);
+  const ids = (m: ReadonlyMap<string, State>, ...s: State[]) => new Set([...m].filter(([, x]) => s.includes(x)).map(([id]) => id));
+  const of = (is: Is) => rows.filter((r) => r.is === is);
+  const runs = runsOf(rows, page, storyBy, byRuns);
+  if (!runs) return "lines";
+  const ds = pipesOf(rows, page, storyBy, byDs);
+  if (!runs.size && !ds.size) return "empty";
+  const shown = byRuns(ids(runs, ...STATES)), inside = byRuns(ids(runs, "in"));
+  const pipes: Record<State, Drawn> = { in: byDs(ids(ds, "in")), optional: byDs(ids(ds, "optional")) };
+
+  // what stands on the gutters — corners, guard, splash guards — is in the estimate when its own line is and its gutter too (of a corner both); all of the rest of it is the
+  // client's to add with a line of its own, on the gutters he has already as well (a guard offered for a gutter that is in)
+  const onRuns = new Set<Is>(["corner", "guard", "splash"]), sure = (is: Is) => ofState(of(is), "in").length > 0;
+  const corner = of("corner"), at = page.corners.filter((c) => c.runs.every((x) => runs.has(x.id)));
+  const mine = (s: State) => at.filter((c) => (sure("corner") && c.runs.every((x) => runs.get(x.id) === "in")) === (s === "in"));
+  const less = (d: readonly Piece[]) => d.map((x) => ({ ...x, qty: ZERO.sub(x.qty) })), added = byRuns(ids(runs, "optional"));
+  const included: Drawn = (is) => (onRuns.has(is) && !sure(is) ? [] : inside(is));
+  const drawn: Record<State, Drawn> = { in: included, optional: (is) => (onRuns.has(is) ? [...shown(is), ...less(included(is))] : added(is)) };
+  const corners = new Map(STATES.flatMap((s) => (ofState(corner, s).length && !corner.some((r) => r.unit) && sum(ofState(corner, s)).gte(mine(s).length) ? mine(s).map((c): [string, State] => [c.id, s]) : [])));
+
+  const kindOf = (is: Is) => (x: Piece) => (is === "corner" ? x.at.corner ?? "" : x.key), partOf = (is: Is, s: State) => (is === "downspout" || is === "dsWork" || is === "chain" ? pipes[s](is) : drawn[s](is));
+  // each thing the lines have is just what is drawn; what they do not have at all is not in the estimate
+  const same = (["gutter", "install", "downspout", "dsWork", "chain", "corner", "guard", "splash"] as const).every((is) => !of(is).length || STATES.every((s) => (onRuns.has(is) && !ofState(of(is), s).length ? true : !unlike(ofState(of(is), s), partOf(is, s), kindOf(is)).length)));
+  // the thing and its work go together
+  const pairs = ([["gutter", "install"], ["downspout", "dsWork"]] as const).every(([a, b]) => of(a).length > 0 === of(b).length > 0);
+  const plain = !rows.some((r) => r.is && r.is !== "removal" && (r.hidden || r.unit || r.was !== undefined));
+  return {
+    page: { runs: ids(runs, ...STATES), ds: ids(ds, ...STATES), corners: ids(corners, ...STATES), optional: new Set([...ids(runs, "optional"), ...ids(ds, "optional"), ...ids(corners, "optional")]), proven: same && pairs && plain && !others },
+    drawn, pipes, guarded: { in: ids(runs, "in"), optional: ids(runs, ...(sure("guard") ? ["optional" as const] : STATES)) },
+  };
+}
+
+/** what these lines say: those of the estimate, or those the client may add */
+function partFacts(rows: readonly Row[], page: Page, on: Set2 | undefined, state: State, storyBy: ReadonlyMap<string, Story>): PartFacts {
+  const seen = rows.filter((r) => !r.hidden && r.qty.gt(0)), of = (is: Is) => seen.filter((r) => r.is === is), own = (id: string) => !!on && on.page.optional.has(id) === (state === "optional");
+  const drawn: Drawn = on ? on.drawn[state] : () => [], piped: Drawn = on ? on.pipes[state] : () => [];
   const part = (is: Is) => partly(rows.filter((r) => r.is === is), (r) => r.hidden || !!r.unit);
-  /** the kinds of a thing, without feet when not all of its lines are said */
-  const kindsOf = (is: Is): KindFact[] => (part(is) ? kinds(of(is)).map(({ ft: _ft, ...k }) => k) : kinds(of(is)));
-  const runs = page.runs.filter((r) => on.runs.has(r.id) && own(r.id)), pipes = page.downspouts.filter((x) => on.ds.has(x.id) && own(x.id));
+  /** its number is what the picture shows */
+  const told = (is: Is, d: Drawn = drawn) => !part(is) && asMany(of(is), d(is));
+  const kindsOf = (is: Is, d?: Drawn): KindFact[] => (told(is, d) ? kinds(of(is)) : kinds(of(is)).map(({ ft: _ft, ...k }) => k));
+  const runs = page.runs.filter((r) => on?.page.runs.has(r.id) && own(r.id)), pipes = page.downspouts.filter((x) => on?.page.ds.has(x.id) && own(x.id));
   const nosOf = (ds: readonly { id: string }[]) => ds.map((x) => page.no.ds.get(x.id)!).sort((a, b) => a - b);
 
   const gutter = of("gutter"), total = sum(gutter), install = new Map<Story, Dec>();
   for (const r of of("install")) if (r.story) install.set(r.story, (install.get(r.story) ?? ZERO).add(r.qty));
-  const adds = gutter.length > 0 && install.size > 0 && !part("gutter") && !part("install") && sum([...install.values()].map((qty) => ({ qty }))).sub(total).abs().lt("0.01");
+  const adds = gutter.length > 0 && install.size > 0 && told("gutter") && told("install") && sum([...install.values()].map((qty) => ({ qty }))).sub(total).abs().lt("0.01");
   const stories = gutter.length || install.size ? [...new Set<Story>([...runs.map((r) => storyBy.get(r.id)!), ...install.keys()])].sort() : [];
 
-  const dsFt = of("downspout"), dsWork = of("dsWork"), dsStories = [...new Set(dsWork.flatMap((r) => r.story ?? []))].sort();
-  const chain = of("chain"), corners = of("corner"), splash = of("splash"), n = n4(sum(corners));
-  // bought corners say themselves which they are; those cut on site (one line for all) and at a bay — as drawn, while the line and the drawing agree
-  const at = page.corners.filter((c) => c.runs.every((r) => on.runs.has(r.id))), inside = at.filter((c) => !c.outward).length;
-  const turns = corners.every((r) => r.at.corner === "out" || r.at.corner === "in")
-    ? { outside: n4(sum(corners.filter((r) => r.at.corner === "out"))), inside: n4(sum(corners.filter((r) => r.at.corner === "in"))) }
-    : n === at.length && corners.every((r) => r.was === undefined) && (on.proven || !unlike(corners, drawn("corner"), (x) => x.at.corner ?? "").length)
-      ? { outside: at.length - inside, inside } : {};
+  const dsFt = of("downspout"), dsWork = of("dsWork"), chain = of("chain"), corners = of("corner"), splash = of("splash"), n = n4(sum(corners));
+  const squares = pipes.filter((x) => !x.chain), dsStories = [...new Set(squares.map((x) => storyBy.get(x.runId)!))].sort();
+  const counted = !part("dsWork") && sum(dsWork).eq(squares.length) && dsStories.every((story) => dsWork.some((r) => !r.story) || sum(dsWork.filter((r) => r.story === story)).eq(squares.filter((x) => storyBy.get(x.runId) === story).length));
+  // which of them are inside: as they are marked, while the bought ones say the same of themselves
+  const at = page.corners.filter((c) => on?.page.corners.has(c.id) && own(c.id)), inside = at.filter((c) => !c.outward).length;
+  const turns = corners.every((r) => r.was === undefined) && !unlike(corners, drawn("corner"), (x) => x.at.corner ?? "").length;
   const guard = kindsOf("guard").map((g): GuardFact => {
-    const mine = drawn("guard").filter((p) => p.key === g.key), with0 = page.runs.filter((r) => guardShare(r) > 0);
+    const with0 = page.runs.filter((r) => on?.guarded[state].has(r.id) && guardShare(r) > 0);
     // (one kind of guard on the drawing: whose storeys they are is known)
-    const sure = g.ft !== undefined && mine.length > 0 && drawn("guard").every((p) => p.key === g.key) && agrees(dec(g.ft), sum(mine));
+    const sure = g.ft !== undefined && drawn("guard").length > 0 && drawn("guard").every((p) => p.key === g.key);
     return { ...g, ...(sure ? { stories: [...new Set(with0.map((r) => storyBy.get(r.id)!))].sort() } : {}) };
   });
   return {
-    ...(gutter.length ? { gutter: { ...(part("gutter") ? {} : { ft: n4(total) }), kinds: kindsOf("gutter") } } : {}),
+    ...(gutter.length ? { gutter: { ...(told("gutter") ? { ft: n4(total) } : {}), kinds: kindsOf("gutter") } } : {}),
     floors: stories.map((story) => ({ story, ...(adds && install.has(story) ? { ft: n4(install.get(story)!) } : {}) })),
     ...(dsFt.length || dsWork.length ? {
       downspouts: {
-        ...(dsWork.length && !part("dsWork") ? { count: n4(sum(dsWork)) } : {}),
-        ...(dsFt.length && !part("downspout") ? { ft: n4(sum(dsFt)) } : {}),
-        kinds: kindsOf("downspout"),
-        // a line whose storey is not known (renamed, replaced): the storeys would not add up to the count, so none is said
-        floors: part("dsWork") || dsWork.some((r) => !r.story) ? [] : dsStories.map((story) => {
-          const q = sum(dsWork.filter((r) => r.story === story)), nos = nosOf(pipes.filter((x) => !x.chain && storyBy.get(x.runId) === story));
-          return { story, count: n4(q), ...(q.eq(nos.length) ? { nos } : {}) };
-        }),
+        ...(dsWork.length && counted ? { count: squares.length } : {}),
+        ...(dsFt.length && told("downspout", piped) ? { ft: n4(sum(dsFt)) } : {}),
+        kinds: kindsOf("downspout", piped),
+        // the storeys of a line that does not say its own (renamed, replaced) are not said
+        floors: !dsWork.length || !counted || dsWork.some((r) => !r.story) ? [] : dsStories.map((story) => { const nos = nosOf(squares.filter((x) => storyBy.get(x.runId) === story)); return { story, count: nos.length, nos }; }),
       },
     } : {}),
-    ...(chain.length ? { rainChain: { ...(part("chain") ? {} : { ft: n4(sum(chain)) }), nos: nosOf(pipes.filter((x) => x.chain)) } } : {}),
-    ...(corners.length ? { corners: part("corner") ? {} : { count: n, ...turns } } : {}),
+    ...(chain.length ? { rainChain: { ...(told("chain", piped) ? { ft: n4(sum(chain)) } : {}), nos: nosOf(pipes.filter((x) => x.chain)) } } : {}),
+    ...(corners.length ? { corners: part("corner") || n !== at.length ? {} : { count: n, ...(turns ? { outside: n - inside, inside } : {}) } } : {}),
     ...(of("removal").length ? { removal: true as const } : {}),
     guard,
-    ...(splash.length ? { splashGuard: part("splash") ? {} : { count: n4(sum(splash)) } } : {}),
+    ...(splash.length ? { splashGuard: told("splash") ? { count: n4(sum(splash)) } : {} } : {}),
   };
 }
 
-export function layoutFacts(doc: Doc, measurementId: string, drawing: Drawing): LayoutFacts {
-  const page = onPage(drawing), drawn = drawnParts(drawing), storyBy = new Map(page.runs.map((r) => [r.id, storyOf(r.attrs.story) as Story]));
+const storiesOf = (page: Page): ReadonlyMap<string, Story> => new Map(page.runs.map((r) => [r.id, storyOf(r.attrs.story) as Story]));
+
+export function layoutFacts(doc: Doc, measurementId: string, drawing: Drawing, how: Counted = {}): LayoutFacts {
+  const page = onPage(drawing), storyBy = storiesOf(page);
   const options = doc.options.map((o): Facts => {
-    const rows = rowsOf(o.lines, measurementId), on = pageOf(rows, drawing, page, storyBy);
-    // (a thing with a line in the estimate and another to add: its marks are of the estimate)
-    const say = (optional: boolean) => partFacts(rows.filter((r) => r.optional === optional), page, on, (id) => on.optional.has(id) === optional, storyBy, drawn);
-    return { optionId: o.id, name: o.name, in: say(false), optional: say(true), page: on };
+    const rows = rowsOf(o.lines, measurementId), on = pageOf(rows, drawing, page, storyBy, otherGutters(o.lines, measurementId).length > 0, how), set = typeof on === "string" ? undefined : on;
+    const say = (s: State) => partFacts(ofState(rows, s), page, set, s, storyBy);
+    return { optionId: o.id, name: o.name, in: say("in"), optional: say("optional"), page: set?.page ?? null };
   });
-  const bare = options.map(({ optionId: _i, name: _n, page: p, ...f }) => JSON.stringify([f, [...p.runs], [...p.ds], [...p.optional], p.corners, p.proven]));
+  const bare = options.map(({ optionId: _i, name: _n, page: p, ...f }) => JSON.stringify([f, p && [[...p.runs], [...p.ds], [...p.corners], [...p.optional], p.proven]]));
   return { options, same: bare.every((x) => x === bare[0]), ...(page.runs.some((r) => Number(r.attrs.story) > 4) ? { up: true as const } : {}) };
 }
 
 /** where the estimate's lines and the drawing are not the same, by option */
-export function layoutDiffs(doc: Doc, measurementId: string, drawing: Drawing): OptionDiffs[] {
-  const drawn = drawnParts(drawing);
-  return doc.options.map((o) => ({
-    optionId: o.id,
-    diffs: diffsOf(rowsOf(o.lines, measurementId), drawn),
-    others: activeLines([...o.lines]).filter((l) => !hiddenLine(l) && !countsIn(l, measurementId)).length,
-  }));
+export function layoutDiffs(doc: Doc, measurementId: string, drawing: Drawing, how: Counted = {}): OptionDiffs[] {
+  const drawn = drawnParts(drawing, how), page = onPage(drawing), storyBy = storiesOf(page);
+  return doc.options.map((o) => {
+    const rows = rowsOf(o.lines, measurementId), other = otherGutters(o.lines, measurementId), on = pageOf(rows, drawing, page, storyBy, other.length > 0, how);
+    return {
+      optionId: o.id,
+      diffs: [...(typeof on === "string" ? [{ what: "noPage" as const, why: on }] : []), ...diffsOf(rows, drawn), ...(other.length ? [{ what: "otherGutters" as const, lines: other }] : [])],
+      others: activeLines([...o.lines]).filter((l) => !hiddenLine(l) && !countsIn(l, measurementId)).length,
+    };
+  });
 }
 
 /** the same thing by `by` in the lines and in the drawing: where the two are not the same */
@@ -279,7 +353,7 @@ function unlike(l: readonly Piece[], d: readonly Piece[], by: (x: Piece) => stri
   return ks.map((k) => ({ k, l: sum(l.filter((x) => by(x) === k)), d: sum(d.filter((x) => by(x) === k)) })).filter((x) => !agrees(x.l, x.d));
 }
 
-function diffsOf(rows: readonly Row[], drawn: ReturnType<typeof drawnParts>): Diff[] {
+function diffsOf(rows: readonly Row[], drawn: Drawn): Diff[] {
   const out: Diff[] = [], of = (is: Is) => rows.filter((r) => r.is === is);
   for (const r of rows) if (r.is && r.was !== undefined) out.push({ what: "replaced", lineId: r.id, was: r.was, now: r.name, ...(r.unit ? { unit: r.unit } : {}) });
   // (the removal is one position without a number: a hidden line of it changes nothing)
@@ -288,16 +362,16 @@ function diffsOf(rows: readonly Row[], drawn: ReturnType<typeof drawnParts>): Di
   const compare = (is: Is, by: (x: Piece) => string) => unlike(of(is), drawn(is), by);
   /** (a replaced line is said already: that its kind is another one is no news) */
   const swapped = (is: Is) => of(is).some((r) => r.was !== undefined);
-  /** all of it together: as drawn, or each line up to a whole foot */
-  const asMany = (is: Is) => { const l = sum(of(is)); return agrees(l, sum(drawn(is))) || l.eq(drawn(is).reduce((n, x) => n.add(wholeFt(x.qty)), ZERO)); };
-  const whole = (is: Is, what: QtyDiff["what"]) => { if (!asMany(is)) say(what, sum(drawn(is)), sum(of(is))); };
+  const whole = (is: Is, what: QtyDiff["what"]) => { if (!asMany(of(is), drawn(is))) say(what, sum(drawn(is)), sum(of(is))); };
   /** as many feet, but of another kind (a colour changed after the estimate was written) */
-  const kind = (is: Is, what: QtyDiff["what"]) => { if (asMany(is) && !swapped(is) && compare(is, (x) => x.key).length) say(what, sum(drawn(is)), sum(of(is))); };
+  const kind = (is: Is, what: QtyDiff["what"]) => { if (asMany(of(is), drawn(is)) && !swapped(is) && compare(is, (x) => x.key).length) say(what, sum(drawn(is)), sum(of(is))); };
   whole("gutter", "gutter");
   kind("gutter", "gutterKind");
   for (const x of compare("install", (y) => String(y.story ?? ""))) if (x.k) say("gutterFloor", x.d, x.l, { story: Number(x.k) as Story });
   whole("dsWork", "downspouts");
   for (const x of compare("dsWork", (y) => String(y.story ?? ""))) if (x.k) say("downspoutFloor", x.d, x.l, { story: Number(x.k) as Story });
+  whole("downspout", "downspoutFt");
+  whole("chain", "rainChain");
   whole("corner", "corners");
   // bought corners are of a kind each: 7 outside and 1 inside are not 6 and 2, though both are 8
   if (!swapped("corner") && [...of("corner"), ...drawn("corner")].some((x) => x.at.corner)) for (const x of compare("corner", (y) => y.at.corner ?? "")) say("cornerKind", x.d, x.l, x.k ? { corner: x.k } : {});

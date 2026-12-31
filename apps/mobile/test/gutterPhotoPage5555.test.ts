@@ -62,14 +62,14 @@ describe("unit:gutterPhotoPage5555", () => {
   });
 
   it("«на выбор» — своей таблицей с номерами D и этажом; в «Also included» — только входящее; нулей нет", () => {
-    const d = named(docOf(A)), last = (pg: PhotoPage) => pg.parts[pg.parts.length - 1]!, title = "Optional — not included in the total";
+    const d = named(docOf(A)), last = (pg: PhotoPage) => pg.parts[pg.parts.length - 1]!, title = "Optional — added only if you choose it";
     const c = pageOf(A, fA, edit(d, "work=corner_cut", { optional: true }));
     expect(c.parts[1]!.rows.map((r) => r.title)).toEqual(["Downspouts"]);
     expect(last(c)).toMatchObject({ title, wide: true, rows: [{ title: "Corners", value: "8", sign: { t: "dot", ink: "corner", opt: true } }] });
     const two = pageOf(A, fA, edit(edit(d, "work=downspout", { optional: true }, "story=2"), "part=splash_guard", { optional: true }));
     expect(two.parts.some((p) => p.title === "Also included")).toBe(false);
     expect(last(two).rows.map((r) => [r.title, r.value, r.sub])).toEqual([["Downspouts", "3", "2nd story: D4–D6"], ["Splash Guard", "1", undefined]]);
-    for (const pg of [c, two, pageOf(A, fA, edit(d, "part=gutter", { optional: true }))]) for (const r of pg.parts.flatMap((p) => p.rows)) for (const x of [r.value, r.more, r.sub]) expect(x ?? "").not.toMatch(/^0\b|\bmore\b/);
+    for (const pg of [c, two, pageOf(A, fA, edit(edit(d, "part=gutter", { optional: true }), "work=install", { optional: true }))]) for (const r of pg.parts.flatMap((p) => p.rows)) for (const x of [r.value, r.more, r.sub]) expect(x ?? "").not.toMatch(/^0\b|\bmore\b/);
     const r = pageOf(A, fA, edit(d, "part=gutter", { name: "Copper · by hand" })).parts[0]!.rows[0]!;
     expect([r.title, r.note]).toEqual(["Gutter", "Copper · by hand"]);
   });
@@ -99,6 +99,11 @@ describe("unit:gutterPhotoPage5555", () => {
     expect([r.title, r.value, r.more, r.sub]).toEqual(["Downspouts", "90 ft", undefined, undefined]);
     expect(JSON.stringify(pageOf(A, fA, h))).not.toMatch(/undefined|NaN/);
     expect(pageOf(A, fA, h).unproven).toBe(true);
+    // fewer corners than are marked: no number, no marks, no sign
+    const c = pageOf(A, fA, edit(d, "work=corner_cut", { quantity: "6" }));
+    expect(c.parts[1]!.rows[1]).toEqual({ title: "Corners", b: true });
+    expect(c.phone.items.some((i) => i.t === "dot")).toBe(false);
+    expect(pagesOf(A, fA, edit(d, "part=gutter", { quantity: "100" }))).toEqual([]);
   });
 
   it("варианты сметы разные — у каждого своя страница под его именем; одинаковые — одна, без имени", () => {
@@ -116,6 +121,10 @@ describe("unit:gutterPhotoPage5555", () => {
       expect(pg.paper.h).toBeLessThanOrEqual(photoRoom({ parts: [...pg.parts, ...(pg.paper.parts ?? [])], only: pg.only, notes: pg.notes }) + 1);
       for (const i of pg.paper.items) if (i.t === "word") expect(i.fs).toBeGreaterThanOrEqual(10);
     }
+    // a very tall photo of a house with many gutters: the picture keeps a width its words have room on, the lengths that have none stand in one line
+    const h = 96 / 0.47, slim = pageOf(B, frame(1, -(h - 81) / 2, 96, h));
+    expect(slim.paper.w).toBeGreaterThanOrEqual(150);
+    expect(slim.paper.h).toBeLessThanOrEqual(photoRoom({ ...slim, parts: [...slim.parts, ...(slim.paper.parts ?? [])] }));
     const w = pageOf(tall, frame(0, 0, 60, 130)).paper.w;
     expect(w).toBeLessThan(P.photo.paper.w);
     // it is not stretched back to the whole width: the words would grow, the picture go over to the next sheet
@@ -158,6 +167,9 @@ describe("unit:gutterPhotoPage5555", () => {
     const pg = pageOf(B, frame(1, 0, 96, 81)), from = (pg.paper.w * P.photo.phone.fs) / P.photo.paper.fs;
     expect([358, pg.paper.w, from - 1].map((w) => sheetFor(pg, w) === pg.phone)).toEqual([true, true, true]);
     expect(sheetFor(pg, Math.ceil(from))).toBe(pg.paper);
+    // the paper of a tall photo is a narrow one: a phone does not take it
+    const h = 96 / 0.47, slim = pageOf(B, frame(1, -(h - 81) / 2, 96, h));
+    for (const w of [358, 800]) expect(sheetFor(slim, w)).toBe(slim.phone);
   });
 
   it("экран: чертёж своим слоем над фото (на вебе непозиционированный слой ложится под него)", () => {
