@@ -31818,4 +31818,221 @@ select tst.ok((select contract_total_cents = 239331 - 14685 from public.jobs whe
 rollback;
 \echo 'T827 the change of a signed drawing: the phone''s sums are the server''s ok'
 
+-- ---------------------------------------------------------------- T829 (#5555 PR 3, migration 20261226580000): a page with the drawing over the photo of the house.
+-- The rule itself — T165's examples («photo: …» in apps/mobile/test/fixtures/docPages.json); here — its bounds, who sees the page, and where the cut copy may lie.
+begin;
+select x -> 'in' as t829_pages from jsonb_array_elements((:'pages_json')::jsonb -> 'cases') x where x ->> 'name' = 'photo: the drawing over the photo goes whole' \gset
+select tst.ok(app.doc_pages_problem(:'t829_pages'::jsonb) is null and app.doc_pages(:'t829_pages'::jsonb) = :'t829_pages'::jsonb, 'T829 a good page passes both rules');
+-- «not proven» lies in the document for the sender, the client's reading has no such word
+select tst.ok(app.doc_pages_problem(q) is null and app.doc_pages(q) = :'t829_pages'::jsonb and app.doc_pages_problem(jsonb_set(q, '{0,photo,unproven}', '1')) = 'photo',
+              'T829 «not proven» is kept for the sender and never shown to the client')
+  from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,unproven}', 'true') as q) x;
+-- 1001 shapes: the first 1000 are read, writing refused
+select tst.ok(jsonb_array_length(app.doc_pages(p) #> '{0,photo,paper,items}') = 1000 and app.doc_pages_problem(p) = 'photo', 'T829 1001 shapes of a layout: refused')
+  from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,paper,items}', (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) from generate_series(1, 1001))) p) q;
+-- every colour by its name, and no other
+select tst.ok((select bool_and(app.doc_photo_shape(jsonb_build_object('t', 'dot', 'x', 1, 'y', 1, 'r', 1, 'ink', c)) is not null) from unnest(array['story1', 'story2', 'story3', 'story4', 'downspout', 'corner']) c)
+          and (select bool_and(app.doc_photo_shape(jsonb_build_object('t', 'dot', 'x', 1, 'y', 1, 'r', 1, 'ink', c)) is null) from unnest(array['', 'ink', 'story5', '#fff', 'red', 'url(#x)', 'CORNER']) c), 'T829 colours are names of the list');
+-- read by the open page on every view: the largest document there may be stays cheap
+select clock_timestamp() as t829_t0 \gset
+select jsonb_array_length(app.doc_pages(p)) as t829_n from (select jsonb_agg(jsonb_build_object('id', 'p' || k, 'title', 'P', 'w', 10, 'h', 10, 'items', '[]'::jsonb, 'photo',
+          jsonb_set(jsonb_set(:'t829_pages'::jsonb #> '{0,photo}', '{phone,items}', s.v), '{paper,items}', s.v))) p
+        from generate_series(1, 4) k, (select jsonb_agg('{"t": "line", "x1": 1, "y1": 1, "x2": 2, "y2": 3, "sw": 1, "edge": 0.5, "ink": "story1", "look": "core"}'::jsonb) v from generate_series(1, 1000)) s) q \gset
+select tst.ok(:t829_n = 4 and clock_timestamp() - :'t829_t0'::timestamptz < interval '1.5 seconds', format('T829 4 × 2 × 1000 shapes read in %s (limit 1.5 s)', clock_timestamp() - :'t829_t0'::timestamptz));
+-- …and each shape is looked at once: counted, a clock does not say it (the planner may put a call into every place its result is read)
+begin;
+set local track_functions = 'pl';
+select jsonb_array_length(app.doc_pages(jsonb_set(jsonb_set(:'t829_pages'::jsonb, '{0,photo,phone,items}', s.v), '{0,photo,paper,items}', s.v))) as t829_one
+  from (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) v from generate_series(1, 100)) s \gset
+select tst.ok(:t829_one = 1 and f.calls = 200, format('T829 200 shapes of a page: %s calls of app.doc_photo_shape', f.calls)) from pg_stat_xact_user_functions f where f.schemaname = 'app' and f.funcname = 'doc_photo_shape';
+select tst.ok(exists (select 1 from pg_stat_xact_user_functions where schemaname = 'app' and funcname = 'doc_photo_shape'), 'T829 the calls are counted');
+rollback;
+-- the helpers are nobody's (rule 18)
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T829 %s cannot call %s', r, f))
+  from unnest(array['anon', 'authenticated']) r, unnest(array['app.doc_photo_shape(jsonb)', 'app.doc_photo_parts(jsonb)', 'app.doc_photo_sheet(jsonb)', 'app.doc_photo(jsonb)', 'app.doc_pages(jsonb)', 'app.doc_pages_problem(jsonb)']) f;
+select tst.ok(not exists (select 1 from pg_proc pr, aclexplode(coalesce(pr.proacl, acldefault('f', pr.proowner))) a
+                           where pr.oid in ('app.doc_photo_shape(jsonb)'::regprocedure, 'app.doc_photo_parts(jsonb)'::regprocedure, 'app.doc_photo_sheet(jsonb)'::regprocedure, 'app.doc_photo(jsonb)'::regprocedure)
+                             and a.grantee = 0), 'T829 PUBLIC calls none of them');
+
+-- an estimate with the page: the office writes it, the client reads it by the link, the technician of the job without prices, another company — nothing
+insert into public.customers (id, company_id, display_name) values ('c8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T829 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8290000-0000-4000-8000-000000000001', '829 Photo St', 'Pasadena');
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8290000-0000-4000-8000-000000000001', 'd8290000-0000-4000-8000-000000000001', 'T829');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values
+  ('e8290000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-000000000001', 1, '{"kind":"none"}');
+update public.estimates set current_version_id = 'e8290000-0000-4000-8000-0000000000a1' where id = 'e8290000-0000-4000-8000-000000000001';
+insert into public.estimate_options (id, company_id, version_id, name) values ('e8290000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-0000000000a1', 'Only');
+insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values
+  ('e8290000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-0000000000b1', 'labor', 'Work', 1, 40000, false);
+:as_owner_a
+update public.estimate_versions set calc_inputs = $j${"options": [{"id": "e8290000-0000-4000-8000-0000000000b1", "name": "Only", "lines": [
+    {"id": "e8290000-0000-4000-8000-0000000000c1", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 40000}]}],
+  "settings": {"tax": {"enabled": false, "rateBps": 0, "groups": {}}, "deposit": {"kind": "none"}}}$j$::jsonb || jsonb_build_object('pages', :'t829_pages'::jsonb)
+ where id = 'e8290000-0000-4000-8000-0000000000a1';
+select tst.ok((select calc_inputs -> 'pages' = :'t829_pages'::jsonb from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1'), 'T829 the page saves as it is');
+select tst.fails_like(format($q$update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages,0,photo,%s}', %L::jsonb) where id = 'e8290000-0000-4000-8000-0000000000a1'$q$, k, v), '%doc_pages: photo%', 'T829 refused on writing: ' || k || ' = ' || v)
+  from (values ('file', '"https://evil.test/a.jpg"'), ('src', '"https://evil.test/a.jpg"'), ('paper,items,0,ink', '"#ff0000"'), ('phone,items,0,id', '"r1"'), ('others', '3'), ('diffs', '[]')) x(k, v);
+-- another company: neither reads it nor writes into it
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1'$q$) = 0, 'T829 another company does not see the page');
+select tst.blocked($q$update public.estimate_versions set calc_inputs = '{}' where id = 'e8290000-0000-4000-8000-0000000000a1'$q$, 'T829 another company does not write it');
+-- the technician: what the client sees, by the same rule
+:as_super
+select tst.ok(app.estimate_doc_no_prices(calc_inputs, false) -> 'pages' = :'t829_pages'::jsonb and app.estimate_doc_no_prices(calc_inputs, false)::text not like '%40000%', 'T829 the document without prices keeps the page')
+  from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1';
+:as_owner_a
+select public.send_estimate('e8290000-0000-4000-8000-000000000001', 'T829pageTokenOfTheOffice0123456789abc') as t829_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_estimate(:'t829_tok') #> '{doc,pages}' = :'t829_pages'::jsonb, 'T829 the client by the link gets the page whole: names of colours, words, the id of the file');
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T829 the client by the link reads no files: the picture is PR 4''s to hand out');
+
+-- the cut copy: kind 'drawing' on the measurement (let in by step 2, 20261226600000 — T830)
+:as_super
+insert into public.gutter_measurements (id, company_id, property_id, label, created_by) values
+  ('9e829000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd8290000-0000-4000-8000-000000000001', 'T829', 'a0000000-0000-0000-0000-000000000001');
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = excluded.trial_ends_at;
+:as_owner_a
+insert into public.files (id, company_id, kind, measurement_id) values ('0b9a2c1e-5555-4000-8000-00000000abcd', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 1, 'T829 the office sees the copy');
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'receipt', '9e829000-0000-4000-8000-000000000001')$q$,
+  '%files_measurement_kind_check%', 'T829 a measurement holds a photo or a drawing, nothing else');
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001', 'c8290000-0000-4000-8000-000000000001')$q$,
+  '%files_measurement_kind_check%', 'T829 the copy is the measurement''s alone');
+-- a technician who does not see the measurement does not see the copy; his own measurement — he does, whoever made the copy
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 0, 'T829 a technician without the measurement: no copy');
+insert into public.gutter_measurements (id, company_id, label) values ('9e829000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T829 of the technician');
+:as_owner_a
+insert into public.files (id, company_id, kind, measurement_id) values ('0b9a2c1e-5555-4000-8000-00000000abce', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000002');
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abce'$q$) = 1, 'T829 the technician of the measurement sees its copy');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 0, 'T829 another company does not see the copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('cb000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001')$q$, 'T829 another company does not lay one on it');
+:as_super
+rollback;
+\echo 'T829 the drawing over the photo: the rule, its bounds, who sees the page and the copy ok'
+
+-- ---------------------------------------------------------------- T830 (#5555 PR 6, migration 20261226600000): the cut copy of the photo (kind 'drawing') on a measurement — who
+-- reads, adds and removes it, its bytes, its limit, what happens to it with the measurement; the underlay takes photos only
+begin;
+:as_super
+select tst.ok((select bool_and(convalidated) from pg_constraint where conrelid = 'public.files'::regclass and conname = 'files_measurement_kind_check')
+          and not exists (select 1 from pg_constraint where conrelid = 'public.files'::regclass and conname = 'files_measurement_shape_check'),
+          'T830 the wide check is validated, the narrow one is gone');
+insert into auth.users (id, email, raw_user_meta_data) values ('a8300000-0000-4000-8000-000000000001', 'sub830@a.test', '{"full_name":"Sub Eight"}'), ('a8300000-0000-4000-8000-000000000002', 'sales830@a.test', '{"full_name":"Sales Eight"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a8300000-0000-4000-8000-000000000001', 'subcontractor', 'active'), ('ca000000-0000-0000-0000-000000000000', 'a8300000-0000-4000-8000-000000000002', 'sales', 'active');
+\set as_sub830 'reset role; set request.jwt.claim.sub = ''a8300000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sales830 'reset role; set request.jwt.claim.sub = ''a8300000-0000-4000-8000-000000000002''; set role authenticated;'
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values
+  ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days'), ('cb000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = excluded.trial_ends_at;
+insert into public.customers (id, company_id, display_name) values ('c8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T830 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8300000-0000-4000-8000-000000000001', '830 Photo St', 'Pasadena');
+-- m1 — the office's, on the property of the visit of tech_a (and of the subcontractor); tech2_a is not on it. m2 — another company's
+insert into public.visits (id, company_id, property_id, starts_at, ends_at) values ('f8300000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'd8300000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f8300000-0000-4000-8000-0000000000a1', 'a0000000-0000-0000-0000-000000000003'), ('ca000000-0000-0000-0000-000000000000', 'f8300000-0000-4000-8000-0000000000a1', 'a8300000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, property_id, label, created_by) values
+  ('9e830000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd8300000-0000-4000-8000-000000000001', 'T830', 'a0000000-0000-0000-0000-000000000001');
+insert into public.gutter_measurements (id, company_id, label) values ('9e830000-0000-4000-8000-000000000002', 'cb000000-0000-0000-0000-000000000000', 'T830 B');
+insert into public.gutter_measurement_elements (id, measurement_id, company_id, kind) values
+  ('9f830000-0000-4000-8000-000000000001', '9e830000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'run'),
+  ('9f830000-0000-4000-8000-000000000002', '9e830000-0000-4000-8000-000000000002', 'cb000000-0000-0000-0000-000000000000', 'run');
+
+-- who adds: the office, sales, a technician of the measurement
+:as_office_a
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001'),
+  ('f8300000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001');
+:as_sales830
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+:as_tech_a
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+select tst.ok((select count(*) = 3 and bool_and(app.can_read_file_object(company_id || '/' || id || '.jpg')) from public.files where id::text like 'f8300000-%' and kind = 'drawing'),
+          'T830 a technician of the measurement sees every copy of it, rows and bytes');
+select tst.ok(app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')
+          and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 he uploads his own copy, not the office''s');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 he does not remove the office''s copy');
+select tst.fails_like($q$update public.files set kind = 'photo' where id = 'f8300000-0000-4000-8000-000000000003'$q$, '%set once%', 'T830 a copy is not turned into a photo');
+update public.files set storage_key = 'ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg', upload_status = 'uploaded' where id = 'f8300000-0000-4000-8000-000000000003';
+select tst.ok(not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a stored copy is never replaced: what was sent to the client stays; a new one is a new file');
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000003';
+select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000003'), 'T830 the author removes his own');
+update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000003';
+
+:as_sales830
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001';
+select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000001'), 'T830 sales remove any copy, as the office does');
+update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000001';
+
+-- a technician who is not on it, a subcontractor on the very visit, another company: nothing
+:as_tech2_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a technician without the measurement: no copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … adds none');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+:as_sub830
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a subcontractor on the visit: no copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … adds none');
+select tst.blocked($q$insert into public.files (company_id, kind, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', 'f8300000-0000-4000-8000-0000000000a1')$q$, 'T830 … nor one on the visit');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')
+          and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 another company: no copy, no bytes');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('cb000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … lays none on it');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+-- the client's page and anyone with no account: neither the row nor the object
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T830 anon reads no files');
+select tst.fails_like($q$select app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')$q$, '%permission denied%', 'T830 anon asks for no object');
+
+-- what a copy may be: the measurement's alone, of the whole of it; an element names its measurement (also of another company: the key does not look without one)
+:as_office_a
+select tst.fails_like(format($q$insert into public.files (company_id, kind, measurement_id, %s) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001', %L)$q$, k, v), '%files_measurement_kind_check%', 'T830 a copy is not also tied to ' || k)
+  from (values ('customer_id', 'c8300000-0000-4000-8000-000000000001'), ('visit_id', 'f8300000-0000-4000-8000-0000000000a1'), ('element_id', '9f830000-0000-4000-8000-000000000001')) x(k, v);
+select tst.fails_like(format($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', %L, '9e830000-0000-4000-8000-000000000001')$q$, k), '%files_measurement_kind_check%', 'T830 a measurement holds no ' || k)
+  from unnest(array['receipt', 'signature', 'document']) k;
+select tst.fails_like(format($q$insert into public.files (company_id, kind, element_id) values ('ca000000-0000-0000-0000-000000000000', %L, %L)$q$, k, e), '%files_element_measurement_check%', 'T830 a ' || k || ' of an element without its measurement')
+  from unnest(array['photo', 'drawing']) k, unnest(array['9f830000-0000-4000-8000-000000000001', '9f830000-0000-4000-8000-000000000002']) e;
+insert into public.files (id, company_id, kind, measurement_id, element_id) values ('f8300000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001', '9f830000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f8300000-0000-4000-8000-000000000006'$q$) = 1, 'T830 a photo of an element is added as before');
+
+-- the underlay: a photo of the measurement — yes; its copy — no
+update public.gutter_measurements set underlay = '{"photoId":"f8300000-0000-4000-8000-000000000005","corners":[[1,1],[9,1],[9,9],[1,9]],"paper":"letter"}'::jsonb where id = '9e830000-0000-4000-8000-000000000001';
+select tst.ok((select underlay ->> 'photoId' = 'f8300000-0000-4000-8000-000000000005' from public.gutter_measurements where id = '9e830000-0000-4000-8000-000000000001'), 'T830 a photo is drawn over as before');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set(underlay, '{photoId}', '"f8300000-0000-4000-8000-000000000001"') where id = '9e830000-0000-4000-8000-000000000001'$q$, '%underlay_photo%', 'T830 the copy is not an underlay');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_measurement_underlay_photo()', 'EXECUTE') and not has_function_privilege('anon', 'app.tg_measurement_underlay_photo()', 'EXECUTE'), 'T830 rule 18: nobody calls it');
+
+-- the end of the trial: read — yes; add, remove, upload — nobody
+:as_super
+update public.company_modules set trial_ends_at = now() - interval '1 minute' where company_id = 'ca000000-0000-0000-0000-000000000000' and module_key = 'gutters';
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f8300000-0000-4000-8000-000000000001'$q$) = 1 and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 after the trial a copy is read, its bytes are not written');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … none is added');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … none is removed');
+:as_super
+update public.company_modules set trial_ends_at = now() + interval '7 days' where company_id = 'ca000000-0000-0000-0000-000000000000' and module_key = 'gutters';
+
+-- 300 files of a measurement, photos and copies together; a removed copy frees its place
+insert into public.files (company_id, kind, measurement_id) select 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001' from generate_series(1, 295);
+select tst.ok(tst.cnt($q$select 1 from public.files where measurement_id = '9e830000-0000-4000-8000-000000000001' and deleted_at is null$q$) = 300, 'T830 300 files, three of them copies');
+:as_office_a
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, '%at most 300%', 'T830 the 301st — a copy — is refused');
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000002';
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+select tst.fails_like($q$update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000002'$q$, '%at most 300%', 'T830 a removed copy frees its place; it does not come back over 300');
+
+-- the measurement removed (deleted_at): its photos and its copies stay as they are — alike, row and object; for good nobody removes a measurement from under its files
+update public.gutter_measurements set deleted_at = now() where id = '9e830000-0000-4000-8000-000000000001';
+select tst.ok((select count(distinct kind) = 2 and bool_and(app.can_read_file_object(company_id || '/' || id || '.jpg')) from public.files where id in ('f8300000-0000-4000-8000-000000000001', 'f8300000-0000-4000-8000-000000000005') and deleted_at is null),
+          'T830 a removed measurement keeps a copy as it keeps a photo');
+:as_super
+select tst.fails_like($q$delete from public.gutter_measurements where id = '9e830000-0000-4000-8000-000000000001'$q$, '%files_measurement_fk%', 'T830 no measurement goes for good and leaves its files behind');
+rollback;
+\echo 'T830 the cut copy of the photo on a measurement: who reads, adds, removes it, its limit, the underlay ok'
+
 \echo 'ALL TESTS PASSED'

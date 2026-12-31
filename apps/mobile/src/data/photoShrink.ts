@@ -34,6 +34,8 @@ export interface PickedImage {
   height?: number;
   /** only this part of it is kept (ui/photoCrop.tsx), shares of the picture; cut from the original, so nothing is lost twice */
   crop?: CropRect;
+  /** the size the crop was counted on: a picture of another shape (one that still turns by its EXIF) is not cut — the cut would be of another place */
+  cropOf?: { width: number; height: number };
 }
 
 /** #1558 (spec 46 §5.3а): the second way — half the long side, for a phone short of memory */
@@ -45,6 +47,12 @@ export type { PrepWay };
 
 /** the file the cloud may take (made anew here — no metadata of the original), or why none could be made */
 export type Prepared = { ok: true; uri: string; way: PrepWay; small?: true } | { ok: false; way: PrepWay; why: string };
+
+/** #5555: the photo on the client's page of an estimate — the long side of its copy, px (stage 0 п.2) */
+export const PAGE_PHOTO_SIDE = 1600;
+const sameShape = (of: PickedImage["cropOf"], w: number, h: number) => {
+  if (of && !(Math.abs(of.width / of.height / (w / h) - 1) < 0.01)) throw new Error("the crop was counted on a picture of another shape");
+};
 
 /** e2e only (spec 46 §5.3а): the web build's test makes every way fail, to see «Готовится» without a broken picture */
 const forcedFail = () => !!(globalThis as { __e2ePhotoDecodeFail?: boolean }).__e2ePhotoDecodeFail;
@@ -65,6 +73,7 @@ async function viaManipulator(img: PickedImage, max: number, q: number): Promise
       refs.push(out);
       let size: { width: number; height: number } = out;
       if (img.crop) {
+        sameShape(img.cropOf, out.width, out.height);
         const cut = cropPx(img.crop, out.width, out.height);
         ctx.crop(cut);
         size = cut;
@@ -93,6 +102,7 @@ async function viaCanvas(img: PickedImage, max: number, q: number): Promise<stri
   const blob = await (await fetch(img.uri)).blob();
   const bmp = await createImageBitmap(blob);
   try {
+    sameShape(img.cropOf, bmp.width, bmp.height);
     const cut = cropPx(img.crop ?? { x: 0, y: 0, w: 1, h: 1 }, bmp.width, bmp.height);
     const size = fitLongSide(cut.width, cut.height, max) ?? { width: cut.width, height: cut.height };
     const cv = document.createElement("canvas");
@@ -117,8 +127,8 @@ const isWeb = () => typeof document !== "undefined" && typeof createImageBitmap 
  * on the web; the first that works gives the file. None works — no file: the original (with its EXIF and GPS) is never
  * returned, the caller keeps it on this phone as «preparing» and tries again later.
  */
-export async function prepareForCloud(img0: PickedImage, web = isWeb()): Promise<Prepared> {
-  const img = img0.crop && isWhole(img0.crop) ? { ...img0, crop: undefined } : img0;
+export async function prepareForCloud(img0: PickedImage, web = isWeb(), side = PHOTO_LONG_SIDE): Promise<Prepared> {
+  const img = img0.crop && !img0.cropOf && isWhole(img0.crop) ? { ...img0, crop: undefined } : img0;
   let last: { way: PrepWay; why: string } = { way: "c1", why: "" };
   const tryWay = async (way: PrepWay, make: () => Promise<string>): Promise<string | null> => {
     try {
@@ -132,20 +142,28 @@ export async function prepareForCloud(img0: PickedImage, web = isWeb()): Promise
   };
   // a photo that goes through the crop on the web (#3557): the browser's own way first — it draws only what is left, already small; the other one lays the
   // whole picture on a canvas, and Safari of an iPhone gives an empty one over 16.7 MP (a 48 MP frame came out blank)
-  let uri = web && img0.crop ? await tryWay("c3", () => viaCanvas(img, PHOTO_LONG_SIDE, PHOTO_QUALITY)) : null;
+  let uri = web && img0.crop ? await tryWay("c3", () => viaCanvas(img, side, PHOTO_QUALITY)) : null;
   if (uri) return { ok: true, uri, way: "c3" };
-  uri = await tryWay("c1", () => viaManipulator(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
+  uri = await tryWay("c1", () => viaManipulator(img, side, PHOTO_QUALITY));
   if (uri) return { ok: true, uri, way: "c1" };
-  uri = await tryWay("c1", () => viaManipulator(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
+  uri = await tryWay("c1", () => viaManipulator(img, side, PHOTO_QUALITY));
   if (uri) return { ok: true, uri, way: "c1" };
   uri = await tryWay("c2", () => viaManipulator(img, PHOTO_SMALL_SIDE, PHOTO_SMALL_QUALITY));
   if (uri) return { ok: true, uri, way: "c2", small: true };
   if (web) {
-    uri = await tryWay("c3", () => viaCanvas(img, PHOTO_LONG_SIDE, PHOTO_QUALITY));
+    uri = await tryWay("c3", () => viaCanvas(img, side, PHOTO_QUALITY));
     if (uri) return { ok: true, uri, way: "c3" };
   }
   return { ok: false, ...last };
 }
+
+/**
+ * #5555: the photo of the client's page — only the part of it the module shows (the module's `photoCrop`: `px` of a photo `of` this size), never the whole street, at most
+ * 1600 px. A new JPEG like every photo of the cloud: no place, no camera, no date of the original in it. `uri` — the photo as the app keeps it: it was made by
+ * `prepareForCloud`, so it already stands upright; one that does not is refused by its shape.
+ */
+export const cutForPage = (uri: string, px: { x: number; y: number; w: number; h: number }, of: { w: number; h: number }, web?: boolean): Promise<Prepared> =>
+  prepareForCloud({ uri, crop: { x: px.x / of.w, y: px.y / of.h, w: px.w / of.w, h: px.h / of.h }, cropOf: { width: of.w, height: of.h } }, web, PAGE_PHOTO_SIDE);
 
 /** what was picked: the file for the cloud, or the original kept only on this phone while it is being prepared */
 export type PickedPhoto = { uri: string; small?: true } | { preparing: { uri: string; way: PrepWay; why: string } };
