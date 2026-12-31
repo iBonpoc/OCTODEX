@@ -8351,7 +8351,7 @@ export const ru = {
   "c5526.send.open": "Открыть правки",
   "c5526.afterNew": "В смете останется выбранная версия. Возьмёте свои правки — получится новая версия, её нужно отправить клиенту заново.",
   "c5526.why": "Сравните две версии и выберите, какую оставить.",
-  // #5550: «Демонтаж» and «Guard» of a gutter — the fields, their words, «?» of the windows
+  // #5550: the fields «Демонтаж» and «Guard» — their words, «?» of the windows
   "mod.gutters.tg.old": "Демонтаж",
   "mod.gutters.tg.guard": "Guard",
   "mod.gutters.tg.none": "Нет",

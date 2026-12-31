@@ -8,6 +8,7 @@
  * - the splash guard is in the window of the inside corner, with its words.
  */
 const { settle } = require("../settle.cjs");
+const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { enableGutters, pastDoubleTap, canvasAt, pickTool, sheetGone, doubleTap } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5539";
 
@@ -34,8 +35,14 @@ exports.run = async (h) => {
   await settle(p);
 
   const kept = () => p.evaluate(([k, m]) => Object.fromEntries(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && !x.deletedAt).map((x) => [x.id.slice(m.length + 1), x.attrs])), [KEY, M]);
-  const is = async (f, what) => { let a; for (let i = 0; i < 40; i++) { a = await kept(); if (f(a)) return h.expect(true, what); await p.waitForTimeout(100); } h.expect(false, `${what} (${JSON.stringify(Object.entries(a).map(([k, { tearOff, tearOffBy, guardsIn, guardBy }]) => [k, tearOff, tearOffBy, guardsIn, guardBy]))})`); };
-  const walls = (a) => Object.entries(a).filter(([k]) => k[0] === "w").map(([, v]) => v);
+  /** the drawing as the phone keeps it comes to `f` (it is written a moment after the edit) */
+  const is = async (f, what) => {
+    const ok = await waited(p.waitForFunction(([k, m, src]) => {
+      const a = Object.fromEntries((JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements || []).filter((x) => x.measurementId === m && !x.deletedAt).map((x) => [x.id.slice(m.length + 1), x.attrs]));
+          return new Function("walls", `return (${src})`)(walls)(a);
+    }, [KEY, M, f.toString()], { timeout: 5000 }));
+    h.expect(ok, ok ? what : `${what} (${JSON.stringify(Object.entries(await kept()).map(([k, { tearOff, tearOffBy, guardsIn, guardBy }]) => [k, tearOff, tearOffBy, guardsIn, guardBy]))})`);
+  };
   const count = (sel) => p.locator(`[data-testid="draw-svg"]:visible ${sel}`).count();
   /** a place by a gutter: `k` of its length from its first end, `off` px to its face's side (away from the house: here — the plan's outside) */
   const by = (id, k, off = 0) => p.evaluate(([x, n, o]) => {
@@ -55,7 +62,7 @@ exports.run = async (h) => {
     await settle(p);
     if (shot) await h.shot(shot);
     await row.click();
-    await row.waitFor({ state: "detached", timeout: 4000 }).catch(() => {});
+    await row.waitFor({ state: "detached", timeout: 4000 });
     await settle(p);
   };
   const says = async (id, re) => h.expect(re.test((await tid(id).first().innerText()).replace(/\u00a0/g, " ")), `${id}: ${await tid(id).first().innerText()}`);
@@ -70,7 +77,7 @@ exports.run = async (h) => {
   await p.getByText("Это окно одного gutter").locator("visible=true").first().waitFor({ timeout: 4000 });
   await settle(p);
   await h.shot("1b-help");
-  if (phone) await p.getByRole("button", { name: "Назад" }).locator("visible=true").last().click(); else await p.keyboard.press("Escape");
+  if (phone) await p.getByRole("button", { name: "Назад" }).locator("visible=true").last().click(); else await pressEscUntilClosed(p, p.getByText("Это окно одного gutter").locator("visible=true").first());
   await p.getByText("Это окно одного gutter").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 });
   await settle(p);
   // this gutter: its downspout too

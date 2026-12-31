@@ -14,6 +14,8 @@ import { likeElement } from "../src/modules/gutters/canvas/toolDefaults";
 import { clearSign, followHouse, guardScope, oldScope, partStart, restoreSign, setGuard, setOld, signRuns } from "../src/modules/gutters/canvas/workScope";
 import { legendRows } from "../src/modules/gutters/draw/legendRows";
 import { toMeasurement, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../src/modules/gutters/geometry";
+import { blueprint } from "../src/modules/gutters/view/blueprint";
+import { tFor } from "../src/i18n/translate";
 import { MODULE_CHOICES } from "../src/modules/gutters/settings";
 
 const run = (id: string, a: P, b: P, more: object = {}) => ({ id, a, b, attrs: { profile: "k", size: "5", material: "aluminum", color: "white", story: 1, hanger: "hidden", ...more } }) as DrawnRun;
@@ -123,6 +125,12 @@ describe("the sign", () => {
     expect(says(setGuard(HOUSE, "a", "part", 180))).toContain("guard 15′ из 30′");
     expect(says(setGuard(HOUSE, "a", "run"))).not.toContain("guard");
   });
+});
+
+it("on paper: how much of the gutter is under the guard; a whole one — its word", () => {
+  const says = (d: Drawing) => JSON.stringify(blueprint(d, tFor("en"), { company: "Test Gutters LLC", address: "", date: "12/31/2026", rough: false }).items);
+  expect(says(setGuard(HOUSE, "a", "part", 180))).toContain("guard 15′ of 30′");
+  expect(says(setGuard(HOUSE, "a", "run"))).not.toContain("guard 30′");
 });
 
 it("the plate: the old gutters that come off — one figure, with those that only come off", () => {

@@ -8350,7 +8350,7 @@ export const en: Dict = {
   "c5526.send.open": "Open the edits",
   "c5526.afterNew": "The version you choose stays in the estimate. If you take your edits, it is a new version: send it to the client again.",
   "c5526.why": "Compare the two versions and choose which one stays.",
-  // #5550: «Демонтаж» and «Guard» of a gutter — the fields, their words, «?» of the windows
+  // #5550: the fields «Демонтаж» and «Guard» — their words, «?» of the windows
   "mod.gutters.tg.old": "Tear-off",
   "mod.gutters.tg.guard": "Guard",
   "mod.gutters.tg.none": "None",
