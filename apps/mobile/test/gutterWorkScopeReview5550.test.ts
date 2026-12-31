@@ -135,6 +135,10 @@ describe("on paper", () => {
     expect(says(answer(HOUSE, "y", true)).filter((x) => /старый/.test(x))).toEqual(["D2 · снять старый"]);
     expect(says(setOld(HOUSE, "a", "all")).filter((x) => /^D/.test(x))).toEqual(["D1", "D2"]);
   });
+  it("an older drawing, its downspouts never asked: nothing is said for them", () => {
+    const was = { ...HOUSE, runs: HOUSE.runs.map((r) => ({ ...r, attrs: { ...r.attrs, tearOff: true } })) };
+    expect(says(was).filter((x) => /^D/.test(x))).toEqual(["D1", "D2"]);
+  });
   it("tight — the word stays all the same", () => {
     const many: Drawing = { ...HOUSE, downspouts: Array.from({ length: 9 }, (_, i) => ds(`d${i}`, "b", 20 + i * 24, { tearOff: true })) };
     expect(says(many).filter((x) => /снять старый/.test(x))).toHaveLength(9);

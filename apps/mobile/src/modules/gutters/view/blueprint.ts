@@ -669,7 +669,9 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
     const b = s.bottom, to = outlet ? "" : b?.kind === "drain" ? ` · ${t("mod.gutters.sign.drain")}` : b?.kind === "extension" ? ` · ${t("mod.gutters.sign.ext", { len: b.lengthIn ? fmtLen(b.lengthIn, fmt) : "" }).trim()}` : "";
     const long = stamp.rules && !outlet ? dsLen(s, g.r.attrs, no) : null;
     // #5550: its old one is not as its gutter's — said in words, and never given up for room: the crew takes down or leaves by this sheet
-    const up = !outlet && dsWork(s, g.r) !== "remove" && runWork(g.r) !== "remove", tail = up && !!s.tearOff !== !!g.r.attrs.tearOff ? ` · ${t(s.tearOff ? "mod.gutters.sign.old" : "mod.gutters.sign.keepOld")}` : "";
+    const up = !outlet && dsWork(s, g.r) !== "remove" && runWork(g.r) !== "remove", torn = !!g.r.attrs.tearOff;
+    // (never answered — an older drawing: nothing is said for it)
+    const tail = !up ? "" : s.tearOff && !torn ? ` · ${t("mod.gutters.sign.old")}` : s.tearOff === false && torn ? ` · ${t("mod.gutters.sign.keepOld")}` : "";
     for (const name of [...new Set([long && long + to, long, short + to, short])].map((x) => x && x + tail)) {
       const c = name ? dsPlace(s.id, p, g, name) : null;
       if (c) return label(c[0], c[1], name!, DP.fontSm);
