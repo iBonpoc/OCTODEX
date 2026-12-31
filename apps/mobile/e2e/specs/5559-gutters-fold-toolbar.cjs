@@ -187,7 +187,8 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("toolbar-fold").count()) === 0, "a tool not in use is only put on");
   await open("draw-tool-ds");
   await words("downspout");
-  h.expect((await tid("plate-say").evaluate((e) => [...e.querySelectorAll("*")].every((x) => x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1))), "the plate's words are whole");
+  // (a narrow plate takes the short words a frame after it is measured: wait for them)
+  await p.waitForFunction(() => { const e = [...document.querySelectorAll('[data-testid="plate-say"]')].find((x) => x.getClientRects().length); return !!e && [...e.querySelectorAll("*")].every((x) => x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1); }, null, { timeout: 3000 }).catch(() => h.expect(false, "the plate's words are whole"));
   await h.shot("downspout");
   await pastDoubleTap(p);
   await tid("fold-roundRibbed").click();
