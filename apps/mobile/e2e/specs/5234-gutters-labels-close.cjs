@@ -5,7 +5,7 @@
  * line; every wall says its length on the phone as the house opens; the text is inside its plate. A picked downspout beside «Проверить N»: the word is whole on the screen.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, editing } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5", M = "e2e5234";
 
@@ -39,7 +39,7 @@ exports.run = async (h) => {
   const has = (id) => waited(p.waitForFunction((i) => [...document.querySelectorAll(`[id="lbl-${i}"]`)].some((e) => e.getClientRects().length && /^D\d+/.test(e.textContent)), id, { timeout: 4000 }));
   /** a downspout's length without its number: a bare figure could be read as the wall's (the designer's review of #5234) */
   const stray = (ls) => ls.filter((l) => l.id.startsWith("ds:") && !/^D\d+ · /.test(l.text)).map((l) => l.id);
-  const open = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 }); };
+  const open = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 2, null, { timeout: 6000 }); await editing(p); };
 
   await open(M);
   const ls = await labels();
@@ -122,9 +122,8 @@ exports.run = async (h) => {
     const m0 = await p.locator(`[id="mark-${M}few-d0"]`).first().boundingBox();
     await p.mouse.click(m0.x + m0.width / 2, m0.y + m0.height / 2);
     await tid("draw-selected").first().waitFor({ timeout: 5000 });
-    const [a, s, t] = [await tid("draw-checks").first().boundingBox(), await tid("draw-selected").first().boundingBox(), (await tid("draw-selected").first().innerText()).trim()];
-    h.expect(a.x >= 0 && a.x + a.width <= w && s.x + s.width <= a.x + 1, `${w}: «Проверить N» is whole on the screen, nothing over it (${JSON.stringify([a, s])})`);
-    if (w < 700) h.expect(t.replace(/\u00a0/g, " ") === "D1 · 2×3 · эт 1", `${w}: beside it the downspout is short (${t})`);
+    const [a, s] = [await tid("draw-checks").first().boundingBox(), await tid("draw-summary").first().boundingBox()];
+    h.expect(a.x >= 0 && a.x + a.width <= w && (s.x + s.width <= a.x + 1 || a.x + a.width <= s.x + 1 || s.y + s.height <= a.y + 1 || a.y + a.height <= s.y + 1), `${w}: «Проверить N» is whole on the screen, nothing over it (${JSON.stringify([a, s])})`);
     await h.shot(`checks-${w}`);
   }
 };

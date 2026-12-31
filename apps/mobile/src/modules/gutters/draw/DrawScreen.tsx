@@ -280,7 +280,7 @@ function DrawCanvas() {
   /** what a finger does (canvas/grab.ts): a ready drawing opens for looking, an empty one for drawing (#5521) */
   const [tool0, setTool] = useState<Tool>("line");
   /** a kept drawing that may not be changed (the module off, past the trial) is only looked at: «Смотреть», whatever was pressed (#5546) */
-  const closed = !canSave && !!m;
+  const closed = !canSave && !!params.m; // (a new one without the module is a try: it may be drawn, nothing is kept)
   const tool: Tool = closed ? "view" : tool0;
   const [story, setStoryN] = useState<Story>(1);
   const [selected, setSelected] = useState<string | null>(null);

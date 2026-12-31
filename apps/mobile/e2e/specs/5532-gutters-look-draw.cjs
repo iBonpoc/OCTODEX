@@ -1,14 +1,16 @@
 /**
  * e2e 5532 — «Смотреть» and drawing; only what is picked or held moves (#5521, the founder 30.12: «готовый чертеж открывать для просмотра, рисования, включать кнопкой»; «защиты
  * от случайных сдвигов, да, мне нравится»). Every view:
- * - a ready drawing opens in «Смотреть», no frame: a drag over the empty place and over a downspout nobody picked moves the drawing alone, nothing is drawn, no part moves;
+ * - a ready drawing opens in «Смотреть», no frame (#5546, the founder 30.12: «отключить все функции… просто свободно его двигать»): a drag from anywhere moves the drawing, a held
+ *   part stays; a tap picks nothing, two open nothing, a length asks no number — one line says how to change; back to «Смотреть» — the pick is taken off, 🗑 is off;
+ * - with «Gutter» a drag over a downspout nobody picked moves the drawing alone;
  * - the picked downspout goes with the finger at once, another one — after a hold; the toast says how far, «Вернуть» puts it back;
  * - a second finger during the move puts the part back where it was;
  * - «Gutter» turns drawing on — the frame round the canvas, a drag draws; «Смотреть» turns it off;
  * - a new empty drawing opens for drawing at once; one line says how, until the first gutter is there.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength } = require("../gutters.cjs");
+const { enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength, editing } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5532";
 
 exports.run = async (h) => {
@@ -55,11 +57,36 @@ exports.run = async (h) => {
   let at1 = await spot("run");
   h.expect(went(at1[0] - at0[0], -36) && went(at1[1] - at0[1], -45), `a drag over the empty place moves the drawing (${at0.map(Math.round)} → ${at1.map(Math.round)})`);
   h.expect(same(await parts(), was) && (await tid("draw-selected").count()) === 0, "…and draws and picks nothing");
+  // a part: a tap, two taps, a hold with a drag
+  const quiet = async (what) => h.expect(same(await parts(), was) && !(await tid("draw-selected").count()) && !(await tid("quick-length").count()) && !(await tid("attr-panel").count()) && !(await p.locator('[aria-modal="true"]').locator("visible=true").count()), `for looking, ${what}: nothing is picked, opened or moved`);
+  const lookHint = () => p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && (e.textContent || "").trim() === "Просмотр. Чтобы менять, нажмите Gutter"), null, { timeout: 4000 }).catch(() => h.expect(false, "the line «Просмотр. Чтобы менять, нажмите Gutter»"));
+  await p.mouse.click(...(await markOf("d0")));
+  await lookHint();
+  await h.shot("look-tap");
+  await pastDoubleTap(p);
+  await quiet("one tap");
+  { const at = await markOf("d0"); await p.mouse.click(...at); await p.mouse.click(...at); await settle(p); }
+  await quiet("two taps on a downspout");
+  await pastDoubleTap(p);
+  { const b = await p.locator(`[data-testid="draw-svg"]:visible [id="lbl-len:${M}-w0"]`).first().boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; await canvasAt(p, ...at); await p.mouse.click(...at); await p.mouse.click(...at); await settle(p); }
+  await quiet("two taps on a length");
+  await pastDoubleTap(p);
+  at0 = await markOf("d0");
+  await drag(at0, 30, 40, 700);
+  at1 = await markOf("d0");
+  h.expect(went(at1[1] - at0[1], 40), `a held downspout is not taken: the drawing goes (${at0.map(Math.round)} → ${at1.map(Math.round)})`);
+  await quiet("a hold and a drag");
+  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "for looking, 🗑 is off");
+  // drawing on
+  await editing(p);
+  // the mode is said in a word: over the cell for a moment
+  h.expect((await tid("tooltip").first().innerText()).trim() === "Рисовать gutter", "«Рисовать gutter» over the pressed cell");
+  h.expect((await tid("draw-frame-edge").count()) === (h.layout.theme === "light" ? 1 : 0), "the light theme: a dark edge inside the yellow frame");
   at0 = await markOf("d0");
   await drag(at0, 36, 45);
   at1 = await markOf("d0");
   h.expect(same(await parts(), was) && went(at1[1] - at0[1], 45), `a downspout nobody picked stays on its place, the drawing goes (${JSON.stringify((await parts()).ds)})`);
-  h.expect(/downspout/.test(await tid("draw-hint").first().innerText()), "…and the hint says how to take it");
+  h.expect(/коснитесь детали или подержите/.test(await tid("draw-hint").first().innerText()), "…and the hint says how to take it");
   await h.shot("look");
 
   // the picked one goes at once; «Вернуть»
@@ -114,11 +141,6 @@ exports.run = async (h) => {
   h.expect(same(await parts(), held), `the second finger: back where it was (${JSON.stringify(held.ds)} → ${JSON.stringify((await parts()).ds)})`);
 
   // drawing on, drawing off
-  await pickTool(p, "line");
-  await tid("draw-frame").waitFor({ timeout: 4000 });
-  // the mode is said in a word: over the cell for a moment
-  h.expect((await tid("tooltip").first().innerText()).trim() === "Рисовать gutter", "«Рисовать gutter» over the pressed cell");
-  h.expect((await tid("draw-frame-edge").count()) === (h.layout.theme === "light" ? 1 : 0), "the light theme: a dark edge inside the yellow frame");
   await pastDoubleTap(p);
   await h.shot("draw");
   const w0 = await spot("run");
@@ -127,13 +149,16 @@ exports.run = async (h) => {
   await h.go(`/module/gutters/draw?m=${M}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
   await p.waitForFunction(() => document.querySelector('[data-testid="draw-tool-view"] [aria-pressed="true"]'), null, { timeout: 6000 });
-  await pickTool(p, "line");
-  await tid("draw-frame").waitFor({ timeout: 4000 });
+  await editing(p);
+  await p.mouse.click(...(await markOf("d1")));
+  await tid("draw-selected").first().waitFor({ timeout: 4000 });
+  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "a picked downspout: 🗑 is on");
   await pickTool(p, "view");
   await tid("draw-frame").waitFor({ state: "detached", timeout: 4000 });
   if (h.layout.width >= 1280) h.expect((await tid("draw-tool-view").innerText()).trim() === "Смотреть" && (await tid("draw-tool-view").getByTestId("tooltip").count()) === 0, "a wide screen: «Смотреть» beside its eye");
   else h.expect((await tid("tooltip").first().innerText()).trim() === "Смотреть", "«Смотреть» over the pressed eye");
   h.expect((await parts()).runs === 4, "opened again — for looking; «Смотреть» takes the frame off");
+  h.expect((await tid("draw-selected").count()) === 0 && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "…and the pick: nothing is picked, 🗑 is off");
 
   // a new one: draw at once
   await h.go("/module/gutters/draw");
@@ -148,4 +173,21 @@ exports.run = async (h) => {
   await p.mouse.up();
   await skipLength(p);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && /Нарисуйте gutter/.test(e.textContent)), null, { timeout: 4000 });
+
+  // a drawing nobody can change now (the trial is over): the same free look, and the line says why
+  const shut = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  Object.assign(shut.db.company.modules.gutters, { trialEndsAt: new Date(Date.now() - 7 * 86_400_000).toISOString(), unlimited: false });
+  delete shut.db.company.modules.gutters.paidUntil;
+  await h.seed(KEY, shut);
+  await h.go(`/module/gutters/draw?m=${M}`);
+  await tid("draw-surface").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 1, null, { timeout: 6000 });
+  await settle(p);
+  const kept = await parts(), c0 = await markOf("d0");
+  await p.mouse.click(...c0);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && /^Просмотр\. Менять этот чертёж сейчас нельзя$/.test((e.textContent || "").trim())), null, { timeout: 4000 }).catch(() => h.expect(false, "closed: the line says it cannot be changed now"));
+  await pastDoubleTap(p);
+  await drag(c0, 30, 40, 700);
+  h.expect(went((await markOf("d0"))[1] - c0[1], 40) && same(await parts(), kept) && !(await tid("draw-selected").count()), "closed: a held downspout stays, the drawing goes");
+  await h.shot("closed");
 };

@@ -9,7 +9,7 @@
  */
 const { settle } = require("../settle.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
-const { enableGutters, pressUndo, pastDoubleTap, canvasAt, sheetGone } = require("../gutters.cjs");
+const { enableGutters, pressUndo, pastDoubleTap, canvasAt, sheetGone, editing, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5536";
 
 exports.run = async (h) => {
@@ -33,6 +33,7 @@ exports.run = async (h) => {
     await h.go(`/module/gutters/draw?m=${M}`);
     await tid("draw-surface").waitFor({ timeout: 8000 });
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 1, null, { timeout: 6000 });
+    await editing(p); // a drawing opened is for looking (#5546)
     await settle(p);
   };
   await load();
@@ -120,10 +121,11 @@ exports.run = async (h) => {
   // by the top edge: the drawing is moved up under the header
   await load();
   { const at = await middle(`mark-${M}-d0`), low = (await box(tid("draw-who"))).b, up = at[1] - low - 70, x = at[0] + 30, y = at[1] + 60;
+    await pickTool(p, "view"); // an empty place draws with «Gutter», moves the drawing here
     await canvasAt(p, x, y);
     await p.mouse.move(x, y); await p.mouse.down();
     for (let i = 1; i <= 10; i++) await p.mouse.move(x, y - (up * i) / 10);
-    await p.mouse.up(); await settle(p); }
+    await p.mouse.up(); await editing(p); await settle(p); }
   await inHand("d0", "D1", 20, 4, "flag-top");
 
   // the face side of a gutter with both ends in corners
@@ -133,7 +135,7 @@ exports.run = async (h) => {
   const house = async (side) => { for (let i = 0; i < 40 && (await houseAt()) !== side; i++) await settle(p, { quietMs: 100, maxMs: 400 }); return (await houseAt()) === side; };
   { const [x, y] = await middle(`run-${M}-w1`); await canvasAt(p, x, y + 30); await p.mouse.click(x, y + 30); }
   await tid("draw-selected").first().waitFor({ timeout: 4000 });
-  if (!wide) { await pastDoubleTap(p); await tid("draw-summary").first().click(); }
+  if (!wide) { await pastDoubleTap(p); const [x, y] = await middle(`run-${M}-w1`); await p.mouse.click(x, y + 30); await p.mouse.click(x, y + 30); }
   await says(/Повернуть лицевую сторону/);
   await tid("attr-face-flip").scrollIntoViewIfNeeded();
   await settle(p);

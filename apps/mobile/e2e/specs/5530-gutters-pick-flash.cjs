@@ -5,7 +5,7 @@
  * reduced motion — no flash, the frame at once.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pastDoubleTap, canvasAt } = require("../gutters.cjs");
+const { enableGutters, pastDoubleTap, canvasAt, editing } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5530", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
 
 exports.run = async (h) => {
@@ -30,6 +30,7 @@ exports.run = async (h) => {
     await h.go(`/module/gutters/draw?m=${M}`);
     await tid("draw-surface").waitFor({ timeout: 8000 });
     await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-len:"]').length > 1, null, { timeout: 6000 });
+    await editing(p); // a drawing opened is for looking (#5546)
     await settle(p);
   };
   const middle = async (id) => { const b = await p.locator(`[data-testid="draw-svg"]:visible [id="${id}"]`).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
@@ -60,7 +61,7 @@ exports.run = async (h) => {
     // the end alone: its ring, the gutter's own look as it was; 🗑 — the End Cap, then nothing more
     const ring = await middle("ring-end");
     h.expect(Math.hypot(ring[0] - mid[0], ring[1] - mid[1]) <= 2, `the ring is round the end (${ring} / ${mid})`);
-    h.expect((await tid("draw-selected").first().innerText()).includes("End cap"), "the plate says the End Cap");
+    h.expect((await tid("draw-selected").first().innerText()).includes("End cap"), "a screen reader hears the End Cap");
     await settle(p);
     await h.shot("end-picked");
     const el = (q) => p.evaluate(([k, x]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((e) => e.id === x && !e.deletedAt), [KEY, q]);

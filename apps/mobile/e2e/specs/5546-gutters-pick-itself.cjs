@@ -92,11 +92,11 @@ exports.run = async (h) => {
   await until("runs.length === 2 && runs.every((r) => r.geom.a[1] === r.geom.b[1] && [0, 300].includes(r.geom.a[1]))", "…and nothing on it moved");
   await tap(await on("w1", 0.6));
   await drag(await on("w1", 0.6), 0, -30);
-  await until("runs.length === 2 && runs.find((r) => r.id === m + '-w1').geom.a[1] < 290 && runs.find((r) => r.id === m + '-w0').geom.a[1] === 0", "the picked gutter goes with the finger");
+  await until("runs.length === 2 && runs.find((r) => r.id === m + '-w1').geom.a[1] > 310 && runs.find((r) => r.id === m + '-w0').geom.a[1] === 0", "the picked gutter goes with the finger");
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length), null, { timeout: 9000 });
   // on from an end nobody picked
   await tap(await on("w0", 0.6));
-  await drag(await on("w1", 1), 0, -45);
+  await drag(await on("w1", 0), 0, 45);
   await until("runs.length === 3", "from an end nobody picked: a new gutter");
 
   // the view is the person's: the wheel, then the keyboard

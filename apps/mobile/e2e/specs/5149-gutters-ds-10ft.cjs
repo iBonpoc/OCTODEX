@@ -6,7 +6,7 @@
  * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
  * plate, no «В смету» in the window.
  */
-const { attrKeys, enableGutters, pastDoubleTap, showSection } = require("../gutters.cjs");
+const { attrKeys, enableGutters, pastDoubleTap, showSection, editing, openDsMenu } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
@@ -103,8 +103,8 @@ exports.run = async (h) => {
   await h.shot("canvas-lengths");
 
   const mark = await p.getByTestId("draw-svg").first().locator(`[id="mark-${M}-d0"]`).first().boundingBox();
-  await p.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
-  if (!(await tid("attr-panel").count())) { await tid("draw-selected").waitFor({ timeout: 5000 }); if (!(await tid("attr-panel").count())) await tid("draw-selected").click(); }
+  await editing(p); // a drawing opened is for looking (#5546)
+  await openDsMenu(p, [mark.x + mark.width / 2, mark.y + mark.height / 2]);
   await tid("attr-panel").first().waitFor({ timeout: 5000 });
   // its name stands where it stood; the feet and the fittings — about it, or by the mark where there is no room (#5546)
   const picked = await p.evaluate((m) => [...document.querySelectorAll(`[data-testid="draw-svg"] [id="lbl-ds:${m}-d0"] text, [data-testid="draw-svg"] [id="lbl-fit:${m}-d0"] text`)].filter((e) => e.getClientRects().length).map((e) => e.textContent.replace(/\u00a0/g, " ")).join(" · "), M);
@@ -125,7 +125,7 @@ exports.run = async (h) => {
   h.expect(options.includes("extension") && !options.includes("lower_roof"), `«Onto lower roof» is not offered from the 1st storey (${options})`);
 
   // two taps on the words are two taps on the part (#5521): «D1» — the downspout's window, «90°» — the corner's
-  const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); };
+  const fresh = async () => { await h.go(`/module/gutters/draw?m=${M}`); await tid("draw-surface").waitFor({ timeout: 8000 }); await p.locator(`[id="mark-${M}-d0"]:visible`).first().waitFor({ timeout: 6000 }); await editing(p); };
   const tapOn = async (sel) => { const b = await p.locator(`[data-testid="draw-svg"]:visible ${sel}`).first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return [b.x + b.width / 2, b.y + b.height / 2]; };
   await fresh();
   await tapOn(`[id="mark-${M}-d0"]`);

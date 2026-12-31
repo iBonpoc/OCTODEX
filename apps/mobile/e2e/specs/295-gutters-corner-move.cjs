@@ -3,7 +3,7 @@
  * default) and moved: the joint follows the finger, both far ends stand, a side near its axis is held there, the chip says the
  * angle; «Назад» puts everything back. Every view. Finds things by testID / id; waits on what it checks (no pauses).
  */
-const { skipLength, pressWhenStill, enableGutters, pickTool, pastDoubleTap } = require("../gutters.cjs");
+const { skipLength, pressWhenStill, enableGutters, pickTool, pastDoubleTap, unpick } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -86,6 +86,7 @@ exports.run = async (h) => {
 
   // «Желоб» without a hold: drawing from the corner goes on as always — a third gutter, the corner is not taken
   await pickTool(p, "line");
+  await unpick(p); // (#5546: the picked corner itself would go with the finger)
   const corner3 = await svg().locator('[id^="c:"]').first().evaluate((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await stroke(corner3, [corner3[0] + 80, corner3[1] + 80]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 3, KEY, { timeout: 8000 });

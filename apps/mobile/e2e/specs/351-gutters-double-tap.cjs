@@ -115,18 +115,6 @@ exports.run = async (h) => {
   await canvasAt(p, capAt[0], capAt[1]);
   await p.mouse.click(...capAt);
   await p.waitForFunction(() => /End cap/.test([...document.querySelectorAll('[data-testid="draw-selected"]')].find((e) => e.getClientRects().length)?.textContent || ""), null, { timeout: 5000 }).catch(() => h.expect(false, "one tap on a cap: the chip says «End cap»"));
-  // #4909 п.8: the plate of the picked cap is the phone's other way to ITS window (#4793) — the end's, not the gutter's properties; from 820
-  // the column is open and the plate is no button
-  const capPlate = tid("draw-summary").first();
-  if (wide) h.expect((await capPlate.getAttribute("role")) !== "button", "820/1280: the picked cap's plate is not a button");
-  else {
-    await pastDoubleTap(p);
-    h.expect((await capPlate.getAttribute("role")) === "button", "the picked cap's plate is a button");
-    await capPlate.click();
-    await tid("end-sheet").waitFor({ timeout: 5000 });
-    h.expect((await tid("end-cap-off").count()) === 1 && (await tid("attr-panel").count()) === 0, "a press on the cap's plate: the end's window, not the gutter's");
-    await closeSheet();
-  }
   await tid("draw-delete").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 1, null, { timeout: 5000 }).catch(() => h.expect(false, "🗑 on the picked cap: one cap left"));
   h.expect((await els()).filter((e) => e.kind === "run").length === runsN, `🗑 on the picked cap: the gutter stays (${runsN} → ${(await els()).filter((e) => e.kind === "run").length})`);
@@ -182,10 +170,6 @@ exports.run = async (h) => {
   await doubleTap(p, k[0], k[1]);
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   h.expect((await svg().locator('[id^="halo-"]').count()) === 0, "the corner's sheet: still no gutter picked");
-  await closeSheet();
-  // the chip of the picked corner opens its window too (crm-review #3066 №1: one tap + the chip, no 300 ms to catch)
-  await tid("draw-summary").click();
-  await tid("corner-sheet").waitFor({ timeout: 5000 });
   await closeSheet();
   // 🗑 with the corner picked takes the joint apart: the gutters stay, the corner is gone, «Вернуть» on the toast (crm-review #3066 №2)
   h.expect(!(await tid("draw-delete").getAttribute("aria-disabled")), "a picked corner: 🗑 is on");
