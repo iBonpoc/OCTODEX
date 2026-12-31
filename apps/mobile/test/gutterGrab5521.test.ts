@@ -15,22 +15,30 @@ const t = ((k: string, p: Record<string, string | number> = {}) => (ru as Record
 const base = { held: false, picked: false, canSave: true };
 
 describe("unit:gutterGrab — what a finger takes", () => {
-  it("only the picked or the held moves, with every tool", () => {
-    for (const tool of ["view", "line", "ds"] as Tool[]) {
-      expect(grabRule({ ...base, tool, hit: "ds" })).toBe("pan");
-      expect(grabRule({ ...base, tool, hit: "ds", picked: true })).toBe("take");
-      for (const hit of ["ds", "end", "run"] as const) expect(grabRule({ ...base, tool, hit, held: true })).toBe("take");
+  it("only the picked or the held moves — a gutter too (#5546, red before: the picked gutter did not go)", () => {
+    for (const tool of ["line", "ds"] as Tool[]) {
+      for (const hit of ["ds", "end", "run"] as const) {
+        expect(grabRule({ ...base, tool, hit, held: true })).toBe("take");
+        expect(grabRule({ ...base, tool, hit, picked: true })).toBe("take");
+      }
+      for (const hit of ["ds", "run"] as const) expect(grabRule({ ...base, tool, hit })).toBe("pan");
     }
-    for (const tool of ["view", "ds"] as Tool[]) {
-      expect(grabRule({ ...base, tool, hit: "end" })).toBe("pan");
-      expect(grabRule({ ...base, tool, hit: "end", picked: true })).toBe("take");
-      expect(grabRule({ ...base, tool, hit: "run", picked: true })).toBe("pan");
-      expect(grabRule({ ...base, tool, hit: null })).toBe("pan");
-    }
+    expect(grabRule({ ...base, tool: "ds", hit: "end" })).toBe("pan");
+    expect(grabRule({ ...base, tool: "ds", hit: "end", ofPicked: true })).toBe("take");
+    expect(grabRule({ ...base, tool: "ds", hit: null })).toBe("pan");
   });
-  it("«Gutter» draws — on from the end of the picked one too; only «Gutter» does", () => {
-    for (const hit of [null, "run", "end"] as const) expect(grabRule({ ...base, tool: "line", hit, picked: hit === "end" })).toBe("draw");
+  it("«Смотреть»: nothing is taken, held or picked (#5546, founder 30.12: «отключить все функции», red before)", () => {
+    for (const hit of ["ds", "end", "run", null] as const) for (const held of [true, false]) for (const picked of [true, false]) expect(grabRule({ tool: "view", hit, held, picked, ofPicked: picked, canSave: true })).toBe("pan");
+  });
+  it("«Gutter» draws: over the empty place, on from an end nobody picked — of the picked gutter too", () => {
+    expect(grabRule({ ...base, tool: "line", hit: null })).toBe("draw");
     expect(grabRule({ ...base, tool: "line", hit: null, held: true })).toBe("draw");
+    expect(grabRule({ ...base, tool: "line", hit: "end" })).toBe("draw");
+    expect(grabRule({ ...base, tool: "line", hit: "end", ofPicked: true })).toBe("draw");
+  });
+  it("an end that cannot be pulled — a straight joint — held: «Gutter» draws on from it, else the drawing goes (#5546, red before)", () => {
+    expect(grabRule({ ...base, tool: "line", hit: "end", held: true, movable: false })).toBe("draw");
+    expect(grabRule({ ...base, tool: "ds", hit: "end", held: true, movable: false })).toBe("pan");
   });
   it("without the right to save: a try — a gutter may be drawn, nothing that is there moves", () => {
     for (const tool of ["view", "line", "ds"] as Tool[]) for (const hit of [null, "ds", "end", "run"] as const) expect(grabRule({ tool, hit, held: true, picked: true, canSave: false })).toBe(tool === "line" && hit !== "ds" ? "draw" : "pan");

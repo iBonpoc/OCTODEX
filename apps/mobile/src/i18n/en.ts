@@ -4258,7 +4258,7 @@ export const en: Dict = {
   "mod.gutters.draw.moved.corner": "Corner moved",
   "mod.gutters.draw.hint.line": "Draw a gutter — slide your finger across the grid",
   "mod.gutters.draw.hint.lineMouse": "Draw a gutter — drag the mouse across the grid",
-  "mod.gutters.draw.hint.hold": "To move a downspout, hold it for half a second or pick it first",
+  "mod.gutters.draw.hint.hold": "To move a part, tap it first or hold it for half a second",
   "mod.gutters.draw.hint.threeJoin": "We do not make a joint of three ends — the end stays where it was",
   "mod.gutters.draw.nextDs": "Next: put the downspouts on the gutters",
   "mod.gutters.draw.openViewA11y": "Gutters {g}′ — open the measurement's review",

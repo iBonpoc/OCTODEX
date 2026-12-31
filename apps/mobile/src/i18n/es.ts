@@ -4258,7 +4258,7 @@ export const es: Dict = {
   "mod.gutters.draw.moved.corner": "Esquina movida",
   "mod.gutters.draw.hint.line": "Dibuje un gutter — deslice el dedo por la cuadrícula",
   "mod.gutters.draw.hint.lineMouse": "Dibuje un gutter — arrastre el ratón por la cuadrícula",
-  "mod.gutters.draw.hint.hold": "Para mover un downspout, manténgalo pulsado medio segundo o elíjalo primero",
+  "mod.gutters.draw.hint.hold": "Para mover una pieza, tóquela primero o manténgala medio segundo",
   "mod.gutters.draw.hint.threeJoin": "No hacemos una unión de tres extremos: el extremo se queda donde estaba",
   "mod.gutters.draw.nextDs": "Siguiente: ponga los downspouts en los gutters",
   "mod.gutters.draw.openViewA11y": "Canalón {g}′ — abrir la revisión de la medición",

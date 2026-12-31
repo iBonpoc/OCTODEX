@@ -1,8 +1,8 @@
 /**
  * What ONE finger does when it goes over the canvas (#5521, the founder 30.12: «какая-нибудь защита от случайного нажатия… или случайного передвижения… даунспота» — «защиты от
  * случайных сдвигов, да, мне нравится»). One rule for every tool: only what is PICKED or was HELD (`motion.longPressMs`) moves; the finger over anything else moves the drawing.
- * «Gutter» draws: over the empty place, over a gutter, and on from an end — the end of the picked one too (a house is drawn wall after wall), so there an end is taken by a hold.
- * A downspout nobody picked is never slid and never drawn from (#5149): the drawing goes under the finger. Pure.
+ * «Gutter» draws: over the empty place and on from an end — an end of the picked gutter too (a house is drawn wall after wall); the end picked itself changes the length (#5546).
+ * A gutter's body and a downspout nobody picked are never moved and never drawn from (#5149, #5546): the drawing goes under the finger. Pure.
  */
 import { projectOnRun, runLengthIn, type Drawing, type P } from "../geometry";
 import type { Hit } from "./edit";
@@ -12,13 +12,18 @@ export type Tool = "view" | "line" | "ds";
 
 export type Grab = "take" | "draw" | "pan";
 
-export function grabRule(o: { tool: Tool; hit: Hit["kind"] | null; /** held still for the long press first */ held: boolean; /** it is what is picked: the downspout, an end of the picked gutter, the picked corner */ picked: boolean; canSave: boolean }): Grab {
+export function grabRule(o: {
+  tool: Tool; hit: Hit["kind"] | null; /** held still for the long press first */ held: boolean;
+  /** it is itself what is picked: the downspout, the gutter, its end, the corner */ picked: boolean;
+  /** an end or a corner of the picked gutter: «Downspout» takes it too; «Gutter» goes on from it — a house is drawn wall after wall */ ofPicked?: boolean;
+  /** an end the finger can move (not a straight joint) */ movable?: boolean; canSave: boolean;
+}): Grab {
+  if (o.tool === "view") return "pan"; // «Смотреть»: the finger only moves the drawing (#5546)
   // the module is off (or read-only): a try — a gutter may be drawn, nothing that is there moves
   if (!o.canSave) return o.tool === "line" && o.hit !== "ds" ? "draw" : "pan";
-  if (o.held && o.hit) return "take";
-  if (o.hit === "ds") return o.picked ? "take" : "pan";
-  if (o.tool === "line") return "draw";
-  return o.hit === "end" && o.picked ? "take" : "pan"; // the middle of a gutter — by a hold only (#4099)
+  if (o.hit && o.movable !== false && (o.held || o.picked || (o.hit === "end" && !!o.ofPicked && o.tool === "ds"))) return "take";
+  if (o.hit === "ds" || o.hit === "run") return "pan";
+  return o.tool === "line" ? "draw" : "pan";
 }
 
 /** a drawing with nothing on it opens for drawing, a ready one — for looking (the founder: «готовый чертеж открывать для просмотра, рисования, включать кнопкой») */

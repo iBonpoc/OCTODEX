@@ -300,13 +300,14 @@ function DrawCanvas() {
   useEffect(() => { if (selected && pickedCorner) setPickedCorner(null); }, [selected, pickedCorner]);
   // the drawing changed (a gutter drawn, an end pulled, the length set): what is picked is the gutter, not its cap — the lift of a
   // stroke on the web is a tap on its end
+  const pulledEnd = useRef(false); // …unless it was that end itself the finger pulled: it stays the picked one (#5546)
   const drawnAt = useRef<{ d: Drawing | null; at: number }>({ d: null, at: 0 });
   useEffect(() => {
     if (drawnAt.current.d === drawing) return;
     const was = drawnAt.current.d;
     drawnAt.current = { d: drawing, at: Date.now() };
     // (its cap taken off or put back: the same end is still the picked one, #5521)
-    setPickedEnd((e) => { const of = (x: Drawing | null) => x?.runs.find((r) => r.id === e?.id), [r0, r1] = [of(was), of(drawing)]; return e && r0 && r1 && r0.a === r1.a && r0.b === r1.b ? e : null; });
+    setPickedEnd((e) => { const of = (x: Drawing | null) => x?.runs.find((r) => r.id === e?.id), [r0, r1] = [of(was), of(drawing)]; return e && r0 && r1 && (pulledEnd.current || (r0.a === r1.a && r0.b === r1.b)) ? e : null; });
   }, [drawing]);
   const [place, setPlace] = useState<ToolbarPlace>("bottom");
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -478,8 +479,8 @@ function DrawCanvas() {
 
   // the latest values for gesture callbacks and the delayed save
   const storyOn = useRef<Story>(1);
-  const cur = useRef({ drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
-  cur.current = { drawing, view, tool, story, selected, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide };
+  const cur = useRef({ drawing, view, tool, story, selected, pickedEnd, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide });
+  cur.current = { drawing, view, tool, story, selected, pickedEnd, pickedCorner, m, canSave, ch, layers, autoDs, size, newDef, wide };
   // the store of this render for the save that runs later (module.op through the core's queue)
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -758,6 +759,7 @@ function DrawCanvas() {
       // held on an end, a corner or a downspout for longPressMs without moving: picked up AT ONCE, before the finger goes (#1272, founder
       // 12.11: «не чувствую момента, когда можно тянуть»); the drag after it has no second «взял»
       hold.current = holdBegin().hold;
+      pulledEnd.current = false;
       heldDs.current = null;
       setLifted(null);
       clearHold();
@@ -790,53 +792,51 @@ function DrawCanvas() {
       const p0 = plan(downAt.current[0], downAt.current[1]);
       const h = heldDs.current !== null ? { kind: "ds" as const, id: heldDs.current } : under(downAt.current);
       const held = Date.now() - downTime.current >= motion.longPressMs;
-      // An end or a corner taken (#818, П35; founder 12.11: «долгое нажатие работает в любом режиме»). Taken: by a long press on any end
-      // with ANY tool, and by a drag from an end with the downspout tool (it has no other use for it; the picked gutter's ring too).
-      // Not taken: «Желоб» without a hold — it goes on from the end, as drawing always did: a new line (a corner, or the same gutter
-      // grown straight on); from the picked gutter's ring along the gutter it is a pull, across it a new line (#504).
-      const endHere = h?.kind === "end" && cur.current.canSave ? h : null;
-      if (endHere) {
-        const corner = findCorners(d).find((c) => c.runs.some((x) => x.id === endHere.id && x.end === endHere.end));
-        const sel = cur.current.selected;
-        const ring = endHere.id === sel || (!!corner && (corner.id === cur.current.pickedCorner || corner.runs.some((x) => x.id === sel)));
-        if (grabRule({ tool: tl, hit: "end", held, picked: ring, canSave: true }) === "take") {
-          // a joint of three ends moves WHOLE (#4096, founder #4092; spec 33 П35 — it was «стык из трёх концов не двигается»)
-          if (corner && !cornerMovable(d, corner.id)) {
-            const here = d.runs.find((r) => r.id === endHere.id);
-            if (jointEnds(d, corner.at, here).length >= 3) {
-              dragRef.current = { kind: "joint", at: corner.at, before: d, from: p0, held: [], tol: snapIn() };
-              setSelected(endHere.id);
-              takeTick({ kind: "joint", id: endHere.id, at: corner.at }); // picked up (already, if the hold ran out first: #1272)
-              return;
-            }
-            haptics.warning();
-            toast.show(t("mod.gutters.draw.hint.threeEnds"), undefined, { tone: "bad" });
+      // One rule for every part and tool (`grabRule`, #5521, #5546): what is picked itself, or was held first, is taken; «Gutter» goes on from an end nobody
+      // picked (a corner, or the same gutter grown straight on); from the picked gutter's ring along it — a pull, across — a new line (#504)
+      const sel = cur.current.selected, end = h?.kind === "end" ? h : null;
+      const corner = end ? findCorners(d).find((c) => c.runs.some((x) => x.id === end.id && x.end === end.end)) : undefined;
+      const pe = cur.current.pickedEnd, onEnd = !!pe && pe.id === sel;
+      const itself = !!h && (!end ? h.id === sel && !onEnd : corner ? corner.id === cur.current.pickedCorner : onEnd && pe.id === end.id && pe.end === end.end);
+      const ofPicked = !!end && (end.id === sel || !!corner?.runs.some((x) => x.id === sel));
+      const grab = grabRule({ tool: tl, hit: h?.kind ?? null, held, picked: itself, ofPicked, movable: !end || !!corner || canPull(d, end.id, end.end), canSave: cur.current.canSave });
+      if (end && corner && grab === "take") {
+        const hold1 = () => { if (!itself) setSelected(end.id); }; // (the corner picked itself stays the picked one)
+        // a joint of three ends moves WHOLE (#4096, founder #4092; spec 33 П35 — it was «стык из трёх концов не двигается»)
+        if (!cornerMovable(d, corner.id)) {
+          const here = d.runs.find((r) => r.id === end.id);
+          if (jointEnds(d, corner.at, here).length >= 3) {
+            dragRef.current = { kind: "joint", at: corner.at, before: d, from: p0, held: [], tol: snapIn() };
+            hold1();
+            takeTick({ kind: "joint", id: end.id, at: corner.at }); // picked up (already, if the hold ran out first: #1272)
             return;
           }
-          if (corner && cornerMovable(d, corner.id)) {
-            dragRef.current = { kind: "corner", cornerId: corner.id, before: d, from: p0, held: [true, true], tol: snapIn(), onEnd: null };
-            setSelected(endHere.id);
-            takeTick({ kind: "corner", id: endHere.id, cornerId: corner.id }); // picked up (already, if the hold ran out first: #1272)
-            return;
-          }
-          if (!corner && canPull(d, endHere.id, endHere.end)) {
-            dragRef.current = { kind: "pull", id: endHere.id, end: endHere.end, before: d, from: p0, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
-            setSelected(endHere.id);
-            takeTick({ kind: "end", id: endHere.id, end: endHere.end }); // picked up (already, if the hold ran out first: #1272)
-            return;
-          }
+          haptics.warning();
+          toast.show(t("mod.gutters.draw.hint.threeEnds"), undefined, { tone: "bad" });
+          return;
         }
-      }
-      // the middle of a gutter held (#4099, founder 10.12: «его можно приподнять и перетащить»): the whole gutter moves, with any tool;
-      // a joined end takes its neighbours along (a corner, a joint of three), their far ends stay (spec 33 П35)
-      if (held && h?.kind === "run" && cur.current.canSave) {
-        dragRef.current = { kind: "run", id: h.id, before: d, from: p0, held: false, tol: snapIn() };
-        setSelected(h.id);
-        takeTick({ kind: "run", id: h.id }); // picked up (already, if the hold ran out first: #1272)
+        dragRef.current = { kind: "corner", cornerId: corner.id, before: d, from: p0, held: [true, true], tol: snapIn(), onEnd: null };
+        hold1();
+        takeTick({ kind: "corner", id: end.id, cornerId: corner.id });
         return;
       }
-      const grab = grabRule({ tool: tl, hit: h?.kind ?? null, held, picked: h?.kind === "ds" && h.id === cur.current.selected, canSave: cur.current.canSave });
-      // a downspout under the finger slides along its run (founder 08.11), whatever the tool — the picked one, or held first (#5521)
+      if (end && grab === "take") {
+        dragRef.current = { kind: "pull", id: end.id, end: end.end, before: d, from: p0, held: HELD_ORIGINAL, tol: snapIn(), onEnd: null };
+        setSelected(end.id);
+        setPickedEnd({ id: end.id, end: end.end });
+        pulledEnd.current = true;
+        takeTick({ kind: "end", id: end.id, end: end.end });
+        return;
+      }
+      // the gutter itself (#4099, founder 10.12: «его можно приподнять и перетащить»; #5546): the whole of it moves; a joined end takes its neighbours along
+      // (a corner, a joint of three), their far ends stay (spec 33 П35)
+      if (h?.kind === "run" && grab === "take") {
+        dragRef.current = { kind: "run", id: h.id, before: d, from: p0, held: false, tol: snapIn() };
+        setSelected(h.id);
+        takeTick({ kind: "run", id: h.id });
+        return;
+      }
+      // a downspout under the finger slides along its run (founder 08.11)
       if (h?.kind === "ds" && grab === "take") {
         dragRef.current = { kind: "ds", id: h.id, before: d, off: dsGrab(d, h.id, p0) };
         takeTick({ kind: "ds", id: h.id });
@@ -849,14 +849,14 @@ function DrawCanvas() {
       if (grab === "draw") {
         const a = strokeStart(d, h, p0, tolIn());
         // on the picked gutter's ring (a free end): along the gutter it is a pull, across it a new gutter (decided on the first move)
-        const cap = h?.kind === "end" && h.id === cur.current.selected && cur.current.canSave && canPull(d, h.id, h.end);
-        dragRef.current = { kind: "line", a, from: p0, ...(cap && h?.kind === "end" ? { pullable: { id: h.id, end: h.end, before: d } } : {}) };
+        const cap = end && end.id === sel && cur.current.canSave && canPull(d, end.id, end.end);
+        dragRef.current = { kind: "line", a, from: p0, ...(cap ? { pullable: { id: end.id, end: end.end, before: d } } : {}) };
         setGhost({ a, b: a });
         return;
       }
       goUnder();
-      // the downspout stayed where it is: how to take it (over a photo — once an opening: the photo stays clear)
-      if (h?.kind === "ds" && cur.current.canSave && !(overPhoto.current && holdSaid.current)) { holdSaid.current = true; setHint("hold"); }
+      // the part stayed where it is: how to take it (a gutter, and all over a photo — once an opening: a drawing is often moved by what lies under the finger)
+      if (h && cur.current.canSave && !((overPhoto.current || h.kind !== "ds") && holdSaid.current)) { holdSaid.current = true; setHint("hold"); }
     },
     onUpdate: (e) => {
       if (dragRef.current && dragRef.current.kind !== "line") panned.current = true; // …nor picks what the finger ended over instead of what it moved
@@ -1135,7 +1135,8 @@ function DrawCanvas() {
         // (not the lift of a drag: a gutter just drawn or an end just pulled is the gutter picked, its end under the finger is not a tap on the cap)
         // (a slow phone tells of the lift late: the touch that drew the line began before it was drawn)
         const ownTap = h?.kind === "end" && freeEnd && !liftTap.current && downTime.current > drawnAt.current.at && Date.now() - drawnAt.current.at > motion.doubleTapMs;
-        setPickedEnd(ownTap ? { id: h.id, end: h.end } : null);
+        // (the lift of the end just pulled: it is the picked one already)
+        setPickedEnd((x) => (ownTap ? { id: h.id, end: h.end } : liftTap.current && h?.kind === "end" && x?.id === h.id && x.end === h.end ? x : null));
         setFlash((n) => (h && !liftTap.current ? n + 1 : 0));
         if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
         return;

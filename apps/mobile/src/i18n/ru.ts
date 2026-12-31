@@ -4258,7 +4258,7 @@ export const ru = {
   "mod.gutters.draw.moved.corner": "Угол сдвинут",
   "mod.gutters.draw.hint.line": "Нарисуйте gutter — проведите пальцем по сетке",
   "mod.gutters.draw.hint.lineMouse": "Нарисуйте gutter — проведите мышью по сетке",
-  "mod.gutters.draw.hint.hold": "Чтобы сдвинуть downspout, подержите его полсекунды или сначала выберите",
+  "mod.gutters.draw.hint.hold": "Чтобы сдвинуть, коснитесь детали или подержите её полсекунды",
   "mod.gutters.draw.hint.threeJoin": "Стык из трёх концов не делаем — конец остаётся на месте",
   "mod.gutters.draw.nextDs": "Дальше: поставьте downspout на gutter",
   "mod.gutters.draw.openViewA11y": "Gutter {g}′ — открыть просмотр замера",
