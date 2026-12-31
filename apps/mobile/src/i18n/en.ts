@@ -4240,6 +4240,8 @@ export const en: Dict = {
   "mod.gutters.draw.hint.ds": "Place a downspout — tap the gutter",
   "mod.gutters.draw.hint.select": "First tap a gutter or a downspout to pick it",
   "mod.gutters.draw.hint.move": "Drag to move. Double-tap for the menu",
+  "mod.gutters.draw.hint.view": "View only. To make changes, tap Gutter",
+  "mod.gutters.draw.hint.viewClosed": "View only. This drawing cannot be changed now",
   "mod.gutters.draw.dupRun": "That gutter is already there — the line was not added",
   "mod.gutters.draw.overlapRun": "The line lies along a gutter — not added. To make a gutter longer, pull its end",
   "mod.gutters.draw.overlapMove": "The gutter would lie along another one — not moved: the material would be counted twice",

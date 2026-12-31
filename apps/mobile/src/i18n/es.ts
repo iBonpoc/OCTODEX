@@ -4240,6 +4240,8 @@ export const es: Dict = {
   "mod.gutters.draw.hint.ds": "Coloque un downspout — toque el gutter",
   "mod.gutters.draw.hint.select": "Primero toque un gutter o un downspout para elegirlo",
   "mod.gutters.draw.hint.move": "Arrastre para mover. Dos toques: menú",
+  "mod.gutters.draw.hint.view": "Vista. Para cambiar, toque Gutter",
+  "mod.gutters.draw.hint.viewClosed": "Vista. Este dibujo no se puede cambiar ahora",
   "mod.gutters.draw.dupRun": "Ese canalón ya existe: no se añadió la línea",
   "mod.gutters.draw.overlapRun": "La línea queda a lo largo de un canalón: no se añadió. Para alargarlo, tire de su extremo",
   "mod.gutters.draw.overlapMove": "El canalón quedaría a lo largo de otro: no se movió, el material se contaría dos veces",

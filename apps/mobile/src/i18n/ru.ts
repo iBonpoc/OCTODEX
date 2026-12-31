@@ -4240,6 +4240,8 @@ export const ru = {
   "mod.gutters.draw.hint.ds": "Установите downspout — нажмите на gutter",
   "mod.gutters.draw.hint.select": "Сначала нажмите на gutter или downspout — он выберется",
   "mod.gutters.draw.hint.move": "Тяните — сдвинуть. Два касания — меню",
+  "mod.gutters.draw.hint.view": "Просмотр. Чтобы менять, нажмите Gutter",
+  "mod.gutters.draw.hint.viewClosed": "Просмотр. Менять этот чертёж сейчас нельзя",
   "mod.gutters.draw.dupRun": "Такой gutter уже есть — линия не добавлена",
   "mod.gutters.draw.overlapRun": "Линия лежит вдоль gutter — не добавлена. Чтобы удлинить gutter, тяните его конец",
   "mod.gutters.draw.overlapMove": "Gutter лёг бы вдоль другого — не сдвинут: материал посчитался бы дважды",
