@@ -28,9 +28,9 @@ exports.run = async (h) => {
   // ---- lead: phone and name wrong, the button is at the bottom, the phone is above it
   await h.go("/lead/new");
   await vis("field-phone").waitFor({ timeout: 5000 });
-  // #5229, #5331: «*» only on the name; «phone or email» is a «one of» group — its words under the phone
-  h.expect(/телефон или email/.test(await vis("field-phone-hint").innerText()), "lead: the words of the group");
-  for (const [id, req] of [["field-phone", false], ["field-name", true], ["field-email", false]]) {
+  // #5229, #5331: «*» only on the name; #5091: the email is under «Ещё», no «one of two» line — the reason is said at a press
+  h.expect((await p.getByTestId("field-phone-hint").count()) === 0 && (await p.getByTestId("field-email").count()) === 0, "lead: no words of the group, the email is folded");
+  for (const [id, req] of [["field-phone", false], ["field-name", true]]) {
     h.expect((await vis(id).innerText()).includes("*") === req, `lead: «*» on ${id} — ${req}`);
     h.expect(((await input(id).getAttribute("aria-required")) === "true") === req, `lead: aria-required on ${id} — ${req}`);
   }
@@ -42,6 +42,8 @@ exports.run = async (h) => {
   await vis("field-phone-error").waitFor({ timeout: 3000 });
   await vis("field-name-error").waitFor({ timeout: 3000 });
   h.expect(/телефон или email/i.test(await vis("field-phone-error").innerText()), "lead: the error says what to enter");
+  // #5091: «Сохранить» without a phone opens «Ещё» — an email will do
+  await vis("field-email").waitFor({ timeout: 3000 });
   // the first wrong field (the name, #5331: it stands first) takes the focus — only then is another typed into (#3163)
   await focusIn("field-name");
   h.expect((await p.getByTestId("field-source-error").count()) === 0, "lead: the source has a default — no error");

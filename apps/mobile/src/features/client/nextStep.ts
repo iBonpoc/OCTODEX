@@ -231,7 +231,7 @@ export type ClientNow =
   | { kind: "waiting"; estimate: Estimate }
   | { kind: "unpaid"; invoice: Invoice; owesCents: number }
   | { kind: "draft"; estimate: Estimate }
-  | { kind: "lead"; lead: { id: string; service?: string; receivedAt: string; source?: string } }
+  | { kind: "lead"; lead: { id: string; service?: string; message?: string; serviceItemId?: string; receivedAt: string; source?: string } }
   | null;
 
 export interface ClientNowInput {
@@ -240,7 +240,7 @@ export interface ClientNowInput {
   visits: NowVisit[];
   invoices: Invoice[];
   estimates: Estimate[];
-  leads: { id: string; status: string; service?: string; receivedAt: string; sourceId?: string }[];
+  leads: { id: string; status: string; service?: string; message?: string; serviceItemId?: string; receivedAt: string; sourceId?: string }[];
   /** today's company day for «overdue» (YYYY-MM-DD) */
   today: string;
 }
@@ -297,7 +297,7 @@ export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }:
   const draft = estimates.filter((e) => e.status === "draft").sort(newest)[0];
   if (draft) return { kind: "draft", estimate: draft };
   const lead = leads.filter((l) => l.status === "new" || l.status === "replied" || l.status === "booked").sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
-  if (lead) return { kind: "lead", lead: { id: lead.id, service: lead.service, receivedAt: lead.receivedAt, source: lead.sourceId } };
+  if (lead) return { kind: "lead", lead: { id: lead.id, service: lead.service, message: lead.message || undefined, serviceItemId: lead.serviceItemId, receivedAt: lead.receivedAt, source: lead.sourceId } };
   return null;
 }
 

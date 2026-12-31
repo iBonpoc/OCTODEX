@@ -7,6 +7,8 @@ exports.run = async (h) => {
   const p = h.page;
   await h.go("/lead/new");
   // #4368: a new lead has no source by default — open the picker from the source field itself (was the default «Thumbtack»)
+  // #5091: the source is under «Ещё»
+  await p.getByTestId("new-lead-more").locator("visible=true").first().click();
   await p.getByTestId("new-lead-source").locator("visible=true").first().getByRole("button").first().click();
   const body = p.getByTestId("sheet-body").locator("visible=true").first();
   await body.waitFor({ timeout: 8000 });

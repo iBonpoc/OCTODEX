@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
@@ -225,7 +226,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
               testID={`client-ov-lead-${lead.id}`}
               lead={{ icon: OBJECT_ICON.lead }}
               title={t("proto.client.leadFrom", { source: sourceName(db, lead.source) })}
-              subtitle={[ago(lead.receivedAt), lead.service].filter(Boolean).join(" · ")}
+              subtitle={[ago(lead.receivedAt), leadWordsShort(lead, db.catalog)].filter(Boolean).join(" · ")}
               subtitleLines={2}
               chevron
               onPress={() => router.push(`/lead/${lead.id}`)}
@@ -519,7 +520,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
               testID={`client-lead-${l.id}`}
               lead={{ icon: OBJECT_ICON.lead }}
               title={objectTitle("lead", t(OBJECT_WORD.lead), l.number)}
-              subtitle={[l.service ?? l.name, day(l.receivedAt)].filter(Boolean).join(" · ")}
+              subtitle={[leadWordsShort(l, db.catalog) || l.name, day(l.receivedAt)].filter(Boolean).join(" · ")}
               status={{ status: leadStatusView[l.status].status, label: t(leadStatusView[l.status].label) }}
               onPress={() => router.push(`/lead/${l.id}`)}
             />

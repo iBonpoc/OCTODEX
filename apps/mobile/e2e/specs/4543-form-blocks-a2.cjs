@@ -3,7 +3,7 @@
  * Every view, by testID:
  * - blocks stand rhythm.blockGap apart, the first right under the editor's header;
  * - a field in a block keeps its own frame of the field's height, the label inside (#4728, founder 19.12 #4729; was #4358: no frame);
- * - the lead: street and city are rows of their own (not a half each), state and ZIP each its own row too (#4740: «Штат · необязательно» did not fit half a row in RU);
+ * - the lead (#5091): one block; the city and the ZIP — a row of two under the street, the state under «Ещё»;
  * - the client: phones and emails are two rows of the «Связь» block; «Сохранить лид» with no phone — the phone row's frame is «bad».
  * Finds things by testID; waits on what it checks.
  */
@@ -35,14 +35,14 @@ exports.run = async (h) => {
 
   // «Новый лид»
   await h.go("/lead/new");
-  await apart("lead", ["new-lead-fields", "new-lead-address", "new-lead-request"]);
   const name = await ownFrame("field-name");
   h.expect(name.frame && name.h >= FIELD_H && FIELD_H + 2 >= name.h && name.labelInside, `lead: a field in a block — its own frame ${FIELD_H}, the label inside (${JSON.stringify(name)})`);
-  const street = await tid("new-lead-address").getByText(/^Улица/).first().boundingBox();
-  const city = await tid("new-lead-address").getByText(/^Город/).first().boundingBox();
-  h.expect(street && city && city.y > street.y + street.height, "lead: the city is a row of its own, under the street");
-  const st = await box("new-lead-state");
-  h.expect(!!st, "lead: the state is there");
+  // #5091: one block; the city and the ZIP come beside each other under the street, the state is under «Ещё»
+  await tid("new-lead-street").locator("input").fill("1 Elm St");
+  const [street, city, zip] = [await box("new-lead-street"), await box("new-lead-city"), await box("field-zip")];
+  h.expect(street && city && zip && city.y > street.y + street.height && Math.abs(city.y - zip.y) <= 1 && zip.x > city.x, "lead: the city and the ZIP — one row under the street");
+  await tid("new-lead-more").click();
+  h.expect(!!(await box("new-lead-state")), "lead: the state is there");
   await h.shot("lead");
   // nothing typed, «Сохранить лид» — the phone's row: the «bad» frame
   await tid("new-lead-fields").locator("input").nth(1).fill("E2E 4358");
