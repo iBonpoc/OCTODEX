@@ -9,7 +9,7 @@
  * - the grip: while dragged it says where to let go.
  * Finds things by testID / id; waits on what it checks.
  */
-const { openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor, pickTool } = require("../gutters.cjs");
+const { pickStory, openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -50,7 +50,7 @@ exports.run = async (h) => {
   const y0 = b.y + b.height * 0.3, y1 = b.y + b.height * 0.5;
 
   // storey 2, then storey 3 from its end: they do not meet
-  await tid("draw-story").getByRole("button").click(); // 1 → 2
+  await pickStory(p, 2);
   await stroke([x0, y1], [x0, y0]);
   // nothing picked: «Этаж» changes only the next gutter — the tap on the canvas, not on the leaving length sheet (GitHub
   // 09.11, #481: it landed on the sheet, the gutter stayed picked and went to the 3rd storey with the next one)
@@ -58,7 +58,7 @@ exports.run = async (h) => {
   await canvasAt(p, empty[0], empty[1]);
   await p.mouse.click(empty[0], empty[1]);
   await waitFor(async () => (await tid("draw-selected").count()) === 0, "nothing picked");
-  await tid("draw-story").getByRole("button").click(); // 2 → 3
+  await pickStory(p, 3);
   await stroke([x0, y0], [x1, y0]);
   await waitFor(async () => (await els()).filter((e) => e.kind === "run").length === 2, "two gutters");
   h.expect((await svg().locator('[id^="c:"]').count()) === 0, "a 2nd and a 3rd storey gutter make no corner");

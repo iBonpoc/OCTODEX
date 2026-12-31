@@ -27,7 +27,7 @@ import { HelpButton, useSheetClose, type SheetHelp } from "@/ui/overlays";
 import { goesUp, guardScope, oldScope, partStart, type GuardScope, type OldScope } from "../canvas/workScope";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { ActionRow } from "@/ui/multiValueField";
-import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, siteBends, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, DS_STRAPS, strapOf, type DsAttrs, type RunAttrs } from "../canvas/attrs";
+import { COLORS, ELBOW_STYLES, PROFILE_ICON, SIZES_BY_PROFILE, DS_SIZES, DS_HEADS, DS_KINDS, dsKindPatch, dsKindsFor, DS_CHAIN, dsChosen, dsKindOf, dsKindOfDs, type DsKindKey, smallerSizes, boughtElbowCounts, siteBends, dsStoryPatch, type ElbowRules, dsStoryShown, OFFSETS_IN, hangerKitsFor, MILL_ONLY, MOUNTS, withCurrent, DS_STRAPS, strapOf, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import { dsOpen, runOpen } from "../canvas/undecided";
 import { BOTTOM_HAS_LEN, bottomLenFt, bottomPicked, MODULE_CHOICES, type Choices } from "../settings";
 import { colorChoices, isBare } from "./colorChoices";
@@ -410,7 +410,7 @@ function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (
   const { t } = useI18n();
   const cur = dsKindOfDs(ds);
   const pipe = dsKindOf(ds.shape, ds.dsStyle);
-  const shown = DS_KINDS.filter((x) => x.key === pipe.key || ch.offer.dsStyles.includes(x.style));
+  const shown = dsKindsFor(ch.offer.dsStyles, pipe);
   const items = shown.map((x) => ({ key: x.key as DsKindKey, label: t(k(`kind.${x.key}`)), icon: x.icon }));
   // DS §А2б (design-review 17.12): not a fifth tile in the row — «Corrugated» would not fit; the chain's own row under the pipes
   const more = chain || ds.chain ? [{ key: DS_CHAIN.key as DsKindKey, label: t(k("kind.chain")), icon: DS_CHAIN.icon }] : [];
@@ -426,7 +426,7 @@ function DsKindPick({ ds, onAttrs, ch, chain }: { ds: DrawnDownspout; onAttrs: (
       onChange={(key) => {
         if (key === DS_CHAIN.key) { onAttrs({ chain: true, outletOnly: undefined, splashGuard: undefined }); return; }
         const x = DS_KINDS.find((d) => d.key === key)!;
-        onAttrs({ shape: x.shape, dsStyle: x.style, chain: undefined });
+        onAttrs(dsKindPatch(x));
       }}
     />
   );

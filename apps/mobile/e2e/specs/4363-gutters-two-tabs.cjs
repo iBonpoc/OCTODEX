@@ -4,7 +4,7 @@
  * gone without a word. Now both measurements are on the device, and a reload of B shows both. Finds things by testID; waits
  * on what it checks (the stored record).
  */
-const { skipLength, pickTool } = require("../gutters.cjs");
+const { canvasAt, skipLength, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.moduleDemo = "on";
@@ -19,6 +19,7 @@ exports.run = async (h) => {
     const y = b.y + b.height * 0.35;
     const [x0, x1] = [b.x + b.width * 0.2, b.x + b.width * 0.7];
     await pickTool(p, "line");
+    await canvasAt(p, x0, y); // the screen before this one may still be over the canvas on a loaded machine
     await p.mouse.move(x0, y);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(x0 + ((x1 - x0) * i) / 12, y);

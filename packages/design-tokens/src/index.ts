@@ -251,6 +251,10 @@ export const component = {
   tip: { fs: 13, px: 8, py: 4, radius: radius.tip, max: 220, gap: 6, /** mouse events this soon after a touch are the browser's emulation of the tap, not a mouse */ touchIgnoreMs: 800 },
   fab: 52,
   dockBtn: 40,
+  /** the canvas toolbar that folds out (DS §19а, #5559): an option's `word` 11 on a line `wordLine` 12 (`wordTrack`, em) under its picture's place `pic` high —
+   *  the one word of the app under 12: the longest one («Corrugated») stands whole in the plate's 60, and the whole name is said in the plate above;
+   *  `bar` — the storey's colour under «Эт N»; `mark` — the corner on a cell whose press folds the row out */
+  toolbar: { word: 11, /** a column at a side of the screen is 60 inside: «Corrugated» with its frame stands at this size only */ wordCol: 10, wordLine: 12, wordTrack: -0.02, pic: 24, /** an option: the picture and its word in one square, the frame round both */ cell: 56, bar: { w: 24, h: 3, r: 2 }, mark: 7 },
   /** a module's tape measure: px between two marks, 1/16″ or 1 mm — stretched over a real tape so a finger can hit a mark (founder 13.11.2026, #1315: «чуть растянутая, ничего страшного») */
   tapeTick: 16,
   sheetRadius: radius.sheet,

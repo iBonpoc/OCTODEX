@@ -15,7 +15,7 @@ describe("unit:gutterLayersUndo (#3983)", () => {
   it("↶ off with no past and no open window; ↷ off with no future or an open window", () => {
     expect(screen).toContain("const canUndo = hist.past.length > 0 || !!winDraft;");
     expect(screen).toContain("const canRedo = hist.future.length > 0 && !winDraft;");
-    expect(screen).toMatch(/icon="undo"[^\n]*disabled=\{!canUndo\}/);
-    expect(screen).toMatch(/icon="redo"[^\n]*disabled=\{!canRedo\}/);
+    expect(screen).toMatch(/icon: "undo"[^\n]*disabled: !canUndo/);
+    expect(screen).toMatch(/icon: "redo"[^\n]*disabled: !canRedo/);
   });
 });
