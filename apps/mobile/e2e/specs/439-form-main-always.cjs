@@ -65,7 +65,8 @@ exports.run = async (h) => {
   await vis(p.locator('[data-testid="list-card"]').filter({ hasText: (await h.db()).members.find((m) => m.id === me).name })).click();
   const sheet = vis(p.getByTestId("member-sheet"));
   await sheet.waitFor({ timeout: 5000 });
-  const keep = vis(sheet.getByRole("button", { name: "Сохранить", exact: true }));
+  // its main button stands in the window's bottom (#5562)
+  const keep = vis(h.sheet().getByRole("button", { name: "Сохранить", exact: true }));
   await live(keep, "«Сохранить» of a person");
   await keep.click();
   await p.getByTestId("member-sheet").locator("visible=true").first().waitFor({ state: "hidden", timeout: 5000 });
