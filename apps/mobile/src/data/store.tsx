@@ -6,6 +6,7 @@
  * Every mutation returns `undo` for the 5-second "Undo" toast (DS rule 10). In cloud mode an op is sent
  * only after that window, so Undo simply drops it from the outbox.
  */
+import { leadScope } from "@/features/lead/leadWords";
 import { clientPropertyFor, leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { leadMoveBlock, leadMoveNext, type LeadMovePlan, type LeadMoveTo } from "@/data/leadMove";
 import { applyRefund, type RefundError } from "@/features/payments/refund";
@@ -3688,6 +3689,7 @@ export function StoreProvider({
         const ids = { visitId: at.visitId ?? uid() };
         const now = new Date().toISOString();
         const snap = snapshotFor("inspection", []);
+        const scope = leadScope(l, dbRef.current.catalog);
         const undoVisit0 = mutate(
           "lead.book",
           (d) => ({
@@ -3700,14 +3702,14 @@ export function StoreProvider({
               {
                 id: ids.visitId, leadId: id, propertyId: target.propertyId, kind: "inspection", techId: peopleOf(at)[0] ?? null, assigneeIds: peopleOf(at), start: at.start, durationMin: at.durationMin, step: "scheduled",
                 // the note for the tech is its own field (visits.notes, wave П3b); the lead's message stays the scope
-                note: at.note?.trim() || undefined, scope: [l.message].filter((x): x is string => !!x), checklist: snap.items, photos: [], amountDueCents: 0,
+                note: at.note?.trim() || undefined, scope, checklist: snap.items, photos: [], amountDueCents: 0,
                 ...(snap.mins ? { photoMins: snap.mins } : {}),
               },
             ],
           }),
           {
             k: "visit.inspection", leadId: id, propertyId: target.propertyId, visitId: ids.visitId, start: at.start, durationMin: at.durationMin,
-            techId: peopleOf(at)[0] ?? null, assigneeIds: peopleOf(at), note: at.note?.trim() || undefined, scope: [l.message].filter((x): x is string => !!x),
+            techId: peopleOf(at)[0] ?? null, assigneeIds: peopleOf(at), note: at.note?.trim() || undefined, scope,
           },
         );
         return undoTogether([target.undo, undoVisit0, snapshotOps(ids.visitId, snap)]);

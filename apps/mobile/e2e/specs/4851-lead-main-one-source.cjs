@@ -18,13 +18,13 @@ exports.run = async (h) => {
   // С1
   await h.go("/lead/l1");
   await tid("lead-next-book").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("lead-next-reply").locator("visible=true").count()) === 0, "С1: a new lead — «Book visit», not «Reply»");
+  h.expect((await p.getByTestId("lead-next-reply").locator("visible=true").count()) === 0, "С1: a new lead — «Book estimate visit», not «Reply»");
 
   // С2: a call we missed
   await tid("lead-screen-more").getByRole("button").first().click();
   await tid("lead-act-missed-call").click();
   await tid("lead-next-callback").waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("lead-next-book").locator("visible=true").count()) === 0, "С2: a missed call — «Call back» first, no «Book visit»");
+  h.expect((await p.getByTestId("lead-next-book").locator("visible=true").count()) === 0, "С2: a missed call — «Call back» first, no «Book estimate visit»");
 
   // С3: a late visit of another, today
   await h.go("/today");

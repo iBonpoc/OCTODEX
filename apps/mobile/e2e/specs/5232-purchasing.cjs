@@ -24,7 +24,15 @@ exports.run = async (h) => {
   h.expect((await id("po-new").count()) === 1 && (await id("sup-new").count()) === 0, "«＋» makes an order here");
   // «?» tells about the view that is open
   const helpSays = async (words) => {
-    await p.getByRole("button", { name: /: Закупки и поставщики$/ }).locator("visible=true").first().click();
+    const mark = p.getByRole("button", { name: /: Закупки и поставщики$/ }).locator("visible=true").first();
+    await mark.waitFor({ timeout: 5000 });
+    // #5495: a view just switched to draws its title and «?» unseen until the title is measured (#5377), and «?» stands elsewhere
+    // meanwhile — a press aimed there lands on nothing. Pressed once it is seen, in its place
+    await p.waitForFunction((el) => {
+      for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity === "0") return false;
+      return true;
+    }, await mark.elementHandle(), { timeout: 5000 });
+    await mark.click();
     await p.getByText(words).locator("visible=true").first().waitFor({ timeout: 5000 });
     await pressEscUntilClosed(p, p.getByText(words).locator("visible=true").first());
   };

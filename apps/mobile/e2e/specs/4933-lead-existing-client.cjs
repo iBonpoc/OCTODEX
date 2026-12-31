@@ -47,7 +47,7 @@ exports.run = async (h) => {
     h.expect(await row.isVisible(), "the block stays while the ZIP is typed");
   }
   h.expect(Math.abs((await zipField.boundingBox()).y - y0) <= 1, "the field in hand does not move");
-  h.expect((await tid("new-lead-dups").boundingBox()).y >= (await tid("new-lead-address").boundingBox()).y, "found by the address: under the address");
+  h.expect((await tid("new-lead-dups").boundingBox()).y >= (await tid("new-lead-street").boundingBox()).y, "found by the address: under the address");
   await zipField.fill("");
   await typedIn("Улица, дом, офис").fill("");
   await typedIn("Pasadena").fill("");
@@ -62,19 +62,19 @@ exports.run = async (h) => {
   await box("field-name").fill(client.name);
   await tid("new-lead-dups").getByText("Лид привяжется к этому клиенту").waitFor({ timeout: 5000 });
   await h.shot("form-link");
-  // it stands right under «Кто» and is seen whole over the pinned button without scrolling (the founder 23.12: «отображалось понятно»)
+  // it stands right under the phone and is seen whole over the pinned button without scrolling (the founder 23.12: «отображалось понятно»)
   const dups = await tid("new-lead-dups").boundingBox();
-  const who = await tid("new-lead-fields").boundingBox();
-  const address = await tid("new-lead-address").boundingBox();
+  const who = await tid("field-phone").boundingBox();
+  const message = await tid("new-lead-message").boundingBox();
   const bar = await tid("lead-save-bar").boundingBox();
-  h.expect(dups.y >= who.y + who.height && dups.y + dups.height <= address.y, "the block is between «Кто» and the address");
+  h.expect(dups.y >= who.y + who.height && dups.y + dups.height <= message.y, "the block is between the phone and the client's words");
   h.expect(dups.y > 0 && dups.y + dups.height <= bar.y, `the block is over the pinned button (${Math.round(dups.y + dups.height)} ≤ ${Math.round(bar.y)})`);
   // his card and back: EVERY field typed is there, and so is the block («можно было вернуться к этому всему»)
   await typedIn("Улица, дом, офис").fill("77 Return Way");
   await typedIn("Pasadena").fill("Glendale");
   await typedIn("91103").fill("91201");
-  await tid("new-lead-request").locator("textarea, input").last().fill("leaks at the corner");
-  const formNow = () => p.evaluate(() => ["new-lead-fields", "new-lead-address", "new-lead-request"].flatMap((id) => {
+  await tid("new-lead-message").locator("textarea, input").first().fill("leaks at the corner");
+  const formNow = () => p.evaluate(() => ["new-lead-fields"].flatMap((id) => {
     const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.offsetParent !== null);
     return el ? [...el.querySelectorAll("input, textarea")].map((i) => i.value) : ["no " + id];
   }));
@@ -89,6 +89,7 @@ exports.run = async (h) => {
   await typedIn("Pasadena").fill("");
   await typedIn("91103").fill("");
   await p.getByPlaceholder("Имя", { exact: true }).last().fill("Repeat Caller"); // i18n-old: ok — a typed name
+  await tid("new-lead-more").click();
   await tid("new-lead-source").getByRole("button").first().click();
   const pick = h.sheet().getByRole("button").nth(1);
   await pick.waitFor({ timeout: 4000 });

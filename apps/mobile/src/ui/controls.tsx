@@ -880,6 +880,9 @@ export function TextField({
   const line = Math.round(textLine * Math.max(1, useFontScale()));
   const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
+  // Enter leaves the field: every one-line field, a wrapping one, and a note that is a step of a chain (#5091: «что нужно» → the street;
+  // the web still breaks the line by Shift+Enter)
+  const enterSubmits = !multi || wrap || (!!chain && !!onSubmit);
   // the frame is `h` with its border, so the input inside is 2 less: a field stands as tall as the selector beside it (#5481)
   const minH = one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -1087,15 +1090,15 @@ export function TextField({
         spellCheck={f.correct ?? true}
         secureTextEntry={f.secure}
         maxLength={f.max}
-        returnKeyType={multi && !wrap ? "default" : chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")}
+        returnKeyType={enterSubmits ? (chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")) : "default"}
         // a wrapping field always has a handler: without one the web's textarea would put the line break in before it blurs
         onSubmitEditing={wrap ? onSubmit ?? (() => {}) : onSubmit}
-        {...((wrap ? { blurOnSubmit: true } : null) as object)}
+        {...((enterSubmits && multi ? { blurOnSubmit: true } : null) as object)}
         autoFocus={plan.autoFocus}
         // the phone's own select-on-focus (no round trip to the app); not the web's: it selects only a moment later, and then over a
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
-        submitBehavior={multi && !wrap ? "newline" : chain ? "submit" : "blurAndSubmit"}
+        submitBehavior={!enterSubmits ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={[requiredName(a11yLabel ?? label ?? placeholder, required, "input"), asks].filter(Boolean).join(". ")}
         {...((required ? { "aria-required": true } : null) as object)}
         aria-invalid={badFrame ? true : undefined}

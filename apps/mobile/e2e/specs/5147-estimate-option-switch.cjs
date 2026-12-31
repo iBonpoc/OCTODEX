@@ -26,20 +26,22 @@ exports.run = async (h) => {
 
   /* the menu of a long press */
   const first = vis('[data-testid^="est-line-"]').first();
+  // #5495: the page goes to the options card a few moments after «Добавить вариант» (a frame and two measures; late on a loaded
+  // machine). Waited for by what it brings: the card's top under the header — before it the card is above the window
+  await p.waitForFunction(() => {
+    const e = [...document.querySelectorAll('[data-testid="est-variants"]')].find((x) => x.offsetParent);
+    const y = e?.getBoundingClientRect().top;
+    return y > 0 && y < innerHeight / 2;
+  }, null, { timeout: 6000 });
   await first.scrollIntoViewIfNeeded();
-  // the new variant's glide is over: a press that a scroll runs under is no long press
-  await p.waitForFunction((e) => new Promise((r) => { let was = null, n = 0; const f = () => { const y = e.getBoundingClientRect().y; n = y === was ? n + 1 : 0; was = y; n >= 30 ? r(true) : requestAnimationFrame(f); }; f(); }), await first.elementHandle(), { timeout: 6000 });
   const b = await first.boundingBox();
-  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581). Only the way to the state this spec is
-  // about: on a loaded machine one press may be lost (26.12, 1 of 6 under load), then it is made again
+  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581). One press: a page that moves
+  // under it cancels it, and the wait above is what keeps the page still
   await p.mouse.move(b.x + b.width / 3, b.y + b.height / 2);
-  for (let i = 0; ; i++) {
-    await p.mouse.down();
-    const open = await menu.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
-    await p.mouse.up();
-    if (open) break;
-    h.expect(i < 2, "a long press opens the line's menu");
-  }
+  await p.mouse.down();
+  const open = await menu.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await p.mouse.up();
+  h.expect(open, "a long press opens the line's menu");
   await pressEscUntilClosed(p, menu.first());
   await pick(0);
   await noMenu("«Good»: no line menu by itself");

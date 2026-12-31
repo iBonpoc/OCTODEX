@@ -11,6 +11,7 @@
  *   never invoices or payments.
  * Custom fields «search by this field» — with wave 7 (custom_fields).
  */
+import { leadWords, leadWordsShort } from "@/features/lead/leadWords";
 import type { StatusName } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { joinAddress } from "@/features/addressLine";
@@ -26,7 +27,7 @@ export type SearchGroup = "clients" | "leads" | "properties" | "jobs" | "estimat
 export const SEARCH_GROUPS: readonly SearchGroup[] = ["clients", "leads", "properties", "jobs", "estimates", "invoices", "payments"];
 
 /** why it was found: shown on the card («телефон Mary») */
-export type WhyKind = "name" | "number" | "phone" | "email" | "address" | "person" | "title" | "client";
+export type WhyKind = "name" | "number" | "phone" | "email" | "address" | "person" | "title" | "client" | "words";
 export interface Why {
   kind: WhyKind;
   /** the person's name for phone / email / person of someone other than the main one */
@@ -133,8 +134,9 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
       why(digits.length >= 3 && [l.phone, l.phone2].some((ph) => !!ph && digitsOf(ph).includes(digits)), "phone") ??
       why(text && has(l.email, needle), "email") ??
       why(text && has(`${l.address ?? ""} ${l.city}`, needle), "address") ??
+      why(text && has(leadWords(l, db.catalog), needle), "words") ??
       peopleWhy(leadPeopleOf(l), needle, digits, l.name);
-    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: l.service ?? l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l), ...(isOpenLead(l) ? {} : { state: leadStatusView[l.status] }) });
+    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: leadWordsShort(l, db.catalog) || l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l), ...(isOpenLead(l) ? {} : { state: leadStatusView[l.status] }) });
   }
 
   // jobs: by number (JOB-0001), title, client and address; the tech — jobs of his visits

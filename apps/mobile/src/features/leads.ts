@@ -5,6 +5,7 @@
  *   Reply timer runs around the clock until the first answered call / SMS / email / "I replied".
  *   "Whose turn" (leadTurn) — the one question the card answers: reply / do the step / wait for the client / snoozed.
  */
+import { leadWords } from "@/features/lead/leadWords";
 import { joinAddress } from "@/features/addressLine";
 import { isInspectionOf, isOpenVisit, sameDayIn, visitPropertyId, workDaysAfter } from "@/features/schedule";
 import { businessHoursOf, companyTz } from "@/features/scheduleSettings";
@@ -419,14 +420,14 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
 }
 
 /** What the lead still needs before an estimate (docs/14 Р8): each item has an "Add" button on the card. */
-export type MissingItem = "phone" | "email" | "address" | "zip" | "request";
+export type MissingItem = "phone" | "address" | "zip";
 export function missingForEstimate(l: Lead): MissingItem[] {
   const out: MissingItem[] = [];
   if (phoneKey(l.phone).length !== 10) out.push("phone");
-  if (!l.email?.trim()) out.push("email");
+  // #5091: one line for the address — «＋ Адрес работ», and «＋ ZIP» only when the street is there (ZIP+4 counts, #4369). The
+  // email and «что нужно» are not missing: an estimate is made without them
   if (!l.address?.trim()) out.push("address");
-  if (zipBad(l.zip) || !l.zip?.trim()) out.push("zip"); // ZIP+4 counts too (formatZip types it; #4369)
-  if (!(l.service?.trim() || l.serviceItemId || l.message?.trim())) out.push("request");
+  else if (zipBad(l.zip) || !l.zip?.trim()) out.push("zip");
   return out;
 }
 
@@ -461,7 +462,8 @@ export function filterLeads(db: DB, role: Role, f: { filter: LeadFilter; sourceI
         l.name.toLowerCase().includes(needle) ||
         (digits.length >= 3 && phonesOfPeople(leadPeopleOf(l)).some((x) => phoneKey(x).includes(digits))) ||
         `${l.address ?? ""} ${l.city} ${l.zip ?? ""}`.toLowerCase().includes(needle) ||
-        (l.service ?? "").toLowerCase().includes(needle)
+        // #5091: by the client's words too
+        leadWords(l, db.catalog).toLowerCase().includes(needle)
       );
     })
     .sort((a, b) => {
