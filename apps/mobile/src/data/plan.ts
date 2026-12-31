@@ -50,7 +50,9 @@ export function planOf(v: unknown): CompanyPlan | undefined {
  */
 export function keepWhilePlanParked(next: DB, cur: DB): DB {
   const known = new Set(cur.leads.map((l) => l.id));
-  const fresh = next.leads.filter((l) => !known.has(l.id));
+  // #5432: one deleted here («Корзина», its op waits too) is no new lead
+  const gone = new Set((cur.trash ?? []).map((x) => x.objectId));
+  const fresh = next.leads.filter((l) => !known.has(l.id) && !gone.has(l.id));
   const company = cur.company && next.company && cur.company.id === next.company.id
     ? withPlan(cur.company, next.company.plan)
     : next.company;

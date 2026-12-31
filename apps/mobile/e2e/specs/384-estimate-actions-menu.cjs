@@ -59,7 +59,7 @@ exports.run = async (h) => {
   const order = await tid("menu-items").evaluate((m) =>
     [...m.querySelectorAll('[role="menuitem"]')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => ({ id: e.getAttribute("data-testid"), y: e.getBoundingClientRect().y })).sort((a, b) => a.y - b.y).map((x) => x.id),
   );
-  h.expect(JSON.stringify(order) === JSON.stringify(["est-client-mail", "est-act-copy-link", "est-act-client", "est-act-template", "est-act-revoke"]), `the menu: ${order.join(", ")}`);
+  h.expect(JSON.stringify(order) === JSON.stringify(["est-client-mail", "est-act-copy-link", "est-act-client", "est-act-template", "est-act-revoke", "est-act-delete"]), `the menu: ${order.join(", ")}`);
   await h.shot("menu");
 
   // «Скопировать ссылку» (#2652): a plain copy — the link is copied, nothing is sent again, the status and the date stay

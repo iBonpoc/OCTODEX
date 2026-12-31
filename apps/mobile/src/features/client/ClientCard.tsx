@@ -33,7 +33,7 @@ import { remindersOf } from "@/features/invoiceRemind";
 import { clientMain } from "@/features/card/mainAction";
 import { useEnRoute } from "@/features/card/useEnRoute";
 import { NotifySheet } from "@/features/VisitForm";
-import { clientSectionKeys, jobChain, routeTargetOf, payHintOf, remindedWords, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
+import { clientSectionKeys, jobChain, routeTargetOf, payHintOf, remindedWords, unpaidInvoices, type ClientMainStep, type ClientSectionKey } from "@/features/client/nextStep";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { clientMeasureActions, clientPlaceCtx } from "@/features/client/clientMeasure";
 import { useModulePress } from "@/modules/ModulePlaces";
@@ -43,10 +43,13 @@ import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
 import { propertyMapQuery, propertyTitle } from "@/features/properties";
+import { canOpen } from "@/nav/roles";
 import { fabItems } from "@/nav/sections";
 import type { StatusMenuItem } from "@/ui/statusMenu";
 import { Sheet, useToast } from "@/ui/overlays";
 import { useConfirm } from "@/ui/confirmDialog";
+import { clientHas } from "@/features/trash";
+import { CLIENT_HAS, useTrash } from "@/features/useTrash";
 import { MetaTag } from "@/ui/controls";
 import { Icon, Press } from "@/ui/primitives";
 import { ObjectScreen, type MainAction, type MoreAction } from "@/ui/templates";
@@ -279,6 +282,19 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     if (k === "measure" && measureAct) return measure.press(measureAct);
     if (k === "measureNew" && measureNew) return measure.press(measureNew);
   };
+  // #5432 (spec 38 §4.1): a client with nothing on him (a mistake, a double); else pale, the press says why
+  const due = owes > 0 ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
+  const trash = useTrash("customer", c.id, {
+    after: back,
+    testID: "client-act-delete",
+    way: () => {
+      const has = t("c5432.why.has", { list: clientHas(db, c.id).map((k) => t(CLIENT_HAS[k])).join(", ") });
+      if (status === "archived") return { text: `${has} ${t("c5432.why.archived")}` };
+      const text = `${has} ${t("c5432.why.archive")}`;
+      if (owes > 0) return { text: `${text} ${archiveWhy}.`, ...(due && canOpen(role, `/invoice/${due.id}`) ? { go: { label: t("c5432.openInvoice"), onPress: () => router.push(`/invoice/${due.id}`) } } : {}) };
+      return { text, ...(statusItems.some((x) => x.key === "archived") ? { go: { label: t("s5381.makeInactive"), onPress: () => void archive() } } : {}) };
+    },
+  });
   const more: MoreAction = [
     ...(office
       ? [
@@ -289,10 +305,12 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       : []),
     ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
     ...lookItems(look, t, "client"),
+    ...trash.items,
   ];
   const onMore = (k: string) => {
     if (k === "look.toggle") return setLook(lookAfterToggle(look));
     if (k === "history") return setPanel("log");
+    if (k === "trash") return trash.run();
     if (k === "tags" || k === "people") setSheet(k);
   };
 
@@ -378,6 +396,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     <>
       {enRoute.sheet}
       {dialog}
+      {trash.sheet}
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
         testID="client-screen"

@@ -54,6 +54,8 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       lead_has_job: "leadMove.rej.job", lead_visit_started: "leadMove.rej.visit", lead_visit_office: "leadMove.rej.visitOffice", lead_estimate_other_client: "leadMove.rej.otherClient",
       lead_estimate_not_yours: "leadMove.rej.notYours", lead_unlink_has_work: "leadMove.rej.unlinkWork", lead_unlink_trash: "leadMove.rej.unlinkTrash",
       lead_client_no_service: "leadMove.rej.noService",
+      // #5432: made for a client or a lead that is in «Корзина» (migration 20261226540000, db T822)
+      customer_in_trash: "c5432.rej.inTrash.customer", lead_in_trash: "c5432.rej.inTrash.lead",
       // #3639: a tech's write on a property deleted meanwhile (migration 20261117820000, db T493)
       property_deleted: "sync.rej.propertyDeleted",
       // «Доп. работы» (spec 82, #3131; migrations 20261117840000, 20261117860000)
@@ -81,6 +83,10 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
       job_done: "job.cancel.rej.done",
       // #1913: a price group has at most 200 items (migration 20261117210000, db T362)
       price_group_full: "price.group.rejFull",
+      // #5432: «Удалить» and «Вернуть» (public.trash_items / trash_restore, db T822)
+      trash_noRight: "c5432.rej.noRight", trash_notYours: "c5432.rej.noRight", trash_signed: "c5432.why.signed", trash_sentOnce: "c5432.why.sent",
+      trash_hasDocs: "c5432.rej.hasDocs", trash_expired: "c5432.rej.expired", trash_parentDeleted: "c5432.rej.parent",
+      trash_doNotService: "c5432.rej.doNotService", trash_refused: "c5432.rej.again",
     });
     for (const key of Object.values(REJECT_REASONS))
       for (const dict of [ru, en, es] as Record<string, string>[]) expect(dict[key], key).toMatch(/\S/);
@@ -139,6 +145,20 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     expect(rejectedOf(mod, "property_deleted: the property was deleted", NOW, me, "property_deleted")).toMatchObject({ what: "module", href: "/module/gutters/draw", labelKey: "sync.rej.propertyDeletedTitle", reason: "property_deleted" });
     // #787: without the hint — the general card «не сохранено», never dropped silently
     expect(rejectedOf(add, "x", NOW, me)).toMatchObject({ what: "change" });
+  });
+  it("С9: made for a client or a lead in «Корзина» — one card of the estimate, the change kept whole for «Вернуть клиента»", () => {
+    const P = "c5432000-0000-4000-8000-000000000001";
+    const item = (id: string, op: object) => ({ id, op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me }) as unknown as OwnedItem;
+    const save = { k: "estimate.save", id: "e1", title: "New roof" };
+    const r = rejectedOf(item("q1", save), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")!;
+    expect(r).toMatchObject({ what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", again: { parent: { kind: "customer", id: P }, op: save } });
+    expect(rejectedOf(item("q0", { k: "estimate.add", id: "e1" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")!.id).toBe(r.id);
+    const task = { k: "task.save", task: { id: "t1", subjectType: "lead", subjectId: P } };
+    expect(rejectedOf(item("q2", task), `lead_in_trash: ${P}`, NOW, me, "lead_in_trash")).toMatchObject({ labelKey: "c5432.rej.lost.task", again: { parent: { kind: "lead", id: P } } });
+    expect(rejectedOf(item("q3", { k: "lead.add", id: "l1", name: "Ann" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")).toMatchObject({ form: { k: "lead.new", lead: { name: "Ann" } }, again: {} });
+    expect(rejectedHint(r, "director")).toBe("c5432.rej.inTrash.customer");
+    // no button to bring him back — the words never speak of one
+    expect(rejectedHint(r, "tech", false)).toBe("c5432.rej.inTrash.customerOffice");
   });
   it("#3131: a refused «Доп. работы» op is money — a card on its job, with the reason when known, never dropped", () => {
     const save = { id: "q4", op: { k: "co.save", id: "co1", jobId: "j1", lines: [], expectedCents: 100 } as Op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me } as OwnedItem;

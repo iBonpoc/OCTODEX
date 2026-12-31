@@ -135,7 +135,7 @@ exports.run = async (h) => {
     const found = tid(status === "archived" ? `new-lead-dup-client-${client.id}` : `new-lead-noservice-${client.id}`);
     await found.waitFor({ timeout: 5000 });
     const said = await found.innerText();
-    h.expect((status === "archived" ? /В архиве|Неактивный/ : /Не обслуживаем/).test(said) && !/Тот же клиент/.test(said), `${status}: the status, no button's words (${said})`);
+    h.expect((status === "archived" ? /В архиве/ : /Не обслуживаем/).test(said) && !/Тот же клиент/.test(said), `${status}: the status, no button's words (${said})`);
     await h.shot(`form-${status}`);
   }
 };

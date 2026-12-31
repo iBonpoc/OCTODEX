@@ -105,7 +105,6 @@ const NOT_YET = new Set<string>([
   "auth/terms.tsx",
   "auth/trade.tsx",
   "calls.tsx",
-  "catalog/[id].tsx",
   "catalog/index.tsx",
   "client/import.tsx",
   "client/imports.tsx",

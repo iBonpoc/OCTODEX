@@ -83,7 +83,7 @@ exports.run = async (h) => {
   await seed({ match: true, status: "archived" });
   const arch = await tid("lead-dups").innerText();
   for (const want of [street, job, "вернёт в активные"]) h.expect(arch.includes(want), `archived: «${want}» (${arch})`);
-  await inOrder(`lead-dup-client-${client.id}`, [client.name, "Неактивный", "вернёт в активные", "Другое имя", street, job], "archived card");
+  await inOrder(`lead-dup-client-${client.id}`, [client.name, "В архиве", "вернёт в активные", "Другое имя", street, job], "archived card");
   await h.shot("archived");
 
   // linked while the client was looked at: said

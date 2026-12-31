@@ -9,7 +9,7 @@
  * Pure: test/outboxRejected.test.ts.
  */
 import type { Op } from "@/cloud/ops";
-import { createdBy, isMoneyOp } from "./outboxDeps";
+import { createdBy, createdOf, isMoneyOp } from "./outboxDeps";
 import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
@@ -124,6 +124,19 @@ export const REJECT_REASONS = {
   // #3371 PR-D1 (migration 20261118170000, #4675: PT402 hint tariff): the company plan is not paid — the change waits, it is
   // saved after the payment (spec 44 §7.0 п.5); the card's words when the store shows it (D2)
   tariff: "plan.rej.notPaid",
+  // #5432 (public.trash_items / trash_restore, the server's reasons with «trash_»): what was deleted on the phone is back in its list
+  trash_noRight: "c5432.rej.noRight",
+  trash_notYours: "c5432.rej.noRight",
+  trash_signed: "c5432.why.signed",
+  trash_sentOnce: "c5432.why.sent",
+  trash_hasDocs: "c5432.rej.hasDocs",
+  trash_expired: "c5432.rej.expired",
+  trash_parentDeleted: "c5432.rej.parent",
+  trash_doNotService: "c5432.rej.doNotService",
+  trash_refused: "c5432.rej.again",
+  // …and what was made for a client or a lead that went to «Корзина» meanwhile (app.tg_parent_in_trash): kept on the card, sent again after he is back
+  customer_in_trash: "c5432.rej.inTrash.customer",
+  lead_in_trash: "c5432.rej.inTrash.lead",
 } as const;
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
@@ -169,6 +182,8 @@ export interface RejectedOp {
   receiptUri?: string;
   /** #5387: …its original instead, not prepared yet: the cloud never gets it as it is (#1558) */
   receiptRaw?: string;
+  /** #5432: refused because this client or lead is in «Корзина»: the change itself, whole — «Вернуть клиента» sends it again (store.resendAfterTrash) */
+  again?: { parent: { kind: "customer" | "lead"; id: string }; op: Op; /** what he did with that new record after it, in order (laterOfRecord) */ rest?: Op[] };
   /** #2009: everything the person changed in the expense and the server did not take — the card names it (expenseRejectedLines) */
   expenseEdit?: ExpenseEdit;
   /** #5387: what was typed — a new lead or its edit, a new client, a new expense (rejectedForm.ts): the form opens with it */
@@ -237,6 +252,40 @@ const CO_REJ_TITLE = {
   "co.send": "co.rej.sendTitle", "co.revoke": "co.rej.revokeTitle", "co.decline": "co.rej.declineTitle",
 } as const;
 
+/** #5432: what cannot be made while its client or lead is in «Корзина» */
+const AGAIN_TITLE = {
+  "estimate.add": "c5432.rej.lost.estimate", "estimate.save": "c5432.rej.lost.estimate", "task.save": "c5432.rej.lost.task", "lead.add": "c5432.rej.lost.lead",
+  "lead.update": "c5432.rej.lost.leadEdit", "lead.link": "c5432.rej.lost.leadEdit", "lead.convert": "c5432.rej.lost.leadEdit", "lead.book": "c5432.rej.lost.leadEdit",
+} as const;
+/** the server names the parent in its message («customer_in_trash: <id>») */
+function againOf(op: Op, error: string, hint: unknown): RejectedOp["again"] {
+  const id = /_in_trash: ([0-9a-f-]{36})/i.exec(error)?.[1];
+  if ((hint !== "customer_in_trash" && hint !== "lead_in_trash") || !id || !(op.k in AGAIN_TITLE)) return undefined;
+  return { parent: { kind: hint === "lead_in_trash" ? "lead" : "customer", id }, op };
+}
+
+/** the lead, estimate or task an op is about; another kind's op — none */
+function recordOf(op: Op): string | undefined {
+  const [kind] = op.k.split(".");
+  const x = op as { id?: string; leadId?: string; estimateId?: string; task?: { id: string } };
+  if (op.k === "lead.contactRemove") return undefined; // the id is the contact's
+  return kind === "lead" ? x.leadId ?? x.id : kind === "estimate" ? x.estimateId ?? x.id : kind === "task" ? x.task?.id ?? x.id : undefined;
+}
+/** #5432: a new lead, estimate or task is refused — what waits after it about the same record goes to its card: sent alone, an update of a row
+ *  that is not there is no error and vanishes. An op that makes nothing takes nothing: the record is there, its other changes go on their own */
+export function laterOfRecord(items: readonly OwnedItem[], item: OwnedItem, who: Owner | null): OwnedItem[] {
+  const id = recordOf(item.op);
+  if (!id || !createdOf(item).has(id.toLowerCase())) return [];
+  const mine = mineOf(items, who);
+  return mine.slice(mine.findIndex((x) => x.id === item.id) + 1).filter((x) => recordOf(x.op) === id);
+}
+/** …and the card with them; a deposit among them — with its sum: the money is in the hand */
+export function withLaterOfRecord(rej: RejectedOp, later: readonly OwnedItem[]): RejectedOp {
+  if (!rej.again || !later.length) return rej;
+  const deposit = later.reduce((n, x) => n + (x.op.k === "estimate.deposit" ? x.op.depositCents : 0), 0);
+  return { ...rej, again: { ...rej.again, rest: later.map((x) => x.op) }, ...(deposit ? { amountCents: deposit } : {}) };
+}
+
 /**
  * a refused op → what to keep about it; null when it is not money. Whose: the op's owner, else the person signed in
  * when it was refused (an op of an older version has none — never «everybody's», review #263 №6)
@@ -253,6 +302,11 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   const op = item.op;
   const owner = item.owner ?? who ?? undefined;
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
+  const again = againOf(op, error, hint);
+  if (again) {
+    const own = op.k === "estimate.save" || op.k === "estimate.add" ? `est-${op.id}` : op.k === "task.save" ? `task-${op.task.id}` : item.id;
+    return { ...base, id: `trash-${owner?.userId ?? "x"}-${own}`, what: "change", href: "/settings/trash", labelKey: AGAIN_TITLE[op.k as keyof typeof AGAIN_TITLE], reason: hint as RejectReason, again };
+  }
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
   const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
@@ -304,6 +358,9 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   if (op.k === "lead.move") return { ...base, what: "change", href: `/lead/${op.leadId}`, labelKey: "leadMove.rej.title", ...(reason ? { reason } : {}) };
   // …and what this phone still wrote for the client the lead has left (a booking, an inspection)
   if (reason === "lead_client_changed" && "leadId" in op && op.leadId) return { ...base, what: "change", href: `/lead/${op.leadId}`, reason };
+  // #5432: «Удалить» or «Вернуть» the server did not take — the record is back where it was (the next read), the card says why
+  if (op.k === "trash.put" || op.k === "trash.restore")
+    return { ...base, what: "change", href: op.k === "trash.put" ? trashHref(op.kind, op.ids[0]!) : "/settings/trash", labelKey: op.k === "trash.put" ? "c5432.rej.put" : "c5432.rej.restore", ...(reason ? { reason } : {}) };
   if (op.k === "customer.merge") return { ...base, what: "merge", href: `/client/${op.keepId}`, ...(reason ? { reason } : {}) };
   // #1913: an item that did not go into its price group (full): never dropped silently
   if (op.k === "catalog.save" && reason === "price_group_full") return { ...base, what: "price", href: `/catalog/${op.item.id}`, labelKey: "price.group.rejFull", reason };
@@ -354,6 +411,9 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
 export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "visit.notified", "me.pushKind", "me.locale"]);
 /** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
 const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
+/** #5432: the page of a record of «Корзина» */
+export const trashHref = (kind: import("./types").TrashKind, id: string): string =>
+  kind === "estimate" ? `/estimate/${id}` : kind === "lead" ? `/lead/${id}` : kind === "customer" ? `/client/${id}` : kind === "expense" ? `/expense/${id}` : kind === "catalog_item" ? `/catalog/${id}` : "/tasks";
 /** where a subject (a note, a task, a message) lives */
 const subjectHref = (type: string, id: string): string | undefined =>
   type === "customer" ? `/client/${id}` : type === "lead" ? `/lead/${id}` : type === "job" ? `/job/${id}` : type === "estimate" ? `/estimate/${id}` : type === "property" ? `/property/${id}` : undefined;
@@ -396,6 +456,8 @@ export function changeHref(op: Op): string {
     case "task.save": return subjectHref(op.task.subjectType, op.task.subjectId) ?? "/tasks";
     case "activity.message": case "activity.call": return subjectHref(op.subjectType, op.subjectId) ?? "/settings/profile";
     case "co.save": case "co.approve": case "co.delete": case "co.send": case "co.revoke": case "co.decline": return `/job/${op.jobId}`;
+    case "trash.put": return trashHref(op.kind, op.ids[0]!);
+    case "trash.restore": return "/settings/trash";
     case "company.visitSettings": return "/company/schedule";
     case "company.save": case "license.save": case "license.remove": case "contact.save": case "contact.remove": case "company.materialMarkup":
       return "/company";

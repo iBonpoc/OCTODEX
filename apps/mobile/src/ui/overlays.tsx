@@ -27,7 +27,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { panelTopInWindow } from "./sheetPanelTop";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, ReduceMotion, cancelAnimation, runOnJS, useReducedMotion, useSharedValue, withSpring, withTiming, Easing } from "react-native-reanimated";
-import { component, gesture, motion, radius, size, space, statusIcon, z } from "@octo/design-tokens";
+import { component, font, gesture, motion, radius, size, space, statusIcon, z } from "@octo/design-tokens";
 import { dissolveOut, useReducedFadeIn } from "./dissolve";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
@@ -90,6 +90,8 @@ export interface MenuItem<K extends string> {
   final?: boolean;
   /** pale (`dimOpacity`) but pressable: the press explains why it cannot be done */
   dim?: boolean;
+  /** #5432 (DS Б4): the second line under the word — why it cannot be done now («Клиент подписал»); never pale, the word and the icon are */
+  note?: string;
   /** the first item of its own group (after a line): actions after the choices of a label menu — «Сделать основным» (DS §9 А14а) */
   group?: boolean;
   /** #4259 (DS §12.13.0 «Порядок «⋯»»): where an object's «⋯» item stands — `edit` («Изменить»), `send` (sending and contact: mail,
@@ -217,7 +219,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -283,18 +285,31 @@ export function Menu<K extends string>({
               visibleHeight={rowH}
               accessibilityRole="menuitem"
               accessibilityState={{ selected: !!it.selected }}
-              accessibilityLabel={it.label}
+              accessibilityLabel={it.note ? `${it.label}. ${it.note}` : it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2], opacity: it.dim ? component.dimOpacity : 1 }}
+              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
             >
               {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
-              <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={fit ? { flexShrink: 1 } : { flex: 1 }} numberOfLines={fit ? 1 : undefined}>
-                {it.label}
-              </T>
+              <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
+                <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
+                  {it.label}
+                </T>
+                {it.note ? (
+                  <View testID={it.testID ? `${it.testID}-note` : undefined}>
+                    <T v="caption" tone="mut">
+                      {it.note}
+                    </T>
+                  </View>
+                ) : null}
+              </View>
               {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} /> : null}
+              {it.icon ? (
+                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
+                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
+                </View>
+              ) : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
@@ -411,6 +426,7 @@ export function Sheet({
   onBack: onBackNow,
   closeIsBack,
   help: helpNow,
+  more: moreNow,
   onPanelTop,
 }: {
   visible: boolean;
@@ -435,6 +451,8 @@ export function Sheet({
   /** «?» right after the title (DS Б1, Б7): what it is, then the way to where it is set or made (`to`). It opens as a page inside
    *  this sheet (header «‹ Назад» + the help's title), never a second sheet; «‹» goes back to the content as it was */
   help?: SheetHelp;
+  /** #5432 (DS Б1): the sheet's «⋯» (`MoreButton`) — what is rare or dangerous about what it shows («Удалить» of a task); left of «✕», not on the help page */
+  more?: ReactNode;
   /** unsaved changes in the sheet */
   dirty?: boolean;
   /** "Save" in the unsaved-changes question */
@@ -453,9 +471,9 @@ export function Sheet({
 }) {
   // While the sheet goes out the owner has often already emptied what it showed (`visible={!!x}`, `{x ? … : null}`):
   // it keeps showing the last render from while it was open, so it does not collapse or jump on the way out
-  const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow });
-  if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow };
-  const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help } = seen.current;
+  const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow });
+  if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow };
+  const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help, more } = seen.current;
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
@@ -987,7 +1005,7 @@ export function Sheet({
               ) : null}
               {title || onBack ? (
                 // the one header's sheet kind (design/gorix-ds/GORIX-DS.md §12.12 «Шторка»): the title 22/700 on the left, «×» 32 on the right
-                <SheetHead title={title} onClose={ask || noClose || (closeIsBack && !onBack) ? undefined : () => requestClose()} closeLabel={t("common.close")} back={ask ? undefined : onBack ? { label: t("common.back"), onPress: onBack } : closeIsBack ? { label: t("common.back"), onPress: () => requestClose() } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} />
+                <SheetHead title={title} onClose={ask || noClose || (closeIsBack && !onBack) ? undefined : () => requestClose()} closeLabel={t("common.close")} back={ask ? undefined : onBack ? { label: t("common.back"), onPress: onBack } : closeIsBack ? { label: t("common.back"), onPress: () => requestClose() } : undefined} after={!ask && hdr.showHelp && help ? <HelpMark title={help.title ?? ownTitle ?? ""} onPress={openHelp} testID="sheet-help" /> : undefined} more={ask || helpPage.on ? undefined : more} />
               ) : (
                 <View style={{ height: space[2] }} />
               )}
@@ -1121,6 +1139,23 @@ function HelpMark({ title, onPress, testID }: { title: string; onPress: () => vo
 }
 
 /** the way to where it is set or made: a secondary button with «›», the whole row is the target (DS Б7) */
+/** #5432 (DS Б7): the ways out of «?» — one line; two («Лиды», «Сметы») stand side by side, never one over the other */
+function HelpLinks({ to, also, onGo, testID }: { to?: HelpWay; also?: HelpWay; onGo: (href: Href) => void; testID?: string }) {
+  const ways = [to, also].filter((x): x is HelpWay => !!x);
+  if (!ways.length) return null;
+  if (ways.length === 1) return <HelpLink to={ways[0]!} onPress={() => onGo(ways[0]!.href)} testID={testID ? `${testID}-to` : undefined} />;
+  return (
+    <View style={{ flexDirection: "row", gap: space[2] }}>
+      {ways.map((x, i) => (
+        <View key={i} style={{ flex: 1, minWidth: 0 }}>
+          <HelpLink to={x} onPress={() => onGo(x.href)} testID={testID ? `${testID}-${i ? "also" : "to"}` : undefined} />
+        </View>
+      ))}
+    </View>
+  );
+}
+type HelpWay = { href: Href; label?: string };
+
 function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string }; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   const { t } = useI18n();
@@ -1153,20 +1188,22 @@ function HelpLink({ to, onPress, testID }: { to: { href: Href; label?: string };
  * «?» (DS Б7 «место → размер», #4124): by the words (a large title, a row, a field, a card, a sheet's head) — the mark 18 / 11, zone 44;
  * `place="header"` — in a row of the header's round buttons («‹» · «?» · «⋯»): the round button 40 like its neighbours (rule 3)
  */
-export function HelpButton({ title, text, to, onPress, testID, place }: { title: string; text?: string; to?: { href: Href; label?: string }; onPress?: () => void; testID?: string; place?: "header" }) {
+export function HelpButton({ title, text, to, also, onPress, testID, place }: { title: string; text?: string; to?: HelpWay; also?: HelpWay; onPress?: () => void; testID?: string; place?: "header" }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const leaving = useRef(false);
   // the way is taken after the sheet has gone (onExited), never while it slides out: a Modal closing under a new screen
   // jumps on iPhone (rule 27)
-  const go = () => {
+  const way = useRef<Href | null>(null);
+  const go = (href: Href) => {
+    way.current = href;
     leaving.current = true;
     setOpen(false);
   };
   const exited = () => {
     if (!leaving.current) return;
     leaving.current = false;
-    if (to) router.push(to.href);
+    if (way.current) router.push(way.current);
   };
   return (
     <>
@@ -1177,7 +1214,7 @@ export function HelpButton({ title, text, to, onPress, testID, place }: { title:
       )}
       <Sheet visible={open} onClose={() => setOpen(false)} onExited={exited} title={title}>
         <T v="body">{text}</T>
-        {to ? <HelpLink to={to} onPress={go} testID={testID ? `${testID}-to` : undefined} /> : null}
+        <HelpLinks to={to} also={also} onGo={go} testID={testID} />
       </Sheet>
     </>
   );

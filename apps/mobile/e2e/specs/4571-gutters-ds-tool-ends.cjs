@@ -4,7 +4,7 @@
  * there (it picks what stands, the common rule of #1563); a tap on the gutter's own length still puts one (founder 15.11: «как сейчас —
  * оставить»). Every view. Finds things by testID and the stored drawing; waits on what it checks.
  */
-const { skipLength, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
+const { skipLength, sheetGone, pastDoubleTap, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -49,6 +49,10 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   h.expect((await dsCount()) === 0, "«Водосток» on a gutter's free end: no new downspout (it picks the end)");
   h.expect((await runCount()) === runs, "the drawing is the same — nothing moved, nothing added");
+  // (#5535: one tap on a free end opens its window — closed, the next tap is the drawing's)
+  await tid("end-sheet").waitFor({ timeout: 5000 });
+  await p.getByRole("button", { name: "Закрыть" }).last().click({ position: { x: 10, y: 10 } });
+  await sheetGone(p);
   // the gutter's own length: a downspout is put, as before
   await pastDoubleTap(p);
   await p.mouse.click(A[0] + (B[0] - A[0]) * 0.5, y);

@@ -19,6 +19,7 @@ import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { SelectField } from "@/ui/selectField";
 import { FieldGroup, Screen } from "@/ui/surfaces";
+import { useTrash } from "@/features/useTrash";
 import { EditorScreen } from "@/ui/templates";
 import { requiredIds } from "@/features/requiredFields";
 
@@ -52,6 +53,13 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
   const { t, money, day } = useI18n();
   const store = useStore();
   const { db, role } = store;
+  // «Сохранить» and «Удалить» leave without «Сохранить изменения?» (leaveGuard)
+  const leave = useRef<(() => void) | null>(null);
+  const go = () => {
+    leave.current?.();
+    back();
+  };
+  const trash = useTrash("expense", x.id, { after: go, testID: "expense-act-delete" }); // #5432
   const help = useHelp("expense");
   const toast = useToast();
   const form = useRequiredForm(requiredIds("expense/[id].tsx"));
@@ -97,7 +105,7 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
         }
         toast.show(store.online ? t("exp.edited", { amount: money(cents) }) : t("offline.queued"), undo);
       }
-      back();
+      go();
     });
 
   return (
@@ -106,6 +114,9 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
       title={t("exp.one")}
       help={help}
       back={back}
+      leave={leave}
+      more={trash.items}
+      onMore={trash.run}
       dirty={!amountOk || Object.keys(edit).length > 0}
       // what is missing over the button; with it the press does not leave the screen, so «назад» still asks (leaveGuard stepLeaves)
       save={{ testID: "expense-save", label: t("ue.save"), reason: missing[0]?.text, onPress: save }}
