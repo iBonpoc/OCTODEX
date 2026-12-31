@@ -10,7 +10,7 @@ import type { DictKey } from "@/i18n";
 import type { Drawing } from "../geometry";
 import { partWord } from "../prices";
 import { storyWord } from "../storyWord";
-import { dsRange, layoutFacts, type Facts, type KindFact, type PartFacts } from "./layoutFacts";
+import { dsRange, layoutFacts, type Counted, type Facts, type KindFact, type OnPage, type PartFacts } from "./layoutFacts";
 import { PHOTO_SHEETS, photoLayout, STORY_LOOK, type PhotoFrame, type PhotoItem, type PhotoLayout, type Story, type Unplaced } from "./photoLayout";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
@@ -46,7 +46,7 @@ const sheetOf = (t: Tr, st: StoryOf, l: PhotoLayout): PhotoSheet => {
 };
 
 /** the rows of the gutters, of the downspouts and corners, and of the rest */
-function rowsOf(t: Tr, st: StoryOf, f: PartFacts, x: Opt): [PhotoRow[], PhotoRow[], PhotoRow[]] {
+function rowsOf(t: Tr, st: StoryOf, f: PartFacts, on: OnPage, x: Opt): [PhotoRow[], PhotoRow[], PhotoRow[]] {
   const ft = (n: number) => `${n} ${t("mod.gutters.view.u.ft")}`;
   /** the value of a row: none, when not all of its lines are said */
   const val = (n: number | undefined) => (n === undefined ? {} : { value: ft(n) }), pcs = (n: number | undefined) => (n === undefined ? {} : { value: String(n) });
@@ -58,6 +58,9 @@ function rowsOf(t: Tr, st: StoryOf, f: PartFacts, x: Opt): [PhotoRow[], PhotoRow
     const k = ks.length === 1 ? named(ks[0]!) : undefined, note = k?.note ?? k?.title;
     return k ? { head: { title, ...(note && note !== title ? { note } : {}) }, rows: [] } : { head: { title }, rows: ks.map((y) => ({ title: named(y).note ?? y.name, ...val(y.ft) })) };
   };
+  // a sign only for what stands on the drawing: a line that does not say which of them are his has no marks there
+  const mine = (ids: ReadonlySet<string>) => [...ids].filter((id) => on.optional.has(id) === !!x.opt).length, chains = f.rainChain?.nos.length ?? 0;
+  const sign = (t0: "box" | "dot", is: boolean) => (is ? { sign: { t: t0, ink: t0 === "box" ? "downspout" : "corner", ...opt(x) } satisfies PhotoSign } : {});
   const left: PhotoRow[] = [], right: PhotoRow[] = [], rest: PhotoRow[] = [], name = partWord(t, "gutter", "");
   if (f.gutter) {
     const g = total(name, f.gutter.kinds);
@@ -68,12 +71,12 @@ function rowsOf(t: Tr, st: StoryOf, f: PartFacts, x: Opt): [PhotoRow[], PhotoRow
     const d = f.downspouts, g = total(t("mod.gutters.photoPage.ds"), d.kinds);
     // (many numbers with gaps between them: past what a document's text may hold — how many, not which)
     const floors = (nos: boolean) => d.floors.map((y) => `${st(y.story)}: ${nos && y.nos?.length ? dsRange(y.nos) : y.count}`), said = floors(true).join(FACT_SEP).length > PAGE_LIMITS.str / 2 ? floors(false) : floors(true);
-    right.push({ sign: { t: "box", ink: "downspout", ...opt(x) }, ...g.head, ...(d.count !== undefined ? { ...pcs(d.count), ...(d.ft ? { more: ft(d.ft) } : {}) } : val(d.ft)), ...sub(said), b: true }, ...g.rows);
+    right.push({ ...sign("box", mine(on.ds) > chains), ...g.head, ...(d.count !== undefined ? { ...pcs(d.count), ...(d.ft ? { more: ft(d.ft) } : {}) } : val(d.ft)), ...sub(said), b: true }, ...g.rows);
   }
-  if (f.rainChain) right.push({ sign: { t: "box", ink: "downspout", ...opt(x) }, title: partWord(t, "rain_chain", ""), ...val(f.rainChain.ft), ...sub([f.rainChain.nos.length > 20 ? "" : dsRange(f.rainChain.nos)]), b: true });
+  if (f.rainChain) right.push({ ...sign("box", chains > 0), title: partWord(t, "rain_chain", ""), ...val(f.rainChain.ft), ...sub([chains > 20 || !chains ? "" : dsRange(f.rainChain.nos)]), b: true });
   if (f.corners) {
     const c = f.corners;
-    right.push({ sign: { t: "dot", ink: "corner", ...opt(x) }, title: t("mod.gutters.photoPage.corners"), ...pcs(c.count), ...sub([c.outside ? t("mod.gutters.photoPage.out", { n: c.outside }) : "", c.inside ? t("mod.gutters.photoPage.in", { n: c.inside }) : ""]), b: true });
+    right.push({ ...sign("dot", mine(on.corners) > 0), title: t("mod.gutters.photoPage.corners"), ...pcs(c.count), ...sub([c.outside ? t("mod.gutters.photoPage.out", { n: c.outside }) : "", c.inside ? t("mod.gutters.photoPage.in", { n: c.inside }) : ""]), b: true });
   }
   if (f.removal) rest.push({ title: t("mod.gutters.pr.w.system_removal"), b: true });
   for (const g of f.guard) {
@@ -83,8 +86,8 @@ function rowsOf(t: Tr, st: StoryOf, f: PartFacts, x: Opt): [PhotoRow[], PhotoRow
   if (f.splashGuard) rest.push({ title: partWord(t, "splash_guard", ""), ...pcs(f.splashGuard.count), b: true });
   return [left, right, rest];
 }
-function tables(t: Tr, st: StoryOf, f: Facts): PhotoPart[] {
-  const [left, right, also] = rowsOf(t, st, f.in, {}), more = rowsOf(t, st, f.optional, { opt: true }).flat();
+function tables(t: Tr, st: StoryOf, f: Facts, on: OnPage): PhotoPart[] {
+  const [left, right, also] = rowsOf(t, st, f.in, on, {}), more = rowsOf(t, st, f.optional, on, { opt: true }).flat();
   return [
     ...(left.length ? [{ rows: left }] : []), ...(right.length ? [{ rows: right }] : []),
     ...(also.length ? [{ title: t("mod.gutters.photoPage.also"), rows: also, wide: true as const }] : []),
@@ -95,35 +98,57 @@ function tables(t: Tr, st: StoryOf, f: Facts): PhotoPart[] {
 
 /** the picture on paper is not lower than this, pt: the tables of a very long list go over to the next sheet rather than the house gets unreadable */
 const LEAST_H = 216;
+/** …nor narrower: with less, most of the lengths have no place on it, and the tables with them take more than it gave */
+const LEAST_W = 150;
+/** the widths tried, shares of the widest one */
+const WIDTHS = [1, 0.92, 0.85, 0.78, 0.7, 0.62] as const;
+/** the same words in one line: «7: 4′ · 8: 6′» — for a sheet with no room for a row each. Too long for one text — as they were */
+function inLine(t: Tr, st: StoryOf, us: readonly Unplaced[]): PhotoPart[] {
+  const one = ([["byNo", true], ["off", false]] as const).flatMap(([k, marked]): PhotoPart[] => {
+    const own = us.filter((u) => u.marked === marked);
+    return own.length ? [{ rows: [{ title: t(`mod.gutters.photoPage.${k}`), sub: own.map((u) => (u.what === "ds" ? `${u.no} (${st(u.story)})` : `${u.no}: ${u.text}`)).join(FACT_SEP) }] }] : [];
+  });
+  return one.some((p) => p.rows[0]!.sub!.length > PAGE_LIMITS.str) ? unplacedParts(t, st, us) : one;
+}
+/** the paper: as wide as it goes while the title, the picture and the tables stay on one sheet — laid out for that width, so its words are not made smaller */
+function onePaper(parts: PhotoPart[], said: { only?: string; notes: string[] }, frame: PhotoFrame, layout: (w: number) => PhotoLayout, t: Tr, st: StoryOf): PhotoSheet {
+  const k = frame.w / frame.h, room = (more: readonly PhotoPart[]) => photoRoom({ parts: [...parts, ...more], ...said });
+  const most = Math.min(PHOTO_SHEETS.paper.w, Math.max(LEAST_W, Math.floor(Math.max(LEAST_H, room([])) * k)));
+  let best: PhotoSheet | undefined, over = Infinity;
+  for (const w of new Set(WIDTHS.map((x) => Math.max(Math.min(LEAST_W, most), Math.floor(most * x))))) {
+    const l = layout(w);
+    for (const more of l.unplaced.length ? [unplacedParts(t, st, l.unplaced), inLine(t, st, l.unplaced)] : [[]]) {
+      const n = l.h - room(more);
+      if (n < over) [best, over] = [{ ...sheetOf(t, st, l), ...(more.length ? { parts: more } : {}) }, n];
+      if (n <= 0) return best!;
+    }
+  }
+  return best!;
+}
 
 /**
- * The pages of an estimate: one, or — when its options have different work (good / better / best) — one for each. `t` — the client's language; `rough` — a length was read off
- * the photo; `source` — whose photo it is, as its owner asks to be named.
+ * The pages of an estimate: one, or — when its options have different work (good / better / best) — one for each. An option with nothing of the drawing, or whose lines do not say
+ * which of its gutters are in it, has none: why — `noPage` of `layoutDiffs`, for whoever sends the estimate. `t` — the client's language; `rough` — a length was read off
+ * the photo; `source` — whose photo it is, as its owner asks to be named; `counted` — how the lines were.
  */
-export function photoPages(t: Tr, doc: Pick<EstimateDoc, "options">, measurementId: string, drawing: Drawing, frame: PhotoFrame, o: { where?: string; rough?: boolean; source?: string } = {}): PhotoPage[] {
-  const facts = layoutFacts(doc, measurementId, drawing), st: StoryOf = (s) => (s === 4 && facts.up ? t("mod.gutters.photoPage.story4up") : storyWord(t, s));
-  return (facts.same ? facts.options.slice(0, 1) : facts.options).map((f): PhotoPage => {
-    const on = f.page, show = { runs: on.runs, ds: on.ds, optional: on.optional, corners: on.corners }, parts = tables(t, st, f);
+export function photoPages(t: Tr, doc: Pick<EstimateDoc, "options">, measurementId: string, drawing: Drawing, frame: PhotoFrame, o: { where?: string; rough?: boolean; source?: string; counted?: Counted } = {}): PhotoPage[] {
+  const facts = layoutFacts(doc, measurementId, drawing, o.counted), st: StoryOf = (s) => (s === 4 && facts.up ? t("mod.gutters.photoPage.story4up") : storyWord(t, s));
+  return (facts.same ? facts.options.slice(0, 1) : facts.options).flatMap((f): PhotoPage[] => {
+    const on = f.page;
+    if (!on) return [];
+    const show = { runs: on.runs, ds: on.ds, optional: on.optional, corners: on.corners }, parts = tables(t, st, f, on);
     const some = (is: boolean) => [...on.runs].some((id) => on.optional.has(id) === is);
     const only = on.proven && some(false) ? { only: t(some(true) ? "mod.gutters.photoPage.onlyFilled" : "mod.gutters.photoPage.only") } : {};
     const notes = [...(o.rough ? [`${t("mod.gutters.pdf.byPhoto")}.`] : []), ...(o.source ? [o.source] : [])];
-    // the paper: as wide as it goes while the title, the picture and the tables stay on one sheet — laid out for that width, so its words are not made smaller
-    const at = (w: number) => sheetOf(t, st, photoLayout(drawing, frame, { ...PHOTO_SHEETS.paper, w }, { show }));
-    let w = PHOTO_SHEETS.paper.w as number, paper: PhotoSheet | undefined;
-    for (let i = 0; i < 4; i++) {
-      const most = Math.min(PHOTO_SHEETS.paper.w, Math.floor((Math.max(LEAST_H, photoRoom({ parts: [...parts, ...(paper?.parts ?? [])], ...only, notes })) * frame.w) / frame.h));
-      if (paper && most >= w) break;
-      w = Math.min(w, most);
-      paper = at(w);
-    }
-    return {
+    const paper = onePaper(parts, { ...only, notes }, frame, (w) => photoLayout(drawing, frame, { ...PHOTO_SHEETS.paper, w }, { show }), t, st);
+    return [{
       title: t("mod.gutters.photoPage.title"),
       ...(facts.same ? {} : { option: { id: f.optionId, name: f.name } }),
       ...(on.proven ? {} : { unproven: true as const }),
       ...(o.where ? { where: o.where } : {}),
       phone: sheetOf(t, st, photoLayout(drawing, frame, PHOTO_SHEETS.phone, { show })),
-      paper: paper!,
+      paper,
       parts, ...only, notes,
-    };
+    }];
   });
 }

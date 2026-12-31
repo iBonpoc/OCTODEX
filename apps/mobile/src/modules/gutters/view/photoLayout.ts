@@ -107,7 +107,7 @@ const WAYS: readonly Pt[] = Array.from({ length: 24 }, (_, i) => [Math.cos((i * 
 const FAR = [2, 2.7, 3.5, 4.5, 6, 8, 10.5, 14, 18, 24];
 
 /** what of the drawing is shown: only these gutters and downspouts (all — no `show`), the numbers stay those of the whole drawing (`OnPage` of layoutFacts.ts) */
-export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; optional: ReadonlySet<string>; corners: "in" | "optional" | "out" }
+export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string> }
 
 export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoSheet, opts: { /** the size of the text; never under the sheet's own */ fs?: number; fmt?: LenFormat; show?: Show } = {}): PhotoLayout {
   const { runs, downspouts, corners, no, sideOf } = onPage(drawing), show = opts.show;
@@ -134,7 +134,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   // (a downspout may be in the estimate without its gutter: only the pipes are changed)
   const byRun = new Map([...drawn.map((l) => ({ ...l, sw: 0 })), ...lines].map((l) => [l.r.id, l]));
   const pipes = downspouts.filter((x) => !show || show.ds.has(x.id)).map((x) => ({ x, p: at(pointOn(byRun.get(x.runId)!.r, x.atIn)), l: byRun.get(x.runId)! }));
-  const circles = show?.corners === "out" ? [] : corners.filter((c) => !show || c.runs.every((r) => show.runs.has(r.id))).map((c) => ({ id: c.id, p: at(c.at), opt: show?.corners === "optional" || c.runs.some((r) => show?.optional.has(r.id)) }));
+  const circles = corners.filter((c) => !show || show.corners.has(c.id)).map((c) => ({ id: c.id, p: at(c.at) }));
   const marks = [...circles.map((c) => ({ p: c.p, r: sheet.corner })), ...pipes.map((d) => ({ p: d.p, r: sheet.ds }))];
 
   // ---- where a word may stand at all: inside the page, on no line and no mark; its leader over as few others as can be ----
@@ -294,7 +294,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   const items: PhotoItem[] = [
     ...[...lines].sort((p, q) => p.story - q.story).map((l): PhotoItem => ({ t: "gutter", id: l.r.id, x1: r1(l.a[0]), y1: r1(l.a[1]), x2: r1(l.b[0]), y2: r1(l.b[1]), sw: l.sw, edge: r2(sheet.line * EDGE), ink: inkOf(l.story), look: STORY_LOOK[l.story], ...opt(l.r.id) })),
     ...words.flatMap((w): PhotoItem[] => { const q = plan.get(w.key)?.lead; return q ? [{ t: "lead", of: w.of, x1: r1(q[0][0]), y1: r1(q[0][1]), x2: r1(q[1][0]), y2: r1(q[1][1]) }] : []; }),
-    ...circles.map((c): PhotoItem => ({ t: "corner", id: c.id, x: r1(c.p[0]), y: r1(c.p[1]), r: sheet.corner, ink: "corner", ...(c.opt ? { opt: true as const } : {}) })),
+    ...circles.map((c): PhotoItem => ({ t: "corner", id: c.id, x: r1(c.p[0]), y: r1(c.p[1]), r: sheet.corner, ink: "corner", ...opt(c.id) })),
     ...pipes.map((d): PhotoItem => ({ t: "downspout", id: d.x.id, x: r1(d.p[0]), y: r1(d.p[1]), r: sheet.ds, ink: "downspout", ...opt(d.x.id) })),
     ...words.flatMap(label),
   ];

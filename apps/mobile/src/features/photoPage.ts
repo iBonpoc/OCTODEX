@@ -139,8 +139,9 @@ function figSvg(f: Figure): string {
 /** the option's name and the address, when there are */
 export const underTitle = (pg: PhotoPage) => [pg.option?.name, pg.where].filter(Boolean).join(FACT_SEP);
 
-/** the layout for a screen of this width: the paper's words are smaller, so it is taken only where they come out no smaller than a phone's */
-export const sheetFor = (pg: PhotoPage, w: number): PhotoSheet => (w * F.paper.fs >= pg.paper.w * F.phone.fs ? pg.paper : pg.phone);
+/** the layout for a screen of this width: the widest one whose words come out no smaller than a phone's. (The paper of a tall photo is narrower than the phone's: blown up,
+ *  its marks would cover the house) */
+export const sheetFor = (pg: PhotoPage, w: number): PhotoSheet => (pg.paper.w > pg.phone.w && w * F.paper.fs >= pg.paper.w * F.phone.fs ? pg.paper : pg.phone);
 
 /** the only pictures the page takes: a JPEG / PNG / WebP held in the document, or our own file by https */
 export const photoSrc = (src: string | undefined): string | undefined =>
