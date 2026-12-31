@@ -138,6 +138,11 @@ exports.run = async (h) => {
   await tid("lead-job-visits").waitFor({ timeout: 8000 });
   const rows = (group) => tid(group).locator('[data-testid*="v-job"]').count();
   h.expect((await rows("lead-job-visits")) > 0 && (await rows("lead-visits")) === 0, "С5: the job's visit stands apart");
+  // the field has just taken the focus: under load a `fill("")` can miss it — clear until it is empty
+  const clear = async (id) => {
+    await input(id).fill("");
+    for (let i = 0; i < 3 && (await input(id).inputValue()); i++) await input(id).fill("");
+  };
   // ---- С6: the chain's move is made once — back on the street, nothing takes the focus away (ZIP, then the city)
   for (const steps of [1, 2]) {
     await h.go("/lead/new");
@@ -149,9 +154,9 @@ exports.run = async (h) => {
       await p.keyboard.type("Ojai");
       await p.keyboard.press("Enter");
       await focusIs("field-zip");
-      await input("new-lead-city").fill("");
+      await clear("new-lead-city");
     }
-    await input("new-lead-street").fill("");
+    await clear("new-lead-street");
     await input("new-lead-street").click();
     await p.keyboard.type("45 Elm", { delay: 40 });
     const got = [await input("new-lead-street").inputValue(), await input("new-lead-city").inputValue(), await input("field-zip").inputValue()];
