@@ -104,7 +104,7 @@ exports.run = async (h) => {
   await h.shot("run");
 
   // spec 72 С1 (#3300), #4155: the title is the gutter's kind «K-Style 5″» — the sheet's head on the phone, on top of the side column wider
-  h.expect(/^(K-Style|Half Round|Fascia|Box|Euro) \S+″$/.test((await tid(wide ? "attr-title" : "sheet-title").innerText()).trim()), "#4155: the window's title is its kind («Half Round 5″»)");
+  h.expect(/^(K-Style|Half Round|Fascia|Traditional Box|Euro) \S+″$/.test((await tid(wide ? "attr-title" : "sheet-title").innerText()).trim()), "#4155: the window's title is its kind («Half Round 5″»)");
   // a bad tape changes nothing
   await tid("attr-length-in").locator("input").fill("12"); // inches first: a valid foot typed first is a length already (v43: read at once)
   await tid("attr-length-ft").locator("input").fill("25");

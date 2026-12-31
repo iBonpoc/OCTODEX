@@ -7,7 +7,7 @@ import { useState } from "react";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { SelectField } from "@/ui/selectField";
 import { Card } from "@/ui/surfaces";
-import { GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, PROFILES, SIZES_BY_PROFILE } from "../canvas/attrs";
+import { GAUGES_BY_MATERIAL, MATERIALS, MILL_ONLY, OFFERED_PROFILES, SIZES_BY_PROFILE } from "../canvas/attrs";
 import { a, inch, k, OfferSheet, SettingsPage, useGutterSettings, v2, Warned } from "./useGutterSettings";
 
 export default function GutterSettingsPage() {
@@ -55,8 +55,8 @@ export default function GutterSettingsPage() {
 
       <OfferSheet s={s} visible={open === "shapes"} onClose={() => setOpen(null)} title={t(v2("shapesSizes"))} testID="gset-shapes-sheet" intro={t(k("offerHint"))}
         lists={[
-          { id: "gset-profiles", label: t(k("profiles")), group: "profiles", sub: null, items: PROFILES.map((p) => ({ key: p, title: t(a(`p.${p}`)) })), value: offer.profiles },
-          ...PROFILES.map((p) => ({
+          { id: "gset-profiles", label: t(k("profiles")), group: "profiles", sub: null, items: OFFERED_PROFILES.map((p) => ({ key: p, title: t(a(`p.${p}`)) })), value: offer.profiles },
+          ...OFFERED_PROFILES.map((p) => ({
             id: `gset-sizes-${p}`, label: t(k("sizesOf"), { what: t(a(`p.${p}`)) }), group: "sizes" as const, sub: p, items: SIZES_BY_PROFILE[p].map((x) => ({ key: x, title: inch(x) })), value: offer.sizes[p],
             shownIf: (d: Record<string, string[]>) => (d["gset-profiles"] ?? []).includes(p),
           })),

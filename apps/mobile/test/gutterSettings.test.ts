@@ -1,7 +1,7 @@
 /** Настройки модуля Gutters у компании (docs/specs/33-gutters-settings.md П22, M7b): чтение, умолчания, шторка от выбора компании. */
 import { describe, expect, it } from "vitest";
 import { computeGutterParts } from "@octo/estimating-engine";
-import { changeDs, changeRun, COLORS, hangerKitsFor, MATERIALS, PROFILES, SIZES_BY_PROFILE, smallerSizes, wallKitsFor, wallOf, withCurrent } from "../src/modules/gutters/canvas/attrs";
+import { changeDs, changeRun, COLORS, hangerKitsFor, MATERIALS, OFFERED_PROFILES, SIZES_BY_PROFILE, smallerSizes, wallKitsFor, wallOf, withCurrent } from "../src/modules/gutters/canvas/attrs";
 import { setCornerMethod, setDsAttrs, setRunAttrs } from "../src/modules/gutters/canvas/edit";
 import { DEFAULT_DS_ATTRS, DEFAULT_RUN_ATTRS, fromElements, toElements } from "../src/modules/gutters/canvas/model";
 import { cornerChoiceOf, findCorners, toMeasurement, type Drawing } from "../src/modules/gutters/geometry";
@@ -15,7 +15,7 @@ describe("чтение настроек", () => {
       expect(ch.offer).toEqual(MODULE_OFFER);
       expect(ch.palette).toEqual([...DEFAULT_PALETTE]);
     }
-    expect(MODULE_OFFER.profiles).toEqual([...PROFILES]);
+    expect(MODULE_OFFER.profiles).toEqual(OFFERED_PROFILES); // #5538: Euro is not offered
     expect(MODULE_OFFER.materials).toEqual([...MATERIALS]);
     // новая линия и даунспот без настроек — как раньше (DEFAULT_RUN_ATTRS / DEFAULT_DS_ATTRS)
     expect(newRunAttrs(MODULE_CHOICES)).toEqual({ ...DEFAULT_RUN_ATTRS, finish: "painted" });

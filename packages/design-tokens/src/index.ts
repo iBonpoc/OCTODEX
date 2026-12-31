@@ -386,7 +386,7 @@ export const component = {
   tileMin: 78,
   /** choice controls (DS §9, spec 56 wave 1а): a tile of `OptionTile` (≈ 100 × 76, not wider than 120 — the row stays left on 1280, А2б); the «⊖» of a repeated value — visible 22,
    *  the zone 44 (А14а); its label button — not wider than 110 (the row on 390: ⊖ 36 + label 110 + 8 + field 204) */
-  optionTile: { h: 76, maxW: 120 },
+  optionTile: { h: 76, maxW: 120, picture: 46, pictureCrop: 18, pictureLine: 2, pictureH: 96 },
   valueIcon: 22,
   valueLabelMax: 110,
   /* ---- DS §12.11 (docs/design/BUILD-SPEC.md §1, BUILD-PLAN §1 поток А; approved by the lead №21, 21.11.2026) ---- */

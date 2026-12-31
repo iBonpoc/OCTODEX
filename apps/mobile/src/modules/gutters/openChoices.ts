@@ -10,7 +10,7 @@ import { drawingOf } from "./canvas/readDrawing";
 import { anyOpen, openOf, pricedOpen, type OpenChoices } from "./canvas/undecided";
 import { gutterData } from "./data";
 import { measurementsOfEstimate } from "./estimateLink";
-import { openList } from "./openText";
+import { openList, openWords } from "./openText";
 import { jobMeasurements } from "./purchase";
 
 const DRAW = "/module/gutters/draw";
@@ -47,7 +47,7 @@ export function openNote(x: OpenMeasurement, e: Estimate): ModuleNote | null {
       ...hold(x),
       stops,
       step: (t) => t((one ? `mod.gutters.open.step.${words[0]}` : "mod.gutters.open.step.many") as DictKey),
-      unsummed: (t) => t(words.length === 1 ? "mod.gutters.open.sum1" : "mod.gutters.open.sumN", { what: words.map((w) => t(`mod.gutters.open.w.${w}` as DictKey)).join(", "), where: openFeet(e) }),
+      unsummed: (t) => t(words.length === 1 ? "mod.gutters.open.sum1" : "mod.gutters.open.sumN", { what: openWords(t, words), where: openFeet(e) }),
     },
   };
 }
