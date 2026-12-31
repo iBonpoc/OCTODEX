@@ -12,11 +12,15 @@ export const toolPressed = (now: string, tool: "line" | "ds"): "pick" | "unfold"
 /** something was picked on the drawing or let go: does the open row stand? */
 export const foldStands = (fold: FoldKind | null, picked: boolean): boolean => fold !== null && fold !== "story" && !picked;
 
-/** a kind chosen in the row: the one already chosen writes nothing; with the window «Для новых …» open (the column of a wide screen) it goes into the window's draft — what was
- *  changed there is kept, «Сохранить» is still to be pressed; else the drawing's own choice */
-export function kindChosen(same: boolean, held: { def: NewDefaults; draft: NewDefaults | null }, write: (nd: NewDefaults) => NewDefaults): { draft: NewDefaults } | { def: NewDefaults } | null {
-  if (same) return null;
-  return held.draft ? { draft: write(held.draft) } : { def: write(held.def) };
+/**
+ * A kind chosen in the row is the drawing's at once, on every width: the next one drawn is of it. With the window «Для новых …» open (the column of 820 / 1280) the window's draft
+ * takes it too — its unsaved edits are counted from the drawing's own choice (`newDirty`), so the kind is not one of them and «Не сохранять» gives back the other rows only.
+ * The kind both already have (`is`) writes nothing.
+ */
+export function kindChosen(held: { def: NewDefaults; draft: NewDefaults | null }, is: (nd: NewDefaults) => boolean, write: (nd: NewDefaults) => NewDefaults): { def: NewDefaults; draft: NewDefaults | null } | null {
+  const one = (nd: NewDefaults) => (is(nd) ? nd : write(nd));
+  if (is(held.def) && (!held.draft || is(held.draft))) return null;
+  return { def: one(held.def), draft: held.draft && one(held.draft) };
 }
 
 /** the window's draft as it is (re)opened from the row: the open one goes on, none — from what the drawing uses now */

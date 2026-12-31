@@ -2317,27 +2317,26 @@ function DrawCanvas() {
   const kindIs = (k: "line" | "ds", kind: string) => t("mod.gutters.draw.foldNew", { what: newWhat(k), kind: kind.replace(/\s+/g, " ") });
   /** the kinds of the new ones as the window «Для новых …» offers them, written by its own rules (`patchRun` / `patchDs`); a drawn «Euro» is offered to no one (#5538) */
   const kindsOf = (k: "line" | "ds") => {
-    const pickKind = (same: boolean, write: (x: NewDefaults) => NewDefaults, word: string) => {
+    const pickKind = (is: (x: NewDefaults) => boolean, write: (x: NewDefaults) => NewDefaults, word: string) => {
       foldUp();
-      const r = kindChosen(same, { def: newDef, draft: newDraft }, write);
+      const r = kindChosen({ def: newDef, draft: newDraft }, is, write);
       if (!r) return;
-      if ("draft" in r) return setNewDraft(r.draft); // the open column shows it, «Сохранить» is there
       setNewDef(r.def);
+      setNewDraft(r.draft); // the open column shows it
       sayFor(kindIs(k, word), motion.longPressMs * 3, word.replace(/\s+/g, " "));
     };
     if (k === "line") {
-      const run = runFor(ch, story, nd), open = runOpen(run).includes("profile");
       return ch.offer.profiles.filter((p) => OFFERED_PROFILES.includes(p)).map((p) => {
         const word = t(`mod.gutters.attr.p.${p}`);
-        const selected = !open && run.profile === p;
-        return { key: p, icon: PROFILE_ICON[p], word, selected, onPress: () => pickKind(selected, (x) => patchRun(ch, x, { profile: p }), word) };
+        const is = (x: NewDefaults) => { const run = runFor(ch, story, x); return !runOpen(run).includes("profile") && run.profile === p; };
+        return { key: p, icon: PROFILE_ICON[p], word, selected: is(newDef), onPress: () => pickKind(is, (x) => patchRun(ch, x, { profile: p }), word) };
       });
     }
-    const ds = dsFor(ch, nd), now = dsKindOf(ds.shape, ds.dsStyle), open = dsOpen(ds).includes("kind");
-    return dsKindsFor(ch.offer.dsStyles, now).map((x) => {
+    const kindNow = (y: NewDefaults) => { const ds = dsFor(ch, y); return dsKindOf(ds.shape, ds.dsStyle); };
+    return dsKindsFor(ch.offer.dsStyles, kindNow(newDef)).map((x) => {
       const word = t(`mod.gutters.attr.kind.${x.key}`);
-      const selected = !open && x.key === now.key;
-      return { key: x.key, icon: x.icon, word, selected, onPress: () => pickKind(selected, (y) => patchDs(ch, y, dsKindPatch(x)), word) };
+      const is = (y: NewDefaults) => !dsOpen(dsFor(ch, y)).includes("kind") && kindNow(y).key === x.key;
+      return { key: x.key, icon: x.icon, word, selected: is(newDef), onPress: () => pickKind(is, (y) => patchDs(ch, y, dsKindPatch(x)), word) };
     });
   };
   const foldRow: ToolbarFold | null = !fold || waitRead ? null

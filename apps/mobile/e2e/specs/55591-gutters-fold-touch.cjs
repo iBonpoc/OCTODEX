@@ -8,7 +8,8 @@
 const path = require("node:path");
 const { helpers } = require("../h.cjs");
 const { settle } = require("../settle.cjs");
-const { enableGutters, pastDoubleTap } = require("../gutters.cjs");
+const { enableGutters, pastDoubleTap, winClose } = require("../gutters.cjs");
+const { escOnPage, sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5", M = "e2e55591";
 
 exports.run = async (h0, env) => {
@@ -70,6 +71,42 @@ exports.run = async (h0, env) => {
       const hits = await p.evaluate(() => globalThis.__hits.filter((x) => !/toolbar-scrim/.test(x)));
       h.expect(!hits.some((x) => x.includes(target)) && p.url() === url && (await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, `${row} folded out, a tap on «${target}» only puts it away (${JSON.stringify(hits)})`);
     }
+    const bad = [];
+    const cdp = await ctx.newCDPSession(p);
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    // a slow second press: down in time, up after the time is over — still the head's, in the middle of the pressed cell and at its far edge
+    for (const [kind, edge] of [["touch", false], ["touch", true], ["mouse", false]]) {
+      if (p.url() !== url) break;
+      const at = await mid("draw-tool-line");
+      await pastDoubleTap(p);
+      await p.touchscreen.tap(...at);
+      const spot = await p.waitForFunction((far) => { const q = (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); const a = q("fold-again"), b = q("fold-head"); if (!a || !b) return null; if (!far) return [b.x + b.width / 2, b.y + b.height / 2]; const wide = a.width > a.height; return [wide ? a.x + 3 : a.x + a.width / 2, wide ? a.y + a.height / 2 : a.y + 3]; }, edge, { timeout: 4000 }).then((x) => x.jsonValue());
+      if (kind === "touch") await touch("touchStart", spot); else { await p.mouse.move(...spot); await p.mouse.down(); }
+      await p.waitForFunction((till) => performance.now() > till, await p.evaluate(() => performance.now() + 420), { timeout: 4000 });
+      if (kind === "touch") await touch("touchEnd"); else await p.mouse.up();
+      const opened = await tid("draw-new-defaults").waitFor({ timeout: 2500 }).then(() => true, () => false);
+      if (!opened) { bad.push(`a slow second press (${kind}${edge ? ", the edge" : ""}) does not open the window`); await escOnPage(p); await p.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 4000 }); } else { await winClose(p); await sheetGone(p); }
+    }
+    // the row put away by Esc under a resting finger: the scrim has left the page, its touch still ends — on no button
+    for (const target of ["draw-checks", "draw-done", "draw-back"]) {
+      const at = await mid(target);
+      await pastDoubleTap(p);
+      await p.touchscreen.tap(...(await mid("draw-tool-line")));
+      await tid("fold-head").waitFor({ timeout: 4000 });
+      await pastDoubleTap(p);
+      await p.evaluate(() => { globalThis.__hits.length = 0; });
+      await touch("touchStart", at);
+      await escOnPage(p);
+      await p.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 4000 });
+      await touch("touchEnd");
+      await pastDoubleTap(p);
+      const hits = await p.evaluate(() => globalThis.__hits);
+      if (hits.length || p.url() !== url) bad.push(`Esc under the finger on «${target}»: ${JSON.stringify(hits)}`);
+      if (p.url() !== url) break;
+      if (await p.locator('[aria-modal="true"]').locator("visible=true").count()) await pressEscUntilClosed(p);
+    }
+    h.expect(!bad.length, bad.join(" | "));
+    await pastDoubleTap(p);
     // the row away — the same tap does its work again
     await p.touchscreen.tap(...(await mid("draw-checks")));
     await p.locator('[aria-modal="true"]').locator("visible=true").first().waitFor({ timeout: 5000 });

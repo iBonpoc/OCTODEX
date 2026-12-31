@@ -187,10 +187,24 @@ function FoldRow({ fold, at, slots, gap, row, quiet, hush }: { fold: ToolbarFold
   const p = useSharedValue(reduce ? 1 : 0);
   // a quick second tap is the head's all over the cell that was pressed, not only over the head's column
   const [fresh, setFresh] = useState(true);
+  const freshTill = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const mouseUp = useRef<(() => void) | undefined>(undefined);
+  /** over in a moment: the press that ends now is heard first */
+  const unfresh = () => { clearTimeout(freshTill.current); freshTill.current = setTimeout(() => setFresh(false), motion.doubleTapMs); };
+  /** the second press may be a slow one: while it is down its place does not leave from under it — a press begun on what is gone is no press */
+  const holdFresh = () => {
+    clearTimeout(freshTill.current);
+    if (Platform.OS !== "web" || mouseUp.current) return;
+    const up = () => { off(); unfresh(); };
+    const off = () => { window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); mouseUp.current = undefined; };
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    mouseUp.current = off;
+  };
   useEffect(() => {
     if (!reduce) p.value = withTiming(1, { duration: motion.durBase, easing: Easing.bezier(...motion.easeOut) });
-    const id = setTimeout(() => setFresh(false), motion.doubleTapMs);
-    return () => clearTimeout(id);
+    unfresh();
+    return () => { clearTimeout(freshTill.current); mouseUp.current?.(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once: the row comes
   const { head, options } = fold;
   const key = `${slots.join()}|${at}|${gap}|${options.length}`;
@@ -241,7 +255,9 @@ function FoldRow({ fold, at, slots, gap, row, quiet, hush }: { fold: ToolbarFold
       </View>
       {options.slice(lay.before).map((o, i) => option(o, lay.options[lay.before + i]!))}
       {head.word && fresh ? (
-        <Pressable testID="fold-again" onPress={goOn} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...(Platform.OS === "web" ? ({ tabIndex: -1, "aria-hidden": true } as object) : null)} style={[place(lay.again), { zIndex: z.over }]} />
+        <View onStartShouldSetResponderCapture={() => { holdFresh(); return false; }} onTouchEnd={unfresh} onTouchCancel={unfresh} style={[place(lay.again), { zIndex: z.over }]}>
+          <Pressable testID="fold-again" onPress={goOn} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...(Platform.OS === "web" ? ({ tabIndex: -1, "aria-hidden": true } as object) : null)} style={{ flex: 1 }} />
+        </View>
       ) : null}
     </View>
   );

@@ -9,7 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, winSave, unpick } = require("../gutters.cjs");
+const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick, pickAttr } = require("../gutters.cjs");
 const { sheetGone, escOnPage } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -157,26 +157,66 @@ exports.run = async (h) => {
   h.expect((await tid("attr-profile-half_round").first().locator("xpath=descendant-or-self::*[@aria-checked or @aria-pressed or @aria-selected]").evaluateAll((e) => e.some((x) => ["aria-checked", "aria-pressed", "aria-selected"].some((k) => x.getAttribute(k) === "true")))), "the window has the kind chosen in the row");
   await h.shot("window");
   if (h.layout.width > 390) {
-    // the column stays beside the canvas: a kind of the row goes into its draft, its own edit is kept, nothing is the drawing's until «Сохранить»
+    // the column stays beside the canvas. A kind chosen in the row is the drawing's at once, as on a phone (review of #5559): the open column shows it and does not count it
+    // for its own unsaved edit; what was changed in the column itself still waits for «Сохранить»
     const kind = (k) => tid(`attr-profile-${k}`).first().locator("xpath=descendant-or-self::*[@aria-checked]").first().getAttribute("aria-checked");
+    const all = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => !e.deletedAt && e.measurementId === id), [KEY, new URL(p.url()).searchParams.get("m") || first.measurementId]);
+    const fresh = async (was) => { let made; for (let i = 0; i < 40 && !made; i++) { made = (await all()).find((e) => !was.includes(e.id)); if (!made) await p.waitForTimeout(100); } return made; };
+    const choose = async (cell, k) => { await open(cell); await pastDoubleTap(p); await tid(`fold-${k}`).click(); await folded(); };
+    const openWin = async () => { await pastDoubleTap(p); await p.mouse.dblclick(...(await mid("draw-tool-line"))); await tid("draw-new-defaults").first().waitFor({ timeout: 5000 }); };
+    const checks = [];
+    const say = (ok, text) => { if (!ok) checks.push(text); };
+    // the column's own edit is not the drawing's yet: the row says what is drawn now
     await tid("attr-profile-box").first().click();
     await open("draw-tool-line");
-    h.expect((await p.getByTestId("fold-box").getAttribute("aria-checked")) === "true", "the row shows the draft's kind");
-    await pastDoubleTap(p);
-    await tid("fold-fascia").click();
+    say((await p.getByTestId("fold-half_round").getAttribute("aria-checked")) === "true", "the row shows the kind the drawing uses, not the column's unsaved one");
+    await escOnPage(p);
     await folded();
-    h.expect((await kind("fascia")) === "true", "the open column shows the kind chosen in the row");
-    h.expect(!(await tid("draw-tool-line").innerHTML()).includes("NaN") && (await tid("attr-win-save").count()) === 1, "«Сохранить» is still to be pressed");
-    { const at = await mid("draw-tool-line"); await pastDoubleTap(p); await p.mouse.dblclick(...at); }
-    await folded();
-    h.expect((await kind("fascia")) === "true", "«Размер, цвет» over the open column keeps its draft");
-    await winSave(p);
+    await choose("draw-tool-line", "fascia");
+    say((await kind("fascia")) === "true", "the open column shows the kind chosen in the row");
+    say((await p.getByTestId("plate-say").count()) === 1 && (await tid("plate-say").innerText()).includes("Fascia"), "the plate says the kind chosen over the open column");
+    // «Закрыть» asks nothing: the kind is not an unsaved edit
+    await winClose(p);
+    await settle(p);
+    if (await tid("attr-win-ask-discard").count()) { say(false, "the kind of the row is not an unsaved edit of the column"); await tid("attr-win-ask-discard").first().click(); }
     await p.getByTestId("draw-new-defaults").first().waitFor({ state: "detached", timeout: 5000 });
     await open("draw-tool-line");
-    h.expect((await p.getByTestId("fold-fascia").getAttribute("aria-checked")) === "true", "saved: Fascia is the drawing's");
-    await pastDoubleTap(p);
-    await tid("fold-half_round").click();
+    say((await p.getByTestId("fold-fascia").getAttribute("aria-checked")) === "true", "the column closed: Fascia stays the drawing's");
+    await escOnPage(p);
     await folded();
+    // the column's own edit (the colour) and a kind of the row: «Не сохранять» gives back the first and leaves the second
+    const newRun = async () => p.evaluate(([k, id]) => JSON.stringify(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.measurements.find((m) => m.id === id)?.newDefaults ?? null), [KEY, first.measurementId]);
+    await openWin();
+    await choose("draw-tool-line", "k");
+    await settle(p);
+    const base = await newRun();
+    await pickAttr(p, "attr-size", "6");
+    await choose("draw-tool-line", "fascia");
+    await winClose(p);
+    await tid("attr-win-ask-discard").first().click({ timeout: 5000 }).catch(() => say(false, "the column's own edit is still asked about"));
+    await p.getByTestId("draw-new-defaults").first().waitFor({ state: "detached", timeout: 5000 });
+    await settle(p);
+    { const was = JSON.parse(base || "null")?.run, now = JSON.parse((await newRun()) || "null")?.run; say(now?.profile === "fascia" && now?.size === was?.size, `«Не сохранять»: the kind stays, the size goes back (${JSON.stringify([was?.profile, was?.size, now?.profile, now?.size])})`); }
+    // drawn right after the choice, the column open
+    await openWin();
+    await choose("draw-tool-line", "k");
+    await choose("draw-tool-line", "fascia");
+    { const was = (await all()).map((e) => e.id); await stroke(0.52); await skipLength(p); const e = await fresh(was); say(e?.kind === "run" && e.attrs.profile === "fascia", `Fascia chosen over the open column, then a stroke: ${e?.attrs?.profile}`); await unpick(p); await tid("draw-undo").getByRole("button").click(); await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.every((x) => x.id !== id || x.deletedAt), [KEY, e?.id], { timeout: 5000 }); }
+    // the column of the gutters open, a kind of the downspout
+    await openWin();
+    await pastDoubleTap(p);
+    await pickTool(p, "ds");
+    const dsWas = await tid("draw-tool-ds").locator("svg").first().innerHTML(); // (put on: its colour is the chosen one's already)
+    await choose("draw-tool-ds", "roundRibbed");
+    say((await tid("draw-tool-ds").locator("svg").first().innerHTML()) !== dsWas, "the downspout's picture in the toolbar is the chosen one at once");
+    { const was = (await all()).map((e) => e.id); const r = await p.locator(`[id="run-${first.id}"]`).first().boundingBox(); await pastDoubleTap(p); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); const e = await fresh(was); say(e?.kind === "downspout" && e.attrs.shape === "round" && e.attrs.dsStyle === "corrugated", `Corrugated Round chosen over the gutters' column is the one put: ${e?.kind} ${e?.attrs?.shape} ${e?.attrs?.dsStyle}`); await settle(p); await tid("draw-undo").getByRole("button").click(); await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.every((x) => x.id !== id || x.deletedAt), [KEY, e?.id], { timeout: 5000 }); }
+    // as it was for what follows
+    await choose("draw-tool-ds", "rectPlain");
+    await pastDoubleTap(p);
+    await pickTool(p, "line");
+    await choose("draw-tool-line", "half_round");
+    if (await tid("draw-new-defaults").count()) { await winClose(p); await p.getByTestId("draw-new-defaults").first().waitFor({ state: "detached", timeout: 5000 }); }
+    h.expect(!checks.length, checks.join(" | "));
   } else await winClose(p);
   await sheetGone(p);
 

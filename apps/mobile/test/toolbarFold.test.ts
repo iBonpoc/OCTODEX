@@ -6,7 +6,7 @@ import { es } from "../src/i18n/es";
 import { foldLayout, foldLines, foldWordW, linesOf, type FoldSpan } from "../src/ui/toolbarFold";
 import { plateBox } from "../src/modules/gutters/draw/dropFrame";
 import { DS_KINDS, dsKindPatch, dsKindsFor, OFFERED_PROFILES } from "../src/modules/gutters/canvas/attrs";
-import { patchDs, patchRun, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
+import { newDirty, patchDs, patchRun, type NewDefaults } from "../src/modules/gutters/canvas/toolDefaults";
 import { draftFor, foldStands, kindChosen, toolPressed } from "../src/modules/gutters/draw/toolRow";
 import { MODULE_CHOICES } from "../src/modules/gutters/settings";
 
@@ -114,18 +114,36 @@ describe("the row's state (#5559)", () => {
   });
   const def = patchRun(MODULE_CHOICES, {}, { profile: "k" });
   const fascia = (nd: NewDefaults) => patchRun(MODULE_CHOICES, nd, { profile: "fascia" });
+  const isFascia = (nd: NewDefaults) => nd.run?.profile === "fascia";
   it("the kind already chosen writes nothing at all", () => {
     let wrote = 0;
-    expect(kindChosen(true, { def, draft: null }, (x) => { wrote++; return x; })).toBeNull();
-    expect(kindChosen(true, { def, draft: def }, (x) => { wrote++; return x; })).toBeNull();
+    const write = (x: NewDefaults) => { wrote++; return x; };
+    expect(kindChosen({ def: fascia(def), draft: null }, isFascia, write)).toBeNull();
+    expect(kindChosen({ def: fascia(def), draft: fascia(def) }, isFascia, write)).toBeNull();
     expect(wrote).toBe(0);
   });
-  it("no window — the drawing's own choice; the window «Для новых …» open — its draft, with what was changed there kept", () => {
-    expect(kindChosen(false, { def, draft: null }, fascia)).toMatchObject({ def: { run: { profile: "fascia" } } });
-    const draft = patchRun(MODULE_CHOICES, def, { color: "brown" });
-    const r = kindChosen(false, { def, draft }, fascia);
-    expect(r).toMatchObject({ draft: { run: { profile: "fascia", color: "brown" } } });
-    expect(r).not.toHaveProperty("def");
+  it("the drawing's at once, the window «Для новых …» open or not; what was changed in the window stays its only unsaved edit", () => {
+    expect(kindChosen({ def, draft: null }, isFascia, fascia)).toMatchObject({ def: { run: { profile: "fascia" } }, draft: null });
+    const same = kindChosen({ def, draft: def }, isFascia, fascia)!;
+    expect(newDirty(same.draft, same.def)).toBe(false);
+    const own = kindChosen({ def, draft: patchRun(MODULE_CHOICES, def, { color: "brown" }) }, isFascia, fascia)!;
+    expect(own.draft?.run).toMatchObject({ profile: "fascia", color: "brown" });
+    expect(own.def.run?.profile).toBe("fascia");
+    expect(own.def.run?.color).toBe(def.run?.color);
+    expect(newDirty(own.draft, own.def)).toBe(true);
+  });
+  it("the window has the kind as its own unsaved edit: chosen in the row it is the drawing's too, and the kind of the drawing chosen again goes back into the window", () => {
+    const inWindow = kindChosen({ def, draft: fascia(def) }, isFascia, fascia)!;
+    expect(newDirty(inWindow.draft, inWindow.def)).toBe(false);
+    const back = kindChosen({ def, draft: fascia(def) }, (x) => x.run?.profile === "k", (x) => patchRun(MODULE_CHOICES, x, { profile: "k" }))!;
+    expect(back.def).toBe(def);
+    expect(back.draft?.run?.profile).toBe("k");
+  });
+  it("the gutters' window open, a kind of the downspout: the drawing's and the draft's, so «Сохранить» keeps it", () => {
+    const x = DS_KINDS[3], r = kindChosen({ def, draft: patchRun(MODULE_CHOICES, def, { color: "brown" }) }, () => false, (nd) => patchDs(MODULE_CHOICES, nd, dsKindPatch(x)))!;
+    expect(r.def.ds).toMatchObject({ shape: "round", dsStyle: "corrugated" });
+    expect(r.draft?.ds).toMatchObject({ shape: "round", dsStyle: "corrugated" });
+    expect(r.draft?.run?.color).toBe("brown");
   });
   it("«Размер, цвет» over the open window goes on with its draft; none — from what the drawing uses now", () => {
     const draft = patchRun(MODULE_CHOICES, def, { color: "brown" });
