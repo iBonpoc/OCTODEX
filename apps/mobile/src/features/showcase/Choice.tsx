@@ -126,6 +126,8 @@ export function ChoiceSection() {
         {/* a trade module's window (#2980): four tiles with icons and «Rain Chain» in a second row (#495 а), no action */}
         <T v="caption" tone="mut">{t("ds.ch.tile.kindHint")}</T>
         <OptionTiles
+          // #5538: the drawing is the choice — the large picture
+          picture
           testID="showcase-option-tile-kind"
           label={t("ds.ch.tile.kindLabel")}
           items={[

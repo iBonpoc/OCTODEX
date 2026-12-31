@@ -327,6 +327,10 @@
   --component-tile-min: 78px;
   --component-option-tile-h: 76px;
   --component-option-tile-max-w: 120px;
+  --component-option-tile-picture: 46;
+  --component-option-tile-picture-crop: 18;
+  --component-option-tile-picture-line: 2;
+  --component-option-tile-picture-h: 96;
   --component-value-icon: 22;
   --component-value-label-max: 110;
   --component-list-row-h: 56px;
