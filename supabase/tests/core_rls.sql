@@ -31965,6 +31965,11 @@ update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-0
 select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000003'), 'T830 the author removes his own');
 update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000003';
 
+:as_sales830
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001';
+select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000001'), 'T830 sales remove any copy, as the office does');
+update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000001';
+
 -- a technician who is not on it, a subcontractor on the very visit, another company: nothing
 :as_tech2_a
 select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a technician without the measurement: no copy');
