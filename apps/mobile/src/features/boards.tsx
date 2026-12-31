@@ -57,7 +57,8 @@ export function useEstimateList(q: string, allDone: boolean, onAllDone: () => vo
     const cut = g === "done" && !allDone && !q.trim() && rows.length > DONE_SHOWN;
     return {
       key: g,
-      title: `${t(`card.group.${g}` as DictKey)} · ${rows.length}`,
+      title: t(`card.group.${g}` as DictKey),
+      count: rows.length,
       rows: cut ? rows.slice(0, DONE_SHOWN) : rows,
       all: cut ? { label: t("proto.money.all"), onPress: onAllDone } : undefined,
     };

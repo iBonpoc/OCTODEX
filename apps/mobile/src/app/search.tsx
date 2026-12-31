@@ -87,7 +87,8 @@ export default function Search() {
     const cut = current === "all" ? hits.slice(0, SEARCH_PER_GROUP) : hits;
     return {
       key: g,
-      title: `${t(GROUP[g].label)} · ${hits.length}`,
+      title: t(GROUP[g].label),
+      count: hits.length,
       rows: cut,
       all: hits.length > cut.length ? { label: t("proto.client.all"), onPress: () => setScope(g) } : undefined,
     };

@@ -126,7 +126,7 @@ function LeadsList() {
       : [
           { key: "action", title: t("card.group.action"), help: helpAction, rows: list.filter(urgent) },
           { key: "work", title: t("card.group.inWork"), help: helpWork, rows: list.filter((l) => !urgent(l)) },
-        ];
+        ].map((g) => ({ ...g, count: g.rows.length }));
 
   const call = (l: Lead) => dial(cleanPhone(l.phone), () => setCalling(l));
   const sms = (l: Lead) => {
