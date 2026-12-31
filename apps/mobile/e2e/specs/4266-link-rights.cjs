@@ -19,7 +19,7 @@ exports.run = async (h) => {
   await h.go("/estimate/e6");
   await tid("est-act-pdf").waitFor({ timeout: 8000 });
   const dir = await menu();
-  h.expect(dir[dir.length - 1] === "est-act-revoke", `the director: «Отозвать ссылку» last (${dir.join(", ")})`);
+  h.expect(dir.slice(-2).join() === "est-act-revoke,est-act-delete", `the director: «Отозвать ссылку», then «Удалить» (#5432) last (${dir.join(", ")})`);
 
   await h.seed("octo.role.v1", "tech");
   await h.go("/estimate/e6");

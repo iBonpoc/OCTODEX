@@ -58,6 +58,7 @@ export function stuckKindKey(kind: string): DictKey {
     case "job": case "jobLine": return "sync.kind.job";
     case "visit": case "photo": return kind === "visit.pay" ? "sync.kind.money" : "sync.kind.visit";
     case "task": case "calendarEvent": return "sync.kind.task";
+    case "trash": return "c5432.trash";
     default: return "sync.kind.other";
   }
 }

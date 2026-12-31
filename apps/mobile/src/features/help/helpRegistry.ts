@@ -19,6 +19,8 @@ export interface HelpEntry {
   tech?: DictKey;
   /** необязательно: «Изменить в настройках» / «Открыть …» — куда ведёт кнопка в «?» */
   to?: { href: Href; label: DictKey };
+  /** второй путь, рядом с первым в одном ряду (#5432: у «Корзины» — «Лиды» и «Сметы»); только вместе с `to` */
+  also?: { href: Href; label: DictKey };
 }
 
 /** реестр «?»: id → текст и ссылка. Тексты — те же ключи, что были у экранов (смены текстов этим шагом нет) */
@@ -105,19 +107,22 @@ export const HELP = {
   supplier: { body: "c5280.supplier", to: { href: "/catalog", label: "helpscr.to.catalog" } },
   report: { body: "c5280.report", to: { href: "/invoice", label: "helpscr.to.invoices" } },
   creditNote: { body: "c5280.creditNote", to: { href: "/invoice", label: "helpscr.to.invoices" } },
+  // #5432: «Корзина»
+  trash: { body: "c5432.help", tech: "c5432.helpTech", to: { href: "/leads", label: "sales.leads" }, also: { href: "/estimates", label: "c5432.f.estimate" } },
 } as const satisfies Record<string, HelpEntry>;
 
 export type HelpId = keyof typeof HELP;
 
 /** то, что принимает `Screen help` */
-export type ScreenHelp = string | { body: string; to: { href: Href; label?: string } };
+export type ScreenHelp = string | { body: string; to: { href: Href; label?: string }; also?: { href: Href; label?: string } };
 
 /** запись реестра на языке `t` (чистая: её гоняет сторож; `reg` — подмена реестра в тестах) */
 export function resolveHelp(id: HelpId, t: (key: DictKey) => string, reg: Record<string, HelpEntry> = HELP, canOpen: (href: string) => boolean = () => true, tech = false): ScreenHelp {
   const e: HelpEntry = reg[id];
   const body = t((tech && e.tech) || e.body);
   // the link goes only to a screen this role may open (a technician is never sent to «нет доступа»)
-  return e.to && canOpen(String(e.to.href)) ? { body, to: { href: e.to.href, label: t(e.to.label) } } : body;
+  const [to, also] = [e.to, e.also].filter((x) => !!x && canOpen(String(x.href))).map((x) => ({ href: x!.href, label: t(x!.label) }));
+  return to ? { body, to, ...(also ? { also } : {}) } : body;
 }
 
 /** куда роль может перейти из «?»: маршрут открыт И на экране не «Нет доступа» (список счетов мастеру закрыт самим экраном) */
@@ -140,6 +145,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "figures/[metric].tsx": { ids: ["figures"] },
   "help.tsx": { ids: ["support"] },
   "settings/delete-account.tsx": { ids: ["deleteAccount"] },
+  "settings/trash.tsx": { ids: ["trash"] },
   "company/checklists.tsx": { ids: ["checklists"] },
   "company/checklist/[id].tsx": { ids: ["checklist"] },
   "company/intake.tsx": { ids: ["intake"] },

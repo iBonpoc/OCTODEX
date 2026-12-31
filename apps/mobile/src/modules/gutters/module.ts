@@ -72,6 +72,7 @@ const gutters: ModuleDef = {
   trades: ["gutters"],
   // #4472 (#4471): the lead's step from its drawing — «Сделать смету» / «Обновить смету»; «Отправить смету» after it is the core's
   estimateThings: (e) => measurementIdsOf(e),
+  measured: (of, data) => asGutterData(data).measurements.some((m) => (!!of.leadId && m.leadId === of.leadId) || (!!m.propertyId && !!of.propertyIds?.includes(m.propertyId))),
   leadStep: (lead, db, data) => gutterLeadStep(view, lead, db, data),
   places: {
     // everyone who measures (П11): owner, admin, office, sales, tech; a subcontractor has no measuring role here

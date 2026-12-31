@@ -13,7 +13,7 @@ import { canSeeLead, canSeeLeadCost, filterLeads, isClosedLead, isOpenLead, lead
 import { leadSettingsOf } from "@/features/leadSettings";
 import { cleanPhone, smsHref } from "@/features/contactLinks";
 import { useDialThenAsk } from "@/features/comms/dial";
-import { CloseSheet } from "@/features/lead/LeadParts";
+import { CloseSheet } from "@/features/lead/CloseSheet";
 import { CallResultSheet } from "@/features/lead/LeadSheets";
 import { leadRowLine, leadWaitLabel, leadWaitPlace } from "@/features/lead/leadRows";
 import { ReplySheet, useTick } from "@/features/sheets";
@@ -24,6 +24,7 @@ import { useToast } from "@/ui/overlays";
 import { Empty } from "@/ui/surfaces";
 import type { SwipeAction } from "@/ui/swipeRow";
 import { ListScreen } from "@/ui/templates";
+import { canTrash, trashBlock } from "@/features/trash";
 import { useHelp } from "@/features/help/useHelp";
 
 /** one strip (design/gorix-ds/GORIX-DS.md §12.11 «Лиды»): the open ones, then by the funnel, the snoozed, the archive; «Мои» only for a team */
@@ -135,10 +136,12 @@ function LeadsList() {
         ? [{ key: "mail", label: t("co.email"), icon: "mail", onPress: () => setReply(l.id), testID: `lead-row-mail-swipe-${l.id}` }]
         : [];
     const swipeRight: SwipeAction[] = isOpenLead(l)
-      ? [{ key: "archive", label: t("swipe.archive"), icon: "box", tone: "bad", onPress: () => setClosing(l), testID: `lead-row-archive-${l.id}` }]
+      ? [{ key: "archive", label: t("c5432.close"), icon: "close", onPress: () => setClosing(l), testID: `lead-row-archive-${l.id}` }]
       : isClosedLead(l)
         ? [{ key: "reopen", label: t("swipe.reopen"), icon: "undo", onPress: () => toast.show(t("lead.reopened", { name: l.name }), store.reopenLead(l.id)), testID: `lead-row-reopen-${l.id}` }]
         : [];
+    // #5432: a lead with nothing on it is deleted right from the row (long press, a swipe)
+    if (canTrash(db, role, "lead", l.id) && !trashBlock(db, "lead", l.id)) swipeRight.push({ key: "delete", label: t("c5432.delete"), icon: "trash", tone: "bad", onPress: () => toast.show(t("c5432.gone.lead"), store.trashRecords("lead", [l.id])), testID: `lead-row-delete-${l.id}` });
     const sv = leadStatusView[l.status];
     return {
       key: l.id,
@@ -194,8 +197,11 @@ function LeadsList() {
         groups={groups}
         aside={openL ? <LeadAside key={openL.id} id={openL.id} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
         row={row}
-        more={role === "director" ? [{ key: "settings", label: t("co.leads.title"), icon: "settings", testID: "leads-more-settings" }] : undefined}
-        onMore={() => router.push("/company/leads")}
+        more={[
+          { key: "trash", label: t("c5432.trash"), icon: "trash" as const, testID: "leads-more-trash" },
+          ...(role === "director" ? [{ key: "settings", label: t("c5432.leadSettings"), icon: "settings" as const, testID: "leads-more-settings" }] : []),
+        ]}
+        onMore={(k) => router.push(k === "trash" ? "/settings/trash" : "/company/leads")}
         empty={
           <Empty
             icon="leads"

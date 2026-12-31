@@ -1,7 +1,7 @@
 /**
  * e2e 472 — #2003 (founder 17.11: «я загрузил логотип, а он какой-то растянутый»). Every view, by testID and the store.
  * С1 ДАНО «Логотип и цвет», КОГДА загружен широкий логотип 800 × 200, ТОГДА сохранён 256 × 64 — не квадрат (было 256 × 256).
- * С2 ДАНО логотип есть, ТОГДА кнопка удаления — «Удалить логотип», а не «Удалить из каталога».
+ * С2 ДАНО логотип есть, ТОГДА кнопка удаления — «Удалить логотип», а не «Удалить».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -38,6 +38,6 @@ exports.run = async (h) => {
   h.expect(size.w === 256 && size.h === 64, `С1 a wide logo stays wide: 256 × 64, not a square (${JSON.stringify(size)})`);
   // С2: its own words for removing
   h.expect((await tid("co-group-logo").getByRole("button", { name: "Удалить логотип" }).count()) === 1, "С2 «Удалить логотип»");
-  h.expect((await p.getByRole("button", { name: "Удалить из каталога" }).count()) === 0, "С2 not «Удалить из каталога»");
+  h.expect((await p.getByRole("button", { name: "Удалить", exact: true }).count()) === 0, "С2 not «Удалить»");
   await h.shot("wide-logo");
 };

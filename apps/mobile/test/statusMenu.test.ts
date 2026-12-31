@@ -21,27 +21,27 @@ describe("StatusMenu: how the badge opens", () => {
 
 describe("StatusMenu: the rows of the lead's menu (DS А10, «Лид new»)", () => {
   const items = [
-    { key: "close", title: "Закрыть лид", danger: true, next: true },
+    { key: "remove", title: "Удалить", danger: true, next: true },
     { key: "replied", title: "Отметить: на связи" },
     { key: "client", title: "Сделать клиентом", next: true },
     { key: "snooze", title: "Отложить до", next: true },
   ];
   const rows = statusMenuRows(items);
   it("verbs in the given order, the dangerous one last", () => {
-    expect(rows.map((r) => r.key)).toEqual(["replied", "client", "snooze", "close"]);
+    expect(rows.map((r) => r.key)).toEqual(["replied", "client", "snooze", "remove"]);
     expect(rows[3]!.destructive).toBe(true);
   });
   it("no checks ever — the items are commands", () => {
     expect(rows.every((r) => r.selected === false)).toBe(true);
   });
   it("«›» only on an item that opens the next step; the status that changes at once has nothing", () => {
-    expect(rows.filter((r) => r.next).map((r) => r.key)).toEqual(["client", "snooze", "close"]);
+    expect(rows.filter((r) => r.next).map((r) => r.key)).toEqual(["client", "snooze", "remove"]);
     expect(rows.find((r) => r.key === "replied")!.next).toBe(false);
   });
   it("the screen reader hears what happens: the step, the danger; nothing on a change done at once", () => {
     expect(rows.find((r) => r.key === "replied")!.hints).toEqual([]);
     expect(rows.find((r) => r.key === "client")!.hints).toEqual(["next"]);
-    expect(rows.find((r) => r.key === "close")!.hints).toEqual(["next", "danger"]);
+    expect(rows.find((r) => r.key === "remove")!.hints).toEqual(["next", "danger"]);
   });
   it("a line between given groups; the dangerous group's line is the menu's own", () => {
     const g = statusMenuRows([

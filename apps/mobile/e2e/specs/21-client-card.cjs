@@ -105,7 +105,7 @@ exports.run = async (h) => {
   await vis("client-header-status-archived").click();
   await vis("client-archive-yes").click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.customers.find((c) => c.id === "c1")?.status === "archived", null, { timeout: 5000 });
-  h.expect(/Неактивный/.test(await inner("client-header-status")), "archived («Неактивный», #3040) from the menu");
+  h.expect(/В архиве/.test(await inner("client-header-status")), "archived («В архиве», #5432) from the menu");
   await vis("client-header-status").click();
   await vis("client-header-status-do_not_service").click();
   await h.sheet().getByPlaceholder("Почему не обслуживаем").waitFor({ timeout: 5000 });

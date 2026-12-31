@@ -125,13 +125,15 @@ exports.run = async (h) => {
   h.expect(!(await has("showcase-status-menu-replied-next")), `С1 ${L}: a change done at once has no «›»`);
   for (const k of ["client", "snooze", "close"]) h.expect(await has(`showcase-status-menu-${k}-next`), `С1 ${L}: «${k}» opens a step — «›»`);
   h.expect((await p.locator('[role="menuitem"][aria-selected="true"]').locator("visible=true").count()) === 0, `С1 ${L}: no checks — the items are commands`);
-  const red = await p.evaluate(() => {
-    const row = [...document.querySelectorAll('[data-testid="showcase-status-menu-close"]')].find((e) => e.getBoundingClientRect().height > 0);
-    const word = row && [...row.querySelectorAll("*")].find((e) => e.childNodes.length === 1 && e.textContent === "Закрыть лид");
-    const icon = row && row.querySelector("svg [stroke]");
-    return word && icon ? [getComputedStyle(word).color, getComputedStyle(icon).stroke] : null;
-  });
-  h.expect(red && red[0] === red[1], `С1 ${L}: the dangerous item's icon is red as its word (${red})`);
+  // #5432 (founder 25.12): «Закрыть лид» is not red — its icon is of the same colour as the others'
+  const strokes = await p.evaluate(() =>
+    ["close", "replied"].map((k) => {
+      const row = [...document.querySelectorAll(`[data-testid="showcase-status-menu-${k}"]`)].find((e) => e.getBoundingClientRect().height > 0);
+      const icon = row && row.querySelector("svg [stroke]");
+      return icon ? getComputedStyle(icon).stroke : null;
+    }),
+  );
+  h.expect(strokes[0] && strokes[0] === strokes[1], `С1 ${L}: «Закрыть лид» is not red (${strokes})`);
   await h.shot("status-menu");
   await tid("showcase-status-menu-replied").click();
   await tid("toast-undo").waitFor({ timeout: 4000 });

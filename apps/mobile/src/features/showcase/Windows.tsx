@@ -4,7 +4,10 @@ import { View } from "react-native";
 import { component, motion, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
-import { HelpButton, Sheet, SheetScroll, useSheetClose } from "@/ui/overlays";
+import { HelpButton, Sheet, SheetScroll, useSheetClose, useToast } from "@/ui/overlays";
+import { MoreButton } from "@/ui/templates/parts";
+import { WhyNotSheet, type WhyNot } from "@/ui/whyNotSheet";
+import { localUndo } from "@/data/undo";
 import { ToggleRow } from "@/ui/toggleRow";
 import { T } from "@/ui/primitives";
 import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
@@ -23,7 +26,7 @@ import { companyForPortal, type PortalData } from "@/cloud/portal";
 import { useStore } from "@/data/store";
 import { APP_NAME } from "@/config/product";
 
-type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help";
+type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help" | "delete";
 
 /** the third step of the chain: mounted by the owner's condition and recreated at each opening — the way a sheet is meant to be mounted */
 function ChainSheetC({ visible, onExited, onClose }: { visible: boolean; onExited: () => void; onClose: () => void }) {
@@ -70,6 +73,8 @@ export function WindowsSection() {
   const { t, lang } = useI18n();
   const store = useStore();
   const [open, setOpen] = useState<Which>(null);
+  const toast = useToast();
+  const [whyNot, setWhyNot] = useState<WhyNot | null>(null);
   const [edited, setEdited] = useState(false); // «Закрыть | Сохранить»: the sheet has an unsaved edit
   const [page, setPage] = useState(1);
   const [item, setItem] = useState<string | null>(null); // the owner that empties its data when it closes
@@ -163,6 +168,34 @@ export function WindowsSection() {
         <T v="caption" tone="mut">{t("ds.help.hint")}</T>
         </View>
       </Card>
+      {/* #5432 (DS Б1, Б4, Б7): «Удалить» of «⋯» — may be, may not (the reason under the word); the sheet's «⋯» */}
+      <Card>
+        <View testID="showcase-delete" style={{ gap: space[2] }}>
+          <RowView style={{ gap: space[2], alignItems: "center", minHeight: component.button.hit }}>
+            <T v="heading" style={{ flexShrink: 1 }}>{t("c5432.ds.title")}</T>
+            <HelpButton title={t("c5432.ds.title")} text={t("c5432.ds.help")} to={{ href: "/leads", label: t("c5432.f.lead") }} also={{ href: "/estimates", label: t("c5432.f.estimate") }} testID="showcase-delete-help" />
+          </RowView>
+          <Button testID="showcase-delete-open" label={t("c5432.ds.open")} variant="secondary" onPress={() => setOpen("delete")} />
+        </View>
+      </Card>
+      <Sheet
+        visible={open === "delete"}
+        onClose={close}
+        title={t("c5432.kind.task")}
+        more={
+          <MoreButton
+            testID="showcase-delete-more"
+            items={[
+              { key: "no", label: t("c5432.delete"), icon: "trash", destructive: true, undoable: true, dim: true, note: t("c5432.note.estimate"), testID: "showcase-delete-no" },
+              { key: "yes", label: t("c5432.delete"), icon: "trash", destructive: true, undoable: true, testID: "showcase-delete-yes" },
+            ]}
+            onMore={(k) => (setOpen(null), k === "yes" ? toast.show(t("c5432.gone.task"), localUndo(() => setOpen("delete"))) : setWhyNot({ title: t("c5432.cant"), text: t("c5432.why.estimate") }))}
+          />
+        }
+      >
+        <T v="body">{t("c5432.ds.body")}</T>
+      </Sheet>
+      <WhyNotSheet why={whyNot} onClose={() => setWhyNot(null)} />
       <Card>
         {row("fit", t("ds.sheet.fit"), t("ds.sheet.fitHint"))}
         {row("footer", t("ds.sheet.footer"), t("ds.sheet.footerHint"))}
