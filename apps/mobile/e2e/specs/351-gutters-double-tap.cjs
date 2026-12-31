@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool, unpick } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -151,6 +151,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   const ends = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const rightEnd = ends.sort((u, v) => v[0] - u[0])[0];
+  await unpick(p); // (#5546: an end picked by itself makes the gutter longer)
   await stroke(rightEnd, [rightEnd[0], rightEnd[1] + 90]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 2, KEY, { timeout: 8000 });
   await svg().locator('[id^="c:"]').first().waitFor({ timeout: 5000 });
