@@ -4,7 +4,7 @@
  */
 import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
+import { forgotPrice, lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -99,8 +99,9 @@ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPri
   return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
 }
 
-/** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
-export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible"> & { source?: unknown }): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l); // #5314: one that waits for a choice says «Не выбрано»
+/** «Нет цены» (DS §8.3, spec §11.2.2; #5571): a $0 line the client sees whose price was forgotten (`forgotPrice`) — a soft warning; «Сохранить» is
+ *  not blocked. A line typed by hand or an expense at $0 is as the person made it; #5314: one that waits for a choice says «Не выбрано» */
+export const noPrice = (l: CustomLine, catalog?: readonly CatalogItem[]): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l) && forgotPrice(l, catalog);
 
 /**
  * «расход $280.00» of a line with a cost and no price, hidden or not (DS §8.3, spec §11.2.3; founder 26.12): what the line costs

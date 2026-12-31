@@ -445,6 +445,20 @@ export function lineMarks(l: CustomLine): LineMark[] {
 }
 
 /**
+ * #5571 (founder 31.12: an expense is a plain line, nothing to warn about): the price of a $0 line was FORGOTTEN — a mark says so (not chosen yet,
+ * «нет цены»), a module wrote the line, or its item of the price list has a price. A line typed by hand and an expense of the price list
+ * (a cost, no price) are $0 because the person wants it. `catalog` — the price list as it is now; without it the marks and the module say all.
+ */
+export function forgotPrice(l: CustomLine, catalog: readonly CatalogItem[] = []): boolean {
+  if (unpricedLine(l)) return true;
+  if (l.unitPriceCents !== 0) return false;
+  const it = l.catalogItemId ? catalog.find((x) => x.id === l.catalogItemId) : undefined;
+  const price = it ? (it.kind === "kit" ? kitPrice(it, [...catalog]) : catalogUnitPrice(it)) : 0;
+  // an expense of the price list put in the place of a module's line keeps the module's mark: an expense all the same
+  return price > 0 || (isSource(l.source) && !(it && isExpense(price, catalogUnitCost(it))));
+}
+
+/**
  * The check before sending (C5, spec 33 П23.9): lines of EVERY option and add-on (the client sees them all) that still
  * have no price, a test price, or are no longer in the module's data. Reads only the core flags (lineMarks) — the core
  * never asks a module. A line with quantity 0 never reaches the client, so it never stops a send.

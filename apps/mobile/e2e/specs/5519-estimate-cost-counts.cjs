@@ -21,9 +21,9 @@ exports.run = async (h) => {
   await h.go("/estimate/new?id=e-5519");
   await tid("est-line-ads").waitFor({ timeout: 8000 });
 
-  // an expense the client still sees: counted, and the line says so beside «Нет цены»
+  // an expense the client still sees: counted, and the line says so; typed by hand, it asks for no price (#5571)
   await says("est-spend-ads", /250\.00/, "the line says its expense");
-  await says("est-line-ads", /Нет цены/, "a line the client sees still asks for a price");
+  h.expect(!/Нет цены/.test(await flat("est-line-ads")), "an expense asks for no price");
   await says("est-tot-own", /Прибыль \$881\.60 Себестоимость не вписана: 1$/, "the ads are taken off, the salary has no cost yet");
 
   // the cost typed: the totals change while the field is in focus

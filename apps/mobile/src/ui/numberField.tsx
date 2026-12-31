@@ -16,6 +16,7 @@ import {
   parseBps,
   parseCents,
   parseQuantity,
+  parseSpent,
   parseWhole,
   valueBefore,
   type NumberKind,
@@ -68,6 +69,8 @@ export type NumberFieldProps = Common &
         onClear?: () => void;
         /** #5146: here $0 means «none» (a price not set) — the field stands empty, «$», as an unknown cost does; «0» typed goes on blur */
         zeroEmpty?: boolean;
+        /** #5571: what is spent — «−800» is 800 (`parseSpent`); never for a client's price */
+        spent?: boolean;
       }
     | { kind: "percent"; bps: number; onChange: (bps: number) => void }
     | { kind: "qty"; qty: string; onChange: (qty: string) => void }
@@ -85,7 +88,7 @@ type Spec = {
 function specOf(p: NumberFieldProps): Spec {
   switch (p.kind) {
     case "money":
-      return { value: p.cents as number, parse: parseCents, toText: (v) => (v === undefined || (p.zeroEmpty && v === 0) ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
+      return { value: p.cents as number, parse: p.spent ? parseSpent : parseCents, toText: (v) => (v === undefined || (p.zeroEmpty && v === 0) ? "" : formatCents(v as number)), empty: p.onClear ? undefined : 0, emit: (v) => p.onChange(v as number) };
     case "percent":
       return { value: p.bps, parse: parseBps, toText: (v) => formatBps(v as number), empty: 0, emit: (v) => p.onChange(v as number) };
     case "qty":

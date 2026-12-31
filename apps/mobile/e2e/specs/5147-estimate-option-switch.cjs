@@ -10,10 +10,17 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const vis = (sel) => p.locator(sel).locator("visible=true");
+  // «No price»: a service of the price list that has a price, at $0 here — forgotten (#5571)
+  await h.go("/today");
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.catalog.push({ id: "i5147", kind: "service", name: "No price", unit: "ea", priceCents: 1000 });
+  await h.seed("octo.db.v5", raw);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
-  await line.addCustom(h, "No price", 0);
+  await line.addCatalog(h, "No price", "No price");
+  await vis('[data-testid^="est-price-"] input').first().fill("0");
+  await line.fold(h);
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));

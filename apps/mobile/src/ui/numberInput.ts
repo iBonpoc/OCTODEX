@@ -77,6 +77,12 @@ export function parseCents(text: string): Parsed<number> {
     return v === null || v > MAX_CENTS ? { state: "bad" } : { state: "ok", value: v };
   });
 }
+/** #5571: what is spent — a minus before it says the same («-800», «−800» → 800); a minus alone is unfinished. Only for a cost, never a client's price */
+export function parseSpent(text: string): Parsed<number> {
+  const s = text.replace(/^(\s*\$?\s*)[-−–]/, "$1");
+  const p = parseCents(s);
+  return s !== text && p.state === "empty" ? { state: "partial" } : p;
+}
 export function parseBps(text: string): Parsed<number> {
   return parseWith<number>(cleanPercent(text), (c) => {
     if (fracDigits(c) > 2) return { state: "bad" };

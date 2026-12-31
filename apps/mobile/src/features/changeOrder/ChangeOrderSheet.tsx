@@ -321,6 +321,7 @@ export function ChangeOrderSheet({
                       }
                       minus={minus.has(l.id)}
                       costsVisible={false}
+                      priceList={db.catalog}
                       form={form}
                       api={api}
                       autoFocus={fresh === l.id ? "name" : "qty"}
