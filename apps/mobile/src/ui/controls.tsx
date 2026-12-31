@@ -876,7 +876,7 @@ export function TextField({
   // #3430 / #5481: the floating label is every field's own — never on a search, on the one big value of a sheet, or where `float={false}`
   const group = useInGroup();
   const head = LOOK === "A" && (!!headline || !!big);
-  const inB = LOOK === "B" && type !== "search";
+  const inB = LOOK === "B" && type !== "search" && !group && float && !!label;
   const isFloat = !head && !group && float && !!label && (!big || inB) && type !== "search";
   const [focused, setFocused] = useState(false);
   // a multi-line field grows with its text (the browser's textarea does not by itself)
@@ -1223,6 +1223,8 @@ export function TextField({
           containerStyle={{
             // the frame's border counts: the button must not stretch the field past `h`
             marginVertical: (Math.min(h - component.hairline * 2, sizes.hitMin) - sizes.hitMin) / 2,
+            // B: поле с подписью внутри — значок не растит рамку
+            ...(inB ? { marginTop: -(isFloat && label ? space[5] : restB), marginBottom: -space[1] } : null),
             marginRight: i === all.length - 1 ? -space[3] : 0,
             marginLeft: i > 0 ? -space[2] : 0,
             alignSelf: multi ? "flex-start" : "center",
@@ -1300,7 +1302,7 @@ export function Stepper({
       visibleHeight={b}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={{ width: b, height: b, borderRadius: radius.field, backgroundColor: c.surf2, borderWidth: 1, borderColor: c.bd, alignItems: "center", justifyContent: "center" }}
+      style={{ width: b, height: b, borderRadius: radius.field, backgroundColor: c.surf2, borderWidth: 1, borderColor: LOOK ? c.bdField : c.bd, alignItems: "center", justifyContent: "center" }}
     >
       <Icon name={icon} s={sizes.iconSm} />
     </Press>
@@ -1308,12 +1310,12 @@ export function Stepper({
   const group = useInGroup();
   if (LOOK && !hideLabel)
     return (
-      <View style={[{ flexDirection: "row", alignItems: "center", gap: space[3], minHeight: group ? PROTO.rowH : PROTO.fieldH, paddingHorizontal: space[3] }, group ? null : { borderWidth: component.hairline, borderColor: c.bdField, borderRadius: radius.field, backgroundColor: c.in }]} accessibilityLabel={label} accessibilityValue={{ now: value }}>
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: group ? space[3] : space[2], minHeight: group ? PROTO.rowH : PROTO.fieldH, paddingLeft: space[3], paddingRight: group ? space[3] : space[2] }, group ? null : { borderWidth: component.hairline, borderColor: c.bdField, borderRadius: radius.field, backgroundColor: c.in }]} accessibilityLabel={label} accessibilityValue={{ now: value }}>
         {group ? <><Icon name="hourglass" s={sizes.iconMd} color={c.mut} /><T v="body" style={{ flex: 1 }}>{label}</T></> : null}
         {group ? null : (
           <View style={{ flex: 1 }}>
-            <T v="caption" tone="mut">{label}</T>
-            <T v="body" tabular>{`${value} ${unit ?? ""}`}</T>
+            <T v="caption" tone="mut" numberOfLines={1}>{label}</T>
+            <T v="body" tabular numberOfLines={1}>{`${value} ${unit ?? ""}`}</T>
           </View>
         )}
         {btn("minus", -step, `${label} −${step}`)}

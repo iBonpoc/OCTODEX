@@ -96,9 +96,10 @@ export function useVisitForm(init: { durationMin: number; techId?: ID | null; te
 }
 
 /** the fields, top to bottom as in §7.1: date → person (with the day's load) → time (free slots) → length → note → warnings → summary */
-import { AddRow, LOOK, RowCard } from "@/ui/formLook";
+import { LOOK } from "@/ui/formLook";
+import { ProtoVisitFields, WhoPage } from "./ProtoVisitForm";
 
-export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean }) {
+export function VisitFormFields({ f, noteLabel = true, openWho }: { f: ReturnType<typeof useVisitForm>; noteLabel?: boolean; openWho?: () => void }) {
   const { db, role } = useStore();
   const planner = canPlan([role]);
   const { t, tn, day, time } = useI18n();
@@ -110,7 +111,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
   };
   return (
     <View style={{ gap: space[3] }}>
-      {LOOK === "A" ? <ProtoVisitRows f={f} planner={planner} techs={techs} load={load} noteLabel={noteLabel} /> : (<>
+      {LOOK ? <ProtoVisitFields f={f} planner={planner} noteLabel={noteLabel} openWho={openWho} /> : (<>
       {/* the day — one row, the calendar opens under it (DS А7, spec 56 §3: «день в форме — DateField»); the company's days */}
       <DateField
         testID="vf-date"
@@ -170,6 +171,7 @@ export function VisitFormFields({ f, noteLabel = true }: { f: ReturnType<typeof 
       </View>
       <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />
       </>)}
+      {LOOK && !openWho ? <VisitSummary f={f} /> : null}
       {noteLabel ? (
         <Field label={t("lead.book.note")}>
           <TextField type="note" value={f.note} onChangeText={f.setNote} placeholder={t("lead.book.notePh")} />
@@ -204,34 +206,6 @@ function VisitSummary({ f }: { f: ReturnType<typeof useVisitForm> }) {
       </T>
       {/* what the client is told (§7.1 п. 8): the window from the start, company time zone (П4a) */}
       <T v="caption" tone="mut">{f.allDay ? t("job5.clientDay") : clientSees(f.value.start, db, t)}</T>
-    </View>
-  );
-}
-
-/** прототип #5562, вид A: дата, начало и длительность — строки одной карточки; мастера — второй; заметка — строкой */
-function ProtoVisitRows({ f, planner, techs, load, noteLabel }: { f: ReturnType<typeof useVisitForm>; planner: boolean; techs: { id: ID; name: string }[]; load: (id: ID) => string; noteLabel: boolean }) {
-  const { t, time } = useI18n();
-  const { c } = useTheme();
-  const [note, setNote] = useState(!!f.note);
-  return (
-    <View style={{ gap: space[4] }}>
-      <RowCard>
-        <DateField testID="vf-date" label={t("sch.date")} value={f.day} quick={false} onChange={(k) => { if (k && k !== f.day) { f.setDayOffset(dayOffsetOf(k)); f.setMinute(null); } }} />
-        {f.allDay ? null : <SelectField<string> testID="vf-start" label={t("sch.start")} value={String(f.startMin)} items={f.startItems.map((s) => ({ key: String(s.minute), label: time(atMinute(f.day, s.minute)) }))} onChange={(k) => f.setMinute(Number(k))} />}
-        {f.allDay ? null : <Stepper label={t("sch.duration")} unit={t("sch.min")} value={f.duration} step={SCHEDULE_DEFAULTS.durationStepMin} min={SCHEDULE_DEFAULTS.durationStepMin} max={SCHEDULE_DEFAULTS.maxDurationMin} onChange={f.setDuration} />}
-      </RowCard>
-      {f.allDay ? null : <FreeWindows f={f} />}
-      {f.allowAllDay ? <ToggleRow testID="vf-all-day" label={t("plan5.allDay")} value={f.allDay} onChange={(on) => f.setAllDay(on)} /> : null}
-      {planner ? (
-        <View style={{ gap: space[2] }}>
-          <T v="caption" tone="mut">{t("sch.tech")} · {t("vf.techsHint")}</T>
-          <View style={{ backgroundColor: c.in, borderRadius: radius.field, paddingHorizontal: space[3] }}>
-          <OptionRows<string> multiple testID="vf-tech" label={t("sch.tech")} items={techs.map((m) => ({ key: m.id, title: m.name, subtitle: load(m.id) }))} value={f.techIds}
-            onChange={(ids) => { const id = ids.find((x) => !f.techIds.includes(x)) ?? f.techIds.find((x) => !ids.includes(x)); if (id) f.toggleTech(id); f.setMinute(null); }} />
-          </View>
-        </View>
-      ) : <T v="body" tone="mut">{t("vf.dispatcherAssigns")}</T>}
-      {noteLabel ? (note ? <RowCard><TextField type="note" value={f.note} onChangeText={f.setNote} label={t("lead.book.note")} /></RowCard> : <AddRow testID="vf-note-add" label="Добавить заметку мастеру" onPress={() => setNote(true)} />) : null}
     </View>
   );
 }
@@ -303,6 +277,7 @@ export function VisitFormSheet({
   note?: ReactNode;
 }) {
   const f = useVisitForm(init);
+  const [who, setWho] = useState(false);
   const [notifyId, setNotifyId] = useState<ID | null>(null);
   const save = () => {
     if (f.past) return;
@@ -317,11 +292,14 @@ export function VisitFormSheet({
   };
   return (
     <>
-      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={title} dirty={f.dirty} onSave={f.past ? undefined : save} footer={LOOK ? <View style={{ gap: space[2] }}><VisitSummary f={f} /><Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /></View> : undefined}>
-        <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
-        {note}
-        <VisitFormFields f={f} noteLabel={withNote} />
-        {LOOK ? null : <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />}
+      <Sheet visible={visible && !notifyId && !hidden} onExited={onExited} onClose={onClose} title={who ? "Мастер" : title} onBack={who ? () => setWho(false) : undefined} dirty={f.dirty} onSave={f.past ? undefined : save}
+        footer={LOOK ? (who ? <Button testID="vf-who-done" label={`Готово · ${f.techIds.length}`} size="bar" full onPress={() => setWho(false)} /> : <View style={{ gap: space[2] }}><VisitSummary f={f} /><Button label={saveLabel} variant="primary" size="bar" full disabled={f.past} onPress={save} /></View>) : undefined}>
+        {LOOK && who ? <WhoPage f={f} /> : (<>
+          <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
+          {note}
+          <VisitFormFields f={f} noteLabel={withNote} openWho={() => setWho(true)} />
+          {LOOK ? null : <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />}
+        </>)}
       </Sheet>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); onClose(); }} />
     </>

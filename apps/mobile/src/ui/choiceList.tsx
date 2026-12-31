@@ -34,6 +34,7 @@ export function ChoiceGroup({ children, leadSlot = 0, testID }: { children: Reac
 }
 
 export interface ChoiceItem<K extends string> {
+  status?: import("./choiceRow").RowStatus;
   key: K;
   title: string;
   subtitle?: string;
@@ -103,7 +104,8 @@ export function ChoiceList<K extends string>(
                   kind="choice"
                   testID={testID ? `${testID}-${it.key}` : undefined}
                   title={it.title}
-                  subtitle={it.subtitle}
+                  subtitle={it.status ? it.status.text : it.subtitle}
+                  status={it.status}
                   lead={leads[i]}
                   leadSlot={gSlot}
                   selected={isOn(it.key)}

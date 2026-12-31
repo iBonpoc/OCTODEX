@@ -1,3 +1,5 @@
+import { LOOK } from "./formLook";
+import { ChoiceMark } from "./choiceMark";
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -66,7 +68,7 @@ export function OptionRow({
         ) : null}
       </View>
       {/* the mark's place is kept: a row does not jump when it is chosen */}
-      <View style={{ width: size.iconMd, alignItems: "center" }}>{selected ? <CheckMark testID={testID ? `${testID}-check` : undefined} /> : null}</View>
+      {LOOK ? <ChoiceMark multiple={multiple} selected={selected} /> : <View style={{ width: size.iconMd, alignItems: "center" }}>{selected ? <CheckMark testID={testID ? `${testID}-check` : undefined} /> : null}</View>}
     </Press>
   );
 }

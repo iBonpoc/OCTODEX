@@ -39,6 +39,7 @@ import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
 import { LOOK } from "./formLook";
+import { ChoiceMark } from "./choiceMark";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -291,7 +292,7 @@ export function Menu<K extends string>({
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
               style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
             >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+              {checks ? (LOOK ? <ChoiceMark selected={!!it.selected} /> : <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View>) : null}
               {it.lead ?? null}
               <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
                 <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>

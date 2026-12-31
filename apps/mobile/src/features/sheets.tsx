@@ -1,3 +1,8 @@
+import { LOOK } from "@/ui/formLook";
+import { ChoiceList } from "@/ui/choiceList";
+import { usePeople } from "@/features/ProtoVisitForm";
+import { minuteIn } from "@/features/zone";
+import type { Visit } from "@/data/types";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
@@ -44,6 +49,7 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
   return (
     <Sheet visible={!!v} onClose={onClose} title={t("plan.assignTo")}>
       {/* several people — rows with a check, not «✓ » in the text (spec 56 §3 row 7, §9.3 №4); the load of the day under each */}
+      {LOOK ? <ProtoAssign visit={v} picked={picked} onChange={setPicked} /> : (
       <OptionRows<ID>
         multiple
         testID="assign-options"
@@ -55,12 +61,20 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
         value={picked}
         onChange={setPicked}
       />
+      )}
       <ButtonPair
         main={{ label: t("plan.assignSave"), icon: "user", variant: "primary", disabled: !v, onPress: () => save(picked) }}
         second={v && assigneesOf(v).length ? { label: t("plan.unassignAll"), variant: "ghost", onPress: () => save([]) } : null}
       />
     </Sheet>
   );
+}
+
+/** прототип #5562: тот же список людей, что в записи на выезд */
+function ProtoAssign({ visit, picked, onChange }: { visit: Visit | undefined; picked: ID[]; onChange: (ids: ID[]) => void }) {
+  const day = visit ? isoDayKey(visit.start) : todayKey();
+  const people = usePeople(day, visit ? minuteIn(visit.start) : 9 * 60, visit?.durationMin ?? 60, visit?.id);
+  return <ChoiceList multiple testID="assign-options" label="Мастер" items={people} value={picked} onChange={onChange} />;
 }
 
 /**

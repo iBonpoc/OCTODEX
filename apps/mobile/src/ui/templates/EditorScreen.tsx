@@ -8,6 +8,7 @@
  * active (DS §11 п.3) — a press with a missing required field is the form's `useRequiredForm().submit`.
  * `preview` — the showcase frame instead of the Screen.
  */
+import { space } from "@octo/design-tokens";
 import { T } from "../primitives";
 import { Button } from "../controls";
 import { LOOK, FormBottom } from "../formLook";
@@ -78,8 +79,8 @@ export function EditorScreen(p: EditorScreenProps) {
   const right = items.length ? <MoreButton items={items} onMore={onMore} testID={`${p.testID}-more`} /> : null;
   const body = (
     // #4358: the column tells a form block its gap — the block stands rhythm.blockGap under what is above it (DS §11 п.17)
-    <ColumnGapCtx.Provider value={EDITOR_COLUMN_GAP}>
-    <View style={{ gap: EDITOR_COLUMN_GAP }}>
+    <ColumnGapCtx.Provider value={LOOK ? space[3] : EDITOR_COLUMN_GAP}>
+    <View style={{ gap: LOOK ? space[3] : EDITOR_COLUMN_GAP }}>
       {p.children}
       {p.summary}
       {layout.body.includes("main") && !LOOK ? step : null}

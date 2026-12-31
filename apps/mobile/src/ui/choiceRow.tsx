@@ -1,3 +1,5 @@
+import { LOOK } from "./formLook";
+import { ChoiceMark } from "./choiceMark";
 import { useId } from "react";
 import { Platform, View } from "react-native";
 import { component, size, space } from "@octo/design-tokens";
@@ -17,7 +19,10 @@ export type ChoiceRowLead = { icon: IconKey; large?: boolean } | { avatar: strin
  * step), nothing. No fill and no `acc` on the chosen row. A dangerous action — red word with its red icon (`status.bad.text`, rule 2).
  * The row stands in a group card (`ChoiceList`, `ActionList`): the side field 16, the hairline from the text. The rules — `choiceRowRule.ts`.
  */
+export type RowStatus = { icon: IconKey; tone: "ok" | "warn" | "neutral"; text: string };
+
 export function ChoiceRow({
+  status,
   kind,
   title,
   subtitle,
@@ -34,6 +39,8 @@ export function ChoiceRow({
   onPress,
   testID,
 }: {
+  /** прототип #5562: занятость — значок и слово вместо второй строки */
+  status?: RowStatus;
   kind: ChoiceRowKind;
   title: string;
   subtitle?: string;
@@ -113,7 +120,14 @@ export function ChoiceRow({
         <T v="body" numberOfLines={2} style={danger ? { color: ink } : undefined}>
           {title}
         </T>
-        {subtitle ? (
+        {status ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+            <Icon name={status.icon} s={size.iconXs} color={status.tone === "neutral" ? c.mut : c.status[status.tone].text} />
+            <T v="caption" tone="mut" numberOfLines={1} style={[{ flexShrink: 1 }, status.tone === "warn" ? { color: c.status.warn.text } : null]}>
+              {status.text}
+            </T>
+          </View>
+        ) : subtitle ? (
           <T v="caption" tone="mut" numberOfLines={2}>
             {subtitle}
           </T>
@@ -126,7 +140,9 @@ export function ChoiceRow({
           </T>
         </View>
       ) : null}
-      {acc === "check" ? (
+      {LOOK && kind === "choice" ? (
+        <ChoiceMark multiple={multiple} selected={!!selected} testID={testID && selected ? `${testID}-check` : undefined} />
+      ) : acc === "check" ? (
         <View style={{ width: size.iconMd, alignItems: "center" }}>
           <CheckMark testID={testID ? `${testID}-check` : undefined} />
         </View>

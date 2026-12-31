@@ -214,7 +214,7 @@ export function SelectField<K extends string>({
             </View>
           ) : null}
           </>)}
-          <Icon name={proto || long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>
       {shownError ? (

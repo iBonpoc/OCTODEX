@@ -112,7 +112,7 @@ export default function NewExpense() {
             </RowCard>
           </>
         ) : (<>
-        <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />
+        <Button label={t("exp.photo")} icon="camera" variant="secondary" full={!!LOOK} onPress={pick} testID="expense-photo" />
         {photo ? <Image source={{ uri: photo }} style={{ width: "100%", height: component.mediaH, borderRadius: radius.inner }} resizeMode="cover" /> : null}
         <T v="caption" tone="mut">
           {t("exp.aiNote")}
