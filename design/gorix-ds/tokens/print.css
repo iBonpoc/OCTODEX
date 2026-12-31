@@ -159,6 +159,7 @@
   --print-photo-dot-off:5;
   --print-photo-dash-on:7;
   --print-photo-dash-off:4;
+  --print-photo-hollow:0.5;
   --print-photo-mark-w:1.4;
   --print-photo-word-w:1.3;
   --print-photo-word-full-w:0.7;

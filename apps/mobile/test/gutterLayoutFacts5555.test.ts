@@ -17,7 +17,7 @@ const edit = (doc: EstimateDoc, has: string, f: (l: Line) => Partial<CustomLine>
   return { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.flatMap((l) => { if (!(l as Line).source?.key.split("|").includes(has)) return [l]; const x = f(l as Line); return x ? [{ ...l, ...x }] : []; }) })) } as EstimateDoc;
 };
 /** the numbers of the page and, from the other function, what is for the sender */
-const one = (doc: EstimateDoc, d: Drawing, id = "m1") => ({ ...layoutFacts(doc, id, d).options[0]!, ...layoutDiffs(doc, id, d)[0]! });
+const one = (doc: EstimateDoc, d: Drawing, id = "m1") => { const f = layoutFacts(doc, id, d).options[0]!; return { ...f.in, opt: f.optional, page: f.page, ...layoutDiffs(doc, id, d)[0]! }; };
 /** a thing of the catalog, as «Заменить» puts it in */
 const thing = (name: string, unit = "ft") => ({ id: "c", name, group: "material", quantity: "1", unit, unitPriceCents: 900, catalogItemId: "cat1" }) as unknown as Line;
 const prefab = (d: Drawing): Drawing => ({ ...d, runs: d.runs.map((r) => ({ ...r, attrs: { ...r.attrs, cornerMethod: { a: "prefab" as const, b: "prefab" as const } } })) });
@@ -88,23 +88,54 @@ describe("unit:gutterLayoutFacts5555", () => {
     expect([work.gutter!.ft, work.floors, work.diffs]).toEqual([238, [{ story: 1 }, { story: 2 }], []]);
   });
 
-  it("«на выбор» — отдельно и помечено, в итог не входит", () => {
+  it("«на выбор» — своим набором чисел, в числа сметы не входит; нулей нет", () => {
     const f = one(edit(docOf(A), "part=gutter", () => ({ optional: true })), A);
-    expect(f.gutter).toMatchObject({ ft: 0, kinds: [{ ft: 238, optional: true }] });
-    expect(f.floors).toEqual([{ story: 1 }, { story: 2 }]);
-    const c = one(edit(docOf(A), "work=corner_cut", () => ({ optional: true })), A);
-    expect([c.corners, c.diffs]).toEqual([{ count: 0, optional: 8 }, []]);
-    const ds = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { optional: true } : {})), A).downspouts!;
-    expect([ds.count, ds.optional, ds.floors[1]]).toEqual([3, 3, { story: 2, count: 0, optional: 3, nos: [4, 5, 6] }]);
+    expect([f.gutter, f.opt.gutter?.ft]).toEqual([undefined, 238]);
+    const c = one(edit(docOf(A), "work=corner_cut", () => ({ optional: true, selected: true })), A);
+    expect([c.corners, c.opt.corners, c.diffs, c.page.corners]).toEqual([undefined, { count: 8, outside: 7, inside: 1 }, [], "optional"]);
+    const ds = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { optional: true } : {})), A);
+    expect([ds.downspouts!.count, ds.downspouts!.floors]).toEqual([3, [{ story: 1, count: 3, nos: [1, 2, 3] }]]);
+    expect([ds.opt.downspouts!.count, ds.opt.downspouts!.floors]).toEqual([3, [{ story: 2, count: 3, nos: [4, 5, 6] }]]);
+    expect(JSON.stringify([f.opt, c.opt, ds.opt, ds.downspouts])).not.toMatch(/:0[,}]/);
   });
 
-  it("«на выбор» и отмечено клиентом — признак рядом, итог тот же", () => {
-    const g = one(edit(docOf(A), "part=gutter", () => ({ optional: true, selected: true })), A).gutter!;
-    expect(g).toMatchObject({ ft: 0, kinds: [{ ft: 238, optional: true, selected: true }] });
-    expect(one(edit(docOf(A), "part=gutter", () => ({ optional: true })), A).gutter!.kinds[0]).not.toHaveProperty("selected");
-    expect(one(edit(docOf(A), "work=corner_cut", () => ({ optional: true, selected: true })), A).corners).toEqual({ count: 0, optional: 8, selected: 8 });
-    // «selected» of a line that is no choice says nothing
-    expect(one(edit(docOf(A), "work=corner_cut", () => ({ selected: true })), A).corners).toEqual({ count: 8, outside: 7, inside: 1 });
+  it("«на выбор» у каждого вида строк — ни одна не попадает в числа сметы", () => {
+    const d: Drawing = { runs: A.runs.map((r) => ({ ...r, attrs: { ...r.attrs, guardsIn: 1e4, guardType: "mesh", tearOff: true } })), downspouts: A.downspouts.map((x, i) => (i ? x : { ...x, chain: true as const })) } as Drawing;
+    const all = one(docOf(d), d), f = one({ ...docOf(d), options: docOf(d).options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, optional: true })) })) } as EstimateDoc, d);
+    expect(Object.keys(all).filter((k) => ["gutter", "downspouts", "rainChain", "corners", "removal", "splashGuard"].includes(k))).toHaveLength(6);
+    expect([f.gutter, f.floors, f.downspouts, f.rainChain, f.corners, f.removal, f.guard, f.splashGuard]).toEqual([undefined, [], undefined, undefined, undefined, undefined, [], undefined]);
+    expect(f.opt).toEqual({ gutter: all.gutter, floors: all.floors, downspouts: all.downspouts, rainChain: all.rainChain, corners: all.corners, removal: true, guard: all.guard, splashGuard: all.splashGuard });
+  });
+
+  it("Rain Chain: одна в смете, другая на выбор — футы не складываются", () => {
+    const d: Drawing = { ...A, downspouts: A.downspouts.map((x, i) => (i ? x : { ...x, chain: true as const })) }, doc = docOf(d), c = by(doc, "part=rain_chain")[0]!;
+    const f = one({ ...doc, options: [{ ...doc.options[0]!, lines: [...doc.options[0]!.lines, { ...c, id: "more", quantity: "7", optional: true }] }] } as EstimateDoc, d);
+    expect([f.rainChain!.ft, f.opt.rainChain!.ft, f.page.proven]).toEqual([Number(c.quantity), 7, false]);
+  });
+
+  it("на чертеже — только то, что в смете: этажа нет — нет ни его линий, ни его D; «на выбор» — отдельным набором", () => {
+    const second = A.runs.filter((r) => r.attrs.story === 2).map((r) => r.id), all = one(docOf(A), A).page;
+    expect([all.runs.size, all.ds.size, all.optional.size, all.corners, all.proven]).toEqual([A.runs.length, 6, 0, "in", true]);
+    // the drawing of the first storey alone gives the lines; the whole drawing is what is shown to the client
+    const first = docOf({ runs: A.runs.filter((r) => r.attrs.story === 1), downspouts: A.downspouts.slice(0, 3) }), low = one(first, A).page;
+    expect([[...low.runs].some((id) => second.includes(id)), [...low.ds], low.proven]).toEqual([false, ["d1", "d2", "d3"], true]);
+    const both = { ...first, options: [{ ...first.options[0]!, lines: [...first.options[0]!.lines, ...docOf({ runs: A.runs.filter((r) => r.attrs.story === 2), downspouts: [] }).options[0]!.lines.map((l) => ({ ...l, id: `x${l.id}`, optional: true }))] }] } as EstimateDoc;
+    const mix = one(both, A).page;
+    expect([mix.runs.size, [...mix.optional].sort(), mix.ds.size]).toEqual([A.runs.length, second.sort(), 3]);
+  });
+
+  it("соответствие не доказано: строка скрыта, заменена, в другой единице, другой длины, работа этажа убрана", () => {
+    const p = (has: string, f: Parameters<typeof edit>[2]) => one(edit(docOf(A), has, f), A).page;
+    expect(p("part=gutter", () => ({ clientVisible: false, unitPriceCents: 0 })).proven).toBe(false);
+    expect(p("part=gutter", () => ({ name: "Copper" })).proven).toBe(false);
+    expect(p("part=gutter", () => ({ unit: "ea" })).proven).toBe(false);
+    expect(p("part=gutter", () => ({ quantity: "250" })).proven).toBe(false);
+    expect(p("work=downspout", () => ({ quantity: "2" })).proven).toBe(false);
+    expect(p("work=corner_cut", () => ({ quantity: "6" })).proven).toBe(false);
+    // its feet are still paid for in the line of the gutter: it stays on the drawing
+    const w = p("work=install", (l) => (l.source.key.includes("story=2") ? null : {}));
+    expect([w.proven, w.runs.size]).toEqual([false, A.runs.length]);
+    expect(p("work=corner_cut", () => null)).toMatchObject({ corners: "out", proven: true });
   });
 
   it("строку заменили («Заменить» хранит source): её имя и число, без свойств прежней, этажа и вида угла; расхождение названо", () => {
@@ -128,6 +159,34 @@ describe("unit:gutterLayoutFacts5555", () => {
     expect(ds.diffs).toEqual([expect.objectContaining({ what: "replaced", unit: { was: "ft", now: "ea" } })]);
     const g = one(edit(docOf(A), "part=gutter", () => ({ quantity: "1", unit: "job" })), A);
     expect([g.gutter, g.diffs.map((x) => x.what)]).toEqual([undefined, ["replaced", "gutter"]]);
+  });
+
+  it("«lf», «LF», «FT » — те же футы: строка не заменена, число на странице есть", () => {
+    for (const unit of ["lf", "LF", "FT ", "ft."]) {
+      const f = one(edit(docOf(A), "part=gutter", () => ({ unit })), A);
+      expect([f.gutter?.ft, f.gutter?.kinds[0]!.attrs.profile, f.diffs], unit).toEqual([238, one(docOf(A), A).gutter!.kinds[0]!.attrs.profile, []]);
+    }
+    expect(one(edit(docOf(A), "part=gutter", () => ({ unit: "ea" })), A).gutter).toBeUndefined();
+  });
+
+  it("часть строк вида скрыта за $0 — его числа нет: «3» при шести на рисунке неправда; отправитель предупреждён", () => {
+    const hide = { clientVisible: false as const, unitPriceCents: 0 }, doc = docOf(A);
+    const ds = one(edit(doc, "work=downspout", (l) => (l.source.key.includes("story=2") ? hide : {})), A), hid = by(doc, "work=downspout").filter((l) => l.source.key.includes("story=2")).map((l) => l.id);
+    expect([ds.downspouts!.count, ds.downspouts!.floors, ds.downspouts!.ft]).toEqual([undefined, [], 90]);
+    expect(ds.diffs).toEqual([{ what: "partHidden", part: "dsWork", lines: hid }]);
+    // two kinds of gutter, one hidden: no total, no feet of the other, no feet of the storeys
+    const two: Drawing = { ...A, runs: A.runs.map((r, i) => (i ? r : { ...r, attrs: { ...r.attrs, color: "bronze" } })) } as Drawing;
+    const g = one(edit(docOf(two), "part=gutter", (l) => (l.source.key.includes("bronze") ? hide : {})), two);
+    expect([g.gutter!.ft, g.gutter!.kinds.map((k) => k.ft), g.floors.some((x) => x.ft !== undefined)]).toEqual([undefined, [undefined], false]);
+    expect(g.diffs).toEqual([expect.objectContaining({ what: "partHidden", part: "gutter" })]);
+    const d = prefab(A), c = one(edit(docOf(d), "corner=in", () => hide), d);
+    expect([c.corners, c.diffs.map((x) => x.what)]).toEqual([{}, ["partHidden"]]);
+  });
+
+  it("часть строк вида в другой единице — тоже без числа, расхождение названо строкой", () => {
+    const f = one(edit(docOf(A), "work=downspout", (l) => (l.source.key.includes("story=2") ? { quantity: "1", unit: "job" } : {})), A);
+    expect([f.downspouts!.count, f.downspouts!.floors]).toEqual([undefined, []]);
+    expect(f.diffs).toEqual(expect.arrayContaining([expect.objectContaining({ what: "replaced", unit: { was: "ea", now: "job" } })]));
   });
 
   it("переименовали работу downspout одного этажа — всего штук как в строках, по этажам не говорим", () => {
@@ -176,13 +235,13 @@ describe("unit:gutterLayoutFacts5555", () => {
     const f = one(docOf(d), d);
     expect(f.gutter!.kinds.map((k) => [k.attrs.size, k.ft]).sort()).toEqual([["5", 152], ["6", 86]]);
     expect(f.gutter!.ft).toBe(238);
-    expect(f.removal).toEqual({});
+    expect(f.removal).toBe(true);
     expect(f.guard).toMatchObject([{ ft: 152, stories: [2], attrs: { guard: "mesh" } }]);
     expect(f.splashGuard).toEqual({ count: 1 });
     expect(f.diffs).toEqual([]);
     // the one removal of the option is written for another measurement and counts this one too (#5457)
     const doc = edit(docOf(d), "work=system_removal", (l) => ({ source: { ...l.source, measurementId: "m2", removal: { m1: { s: 1, n: "Removal" }, m2: { s: 1, n: "Removal" } } } }));
-    expect(one(doc, d)).toMatchObject({ removal: {}, others: 0, diffs: [] });
+    expect(one(doc, d)).toMatchObject({ removal: true, others: 0, diffs: [] });
     expect(one(edit(doc, "work=system_removal", () => null), d)).toMatchObject({ diffs: [{ what: "removal", drawing: 1, lines: 0 }] });
     // the guard's feet are a person's: whose storeys they are is not known
     const g = one(edit(docOf(d), "part=guard_run", () => ({ quantity: "100" })), d);
@@ -195,7 +254,7 @@ describe("unit:gutterLayoutFacts5555", () => {
     expect(layoutFacts(two, "m1", A).same).toBe(true);
     const worse = edit({ ...doc, options: [{ ...copy, id: "o2" }] } as EstimateDoc, "part=gutter", (l) => ({ source: { ...l.source, key: l.source.key.replace("color=white", "color=bronze") } }));
     const f = layoutFacts({ ...doc, options: [doc.options[0]!, worse.options[0]!] } as EstimateDoc, "m1", A);
-    expect([f.same, f.options.map((o) => o.gutter!.kinds[0]!.attrs.color)]).toEqual([false, ["white", "bronze"]]);
+    expect([f.same, f.options.map((o) => o.in.gutter!.kinds[0]!.attrs.color)]).toEqual([false, ["white", "bronze"]]);
     // as many feet of another kind
     expect(layoutDiffs({ ...doc, options: [doc.options[0]!, worse.options[0]!] } as EstimateDoc, "m1", A).map((o) => o.diffs)).toEqual([[], [{ what: "gutterKind", drawing: 238, lines: 238 }]]);
   });
@@ -224,6 +283,6 @@ describe("unit:gutterLayoutFacts5555", () => {
     const d: Drawing = { runs: A.runs.map((r) => (r.id === "r3-0" ? { ...r, attrs: { ...r.attrs, install: false as const } } : r)), downspouts: A.downspouts.map((x, i) => (i === 0 ? { ...x, chain: true as const } : i === 5 ? { ...x, outletOnly: true as const } : x)) };
     const f = one(docOf(d), d);
     expect(f.diffs).toEqual([]);
-    expect([f.gutter!.ft, f.removal, f.rainChain!.nos, f.downspouts!.floors.map((x) => x.nos)]).toEqual([216, {}, [1], [[2], [4, 5]]]);
+    expect([f.gutter!.ft, f.removal, f.rainChain!.nos, f.downspouts!.floors.map((x) => x.nos)]).toEqual([216, true, [1], [[2], [4, 5]]]);
   });
 });
