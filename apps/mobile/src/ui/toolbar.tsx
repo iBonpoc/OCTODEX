@@ -13,7 +13,7 @@ import { type ComponentRef, type ReactNode, useEffect, useLayoutEffect, useMemo,
 import { BackHandler, Platform, Text, View, type ViewProps } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { component, drawing, font, motion, radius, size as sizes, space } from "@octo/design-tokens";
+import { component, drawing, font, motion, radius, size as sizes, space, z } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "@/ui/fill";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
@@ -155,7 +155,7 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, onCell, s
   );
 }
 
-/** the touch past an open row: over the whole screen but the toolbar (which stands at `zIndex` 2 meanwhile) — it only puts the row away, at the touch
+/** the touch past an open row: over the whole screen but the toolbar (which stands at `z.dragged` meanwhile) — it only puts the row away, at the touch
  *  itself: a stroke that begins there draws nothing */
 export function FoldScrim({ onClose, label }: { onClose: () => void; label: string }) {
   return (
@@ -167,7 +167,7 @@ export function FoldScrim({ onClose, label }: { onClose: () => void; label: stri
       onAccessibilityTap={onClose}
       onStartShouldSetResponder={() => true}
       onResponderGrant={onClose}
-      style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 }}
+      style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, zIndex: z.over }}
     />
   );
 }
@@ -194,8 +194,8 @@ function FoldRow({ fold, at, slots, gap, row, quiet, hush }: { fold: ToolbarFold
         onPress={() => { if (quiet()) return; hush(); o.onPress(); }}
         accessibilityRole="radio"
         accessibilityLabel={o.label ?? o.word}
-        accessibilityState={{ checked: o.selected }}
-        {...({ "aria-checked": o.selected } as object)}
+        accessibilityState={{ selected: o.selected }}
+        {...(Platform.OS === "web" ? ({ "aria-checked": o.selected } as object) : null)}
         containerStyle={{ flex: 1 }}
         style={{ flex: 1, alignItems: "center", justifyContent: o.bar || !row ? "center" : "flex-start", paddingTop: o.bar || !row ? 0 : space[1] }}
       >
@@ -258,7 +258,7 @@ function BarWord({ word, color }: { word: string; color: string }) {
   return (
     <View style={{ alignItems: "center", gap: K.bar.h }}>
       <T v="caption" center w="semibold" numberOfLines={1} style={{ lineHeight: Math.round(font.size.caption * font.lineHeight.tight) }}>{word}</T>
-      <View style={{ width: K.bar.w, height: K.bar.h, borderRadius: K.bar.h / 2, backgroundColor: color }} />
+      <View style={{ width: K.bar.w, height: K.bar.h, borderRadius: K.bar.r, backgroundColor: color }} />
     </View>
   );
 }

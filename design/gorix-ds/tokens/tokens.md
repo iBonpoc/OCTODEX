@@ -367,6 +367,7 @@
 | `component.toolbar.pic` | 28 |
 | `component.toolbar.bar.w` | 24 |
 | `component.toolbar.bar.h` | 3 |
+| `component.toolbar.bar.r` | 2 |
 | `component.toolbar.mark` | 10 |
 | `component.tapeTick` | 16 |
 | `component.sheetRadius` | 24 |

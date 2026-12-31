@@ -10,7 +10,7 @@
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick } = require("../gutters.cjs");
-const { sheetGone } = require("../sheet.cjs");
+const { sheetGone, escOnPage } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -101,7 +101,7 @@ exports.run = async (h) => {
   h.expect((await tid("draw-selected").count()) === 0, "a tap past the row on a gutter picks nothing");
   // Esc
   await open("draw-tool-line");
-  await p.keyboard.press("Escape");
+  await escOnPage(p);
   await folded();
   h.expect((await tid("draw-surface").count()) === 1, "Esc puts the row away and stays on the drawing");
   // a kind
@@ -196,7 +196,7 @@ exports.run = async (h) => {
       h.expect((await box("draw-toolbar")) === was, `${w}: the same size (${was} → ${await box("draw-toolbar")})`);
       await words(`${w} downspout`);
       await h.shot(`w${w}`);
-      await p.keyboard.press("Escape");
+      await escOnPage(p);
       await folded();
     }
   }
