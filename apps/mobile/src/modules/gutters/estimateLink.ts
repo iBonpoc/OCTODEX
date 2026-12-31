@@ -8,8 +8,9 @@
  * The button: no lines of it anywhere → «Смета»; the measurement changed since (status draft) → «Обновить смета»;
  * nothing changed (ready) → «Открыть смету». No lead and no property → «Сделать заявкой» first (an estimate needs a client).
  */
-import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, dec, ENGINE_VERSION, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { DocAttachPage } from "@/features/docPages";
+import type { ItemMoney } from "@/features/estimate/fromCatalogNow";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc, Lead } from "@/data/types";
 import { trashedEstimateIds } from "@/features/trash";
@@ -22,7 +23,7 @@ import { leadEstimatePropertyId } from "@/features/access";
 import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
-import { madeUpCost } from "./prices";
+import { knownUnitCost, madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
 import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
@@ -283,7 +284,7 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: u
 
 /** a line of the module the price list would price otherwise now: the module's own price (nobody typed one), a part still in the
  *  measurement (not «gone»), a price now that is another */
-function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = [], /** #5461: a cost alone that moved is a change too (the price typed in the list by hand) — the recount by itself */ costToo = false): EstimateDoc["options"][number]["lines"][number] | null {
+function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = [], /** #5461: a cost alone that moved is a change too (the price typed in the list by hand) — the recount by itself; "open" — the estimate is open, its item has just changed (#5569) */ costToo: boolean | "open" = false): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || isHeld(l)) return null;
   const n = now.get(s.key);
@@ -294,8 +295,16 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   const waits = n.source.open?.length ? { open: n.source.open } : {};
   const moved = (was ?? []).join() !== (n.source.open ?? []).join();
   // a price typed by hand stays; only what it waits for is said anew
-  if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) return moved ? ({ ...l, source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } as typeof l) : null;
   const costMoved = () => costToo && n.unitCostCents !== undefined && n.unitCostCents !== l.unitCostCents && costOfList(l as unknown as ModuleLine, n, catalog, history);
+  if (l.unitPriceCents !== s.priceCents || (s as LineSource).by?.p === l.unitPriceCents) {
+    // #5569: …and a cost it has none of (of the same item: the line keeps its item with its price). One of the list's follows the list only while the
+    // person is in the estimate: the recount by itself leaves a line of a hand price as it was saved
+    const cost = n.catalogItemId === l.catalogItemId && (costToo === "open" || l.unitCostCents === undefined) && costMoved();
+    if (!moved && !cost) return null;
+    const kept = { ...l, ...(moved ? { source: { ...(({ open: _o, ...x }) => x)(s as LineSource), ...waits } } : {}), ...(cost ? { unitCostCents: n.unitCostCents } : {}) } as typeof l;
+    if (cost) markCosted(kept as unknown as ModuleLine, true);
+    return kept;
+  }
   if (n.unitPriceCents === l.unitPriceCents && !moved && !costMoved()) return null;
   // the item's colour goes with its item (code review #537 №1: a per-colour item merged into one — the supplier order reads `variant`)
   const out = {
@@ -311,6 +320,27 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   }
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
+  return out;
+}
+
+/**
+ * #5569: the line's item changed while its estimate is open (`was` — before): the price and the cost of the list of now, the way of the recount (`repricedLine`).
+ * A price never turns into none by itself (as `keepPrices`). Where the list prices the line no more — the part is gone from the measurement, held at the
+ * price of version 18, of another item now — the cost alone, of the line's own item in its own unit.
+ */
+export function catalogLine(db: DB, l: CustomLine, was: ItemMoney): CustomLine | null {
+  const s = sourceOf(l), it = (db.catalog ?? []).find((c) => c.id === l.catalogItemId);
+  if (!s || s.module !== KEY || typeof s.key !== "string" || !it) return null;
+  const history: CostHistoryEntry[] = [{ id: "was", itemId: was.id, costCents: was.costCents, vendorTaxBps: was.vendorTaxBps ?? 0, source: "was", at: "" }, ...(db.costHistory ?? [])];
+  const priced = !s.gone && !isHeld(l) && typeof s.measurementId === "string" ? pricesNowOf(db, s.measurementId) : undefined;
+  const now = priced?.get(s.key), n = now?.catalogItemId === it.id ? now : undefined;
+  if (n && !(l.unitPriceCents > 0 && n.unitPriceCents <= 0)) return repricedLine(l, priced!, db.catalog, history, "open");
+  // a material that is another part than the line (a strap of the coil on its band) costs otherwise
+  const other = it.kind === "material" && !!it.attributes?.part && !s.key.split("|").includes(`part=${it.attributes.part}`);
+  const cost = n ? n.unitCostCents : l.unit === it.unit && !other ? knownUnitCost(it) : undefined;
+  if (cost === undefined || cost === l.unitCostCents || !costOfList(l as unknown as ModuleLine, { ...(l as unknown as ModuleLine), unitCostCents: cost }, db.catalog, history)) return null;
+  const out = { ...l, unitCostCents: cost } as CustomLine;
+  markCosted(out as unknown as ModuleLine, true);
   return out;
 }
 

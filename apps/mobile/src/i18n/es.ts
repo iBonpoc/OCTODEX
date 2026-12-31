@@ -8188,6 +8188,7 @@ export const es: Dict = {
   "est5516.hidden": "{name} — oculta para el cliente",
   "est5516.hiddenN": "Ocultas para el cliente: {n}",
   "est5516.show": "Mostrar",
+  "est5569.taken": "Presupuesto actualizado desde el catálogo",
   // #5505 — «Требует действия»: the replaced price («att5505»)
   "att5505.recalcSeen": "Quitado de «Requiere acción»",
   "att5505.openPrice": "Abrir el precio",

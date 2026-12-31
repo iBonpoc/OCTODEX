@@ -84,7 +84,10 @@ import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { Banner } from "@/ui/banner";
 import { whenNoLayer } from "@/ui/openLayers";
 import { openIds } from "@/features/estimate/noPrice";
-import { estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
+import { catalogLineOf, estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
+import { useCatalogTrips } from "@/features/estimate/catalogTrips";
+import { itemMoney, putTaken, putTakenBack, takeFromCatalog } from "@/features/estimate/fromCatalogNow";
+import { isForeign } from "@/features/foreignDeal";
 import { linkedWrites, writeLinked } from "@/features/estimate/linkedQty";
 import { LinkedQtySheet } from "@/features/estimate/LinkedQtySheet";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
@@ -105,6 +108,7 @@ export default function EstimateBuilderScreen() {
   // company from the sign-in, like the store's cache key — never from the cache, which may not have it yet (#859 №3)
   const key = draftsKey(mode === "cloud", auth.company?.companyId, auth.userId);
   const drafts = useEstimateDrafts(key ?? `${"octo.drafts.v1."}unknown`);
+  const trips = useCatalogTrips(drafts.key);
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
   // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
   const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
@@ -114,8 +118,8 @@ export default function EstimateBuilderScreen() {
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
       </Screen>
     );
-  if (!key || !drafts.ready) return <Screen title={t("ue.newTitle")}>{null}</Screen>;
-  return <EstimateBuilder key={key} drafts={drafts} />;
+  if (!key || !drafts.ready || !trips.ready) return <Screen title={t("ue.newTitle")}>{null}</Screen>;
+  return <EstimateBuilder key={key} drafts={drafts} trips={trips} />;
 }
 
 type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Себестоимость не вписана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
@@ -123,7 +127,7 @@ type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: 
 /** #5505: how often a field in hand is looked at while a newer version of the estimate waits to be shown */
 const FOLLOW_MS = 500;
 
-function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDrafts> }) {
+function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstimateDrafts>; trips: ReturnType<typeof useCatalogTrips> }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
   useDraftEditorOpen();
   const params = useLocalSearchParams<Params>();
@@ -950,8 +954,37 @@ function EstimateBuilder({ drafts }: { drafts: ReturnType<typeof useEstimateDraf
   // the rows are memoised: they get ONE object whose functions never change and always call the latest ones
   const openInCatalog = (id: string) => {
     const cid = option.lines.find((l) => l.id === id)?.catalogItemId;
+    const it = db.catalog.find((x) => x.id === cid);
+    if (it && ctx) trips.set(ctx, itemMoney(it));
     if (cid) router.push(`/catalog/${cid}`);
   };
+  // #5569: the person went to an item of the price list from a line — back here (or opened again after the app was closed there), its lines take the cost and the
+  // price nobody typed, «Вернуть». Only those items: what another phone changed meanwhile waits, as before. Only a draft (a sent and a signed one are as they
+  // went), never a template's lines; who does not see our costs — now or when the editor opened (the lines came without them) — has nothing changed
+  const [sawCosts] = useState(seeCosts);
+  const takes = sawCosts && seeCosts && !tplEdit && !signedNow && (!existing || (existing.status === "draft" && !existing.pricesHidden && !isForeign(existing)));
+  const listHere = db.catalog.length > 0;
+  useEffect(() => {
+    // the price list is not on the phone yet: the trip waits
+    if (!focused || !ctx || !listHere) return;
+    const visited = trips.of(ctx);
+    if (!visited.length) return;
+    trips.set(ctx, null);
+    if (!takes) return;
+    const typing = new Set(badFields.current);
+    const got = takeFromCatalog(doc, {
+      visited, catalog: db.catalog, history: db.costHistory, module: (l, was) => catalogLineOf(db, l, was),
+      typing: (id) => typing.has(`${id}:cost`) || typing.has(`${id}:price`),
+    });
+    if (!got) return;
+    setDoc((d) => putTaken(d, got.lines));
+    if (got.unhidden.length) setUnhiddenIds((ids) => [...ids, ...got.unhidden]);
+    toast.show(t("est5569.taken"), localUndo(() => {
+      setDoc((d) => putTakenBack(d, got.lines));
+      if (got.unhidden.length) setUnhiddenIds((ids) => ids.filter((x) => !got.unhidden.includes(x)));
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, listHere]);
   /** «›» in «Кол-во» of a line that came from a template: the next one opens with the cursor in its «Кол-во» */
   const nextQty = (id: string) => {
     if (!leaveRow(false, () => latest.current.nextQty(id))) return;

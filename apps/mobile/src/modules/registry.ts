@@ -364,6 +364,11 @@ export interface ModuleDef {
   recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
   /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
   recountAsks?: (db: import("@/data/types").DB) => string[];
+  /**
+   * #5569: the line's item of the price list changed while the estimate is open (`was` — the item before): the module's line with the cost and the price of
+   * now; what was typed by hand stays. null — nothing to take. Pure.
+   */
+  catalogLine?: (db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine, was: import("@/features/estimate/fromCatalogNow").ItemMoney) => import("@octo/estimating-engine").CustomLine | null;
   /** #5517: the option's lines as they are now, the line changed and its quantity before; null — nothing to ask */
   linkedQty?: (db: import("@/data/types").DB, lines: readonly import("@octo/estimating-engine").CustomLine[], lineId: string, was: string) => LinkedQty | null;
   /**
@@ -617,6 +622,14 @@ export function linkedQtyOf(db: import("@/data/types").DB, e: Pick<import("@/dat
   if (e && e.status !== "draft") return null;
   const module = (lines.find((l) => l.id === lineId)?.source as { module?: unknown } | undefined)?.module;
   return activeModules(db.company, now).find((d) => d.key === module)?.linkedQty?.(db, lines, lineId, was) ?? null;
+}
+
+/** #5569: a module's line beside its changed item: the module's answer; undefined — not a module's line (the core's rule). Every module, usable or not:
+ *  whose the line is does not change with a trial */
+export function catalogLineOf(db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine, was: import("@/features/estimate/fromCatalogNow").ItemMoney): import("@octo/estimating-engine").CustomLine | null | undefined {
+  const module = (line.source as { module?: unknown } | undefined)?.module;
+  if (module === undefined) return undefined;
+  return allModules().find((d) => d.key === module)?.catalogLine?.(db, line, was) ?? null;
 }
 
 /** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
