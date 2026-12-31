@@ -8451,6 +8451,8 @@ export const es: Dict = {
   "dp5576.noPage": "No habrá página: las líneas del presupuesto no dicen qué partes del dibujo incluye.",
   "dp5576.toLines": "Líneas del presupuesto",
   "dp5576.help": "Es la página con el dibujo en el presupuesto del cliente: ve qué se hará, dónde y de qué se compone la longitud.\n\nSolo muestra lo que está en las líneas del presupuesto. Lo que el cliente puede añadir va con marca vacía y en su propia tabla.\n\nElija el aspecto y toque «Listo». La página se actualiza sola cuando cambia el presupuesto o el dibujo. Un presupuesto enviado no cambia.",
+  "mod.gutters.page.house": "El dibujo es de otra casa: el cliente no tendrá página con él",
+  "mod.gutters.page.houseHint": "Medición: {from}. Presupuesto: {to}. Vuelve a poner el cliente y la dirección en el presupuesto o mide esta casa.",
   "mod.gutters.page.none": "El cliente no tendrá página con el dibujo",
   "mod.gutters.page.noneHint": "La línea «{line}» no dice qué gutters del dibujo incluye el presupuesto: tiene menos pies que el dibujo o falta un piso. Corrija la línea y la página volverá.",
   "mod.gutters.page.less": "El presupuesto y el dibujo no coinciden",

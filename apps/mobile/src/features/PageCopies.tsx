@@ -15,10 +15,11 @@ export function PageCopies() {
   const store = useStore(), urlOf = usePhotoUrls(), kept = useKeptPhotos();
   const { db, role } = store, latest = useRef(store), tried = useRef(new Set<string>());
   latest.current = store;
+  // (asked again when something it is made of changed, not at every change of the data)
+  const { estimates, files, moduleData, company, customers, properties, leads } = db;
   useEffect(() => {
-    for (const { copy, keep } of missingCopies(db, role)) {
-      if (tried.current.has(copy.file)) continue;
-      const f = (db.files ?? []).find((x) => x.id === copy.from), uri = f && urlOf({ id: f.id, uri: liveUri(f.uri), inCloud: f.inCloud });
+    for (const { copy, keep } of missingCopies(latest.current.db, role, tried.current)) {
+      const f = (files ?? []).find((x) => x.id === copy.from), uri = f && urlOf({ id: f.id, uri: liveUri(f.uri), inCloud: f.inCloud });
       if (!uri) continue;
       tried.current.add(copy.file);
       void cutForPage(uri, copy.px, copy.of).then((r) => {
@@ -27,6 +28,7 @@ export function PageCopies() {
         keep(latest.current, r.uri);
       });
     }
-  }, [db, role, urlOf, kept]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estimates, files, moduleData, company, customers, properties, leads, role, urlOf, kept]);
   return null;
 }

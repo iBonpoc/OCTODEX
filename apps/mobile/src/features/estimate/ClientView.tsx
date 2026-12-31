@@ -46,7 +46,7 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
     const clean = exemptDoc({ ...doc, options: doc.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!customer?.taxExempt);
     // #5555: the page with the drawing as the save makes it; one that went out and was not touched keeps its own
     const kept = existing && existing.status !== "draft" && existing.doc === doc;
-    const whole = kept ? clean : withModulePages(store.db, { id: estimateId, doc: clean });
+    const whole = kept ? clean : withModulePages(store.db, { id: estimateId, customerId: customer?.id ?? "", propertyId: property?.id ?? "", doc: clean });
     return {
       ...existing,
       ...at,
@@ -75,14 +75,14 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
   return (
     <ViewScreen visible={visible} testID="est-client-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t(`est.sheet.lang.${data.lang}` as DictKey) })} onClose={onClose}>
       <I18nOverride lang={data.lang}>
-        <ClientPage data={data} noPriceMarks={noPriceMarks} openMarks={openMarks} />
+        <ClientPage at={e} data={data} noPriceMarks={noPriceMarks} openMarks={openMarks} />
       </I18nOverride>
     </ViewScreen>
   );
 }
 
 /** inside the client's language: the company and the number (the header of `/p/`), then the page's body */
-function ClientPage({ data, noPriceMarks, openMarks }: { data: PortalData; noPriceMarks?: ReadonlySet<string>; openMarks?: ReadonlySet<string> }) {
+function ClientPage({ at, data, noPriceMarks, openMarks }: { at: Pick<Estimate, "customerId" | "propertyId">; data: PortalData; noPriceMarks?: ReadonlySet<string>; openMarks?: ReadonlySet<string> }) {
   const { t, day } = useI18n();
   return (
     <>
@@ -92,7 +92,7 @@ function ClientPage({ data, noPriceMarks, openMarks }: { data: PortalData; noPri
           {portalSubtitle(data, t, day)}
         </T>
       </View>
-      <PortalBody data={data} doc={data.doc!} token="" setRemote={() => {}} view noPriceMarks={noPriceMarks} openMarks={openMarks} />
+      <PortalBody at={at} data={data} doc={data.doc!} token="" setRemote={() => {}} view noPriceMarks={noPriceMarks} openMarks={openMarks} />
     </>
   );
 }

@@ -8451,6 +8451,8 @@ export const en: Dict = {
   "dp5576.noPage": "There will be no page: the estimate’s lines do not say which lines of the drawing are in it.",
   "dp5576.toLines": "The estimate’s lines",
   "dp5576.help": "This is the page with the drawing in the client’s estimate: the client sees what is done, where, and what the length is made of.\n\nOnly what the estimate’s lines have is on it. What the client may add is a hollow mark and a table of its own.\n\nChoose how it looks and press “Done”. The page updates itself when you change the estimate or the drawing. A sent estimate does not change.",
+  "mod.gutters.page.house": "The drawing is of another house — the client gets no page with it",
+  "mod.gutters.page.houseHint": "Measurement: {from}. Estimate: {to}. Put the client and the address back in the estimate, or measure this house.",
   "mod.gutters.page.none": "There will be no page with the drawing",
   "mod.gutters.page.noneHint": "The line “{line}” does not say which gutters of the drawing are in the estimate: it has fewer feet than are drawn, or a story is missing. Fix the line and the page comes back.",
   "mod.gutters.page.less": "The estimate and the drawing do not match",

@@ -202,6 +202,10 @@ function otherGutters(lines: readonly CustomLine[], measurementId: string): stri
   }).map((l) => l.id);
 }
 
+/** all that the numbers of the page read of the estimate, option by option: its id, its name and the rest. No price, no line of other work: they change nothing on the page */
+export const factLines = (doc: Pick<EstimateDoc, "options">, measurementId: string): [id: string, name: string, lines: unknown[], others: boolean][] =>
+  doc.options.map((o) => [o.id, o.name, activeLines([...o.lines]).flatMap((l) => { const s = sourceOf(l); return s && countsIn(l, measurementId) ? [[s.key, s.name, s.unit, l.name, String(l.quantity), l.unit, !!l.optional, hiddenLine(l)]] : []; }), otherGutters(o.lines, measurementId).length > 0]);
+
 /** what of the drawing is in these lines and what the client may add, with both counted as the lines are */
 interface Set2 { page: OnPage; drawn: Record<State, Drawn>; pipes: Record<State, Drawn>; /** the gutters a guard of these lines may be on */ guarded: Record<State, ReadonlySet<string>> }
 

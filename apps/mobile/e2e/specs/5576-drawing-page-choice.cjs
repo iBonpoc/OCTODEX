@@ -4,6 +4,7 @@
  *   the original's metadata (the place it was taken at) in it; the document shows it;
  * - the sheet: the picture under the choice is this estimate's own, for what is chosen; «Схема на белом» — no photo; «Без чертежа» — no page; «Вернуть» — as it was;
  * - a line that says less than the drawing: the send is held, the line is named, its button opens it; more by a few feet — nothing is said;
+ * - given to another client: no page and no photo of the first house, the send says why; given back — the page is there again;
  * - sent: the client sees the photo; the row is gone, a drawing changed since changes nothing in what was sent; the photo gone — the drawing on white.
  */
 const { KEY, MID, PHOTO, roof, seedHouse, makeEstimate } = require("../drawingPage.cjs");
@@ -84,6 +85,19 @@ exports.run = async (h) => {
   await p.waitForURL((u) => u.pathname === "/estimate/new" && u.searchParams.get("line") === line.id, { timeout: 8000 });
   await h.go("/today");
   await feet((x) => Math.round((x / 2) * 1.03));
+
+  // the draft is another client's now: neither the photo nor the page of the first house, the send is held and says why; his again — the page is back
+  const give = async (to) => { const st = await state(), e = st.db.estimates.find((x) => x.id === eid), was = { customerId: e.customerId, propertyId: e.propertyId }, at0 = to ?? st.db.properties.find((x) => x.customerId !== e.customerId); Object.assign(e, { customerId: at0.customerId, propertyId: at0.propertyId ?? at0.id }); await h.seed(KEY, st); return was; };
+  const first = await give();
+  await h.go(`/estimate/${eid}?send=1`);
+  await tid("send-check-page-house-open").waitFor({ timeout: 8000 });
+  await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo));
+  h.expect((await p.getByTestId("est-drawing-page").count()) === 0, "another house: no drawing to show, nothing to choose");
+  await h.shot("other-house");
+  await h.go("/today");
+  await give(first);
+  await h.go(`/estimate/${eid}`);
+  await until(([k, i]) => (JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo));
 
   // sent: the client's own page
   await h.go(`/estimate/${eid}?send=1`);

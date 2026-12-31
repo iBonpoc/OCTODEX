@@ -593,6 +593,8 @@ interface StoreCtx {
   sendEstimate: (id: ID, token: string | undefined, seen: ID) => Undo;
   /** #5243: the estimate is still the client's the person saw (or of the card he was merged into) — asked of the store as it is now, also by a closed screen */
   estimateStillOf: (id: ID, seen: ID) => boolean;
+  /** #5555: the data as they are now, not as the screen drew them — for what is done after a wait (the SMS / mail window stood open) */
+  dbNow: () => DB;
   payInvoice: (id: ID, method: PaymentMethod) => Undo;
   /** #1558 `receipt`: the picked receipt (`prepPicked`) — a «preparing» one stays on this phone and only its row goes */
   addExpense: (x: Omit<Expense, "id" | "at" | "memberId">, receipt?: PickedPhoto) => Undo;
@@ -4147,6 +4149,7 @@ export function StoreProvider({
           { k: "invoice.issue", id, jobId, customerId, kind, title, totalCents: amountCents, dueDate: due },
         );
       },
+      dbNow: () => dbRef.current,
       estimateStillOf: (id, seen) => sameClient(dbRef.current, seen, dbRef.current.estimates.find((e) => e.id === id)?.customerId),
       sendEstimate: (id, tk, seen) => {
         // #1113: a tech never sends (the server's send_estimate is the office side's — T142): nothing «sent» on his phone,
@@ -4240,7 +4243,7 @@ export function StoreProvider({
         const withTerms = !prev && norm.terms === undefined ? { ...norm, terms: termsForNew(dbRef.current, { customerId, leadId: leadId0 }).text } : norm;
         const kept = docForSave(prev?.status, withTerms, uid);
         // #5555: the modules' pages for the client are of the very lines that are saved
-        const saved = { ...kept, doc: withModulePages(dbRef.current, { id, doc: kept.doc }) };
+        const saved = { ...kept, doc: withModulePages(dbRef.current, { id, customerId, propertyId, doc: kept.doc }) };
         const linesFrom = saved.linesFrom;
         // the mark of «the last estimate» goes into the document itself (the server's rows have no save time of their own)
         const savedAt = new Date().toISOString();

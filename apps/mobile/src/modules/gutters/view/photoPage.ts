@@ -11,7 +11,8 @@ import type { Drawing } from "../geometry";
 import { partWord } from "../prices";
 import { storyWord } from "../storyWord";
 import { dsRange, layoutFacts, type Counted, type Facts, type KindFact, type OnPage, type PartFacts } from "./layoutFacts";
-import { PHOTO_SHEETS, photoLayout, STORY_LOOK, type PhotoFrame, type PhotoItem, type PhotoLayout, type Story, type Unplaced } from "./photoLayout";
+import { isBig, PHOTO_SHEETS, photoLayout, STORY_LOOK, type Show, type PhotoSheet as LayoutSheet, type PhotoFrame, type PhotoItem, type PhotoLayout, type Story, type Unplaced } from "./photoLayout";
+import { remembered } from "./remembered";
 
 type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 /** the words of a storey: the fourth of a house with a fifth is «4th story and up» */
@@ -19,6 +20,11 @@ type StoryOf = (s: Story) => string;
 type Opt = { opt?: true };
 const opt = (x: Opt): Opt => (x.opt ? { opt: true } : {});
 const signOf = (s: Story, x: Opt = {}): PhotoSign => ({ t: "line", ink: `story${s}`, look: STORY_LOOK[s], ...opt(x) });
+
+/** where everything stands, by the drawing and what of it is shown: a price or a name changed in the estimate lays nothing out anew */
+const layouts = remembered<PhotoLayout>(32);
+const layoutOf = (drawing: Drawing, frame: PhotoFrame, sheet: LayoutSheet, show: Show): PhotoLayout =>
+  layouts(JSON.stringify([drawing, frame, sheet, [...show.runs], [...show.ds], [...show.corners], [...show.optional], [...(show.feet ?? [])]]), () => photoLayout(drawing, frame, sheet, { show }));
 
 /** a shape of the layout without the drawing's ids */
 function shapeOf(i: PhotoItem): PhotoShape {
@@ -111,12 +117,16 @@ function inLine(t: Tr, st: StoryOf, us: readonly Unplaced[]): PhotoPart[] {
   return one.some((p) => p.rows[0]!.sub!.length > PAGE_LIMITS.str) ? unplacedParts(t, st, us) : one;
 }
 /** the paper: as wide as it goes while the title, the picture and the tables stay on one sheet — laid out for that width, so its words are not made smaller */
-function onePaper(parts: PhotoPart[], said: { only?: string; notes: string[] }, frame: PhotoFrame, layout: (w: number) => PhotoLayout, t: Tr, st: StoryOf): PhotoSheet {
+function onePaper(parts: PhotoPart[], said: { only?: string; notes: string[] }, frame: PhotoFrame, layout: (w: number) => PhotoLayout, t: Tr, st: StoryOf, /** the phone's sheet of a big house (`isBig`): each layout takes a while, so the widths that will not do by what had no place there are not tried */ like?: PhotoLayout): PhotoSheet {
   const k = frame.w / frame.h, room = (more: readonly PhotoPart[]) => photoRoom({ parts: [...parts, ...more], ...said });
   const most = Math.min(PHOTO_SHEETS.paper.w, Math.max(LEAST_W, Math.floor(Math.max(LEAST_H, room([])) * k)));
   let best: PhotoSheet | undefined, over = Infinity;
-  for (const w of new Set(WIDTHS.map((x) => Math.max(Math.min(LEAST_W, most), Math.floor(most * x))))) {
+  const widths = [...new Set(WIDTHS.map((x) => Math.max(Math.min(LEAST_W, most), Math.floor(most * x))))];
+  let guess = like?.unplaced;
+  for (const [i, w] of widths.entries()) {
+    if (guess && i < widths.length - 1 && w / k > room(guess.length ? inLine(t, st, guess) : [])) continue;
     const l = layout(w);
+    if (guess) guess = l.unplaced;
     for (const more of l.unplaced.length ? [unplacedParts(t, st, l.unplaced), inLine(t, st, l.unplaced)] : [[]]) {
       const n = l.h - room(more);
       if (n < over) [best, over] = [{ ...sheetOf(t, st, l), ...(more.length ? { parts: more } : {}) }, n];
@@ -140,13 +150,14 @@ export function photoPages(t: Tr, doc: Pick<EstimateDoc, "options">, measurement
     const some = (is: boolean) => [...on.runs].some((id) => on.optional.has(id) === is);
     const only = on.proven && some(false) ? { only: t(some(true) ? "mod.gutters.photoPage.onlyFilled" : "mod.gutters.photoPage.only") } : {};
     const notes = [...(o.rough ? [`${t("mod.gutters.pdf.byPhoto")}.`] : []), ...(o.source ? [o.source] : [])];
-    const paper = onePaper(parts, { ...only, notes }, frame, (w) => photoLayout(drawing, frame, { ...PHOTO_SHEETS.paper, w }, { show }), t, st);
+    const phone = layoutOf(drawing, frame, PHOTO_SHEETS.phone, show);
+    const paper = onePaper(parts, { ...only, notes }, frame, (w) => layoutOf(drawing, frame, { ...PHOTO_SHEETS.paper, w }, show), t, st, isBig(on.runs.size) ? phone : undefined);
     return [{
       title: t("mod.gutters.photoPage.title"),
       ...(facts.same ? {} : { option: { id: f.optionId, name: f.name } }),
       ...(on.proven ? {} : { unproven: true as const }),
       ...(o.where ? { where: o.where } : {}),
-      phone: sheetOf(t, st, photoLayout(drawing, frame, PHOTO_SHEETS.phone, { show })),
+      phone: sheetOf(t, st, phone),
       paper,
       parts, ...only, notes,
     }];

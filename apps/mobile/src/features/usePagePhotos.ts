@@ -3,12 +3,14 @@
  * and its paper take nothing else (features/photoPage.ts). None, whatever the reason, — undefined: the drawing stands on white. The client's page has its own way
  * (cloud/portalPhoto.ts).
  */
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 import { base64 } from "@/cloud/portalPhoto";
 import { usePhotoUrls } from "@/cloud/photoUrl";
 import { useStore } from "@/data/store";
+import type { DB, Estimate, FileItem } from "@/data/types";
+import { pagePhotoFits } from "@/modules/registry";
 import { onWebPhotos, webPhotosReady } from "@/data/webPhotos";
-import { clientPages } from "./docPages";
+import { clientPages, type DocAttachPage } from "./docPages";
 import { hasPhoto } from "./estimate/drawingPage";
 import { liveUri } from "./photoUri";
 import type { PagePhoto } from "./DocPagesView";
@@ -43,18 +45,26 @@ export function useKeptPhotos(): number {
   return n;
 }
 
-export function usePagePhotos(): PagePhoto {
-  const { db } = useStore(), urlOf = usePhotoUrls();
-  const files = db.files;
+/** the file of a page's photo when it may be shown to the client of this estimate: a cut copy, of his own house (the server asks the same, `portal_photo_open`). Pure */
+export const photoFileOf = (db: DB, e: Pick<Estimate, "customerId" | "propertyId"> | undefined, pg: Pick<DocAttachPage, "photo">): FileItem | undefined =>
+  e && hasPhoto(pg) ? (db.files ?? []).find((x) => x.id === pg.photo!.file && x.kind === "drawing" && pagePhotoFits(db, e, x)) : undefined;
+
+/** `e` — whose estimate the pages are of; not known — no photo */
+export function usePagePhotos(e: Pick<Estimate, "customerId" | "propertyId"> | undefined): PagePhoto {
+  const { db } = useStore(), urlOf = usePhotoUrls(), latest = useRef(db), customerId = e?.customerId, propertyId = e?.propertyId;
+  latest.current = db;
+  const { files, customers, properties, leads, moduleData } = db;
   return useMemo(() => {
     const had = new Map<string, Promise<string | undefined>>();
     return async (pg) => {
       await webPhotosReady();
-      const f = hasPhoto(pg) ? (files ?? []).find((x) => x.id === pg.photo!.file && x.kind === "drawing") : undefined, uri = f && urlOf({ id: f.id, uri: liveUri(f.uri), inCloud: f.inCloud });
+      const f = photoFileOf(latest.current, customerId !== undefined && propertyId !== undefined ? { customerId, propertyId } : undefined, pg), uri = f && urlOf({ id: f.id, uri: liveUri(f.uri), inCloud: f.inCloud });
       if (!uri) return undefined;
       const was = had.get(uri) ?? readPicture(uri);
       had.set(uri, was);
       return was;
     };
-  }, [files, urlOf]);
+    // (what the answer is made of, not every change of the data: the page asks again each time this is another function)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, customers, properties, leads, moduleData, customerId, propertyId, urlOf]);
 }

@@ -181,7 +181,7 @@ const heldBack = (db: DB, e: Estimate, known: KnownCosts): CostHistoryEntry[] =>
   .map((l) => ({ id: `held:${l.id}`, itemId: l.catalogItemId!, source: "manual", at: "" }));
 
 /** #5555: the client's page as the store will save it — else it would differ from the saved one every time, and the draft be written for nothing */
-const withPages = (db: DB, e: Estimate, doc: EstimateDoc): EstimateDoc => estimatePages(db, { id: e.id, doc });
+const withPages = (db: DB, e: Estimate, doc: EstimateDoc): EstimateDoc => estimatePages(db, { id: e.id, customerId: e.customerId, propertyId: e.propertyId, doc });
 
 export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {
   const out: Recounted[] = [];

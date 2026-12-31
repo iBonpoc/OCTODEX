@@ -74,7 +74,7 @@ import { lossCheck, lossWords } from "@/features/estimate/lossCheck";
 import { joinAddress } from "@/features/addressLine";
 import { ClientView } from "@/features/estimate/ClientView";
 import { DrawingPagePick } from "@/features/estimate/DrawingPagePick";
-import { freshPages } from "@/features/estimate/freshPages";
+import { sendAsNow } from "@/features/estimate/freshPages";
 import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
 import { heldWhile, useRecountHold } from "./recountHold";
 import { docMoney } from "@/features/estimate/rowLine";
@@ -181,7 +181,7 @@ function useEstimateCore(e: Estimate, openSend?: boolean) {
   const pdfIssues = (e.status === "draft" || e.status === "sent") && e.doc ? sendIssues(e.doc, { firstSend: e.status === "draft" && !sentOnceAt(e) }) : null;
   // C5b (spec 33 П23.11): the modules' words on an open estimate (e.g. «the measurement changed after it»)
   const notes = estimateNotes(db, e);
-  const photoOf = usePagePhotos();
+  const photoOf = usePagePhotos(e);
   const pdf = (checked = false) => {
     // no PDF of another person's deal (its sums are not here); the button is not shown — said, should a path still reach it (rule 33)
     if (hidden) return toast.show(t(foreign ? "foreign.refused" : "techPrice.estimate"), undefined, { tone: "bad" });
@@ -1029,7 +1029,7 @@ const openLine = (id: string, lineId: string) => router.push(`/estimate/new?id=$
 function ClientDocSheet({ e, optionId, addonIds, priced, onLine }: { e: Estimate; optionId: string; addonIds: string[]; /** #5146: the technician signs it for the company — he reads the sums of what he signs */ priced?: boolean; /** #5381: never for a signed one */ onLine?: (lineId: string) => void }) {
   const { db, role } = useStore();
   const lang = estimateLanguage(db, e);
-  const photoOf = usePagePhotos();
+  const photoOf = usePagePhotos(e);
   return (
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
@@ -1060,7 +1060,7 @@ function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e: Estim
   // the phone is handed to the client: they read what /p/ and the PDF show (no hidden $0 lines, no costs), in THEIR language (rule 7)
   const clientLang = estimateLanguage(store.db, e);
   const shown = useMemo(() => clientDoc(doc), [doc]);
-  const photoOf = usePagePhotos();
+  const photoOf = usePagePhotos(e);
   // #4822 п.Б: the estimate's one document now (no «Смета» tab) — the client picks an option or an extra only where they can sign here;
   // else it reads as the document (no switches on a sent estimate the office cannot have signed on this phone)
   const signable = !issues && canCountersign(store.db, store.db.me) && canSignDraftOnSite(store.role, e.status);
@@ -1141,25 +1141,18 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const notes = estimateNotes(store.db, e).filter((n) => !n.hold); // #5314: an open choice is the banner's; a price waiting for it stops the send by itself
   const issues = linesOrNotes(check, notes, force);
   /** may it go at all — «do not service» sends nothing (the toast says why), notes hold it until «Всё равно»; its token and link */
-  const ready = (): { token: string; url: string; seen: string; resave?: EstimateDoc } | null => {
+  const ready = (): { token: string; url: string; seen: string } | null => {
     const pre = beforeSend(store.db, e, { force });
     if (!pre.ok) return pre.reason === "no_service" ? (toast.show(t("client.noServiceHint"), undefined, { tone: "bad" }), null) : null;
     if (notes.length && !force) return null;
     // a revoked link is replaced by a new token — the same one in the message and in the store's send (store.sendEstimate)
     // #4828: the link the server made when the sheet opened (publish_estimate_link) — never one the server has not seen
     const token = liveToken ?? (!e.linkRevokedAt && e.token ? e.token : newToken());
-    // #5555: the page with the drawing goes out as it should be now, even when nothing opened the estimate since the drawing changed
-    const resave = pre.resave ?? freshPages(store.db, e);
-    return { token, url: clientLink(token), seen: e.customerId, ...(resave ? { resave } : {}) };
+    return { token, url: clientLink(token), seen: e.customerId };
   };
   /** the store's send — into the queue at once (rule 6), its undo (rule 5); a taxed draft of a client who became «Без налога» is
    *  re-saved first (04 §12) */
-  const commit = (r: { token: string; seen: string; resave?: EstimateDoc }): GuardedUndo | null => {
-    // #5243: while the SMS / mail window stood open the estimate may have got another client: neither saved back to the first one nor sent
-    if (!store.estimateStillOf(e.id, r.seen)) return null;
-    if (r.resave) store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc: r.resave, leadId: e.leadId });
-    return store.sendEstimate(e.id, r.token, r.seen);
-  };
+  const commit = (r: { token: string; seen: string }): GuardedUndo | null => sendAsNow(store, e.id, r);
   /** what goes to the client once the send is final: the SMS / mail with the link, or the link copied */
   const deliver = async (how: "sms" | "email" | "copy", url: string): Promise<boolean> => {
     try {

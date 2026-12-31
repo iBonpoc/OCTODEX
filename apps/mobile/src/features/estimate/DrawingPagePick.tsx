@@ -3,7 +3,7 @@
  * sheet; a component of its own, it stands wherever the estimate's screen puts it (the screen gives the estimate and nothing else). Nothing to choose — nothing is drawn. The
  * picture under the choice is this estimate's own page, before it is saved. A sent or a signed estimate keeps what went out: no row there.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { rhythm, space } from "@octo/design-tokens";
@@ -27,7 +27,10 @@ const word = (p: DrawingPage) => `dp5576.${p}` as DictKey;
 
 export function DrawingPagePick({ e }: { e: Estimate }) {
   const { db } = useStore(), { t } = useI18n(), [open, setOpen] = useState(false);
-  const now = e.status === "draft" && e.doc ? drawingPageChoice(db, e) : null;
+  // (every change of the data draws this row again; the drawings are read only when they, the estimate or its house changed)
+  const { moduleData, company, customers, properties, leads } = db;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => (e.status === "draft" && e.doc ? drawingPageChoice(db, e) : null), [e, moduleData, company, customers, properties, leads]);
   if (!now) return null;
   return (
     <>
@@ -45,7 +48,7 @@ function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable
   const page = pick.page ?? now.choice, source = pick.source ?? drawingSourceOf(e.doc!, db.estimates);
   const changed = page !== now.choice || (page === "photo" && source !== drawingSourceOf(e.doc!, db.estimates)) || (page === "photo" && !!pick.source && e.doc!.drawingSource !== source);
   const close = () => { setPick({}); onClose(); };
-  const doc = { ...e.doc!, drawingPage: page, ...(page === "photo" ? { drawingSource: source } : {}) };
+  const doc = useMemo(() => ({ ...e.doc!, drawingPage: page, ...(page === "photo" ? { drawingSource: source } : {}) }), [e.doc, page, source]);
   const save = () => {
     if (changed) toast.show(t("dp5576.saved", { what: t(word(page)) }), store.saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: e.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) }));
     close();
@@ -78,7 +81,9 @@ function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable
 function Preview({ e, doc, now, onLeave }: { onLeave: () => void; e: Estimate; doc: NonNullable<Estimate["doc"]>; now: NonNullable<ReturnType<typeof drawingPageChoice>> }) {
   const { db } = useStore(), { t } = useI18n(), urlOf = usePhotoUrls();
   useKeptPhotos();
-  const pg = withModulePages(db, { id: e.id, doc }).pages?.find((p) => p?.photo);
+  const { moduleData, company, customers, properties, leads } = db;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pg = useMemo(() => withModulePages(db, { id: e.id, customerId: e.customerId, propertyId: e.propertyId, doc }).pages?.find((p) => p?.photo), [e.id, e.customerId, e.propertyId, doc, moduleData, company, customers, properties, leads]);
   if (!pg?.photo) {
     // why, and the way to the line — the module's own words, the same as before the send (rule 33)
     const why = estimateNotes(db, { ...e, doc }).find((n) => n.inCheck && n.action);

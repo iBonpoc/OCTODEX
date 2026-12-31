@@ -43,6 +43,8 @@ function shot(w: number, h: number, x = 0, y = 0): Underlay {
   return { photoId: PHOTO, corners: s.corners, paper: s.paper, landscape: s.landscape, trace: true, shot: true, scale: { a: [0, 0], b: [st.size[0], 0], lengthIn: wide }, at: [(x + s.corners[0][0] * w) * 12, -(y + s.corners[0][1] * h) * 12] };
 }
 const seed = makeSeed(), P = seed.properties[0]!;
+/** whose estimate it is */
+const AT = { customerId: P.customerId, propertyId: P.id };
 const name = (l: { name: string; source?: unknown }) => { const k = (l.source as { key: string }).key; return /part=gutter\b/.test(k) ? "Gutter · 5″ · K-Style" : /part=downspout\b/.test(k) ? "Downspout · 2×3" : l.name; };
 const named = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, name: name(l), source: { ...(l as { source?: object }).source, name: name(l) } })) })) }) as unknown as EstimateDoc;
 const keyOf = (l: unknown) => (l as { source: { key: string } }).source.key;
@@ -56,7 +58,7 @@ function world(d: Drawing = A, doc0?: EstimateDoc, o: Of = {}) {
     company: { ...seed.company!, modules: { gutters: { enabled: true, trialEndsAt: "2099-01-01T00:00:00Z", paidUntil: "2099-01-01T00:00:00Z", settings: o.settings ?? {}, rowVersion: 1 } } },
     moduleData: { gutters: { measurements: [m], elements: toElements(d, MID) } },
   } as unknown as DB;
-  return { db, e, doc, pages: (x: EstimateDoc = doc) => (withModulePages(db, { id: EID, doc: x }).pages ?? []) as DocAttachPage[] };
+  return { db, e, doc, pages: (x: EstimateDoc = doc) => (withModulePages(db, { ...AT, id: EID, doc: x }).pages ?? []) as DocAttachPage[] };
 }
 const notes = (w: ReturnType<typeof world>) => { const said = (n: { id: string; labelKey: never; hintKey: never; params?: never; action?: { href: string } }) => ({ id: n.id, says: `${tFor("ru")(n.labelKey, n.params)} | ${tFor("ru")(n.hintKey, n.params)}`, go: n.action?.href }); return { hold: estimateNotes(w.db, w.e).filter((n) => n.id.startsWith("page")).map((n) => said(n as never)), soft: softNotes(w.db, w.e).filter((n) => n.id.startsWith("page")).map((n) => said(n as never)) }; };
 
@@ -78,25 +80,25 @@ describe("страница клиента в документе сметы", () 
     expect(w.pages({ ...w.doc, pages: [list], drawingPage: "none" })).toEqual([list]);
     expect(w.pages({ ...w.doc, drawingPage: "scheme" })[0]!.photo!.file).toBe(NO_PHOTO);
     // an estimate with no drawing has nothing to choose
-    expect(drawingPageChoice(w.db, { doc: { ...w.doc, options: [{ ...w.doc.options[0]!, lines: [] }] } })).toBeNull();
+    expect(drawingPageChoice(w.db, { ...AT, doc: { ...w.doc, options: [{ ...w.doc.options[0]!, lines: [] }] } })).toBeNull();
     expect(drawingPageChoice(w.db, w.e)).toMatchObject({ choice: "photo", fits: true, cut: { from: PHOTO, owner: MID } });
   });
 
   it("старая белая страница заменяется на своём месте; второй раз ничего не меняется; чертежа нет на этом телефоне — страница как была", () => {
     const w = world(), list = { id: `gutters:materials:${MID}`, title: "Materials", w: 1, h: 1, items: [], rows: [["Gutter", "", "1"]] }, old = { id: `gutters:${MID}`, title: "Old", w: 10, h: 10, items: [] };
-    const doc = withModulePages(w.db, { id: EID, doc: { ...w.doc, pages: [old, list] } });
+    const doc = withModulePages(w.db, { ...AT, id: EID, doc: { ...w.doc, pages: [old, list] } });
     expect(doc.pages!.map((p) => p.id)).toEqual([old.id, list.id]);
     expect(doc.pages![0]!.photo).toBeTruthy();
-    expect(withModulePages(w.db, { id: EID, doc })).toBe(doc);
+    expect(withModulePages(w.db, { ...AT, id: EID, doc })).toBe(doc);
     const far = { ...w.db, moduleData: { gutters: { measurements: [], elements: [] } } } as unknown as DB, had = { ...w.doc, pages: [old] };
-    expect(withModulePages(far, { id: EID, doc: had })).toBe(had);
+    expect(withModulePages(far, { ...AT, id: EID, doc: had })).toBe(had);
   });
 
   it("jsonb переставил ключи — черновик не пишется заново", () => {
-    const w = world(), doc = withModulePages(w.db, { id: EID, doc: w.doc });
+    const w = world(), doc = withModulePages(w.db, { ...AT, id: EID, doc: w.doc });
     const turned = (v: unknown): unknown => (Array.isArray(v) ? v.map(turned) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, turned(x)])) : v);
     const back = { ...doc, pages: turned(doc.pages) as DocAttachPage[] };
-    expect(withModulePages(w.db, { id: EID, doc: back })).toBe(back);
+    expect(withModulePages(w.db, { ...AT, id: EID, doc: back })).toBe(back);
   });
 
   it("варианты: у каждого своя страница; с Materials — не больше четырёх, о лишних сказано", () => {
@@ -121,7 +123,7 @@ describe("страница клиента в документе сметы", () 
   });
 
   it("источник: последний выбранный в компании; не выбирали — карта; своё фото — без подписи", () => {
-    const est = (s: "google" | "own", savedAt: string) => ({ doc: { drawingSource: s, savedAt } }) as unknown as Estimate;
+    const est = (s: "google" | "own", savedAt: string) => ({ doc: { drawingPage: "photo", drawingSource: s, savedAt } }) as unknown as Estimate;
     expect(drawingSourceOf({}, [])).toBe("google");
     expect(drawingSourceOf({}, [est("google", "2026-01-02"), est("own", "2026-01-03"), est("google", "2026-01-01")])).toBe("own");
     expect(drawingSourceOf({ drawingSource: "google" }, [est("own", "2026-01-03")])).toBe("google");

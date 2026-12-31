@@ -20,14 +20,14 @@ type Doc = Pick<EstimateDoc, "drawingPage" | "drawingSource">;
 export const drawingPageOf = (doc: Doc, fits: boolean): DrawingPage =>
   doc.drawingPage === "none" || doc.drawingPage === "scheme" ? doc.drawingPage : fits ? "photo" : "scheme";
 
-/** the source of this estimate's picture; none chosen — the last one chosen in the company, else a map: that is where a straight picture of a roof is taken from */
+/** the source of this estimate's picture; none said — the last one chosen in the company by hand (the choice of the page is kept beside it; one the app wrote itself is no choice), else a map: that is where a straight picture of a roof is taken from */
 export function drawingSourceOf(doc: Doc, estimates: readonly Pick<Estimate, "doc">[]): DrawingSource {
   const own = doc.drawingSource;
   if (own === "google" || own === "own") return own;
   let last: { at: string; s: DrawingSource } | undefined;
   for (const { doc: d } of estimates) {
     const s = d?.drawingSource, at = d?.savedAt ?? "";
-    if ((s === "google" || s === "own") && (!last || at > last.at)) last = { at, s };
+    if (d?.drawingPage && (s === "google" || s === "own") && (!last || at > last.at)) last = { at, s };
   }
   return last?.s ?? "google";
 }
