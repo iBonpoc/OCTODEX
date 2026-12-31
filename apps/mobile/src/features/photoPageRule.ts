@@ -6,7 +6,8 @@
 import { PHOTO_INKS, PHOTO_LOOKS, type PhotoInk, type PhotoLook, type PhotoPage, type PhotoPart, type PhotoRow, type PhotoShape, type PhotoSheet, type PhotoSign } from "./photoPage";
 
 /** the page's title is the attached page's own */
-export type DocPhoto = Omit<PhotoPage, "title"> & { /** the cut copy of the photo: files.id, kind 'drawing' */ file: string };
+export type DocPhoto = Omit<PhotoPage, "title"> & { // `unproven` — kept in the document for who sends it, never shown to the client
+  /** the cut copy of the photo: files.id, kind 'drawing' */ file: string };
 
 export const PHOTO_LIMITS = { items: 1000, parts: 24, rows: 200, notes: 6, str: 200, coord: 5000 } as const;
 const L = PHOTO_LIMITS;
@@ -17,6 +18,8 @@ const at = (v: unknown): v is number => num(v, -L.coord, L.coord);
 const inkOf = (v: unknown): v is PhotoInk => (PHOTO_INKS as readonly unknown[]).includes(v);
 const lookOf = (v: unknown): v is PhotoLook => (PHOTO_LOOKS as readonly unknown[]).includes(v);
 const clip = (s: string) => (s.length > L.str && Array.from(s).length > L.str ? Array.from(s).slice(0, L.str).join("") : s);
+/** what the client may add himself: a hollow mark */
+const optOf = (v: Obj) => (v.opt === true ? { opt: true as const } : {});
 const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
 
 /** one shape as the page may draw it, else null (= app.doc_photo_shape) */
@@ -24,17 +27,17 @@ function shape(v: unknown): PhotoShape | null {
   if (!isObj(v)) return null;
   const { x, y, x1, y1, x2, y2, ink } = v;
   switch (v.t) {
-    case "line": return at(x1) && at(y1) && at(x2) && at(y2) && num(v.sw, 0.1, 100) && num(v.edge, 0, 50) && inkOf(ink) && lookOf(v.look) ? { t: "line", x1, y1, x2, y2, sw: v.sw, edge: v.edge, ink, look: v.look } : null;
+    case "line": return at(x1) && at(y1) && at(x2) && at(y2) && num(v.sw, 0.1, 100) && num(v.edge, 0, 50) && inkOf(ink) && lookOf(v.look) ? { t: "line", x1, y1, x2, y2, sw: v.sw, edge: v.edge, ink, look: v.look, ...optOf(v) } : null;
     case "lead": return at(x1) && at(y1) && at(x2) && at(y2) ? { t: "lead", x1, y1, x2, y2 } : null;
-    case "dot": case "box": return at(x) && at(y) && num(v.r, 0.1, 100) && inkOf(ink) ? { t: v.t, x, y, r: v.r, ink } : null;
+    case "dot": case "box": return at(x) && at(y) && num(v.r, 0.1, 100) && inkOf(ink) ? { t: v.t, x, y, r: v.r, ink, ...optOf(v) } : null;
     case "word": return at(x) && at(y) && num(v.w, 0, L.coord) && num(v.h, 0, L.coord) && num(v.fs, 1, 100) && typeof v.s === "string" && inkOf(ink) ? { t: "word", x, y, w: v.w, h: v.h, s: clip(v.s), fs: v.fs, ink, ...(v.full === true ? { full: true as const } : {}) } : null;
     default: return null;
   }
 }
 function sign(v: unknown): PhotoSign | null {
   if (!isObj(v) || !inkOf(v.ink)) return null;
-  if (v.t === "dot" || v.t === "box") return { t: v.t, ink: v.ink };
-  return v.t === "line" && lookOf(v.look) ? { t: "line", ink: v.ink, look: v.look } : null;
+  if (v.t === "dot" || v.t === "box") return { t: v.t, ink: v.ink, ...optOf(v) };
+  return v.t === "line" && lookOf(v.look) ? { t: "line", ink: v.ink, look: v.look, ...optOf(v) } : null;
 }
 function row(v: unknown): PhotoRow | null {
   if (!isObj(v) || typeof v.title !== "string") return null;
@@ -56,9 +59,12 @@ export function clientPhoto(v: unknown): DocPhoto | null {
   if (!isObj(v) || typeof v.file !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v.file)) return null;
   const phone = sheet(v.phone), paper = sheet(v.paper);
   if (!phone || !paper) return null;
+  const o = v.option;
   return {
     file: v.file, phone, paper, parts: parts(v.parts),
     notes: list(v.notes, L.notes).flatMap((s) => (typeof s === "string" ? [clip(s)] : [])),
+    ...(isObj(o) && typeof o.id === "string" && typeof o.name === "string" ? { option: { id: clip(o.id), name: clip(o.name) } } : {}),
+    ...(typeof v.only === "string" ? { only: clip(v.only) } : {}),
     ...(typeof v.where === "string" ? { where: clip(v.where) } : {}),
   };
 }
@@ -70,8 +76,8 @@ function same(a: unknown, b: unknown): boolean {
   const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
   return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
 }
-/** the server refuses it: not exactly what the client would be shown */
-export const photoProblem = (v: unknown): boolean => { const c = clientPhoto(v); return !c || !same(c, v); };
+/** the server refuses it: not exactly what the client would be shown — and `unproven: true`, which he is not */
+export const photoProblem = (v: unknown): boolean => { const c = clientPhoto(v); return !c || !same(isObj(v) && v.unproven === true ? { ...c, unproven: true } : c, v); };
 
 const near = (x: number) => Math.round(x * 100) / 100 + 0;
 /** the page made by a module as the document keeps it: a hundredth of a unit is enough (the size of the document), the photo — by its id */

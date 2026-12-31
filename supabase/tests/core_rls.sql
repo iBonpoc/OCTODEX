@@ -31823,6 +31823,10 @@ rollback;
 begin;
 select x -> 'in' as t829_pages from jsonb_array_elements((:'pages_json')::jsonb -> 'cases') x where x ->> 'name' = 'photo: the drawing over the photo goes whole' \gset
 select tst.ok(app.doc_pages_problem(:'t829_pages'::jsonb) is null and app.doc_pages(:'t829_pages'::jsonb) = :'t829_pages'::jsonb, 'T829 a good page passes both rules');
+-- «not proven» lies in the document for the sender, the client's reading has no such word
+select tst.ok(app.doc_pages_problem(q) is null and app.doc_pages(q) = :'t829_pages'::jsonb and app.doc_pages_problem(jsonb_set(q, '{0,photo,unproven}', '1')) = 'photo',
+              'T829 «not proven» is kept for the sender and never shown to the client')
+  from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,unproven}', 'true') as q) x;
 -- 1001 shapes: the first 1000 are read, writing refused
 select tst.ok(jsonb_array_length(app.doc_pages(p) #> '{0,photo,paper,items}') = 1000 and app.doc_pages_problem(p) = 'photo', 'T829 1001 shapes of a layout: refused')
   from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,paper,items}', (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) from generate_series(1, 1001))) p) q;

@@ -2660,6 +2660,512 @@
    "textBytes": 1777
   },
   {
+   "name": "photo: a page of one option, hollow marks of what the client may add",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": null,
+   "textBytes": 895
+  },
+  {
+   "name": "photo: not proven — kept in the document, not shown to the client",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": [],
+      "unproven": true
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2",
+       "name": "Better"
+      },
+      "only": "Only the filled edges are included in this estimate; the hollow ones are optional.",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": true
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": true
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": true
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": null,
+   "textBytes": 913
+  },
+  {
+   "name": "photo: an option without a name, a mark that is not «true» — drop, writing refused",
+   "in": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "option": {
+       "id": "o2"
+      },
+      "only": 7,
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain",
+         "opt": 1
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner",
+         "opt": false
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain",
+           "opt": "true"
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": [],
+      "unproven": "yes"
+     }
+    }
+   ],
+   "out": [
+    {
+     "id": "m:1",
+     "title": "Drawing",
+     "w": 10,
+     "h": 10,
+     "items": [],
+     "photo": {
+      "file": "0b9a2c1e-5555-4000-8000-00000000abcd",
+      "phone": {
+       "w": 100,
+       "h": 80,
+       "items": [
+        {
+         "t": "line",
+         "x1": 1,
+         "y1": 2,
+         "x2": 30,
+         "y2": 2,
+         "sw": 5,
+         "edge": 0.75,
+         "ink": "story1",
+         "look": "plain"
+        },
+        {
+         "t": "dot",
+         "x": 1,
+         "y": 2,
+         "r": 4,
+         "ink": "corner"
+        },
+        {
+         "t": "box",
+         "x": 9,
+         "y": 2,
+         "r": 4,
+         "ink": "downspout",
+         "opt": true
+        }
+       ]
+      },
+      "paper": {
+       "w": 100,
+       "h": 80,
+       "items": []
+      },
+      "parts": [
+       {
+        "title": "Optional — not included in the total",
+        "wide": true,
+        "rows": [
+         {
+          "title": "1st story",
+          "sign": {
+           "t": "line",
+           "ink": "story1",
+           "look": "plain"
+          }
+         },
+         {
+          "title": "Downspouts",
+          "value": "3",
+          "sign": {
+           "t": "box",
+           "ink": "downspout",
+           "opt": true
+          }
+         }
+        ]
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "problem": "photo",
+   "textBytes": 813
+  },
+  {
    "name": "photo: a page of another app beside it is as it was",
    "in": [
     {

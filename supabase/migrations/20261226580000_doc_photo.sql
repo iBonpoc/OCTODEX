@@ -1,6 +1,7 @@
 -- #5555 PR 3: a page of the estimate with a module's drawing over the photo of the house (DS §19.2а). An attached page (20261111010000) may carry one more key, `photo`:
 --   file — the id of the cut copy of the photo (public.files, kind 'drawing'), never an address; where — words; phone, paper — the two layouts of the drawing: flat
---   shapes with the NAMES of their colours; parts — the tables, words only; notes — the sentences under them. The page keeps its own white drawing (`items`) beside
+--   shapes with the NAMES of their colours, `opt` — what the client may add himself; option — which option of the estimate (good / better) the page is of; only — the
+--   sentence of what is included; parts — the tables, words only; notes — the sentences under them. The page keeps its own white drawing (`items`) beside
 --   it: an app or a server that does not know `photo` drops the key and shows that one (rule 16: only added, nothing older changes).
 -- Who the file belongs to is NOT checked here: the photo may reach the server after the estimate (the phone writes offline). Whoever hands the picture out (PR 4)
 -- takes the id from the document by the estimate's own token and the file by the estimate's company and kind.
@@ -21,12 +22,14 @@ begin
         when (case when jsonb_typeof(p -> 'sw') = 'number' then (p ->> 'sw')::numeric between 0.1 and 100 else false end) and (case when jsonb_typeof(p -> 'edge') = 'number' then (p ->> 'edge')::numeric between 0 and 50 else false end)
          and jsonb_typeof(p -> 'ink') = 'string' and p ->> 'ink' in ('story1', 'story2', 'story3', 'story4', 'downspout', 'corner')
          and jsonb_typeof(p -> 'look') = 'string' and p ->> 'look' in ('plain', 'core', 'dots', 'dashes')
-        then jsonb_build_object('t', 'line', 'x1', p -> 'x1', 'y1', p -> 'y1', 'x2', p -> 'x2', 'y2', p -> 'y2', 'sw', p -> 'sw', 'edge', p -> 'edge', 'ink', p -> 'ink', 'look', p -> 'look') end end
+        then jsonb_build_object('t', 'line', 'x1', p -> 'x1', 'y1', p -> 'y1', 'x2', p -> 'x2', 'y2', p -> 'y2', 'sw', p -> 'sw', 'edge', p -> 'edge', 'ink', p -> 'ink', 'look', p -> 'look')
+             || case when p -> 'opt' = 'true'::jsonb then '{"opt": true}'::jsonb else '{}'::jsonb end end end
     when p ->> 't' in ('dot', 'box') then case
       when (case when jsonb_typeof(p -> 'x') = 'number' then (p ->> 'x')::numeric between -5000 and 5000 else false end) and (case when jsonb_typeof(p -> 'y') = 'number' then (p ->> 'y')::numeric between -5000 and 5000 else false end)
        and (case when jsonb_typeof(p -> 'r') = 'number' then (p ->> 'r')::numeric between 0.1 and 100 else false end)
        and jsonb_typeof(p -> 'ink') = 'string' and p ->> 'ink' in ('story1', 'story2', 'story3', 'story4', 'downspout', 'corner')
-      then jsonb_build_object('t', p -> 't', 'x', p -> 'x', 'y', p -> 'y', 'r', p -> 'r', 'ink', p -> 'ink') end
+      then jsonb_build_object('t', p -> 't', 'x', p -> 'x', 'y', p -> 'y', 'r', p -> 'r', 'ink', p -> 'ink')
+           || case when p -> 'opt' = 'true'::jsonb then '{"opt": true}'::jsonb else '{}'::jsonb end end
     when p ->> 't' = 'word' then case
       when (case when jsonb_typeof(p -> 'x') = 'number' then (p ->> 'x')::numeric between -5000 and 5000 else false end) and (case when jsonb_typeof(p -> 'y') = 'number' then (p ->> 'y')::numeric between -5000 and 5000 else false end)
        and (case when jsonb_typeof(p -> 'w') = 'number' then (p ->> 'w')::numeric between 0 and 5000 else false end) and (case when jsonb_typeof(p -> 'h') = 'number' then (p ->> 'h')::numeric between 0 and 5000 else false end)
@@ -52,9 +55,9 @@ returns jsonb language sql immutable set search_path = '' as $$
                          || case when jsonb_typeof(r.value #> '{sign,t}') = 'string' and jsonb_typeof(r.value #> '{sign,ink}') = 'string'
                                   and r.value #>> '{sign,ink}' in ('story1', 'story2', 'story3', 'story4', 'downspout', 'corner')
                               then case when r.value #>> '{sign,t}' in ('dot', 'box')
-                                     then jsonb_build_object('sign', jsonb_build_object('t', r.value #> '{sign,t}', 'ink', r.value #> '{sign,ink}'))
+                                     then jsonb_build_object('sign', jsonb_build_object('t', r.value #> '{sign,t}', 'ink', r.value #> '{sign,ink}') || case when r.value #> '{sign,opt}' = 'true'::jsonb then '{"opt": true}'::jsonb else '{}'::jsonb end)
                                      when r.value #>> '{sign,t}' = 'line' and jsonb_typeof(r.value #> '{sign,look}') = 'string' and r.value #>> '{sign,look}' in ('plain', 'core', 'dots', 'dashes')
-                                     then jsonb_build_object('sign', jsonb_build_object('t', 'line', 'ink', r.value #> '{sign,ink}', 'look', r.value #> '{sign,look}'))
+                                     then jsonb_build_object('sign', jsonb_build_object('t', 'line', 'ink', r.value #> '{sign,ink}', 'look', r.value #> '{sign,look}') || case when r.value #> '{sign,opt}' = 'true'::jsonb then '{"opt": true}'::jsonb else '{}'::jsonb end)
                                      else '{}'::jsonb end
                               else '{}'::jsonb end
                          order by r.ord)
@@ -86,6 +89,9 @@ returns jsonb language sql immutable set search_path = '' as $$
                                 from jsonb_array_elements(case when jsonb_typeof(p -> 'notes') = 'array' then p -> 'notes' else '[]'::jsonb end) with ordinality n(value, ord)
                                where n.ord <= 6 and jsonb_typeof(n.value) = 'string'), '[]'::jsonb))
          || case when jsonb_typeof(p -> 'where') = 'string' then jsonb_build_object('where', left(p ->> 'where', 200)) else '{}'::jsonb end
+         || case when jsonb_typeof(p -> 'only') = 'string' then jsonb_build_object('only', left(p ->> 'only', 200)) else '{}'::jsonb end
+         || case when jsonb_typeof(p #> '{option,id}') = 'string' and jsonb_typeof(p #> '{option,name}') = 'string'
+                 then jsonb_build_object('option', jsonb_build_object('id', left(p #>> '{option,id}', 200), 'name', left(p #>> '{option,name}', 200))) else '{}'::jsonb end
     from (select app.doc_photo_sheet(p -> 'phone') as phone, app.doc_photo_sheet(p -> 'paper') as paper) x
    where jsonb_typeof(p) = 'object' and jsonb_typeof(p -> 'file') = 'string'
      and p ->> 'file' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -145,8 +151,10 @@ returns text language sql immutable set search_path = '' as $$
     when exists (select 1 from jsonb_path_query(p, 'strict $.**') v where jsonb_typeof(v) = 'string' and length(v #>> '{}') > 200) then 'long'
     when exists (select 1 from jsonb_array_elements(p) g where jsonb_typeof(g -> 'id') = 'string' and length(g ->> 'id') > 64) then 'long'
     when (select count(*) <> count(distinct g ->> 'id') from jsonb_array_elements(p) g where jsonb_typeof(g -> 'id') = 'string') then 'id'
-    -- the photo's part: exactly what the client will be shown, else refused (last: it is the dearest check)
-    when exists (select 1 from jsonb_array_elements(p) g where g ? 'photo' and app.doc_photo(g -> 'photo') is distinct from g -> 'photo') then 'photo'
+    -- the photo's part: exactly what the client will be shown, else refused (last: it is the dearest check). One key more may lie in the document and is not shown to him:
+    -- `unproven: true` — the marks may be not just what the estimate has, for the warning of whoever sends it
+    when exists (select 1 from jsonb_array_elements(p) g where g ? 'photo' and app.doc_photo(g -> 'photo')
+           is distinct from case when g #> '{photo,unproven}' = 'true'::jsonb then (g -> 'photo') - 'unproven' else g -> 'photo' end) then 'photo'
   end;
 $$;
 
