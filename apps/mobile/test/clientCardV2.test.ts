@@ -8,6 +8,7 @@ import {
   clientNextStep,
   clientDebt,
   clientNowOf,
+  clientOpenEstimates,
   debtSubtitle,
   remindedWords,
   clientSectionKeys,
@@ -82,6 +83,27 @@ describe("«Ещё выставить»", () => {
   it("a draft or a cancelled job bills nothing", () => {
     expect(clientToBill([est("e1", "draft")], [job("j1", { estimateId: "e1" })], [], [])).toBe(0);
     expect(clientToBill([est("e1", "approved")], [job("j1", { estimateId: "e1", cancelledAt: "2026-11-01" })], [], [])).toBe(0);
+  });
+});
+
+describe("#5570: the estimates of «Обзор»", () => {
+  const ids = (r: ReturnType<typeof clientOpenEstimates>) => [r.rows.map((e) => e.id), r.all];
+  const at = (id: string, status: Estimate["status"], day: number) => est(id, status, { savedAt: `2026-11-${String(day).padStart(2, "0")}T10:00:00Z` });
+  it("two drafts — both, no link: the section lists the same two", () => {
+    expect(ids(clientOpenEstimates([at("old", "draft", 1), at("new", "draft", 2)]))).toEqual([["new", "old"], undefined]);
+  });
+  it("more — the two newest, whatever waits, and how many the section lists", () => {
+    expect(ids(clientOpenEstimates([at("a", "draft", 1), at("b", "sent", 3), at("c", "awaiting_countersign", 2)]))).toEqual([["b", "c"], 3]);
+  });
+  it("the newest that waits for an answer keeps its row though the drafts are newer; the order is by the newest", () => {
+    expect(ids(clientOpenEstimates([at("s1", "sent", 1), at("s2", "sent", 2), at("d3", "draft", 3), at("d4", "draft", 4)]))).toEqual([["d4", "s2"], 4]);
+    expect(ids(clientOpenEstimates([at("s", "awaiting_countersign", 1), at("d3", "draft", 3), at("d4", "draft", 4)]))).toEqual([["d4", "s"], 3]);
+    expect(ids(clientOpenEstimates([at("s1", "sent", 3), at("s2", "sent", 4), at("d", "draft", 1)]))).toEqual([["s2", "s1"], 3]);
+  });
+  it("an answered one has no row here, but is counted: the section lists it", () => {
+    expect(ids(clientOpenEstimates([at("a", "draft", 1), at("won", "approved", 3), at("lost", "declined", 2)]))).toEqual([["a"], 3]);
+    expect(ids(clientOpenEstimates([at("won", "approved", 3)]))).toEqual([[], undefined]);
+    expect(ids(clientOpenEstimates([]))).toEqual([[], undefined]);
   });
 });
 
