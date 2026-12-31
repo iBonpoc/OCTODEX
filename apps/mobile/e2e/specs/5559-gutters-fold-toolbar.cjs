@@ -160,8 +160,8 @@ exports.run = async (h) => {
     // the column stays beside the canvas. A kind chosen in the row is the drawing's at once, as on a phone (review of #5559): the open column shows it and does not count it
     // for its own unsaved edit; what was changed in the column itself still waits for «Сохранить»
     const kind = (k) => tid(`attr-profile-${k}`).first().locator("xpath=descendant-or-self::*[@aria-checked]").first().getAttribute("aria-checked");
-    const all = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => !e.deletedAt && e.measurementId === id), [KEY, new URL(p.url()).searchParams.get("m") || first.measurementId]);
-    const fresh = async (was) => { let made; for (let i = 0; i < 40 && !made; i++) { made = (await all()).find((e) => !was.includes(e.id)); if (!made) await p.waitForTimeout(100); } return made; };
+    const all = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => !e.deletedAt && e.measurementId === id), [KEY, first.measurementId]);
+    const fresh = (was) => p.waitForFunction(([k, id, old]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((e) => !e.deletedAt && e.measurementId === id && !old.includes(e.id)), [KEY, first.measurementId, was], { timeout: 5000 }).then((x) => x.jsonValue());
     const choose = async (cell, k) => { await open(cell); await pastDoubleTap(p); await tid(`fold-${k}`).click(); await folded(); };
     const openWin = async () => { await pastDoubleTap(p); await p.mouse.dblclick(...(await mid("draw-tool-line"))); await tid("draw-new-defaults").first().waitFor({ timeout: 5000 }); };
     const checks = [];
