@@ -7183,6 +7183,7 @@ export const en: Dict = {
   // #5522: a change of the signed work made in the drawing
   "chg.sig.bought": "Already ordered: {list}",
   "chg.sig.boughtHint": "The whole sum comes off. If the material cannot be returned, enter how much to keep for it.",
+  "chg.sig.putKeep": "Enter the amount",
   "chg.sig.keepField": "Keep for materials",
   "chg.sig.keepMax": "Enter an amount up to {max}",
   "chg.sig.no_price": "No price: {list}. Enter it in the catalog.",

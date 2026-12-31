@@ -66,8 +66,6 @@ const count = (fn: (src: string) => number) => {
 const NO_ACTION: Record<string, number> = {
   // #5146: under a folded estimate line — the way out is the line itself: a press opens it at its empty price / cost
   "features/estimate/LineProfit.tsx": 2,
-  // #5522: «Уже заказано» — the way out is the field «Оставить за материалы» right under it, in the same sheet; the hint names it
-  "features/changeOrder/SignedChangeForm.tsx": 1,
   // #5151 (вариант А): the way out is already on the screen — the reasons are in dsExceptions.json → approved
   "app/estimate/new.tsx": 1,
   "app/f/[token].tsx": 1,

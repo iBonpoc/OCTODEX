@@ -17,7 +17,7 @@ import { Card } from "@/ui/surfaces";
 import { signedLineCents, type SignedChangeDoc } from "./signedChange";
 import { boughtText, madeLineText, signedNotes, type Bought } from "./signedChangeWords";
 
-export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, onBadKeep, keepField }: {
+export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, onPutKeep, onBadKeep, keepField }: {
   /** «Убрать D3» — the module's words */
   title: string;
   doc: SignedChangeDoc;
@@ -25,6 +25,8 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
   bought: readonly Bought[];
   keep: number;
   onKeep: (cents: number) => void;
+  /** the cursor into the field: the warning's one way out (rule 33) */
+  onPutKeep: () => void;
   onBadKeep: (on: boolean) => void;
   keepField: FieldBinding;
 }) {
@@ -33,7 +35,7 @@ export function SignedChangeForm({ title, doc, drifted, bought, keep, onKeep, on
   const work = doc.lines.filter((l) => l.made?.role !== "keep"), kept = doc.lines.filter((l) => l.made?.role === "keep");
   return (
     <View testID="chg-made" style={{ gap: space[3] }}>
-      {bought.length ? <Banner tone="warn" testID="chg-bought" title={t("chg.sig.bought", { list: boughtText(bought) })} hint={t("chg.sig.boughtHint")} /> : null}
+      {bought.length ? <Banner tone="warn" testID="chg-bought" title={t("chg.sig.bought", { list: boughtText(bought) })} hint={t("chg.sig.boughtHint")} action={{ label: t("chg.sig.putKeep"), onPress: onPutKeep }} /> : null}
       {signedNotes(t, doc, drifted).map((n) => (
         <StatusNote key={n.id} testID={`chg-note-${n.id}`} tone={n.tone} action={n.prices ? { label: t("chg.sig.openPrices"), onPress: () => router.push("/catalog"), testID: "chg-open-prices" } : undefined}>
           {n.text}

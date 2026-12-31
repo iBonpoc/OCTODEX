@@ -7184,6 +7184,7 @@ export const ru = {
   // #5522: a change of the signed work made in the drawing
   "chg.sig.bought": "Уже заказано: {list}",
   "chg.sig.boughtHint": "Вычитается вся сумма. Если материал не вернуть, впишите, сколько за него оставить.",
+  "chg.sig.putKeep": "Вписать сумму",
   "chg.sig.keepField": "Оставить за материалы",
   "chg.sig.keepMax": "Впишите сумму не больше {max}",
   "chg.sig.no_price": "Нет цены: {list}. Впишите её в каталоге.",

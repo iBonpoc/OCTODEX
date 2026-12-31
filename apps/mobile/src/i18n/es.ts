@@ -7183,6 +7183,7 @@ export const es: Dict = {
   // #5522: a change of the signed work made in the drawing
   "chg.sig.bought": "Ya pedido: {list}",
   "chg.sig.boughtHint": "Se descuenta la suma completa. Si el material no se puede devolver, escriba cuánto retener por él.",
+  "chg.sig.putKeep": "Escribir el importe",
   "chg.sig.keepField": "Retener por materiales",
   "chg.sig.keepMax": "Escriba un importe de hasta {max}",
   "chg.sig.no_price": "Sin precio: {list}. Escríbalo en el catálogo.",

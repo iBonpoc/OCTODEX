@@ -391,7 +391,7 @@ export function ChangeOrderSheet({
           ) : null}
           {made ? (
             <Anchored field={linesField}>
-              {doc ? <SignedChangeForm title={made.title} doc={doc} drifted={doc.drifted} bought={bought} keep={keep} onKeep={setKeep} onBadKeep={(on) => { badKeep.current = on; }} keepField={keepField} /> : null}
+              {doc ? <SignedChangeForm title={made.title} doc={doc} drifted={doc.drifted} bought={bought} keep={keep} onKeep={setKeep} onPutKeep={() => form.focus("chg-keep")} onBadKeep={(on) => { badKeep.current = on; }} keepField={keepField} /> : null}
             </Anchored>
           ) : <Anchored field={linesField}>
             <Card>
