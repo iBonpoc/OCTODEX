@@ -83,16 +83,21 @@ exports.run = async (h) => {
   await h.shot("4-guard-part");
   const len = tid("attr-guard-len").locator("input").first();
   await len.fill("50"); await len.blur();
-  await h.shot("4b-guard-bad");
   await tid("attr-guard-len-bad").waitFor({ timeout: 3000 });
+  await says("attr-guard-len-bad", /от 1 до 44 ft/);
+  await tid("attr-guard-len-bad").first().scrollIntoViewIfNeeded();
+  await h.shot("4b-guard-bad");
   await is((a) => a.w0.guardsIn === 22 * 12, "more than the gutter goes in nowhere, and it is said");
   await len.fill("15"); await len.blur();
   await is((a) => a.w0.guardsIn === 180, "15′ of it");
   await says("attr-guard-hint", /15′ из 44′/);
-  await tid("attr-guard-hint").first().scrollIntoViewIfNeeded();
+  await tid("attr-guard-len").first().scrollIntoViewIfNeeded();
   await settle(p);
   await h.shot("4c-guard-15");
   await save();
+  h.expect(/guard 15′ из 44′/.test(await p.getByTestId("draw-svg").locator("visible=true").first().textContent()), "by the gutter: how much of it is under the guard");
+  const plate = async () => (await tid("draw-legend").first().innerText()).replace(/\s+/g, " ");
+  h.expect(/демонтаж 44′/.test(await plate()), `the plate says the feet that come off (${await plate()})`);
   await h.shot("5-one-gutter");
   // the sign of this one only
   await tap(await by("w0", 0.6, await signOff("old", "w0")));
@@ -124,6 +129,14 @@ exports.run = async (h) => {
   await tid("attr-win-close").getByRole("button").first().click();
   if (phone) await sheetGone(p);
   await pastDoubleTap(p); await settle(p);
+  h.expect(/демонтаж 156′/.test(await plate()), `the plate: the whole house (${await plate()})`);
+  // from the whole house to this gutter: said what goes; «Закрыть» without a save changes nothing
+  await open(await by("w0", 0.3));
+  await pick("attr-tearoff", "Этот gutter");
+  await says("attr-tearoff-hint", /останется только здесь, с остального дома уйдёт/);
+  await h.shot("9c-only-here");
+  await pick("attr-tearoff", "Весь дом");
+  await save();
   if (phone) {
     // one old downspout is kept
     const m = await p.locator(`[data-testid="draw-svg"]:visible [id="mark-${M}-d1"]`).first().boundingBox();

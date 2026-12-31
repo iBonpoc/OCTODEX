@@ -7,7 +7,7 @@
  */
 import { memo } from "react";
 import Svg, { G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { drawing, drawSign as S, font, iconMeta, icons, radius, size as sizes, space, themes } from "@octo/design-tokens";
+import { component, drawing, drawSign as S, font, iconMeta, icons, radius, size as sizes, space, themes } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { dsMarkPath, dsRibsPath } from "./dsMark";
 import type { PartWork } from "./partKind";
@@ -44,7 +44,8 @@ const House = memo(function House({ r, w, edge, look }: { r: SignRun; w: number;
 
 const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; near: number; color: string; look: Look }) {
   const { src, a, b, w } = r, off = src.work === "remove", line = pathOf([[a, b]]), x = r.gone && pathOf(r.gone.crosses), guard = r.mesh && pathOf(r.mesh.ties);
-  const held = src.selected || src.lifted, sign = src.sign && signWay(r, src.sign), frame = (src.sign === "guard" ? r.mesh?.w ?? 0 : 2 * mix(S.cross, near)) + S.halo;
+  const held = src.selected || src.lifted, sign = src.sign && signWay(r, src.sign), frame = (src.sign === "guard" ? r.mesh?.w ?? 0 : 2 * mix(S.cross, near)) + 2 * S.pick + S.dsEdge;
+  const pale = (what: "old" | "guard") => (src.signPale && src.sign !== what ? component.dimOpacity : 1);
   return (
     <G>
       {/* paths, not <line>: e2e count the gutters' lines */}
@@ -55,7 +56,7 @@ const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; ne
       {sign ? (
         <G id={`picked-${src.sign}-${r.id}`}>
           <Path d={pathOf([sign])} stroke={look.node} strokeWidth={frame} strokeLinecap="round" fill="none" />
-          <Path d={pathOf([sign])} stroke={look.bg} strokeWidth={frame - 2 * S.dsEdge} strokeLinecap="round" fill="none" />
+          <Path d={pathOf([sign])} stroke={look.bg} strokeWidth={frame - 2 * S.pick} strokeLinecap="round" fill="none" />
         </G>
       ) : null}
       {/* what only comes off: the thin line of the old one is the whole gutter */}
@@ -63,14 +64,14 @@ const RunLine = memo(function RunLine({ r, near, color, look }: { r: SignRun; ne
       {/* from the 2nd storey up — a double line: the colour is not the only sign */}
       {src.story > 1 && !off ? <Path id={`two-${r.id}`} d={line} stroke={look.bg} strokeWidth={S.run2Gap} fill="none" /> : null}
       {r.mesh && guard ? (
-        <G id={`guard-${r.id}`}>
+        <G id={`guard-${r.id}`} opacity={pale("guard")}>
           {look.photo ? <Path d={guard} stroke={look.bg} strokeWidth={EDGE} strokeLinecap="round" fill="none" /> : null}
           <Path d={guard} stroke={look.guard} strokeWidth={mix(S.meshW, near)} strokeLinecap="round" fill="none" />
           <Path d={pathOf(r.mesh.mid)} stroke={look.guard} strokeWidth={S.meshW[0]} strokeOpacity={near} fill="none" />
         </G>
       ) : null}
       {r.gone && x ? (
-        <G id={`${off ? "off" : "old"}-${r.id}`}>
+        <G id={`${off ? "off" : "old"}-${r.id}`} opacity={pale("old")}>
           {look.photo ? <Path d={(off ? "" : pathOf([r.gone.line])) + x} stroke={look.bg} strokeWidth={S.crossW + EDGE} strokeLinecap="round" fill="none" /> : null}
           {off ? null : <Path d={pathOf([r.gone.line])} stroke={look.old} strokeWidth={S.oldW} fill="none" />}
           <Path d={x} stroke={look.old} strokeWidth={S.crossW} strokeLinecap="round" fill="none" />

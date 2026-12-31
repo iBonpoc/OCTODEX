@@ -101,9 +101,9 @@ export function followHouse(prev: Drawing, next: Drawing): Drawing {
   let d = next;
   if (fresh.size && prev.runs.some((r) => oldScope(r) === "all")) d = putOld(d, fresh, true);
   if (fresh.size && prev.runs.some((r) => guardScope(r) === "all")) d = putGuard(d, fresh, "all");
-  const stood = new Set(prev.downspouts.map((x) => x.id)), torn = new Set(d.runs.filter((r) => goesUp(r) && r.attrs.tearOff).map((r) => r.id));
-  if (torn.size && d.downspouts.some((x) => !stood.has(x.id) && torn.has(x.runId) && withGutter(x) && x.tearOff === undefined))
-    d = { ...d, downspouts: d.downspouts.map((x) => (!stood.has(x.id) && torn.has(x.runId) && withGutter(x) && x.tearOff === undefined ? { ...x, tearOff: true } : x)) };
+  const stood = new Set(prev.downspouts.map((x) => `${x.id} ${x.runId}`)), torn = new Set(d.runs.filter((r) => goesUp(r) && r.attrs.tearOff).map((r) => r.id)); // moved onto another gutter — as put there
+  const joins = (x: DrawnDownspout) => torn.has(x.runId) && !stood.has(`${x.id} ${x.runId}`) && withGutter(x) && x.tearOff === undefined;
+  if (torn.size && d.downspouts.some(joins)) d = { ...d, downspouts: d.downspouts.map((x) => (joins(x) ? { ...x, tearOff: true } : x)) };
   const stale = (r: DrawnRun) => r.attrs.guardBy !== "part" && r.attrs.guardsIn !== guardInches(r); // a part keeps its own feet: the gutter pulled back has them again
   if (d.runs.some(stale)) d = { ...d, runs: d.runs.map((r) => (stale(r) ? { ...r, attrs: { ...r.attrs, guardsIn: guardInches(r) } } : r)) };
   return d;

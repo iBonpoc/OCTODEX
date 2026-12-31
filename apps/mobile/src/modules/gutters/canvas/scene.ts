@@ -6,7 +6,7 @@
 import { drawing as DT, font, size as sizes, space } from "@octo/design-tokens";
 import { dsFittings, type DsFitting, type ElbowRules } from "./attrs";
 import { dsMarkKind, type DsMarkKind } from "./dsMark";
-import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, guardInches, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "./format";
 import { dsWork, guardShare, runWork, type PartWork } from "./partKind";
 import { placeWords, type Kept, type PlacedWord, type Word, type WordForm } from "./signLabels";
@@ -110,6 +110,8 @@ export interface SceneRun {
   guard?: number;
   /** its sign is picked, not the gutter (#5550): the old one's removal or the guard */
   sign?: "old" | "guard";
+  /** a sign is picked somewhere: the ones that are not are pale */
+  signPale?: true;
   /** picked up by a long press on its middle (#4099): taken whole */
   lifted?: boolean;
 }
@@ -173,7 +175,7 @@ export interface SceneOpts {
   /** a fitting of the picked downspout in words («3 elbow A»); none — not said */
   fittingText?: (f: DsFitting) => string;
   /** the signs in words (i18n), near enough to read them (#5521): what is not told by the shape alone */
-  signText?: { guard: string; splash: string; old: string; remove: string; drain: string; ext: (len: string) => string; group: (n: number) => string };
+  signText?: { guard: string; /** on a part of the gutter (#5550): how much of it — where along it is not known */ guardPart: (part: string, len: string) => string; splash: string; old: string; remove: string; drain: string; ext: (len: string) => string; group: (n: number) => string };
   /** «O1» beside an outlet's mark (#4160): its own count (canvas/partNo.ts) */
   outletText?: (n: number) => string;
   storyText: (n: Story) => string;
@@ -230,7 +232,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     const n: P = [(vy / L) * off * sgn, (-vx / L) * off * sgn];
     const fa: P = [r.a[0] + n[0], r.a[1] + n[1]], fb: P = [r.b[0] + n[0], r.b[1] + n[1]];
     const guard = guardShare(r);
-    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), work: runWork(r), ...(guard ? { guard } : {}), selected: r.id === o.selected, ...(o.pickedSign?.ids.includes(r.id) ? { sign: o.pickedSign.what } : {}), face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
+    return { id: r.id, a: toScreen(o.view, r.a), b: toScreen(o.view, r.b), story: storyOf(r.attrs.story), work: runWork(r), ...(guard ? { guard } : {}), selected: r.id === o.selected, ...(o.pickedSign?.ids.includes(r.id) ? { sign: o.pickedSign.what } : {}), ...(o.pickedSign ? { signPale: true as const } : {}), face: [toScreen(o.view, fa), toScreen(o.view, fb)], ...(o.flashFace?.includes(r.id) ? { flash: true } : {}), ...(o.lift?.kind === "run" && o.lift.id === r.id ? { lifted: true } : {}) };
   });
   const found = findCorners(d);
   const ends = runEnds(d, found);
@@ -318,7 +320,8 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
       const r = byId.get(g.id)!, held = g.src.selected, story = g.src.story;
       const len0 = `${o.approx && r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), o.fmt)}`;
       const named = o.runText ? o.runText(nos.run.get(r.id) ?? 1, len0) : len0, t = near ? named : len0;
-      const what = x && z > SAY_WORK ? [g.src.work === "remove" ? x.remove : g.src.work === "replace" ? x.old : "", g.src.guard ? x.guard : ""].filter(Boolean).map((w) => ` · ${w}`).join("") : "";
+      const far = z <= SAY_WORK, part = g.src.guard && g.src.guard < 1; // a part says its feet from any distance: its mesh from the end is no exact place (#5550)
+      const what = x ? [far ? "" : g.src.work === "remove" ? x.remove : g.src.work === "replace" ? x.old : "", part ? x.guardPart(fmtLen(guardInches(r)!, o.fmt), fmtLen(runLengthIn(r), o.fmt)) : g.src.guard && !far ? x.guard : ""].filter(Boolean).map((w) => ` · ${w}`).join("") : "";
       const own = group.get(g.id), st = own === undefined ? "" : ` · ${o.storyText(story)}`;
       const plain = forms(t + what, t, len0 + what, len0), full: WordForm[] = st ? [t + what + st, t + st, len0 + st].filter((w, i, a) => a.indexOf(w) === i).map((w) => ({ rows: [w], storey: true })) : [];
       if (st) full.push({ rows: [len0, o.storyText(story)], storey: true });

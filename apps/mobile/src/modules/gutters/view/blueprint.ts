@@ -14,7 +14,7 @@ import { panelTitles } from "../draw/facade";
 import { drawingPrint as DP } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { PAGE_LIMITS, type DocAttachPage, type DocPrim } from "@/features/docPages";
-import { cornerCut, findCorners, houseSides, runEnds, runLengthIn, splashOff, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { cornerCut, findCorners, guardInches, houseSides, runEnds, runLengthIn, splashOff, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { ABOUT, fmtLen, type LenFormat } from "../canvas/format";
 import { crosses, segmentHitsBox } from "../canvas/labels";
 import { dsWork, guardShare, runWork } from "../canvas/partKind";
@@ -342,7 +342,7 @@ function sheetAt(d: Drawing, t: Tr, stamp: SheetStamp, width: number, least: num
   /** a gutter's length as the sheet says it: with the storey when there are several (the crew needs it) */
   const lenText = (g: (typeof geo)[number]) => {
     const len = `${g.r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(g.r), fmt)}`; // #3557: read off a photo — never shown to a client as exact
-    const what = [g.work === "remove" ? t("mod.gutters.sign.remove") : g.work === "replace" ? t("mod.gutters.sign.old") : "", guardShare(g.r) ? t("mod.gutters.sign.guard") : ""];
+    const what = [g.work === "remove" ? t("mod.gutters.sign.remove") : g.work === "replace" ? t("mod.gutters.sign.old") : "", guardShare(g.r) >= 1 ? t("mod.gutters.sign.guard") : guardShare(g.r) ? t("mod.gutters.sign.guardPart", { part: fmtLen(guardInches(g.r)!, fmt), len: fmtLen(runLengthIn(g.r), fmt) }) : ""]; // #5550: how much of it — where along the gutter the sheet does not know
     return [len, many ? t("mod.gutters.story", { n: storyOf(g.r.attrs.story) }) : "", ...what].filter(Boolean).join(" · ");
   };
   // dimension lines outside the house: extension lines, slash ticks, the length over the line

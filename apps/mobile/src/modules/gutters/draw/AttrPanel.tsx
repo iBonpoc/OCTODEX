@@ -98,19 +98,23 @@ function OldAndGuard({ run, runs, onOld, onGuard, fmt }: { run: DrawnRun; runs: 
   const old = oldScope(run), guard = guardScope(run), up = runs.filter(goesUp), len = fmtLen(runLengthIn(run), fmt);
   const others = (on: (r: DrawnRun) => boolean) => up.filter((r) => r.id !== run.id && on(r)).length;
   const oldElse = others((r) => oldScope(r) !== "none"), guardElse = others((r) => guardScope(r) !== "none");
+  // from «the whole house» to this gutter: what goes from the rest is said while the window is open
+  const [left, setLeft] = useState<{ old?: boolean; guard?: boolean }>({});
+  const leftBy = (was: GuardScope, to: GuardScope, before?: boolean) => (to === "run" || to === "part") && (was === "all" || !!before);
+  const oldKey = left.old && old === "run" ? "left" : old === "none" && oldElse ? "else" : old, guardKey = left.guard && (guard === "run" || guard === "part") ? "left" : guard === "none" && guardElse ? "else" : guard;
   const name = (s: GuardScope) => t(`mod.gutters.tg.${s}`);
   const items = <K extends GuardScope>(keys: readonly K[]) => keys.map((key) => ({ key, label: name(key), top: key === "none" }));
   return (
     <View testID="attr-work" style={{ gap: space[2] }}>
       <FieldRow>
-        <Choice label={t("mod.gutters.tg.old")} testID="attr-tearoff" items={items(["none", "run", "all"] as const)} value={old} onChange={onOld} />
-        <Choice label={t("mod.gutters.tg.guard")} testID="attr-guard" items={items(["none", "run", "part", "all"] as const)} value={guard} onChange={(to) => onGuard(to)} />
+        <Choice label={t("mod.gutters.tg.old")} testID="attr-tearoff" items={items(["none", "run", "all"] as const)} value={old} onChange={(to) => { setLeft((x) => ({ ...x, old: leftBy(old, to, x.old) })); onOld(to); }} />
+        <Choice label={t("mod.gutters.tg.guard")} testID="attr-guard" items={items(["none", "run", "part", "all"] as const)} value={guard} onChange={(to) => { setLeft((x) => ({ ...x, guard: leftBy(guard, to, x.guard) })); onGuard(to); }} />
       </FieldRow>
-      {guard === "part" ? <GuardLen key={run.id} run={run} onGuard={onGuard} fmt={fmt} /> : null}
       <View style={{ gap: space[1] }}>
-        <View testID="attr-tearoff-hint"><T v="caption" tone="mut">{t(old === "none" && oldElse ? "mod.gutters.tg.oldHint.else" : `mod.gutters.tg.oldHint.${old}`, { n: old === "none" ? oldElse : up.length })}</T></View>
-        <View testID="attr-guard-hint"><T v="caption" tone="mut">{t(guard === "none" && guardElse ? "mod.gutters.tg.guardHint.else" : `mod.gutters.tg.guardHint.${guard}`, { n: guard === "none" ? guardElse : up.length, len, part: fmtLen(guardInches(run) ?? 0, fmt) })}</T></View>
+        <View testID="attr-tearoff-hint"><T v="caption" tone="mut">{t(`mod.gutters.tg.oldHint.${oldKey}`, { n: old === "none" ? oldElse : up.length })}</T></View>
+        <View testID="attr-guard-hint"><T v="caption" tone="mut">{t(`mod.gutters.tg.guardHint.${guardKey}`, { n: guard === "none" ? guardElse : up.length, len, part: fmtLen(guardInches(run) ?? 0, fmt) })}</T></View>
       </View>
+      {guard === "part" ? <GuardLen key={run.id} run={run} onGuard={onGuard} fmt={fmt} /> : null}
     </View>
   );
 }
@@ -118,17 +122,18 @@ function OldAndGuard({ run, runs, onOld, onGuard, fmt }: { run: DrawnRun; runs: 
 /** the feet of a guard on a part of the gutter, «из 30′»: read at once; more than the gutter or none goes in nowhere, said when the field is left (#3090 п.7) */
 function GuardLen({ run, onGuard, fmt }: { run: DrawnRun; onGuard: (to: GuardScope, inches?: number) => void; fmt: LenFormat }) {
   const { t } = useI18n();
-  const max = runLengthIn(run), len = fmtLen(max, fmt);
-  const [text, setText] = useState(String(Math.round(((guardInches(run) ?? partStart(run)) / 12) * 10) / 10));
+  const max = runLengthIn(run), len = fmtLen(max, fmt), ft = (x: number) => String(Math.round((x / 12) * 10) / 10);
+  const [min] = useState(() => Math.min(12, max, guardInches(run) || 12)); // from a foot — an older drawing's shorter one stays good
+  const [text, setText] = useState(ft(guardInches(run) ?? partStart(run)));
   const [bad, setBad] = useState(false);
-  const read = (v: string) => { const n = Math.round(Number(v.replace(",", ".")) * 12); return v.trim() && Number.isFinite(n) && n >= 1 && n <= Math.ceil(max) ? Math.min(n, max) : null; };
+  const read = (v: string) => { const n = Math.round(Number(v.replace(",", ".")) * 12); return v.trim() && Number.isFinite(n) && n >= Math.floor(min) && n <= Math.ceil(max) ? Math.min(n, max) : null; };
   useOwnBad("attr-guard-len", read(text) === null, () => setBad(true));
   return (
     <View style={{ gap: space[1] }}>
       <View testID="attr-guard-len">
         <TextField type="number" required value={text} suffix={t("mod.gutters.tg.partOf", { len })} label={t("mod.gutters.tg.partLen")} onChangeText={(v) => { setText(v); const n = read(v); if (n !== null) { setBad(false); onGuard("part", n); } }} onBlurText={() => setBad(read(text) === null)} />
       </View>
-      {bad ? <View testID="attr-guard-len-bad"><StatusChip status="warn" label={t("mod.gutters.tg.partBad", { len })} soft /></View> : null}
+      {bad ? <View testID="attr-guard-len-bad"><StatusChip status="warn" label={t("mod.gutters.tg.partBad", { from: ft(min), to: ft(max) })} soft /></View> : null}
     </View>
   );
 }

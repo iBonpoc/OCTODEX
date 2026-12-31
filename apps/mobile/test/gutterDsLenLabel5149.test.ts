@@ -191,7 +191,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     });
     it("two downspouts by one corner: apart — each says its length; too near to tell — one frame, «2 DS», and near again", () => {
       const two: Drawing = { runs: box4.runs, downspouts: [ds("p", "w1", ft(28), { dsStyle: "plain" }), ds("q", "w2", ft(2), { dsStyle: "plain" }), ds("far", "w0", ft(20), { dsStyle: "plain" })] };
-      const signText = { guard: "", splash: "", old: "", remove: "", drain: "", ext: () => "", group: (n: number) => `${n} DS` }, s = scene(two, {}, 1, { signText }), g = s.signs.groups[0]!;
+      const signText = { guard: "", guardPart: (p: string, l: string) => `guard ${p} / ${l}`, splash: "", old: "", remove: "", drain: "", ext: () => "", group: (n: number) => `${n} DS` }, s = scene(two, {}, 1, { signText }), g = s.signs.groups[0]!;
       expect([s.signs.groups.length, g.of.map((x) => x.id).sort(), s.labels.find((l) => l.id === g.id)?.text]).toEqual([1, ["p", "q"], "2 DS"]);
       expect(Object.keys(dsSaid(s))).toEqual(["far"]);
       const near = scene(two, {}, 1, { signText, view: over([ft(39), ft(29)], 1.6) });

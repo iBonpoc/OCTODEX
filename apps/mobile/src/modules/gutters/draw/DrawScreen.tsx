@@ -1233,7 +1233,7 @@ function DrawCanvas() {
   const lenWord = (r: DrawnRun) => `${r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), ch.lenFormat)}`;
 
   /** the signs in words, read near enough (#5521); the names of the parts are English in every language (rule 7) */
-  const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
+  const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), guardPart: (part: string, len: string) => t("mod.gutters.sign.guardPart", { part, len }), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
   const was = wordsKept.current, keptHere = was && view && was.turn === turnRad && view.k < was.k * 1.33 && view.k > was.k * 0.75 ? was : undefined;
   /** a free end picked by itself, with a cap or bare (#5521) */
   const endPicked = useMemo(() => endPickedOf(drawing, selected, pickedEnd), [pickedEnd, selected, drawing]);
