@@ -64,7 +64,12 @@ exports.run = async (h) => {
   h.expect((await vis("field-name-error").count()) === 1, "lead: the other error stays while the name is empty");
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»): the hint stands OVER the button, the button takes the bar's width
   {
-    const [bar, btn, hint] = [await vis("lead-save-bar").boundingBox(), await vis("lead-save").boundingBox(), await vis("lead-save-reason").boundingBox()];
+    // #5495: the three in ONE drawing of the page — asked one by one, the bar that is still moving was measured at three moments
+    // («the hint is over the button (860 / 856)»)
+    const [bar, btn, hint] = await p.evaluate(() => ["lead-save-bar", "lead-save", "lead-save-reason"].map((t) => {
+      const r = [...document.querySelectorAll(`[data-testid="${t}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }));
     h.expect(hint.y + hint.height <= btn.y + 1, `lead: the hint is over the button (${Math.round(hint.y + hint.height)} / ${Math.round(btn.y)})`);
     h.expect(btn.width >= bar.width - 2 * 16 - 1, `lead: the button is across the bar (${Math.round(btn.width)} of ${Math.round(bar.width)})`);
     h.expect(Math.round(btn.height) >= 44, `lead: the bar's button is 44 high (${Math.round(btn.height)})`);
