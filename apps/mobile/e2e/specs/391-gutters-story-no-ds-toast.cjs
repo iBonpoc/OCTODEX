@@ -80,6 +80,8 @@ exports.run = async (h) => {
   // nothing picked: «Эт» is the storey of the next lines — a toast says so (no «Вернуть»: the drawing is the same); the gutters stay
   await p.mouse.click(b.x + b.width * 0.85, b.y + b.height * 0.55);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent && /Gutter/.test(e.textContent || "")), null, { timeout: 5000 });
+  // the next gutters' storey stayed 2 from the choice above: the one already chosen only puts the row away (#5559) — another, then 2
+  await pickStory(p, 1);
   await pickStory(p, 2);
   await p.getByTestId("toast-text").locator("visible=true").filter({ hasText: `Новые gutter: этаж 2` }).first().waitFor({ timeout: 5000 });
   h.expect(xsStory1(await runs()), "nothing picked: the gutters stay on story 1");

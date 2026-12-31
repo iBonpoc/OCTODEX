@@ -80,6 +80,12 @@ exports.run = async (h) => {
   // drawing on
   await editing(p);
   // the mode is said in a word: over the cell for a moment
+  // (the first tool put on over a drawing: the plate tells of the kinds instead, once — #5559)
+  h.expect((await tid("plate-say").first().innerText()).trim() === "Нажмите ещё раз — виды", "the first tool put on: the plate tells of its kinds");
+  await p.getByTestId("plate-say").waitFor({ state: "detached", timeout: 6000 });
+  await pickTool(p, "ds");
+  await pastDoubleTap(p);
+  await pickTool(p, "line");
   h.expect((await tid("tooltip").first().innerText()).trim() === "Рисовать gutter", "«Рисовать gutter» over the pressed cell");
   h.expect((await tid("draw-frame-edge").count()) === (h.layout.theme === "light" ? 1 : 0), "the light theme: a dark edge inside the yellow frame");
   at0 = await markOf("d0");
