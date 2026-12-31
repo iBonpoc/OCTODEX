@@ -5,6 +5,7 @@
  * - the `shrink` button gives way in a tight row: the long words are cut, the round button beside stays whole.
  */
 const { settle } = require("../settle.cjs");
+const { pastDoubleTap } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -35,19 +36,21 @@ exports.run = async (h) => {
   const at = await cells.evaluateAll((es) => es.map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.right, q.top + q.height / 2]; })), vw = p.viewportSize().width;
   h.expect(at.every((q, i) => q[0] >= 0 && q[1] <= vw && Math.abs(q[2] - at[0][2]) < 1 && (!i || q[0] >= at[i - 1][1] - 1)), `one row, inside ${vw}, none over another: ${JSON.stringify(at)}`);
   const chosen = async (i) => (await cells.nth(i).getAttribute("aria-pressed")) === "true";
-  const until = async (ok, what) => { let v = false; for (let n = 0; n < 40 && !(v = await ok()); n++) await p.waitForTimeout(50); h.expect(v, what); };
+  const on = (name) => tools.getByRole("button", { name, exact: true, pressed: true }).waitFor({ timeout: 5000 });
   h.expect((await chosen(1)) && !(await chosen(0)), "the chosen tool says it is pressed, the other does not");
   await cells.nth(0).click();
-  await until(async () => (await chosen(0)) && !(await chosen(1)), "a press on «Look» chooses it");
+  await on("Look");
+  h.expect(!(await chosen(1)), "a press on «Look» chooses it alone");
   await cells.nth(1).click();
-  await until(async () => (await chosen(1)) && !(await chosen(0)), "a press on «Line» chooses it");
-  h.expect((await tools.getByTestId("toolbar-fold").count()) === 0, "choosing a tool folds nothing out");
+  await on("Line");
+  h.expect(!(await chosen(0)) && (await tools.getByTestId("toolbar-fold").count()) === 0, "a press on «Line» chooses it alone and folds nothing out");
   // the storey folds its row out: a floor pressed there is the floor of the cell
   await cells.nth(2).click();
   await tools.getByTestId("fold-f1").waitFor({ timeout: 5000 });
-  // a press right after the row has come is taken for a second tap (`motion.doubleTapMs`): press till the row goes
-  await until(async () => { const f = tools.getByTestId("fold-f1"); if (await f.count()) await f.click({ timeout: 1000 }).catch(() => {}); return (await tools.getByTestId("toolbar-fold").count()) === 0; }, "a floor pressed in the row puts the row away");
-  await until(async () => (await tools.getByRole("button", { name: "Floor 2" }).count()) === 1, "the floor pressed in the row is the cell's");
+  await pastDoubleTap(p); // a press right after the row has come is taken for a second tap
+  await tools.getByTestId("fold-f1").click();
+  await tools.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 5000 });
+  await tools.getByRole("button", { name: "Floor 2", exact: true }).waitFor({ timeout: 5000 });
   const last = cells.nth(5);
   h.expect(await last.evaluate((e) => !!e.closest('[aria-disabled="true"]') || e.disabled === true), "«Delete» says it is off");
   await last.click({ force: true });
