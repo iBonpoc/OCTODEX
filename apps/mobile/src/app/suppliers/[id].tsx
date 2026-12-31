@@ -125,7 +125,7 @@ export default function SupplierScreen() {
   const terms: TermsKey = s.terms ?? "none";
 
   return (
-    <Screen form title={found ? t("sup.edit") : t("sup.new")} help={help} back={guard.back}>
+    <Screen form title={found ? t("sup.edit") : t("sup.new")} help={help} back={guard.back} head={found ? undefined : { kind: "editor" }}>
       <FieldGroup>
         <View testID="sup-name">
           <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} label={t("sup.nameLabel")} float field={form.field("name")} />

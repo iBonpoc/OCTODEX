@@ -104,7 +104,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   };
 
   return (
-    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} help={help} back={guard.back}>
+    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} help={help} back={guard.back} head={isNew ? { kind: "editor" } : undefined}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnlyOffice")} soft /> : null}
       {tpl.archivedAt ? <StatusChip status="neutral" label={t("chk2.archived")} /> : null}
       <ReadOnly value={ro}>

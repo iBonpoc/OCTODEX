@@ -17,6 +17,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { StatusNote } from "@/ui/statusNote";
 import { Empty, FieldGroup, Screen } from "@/ui/surfaces";
+import { useLeaveGuard } from "@/ui/templates";
 import { expenseVendors } from "@/features/suppliers";
 import { prepPicked, type PickedPhoto } from "@/data/photoShrink";
 import { requiredIds } from "@/features/requiredFields";
@@ -50,6 +51,10 @@ export default function NewExpense() {
   // two quick taps are one expense (as on the expense's own screen)
   const saved = useRef(false);
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  // #5562 (rule 5): «✕» and every other «back» ask while the form differs from what it opened with; after a save — not
+  const openedJob = useRef(jobId);
+  const dirty = amount !== "" || !!picked || vendor !== "" || category !== "materials" || jobId !== openedJob.current;
+  const guard = useLeaveGuard({ dirty, back, save: () => submit() });
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 }).catch(() => null);
     // the receipt made smaller before it is kept (#642)
@@ -61,6 +66,23 @@ export default function NewExpense() {
     // the job by its number and title, not the client's name (#1427 053)
     ...opts.jobs,
   ];
+  const submit = () =>
+    form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
+      // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
+      if (!jobId) return toast.show(t("c5105.expPick"), undefined, { tone: "bad" });
+      if (saved.current) return;
+      const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
+      // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
+      // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
+      if (undo === NO_UNDO) {
+        toast.show(t("exp.foreignRefused"), undefined, { tone: "bad" });
+        return;
+      }
+      saved.current = true;
+      toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
+      guard.lift();
+      back();
+    });
   // a subcontractor without a job today: nothing to fill in — why, and the way back
   if (!can)
     return (
@@ -69,7 +91,8 @@ export default function NewExpense() {
       </Screen>
     );
   return (
-    <Screen form title={t("exp.title")} help={help} back={back}>
+    <>
+    <Screen form title={t("exp.title")} help={help} back={guard.back} head={{ kind: "editor" }}>
       {/* the fields straight on the background, no card around them (DS §11 п.17, #1411) */}
       <FieldGroup>
         <Button label={t("exp.photo")} icon="camera" variant="secondary" onPress={pick} testID="expense-photo" />
@@ -100,24 +123,10 @@ export default function NewExpense() {
         icon="check"
         full
         testID="expense-save"
-        onPress={() =>
-          form.submit(ok ? [] : [{ id: "amount", text: t("form.req.amount") }], () => {
-          // #5208: nothing chosen after a refused job — the cost goes nowhere by itself
-          if (!jobId) return toast.show(t("c5105.expPick"), undefined, { tone: "bad" });
-          if (saved.current) return;
-          const undo = addExpense({ jobId: jobId === "none" ? null : jobId, vendor, category, amountCents: cents }, picked);
-          // #5079: the job became another person's deal while the form was open — not recorded, said so, what was entered stays.
-          // «Общий расход» is not put there by itself: the next tap would record another job's cost as the company's
-          if (undo === NO_UNDO) {
-            toast.show(t("exp.foreignRefused"), undefined, { tone: "bad" });
-            return;
-          }
-          saved.current = true;
-          toast.show(online ? t("exp.saved", { amount: money(cents) }) : t("offline.queued"), undo);
-          back();
-          })
-        }
+        onPress={submit}
       />
     </Screen>
+    {guard.sheet}
+    </>
   );
 }
