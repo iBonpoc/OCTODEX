@@ -1,7 +1,8 @@
 /**
  * The window's bottom for a button that lives deep in the content (#5562, DS Б1: the main button of a window stands in its pinned
  * footer). `<SheetFooter>` draws its children in the footer of the nearest `Sheet` — under the sheet's own `footer`; outside a
- * sheet they stand where they are written. The state of the form stays where it was.
+ * sheet they stand where they are written. The state of the form stays where it was. A context set between the `Sheet` and the
+ * button (read-only, the body's size) does not reach the footer: the button takes what it needs by its props.
  */
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { space } from "@octo/design-tokens";

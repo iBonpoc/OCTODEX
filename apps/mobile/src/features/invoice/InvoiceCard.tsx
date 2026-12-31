@@ -59,6 +59,7 @@ import { seesJobMoney } from "@/features/changeOrder/changeOrderSheetRule";
 import { creditsAhead, creditText, finalLess } from "@/features/contractKind";
 import { tFor } from "@/i18n/translate";
 import { docMoney } from "@/features/docPdf";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * «Счёт» — the Object template (DS §12.11 #2350, LAYOUT-RULES §3, BUILD-SPEC §2.10, object-cards «Счёт»).
@@ -467,14 +468,16 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
           {howHint(true)}
           {/* SMS and email side by side when both are there (#2350); the one there is — the whole width */}
           {cust?.phone || cust?.email ? (
-            <ButtonPair
-              main={
-                cust?.phone
-                  ? { label: t("mny.remind.sms"), icon: "sms", onPress: () => { setRemindOpen(false); remind.one(inv, "sms"); } }
-                  : { label: t("mny.remind.email"), icon: "mail", variant: "primary", onPress: () => { setRemindOpen(false); remind.one(inv, "email"); } }
-              }
-              second={cust?.phone && cust?.email ? { label: t("mny.remind.email"), icon: "mail", variant: "secondary", onPress: () => { setRemindOpen(false); remind.one(inv, "email"); } } : null}
-            />
+            <SheetFooter>
+              <ButtonPair
+                main={
+                  cust?.phone
+                    ? { label: t("mny.remind.sms"), icon: "sms", onPress: () => { setRemindOpen(false); remind.one(inv, "sms"); } }
+                    : { label: t("mny.remind.email"), icon: "mail", variant: "primary", onPress: () => { setRemindOpen(false); remind.one(inv, "email"); } }
+                }
+                second={cust?.phone && cust?.email ? { label: t("mny.remind.email"), icon: "mail", variant: "secondary", onPress: () => { setRemindOpen(false); remind.one(inv, "email"); } } : null}
+              />
+            </SheetFooter>
           ) : null}
         </View>
       </Sheet>

@@ -21,6 +21,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { FieldAnchor, FieldError, useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * «Событие» and «Выходной» of the Plan (docs/specs/13-app-structure.md §3.2, §2.4; wave 5 PR-B): a name, the person (a day
@@ -169,12 +170,14 @@ function EventSheetBody({ state, onClose, visible, onExited }: { state: NonNulla
           <TextField type="note" value={description} onChangeText={setDescription} placeholder={t("plan5.ev.descriptionPh")} field={form.field("description")} testID="ev-description" />
         </Field>
         {/* always live: the errors come only when the person tries to save (#2220); apart from the fields — 12 + 16 (DS §11 п.17, #3772) */}
-        <FormMain>
-          <ButtonPair
-            main={{ label: t("plan5.ev.save"), icon: "check", variant: "primary", onPress: trySave, testID: "ev-save" }}
-            second={e ? { label: t("plan5.ev.remove"), icon: "trash", variant: "secondary", onPress: remove } : null}
-          />
-        </FormMain>
+        <SheetFooter>
+          <FormMain>
+            <ButtonPair
+              main={{ label: t("plan5.ev.save"), variant: "primary", onPress: trySave, testID: "ev-save" }}
+              second={e ? { label: t("plan5.ev.remove"), icon: "trash", variant: "secondary", onPress: remove } : null}
+            />
+          </FormMain>
+        </SheetFooter>
       </View>
     </Sheet>
   );

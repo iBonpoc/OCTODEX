@@ -1,5 +1,5 @@
 import { Platform, View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
+import { component, size, space, spaceHalf } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { CheckMark } from "./checkMark";
 import { chosenBleed } from "./fill";
@@ -113,6 +113,8 @@ export function OptionRows<K extends string>(
       testID={testID}
       {...group}
       accessibilityLabel={label}
+      // two chosen rows stay two frames, and the light theme's outer edge of the first one is not cut by the scroll (#5562)
+      style={{ gap: spaceHalf.hair, paddingVertical: component.hairline }}
       {...(web
         ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"],[role="option"]', (i) => items[i] && !disabled && !ro && choose(items[i]!.key)) } as object)
         : null)}

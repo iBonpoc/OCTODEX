@@ -153,7 +153,7 @@ export function PickerSheet<K extends string>({
       // marked ones are changes: ✕, a swipe or Esc ask «Сохранить изменения?» first (DS Б1, as «Несколько» of people; design review)
       dirty={!!many && marked.length > 0}
       onSave={apply}
-      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" full label={many.label(marked.length)} onPress={apply} /> : undefined}
+      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" size="bar" full label={many.label(marked.length)} onPress={apply} /> : undefined}
       // DS А3: the search is pinned under the header — the list scrolls under it
       sticky={
         search ? (

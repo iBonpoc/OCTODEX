@@ -68,9 +68,7 @@ export function JobPickSheets({ job, sheet, onClose, onExited }: { job: Job; she
           {/* several marks — rows with a check (spec 56 §3 row 7), not chips */}
           <OptionRows<string> multiple testID="job-tags-options" label={t("job5.tags")} items={tags.map((x) => ({ key: x.id, title: tagLabel(x, t) }))} value={sel} onChange={setSel} />
           <SheetFooter>
-            <RowView>
-              <Button label={t("ue.save")} full onPress={saveTags} />
-            </RowView>
+            <Button label={t("ue.save")} full onPress={saveTags} />
           </SheetFooter>
         </View>
       </Sheet>

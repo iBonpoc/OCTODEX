@@ -256,25 +256,27 @@ export function RefundSheet({
               <T v="body">{t(`mny.refund.err.${err}` as DictKey)}</T>
             </View>
           ) : null}
-          <Button
-            label={
-              busy
-                ? t("mny.refund.busy")
-                : t("mny.refund.do", { amount: money(amount) })
-            }
-            variant="danger"
-            icon="check"
-            full
-            disabled={busy || !online}
-            onPress={confirm}
-          />
-          <Button
-            label={t("mny.refund.back")}
-            variant="secondary"
-            full
-            disabled={busy}
-            onPress={() => setStep("form")}
-          />
+          {/* the action over «Назад»: a second tap after «Далее» lands on «Назад», never on the money */}
+          <SheetFooter>
+            <Button
+              label={
+                busy
+                  ? t("mny.refund.busy")
+                  : t("mny.refund.do", { amount: money(amount) })
+              }
+              variant="danger"
+              full
+              disabled={busy || !online}
+              onPress={confirm}
+            />
+            <Button
+              label={t("mny.refund.back")}
+              variant="secondary"
+              full
+              disabled={busy}
+              onPress={() => setStep("form")}
+            />
+          </SheetFooter>
         </View>
       )}
     </Sheet>

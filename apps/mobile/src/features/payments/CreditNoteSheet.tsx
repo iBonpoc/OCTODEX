@@ -322,14 +322,14 @@ export function CreditNoteSheet({
               <Button
                 label={busy ? t("mny.refund.busy") : doLabel}
                 variant={way === "refund" ? "danger" : "primary"}
-               
                 full
                 disabled={busy || !online}
                 onPress={confirm}
               />
             </View>
+            {/* under the action: a second tap after «Далее» lands on «Назад», never on the money */}
+            <Button label={t("mny.refund.back")} variant="secondary" full disabled={busy} onPress={() => setStep("form")} />
           </SheetFooter>
-          <Button label={t("mny.refund.back")} variant="secondary" full disabled={busy} onPress={() => setStep("form")} />
         </View>
       )}
     </Sheet>

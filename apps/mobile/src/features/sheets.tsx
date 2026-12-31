@@ -57,10 +57,12 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
         value={picked}
         onChange={setPicked}
       />
-      <ButtonPair
-        main={{ label: t("plan.assignSave"), icon: "user", variant: "primary", disabled: !v, onPress: () => save(picked) }}
-        second={v && assigneesOf(v).length ? { label: t("plan.unassignAll"), variant: "ghost", onPress: () => save([]) } : null}
-      />
+      <SheetFooter>
+        <ButtonPair
+          main={{ label: t("plan.assignSave"), icon: "user", variant: "primary", disabled: !v, onPress: () => save(picked) }}
+          second={v && assigneesOf(v).length ? { label: t("plan.unassignAll"), variant: "ghost", onPress: () => save([]) } : null}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }

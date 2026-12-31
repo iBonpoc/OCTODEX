@@ -275,7 +275,7 @@ export function TagsSheet({ visible, customer, onClose }: { visible: boolean; cu
       title={t("tag.title")}
       dirty={dirty}
       onSave={save}
-      footer={<Button testID="tags-done" label={t("cw4.done", { n: sel.length })} variant="secondary" full onPress={save} />}
+      footer={<Button testID="tags-done" label={t("cw4.done", { n: sel.length })} variant="secondary" size="bar" full onPress={save} />}
     >
       <T v="caption" tone="mut">
         {t("tag.hint")}

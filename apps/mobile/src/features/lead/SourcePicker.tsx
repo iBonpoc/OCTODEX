@@ -79,6 +79,7 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
         </RowView>
       }
       selected={s.id === value}
+      chevron={false}
       onPress={() => onPick(s.id)}
     />
     </View>

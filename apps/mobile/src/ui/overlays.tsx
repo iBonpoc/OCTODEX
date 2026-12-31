@@ -320,7 +320,7 @@ export function Menu<K extends string>({
                   <T v="caption">{it.hint}</T>
                 </View>
               ) : null}
-            {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
+            {checks ? <View style={{ width: size.iconMd, marginLeft: "auto" }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
             </Press>
             </Fragment>
           ))}
