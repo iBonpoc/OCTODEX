@@ -1,6 +1,6 @@
 import { useNestedRadius } from "./nestedRadius";
 import { Platform, View } from "react-native";
-import { component, radius, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { fillStyle } from "./fill";
 import { Icon, Press, T, type IconKey } from "./primitives";
@@ -67,7 +67,7 @@ function Tile({
         ...(low ? { flexDirection: "row" as const } : null),
         // 4 at the sides: a row of four on 390 reads «Corrugated» whole (#3051)
         // the chosen frame is wider than the hairline (#4890): the padding gives the difference back, so every tile of a row stays as tall as before
-        paddingHorizontal: (picture ? spaceHalf.tight : space[1]) - (on ? component.selectedBorder - component.hairline : 0),
+        paddingHorizontal: space[1] - (on ? component.selectedBorder - component.hairline : 0),
         paddingVertical: on ? space[2] - (component.selectedBorder - component.hairline) : space[2],
         ...(on ? fillStyle(c) : { backgroundColor: "transparent" }),
       }}
