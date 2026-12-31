@@ -4,6 +4,8 @@
  * - the red outline comes once for a pick: the picked downspout moved — not a second time;
  * - an End Cap picked, then the gutter's length pressed: the gutter is the picked one, 🗑 takes the gutter;
  * - the picked gutter goes with the finger, one nobody picked does not: the drawing goes; on from an end nobody picked — a new gutter;
+ * - the picked end brought to another gutter is a corner now: its gutter is the picked one and goes with the finger;
+ * - a picked corner held still stays the picked one: 🗑 takes the corner apart, both gutters stay;
  * - the view moved by the wheel stays when a tool is pressed by the keyboard.
  */
 const { settle } = require("../settle.cjs");
@@ -98,6 +100,33 @@ exports.run = async (h) => {
   await tap(await on("w0", 0.6));
   await drag(await on("w1", 0), 0, 45);
   await until("runs.length === 3", "from an end nobody picked: a new gutter");
+
+  // the picked end meets another gutter: a corner — its gutter is lit, and it goes
+  await load();
+  await tap(await on("w0", 1));
+  { const a = await on("w0", 1), b = await on("w1", 1); await drag(a, b[0] - a[0], b[1] - a[1]); }
+  await until("runs.length === 2 && Math.hypot(runs[0].geom.b[0] - runs[1].geom.b[0], runs[0].geom.b[1] - runs[1].geom.b[1]) < 1", "the picked end stands at the other gutter's end");
+  await p.locator(`[data-testid="draw-svg"]:visible [id="halo-${M}-w0"]`).first().waitFor({ state: "attached", timeout: 4000 });
+  await pastDoubleTap(p);
+  await drag(await on("w0", 0.4), 0, 40);
+  await until("runs.length === 2 && runs.find((r) => r.id === m + '-w0').geom.a[1] < -12", "…its gutter is the lit one: it goes with the finger");
+
+  // a picked corner, held still
+  await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length), null, { timeout: 9000 });
+  const joint = p.locator('[data-testid="draw-svg"]:visible [id^="picked-c:"]').first();
+  const c0 = await on("w0", 1);
+  await tap(c0);
+  await joint.waitFor({ state: "attached", timeout: 4000 });
+  await canvasAt(p, ...c0);
+  await p.mouse.move(...c0); await p.mouse.down();
+  await p.locator('[data-testid="draw-svg"]:visible [id^="lift-c:"]').first().waitFor({ state: "attached", timeout: 4000 });
+  await p.mouse.up();
+  await settle(p);
+  h.expect((await joint.count()) === 1, "held still, the corner is the picked one");
+  await tid("draw-delete").getByRole("button").click();
+  await p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="c:"]'), null, { timeout: 4000 }).catch(() => h.expect(false, "🗑 takes the corner apart"));
+  await settle(p, { quietMs: 500, maxMs: 4000 });
+  h.expect((await kept()).runs.length === 2, `…and both gutters stay (${(await kept()).runs.length})`);
 
   // the view is the person's: the wheel, then the keyboard
   if (h.layout.width < 1280) return;

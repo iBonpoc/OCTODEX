@@ -32,6 +32,17 @@ export function canPull(d: Pick<Drawing, "runs">, id: string, end: 0 | 1): boole
 /** what is the picked one once `x` is taken by a hold: an end is picked itself, not left on what was picked before (🗑 took the old end's cap off instead of the gutter) */
 export const endOfLift = (x: Lift): PickedEnd => (x.kind === "end" ? { id: x.id, end: x.end } : null);
 
+/** the end that is picked itself: of what is picked, and still free — pulled to another gutter it is a corner now, and its gutter is the picked one */
+export const endPickedOf = (d: Pick<Drawing, "runs">, selected: string | null, end: PickedEnd): PickedEnd => (end && end.id === selected && isFreeEnd(d, end.id, end.end) ? end : null);
+
+/** a hold took the corner (or the joint of three) that is picked already: it stays the picked one, not one of its gutters (🗑 took the gutter away instead of the corner apart) */
+export function holdsCorner(d: Pick<Drawing, "runs">, x: Lift, picked: string | null): boolean {
+  if (!picked || (x.kind !== "corner" && x.kind !== "joint")) return false;
+  if (x.kind === "corner") return x.cornerId === picked;
+  const c = findCorners(d).find((q) => q.id === picked);
+  return !!c && Math.hypot(c.at[0] - x.at[0], c.at[1] - x.at[1]) <= 1;
+}
+
 /** what 🗑 removes: the picked end's cap (none on it — nothing: the end is picked, not its gutter), else the picked element (a gutter, a downspout), else nothing */
 export function deleteTarget(d: Pick<Drawing, "runs">, selected: string | null, end: PickedEnd): { kind: "cap"; id: string; end: 0 | 1 } | { kind: "element"; id: string } | null {
   if (!selected) return null;
