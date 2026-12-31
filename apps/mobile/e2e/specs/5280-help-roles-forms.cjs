@@ -22,7 +22,7 @@ exports.run = async (h) => {
   await closeHelp();
 
   const forms = [
-    ["/lead/new", /^Запишите сюда человека/],
+    ["/lead/new", /^Здесь вы записываете человека/],
     ["/client/edit", /^Здесь вы записываете клиента/],
     ["/job/new", /^Здесь вы заводите работу/],
     ["/estimate/templates", /^Шаблон — это готовая смета/],

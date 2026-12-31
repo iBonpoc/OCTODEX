@@ -215,15 +215,15 @@ export function InterestPicker({ l }: { l: Lead }) {
 }
 
 const MISSING_KEYS: Record<MissingItem, DictKey> = {
-  phone: "lead.missing.phone", email: "lead.missing.email", address: "lead.missing.address", zip: "lead.missing.zip", request: "lead.missing.request",
+  phone: "lead.missing.phone", address: "lead.missing.address", zip: "lead.missing.zip",
 };
 /** What the lead still needs for an estimate (Р8) — each item opens the sheet that fills it. */
 /** `item` — what was pressed: «＋ Email» opens the people sheet on a new email, not on the phone (#4369) */
-export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address" | "request", item: MissingItem) => void }) {
+export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address", item: MissingItem) => void }) {
   const { t } = useI18n();
   const missing = missingForEstimate(l);
   if (!missing.length || !isOpenLead(l)) return null;
-  const sheetOf = (m: MissingItem) => (m === "phone" || m === "email" ? "contact" : m === "request" ? "request" : "address");
+  const sheetOf = (m: MissingItem) => (m === "phone" ? "contact" : "address");
   return (
     <View style={{ gap: space[2] }}>
       <SectionTitle title={t("lead.missing.title")} />

@@ -11,6 +11,7 @@
  *   never invoices or payments.
  * Custom fields «search by this field» — with wave 7 (custom_fields).
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import type { StatusName } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { joinAddress } from "@/features/addressLine";
@@ -134,7 +135,7 @@ export function searchAll(db: DB, query: string, role: Role, mode: Mode = "demo"
       why(text && has(l.email, needle), "email") ??
       why(text && has(`${l.address ?? ""} ${l.city}`, needle), "address") ??
       peopleWhy(leadPeopleOf(l), needle, digits, l.name);
-    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: l.service ?? l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l), ...(isOpenLead(l) ? {} : { state: leadStatusView[l.status] }) });
+    if (w) out.leads.push({ group: "leads", id: l.id, title: l.name, subtitle: leadWordsShort(l, db.catalog) || l.city, number: l.number, href: `/lead/${l.id}`, why: w, closed: !isOpenLead(l), ...(isOpenLead(l) ? {} : { state: leadStatusView[l.status] }) });
   }
 
   // jobs: by number (JOB-0001), title, client and address; the tech — jobs of his visits

@@ -472,7 +472,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
         <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
-        <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: m === "email" ? "email" : "phone" } : { kind: k, zip: m === "zip" })} />
+        <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: "phone" } : { kind: k, zip: m === "zip" })} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         {waits ? null : <LeadDups l={l} />}
@@ -726,6 +726,22 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; v
       chevron
     />
   );
+  const visitRow = (v: Visit) => {
+    const tech = db.members.find((m) => m.id === v.techId);
+    const nobody = !liveAssignees(v, db.members).length;
+    return (
+      <GroupRow
+        key={v.id}
+        compact
+        testID={`lead-visit-${v.id}`}
+        lead={{ icon: "calendar" }}
+        title={v.jobId ? db.jobs.find((j) => j.id === v.jobId)?.title || t("prop.h.visit") : t("st.inspection")}
+        subtitle={[day(v.start), time(v.start), memberLabel(tech, t) ?? t("plan.unassigned")].filter(Boolean).join(" · ")}
+        status={nobody ? { status: "warn", label: t("plan.unassigned") } : undefined}
+        onPress={() => router.push(`/visit/${v.id}`)}
+      />
+    );
+  };
   return (
     <GroupedList testID="lead-tasks">
       {/* #5105 (lead1): «Задачи · ＋ Задача», each task its own card; no open task — one quiet row (#4763) */}
@@ -736,24 +752,9 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; v
         </ListGroup>
       </View>
       <ListGroup title={t("task.doneList")}>{done.map(row)}</ListGroup>
-      <ListGroup separate title={t("lead.visits")} testID="lead-visits">
-        {visitsOf.map((v) => {
-          const tech = db.members.find((m) => m.id === v.techId);
-          const nobody = !liveAssignees(v, db.members).length;
-          return (
-            <GroupRow
-              key={v.id}
-              compact
-              testID={`lead-visit-${v.id}`}
-              lead={{ icon: "calendar" }}
-              title={v.jobId ? db.jobs.find((j) => j.id === v.jobId)?.title || t("prop.h.visit") : t("st.inspection")}
-              subtitle={[day(v.start), time(v.start), memberLabel(tech, t) ?? t("plan.unassigned")].filter(Boolean).join(" · ")}
-              status={nobody ? { status: "warn", label: t("plan.unassigned") } : undefined}
-              onPress={() => router.push(`/visit/${v.id}`)}
-            />
-          );
-        })}
-      </ListGroup>
+      {/* #5091 п.2: a job's visit is not an «estimate visit» — apart, under its own title */}
+      <ListGroup separate title={t("lead.visits")} testID="lead-visits">{visitsOf.filter((v) => !v.jobId).map(visitRow)}</ListGroup>
+      <ListGroup separate title={t("c5091.jobVisits")} testID="lead-job-visits">{visitsOf.filter((v) => !!v.jobId).map(visitRow)}</ListGroup>
     </GroupedList>
   );
 }

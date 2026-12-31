@@ -1,0 +1,101 @@
+/**
+ * e2e 5091 (#5091, founder 30.12: «всё должно быть удобно, просто и понятно») — a new lead and «Что нужно клиенту». Every view.
+ * С1 ДАНО «Новый лид»; КОГДА имя, телефон и слова клиента — по Enter из поля в поле, одна кнопка ТОГДА лид записан, слова — в
+ *    `message`; карточка показывает их и «записано …» (источника нет); поиск в «Лидах» находит его по этим словам.
+ * С2 город и ZIP видны после начала улицы, Enter доводит до ZIP.
+ * С3 «Ещё» свёрнуто; «Сохранить» без телефона и с неверным email раскрывает его; введённый email виден в строке.
+ * С4 старый лид с услугой: окно открыли и закрыли, «Сохранить» без правок — ничего не записано; текст изменили — он в `message`,
+ *    `service` и `serviceItemId` очищены; «Вернуть» возвращает все три.
+ */
+const { listSearch } = require("../listSearch.cjs");
+const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
+const KEY = "octo.db.v5";
+
+exports.run = async (h) => {
+  const p = h.page;
+  const tid = (id) => p.getByTestId(id).locator("visible=true").first();
+  const input = (id) => tid(id).locator("input, textarea").first();
+  const focusIs = (id) => p.waitForFunction((id) => !!document.activeElement?.closest(`[data-testid="${id}"]`), id, { timeout: 5000 });
+  const lead = async (id) => (await h.db()).leads.find((l) => l.id === id);
+
+  // ---- С1 + С2: the keyboard alone
+  await h.go("/lead/new");
+  await tid("new-lead-fields").waitFor({ timeout: 8000 });
+  await focusIs("field-name");
+  h.expect((await p.getByTestId("new-lead-city").count()) === 0, "С2: no city before the street");
+  h.expect((await p.getByTestId("field-email").count()) === 0, "С3: the email is folded");
+  await p.keyboard.type("Nora Whitfield");
+  await p.keyboard.press("Enter");
+  await focusIs("field-phone");
+  await p.keyboard.type("6265550147");
+  await p.keyboard.press("Enter");
+  await focusIs("new-lead-message");
+  await p.keyboard.type("Replace the front run, the corner leaks");
+  await p.keyboard.press("Enter");
+  await focusIs("new-lead-street");
+  h.expect((await input("new-lead-message").inputValue()) === "Replace the front run, the corner leaks", "С1: Enter leads on, no line break");
+  await p.keyboard.type("418 Maple Court");
+  await p.keyboard.press("Enter");
+  await focusIs("new-lead-city");
+  await p.keyboard.type("Glendale");
+  await p.keyboard.press("Enter");
+  await focusIs("field-zip");
+  await p.keyboard.type("91205");
+  await h.shot("form");
+  await tid("lead-save").click();
+  await p.waitForURL(/\/lead\/(?!new)/);
+  const id = p.url().split("/lead/")[1].split("?")[0];
+  await p.waitForFunction(([k, id]) => !!JSON.parse(localStorage.getItem(k) || "null")?.db?.leads?.some((l) => l.id === id), [KEY, id], { timeout: 6000 });
+  const made = await lead(id);
+  h.expect(made.message === "Replace the front run, the corner leaks" && !made.service && made.city === "Glendale" && made.zip === "91205", `С1: saved (${JSON.stringify(made)})`);
+  await tid("lead-quote").waitFor({ timeout: 5000 });
+  const card = await tid("lead-request").innerText();
+  h.expect(/corner leaks/.test(card) && /записано/.test(card) && !/—/.test(card), `С1: the card says the words and when (${card})`);
+  h.expect((await p.getByTestId("lead-missing-email").count()) === 0 && (await p.getByTestId("lead-missing-request").count()) === 0, "С1: the email and the words are not «missing»");
+  await h.go("/leads");
+  await listSearch(p, "corner leaks");
+  await tid(`lead-row-${id}`).waitFor({ timeout: 5000 });
+
+  // ---- С3: «Ещё» opens by itself
+  await h.go("/lead/new");
+  await tid("new-lead-fields").waitFor({ timeout: 8000 });
+  await input("field-name").fill("Eve Folded");
+  await tid("lead-save").click();
+  await tid("field-email").waitFor({ timeout: 5000 });
+  await tid("field-phone-error").waitFor({ timeout: 3000 });
+  await input("field-email").fill("eve@");
+  await tid("new-lead-more").click();
+  await p.getByTestId("field-email").waitFor({ state: "detached", timeout: 5000 });
+  h.expect(/eve@/.test(await tid("new-lead-more").innerText()), "С3: what is typed is seen in the folded line");
+  await tid("lead-save").click();
+  await tid("field-email-error").waitFor({ timeout: 5000 });
+  h.expect(!(await h.db()).leads.some((l) => l.name === "Eve Folded"), "С3: nothing saved");
+
+  // ---- С4: an old lead with a service of the catalog
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const item = st.db.catalog.find((x) => x.type !== "material");
+  Object.assign(st.db.leads.find((l) => l.id === id), { service: "Old own words", serviceItemId: item.id, message: "Client wrote this" });
+  await h.seed(KEY, st);
+  await h.go(`/lead/${id}`);
+  await tid("lead-quote").waitFor({ timeout: 8000 });
+  const three = async () => { const l = await lead(id); return JSON.stringify([l.message, l.service ?? null, l.serviceItemId ?? null]); };
+  const before = JSON.stringify(["Client wrote this", "Old own words", item.id]);
+  await tid("lead-request-row").click();
+  await tid("lead-words").waitFor({ timeout: 5000 });
+  h.expect((await input("lead-words").inputValue()) === `Client wrote this\nOld own words\n${item.name}`, "С4: the three in one field");
+  await h.shot("sheet");
+  await pressEscUntilClosed(p, tid("lead-words"));
+  h.expect((await three()) === before, "С4: opened and closed — nothing written");
+  await tid("lead-request-row").click();
+  await tid("lead-request-save").click();
+  await sheetGone(p);
+  h.expect((await three()) === before, "С4: «Сохранить» with nothing changed — nothing written");
+  await tid("lead-request-row").click();
+  await input("lead-words").fill("New words");
+  await tid("lead-request-save").click();
+  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).message === "New words", [KEY, id], { timeout: 5000 });
+  h.expect((await three()) === JSON.stringify(["New words", null, null]), `С4: the new text is in message, the old two cleared (${await three()})`);
+  await p.getByTestId("toast").locator('[data-testid="toast-undo"][aria-busy="false"]').first().click();
+  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).service === "Old own words", [KEY, id], { timeout: 5000 });
+  h.expect((await three()) === before, `С4: «Вернуть» brings all three back (${await three()})`);
+};

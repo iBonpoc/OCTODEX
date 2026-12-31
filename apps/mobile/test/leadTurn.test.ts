@@ -208,8 +208,10 @@ describe("attention uses whose turn", () => {
 });
 
 describe("what is missing for an estimate", () => {
-  it("lists phone, email, address, ZIP and the request", () => {
-    expect(missingForEstimate({ ...base, phone: "", message: "" })).toEqual(["phone", "email", "address", "zip", "request"]);
+  it("lists the phone and the address; ZIP once the street is there (#5091)", () => {
+    // #5091: one line for the address; the email and «что нужно» are not missing
+    expect(missingForEstimate({ ...base, phone: "", message: "" })).toEqual(["phone", "address"]);
+    expect(missingForEstimate({ ...base, address: "1 Elm St", zip: "" })).toEqual(["zip"]);
     expect(missingForEstimate({ ...base, email: "a@b.co", address: "1 Elm St", zip: "91001", service: "Gutter cleaning" })).toEqual([]);
     expect(missingForEstimate({ ...base, email: "a@b.co", address: "1 Elm St", zip: "9100", message: "leaky roof" })).toEqual(["zip"]);
   });
