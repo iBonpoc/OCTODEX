@@ -131,6 +131,7 @@ export function Toolbar({ cells, end, fold, row = true, stretch, held, covered, 
       accessibilityRole="toolbar"
       style={[
         { flexDirection: row ? "row" : "column", alignItems: "center", padding: space[2], gap, borderRadius: radius.card, backgroundColor: c.ov, borderWidth: held ? drawing.ringW : component.hairline, borderColor: held ? c.ink : c.bd },
+        { userSelect: "none" } as object, // a double press of the mouse opens the window — it marks no words
         style,
       ]}
     >
