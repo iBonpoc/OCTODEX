@@ -13,7 +13,9 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "./controls";
 import { FactLine } from "./factLine";
+import { useFontScale } from "./fontScale";
 import { Menu } from "./overlays";
+import { ButtonPair } from "./pairs";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import {
   bannerLayout,
@@ -30,6 +32,7 @@ import {
  * A screen's state (DS Б9, §15.3; #957, #1426): «Модуль не подключён — только просмотр», «Нет в прайсе: 24». Not the result
  * of an action (that is a toast) and not a chip on every card: one state — one banner, under the header, over the content.
  * The tone's icon + the words (rule 2), a title, an optional hint, at most one action (secondary); «✕» only on `info`.
+ * The full banner's buttons stand under the words across the whole card (#5562): two — equal halves, the decision left.
  * `compact` (#4028): one line 44 — the icon, the title cut with «…», the words at the right; the hint is said, not shown.
  * `dismiss` (#4028): a warn put away by a decision («Так задумано») that the caller remembers on the object — not a «✕».
  * The order of urgency across banners (Н-62) is not here yet: a screen shows the one it needs.
@@ -97,9 +100,8 @@ export function Banner({
   const { c } = useTheme();
   const { device } = useDevice();
   const { t } = useI18n();
-  // from 820 the action stands beside the words — but by the banner's own width, not the device's: in a narrow column (the right
-  // column 360 on 1280, a card's side panel) it goes under the words as on the phone, the words keep the whole width (#4134,
-  // design-review: «Без цены в / смете: 3», the hint in 7 lines beside the button)
+  // the compact line from 820 keeps its words beside the title — but by the banner's own width, not the device's: in a narrow
+  // column (the right column 360 on 1280, a card's side panel) they go into «⋯» as on the phone (#4134, design-review)
   const [w, setW] = useState(0);
   const side = device !== "phone" && (w === 0 || w > layout.sidePanel);
   const measure = (e: { nativeEvent: { layout: { width: number } } }) => setW(e.nativeEvent.layout.width);
@@ -113,25 +115,24 @@ export function Banner({
     if (sayChangeBy(Platform.OS) === "announce")
       AccessibilityInfo.announceForAccessibility(spoken(toneWord, title));
   }, [title, toneWord]);
+  // #5562 (design review): at a bigger system text the word beside cuts the title («Не выбран…», its count is lost) — the
+  // line leads instead («›»), as `wordsInMenu`
+  const big = useFontScale() >= component.buttonRow.twoRowsFromScale;
   const place = bannerLayout({
     compact,
     side,
     action: !!action,
     dismiss: !!dismiss,
-    wordsInMenu,
-    wordBeside,
+    wordsInMenu: wordsInMenu || (wordBeside && big),
+    wordBeside: wordBeside && !big,
   });
   const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
   // the action — secondary (the one thing to do), the decision — a bare word, the quieter of the two (design review of #4028:
-  // side by side they read as one weight); rule 3: 36 on the phone, 32 from 820 — inside the compact line 44 too
+  // side by side they read as one weight); rule 3: 36 on the phone, 32 from 820 inside the compact line 44
   const word = (k: BannerSlot) => {
     const a = acts[k]!;
     return (
-      <View
-        key={k}
-        testID={testID ? `${testID}-${k}` : undefined}
-        style={side || compact ? undefined : { alignSelf: "flex-start" }}
-      >
+      <View key={k} testID={testID ? `${testID}-${k}` : undefined}>
         <Button
           label={a.label}
           variant={k === "action" ? "secondary" : "ghost"}
@@ -141,10 +142,24 @@ export function Banner({
       </View>
     );
   };
-  const words = place.inline.length ? (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-      {place.inline.map(word)}
-    </View>
+  const words =
+    !place.under && place.inline.length ? (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
+        {place.inline.map(word)}
+      </View>
+    ) : null;
+  // the full banner (#5562): under the words across the whole card; the order in a pair is `ButtonPair`'s (the main one right)
+  const bottom = (k: BannerSlot) => ({ label: acts[k]!.label, variant: k === "action" ? ("secondary" as const) : ("ghost" as const), onPress: acts[k]!.onPress });
+  const slotId = (k: BannerSlot) => (testID ? `${testID}-${k}` : undefined);
+  const [lead, other] = place.under ? place.inline : [];
+  const under = lead ? (
+    <ButtonPair
+      fill={!other}
+      halves
+      main={bottom(lead)}
+      second={other ? bottom(other) : null}
+      ids={{ main: slotId(lead), second: other ? slotId(other) : undefined }}
+    />
   ) : null;
   // a word kept in the layout but clipped to a hairline: what the screen reader says and the eye does not need
   const unseen = (s: string) => (
@@ -222,11 +237,8 @@ export function Banner({
             {hint}
           </T>
         ) : null}
-        {words && place.under ? (
-          <View style={{ paddingTop: space[1] }}>{words}</View>
-        ) : null}
       </View>
-      {words && !place.under ? (
+      {words ? (
         <View style={{ alignSelf: "center" }}>{words}</View>
       ) : null}
       {count && compact ? (
@@ -272,9 +284,10 @@ export function Banner({
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
       onLayout={measure}
-      style={box}
+      style={under ? { ...box, flexDirection: "column", alignItems: "stretch", gap: space[3] } : box}
     >
-      {inside}
+      {under ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: box.gap }}>{inside}</View> : inside}
+      {under}
     </View>
   );
 }

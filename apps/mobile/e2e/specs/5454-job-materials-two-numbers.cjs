@@ -45,7 +45,7 @@ exports.run = async (h) => {
   const [order, measured] = [Number(said[1]), Number(said[2])];
   h.expect(order - measured === 10, `+20 by the order, +10 by the drawing (${order} / ${measured})`);
   const [a, b] = [await tid(`${bar}-action`).boundingBox(), await tid(`${bar}-dismiss`).boundingBox()];
-  h.expect(Math.abs(a.y - b.y) < 2 && b.x > a.x, "two buttons in a row");
+  h.expect(Math.abs(a.y - b.y) < 2 && b.x < a.x, "two buttons in a row, the decision left (#5562)");
   await shot("5454-01-two");
   await tid("mat-make").click();
   const bom = () => store().then((s) => s.db.purchaseOrders.filter((o) => o.jobId === job).flatMap((o) => o.lines).filter((l) => l.catalogItemId === gutter.id).reduce((n, l) => n + Number(l.bomQty ?? l.qty), 0));
