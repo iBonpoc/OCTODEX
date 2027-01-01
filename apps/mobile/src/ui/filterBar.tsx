@@ -232,7 +232,19 @@ export function FilterBar<K extends string>({
   ) : null;
 
   const sheetEl = (
-    <Sheet visible={open !== null} onClose={closeSheet} title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}>
+    <Sheet
+      visible={open !== null}
+      onClose={closeSheet}
+      title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}
+      // #5562 (DS Б1): the window's pair pinned at its foot — «Сбросить» left of «Готово», 44; nothing chosen — «Готово» across
+      footer={
+        <ButtonPair
+          fill
+          main={{ testID: "filter-done", label: t("fix.filters.done"), variant: "secondary", size: "bar", onPress: closeSheet }}
+          second={active > 0 && onReset ? { testID: "filter-reset", label: t("fix.filters.reset"), size: "bar", onPress: onReset } : null}
+        />
+      }
+    >
       {sheetGroups.map((g) => (
         <View key={g.key} style={{ gap: space[1] }}>
           {open === "*" ? (
@@ -250,14 +262,6 @@ export function FilterBar<K extends string>({
           ))}
         </View>
       ))}
-      {/* #5562 (DS Б1): the window's pair at its foot — «Сбросить» left of «Готово», 44; nothing chosen — «Готово» across */}
-      <View style={{ marginTop: space[3] }}>
-        <ButtonPair
-          fill
-          main={{ testID: "filter-done", label: t("fix.filters.done"), variant: "secondary", size: "bar", onPress: closeSheet }}
-          second={active > 0 && onReset ? { testID: "filter-reset", label: t("fix.filters.reset"), size: "bar", onPress: onReset } : null}
-        />
-      </View>
     </Sheet>
   );
   // «значки в шапке» with nothing open and nothing on: no row at all (the sheet is a layer, it takes no place)
