@@ -1070,6 +1070,8 @@ export function StoreProvider({
   onlineRef.current = online;
   const outboxRef = useRef(outbox);
   outboxRef.current = outbox;
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
   // #1659: what the store holds only in memory names photo files too (a write not landed yet); a write the device refused
   // — no sweep of photo files at all (the file may be the only copy of a queued photo). The first sweep after the start
   // waits: the store's records are read and written by then
@@ -1655,6 +1657,11 @@ export function StoreProvider({
           continue;
         }
         setSendingId(item.id);
+        // #5571: from here on the server may have it: the next save of this estimate goes after it, never in its place
+        if (item.op.k === "estimate.save" && !item.tried) {
+          outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tried: true as const } : x));
+          setOutbox(outboxRef.current);
+        }
         try {
           // #1913: a group's price write of someone who does not see our costs (now — a role may have changed since it was
           // queued) never carries costs to the server
@@ -2323,9 +2330,15 @@ export function StoreProvider({
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
-        qid = uid();
         const photoId = photoIdOf(op);
-        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}) }]);
+        // #5571: the same estimate saved again right after — one action in the list, as in the cloud's queue
+        const saveOf = op?.k === "estimate.save" ? op.id : undefined;
+        if (!saveOf || queueRef.current.at(-1)?.saveOf !== saveOf) {
+          qid = uid();
+          queueRef.current = [...queueRef.current, { id: qid, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}), ...(saveOf ? { saveOf } : {}) }];
+          const added = queueRef.current.at(-1)!;
+          setQueue((q) => [...q, added]);
+        }
       }
       let done = false;
       /** the op that carries this action now: its own, or a later one it was folded into (#1265) */
@@ -2349,7 +2362,9 @@ export function StoreProvider({
         if (oid && (deadOps.current.has(oid) || (live && deadOps.current.has(live)))) return "dead";
         // already on its way to the server or there (sent, being sent): taking it back on the phone only would be undone
         // by the next read — too late (the director's 4th review of #1244)
-        if (live && (sendingNow() === live || !outboxRef.current.some((x) => x.id === live))) return null;
+        // #5571: an estimate's save that went once — the server may have it, its answer lost: too late as well
+        const waits = live ? outboxRef.current.find((x) => x.id === live) : undefined;
+        if (live && (sendingNow() === live || !waits || waits.tried)) return null;
         // #1193 п.6: only this action's own changes go back — what came after it (another action, the server's copy) stays;
         // all or nothing: when a part of it was changed since, nothing is taken back and its op stays in the queue (the
         // toast says it is too late — never a half undo, the director's review of #1244 Б2)

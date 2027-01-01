@@ -314,6 +314,7 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     const [b] = others(d, a);
     const save = (x: object) => call(r, "saveEstimate", { id, title: "T", doc: est(d, id).doc, ...x });
     save({ ...at, clientFrom: at });
+    await go(r); // #5571: on its way — the next one is a save of its own
     save(b); // no clientFrom: a module's save with a client of its own
     await settle();
     expect(est(d, id).customerId).toBe(a);
@@ -369,8 +370,8 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     const doc = est(d, id).doc;
     call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "one"), ...v, clientFrom: at });
     await settle();
+    await go(r); // #5571: V is on its way — the return goes after it, not in its place
     const undo = undoOf(call(r, "saveEstimate", { id, title: "T", doc: priced({ doc }, "back"), ...at, clientFrom: v }));
-    await go(r);
     await refuse("estimate_client_changed");
     expect(cards(r)).toEqual([]);
     const left = [...saves(), ...waiting()];
@@ -380,6 +381,19 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     await settle();
     expect(est(d, id).customerId).toBe(a);
     expect([...saves(), ...waiting()].length).toBeGreaterThan(0);
+  });
+  it("С4а (#5571): A → V → A while both wait: one save, and it changes no client", async () => {
+    const { r, id, a, d } = await cloud();
+    const at = pair(est(d, id));
+    const [v] = others(d, a);
+    call(r, "saveEstimate", { id, title: "T", doc: priced(est(d, id), "one"), ...v, clientFrom: at });
+    await settle();
+    call(r, "saveEstimate", { id, title: "T", doc: priced(est(d, id), "back"), ...at, clientFrom: { ...v, unsent: at } });
+    await settle();
+    expect(waiting()).toHaveLength(1);
+    expect(waiting()[0]).toMatchObject({ ...at, clientFrom: at, doc: { note: "back" } });
+    expect(est(d, id)).toMatchObject(at);
+    expect(est(d, id).clientUnsent).toBeUndefined();
   });
   it("«Отменить изменение…» of the stuck choice of V: his lines do not stay in the queue as «nobody touched the client»", async () => {
     const { r, id, a, d } = await cloud();
@@ -397,7 +411,7 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     expect(est(d, id)).toMatchObject({ ...at, serverVersion: { rowVersion: -1 } });
     expect(clientOpened(est(d, id))).toEqual(at);
   });
-  it("a new estimate and its client changed at once, all without the network: the first save makes it, the second names both clients", async () => {
+  it("a new estimate and its client changed at once, all without the network: one save makes it for the last client (#5571)", async () => {
     const { r, a, id, d } = await cloud();
     const at = pair(est(d, id));
     const [v] = others(d, a);
@@ -408,10 +422,9 @@ describe("unit:estimateClientSave — a client chosen without the network", () =
     call(r, "saveEstimate", { id: made, title: "T", doc, ...v, clientFrom: at });
     await settle();
     const q = waiting().filter((o) => o.id === made);
-    expect(q).toHaveLength(2);
-    expect(q[0]).toMatchObject(at);
+    expect(q).toHaveLength(1);
+    expect(q[0]).toMatchObject(v);
     expect(q[0]).not.toHaveProperty("clientFrom");
-    expect(q[1]).toMatchObject({ ...v, clientFrom: at });
   });
   it("«Сделать копию» of the refused edits: to the lead's client now, his tax (exempt — none)", async () => {
     let to: { customerId: string; propertyId: string } | undefined;

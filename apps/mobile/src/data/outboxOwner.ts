@@ -45,6 +45,11 @@ export type OwnedItem = OutboxItem & {
    * given up (releaseOpsOf). Its place in the queue is the same. Absent — waits. Older versions keep it (and wait).
    */
   now?: true;
+  /**
+   * #5571: this save of an estimate has gone to the server at least once — the answer may be lost and the server may have it: a later save
+   * goes after it, never in its place. Older versions keep it (and need it not).
+   */
+  tried?: true;
 };
 /** list of the store → record id (lower case) → changed («keep») or removed («gone») */
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
