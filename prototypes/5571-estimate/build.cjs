@@ -1,0 +1,9 @@
+const SP = "/tmp/claude-0/s/010682351092/scratchpad", es = require("/home/user/OCTODEX/node_modules/esbuild"), fs = require("fs");
+const DS = SP + "/mt/design/gorix-ds/tokens/";
+fs.writeFileSync(__dirname + "/icons.js", "export const icons=" + JSON.stringify(Object.fromEntries("chevronLeft chevronRight chevronDown chevronUp star hammer receipt tag layers users more plus close check send draft alert phone message eyeOff doc trash copy pencil grip catalog template sections eye signature link bell ruler refresh unlink dollar mail pin user repeat undo text note checklist calendar camera help".split(" ").map((k) => [k, require(DS + "icons.json").icons[k]]))));
+const r = es.buildSync({ entryPoints: [__dirname + "/app.js"], bundle: true, write: false, format: "iife", minify: true, charset: "utf8", target: "es2020", alias: { "@octo/estimating-engine": SP + "/mt/packages/estimating-engine/src/index.ts", ICONS: __dirname + "/icons.js" }, logLevel: "error" });
+const css = ["foundation.css", "theme.css", "status.css", "print.css"].map((f) => fs.readFileSync(DS + f, "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/--(draw|shop|brand|house|dur-brand|print-(?!paper|ink|mut|rule|ok))[\w-]*:[^;}]*;?/g, "");
+const b = (f) => fs.readFileSync(__dirname + "/" + f, "base64");
+fs.writeFileSync(SP + "/est5571/proto/index.html", fs.readFileSync(__dirname + "/shell.html", "utf8").replace("@@CSS@@", () => css).replace("/*JS*/", () => r.outputFiles[0].text.replace(/<\/script/g, "<\\/script")).replace("@@F4@@", () => b("inter4.woff2")).replace("@@F5@@", () => b("inter5.woff2")).replace("@@F6@@", () => b("inter6.woff2")));
+fs.mkdirSync(SP + "/est5571/pub", { recursive: true }); fs.copyFileSync(SP + "/est5571/proto/index.html", SP + "/est5571/pub/index.html");
+console.log("ok", fs.statSync(SP + "/est5571/proto/index.html").size >> 10, "KB");
