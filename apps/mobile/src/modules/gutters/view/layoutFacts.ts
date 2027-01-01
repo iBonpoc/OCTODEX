@@ -14,7 +14,7 @@
  * Apart from them, never in one object with what the client reads, — `layoutDiffs`: where the drawing and the lines do not agree, for the warning before the
  * estimate is sent. Hidden lines count there: hidden is on purpose.
  */
-import { activeLines, computeGutterParts, dec, wholeFt, type CustomLine, type GutterRulesOverride } from "@octo/estimating-engine";
+import { LINE_GROUPS, activeLines, computeGutterParts, dec, isBundled, wholeFt, type CustomLine, type GutterRulesOverride, type LineGroup } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { guardShare } from "../canvas/partKind";
 import { storyOf } from "../canvas/scene";
@@ -43,6 +43,8 @@ export interface PartFacts {
   removal?: true;
   guard: GuardFact[];
   splashGuard?: { count?: number };
+  /** #5571: some of it the client reads only as «Other materials / labor / services»: of which kinds, no name and no number. What they are of stays on the drawing */
+  rest?: LineGroup[];
 }
 /**
  * What of the drawing stands on the page of this option: only what is in the estimate, and what the client may add — apart. By the storeys of the lines (the module writes a
@@ -92,7 +94,7 @@ export interface QtyDiff {
 export interface LayoutFacts { options: Facts[]; /** every option says the same: one table is enough */ same: boolean; /** a gutter of the fifth storey or higher is among those of the «4th» */ up?: true }
 
 type Dec = ReturnType<typeof dec>;
-interface Row extends Piece { id: string; name: string; /** the name the module wrote, when the line has another now */ was?: string; unit?: { was: string; now: string }; optional: boolean; hidden: boolean }
+interface Row extends Piece { id: string; name: string; /** the name the module wrote, when the line has another now */ was?: string; unit?: { was: string; now: string }; optional: boolean; hidden: boolean; /** it has a price, and the client does not read its name (#5571) */ rest?: LineGroup }
 /** a line, or a part of the drawing: `is` — what it is of, `at` — the properties of its key, `story` — of an install or a downspout */
 interface Piece { is?: Is; key: string; at: Record<string, string>; story?: Story; qty: Dec }
 const ZERO = dec(0);
@@ -126,11 +128,13 @@ function isOf(at: Readonly<Record<string, string>>): Is | undefined {
 }
 
 const hiddenLine = (l: CustomLine) => l.clientVisible === false && l.unitPriceCents === 0; // (one with a price is a visible one: the engine's rule)
+/** the client does not read it: hidden at $0, or with a price — «Other materials» (#5571) */
+const unread = (l: CustomLine) => hiddenLine(l) || isBundled(l);
 
 /** «lf», «LF», «FT » are feet as well */
 const unitOf = (u: unknown) => { const x = String(u ?? "").trim().toLowerCase().replace(/\.$/, ""); return x === "lf" ? "ft" : x; };
 /** some of its lines the client does not see, or their number is of another unit; the rest he sees */
-const partly = (rs: readonly Row[], why: (r: Row) => boolean) => rs.some(why) && rs.some((r) => !r.hidden && r.qty.gt(0));
+const partly = (rs: readonly Row[], why: (r: Row) => boolean) => rs.some(why) && rs.some((r) => !r.hidden && !r.rest && r.qty.gt(0));
 
 /** the lines of the measurement in an option, those the engine counts (an emptied one is none); a quantity that is no number, nothing or less — no line */
 function rowsOf(lines: readonly CustomLine[], measurementId: string): Row[] {
@@ -141,7 +145,7 @@ function rowsOf(lines: readonly CustomLine[], measurementId: string): Row[] {
     let qty: Dec;
     try { qty = dec(String(l.quantity)); } catch { return []; }
     if (!qty.isFinite() || !qty.gt(0)) return [];
-    const p = piece(s.key, qty), base = { ...p, id: l.id, name: l.name, optional: !!l.optional, hidden: hiddenLine(l) };
+    const p = piece(s.key, qty), base = { ...p, id: l.id, name: l.name, optional: !!l.optional, hidden: hiddenLine(l), ...(isBundled(l) && !hiddenLine(l) ? { rest: l.group } : {}) };
     // measured in something else (the unit is changed in the line itself, its name stays): its number is no feet and no pieces of this
     const unit = typeof s.unit === "string" && unitOf(l.unit) !== unitOf(s.unit) ? { was: s.unit, now: l.unit } : undefined;
     if (!unit && (typeof s.name !== "string" || l.name === s.name)) return [base];
@@ -196,7 +200,7 @@ const FEET = /^(l\.?\s?f|lin(ear)?\.?\s?(ft|feet|foot)|ft|feet|foot|фт|фут(
 /** the lines the client sees that may be gutters of another place: of another measurement, or typed by hand. A service of another kind (painting) is none */
 function otherGutters(lines: readonly CustomLine[], measurementId: string): string[] {
   return activeLines([...lines]).filter((l) => {
-    if (hiddenLine(l) || countsIn(l, measurementId)) return false;
+    if (unread(l) || countsIn(l, measurementId)) return false;
     const s = sourceOf(l), is = s?.module === KEY && typeof s.key === "string" ? isOf(attrsOf(s.key)) : undefined;
     return (is !== undefined && is !== "removal" && is !== "splash") || GUTTERY.test(l.name) || FEET.test(String(l.unit ?? "").trim());
   }).map((l) => l.id);
@@ -204,7 +208,7 @@ function otherGutters(lines: readonly CustomLine[], measurementId: string): stri
 
 /** all that the numbers of the page read of the estimate, option by option: its id, its name and the rest. No price, no line of other work: they change nothing on the page */
 export const factLines = (doc: Pick<EstimateDoc, "options">, measurementId: string): [id: string, name: string, lines: unknown[], others: boolean][] =>
-  doc.options.map((o) => [o.id, o.name, activeLines([...o.lines]).flatMap((l) => { const s = sourceOf(l); return s && countsIn(l, measurementId) ? [[s.key, s.name, s.unit, l.name, String(l.quantity), l.unit, !!l.optional, hiddenLine(l)]] : []; }), otherGutters(o.lines, measurementId).length > 0]);
+  doc.options.map((o) => [o.id, o.name, activeLines([...o.lines]).flatMap((l) => { const s = sourceOf(l); return s && countsIn(l, measurementId) ? [[s.key, s.name, s.unit, l.name, String(l.quantity), l.unit, !!l.optional, hiddenLine(l), ...(isBundled(l) ? [l.group] : [])]] : []; }), otherGutters(o.lines, measurementId).length > 0]);
 
 /** what of the drawing is in these lines and what the client may add, with both counted as the lines are */
 interface Set2 { page: OnPage; drawn: Record<State, Drawn>; pipes: Record<State, Drawn>; /** the gutters a guard of these lines may be on */ guarded: Record<State, ReadonlySet<string>> }
@@ -297,9 +301,9 @@ function pageOf(rows: readonly Row[], drawing: Drawing, page: Page, storyBy: Rea
 
 /** what these lines say: those of the estimate, or those the client may add */
 function partFacts(rows: readonly Row[], page: Page, on: Set2 | undefined, state: State, storyBy: ReadonlyMap<string, Story>): PartFacts {
-  const seen = rows.filter((r) => !r.hidden && r.qty.gt(0)), of = (is: Is) => seen.filter((r) => r.is === is), own = (id: string) => !!on && on.page.optional.has(id) === (state === "optional");
+  const kept = [...new Set(rows.flatMap((r) => (r.rest && r.qty.gt(0) ? [r.rest] : [])))], seen = rows.filter((r) => !r.hidden && !r.rest && r.qty.gt(0)), of = (is: Is) => seen.filter((r) => r.is === is), own = (id: string) => !!on && on.page.optional.has(id) === (state === "optional");
   const drawn: Drawn = on ? on.drawn[state] : () => [], piped: Drawn = on ? on.pipes[state] : () => [];
-  const part = (is: Is) => partly(rows.filter((r) => r.is === is), (r) => r.hidden || !!r.unit);
+  const part = (is: Is) => partly(rows.filter((r) => r.is === is), (r) => r.hidden || !!r.rest || !!r.unit);
   /** its number is what the picture shows */
   const told = (is: Is, d: Drawn = drawn) => !part(is) && asMany(of(is), d(is), is);
   const kindsOf = (is: Is, d?: Drawn): KindFact[] => (told(is, d) ? kinds(of(is)) : kinds(of(is)).map(({ ft: _ft, ...k }) => k));
@@ -340,6 +344,7 @@ function partFacts(rows: readonly Row[], page: Page, on: Set2 | undefined, state
     ...(of("removal").length ? { removal: true as const } : {}),
     guard,
     ...(splash.length ? { splashGuard: told("splash") ? { count: n4(sum(splash)) } : {} } : {}),
+    ...(kept.length ? { rest: LINE_GROUPS.filter((g) => kept.includes(g)) } : {}),
   };
 }
 
@@ -364,7 +369,7 @@ export function layoutDiffs(doc: Doc, measurementId: string, drawing: Drawing, h
     return {
       optionId: o.id,
       diffs: [...(typeof on === "string" ? [{ what: "noPage" as const, why: on }] : []), ...diffsOf(rows, drawn), ...(other.length ? [{ what: "otherGutters" as const, lines: other }] : [])],
-      others: activeLines([...o.lines]).filter((l) => !hiddenLine(l) && !countsIn(l, measurementId)).length,
+      others: activeLines([...o.lines]).filter((l) => !unread(l) && !countsIn(l, measurementId)).length,
     };
   });
 }

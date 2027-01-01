@@ -146,7 +146,7 @@ export function ChangeOrderPortal({ data, token, back, reload }: { data: ChangeO
                 </T>
               ) : null}
               <T v="caption" tone="mut" tabular>
-                {`${shownLineQty(l.quantity)}${l.unit ? ` ${l.unit}` : ""} × ${money(l.unitPriceCents)}`}
+                {l.rest ? money(l.unitPriceCents) : `${shownLineQty(l.quantity)}${l.unit ? ` ${l.unit}` : ""} × ${money(l.unitPriceCents)}`}
               </T>
             </View>
           ))}

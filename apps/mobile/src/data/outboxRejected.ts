@@ -33,6 +33,8 @@ export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "modu
  */
 export const REJECT_REASONS = {
   estimate_lines_mismatch: "sync.stuck.reason.estimateLines",
+  // #5571: our own name, told by the server's message (HIDDEN_CHOICE): a line both hidden from the client and «на выбор клиента»
+  estimate_hidden_choice: "sync.stuck.reason.hiddenChoice",
   // #1147 (migration 20261112030000): the client signed on the phone another total than the estimate has now
   estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
   // #5381 (migration 20261226485000): …another version than the one sent now, the total may be the same
@@ -141,10 +143,14 @@ export const REJECT_REASONS = {
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
 export const PAID_BY_CREDIT = "was paid by another job's credit";
+/** what app.version_lines_mismatch calls such a line in its refusal (test hiddenChoiceRefusal reads it from the migration) */
+export const HIDDEN_CHOICE = "bundled and optional";
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
-  reason === "estimate_lines_mismatch" && kind && SIGNED_KINDS.includes(kind) ? ("sync.stuck.reason.estimateLinesSigned" as const) : REJECT_REASONS[reason];
+  kind && SIGNED_KINDS.includes(kind) && (reason === "estimate_lines_mismatch" || reason === "estimate_hidden_choice")
+    ? (reason === "estimate_hidden_choice" ? ("sync.stuck.reason.hiddenChoiceSigned" as const) : ("sync.stuck.reason.estimateLinesSigned" as const))
+    : REJECT_REASONS[reason];
 /** #5152, #5245: the copy of these edits goes to the client of the lead now, not to the one in the edits (copyPlaceOf) */
 export const copyMoves = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_not_saved" || r.reason === "estimate_client_changed";
 export const rejectReasonOf = (hint: unknown): RejectReason | undefined =>
@@ -308,10 +314,10 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
     return { ...base, id: `trash-${owner?.userId ?? "x"}-${own}`, what: "change", href: "/settings/trash", labelKey: AGAIN_TITLE[op.k as keyof typeof AGAIN_TITLE], reason: hint as RejectReason, again };
   }
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
-  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
+  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : hint === "estimate_lines_mismatch" && error.includes(HIDDEN_CHOICE) ? "estimate_hidden_choice" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
   // estimate.approve (the client signs on site / by link) sends first too (review #415 №3)
-  if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
+  if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && (reason === "estimate_lines_mismatch" || reason === "estimate_hidden_choice")) return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && (reason === "estimate_total_mismatch" || reason === "estimate_version_changed")) return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };

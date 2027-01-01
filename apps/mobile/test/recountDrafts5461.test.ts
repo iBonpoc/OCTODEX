@@ -273,16 +273,16 @@ describe("a cost typed by hand stays (К1 review №2)", () => {
     const h = make([row("m1")], [40]);
     const l = h.lines().find((x) => x.unitCostCents !== undefined)!;
     expect(l.source!.listed).toBe(true);
-    const { line } = applyPatch(l as CustomLine, { unitCostCents: 55 });
+    const line = applyPatch(l as CustomLine, { unitCostCents: 55 });
     expect((line as ModuleLine).source!.listed).toBeUndefined();
     expect(line.unitCostCents).toBe(55);
-    expect((applyPatch(l as CustomLine, { quantity: "3" }).line as ModuleLine).source!.listed).toBe(true);
+    expect((applyPatch(l as CustomLine, { quantity: "3" }) as ModuleLine).source!.listed).toBe(true);
   });
   it("a new rule, a new price and the button: the typed cost stays, the others follow the list", () => {
     for (const how of ["rule", "price", "both", "button"] as const) {
       const h = make([row("m1")], [40]);
       const [a, b] = h.lines().filter((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"));
-      set(h, (l) => (l.id === a!.id ? applyPatch(l as CustomLine, { unitCostCents: 55 }).line : (l as CustomLine)));
+      set(h, (l) => (l.id === a!.id ? applyPatch(l as CustomLine, { unitCostCents: 55 }) : (l as CustomLine)));
       if (how !== "price") h.age();
       if (how !== "rule") dearer(h);
       if (how === "button") estimateFromDrawing(h.store, row("m1"), (h.store.db.moduleData!.gutters as { elements: never[] }).elements);

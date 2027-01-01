@@ -52,25 +52,20 @@ export interface Taken { was: CustomLine; now: CustomLine }
 export interface Took {
   doc: EstimateDoc;
   lines: Taken[];
-  /** hidden from the client with no price, they have one now: shown again, as when a price is typed (`applyPatch`) — for the mark on the row */
-  unhidden: string[];
 }
 
 /** the document with what its lines take; null — nothing changes */
 export function takeFromCatalog(doc: EstimateDoc, { visited, catalog, history = [], module, typing }: TakeInput): Took | null {
-  const lines: Taken[] = [], unhidden: string[] = [];
+  const lines: Taken[] = [];
   for (const l of doc.options.flatMap((o) => o.lines)) {
     const was = visited.find((v) => v.id === l.catalogItemId), now = was && catalog.find((c) => c.id === was.id);
     // deleted from the list: the line keeps its sums
     if (!was || !now || typing?.(l.id)) continue;
     const own = module(l, was), next = own === undefined ? lineOfItem(l, was, now, history) : own;
     if (!next) continue;
-    // one rule for an ordinary line and a module's: a line with a price is never hidden
-    const shown = applyPatch(next, {});
-    if (shown.unhidden) unhidden.push(l.id);
-    lines.push({ was: l, now: shown.line });
+    lines.push({ was: l, now: applyPatch(next, {}) });
   }
-  return lines.length ? { doc: putTaken(doc, lines), lines, unhidden } : null;
+  return lines.length ? { doc: putTaken(doc, lines), lines } : null;
 }
 
 /** a module's marks compared by what they say: each count of a line writes a new object, a save may turn the order */
@@ -88,17 +83,15 @@ export function putTaken(doc: EstimateDoc, lines: readonly Taken[]): EstimateDoc
       lines: o.lines.map((l) => {
         const t = lines.find((x) => isAs(l, x.was));
         if (!t) return l;
-        const { unitCostCents: _c, source: _s, forgot: _f, clientVisible, ...rest } = l;
-        // shown again with the price, or hidden back with it; otherwise as the line is now
-        const visible = t.was.clientVisible === t.now.clientVisible ? clientVisible : t.now.clientVisible;
-        return {
+        const { unitCostCents: _c, source: _s, forgot: _f, ...rest } = l;
+        // hidden or shown as the line is now, in the way the new price asks for (#5571)
+        return applyPatch({
           ...rest,
           unitPriceCents: t.now.unitPriceCents,
           ...(t.now.unitCostCents !== undefined ? { unitCostCents: t.now.unitCostCents } : {}),
           ...(t.now.source ? { source: t.now.source } : {}),
           ...(t.now.forgot ? { forgot: true as const } : {}),
-          ...(visible !== undefined ? { clientVisible: visible } : {}),
-        } as CustomLine;
+        } as CustomLine, {});
       }),
     })),
   };
