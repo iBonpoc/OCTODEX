@@ -1,8 +1,6 @@
 /**
- * e2e 3895 — #3830 п.10 (design-reviewer + crm-reviewer 09.12): on the canvas a toast stands where the summary chips stand — the chips
- * step aside (unseen, untouchable, their place kept), the drawing does not move, and the toast lies over neither the drawing's free space
- * above the chips nor the toolbar. When it goes the chips are back. A toolbar at a side (phone on its side) keeps the old lane — this spec
- * runs the bottom toolbar of every width. Finds things by testID; waits on what it checks.
+ * e2e 3895 — #3830 п.10, #5523: on the canvas a toast stands over the toolbar and the row above it; it covers neither of them nor the figures under the client's
+ * name, and the drawing does not move for it. «Вернуть» puts back what it tells of. Finds things by testID; waits on what it checks.
  */
 const { canvasAt, doubleTapUntil, pastDoubleTap, skipLength, sheetGone, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
@@ -20,7 +18,6 @@ exports.run = async (h) => {
   };
   const centre = async (loc) => { const r = await loc.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const box = (id) => p.getByTestId(id).first().boundingBox();
-  const opacityOf = (id) => p.getByTestId(id).first().evaluate((e) => Number(getComputedStyle(e).opacity));
 
   await h.go("/company/modules/gutters");
   await enableGutters(p);
@@ -32,10 +29,8 @@ exports.run = async (h) => {
   await stroke([b.x + b.width * 0.15, y], [b.x + b.width * 0.45, y]);
   await skipLength(p);
   await tid("draw-summary").waitFor({ timeout: 5000 });
-  // the toolbar at the bottom here (the chips under a toast only then); a side toolbar is not this spec's
-  const tb0 = await box("draw-toolbar");
-  const chipsDrawn = await box("draw-chips-block");
-  h.expect(chipsDrawn.y + chipsDrawn.height <= tb0.y + 1, "the chips stand over the toolbar (a bottom toolbar)");
+  const figures = await box("draw-summary"), tb0 = await box("draw-toolbar");
+  h.expect(figures.y + figures.height < b.y + b.height / 2 && figures.y + figures.height <= tb0.y, "the figures stand at the top, under the name");
   const caps0 = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; }).join(" "));
 
   // a toast: «Удалить End Cap» from the end's window
@@ -51,29 +46,20 @@ exports.run = async (h) => {
   // until a tap; the first tap of the double tap has cleared it now, and the end picked is what stays picked under the toast
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 3000 })
     .catch(() => h.expect(false, "the bubble «Тяните — сдвинуть…» is gone after a tap on the canvas"));
-  const chips0 = await box("draw-chips-block");
   await tid("end-cap-off").click();
   await sheetGone(p);
   await tid("toast").waitFor({ timeout: 5000 });
-  // the chips step aside at once, no animation; their place stays (the drawing's fit does not move)
-  await p.waitForFunction(() => { const e = document.querySelector('[data-testid="draw-chips-block"]'); return !!e && Number(getComputedStyle(e).opacity) === 0; }, null, { timeout: 3000 });
-  h.expect((await opacityOf("draw-chips-block")) === 0, "the chips are not seen under a toast");
-  const chips1 = await box("draw-chips-block");
-  h.expect(Math.abs(chips1.y - chips0.y) <= 1 && Math.abs(chips1.height - chips0.height) <= 1, `the chips keep their place (${chips0.y}/${chips0.height} → ${chips1.y}/${chips1.height})`);
-  // the toast lands in the chips' row: over the toolbar, not above the chips' top (the drawing above stays free)
-  await p.waitForFunction(([top]) => { const t = [...document.querySelectorAll('[data-testid="toast"]')].find((e) => e.getClientRects().length > 0); if (!t) return false; const r = t.getBoundingClientRect(); return r.top >= top - 1; }, [chips0.y - 24], { timeout: 3000 }); // #4750: the chips are ONE plate row now (shorter than the toast): the toast may stand up to 24 (space[6]) above its top — the toast is taller than the one plate row by its own padding
+  const clear = (id) => p.waitForFunction((x) => { const at = (q) => [...document.querySelectorAll(`[data-testid="${q}"]`)].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect(), t = at("toast"), o = at(x); return !!t && (!o || t.bottom <= o.top + 1 || t.top >= o.bottom - 1); }, id, { timeout: 4000 }).then(() => true, () => false);
+  for (const id of ["draw-toolbar", "draw-actions", "draw-summary"]) h.expect(await clear(id), `the toast does not lie on «${id}»`);
   const toast = await tid("toast").first().boundingBox();
-  const tb1 = await box("draw-toolbar");
-  h.expect(toast.y >= chips0.y - 24, `the toast stands in the chips' row, not over the drawing (toast top ${Math.round(toast.y)}, chips top ${Math.round(chips0.y)})`);
-  h.expect(toast.y + toast.height <= tb1.y + 1, `the toast does not lie on the toolbar (toast bottom ${Math.round(toast.y + toast.height)}, toolbar ${Math.round(tb1.y)})`);
+  h.expect(toast.y > b.y + b.height / 2, `the toast is at the bottom (${Math.round(toast.y)})`);
   const capsNow = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; }));
   h.expect(capsNow.every((c) => caps0.includes(c)), `the drawing did not move under the toast (${caps0} → ${capsNow.join(" ")})`);
-  await h.shot("toast-in-chips-row");
+  await h.shot("toast");
 
-  // «Вернуть» puts the cap back; the toast goes and the chips are back, seen and pressable
+  // «Вернуть» puts the cap back
   await p.waitForFunction(() => { const u = document.querySelector('[data-testid="toast-undo"]'); return !!u && u.getAttribute("aria-busy") !== "true"; }, null, { timeout: 3000 });
   await p.locator('[data-testid="toast-undo"][aria-busy="false"]').locator("visible=true").first().first().click();
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0), null, { timeout: 10000 });
-  await p.waitForFunction(() => { const e = document.querySelector('[data-testid="draw-chips-block"]'); return !!e && Number(getComputedStyle(e).opacity) === 1; }, null, { timeout: 3000 });
-  h.expect((await opacityOf("draw-chips-block")) === 1, "the toast gone: the chips are back");
+  h.expect((await svg().locator('[id^="cap:"]').count()) === capsNow.length + 1, "«Вернуть» put the End Cap back");
 };

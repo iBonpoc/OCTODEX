@@ -46,7 +46,7 @@ exports.run = async (h) => {
     return {
       loupe: loupe && of(loupe), ends, line: l0 && [pt(1), pt(2)], sight: sight && of(sight), chip: chip && { ...of(chip), says: chip.textContent.trim() },
       words: [...document.querySelectorAll('[data-testid="draw-svg"] [id^="lbl-"]')].filter((e) => e.getClientRects().length).map((e) => ({ id: e.id, ...of(e) })),
-      buttons: ["draw-who", "draw-done", "draw-to-lead", "draw-3d-toggle"].map(seen).filter(Boolean).map(of),
+      buttons: ["draw-who", "draw-done", "draw-to-lead", "draw-summary"].map(seen).filter(Boolean).map(of),
     };
   });
   const meets = (a, b) => a.x < b.r - 0.5 && a.r > b.x + 0.5 && a.y < b.b - 0.5 && a.b > b.y + 0.5;

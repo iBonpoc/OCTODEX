@@ -20,7 +20,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 import { render, settle } from "./support/miniReact";
-import { CACHE_READ_TRIES, flushAllWriters, forgetDeviceState, READ_TRIES, usePersistentState } from "../src/data/persist";
+import { CACHE_READ_TRIES, flushAllWriters, forgetDeviceState, READ_TRIES, settleAllWriters, usePersistentState } from "../src/data/persist";
 
 type Out = ReturnType<typeof usePersistentState<string>>;
 const Comp = ({ k }: { k: string }) => usePersistentState<string>(k, "init");
@@ -259,6 +259,20 @@ describe("unit:persistHook — a write is refused (A-02)", () => {
     (root.out as OutOps)[1]([{ id: "op1" }, { id: "op2" }]);
     await settle();
     expect((root.out as OutOps)[3].writeFailed).toBe(false);
+    expect(storage.get("octo.outbox.v1")).toBe(TWO);
+    root.unmount();
+  });
+
+  it("#5523: the settle tells what the device took: refused — false; room made — the same write lands and it is true at once", async () => {
+    const root = render(Outbox, { k: "octo.outbox.v1" });
+    answerAll();
+    await settle();
+    refused.add("octo.outbox.v1");
+    (root.out as OutOps)[1]([{ id: "op1" }, { id: "op2" }]);
+    await settle();
+    expect(await settleAllWriters()).toBe(false);
+    refused.clear();
+    expect(await settleAllWriters()).toBe(true); // the store's flag falls a render later: «Сохранено» does not wait for it
     expect(storage.get("octo.outbox.v1")).toBe(TWO);
     root.unmount();
   });

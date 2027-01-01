@@ -14,7 +14,6 @@ const CITY = "Pasadena, CA";
 
 exports.run = async (h) => {
   const p = h.page;
-  const desk = h.layout.width >= 1280; // the side panel at 820 leaves the header too narrow for the whole words
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const shows = async (loc, text, what) => {
     const ok = await loc.filter({ hasText: text }).first().waitFor({ timeout: 6000 }).then(() => true, () => false);
@@ -47,7 +46,7 @@ exports.run = async (h) => {
   await tid("draw-to-lead").waitFor({ timeout: 6000 });
   const btn = tid("draw-to-lead").getByRole("button");
   const words = (await btn.innerText()).trim();
-  h.expect(desk ? words === "Привязать к лиду или клиенту" : words === "Привязать", `С5 the button's words at ${h.layout.width}: «${words}»`);
+  h.expect(/^Привязать\s+к клиенту$/.test(words), `С5 the button's words at ${h.layout.width}: «${words}»`);
   h.expect((await btn.getAttribute("aria-label")) === "Привязать к лиду или клиенту", `С5 read aloud whole («${await btn.getAttribute("aria-label")}»)`);
   await h.shot("not-linked");
 
@@ -60,7 +59,8 @@ exports.run = async (h) => {
   await linkToClient(p, client.id, place.id);
   await shows(tid("draw-place"), CITY, "С2 the header shows the city");
   const said = async (id) => tid(id).getByRole("button").first().getAttribute("aria-label");
-  h.expect((await said("draw-place")) === `Адрес: ${CITY}`, `#4112 read aloud with its kind («${await said("draw-place")}»)`);
+  await shows(tid("draw-place"), client.name, "#5523 …and over it the client");
+  h.expect((await said("draw-place")) === `Клиент: ${client.name}, ${CITY}`, `#4112 read aloud with its kind («${await said("draw-place")}»)`);
   h.expect((await tid("draw-place").locator("svg").count()) === 0, "#4112 no icon before the name");
   const mid = new URL(p.url()).searchParams.get("m");
   await p.waitForFunction(([k, id, pid]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.moduleData?.gutters?.measurements || []).some((m) => m.id === id && m.propertyId === pid), [DB_KEY, mid, place.id], { timeout: 5000 });
@@ -96,7 +96,7 @@ exports.run = async (h) => {
   await tid("link-search").locator("input").fill("Kevin");
   await tid(`link-lead-${lead.id}`).getByRole("button").click();
   await shows(tid("draw-lead"), lead.name, "С6 the header shows the lead");
-  h.expect((await said("draw-lead")) === `Лид: ${lead.name}`, `#4112 a lead: «Лид: …» («${await said("draw-lead")}»)`);
+  h.expect((await said("draw-lead")).startsWith(`Лид: ${lead.name}`), `#4112 a lead: «Лид: …» («${await said("draw-lead")}»)`);
   const fit = await tid("draw-lead").first().evaluate((root) => {
     const el = [...root.querySelectorAll("*")].find((e) => e.childElementCount === 0 && (e.textContent || "").trim().length > 0);
     return { cut: el.scrollWidth > el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth };

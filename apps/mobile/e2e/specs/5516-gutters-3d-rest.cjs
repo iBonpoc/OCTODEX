@@ -4,7 +4,7 @@
  * steps — five between two frames, as an iPhone sends them — are one picture; while it turns the paths are fewer, let go — each part is its own again;
  * the plan is not painted under the house.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, toggle3 } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -25,7 +25,7 @@ exports.run = async (h) => {
   st.db.moduleData.gutters = g;
   await h.seed(KEY, st);
   await h.go("/module/gutters/draw?m=e2e5516");
-  await tid("draw-3d-toggle").first().waitFor({ timeout: 10000 });
+  await tid("draw-summary").first().waitFor({ timeout: 10000 });
   await settle(p);
 
   /** what changed on the page in 120 frames of nobody's touch */
@@ -37,7 +37,7 @@ exports.run = async (h) => {
     requestAnimationFrame(step);
   }));
   h.expect((await rest()) === 0, "the plan at rest: nothing is painted");
-  await tid("draw-3d-toggle").first().getByRole("button").first().click();
+  await toggle3(p);
   await tid("draw-3d-surface").first().waitFor({ timeout: 8000 });
   await settle(p);
   h.expect((await rest()) === 0, "3D at rest: nothing is painted");

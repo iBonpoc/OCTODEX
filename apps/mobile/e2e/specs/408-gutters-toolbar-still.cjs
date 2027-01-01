@@ -5,7 +5,7 @@
  * very edge; the chip and the hints are above it. Here: the toolbar stays where it is while the chip comes and goes, and a gutter
  * right under the «Водосток» cell gets nothing from taps on the cell. Every view. Finds things by testID / stored elements.
  */
-const { skipLength, pastDoubleTap, enableGutters, pickTool } = require("../gutters.cjs");
+const { skipLength, pastDoubleTap, enableGutters, pickTool, takeToolbar } = require("../gutters.cjs");
 const { pressEscUntilClosed, sheetGone } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -34,12 +34,9 @@ exports.run = async (h) => {
   const box = async (id) => { const r = await tid(id).boundingBox(); return r && [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(","); };
   // the toolbar dragged by its grip to a side of the screen; back «bottom» (as e2e 144)
   const placeTo = async (k) => {
-    const g = await tid("draw-grip").boundingBox();
     const vp = p.viewportSize();
     const to = { right: [vp.width - 6, vp.height / 2], left: [6, vp.height / 2], bottom: [vp.width / 2, vp.height - 6] }[k];
-    const a = [g.x + g.width / 2, g.y + g.height / 2];
-    await p.mouse.move(a[0], a[1]);
-    await p.mouse.down();
+    const a = await takeToolbar(p);
     for (let i = 1; i <= 15; i++) await p.mouse.move(a[0] + ((to[0] - a[0]) * i) / 15, a[1] + ((to[1] - a[1]) * i) / 15);
     await p.mouse.up();
     await p.waitForFunction((want) => { const t = [...document.querySelectorAll('[data-testid="draw-toolbar"]')].find((e) => e.offsetParent)?.getBoundingClientRect(); return !!t && (want === "bottom" ? t.width > t.height : t.height > t.width); }, k, { timeout: 5000 });
@@ -64,10 +61,10 @@ exports.run = async (h) => {
   h.expect((await box("draw-toolbar")) === still, `nothing picked, «Дальше» in the chip: the toolbar stays (${still} → ${await box("draw-toolbar")})`);
   const sum = await tid("draw-summary").boundingBox();
   const bar = await tid("draw-toolbar").boundingBox();
-  h.expect(!sum || sum.y + sum.height <= bar.y + 1, `the chip is above the toolbar, the toolbar at the edge (chip ${JSON.stringify(sum)}, toolbar ${JSON.stringify(bar)})`);
+  h.expect(!sum || sum.y + sum.height <= bar.y + 1, `the figures are above the toolbar, the toolbar at the edge (chip ${JSON.stringify(sum)}, toolbar ${JSON.stringify(bar)})`);
   await h.shot("chip-above");
 
-  // the toolbar on a side: the chip stays in the bottom corner (not over the toolbar's top, mid-screen), the toolbar keeps its place
+  // the toolbar on a side: the figures stay under the name, the toolbar keeps its place
   const firstRun = (await els()).find((e) => e.kind === "run");
   const pickFirst = async () => {
     const fb = await p.locator(`[id="run-${firstRun.id}"]`).first().boundingBox();
@@ -86,7 +83,7 @@ exports.run = async (h) => {
     await pickFirst();
     h.expect((await box("draw-toolbar")) === there, `${k}: a gutter picked, the toolbar stays (${there} → ${await box("draw-toolbar")})`);
     const chip = await tid("draw-summary").boundingBox();
-    h.expect(chip.y + chip.height > vh * 0.85, `${k}: the chip is in the bottom corner (${JSON.stringify(chip)}, window ${vh})`);
+    h.expect(chip.y + chip.height < vh * 0.3, `${k}: the figures stay under the name (#5523) (${JSON.stringify(chip)}, window ${vh})`);
     await unpick();
     h.expect((await box("draw-toolbar")) === there, `${k}: nothing picked, the toolbar stays (${there} → ${await box("draw-toolbar")})`);
     await h.shot(`side-${k}`);
@@ -115,10 +112,12 @@ exports.run = async (h) => {
   const at = [cell.x + cell.width / 2, cell.y + cell.height / 2];
   await placeTo("right");
   const side = await tid("draw-toolbar").boundingBox();
-  // from the right to the left: the chip sits in the bottom-left corner now, the stroke starts on the free canvas and passes over it
-  // #4750/#4819: the plate (two zones and «Проверить N») is wider — the stroke starts between its right edge and the toolbar, on the free canvas
-  const plateBox = await tid("draw-summary-box").first().boundingBox().catch(() => null);
-  await stroke([plateBox ? Math.min(side.x - 4, (plateBox.x + plateBox.width + side.x) / 2) : side.x - 12, at[1]], [s.x + 12, at[1]]);
+  // from the right to the left, on the free canvas: the row of the picked one is put away first (#5523)
+  await p.mouse.click(empty[0], empty[1]);
+  await p.getByTestId("draw-actions").waitFor({ state: "detached", timeout: 3000 });
+  await settled(); // (the round button takes its place once the row is gone)
+  const round = await tid("draw-float").first().boundingBox().catch(() => null); // (and not from a round button beside it)
+  await stroke([(round ? round.x : side.x) - 12, at[1]], [s.x + 12, at[1]]);
   await runs(2, "a second gutter, under the cell");
   await p.mouse.click(empty[0], empty[1]);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent), null, { timeout: 3000 });

@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool, unpick } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool, unpick, binOn } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -173,7 +173,7 @@ exports.run = async (h) => {
   h.expect((await svg().locator('[id^="halo-"]').count()) === 0, "the corner's sheet: still no gutter picked");
   await closeSheet();
   // 🗑 with the corner picked takes the joint apart: the gutters stay, the corner is gone, «Вернуть» on the toast (crm-review #3066 №2)
-  h.expect(!(await tid("draw-delete").getAttribute("aria-disabled")), "a picked corner: 🗑 is on");
+  h.expect((await binOn(p)), "a picked corner: 🗑 is on");
   await tid("draw-delete").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="c:"]'), null, { timeout: 5000 });
   h.expect((await svg().locator("line:not([id^=halo])").count()) >= 2, "🗑 on a corner: both gutters stay");

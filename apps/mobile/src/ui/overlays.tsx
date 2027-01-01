@@ -117,6 +117,8 @@ export function Menu<K extends string>({
   fit,
   a11yLabel,
   header,
+  foot,
+  whole,
 }: {
   visible: boolean;
   anchor: { x: number; y: number; w: number; h: number } | null;
@@ -133,6 +135,10 @@ export function Menu<K extends string>({
   a11yLabel?: string;
   /** a row over the items instead of the `title` text: the status menu's current status as its icon and word (DS А10) */
   header?: ReactNode;
+  /** #5523: a quiet line under the items — what goes by itself («Чертёж сохраняется сам»), not a press */
+  foot?: string;
+  /** #5523: a menu of commands shown whole while the window has room — its last row, the dangerous one, is never half hidden */
+  whole?: boolean;
 }) {
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -142,6 +148,7 @@ export function Menu<K extends string>({
   // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
+  const icons = items.some((it) => it.icon);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
   const rowH = items.some((it) => it.lead) ? component.rowOption : size.hitMin;
   // an item picked runs only once the menu's Modal is gone (#743: on iOS a sheet opened while it closes never shows,
@@ -218,7 +225,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: whole ? items.length : component.menuMaxRows, room, pad: space[2], titleH: (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0), extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -231,7 +238,7 @@ export function Menu<K extends string>({
     scrolled.current = true;
     listRef.current?.scrollTo({ y: menuScrollTo({ rowY: row.y, rowH: row.h, viewH: listH, contentH }), animated: false });
   };
-  const estH = Math.min(listH + (title || header ? size.hitMin : 0) + space[2] * 2, room);
+  const estH = Math.min(listH + (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0) + space[2] * 2, room);
   const gap = fit ? component.select.menuGap : space[1];
   const top = below + estH > winH - e.b ? Math.max(e.t, Math.min(at.y - estH - gap, winH - e.b - estH)) : below;
   const rightAligned = fit && fitPlace.right !== undefined;
@@ -291,6 +298,13 @@ export function Menu<K extends string>({
               style={[{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }, checks ? { ...chosenRow(c, !!it.selected, radius.tab), marginHorizontal: space[1], paddingHorizontal: space[4] - space[1] - component.selectedBorder } : null]}
             >
               {it.lead ?? null}
+              {/* the icon stands left of its word (#5523, the founder's decision for menus); a row without one keeps its place, so that the words stand on one line.
+                  A dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+              {it.icon ? (
+                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
+                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
+                </View>
+              ) : icons && !it.lead ? <View style={{ width: size.iconMd }} /> : null}
               <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
                 <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
                   {it.label}
@@ -303,12 +317,6 @@ export function Menu<K extends string>({
                   </View>
                 ) : null}
               </View>
-              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? (
-                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
-                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
-                </View>
-              ) : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
@@ -325,6 +333,12 @@ export function Menu<K extends string>({
             </Fragment>
           ))}
           </ScrollView>
+          {foot ? (
+            <View testID="menu-foot" style={{ flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: space[4], paddingVertical: space[2] }}>
+              <Icon name="check" s={size.iconSm} color={c.mut} />
+              <T v="micro" w="regular" tone="mut" style={{ flex: 1 }}>{foot}</T>
+            </View>
+          ) : null}
         </Glass>
       </Animated.View>
     </Modal>

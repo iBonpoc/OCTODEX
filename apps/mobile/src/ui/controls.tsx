@@ -48,7 +48,7 @@ const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as co
 /** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
  *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
  *  a `secondary` there is the bar's own colour and reads as a bare word */
-type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "over";
 export function Button({
   label,
   onPress,
@@ -70,7 +70,14 @@ export function Button({
   waits,
   tone,
   armLate,
+  lines,
+  saved,
 }: {
+  /** #5523 (founder 31.12: «мелким текстом… в 2 строки», DS §7.1): the words in two lines of the small size inside the same height — who and where in a
+   *  narrow header. `label` is the first line (semibold), `lines` the second: «mut» in a button with a name, the same weight in an `outline` (one phrase) */
+  lines?: string;
+  /** #5523 (DS §7.4 «Сохранено»): the work is written — «✓» and these words stand in the place of the button's own, its width does not change; no press */
+  saved?: string;
   /** #5562 (rule 5): for money and for good, when the button comes up under a finger that has just pressed (the step after «Далее»,
    *  «Да, …» in place of the first word): no press for `motion.stepArmMs`, the look unchanged */
   armLate?: boolean;
@@ -138,19 +145,19 @@ export function Button({
   const off = !!idle && variant === "primary";
   const bg = off
     ? c.surf2
-    : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
+    : variant === "primary" ? c.acc : variant === "over" ? c.ov : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
   const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}
       onPress={busy.press}
       // while the press goes: not pressable, but not dimmed — it is working, not off (DS §7.4)
-      disabled={disabled || idle || !armed || !buttonPressable(busy.phase)}
-      undimmed={off || !armed || !buttonPressable(busy.phase)}
+      disabled={disabled || idle || !!saved || !armed || !buttonPressable(busy.phase)}
+      undimmed={off || !!saved || !armed || !buttonPressable(busy.phase)}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
+      accessibilityLabel={saved ? saved : spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
       {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
@@ -159,15 +166,15 @@ export function Button({
           paddingHorizontal: space[4],
           borderRadius: radius.button,
           ...(bar ? { paddingVertical: space[1] } : null),
-          backgroundColor: bg,
+          backgroundColor: saved ? c.surf2 : bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
           // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow fill has its dark `accEdge` 1 in both themes, 2 under the
           // system's «Повышение контраста» (#2935 п.2); was #2363 F36 — no edge but under that setting
           ...(variant === "primary" && !off
-            ? accEdgeFrame(c, highContrast)
-            : variant === "outline"
-              ? { borderWidth: component.hairline, borderColor: c.dash }
+            ? { ...accEdgeFrame(c, highContrast), ...(saved ? { borderColor: c.surf2 } : null) /* the edge keeps its room: the same width */ }
+            : variant === "outline" || variant === "over"
+              ? { borderWidth: component.hairline, borderColor: variant === "over" ? c.bd : c.dash }
               : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",
@@ -182,17 +189,30 @@ export function Button({
       {shrink ? <View style={GIVES_WAY} /> : null}
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
-        <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
+        <View style={{ flexShrink: 0, opacity: spinner || saved ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
-      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+      {lines === undefined ? (
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner || saved ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
+      ) : (
+        <View style={{ flexShrink: 1, minWidth: 0 /* `shrink`: each line gives way with its own «…» */ }}>
+          <T v="micro" w="semibold" numberOfLines={lines ? 1 : 2} style={{ color: fg, lineHeight: LINE }}>{label}</T>
+          {lines ? <T v="micro" w={variant === "outline" ? "semibold" : "regular"} numberOfLines={1} style={{ color: variant === "outline" ? fg : c.mut, lineHeight: LINE }}>{lines}</T> : null}
+        </View>
+      )}
       {shrink ? <View style={GIVES_WAY} /> : null}
+      {saved ? (
+        <View testID="btn-saved" pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, paddingHorizontal: space[1], flexDirection: "row", gap: space[1], alignItems: "center", justifyContent: "center" }}>
+          <View style={{ flexShrink: 0 }}><Icon name="check" s={sizes.iconXs} color={c.status.ok.text} /></View>
+          <T v="micro" w="semibold" numberOfLines={2} style={{ color: c.status.ok.text, flexShrink: 1, lineHeight: LINE }}>{saved}</T>
+        </View>
+      ) : null}
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator color={fg} size="small" />
@@ -202,6 +222,8 @@ export function Button({
   );
 }
 
+/** two small lines stand in the height of one button (`lines`, `saved`) */
+const LINE = Math.round(font.size.micro * font.lineHeight.tight);
 /** `shrink`: the side room beyond `space[1]` — it gives way long before the words do */
 const GIVES_WAY = { width: space[3] - space[1], flexShrink: 1_000_000 };
 

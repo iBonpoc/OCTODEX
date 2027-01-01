@@ -8,7 +8,7 @@
  *   the left by its grip) — the drawing does not move by itself.
  * Waits until the view has settled (two equal measures) before it measures. Finds things by testID.
  */
-const { skipLength, canvasAt, sheetGone, fitAll, enableGutters, pickTool } = require("../gutters.cjs");
+const { skipLength, canvasAt, sheetGone, fitAll, enableGutters, pickTool, takeToolbar } = require("../gutters.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -24,14 +24,14 @@ exports.run = async (h) => {
       const flat = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width + r.height > 0);
       const drawn = [...flat, ...box('[data-testid="draw-svg"] text')];
       const header = box('[data-testid="draw-back"]')[0];
-      const bottoms = [...box('[data-testid="draw-summary"]'), ...box('[data-testid="draw-summary-next"]')];
+      const bottoms = []; // #5523: the figures are under the name — part of the header
       const tb = box('[data-testid="draw-toolbar"]')[0];
       return {
         n: drawn.length,
         top: Math.min(...drawn.map((r) => r.top)),
         low: Math.max(...drawn.map((r) => r.bottom)),
         left: Math.min(...drawn.map((r) => r.left)),
-        headerBottom: header ? header.bottom : 0,
+        headerBottom: Math.max(header ? header.bottom : 0, ...box('[data-testid="draw-summary"]').map((r) => r.bottom)),
         barsTop: Math.min(...bottoms.map((r) => r.top), tb && tb.width > tb.height ? tb.top : Infinity),
         tbRight: tb && tb.height > tb.width ? tb.right : 0,
       };
@@ -58,10 +58,7 @@ exports.run = async (h) => {
   const moveToolbar = async (where) => {
     const vp = p.viewportSize();
     const to = where === "left" ? [8, vp.height / 2] : where === "right" ? [vp.width - 8, vp.height / 2] : [vp.width / 2, vp.height - 8];
-    const g = await tid("draw-grip").boundingBox();
-    const a = [g.x + g.width / 2, g.y + g.height / 2];
-    await p.mouse.move(a[0], a[1]);
-    await p.mouse.down();
+    const a = await takeToolbar(p);
     for (let i = 1; i <= 15; i++) await p.mouse.move(a[0] + ((to[0] - a[0]) * i) / 15, a[1] + ((to[1] - a[1]) * i) / 15);
     await p.mouse.up();
     await p.waitForFunction((w) => localStorage.getItem("octo.mod.gutters.toolbar.v1") === w, where, { timeout: 5000 });

@@ -10,7 +10,7 @@
  * - 3D (#5149): over a photo that waits for its ruler there is none, and after the ruler the plan stays; a wall read off the photo says «≈» there too;
  * - a phone with its keyboard up: the line asked about is in sight between the window and the keyboard.
  */
-const { doubleTap, enableGutters, pressUndo, sheetGone, skipLength } = require("../gutters.cjs");
+const { doubleTap, enableGutters, pressUndo, sheetGone, skipLength, toggle3, photoPlate } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
@@ -51,7 +51,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   // the house in 3D: the wall by the photo says «≈» — in its word and in the sum
   await stands();
-  const press3 = () => tid("draw-3d-toggle").getByRole("button").click();
+  const press3 = () => toggle3(p);
   await press3();
   await tid("draw-3d-surface").waitFor({ timeout: 8000 });
   h.expect(/≈\s?\d+′/.test(await tid("draw-3d-legend").innerText()), "the plate of the 3D: " + (await tid("draw-3d-legend").innerText()));
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   await waitFor(async () => /№.1 · ≈\s?\d+′/.test(await p.evaluate(() => document.getElementById("three-word")?.textContent ?? "")), "«≈» at the wall in 3D: " + (await p.evaluate(() => document.getElementById("three-word")?.textContent ?? "")));
   await h.shot("0-3d");
   // «Прозрачность фото» from there: the photo lies on the plan
-  await menu("Прозрачность фото");
+  await photoPlate(p);
   await tid("draw-photo-dim").waitFor({ timeout: 5000 });
   h.expect((await tid("draw-3d-surface").count()) === 0, "the plan is back for it");
   await press3();
@@ -159,7 +159,9 @@ exports.run = async (h) => {
   await crop();
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the picture is under the line at once");
   h.expect((await tid("plan-photo").count()) === 0 && (await tid("draw-toolbar").count()) === 0, "no step between: the same ruler is asked");
-  await waitFor(async () => (await tid("draw-north").count()) === 1 && (await tid("draw-3d-toggle").count()) === 0, "no 3D while the photo waits for its ruler");
+  const menu3 = async () => { await tid("draw-who").getByRole("button").click(); await tid("draw-who-help").waitFor({ timeout: 4000 }); const n = await tid("draw-who-3d").count(); await pressEscUntilClosed(p); return n; };
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the photo lies on the plan");
+  h.expect((await menu3()) === 0, "no «Показать в 3D» in «⋯» while the photo waits for its ruler");
   await stands();
   await h.shot("1-under-lines");
   await trace([60, 440], [180, 440]);
@@ -187,7 +189,7 @@ exports.run = async (h) => {
   h.expect(JSON.stringify((await runs(two)).map((e) => e.geom)) === line, "the line stays");
   await pressUndo(p, "Фото заменено");
   await waitFor(async () => (await row(two))?.underlay?.photoId === id0 && /Линейка 40′/.test(await labels()), "«Вернуть»: the picture before and its ruler");
-  h.expect((await tid("draw-3d-surface").count()) === 0 && (await tid("draw-3d-toggle").count()) === 1, "the plan stays, «3D» is back");
+  h.expect((await tid("draw-3d-surface").count()) === 0 && (await menu3()) === 1, "the plan stays, «Показать в 3D» is back in «⋯»");
   await sheetGone(p);
 
   // the ruler's points too near each other (a deep zoom): said in the window, nothing is lost; an end moved off — taken
