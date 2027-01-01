@@ -4,7 +4,7 @@
  * show; the tone is said as a word before the title; the «✕» only on an info banner — at run time and in the props' type.
  */
 import { describe, expect, it } from "vitest";
-import { bannerLayout, closable, dismissible, sayChangeBy, spoken, titleChanged, titleGrows } from "../src/ui/bannerRules";
+import { bannerLayout, closable, dismissible, sayChangeBy, spoken, titleChanged } from "../src/ui/bannerRules";
 import type { BannerProps } from "../src/ui/banner";
 
 describe("Banner: how a change is said", () => {
@@ -49,32 +49,23 @@ describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () 
     const bad: BannerProps = { tone: "bad", title: "x", dismiss: { label: "Так задумано", onPress: () => {} } };
     expect([warn.tone, bad.tone]).toEqual(["warn", "bad"]);
   });
-  it("#5562: the full banner's words stand under the text on every width; nothing to say — nothing under", () => {
-    expect(bannerLayout({ compact: false, side: false, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false, chevron: false });
-    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: true, rowAction: false, chevron: false });
-    expect(bannerLayout({ compact: false, side: false, action: false, dismiss: false }).under).toBe(false);
+});
+
+describe("Banner: two kinds — the full one and the row ~56 (#5562, founder 31.12, DS Б9)", () => {
+  it("the full banner's words stand under the text; nothing to say — nothing under; no «✕» for a decision", () => {
+    expect(bannerLayout({ compact: false, big: false, action: true, dismiss: true })).toEqual({ beside: false, under: ["action", "dismiss"], cross: false });
+    expect(bannerLayout({ compact: false, big: true, action: true, dismiss: false })).toEqual({ beside: false, under: ["action"], cross: false });
+    expect(bannerLayout({ compact: false, big: false, action: false, dismiss: false })).toEqual({ beside: false, under: [], cross: false });
   });
-  it("compact on the phone: no word next to the title (it was cut to «Нет фото до н…», design review) — all in «⋯», the line is the action", () => {
-    expect(bannerLayout({ compact: true, side: false, action: true, dismiss: true })).toEqual({ inline: [], menu: ["action", "dismiss"], under: false, rowAction: true, chevron: false });
-    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: true })).toEqual({ inline: [], menu: ["dismiss"], under: false, rowAction: false, chevron: false });
-    expect(bannerLayout({ compact: true, side: false, action: false, dismiss: false })).toEqual({ inline: [], menu: [], under: false, rowAction: false, chevron: false });
+  it("the row: the one action is a button at the right — on every width, no «⋯», no «›»", () => {
+    expect(bannerLayout({ compact: true, big: false, action: true, dismiss: false })).toEqual({ beside: true, under: [], cross: false });
   });
-  it("compact from 820: both words right after the title", () => {
-    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true })).toEqual({ inline: ["action", "dismiss"], menu: [], under: false, rowAction: false, chevron: false });
+  it("the row with a decision: the button and the «✕» that is the decision (the canvas's «Не хватает downspout»)", () => {
+    expect(bannerLayout({ compact: true, big: false, action: true, dismiss: true })).toEqual({ beside: true, under: [], cross: true });
+    expect(bannerLayout({ compact: true, big: false, action: false, dismiss: true })).toEqual({ beside: false, under: [], cross: true });
   });
-  it("#4403 `wordsInMenu`: compact from 820 too — the words in «⋯», the line is the action (the title with its count is never cut)", () => {
-    // the action alone: «›» instead of a «⋯» that would hold the very press of the line (design review: rule 33, rule 34)
-    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: false, wordsInMenu: true })).toEqual({ inline: [], menu: [], under: false, rowAction: true, chevron: true });
-    expect(bannerLayout({ compact: true, side: false, action: true, dismiss: false, wordsInMenu: true }).chevron).toBe(true);
-    // with a decision too: the words in «⋯», no «›»
-    expect(bannerLayout({ compact: true, side: true, action: true, dismiss: true, wordsInMenu: true })).toEqual({ inline: [], menu: ["action", "dismiss"], under: false, rowAction: true, chevron: false });
-    // only for the compact one: a full banner keeps its words under the text
-    expect(bannerLayout({ compact: false, side: true, action: true, dismiss: false, wordsInMenu: true })).toEqual({ inline: ["action"], menu: [], under: true, rowAction: false, chevron: false });
-  });
-  it("#4403: the title takes the line unless a compact banner from 820 has words in it — «⋯» at the right end at every width", () => {
-    expect(titleGrows({ compact: true, side: true, inline: 1 })).toBe(false);
-    expect(titleGrows({ compact: true, side: true, inline: 0 })).toBe(true);
-    expect(titleGrows({ compact: true, side: false, inline: 0 })).toBe(true);
-    expect(titleGrows({ compact: false, side: true, inline: 1 })).toBe(true);
+  it("the row at a bigger text: the button goes under the words, the «✕» stays", () => {
+    expect(bannerLayout({ compact: true, big: true, action: true, dismiss: true })).toEqual({ beside: false, under: ["action"], cross: true });
+    expect(bannerLayout({ compact: true, big: true, action: false, dismiss: false })).toEqual({ beside: false, under: [], cross: false });
   });
 });

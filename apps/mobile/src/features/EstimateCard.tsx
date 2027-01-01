@@ -775,7 +775,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       {held ? (
         // one banner on the screen (Б9); who edits the estimate (not the technician: he sets no prices) — the way to the editor
         canEdit && store.role !== "tech" ? (
-          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.action"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
+          <Banner tone="warn" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.hint")} action={{ label: t("est.np.setPrices"), onPress: () => router.push(`/estimate/new?id=${e.id}`) }} />
         ) : (
           <Banner tone="info" testID="est-noprice" title={t("est.np.title", { n: np!.all })} hint={t("est.np.tech")} />
         )

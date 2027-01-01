@@ -1,29 +1,22 @@
-import { useNestedRadius } from "./nestedRadius";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
 import {
   component,
-  layout,
-  radius,
-  size,
   space,
   statusIcon,
 } from "@octo/design-tokens";
-import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "./controls";
-import { FactLine } from "./factLine";
 import { useFontScale } from "./fontScale";
-import { Menu } from "./overlays";
 import { ButtonPair } from "./pairs";
-import { Icon, Press, T, type IconKey } from "./primitives";
+import { Icon, T } from "./primitives";
 import {
   bannerLayout,
   closable,
   sayChangeBy,
   spoken,
   titleChanged,
-  titleGrows,
   type BannerSlot,
   type BannerTone,
 } from "./bannerRules";
@@ -31,30 +24,25 @@ import {
 /**
  * A screen's state (DS Б9, §15.3; #957, #1426): «Модуль не подключён — только просмотр», «Нет в прайсе: 24». Not the result
  * of an action (that is a toast) and not a chip on every card: one state — one banner, under the header, over the content.
- * The tone's icon + the words (rule 2), a title, an optional hint, at most one action (secondary); «✕» only on `info`.
- * The full banner's buttons stand under the words across the whole card (#5562): two — equal halves, the decision left.
- * `compact` (#4028): one line 44 — the icon, the title cut with «…», the words at the right; the hint is said, not shown.
- * `dismiss` (#4028): a warn put away by a decision («Так задумано») that the caller remembers on the object — not a «✕».
+ * The tone's icon + the words (rule 2), a title, an optional hint, at most one action; «✕» without a plate.
+ * Two kinds (#5562, founder 31.12): the full one — the words under the text across the whole card, two are equal halves, the
+ * decision left, both on a plate; the row ~56 (`compact`) — one button at the right 8 from the frame, a decision there is a «✕»
+ * (its words are the «✕»'s name). A bigger text — the button goes under the words. No «⋯», no «›».
+ * `dismiss` (#4028): a warn put away by a decision («Так задумано») that the caller remembers on the object.
  * The order of urgency across banners (Н-62) is not here yet: a screen shows the one it needs.
  */
-/** `icon` — its mark in the compact banner's «⋯» on the phone (each item its own, rule 32); the decision has «check» by default */
-type Act = { label: string; onPress: () => void; icon?: IconKey };
+type Act = { label: string; onPress: () => void };
 type BannerBase = {
   title: string;
   hint?: string;
   /** the one thing to do about it */
   action?: Act;
-  /** one line 44 (§15.3): over a canvas or a busy screen, where the full two-line banner is too big */
+  /** the row ~56 (§15.3): over a canvas or a busy screen; the hint is said, not shown */
   compact?: boolean;
-  /** #4403: with `compact` — the words go into «⋯» at every width and a press on the line is the action (as on the phone), so the
-   *  title keeps the whole line: «Без себестоимости: 3» is never cut to «Без себесто…» by a button beside it (a column of 384 on 1280) */
+  /** not read since #5562 (no «⋯», the word is always beside): the estimate editor still passes them */
   wordsInMenu?: boolean;
-  /** #5314: with `compact` — the title is short, so its one word («Выбрать») stands in the line on the phone too */
   wordBeside?: boolean;
-  /** #4403: a quiet word at the compact line's end, before «›» («1 из 2» — which of the lines the press opens) */
-  count?: string;
-  /** #5146: the title in parts — «Нет цены: 1», «Нет себестоимости: 3»: where they do not fit in the line (375, a large text) the next
-   *  one takes a line of its own, a count is never cut with «…» (`FactLine`); `title` is what is said */
+  /** #5146: the title in parts — «Нет цены: 1», «Нет себестоимости: 3», each on a line of its own; `title` is what is said */
   facts?: string[];
   testID?: string;
 };
@@ -87,24 +75,14 @@ export function Banner({
   hint,
   action,
   compact = false,
-  wordsInMenu = false,
-  wordBeside = false,
-  count,
   facts,
   dismiss,
   onClose,
   closeLabel,
   testID,
 }: BannerProps) {
-  const nestInner = useNestedRadius(radius.inner); // DS §6.1а (#4045): in a card or a sheet — by the outer
   const { c } = useTheme();
-  const { device } = useDevice();
   const { t } = useI18n();
-  // the compact line from 820 keeps its words beside the title — but by the banner's own width, not the device's: in a narrow
-  // column (the right column 360 on 1280, a card's side panel) they go into «⋯» as on the phone (#4134, design-review)
-  const [w, setW] = useState(0);
-  const side = device !== "phone" && (w === 0 || w > layout.sidePanel);
-  const measure = (e: { nativeEvent: { layout: { width: number } } }) => setW(e.nativeEvent.layout.width);
   // the tone is said, not only drawn (rule 2 for the screen reader): «Предупреждение. Модуль не подключён…»
   const toneWord = t(`ui.banner.tone.${tone}`);
   // a change of the screen's state is said once (Б9): iOS by an announcement; Android and the web read the live region (bannerRules)
@@ -115,43 +93,18 @@ export function Banner({
     if (sayChangeBy(Platform.OS) === "announce")
       AccessibilityInfo.announceForAccessibility(spoken(toneWord, title));
   }, [title, toneWord]);
-  // #5562 (design review): at a bigger system text the word beside cuts the title («Не выбран…», its count is lost) — the
-  // line leads instead («›»), as `wordsInMenu`
   const big = useFontScale() >= component.buttonRow.twoRowsFromScale;
-  const place = bannerLayout({
-    compact,
-    side,
-    action: !!action,
-    dismiss: !!dismiss,
-    wordsInMenu: wordsInMenu || (wordBeside && big),
-    wordBeside: wordBeside && !big,
-  });
+  const place = bannerLayout({ compact, big, action: !!action, dismiss: !!dismiss });
   const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
-  // the action — secondary (the one thing to do), the decision — a bare word, the quieter of the two (design review of #4028:
-  // side by side they read as one weight); rule 3: 36 on the phone, 32 from 820 inside the compact line 44
-  const word = (k: BannerSlot) => {
-    const a = acts[k]!;
-    return (
-      <View key={k} testID={testID ? `${testID}-${k}` : undefined}>
-        <Button
-          label={a.label}
-          variant={k === "action" ? "secondary" : "ghost"}
-          size={side ? "sm" : "phone"}
-          onPress={a.onPress}
-        />
-      </View>
-    );
-  };
-  const words =
-    !place.under && place.inline.length ? (
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-        {place.inline.map(word)}
-      </View>
-    ) : null;
-  // the full banner (#5562): under the words across the whole card; the order in a pair is `ButtonPair`'s (the main one right)
-  const bottom = (k: BannerSlot) => ({ label: acts[k]!.label, variant: k === "action" ? ("secondary" as const) : ("ghost" as const), onPress: acts[k]!.onPress });
   const slotId = (k: BannerSlot) => (testID ? `${testID}-${k}` : undefined);
-  const [lead, other] = place.under ? place.inline : [];
+  // under the words (#5562): both on a plate — the action with the accent's words, the decision with plain ones; the order in a
+  // pair is `ButtonPair`'s (the main one right)
+  const bottom = (k: BannerSlot) => ({
+    label: acts[k]!.label,
+    onPress: acts[k]!.onPress,
+    ...(k === "action" ? { variant: "secondary" as const } : { variant: "ghost" as const, style: { backgroundColor: c.surf2 } }),
+  });
+  const [lead, other] = place.under;
   const under = lead ? (
     <ButtonPair
       fill={!other}
@@ -174,33 +127,38 @@ export function Banner({
       <T v="caption">{s}</T>
     </View>
   );
-  const close = closable(tone, onClose) ? (
+  // the «✕»: the decision of a row, else an info banner's closing. No plate, a zone of 44; it takes no height of its own
+  const cross = place.cross && dismiss
+    ? { id: "dismiss", label: dismiss.label, onPress: dismiss.onPress }
+    : closable(tone, onClose)
+      ? { id: "close", label: closeLabel ?? t("ui.banner.close"), onPress: onClose }
+      : null;
+  const close = cross ? (
     <View
-      testID={testID ? `${testID}-close` : undefined}
-      style={side || compact ? { alignSelf: "center" } : undefined}
+      testID={testID ? `${testID}-${cross.id}` : undefined}
+      style={compact ? { marginVertical: -space[1] } : { marginVertical: -space[3], marginRight: -space[2] }}
     >
-      <IconButton
-        icon="close"
-        tone="plain"
-        label={closeLabel ?? t("ui.banner.close")}
-        onPress={onClose}
-      />
+      <IconButton icon="close" bare label={cross.label} onPress={cross.onPress} />
     </View>
   ) : null;
+  // two troubles stand whole beside the button on 375 («Нет себестоимости: 2»): the row gives them its gaps and the button's sides
+  const tight = !!facts && place.beside;
+  // the title (and the hint) start at the top beside the mark; a lone line stands in the middle
+  const align = !compact && hint ? ("flex-start" as const) : ("center" as const);
   const box = {
     flexDirection: "row",
-    alignItems: compact ? "center" : "flex-start",
-    // (the facts need the room: «Нет цены: 1 · себестоимости: 2» is one line on 375 too)
-    gap: facts ? space[2] : space[3],
+    alignItems: align,
+    gap: tight ? space[2] : space[3],
     ...(compact
       ? {
-          minHeight: size.hitMin,
-          ...(facts ? { paddingVertical: space[1] } : null),
+          paddingVertical: space[2],
           paddingLeft: space[3],
-          paddingRight: space[1],
+          paddingRight: cross ? space[1] : space[2],
+          // with a button the row is as high as it (8 from the frame)
+          ...(place.beside ? null : { minHeight: component.banner.row }),
         }
-      : { padding: space[3] }),
-    borderRadius: nestInner,
+      : { padding: space[3], minHeight: component.banner.row }),
+    borderRadius: component.banner.radius,
     borderWidth: component.hairline,
     borderColor: c.status[tone].fill,
     backgroundColor: c.surf,
@@ -208,26 +166,20 @@ export function Banner({
   const inside = (
     <>
       <View testID={testID ? `${testID}-icon` : undefined}>
-        <Icon
-          name={statusIcon[tone]}
-          s={facts ? size.iconSm : size.iconMd}
-          color={c.status[tone].text}
-        />
+        <Icon name={statusIcon[tone]} s={component.banner.icon} color={c.status[tone].text} />
       </View>
-      {/* from 820 the compact line's words stand right after the title, not across the column (design review of #4028); with no words
-          in the line (`wordsInMenu`, #4403) the title takes the line and «⋯» stands at its right end at every width, as on the phone */}
-      <View
-        style={
-          !titleGrows({ compact, side, inline: place.inline.length })
-            ? { flexShrink: 1, gap: space[1] }
-            : { flex: 1, gap: space[1] }
-        }
-      >
+      <View style={{ flex: 1, minWidth: 0, gap: facts ? 0 : space[1] }}>
         {unseen(toneWord)}
         {facts ? (
-          <FactLine facts={facts} said={title} v="body" w="semibold" />
+          <View accessible accessibilityLabel={title}>
+            {facts.map((x) => (
+              <T key={x} v="body" w="semibold">
+                {x}
+              </T>
+            ))}
+          </View>
         ) : (
-          <T v="body" w="semibold" numberOfLines={compact ? 1 : undefined}>
+          <T v="body" w="semibold">
             {title}
           </T>
         )}
@@ -238,107 +190,28 @@ export function Banner({
           </T>
         ) : null}
       </View>
-      {words ? (
-        <View style={{ alignSelf: "center" }}>{words}</View>
-      ) : null}
-      {count && compact ? (
-        <View testID={testID ? `${testID}-count` : undefined} style={{ alignSelf: "center" }}>
-          <T v="caption" tone="mut" tabular>
-            {count}
-          </T>
+      {place.beside || close ? (
+        // the button and the «✕» stand together: the «✕»'s own room is the space between them
+        <View style={{ flexDirection: "row", alignItems: "center", alignSelf: compact ? "center" : "flex-start", ...(tight ? { marginLeft: -space[1] } : null) }}>
+          {place.beside && action ? (
+            <View testID={slotId("action")}>
+              <Button label={action.label} variant="secondary" onPress={action.onPress} style={tight ? { paddingHorizontal: space[2] } : undefined} />
+            </View>
+          ) : null}
+          {close}
         </View>
       ) : null}
-      {place.chevron ? (
-        <View testID={testID ? `${testID}-chevron` : undefined} style={{ alignSelf: "center", paddingRight: space[2] }}>
-          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
-        </View>
-      ) : null}
-      {place.menu.length ? (
-        <BannerMore
-          acts={place.menu.map((k) => ({ key: k, ...acts[k]! }))}
-          testID={testID}
-        />
-      ) : null}
-      {close}
     </>
   );
-  // the phone's compact line: the title keeps the line, a press on it is the action (as an iOS banner), «⋯» holds every word
-  if (place.rowAction && action)
-    return (
-      <Press
-        testID={testID}
-        onPress={action.onPress}
-        accessibilityRole="button"
-        accessibilityLabel={spoken(toneWord, title)}
-        accessibilityHint={action.label}
-        accessibilityLiveRegion="polite"
-        onLayout={measure}
-        style={box}
-      >
-        {inside}
-      </Press>
-    );
   return (
     <View
       testID={testID}
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
-      onLayout={measure}
-      style={under ? { ...box, flexDirection: "column", alignItems: "stretch", gap: space[3] } : box}
+      style={under ? { ...box, flexDirection: "column", alignItems: "stretch", justifyContent: "center", gap: space[3] } : box}
     >
-      {under ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: box.gap }}>{inside}</View> : inside}
+      {under ? <View style={{ flexDirection: "row", alignItems: align, gap: space[3] }}>{inside}</View> : inside}
       {under}
-    </View>
-  );
-}
-
-/** «⋯» of a compact banner on the phone: the decision that does not fit next to the action (§15.3) */
-function BannerMore({
-  acts,
-  testID,
-}: {
-  acts: (Act & { key: BannerSlot })[];
-  testID?: string;
-}) {
-  const { t } = useI18n();
-  const ref = useRef<ComponentRef<typeof View>>(null);
-  const [at, setAt] = useState<{
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-  } | null>(null);
-  return (
-    <View
-      ref={ref}
-      collapsable={false}
-      testID={testID ? `${testID}-more` : undefined}
-      style={{ alignSelf: "center" }}
-    >
-      <IconButton
-        icon="more"
-        tone="plain"
-        label={t("ui.banner.more")}
-        onPress={() =>
-          ref.current?.measureInWindow(
-            (x: number, y: number, w: number, h: number) =>
-              setAt({ x, y, w, h }),
-          )
-        }
-      />
-      <Menu
-        visible={!!at}
-        anchor={at}
-        items={acts.map((a) => ({
-          key: a.key,
-          label: a.label,
-          icon:
-            a.icon ?? (a.key === "dismiss" ? ("check" as const) : undefined),
-          testID: testID ? `${testID}-${a.key}` : undefined,
-        }))}
-        onSelect={(k) => acts.find((a) => a.key === k)?.onPress()}
-        onClose={() => setAt(null)}
-      />
     </View>
   );
 }

@@ -3,7 +3,7 @@
  * by testID:
  * - a visible $0 line: the chip «Нет цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
- * - one line names both troubles (#5146, founder 23.12): «Нет цены: 1 · себестоимости: 1»; the technician — the price only;
+ * - one banner names both troubles, each on its line (#5562): «Нет цены: 1» / «Нет себестоимости: 1», «Исправить» at the right; the technician — the price only;
  *   a phone — in the bottom bar over the buttons; from 820 — over «Итого», one line;
  * - a press on it opens the line at the price, the cursor in it, the line on the screen; the price typed — the chip and «Нет цены» go;
  * - «next» by id in the document order (a fixed line does not make it skip one) — the unit test's (test/lineProblems.test.ts);
@@ -31,7 +31,7 @@ exports.run = async (h) => {
     await fold().catch(async (e) => { throw new Error(`fold of «${name}»: ${e.message.split("\n")[0]} — open: ${await vis('[data-testid^="est-collapse-"]').count()}`); });
     return id;
   };
-  const pressBanner = async () => tid("est-problems").click({ position: { x: 60, y: 22 } });
+  const pressBanner = async () => tid("est-problems-action").getByRole("button").click();
   const focusedIn = (id) => p.evaluate((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), id);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
@@ -46,7 +46,7 @@ exports.run = async (h) => {
   h.expect(!/\$/.test(await tid(`est-nocost-${b}`).innerText()), "the cost chip has no figure of the cost (DS §8.3)");
   h.expect((await count(`[data-testid="est-nocost-${a}"]`)) === 0, "a line with a cost has no cost chip");
   const both = (await tid("est-problems").innerText()).replace(/\s+/g, " ");
-  h.expect(/Нет цены: 1\b/.test(both) && /· себестоимости: 1\b/.test(both), `the line names both troubles (${both})`);
+  h.expect(/Нет цены: 1\b/.test(both) && /Нет себестоимости: 1\b/.test(both), `the line names both troubles (${both})`);
   // the line is whole and small: nothing cut with «…», and from 820 «Отправить» stays on the first screen under it
   h.expect(await tid("est-problems").evaluate((el) => [...el.querySelectorAll("*")].every((x) => !(x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis"))), "the line is not cut with «…»");
   if (h.layout.width >= 820) {
@@ -72,7 +72,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-problems").waitFor({ timeout: 8000 });
 
-  // a press on the line: the price field of the line
+  // the banner's button: the price field of the line
   await pressBanner();
   await tid(`est-collapse-${a}`).waitFor({ timeout: 3000 });
   await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-price-${a}`, { timeout: 4000 });

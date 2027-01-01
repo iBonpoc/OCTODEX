@@ -397,7 +397,7 @@ export default function CatalogItemScreen() {
               <Banner
                 tone="warn"
                 title={t("cmk.card.unset", { pct: markupPct(coBps) })}
-                action={{ label: t("cmk.card.toSettings"), icon: "chevronRight", onPress: () => router.push("/company/documents") }}
+                action={{ label: t("cmk.card.toSettings"), onPress: () => router.push("/company/documents") }}
               />
             </View>
           ) : null}
