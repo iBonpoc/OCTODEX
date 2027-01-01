@@ -381,6 +381,9 @@
   --component-round-button-header: 40;
   --component-round-button-card: 32;
   --component-round-button-quick: 44;
+  --component-banner-radius: 12px;
+  --component-banner-icon: 20px;
+  --component-banner-row: 56px;
   --component-button-row-h: 58px;
   --component-button-row-narrow: 480;
   --component-button-row-two-rows-from-scale: 1.15;

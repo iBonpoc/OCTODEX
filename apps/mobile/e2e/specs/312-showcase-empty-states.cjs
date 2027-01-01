@@ -2,9 +2,9 @@
  * e2e 312 — the empty states in the showcase (DS §13, Н-65), every view, by testID: all five are there with their words;
  * «Сбросить фильтр», «Найдено во «Все» · 3 → Показать» and the way back from «not found» each answer; «Страницы нет» leads home.
  * The state banner (DS Б9, #957): warn — icon, words, its one action answers; info — «Скрыть» hides it, «Показать снова» brings it back.
- * The compact banner (§15.3, #4028): one line 44 with the hint unseen; the warn is put away by «Оставить так» (on the phone in «⋯»,
- * from 820 a word; on the phone the line
- * itself is the action), never by «✕»; the toast «Вернуть» brings it back.
+ * #5562 (founder 31.12, Б9): two kinds — the full banner (the words under the text, both on a plate, the decision left) and the row
+ * ~56 (one button at the right, 8 from the frame; a decision there — a «✕» without a plate); corners 12, the mark 20, no «⋯», no «›»;
+ * a bigger text — the button goes under the words.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -46,33 +46,67 @@ exports.run = async (h) => {
   await vis("showcase-banner-closed").waitFor({ timeout: 3000 });
   await vis("showcase-banner-closed").getByRole("button", { name: "Показать снова" }).click();
   await vis("showcase-banner-info").waitFor({ timeout: 3000 });
-  // the compact banner (§15.3, #4028): one line 44, «Оставить так» puts the warn away — in «⋯» on the phone, a word from 820
+  // #5562: both words of a pair on a plate; corners 12; the mark 20; the «✕» has no plate and a zone of 44
+  const plain = "rgba(0, 0, 0, 0)";
+  // the plate is drawn by an inner box of the button
+  const plate = (id) => vis(id).getByRole("button").evaluate((el, none) => [el, ...el.querySelectorAll("*")].map((n) => getComputedStyle(n).backgroundColor).find((x) => x !== none) ?? none, plain);
+  h.expect((await plate("showcase-banner-pair-dismiss")) !== plain && (await plate("showcase-banner-pair-action")) !== plain, "both words stand on a plate");
+  h.expect((await vis("showcase-banner-warn").evaluate((el) => getComputedStyle(el).borderTopLeftRadius)) === "12px", "corners 12 inside a card too");
+  h.expect(Math.abs((await frame("showcase-banner-warn-icon")).width - 20) <= 0.5, "the mark is 20");
+  h.expect((await plate("showcase-banner-info-close")) === plain, "the «✕» has no plate");
+  h.expect(Math.abs((await frame("showcase-banner-info-close")).width - 44) <= 1, "the «✕» zone is 44");
+  // the row: one button at the right, 8 from the frame (+ the hairline), no «⋯», no «›»
+  const rowGeom = async (id) => {
+    const row = await frame(id);
+    const btn = await frame(`${id}-action`);
+    h.expect(row.height >= 52 && row.height <= 64, `${id}: a row ~56 (${row.height})`);
+    h.expect(btn.y >= row.y && btn.y + btn.height <= row.y + row.height + 0.5, `${id}: the button in the row`);
+    return { row, btn };
+  };
+  const beside = await rowGeom("showcase-banner-word-beside");
+  h.expect(Math.abs(beside.row.x + beside.row.width - (beside.btn.x + beside.btn.width) - 9) <= 1.5, `8 from the frame (${beside.row.x + beside.row.width - beside.btn.x - beside.btn.width})`);
+  await rowGeom("showcase-banner-lines");
+  // two troubles — two lines, whole, «Исправить» at the right
+  const y = async (w) => (await vis("showcase-banner-lines").getByText(w, { exact: true }).boundingBox()).y;
+  h.expect((await y("Нет цены: 1")) < (await y("Нет себестоимости: 2")), "two facts, two lines");
+  await vis("showcase-banner-lines-action").getByRole("button").click();
+  h.expect(/Нажато/.test(await last()), `the row's button answers: ${await last()}`);
+  h.expect((await p.locator('[data-testid^="showcase-banner-"][data-testid$="-more"], [data-testid^="showcase-banner-"][data-testid$="-chevron"]').count()) === 0, "no «⋯», no «›»");
+  // the row with a decision: «Добавить» and a «✕» that is «Оставить так»
   const compact = vis("showcase-banner-compact");
   await compact.waitFor({ timeout: 3000 });
-  const box = await compact.boundingBox();
-  h.expect(box && box.height <= 46, `the compact banner is one line 44: ${box && box.height}`);
-  h.expect(/Нет фото до начала работ/.test(await compact.innerText()), "the compact banner says its state");
-  h.expect((await p.getByTestId("showcase-banner-compact-close").count()) === 0, "a compact warn has no «✕»");
-  const phone = (await p.getByTestId("showcase-banner-compact-more").locator("visible=true").count()) > 0;
-  if (phone) {
-    // the phone: the title keeps the line (no word next to it), a press on the line is the action, «⋯» holds both words
-    h.expect(/Нет фото до начала работ/.test(await compact.innerText()) && !/Добавить/.test(await compact.innerText()), "the title is whole, no word next to it");
-    await compact.click({ position: { x: 60, y: 20 } });
-    h.expect((await last()).trim() === "Нажато: Добавить", `a press on the line is the action: ${await last()}`);
-    await vis("showcase-banner-compact-more").getByRole("button").click();
-    await vis("showcase-banner-compact-action").waitFor({ timeout: 3000 });
-    await vis("showcase-banner-compact-dismiss").click();
-  } else {
-    await vis("showcase-banner-compact-action").getByRole("button", { name: "Добавить" }).click();
-    h.expect((await last()).trim() === "Нажато: Добавить", `the compact action answers: ${await last()}`);
-    await vis("showcase-banner-compact-dismiss").getByRole("button", { name: "Оставить так" }).click();
-  }
+  await rowGeom("showcase-banner-compact");
+  h.expect(/Нет фото до начала работ/.test(await compact.innerText()), "the row says its state");
+  await vis("showcase-banner-compact-action").getByRole("button", { name: "Добавить" }).click();
+  h.expect((await last()).trim() === "Нажато: Добавить", `the row's action answers: ${await last()}`);
+  h.expect((await plate("showcase-banner-compact-dismiss")) === plain, "the decision's «✕» has no plate");
+  await vis("showcase-banner-compact-dismiss").getByRole("button", { name: "Оставить так" }).click();
   await vis("showcase-banner-dismissed").waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("showcase-banner-compact").locator("visible=true").count()) === 0, "put away by the decision");
   // rule 5: the decision is taken back by the toast «Вернуть»
   h.expect(await require("../estimateLine.cjs").undo(h), "the toast «Вернуть» answers (after toastArmMs)");
   await compact.waitFor({ timeout: 3000 });
   await h.shot("banners");
+  // a bigger text: the row's button goes under the words, the pair — a column
+  await require("../fontScale.cjs").useFontScale(p, 1.35);
+  await h.go("/settings/design-system/notices");
+  await vis("showcase-banner-word-beside").waitFor({ timeout: 8000 });
+  await p.waitForFunction(() => {
+    const el = (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+    const row = el("showcase-banner-word-beside"), btn = el("showcase-banner-word-beside-action");
+    const a = el("showcase-banner-pair-action"), d = el("showcase-banner-pair-dismiss");
+    return !!row && !!btn && btn.width > row.width - 30 && !!a && !!d && d.y >= a.y + a.height;
+  }, null, { timeout: 5000 });
+  // #5562: the button under the words has equal sides — with or without «✕» in the row above
+  for (const id of ["showcase-banner-word-beside", "showcase-banner-pair"]) {
+    const row = await vis(id).boundingBox();
+    const first = await vis(id === "showcase-banner-pair" ? `${id}-dismiss` : `${id}-action`).boundingBox();
+    const last = await vis(`${id}-action`).boundingBox();
+    const left = Math.min(first.x, last.x) - row.x;
+    const right = row.x + row.width - Math.max(first.x + first.width, last.x + last.width);
+    h.expect(Math.abs(left - right) <= 1, `${id}: the sides of the button under are equal (${left} / ${right})`);
+  }
+  await h.shot("banners-big");
   await vis("showcase-state-page-home").getByRole("button").click();
   await p.waitForURL((u) => /\/today/.test(u.pathname), { timeout: 8000 });
 };

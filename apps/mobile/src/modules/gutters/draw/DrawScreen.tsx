@@ -2792,7 +2792,7 @@ function DrawCanvas() {
             tone="warn"
             compact
             testID="draw-ds-short"
-            // #4035 (founder 09.12: «сверху, но… не на 2 строчки»): one line — the title; which gutter and how many are said (`hint`), not shown
+            // #4035, #5562: one row — the title (two lines where it does not fit), «Добавить» and the «✕» = «Оставить так»; which gutter and how many are said (`hint`), not shown
             title={short.length > 1 ? t("mod.gutters.draw.dsShort.titleMany", { n: short.length }) : t("mod.gutters.draw.dsShort.title")}
             // «водостоков 0 из 1», not «стоит 0» (read as a price); the story only when there is more than one, in full (design-reviewer #1570)
             hint={t("mod.gutters.draw.dsShort.hint", {
@@ -2802,14 +2802,14 @@ function DrawCanvas() {
               need: short[0]!.need,
               have: short[0]!.have,
             })}
-            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill, icon: "plus" }}
+            action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill }}
             dismiss={{ label: t("mod.gutters.check.ok"), onPress: keepShort }}
           />
           </View>
         ) : null}
         {/* #5314: what the client has not chosen — one line; away while a line is drawn; «Не хватает downspout» wins (one banner, DS Б9) */}
         {canSave && !flat && anyOpen(open) && !planRuler.waits && !shortShown && !markShown(mark) && !gripping && !ghost ? (
-          <Banner tone="info" compact wordBeside testID="draw-open" title={openShort(t, open)} hint={openList(t, open)} action={{ label: t("mod.gutters.open.choose"), onPress: () => setOpenSheet(true) }} />
+          <Banner tone="info" compact testID="draw-open" title={openShort(t, open)} hint={openList(t, open)} action={{ label: t("mod.gutters.open.choose"), onPress: () => setOpenSheet(true) }} />
         ) : null}
         </View>
         {/* the toolbar stuck to the top (founder 09.11): under the header */}
