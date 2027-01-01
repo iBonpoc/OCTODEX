@@ -9,6 +9,9 @@
  * С7. ДАНО правки сохранились сами КОГДА «Вернуть как было при открытии» ТОГДА спрашивает, смета как при открытии и на сервере.
  * С8. ДАНО новая смета КОГДА есть клиент, адрес и строка ТОГДА создана на сервере один раз; перезагрузка открывает её же; «✕» без вопроса.
  * С9. ДАНО отправленная смета КОГДА правка и пауза ТОГДА запросов нет, статус прежний, «✕» спрашивает.
+ * С10. ДАНО отказ пришёл, когда уже набрали дальше КОГДА вернули прежнее значение ТОГДА оно на экране и на телефоне, чужая версия его не заменяет.
+ * С11. ДАНО сервер отказал по другой причине (адрес удалён) ТОГДА в шапке «не сохранено», причина и кнопка к карточке; сам не повторяет.
+ * С12. ДАНО телефон не пишет правки ТОГДА карточка отказа остаётся и «на телефоне» не сказано; место появилось — карточка уходит.
  * The server is put in by the browser (page.route), as in 5526: it counts row_version and refuses an old base.
  */
 const { settle } = require("../settle.cjs");
@@ -39,6 +42,9 @@ exports.run = async (h, { BASE }) => {
   /** every save the server was asked for; the next one comes second to another device's edit */
   const saves = [];
   let bump = 0;
+  /** the answer of the next save waits for this; every save is refused for good (the address is deleted) */
+  let gate = null;
+  let deny = false;
   /** no network: the server does not answer at all */
   let off = false;
   await p.context().route("**/*.supabase.co/**", async (route) => {
@@ -54,6 +60,8 @@ exports.run = async (h, { BASE }) => {
     if (u.pathname === "/rest/v1/rpc/save_estimate_version") {
       const a = JSON.parse(req.postData());
       saves.push(a);
+      if (gate) await gate;
+      if (deny) return json({ code: "22023", message: "the property is deleted", hint: "property_deleted", details: null }, 400);
       const was = db.get(a.p_estimate_id);
       if (bump) Object.assign(was, { row: was.row + 1, doc: doc(bump), total: bump * 900, at: new Date().toISOString() });
       bump = 0;
@@ -230,6 +238,75 @@ exports.run = async (h, { BASE }) => {
   await tid("ue-title").waitFor({ timeout: 5000 });
   h.expect(!(await line.editorMenuHas(h, "k1-cancel")), "С7 nothing more to take back");
 
+  // С10: refused while the next number is typed already; then the refused one typed again
+  await openLine(88);
+  asked = saves.length;
+  let answer;
+  gate = new Promise((f) => { answer = f; });
+  bump = 96;
+  await qty().fill("87");
+  await until(() => saves.length > asked, "С10 on its way");
+  await qty().fill("89");
+  await p.waitForFunction(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.drafts.v1.")).some((k) => localStorage.getItem(k).includes('"89"')), null, { timeout: 8000 });
+  gate = null;
+  answer();
+  await tid("k1-changed").waitFor({ timeout: 30_000 });
+  await qty().fill("87");
+  await p.evaluate(() => document.activeElement?.blur?.()); // nothing in hand: the other version would be shown now
+  await rest();
+  await has(87);
+  h.expect((await drafts()) === 1 && qtyOf(e()) === "96", "С10 the value typed back is an edit: on the screen and on the phone");
+  await tid("ue-save").click();
+  await tid("conflict-take").click({ timeout: 8000 });
+  await until(() => qtyOf(e()) === "87", "С10 «Взять»: on the server");
+
+  // С11
+  const cards = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length);
+  await openLine(87);
+  asked = saves.length;
+  deny = true;
+  await qty().fill("86");
+  await tid("ue-refused").waitFor({ timeout: 15_000 });
+  await head(/· не сохранено$/, "С11 the header never says «сохранено»");
+  h.expect(/Адрес удалён/.test(await tid("ue-refused").innerText()), "С11 why");
+  await settle(p);
+  await h.shot("refused");
+  asked = saves.length; // (the queue asks a few times by itself before it makes the card)
+  await rest();
+  h.expect(saves.length === asked && (await cards()) === 1 && (await count("k1-changed")) === 0, `С11 not sent again by itself, one card, nobody else is blamed (${saves.length - asked}, ${await cards()})`);
+  await has(86);
+  await tid("ue-refused").getByRole("button").first().click();
+  await p.waitForURL((u) => u.pathname === "/triage" && u.searchParams.get("id").startsWith("rej-"), { timeout: 8000 });
+  deny = false;
+  await openLine(86); // the edits wait on the phone; opened again they go
+  await until(() => qtyOf(e()) === "86", "С11 the address is back: saved");
+
+  // С12
+  await p.evaluate(() => localStorage.setItem("octo.cloud.v1.rejected", "[]"));
+  await openLine(86);
+  await p.evaluate(() => {
+    const was = Storage.prototype.setItem;
+    window.e2eFull = true;
+    Storage.prototype.setItem = function (k, v) {
+      if (window.e2eFull && k.startsWith("octo.drafts.v1.")) throw new DOMException("full", "QuotaExceededError");
+      return was.call(this, k, v);
+    };
+  });
+  bump = 97;
+  await qty().fill("85");
+  await tid("k1-write-failed").waitFor({ timeout: 30_000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length === 1, null, { timeout: 15_000 });
+  await rest();
+  h.expect((await cards()) === 1, "С12 the card is the only place of the edits: it stays");
+  if (phone) h.expect(!/сохранено на телефоне|· сохранено$/.test(await tid("screen-head").innerText()), "С12 not said to be kept");
+  await p.evaluate(() => { window.e2eFull = false; });
+  await qty().fill("84");
+  await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length, null, { timeout: 15_000 });
+  h.expect((await drafts()) === 1, "С12 written on the phone: the card goes");
+  await tid("ue-save").click();
+  await tid("conflict-take").click({ timeout: 8000 });
+  await until(() => qtyOf(e()) === "84", "С12 «Взять»: on the server");
+
   // С8
   await h.go(`/estimate/new?customerId=${CU}&propertyId=${PR}`);
   await line.ready(h);
@@ -252,12 +329,12 @@ exports.run = async (h, { BASE }) => {
   Object.assign(e(), { status: "sent", sentAt: new Date().toISOString(), row: e().row + 1 });
   await overCard();
   await tid(`est-line-${LINE}`).click();
-  await has(88);
+  await has(84);
   asked = saves.length;
   await qty().fill("60");
   await tid("k1-unsaved").waitFor({ timeout: 8000 });
   await rest();
-  h.expect(saves.length === asked && e().status === "sent" && qtyOf(e()) === "88", "С9 a sent one never saves itself");
+  h.expect(saves.length === asked && e().status === "sent" && qtyOf(e()) === "84", "С9 a sent one never saves itself");
   await close();
   await tid("k1-close-ask").waitFor({ timeout: 5000 });
 };

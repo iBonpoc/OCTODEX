@@ -4,6 +4,7 @@
  * all the while (features/estimateDraft.ts). An estimate the client has got never saves itself: a save makes it a draft again, and his page is
  * empty until it is sent. Pure: test/estimateAutosave.test.ts; the screen — app/estimate/new.tsx.
  */
+import type { RejectedOp } from "@/data/outboxRejected";
 import type { EstimateStatus } from "@/data/types";
 
 /** rest after the last change; also how often a save that could not go is tried again */
@@ -15,15 +16,16 @@ export const savesItself = (p: { template: boolean; aside: boolean; gone: boolea
 
 /**
  * why the edits are on the phone only: a number that is not one · the open line has no name · no client · no address · no lines · the lead's client
- * is a question for the person · «не обслуживаем» · where a technician may not · another version came · the store said no, or is not loaded yet
+ * is a question for the person · «не обслуживаем» · where a technician may not · another version came · the server refused it where it goes (RefusedAt) · the store said no, or is not loaded yet
  */
-export type Hold = "number" | "row" | "client" | "address" | "lines" | "lead" | "noService" | "notHere" | "changed" | "later";
+export type Hold = "number" | "row" | "client" | "address" | "lines" | "lead" | "noService" | "notHere" | "changed" | "refused" | "later";
 
 export const holdOf = (p: {
-  badNumber: boolean; badRow: boolean; client: boolean; address: boolean; lines: boolean; lead: boolean; served: boolean; mayHere: boolean;
+  badNumber: boolean; badRow: boolean; client: boolean; address: boolean; lines: boolean; lead: boolean; served: boolean; mayHere: boolean; refused: boolean;
   /** editSession.gateBeforeSave */ gate: "go" | "signed" | "await" | "conflict" | "missing" | "wait";
 }): Hold | null =>
   p.gate === "wait" ? "later"
+  : p.refused ? "refused"
   : p.gate !== "go" ? "changed"
   : !p.client ? "client"
   : !p.mayHere ? "notHere"
@@ -45,5 +47,25 @@ export const saidHold = (h: Hold | null, p: { isNew: boolean; lines: boolean }):
  * the word in the header. `waits` — its save is still in the queue; `here` — something was changed on this screen: before that the hour of the
  * last save stands there («last»); `full` — the phone does not take the edits: no word of a save at all
  */
-export const saveWord = (p: { unsaved: boolean; held: boolean; waits: boolean; online: boolean; here: boolean; full: boolean }): "phone" | "saving" | "saved" | "last" | "none" =>
-  p.unsaved && p.full ? "none" : p.unsaved && p.held ? "phone" : p.unsaved || p.waits ? (p.online ? "saving" : "phone") : p.here ? "saved" : "last";
+export const saveWord = (p: { unsaved: boolean; held: boolean; waits: boolean; online: boolean; here: boolean; full: boolean; /** the server refused it, and nothing has been done about it */ refused: boolean }): "refused" | "phone" | "saving" | "saved" | "last" | "none" =>
+{
+  if (p.refused) return "refused";
+  const word = p.unsaved && p.held ? "phone" : p.unsaved || p.waits ? (p.online ? "saving" : "phone") : p.here ? "saved" : "last";
+  return p.full && (p.unsaved || word === "phone") ? "none" : word;
+};
+
+/** the cards of this estimate's refused saves: one that opens it, or — not on the server, its client or lead in «Корзина» — the one named by its id */
+export const refusedSaves = (cards: readonly RejectedOp[], id: string): RejectedOp[] =>
+  cards.filter((r) => r.kind === "estimate.save" && (r.href === `/estimate/${id}` || r.id.endsWith(`-est-${id}`) || (r.id.startsWith("est-") && r.id.endsWith(`-${id}`))));
+/** another version is on the server: compared at «Готово»; any other refusal stands until something is done about it */
+export const isVersionRefusal = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_changed_meanwhile" || r.reason === "estimate_signed_meanwhile";
+
+/** where a refused save was going. It does not go there by itself again: the same answer would come — and one more card, after the person is done with the first */
+export interface RefusedAt { customerId: string; propertyId: string; parent?: { kind: "customer" | "lead"; id: string } }
+export const refusedAtOf = (r: Pick<RejectedOp, "again" | "estimateEdit">): RefusedAt | undefined => {
+  const op = r.again?.op, to = op?.k === "estimate.save" ? op : r.estimateEdit;
+  return to ? { customerId: to.customerId, propertyId: to.propertyId, ...(r.again ? { parent: r.again.parent } : {}) } : undefined;
+};
+/** still so: the same client and address — and the client or the lead it waited for is not back. A lead in «Корзина» — whoever the client is */
+export const stillRefused = (at: RefusedAt | undefined, now: { customerId?: string; propertyId?: string }, back: (parent: NonNullable<RefusedAt["parent"]>) => boolean): boolean =>
+  !!at && (at.parent ? !back(at.parent) && (at.parent.kind === "lead" || at.customerId === now.customerId) : at.customerId === now.customerId && at.propertyId === now.propertyId);

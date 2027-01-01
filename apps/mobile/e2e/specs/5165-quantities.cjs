@@ -75,7 +75,7 @@ exports.run = async (h) => {
   await typeOver("po-recv-0", "12x");
   await press("po-recv-save");
   await focusIn("po-recv-0", "(the receipt)");
-  await tid("po-recv-0-bad").getByText("Введите количество, например 2.5", { exact: true }).waitFor({ timeout: 3000 });
+  await tid("po-recv-0-bad").getByText("Введите число, например 2.5", { exact: true }).waitFor({ timeout: 3000 });
   h.expect((await order()).lines[0].receivedQty === "0", "nothing is received by that press");
   await h.shot("receive");
   await tid("po-recv-all").getByRole("button").first().click();

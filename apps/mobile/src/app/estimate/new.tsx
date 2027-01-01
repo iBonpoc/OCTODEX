@@ -73,7 +73,7 @@ import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, use
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
-import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, draftOnDevice, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
@@ -81,8 +81,10 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
-import { AUTOSAVE_MS, holdOf, saidHold, savesItself, saveWord, type Hold } from "@/features/estimate/autosave";
-import { cardOfEstimate } from "@/data/estimateConflict";
+import { AUTOSAVE_MS, holdOf, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
+import { rejectReasonKey, type RejectedOp } from "@/data/outboxRejected";
+import { rejectedLabel } from "@/features/attention";
+import { canOpen } from "@/nav/roles";
 import { onAppLeave } from "@/data/appActive";
 import { flushAllWriters } from "@/data/persist";
 import { canTrash, trashBlock } from "@/features/trash";
@@ -516,10 +518,21 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const unsaved = auto && (snap !== opened.snapshot || opened.restored ? !!existing || draftWorthKeeping(held) : !!existing && dirty);
   const [holdUp, setHoldUp] = useState<Hold | null>(null);
   const [savedHere, setSavedHere] = useState(false);
-  const refusedCard = savedHere && !tplEdit ? cardOfEstimate(store.rejectedOps, estimateId) : undefined;
-  const refused = refusedCard?.reason === "estimate_changed_meanwhile" || refusedCard?.reason === "estimate_signed_meanwhile" ? refusedCard : undefined;
+  const itsCards = tplEdit ? [] : refusedSaves(store.rejectedOps, estimateId);
+  // a card that was there before this screen is of other edits — never taken for the refusal of these
+  const [cardsBefore] = useState(() => new Set(itsCards.map((r) => `${r.id}@${r.at}`)));
+  const refusedCard = savedHere ? itsCards.find((r) => !cardsBefore.has(`${r.id}@${r.at}`)) : undefined;
+  const refused = refusedCard && isVersionRefusal(refusedCard) ? refusedCard : undefined;
+  /** …for another reason (the client merged, the address deleted, the lead in «Корзина»): the card stays, it has the way out; the same save is not repeated by itself */
+  const noPlace = refusedCard && !refused ? refusedCard : undefined;
+  const noPlaceSaid = noPlace ?? itsCards.find((r) => !isVersionRefusal(r));
+  const [refusedAt, setRefusedAt] = useState<RefusedAt>();
+  /** what is wrong and what to change; the client or the lead in «Корзина» — the card's own words; not known — where the edits are */
+  const refusedWhy = (r: RejectedOp): string | undefined =>
+    r.cause === "customer_merged" ? t("as5571.cause.merged") : r.cause === "property_deleted" ? t("as5571.cause.address") : r.again && r.reason ? t(rejectReasonKey(r.reason)) : r.cause ? t(rejectReasonKey(r.cause)) : drafts.writeFailed ? undefined : t("as5571.refusedWhy");
+  const sameRefusal = () => stillRefused(refusedAt, { customerId, propertyId }, (x) => (x.kind === "lead" ? store.dbNow().leads : store.dbNow().customers).some((r) => r.id === x.id));
   /** …as of now, for what runs on the way out, when nothing is drawn any more: what was saved last, the lead linked with it */
-  const saves = useRef<{ snap: string | null; any: boolean; linked: boolean }>({ snap: null, any: false, linked: false });
+  const saves = useRef<{ snap: string | null; any: boolean; linked: boolean; /** the server's version under the saves that wait: refused — the edits are over it again */ over?: { mark: string | undefined; server: EstimateBase | undefined; from: EstimateClientOpened | undefined } }>({ snap: null, any: false, linked: false });
 
   const setOption = (fn: (o: CustomOption) => CustomOption) =>
     setDoc((d) => ({ ...d, options: d.options.map((o) => (o.id === option.id ? fn(o) : o)) }));
@@ -1418,7 +1431,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     if (!was) return;
     const k = await ask({
       title: t("as5571.revertQ"), text: t("as5571.revertText"),
-      actions: [{ key: "back", label: t("k1.keepEditing"), tone: "cancel", testID: "k1-cancel-no" }, { key: "yes", label: t("as5571.revertYes"), tone: "danger", testID: "k1-cancel-yes" }],
+      actions: [{ key: "back", label: t("common.cancel"), tone: "cancel", testID: "k1-cancel-no" }, { key: "yes", label: t("as5571.revertYes"), tone: "danger", testID: "k1-cancel-yes" }],
       testID: "k1-cancel-ask",
     });
     if (k !== "yes" || leaving.current) return;
@@ -1447,7 +1460,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     if (!madeId) return;
     const k = await ask({
       title: t("as5571.dropQ"), text: t("as5571.dropText"),
-      actions: [{ key: "back", label: t("k1.keepEditing"), tone: "cancel", testID: "k1-cancel-no" }, { key: "yes", label: t("as5571.dropYes"), tone: "danger", testID: "k1-cancel-yes" }],
+      actions: [{ key: "back", label: t("common.cancel"), tone: "cancel", testID: "k1-cancel-no" }, { key: "yes", label: t("as5571.dropYes"), tone: "danger", testID: "k1-cancel-yes" }],
       testID: "k1-cancel-ask",
     });
     if (k !== "yes" || leaving.current) return;
@@ -1611,6 +1624,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       store.undoTogether(before)();
       return null;
     }
+    // saved again: the card of the refused one holds nothing these edits do not
+    if (refusedCard) store.dismissRejected(refusedCard.id);
     return { undos: [...before.filter((u) => u !== NO_UNDO), undo], linked: !!linkUndo && linkUndo !== NO_UNDO };
   };
   const cleanOf = (d: EstimateDoc, taxExempt: boolean | undefined): EstimateDoc => exemptDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!taxExempt);
@@ -1637,7 +1652,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       badNumber: Object.values(typed.rows).some(Boolean) || (!!open && badFields.current.size > 0), badRow: bad,
       client: !!customer, address: !!property && !techNoAddress, lines: hasContent(doc) || (!!existing && !hasContent(existing.doc ?? doc)) || snap === atOpen?.snapshot,
       lead: !!turn && ((!turn.lead.customerId && leadClientMatch(db, turn.lead, notClients).act === "ask") || !!turn.other(ans)),
-      served: !!existing || !customer || canServe(db, customer.id), mayHere: !customer || !property || mayHere,
+      served: !!existing || !customer || canServe(db, customer.id), mayHere: !customer || !property || mayHere, refused: sameRefusal(),
       // a new one whose id is there already: made in another window of this browser
       gate: refused ? "conflict" : existing ? gateBeforeSave({ isEdit: true, live, base: baseSavedAt, dirty: true, storeLoaded: store.companyLoaded }) : live ? "conflict" : "go",
     });
@@ -1653,7 +1668,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       setHoldUp("later");
       return false;
     }
-    saves.current = { snap, any: true, linked: saves.current.linked || done.linked };
+    const over = store.queue.some((q) => q.saveOf === estimateId) ? saves.current.over : { mark: baseSavedAt, server: baseServer, from: clientFrom };
+    saves.current = { snap, any: true, linked: saves.current.linked || done.linked, ...(over ? { over } : {}) };
     // the screen goes on from what is saved: the next save is over this one, the phone's copy of the edits is not needed
     dropDraft();
     if (how === "gone") void removeDraftOnDevice(keyOfDrafts, ctx);
@@ -1680,22 +1696,39 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   };
   persistNow.current = persist;
   /**
-   * #5571: the server refused what had saved itself (another device was first): the screen still has the edits — they are edits over the version
-   * there now, kept on the phone and compared at «Готово». One place to choose: the queue's card goes once the phone holds them
+   * #5571: the server refused what had saved itself: what is on the screen is edits again, whatever was typed meanwhile — also typed back to the
+   * refused value: nothing of it is taken for saved. Another version is there — the edits are compared with it at «Готово»; one place to choose:
+   * the queue's card goes, but only once these edits are written on the phone. Another reason — the card stays (`noPlace`)
    */
   useEffect(() => {
-    if (!refused || leaving.current) return;
-    if (!dirty) {
-      saves.current.snap = null;
-      return setOpened({ snapshot: "", restored: false });
-    }
-    const t = setTimeout(() => {
-      flushAllWriters();
-      store.dismissRejected(refused.id);
-    }, 0);
-    return () => clearTimeout(t);
+    if (!refusedCard || leaving.current) return;
+    saves.current.snap = null;
+    if (opened.snapshot !== "") setOpened({ snapshot: "", restored: false });
+    if (!noPlace) return;
+    setRefusedAt(refusedAtOf(noPlace));
+    // the server has what it had: the edits are over that one, not over the save it did not take
+    const over = saves.current.over;
+    if (!over) return;
+    setBaseSavedAt(over.mark);
+    setBaseServer(over.server);
+    setClientFrom(over.from);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refused?.id, dirty]);
+  }, [refusedCard?.id, refusedCard?.at, opened.snapshot]);
+  useEffect(() => {
+    if (!refused || !dirty || drafts.writeFailed) return;
+    let off = false;
+    const look = async () => {
+      flushAllWriters();
+      if (!ctx || !(await draftOnDevice(keyOfDrafts, { ...held, ctx, at: "" })) || off || leaving.current) return;
+      store.dismissRejected(refused.id);
+    };
+    const id = setInterval(() => void look(), motion.durSlow);
+    return () => {
+      off = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused?.id, dirty, drafts.writeFailed, snap, keyOfDrafts, ctx]);
   const [saveTick, setSaveTick] = useState(0);
   useEffect(() => {
     if (saveTick) persistNow.current("rest");
@@ -1776,6 +1809,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     const settled = settleNow(false);
     if (!settled.closed) return;
     if (savingRef.current) return;
+    // the server said no to this very client or address, and nothing has changed since: said again, nothing is sent (the card, `ue-refused`)
+    if (noPlace && sameRefusal()) return void toast.show(t(rejectedLabel(noPlace)), undefined, { tone: "bad" });
     savingRef.current = true;
     const clean = cleanOf(docWith(settled.option), customer.taxExempt);
     // #2381: signed meanwhile, or saved on another phone — asked first; nothing is lost («стоп» keeps the edits on the phone)
@@ -1939,7 +1974,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
   const itsSaves = store.queue.filter((q) => q.saveOf === estimateId);
   // (set aside after a failure — not on its way: it is on the phone)
-  const word = saveWord({ unsaved, held: !!holdUp, waits: itsSaves.length > 0, online: store.link === "ok" && !itsSaves.some((q) => q.parked), here: savedHere || unsaved, full: drafts.writeFailed });
+  const word = saveWord({ unsaved, held: !!holdUp, waits: itsSaves.length > 0, online: store.link === "ok" && !itsSaves.some((q) => q.parked), here: savedHere || unsaved, full: drafts.writeFailed || store.notSavedOnDevice, refused: !!refusedCard });
   const savedWord = auto && word !== "last" ? (word === "none" ? undefined : word === "phone" && changedAfterSend ? t("uns5381.onPhone") /* beside «Изменена после отправки» the longer words would be cut to «сохранено…» */ : t(`as5571.${word}`)) : savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
@@ -2162,8 +2197,17 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
         </View>
       ) : null}
       {/* not while the phone fails to keep them: «уже хранится на телефоне» would contradict the warning above (code review of #2423) */}
+      {noPlaceSaid ? (
+        <Banner
+          testID="ue-refused"
+          tone="bad"
+          title={t(rejectedLabel(noPlaceSaid))}
+          hint={refusedWhy(noPlaceSaid)}
+          action={{ label: t("as5571.refusedGo"), onPress: () => router.push((canOpen(store.role, "/triage") ? `/triage?id=rej-${noPlaceSaid.id}` : "/settings/profile") as Href) }}
+        />
+      ) : null}
       {/* #5571: a draft saves itself — no «Правки с момента открытия»; not saved — why, in the same quiet line */}
-      {holdSaid && !changedSaid && !drafts.writeFailed ? (
+      {holdSaid && !noPlace && !changedSaid && !drafts.writeFailed ? (
         <View testID="ue-hold">
           <RowView>
             <Icon name="note" s={size.iconSm} />

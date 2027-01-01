@@ -47,6 +47,6 @@ exports.run = async (h) => {
   // an empty quantity is an error too (the row it sits in would not close over it)
   await input("showcase-num-qty").fill("");
   await vis("showcase-num-qty-error").waitFor({ timeout: 3000 });
-  h.expect(/Укажите количество/.test(await vis("showcase-num-qty-error").innerText()), "empty quantity: «Укажите количество»");
+  h.expect(/Введите число/.test(await vis("showcase-num-qty-error").innerText()), "empty quantity: «Введите число»");
 };
 
