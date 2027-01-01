@@ -78,7 +78,7 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-price-${f}"] input`).first().fill("0");
   await vis(`[data-testid="est-cost-${f}"] input`).first().fill("15");
   await line.fold(h);
-  await says("est-problems", /Нет цены: 1$/, "С4: the one whose price was forgotten");
+  await says("est-problems", /Нет цены: 1( Исправить)?$/, "С4: the one whose price was forgotten");
   h.expect(/Нет цены/.test(await flat(`est-line-${f}`)), "С4: the line says it");
   await h.shot("forgotten");
   await tid(`est-line-${f}`).click();

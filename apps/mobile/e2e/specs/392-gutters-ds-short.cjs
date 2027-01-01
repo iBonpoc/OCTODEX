@@ -51,9 +51,8 @@ exports.run = async (h) => {
   h.expect(/0\D+1/.test(text), `the warning says how many stand of how many it needs («0 из 1») (${JSON.stringify(text)})`);
   await h.shot("ds-short");
 
-  // «Поставить»: the downspout is back (automatic), the warning is gone — on the phone a press on the one-line banner, from 820 its word (#4028)
-  if ((await tid("draw-ds-short-more").count()) > 0) await warn.click();
-  else await tid("draw-ds-short-action").getByRole("button").click();
+  // «Добавить»: the downspout is back (automatic), the warning is gone — the row's button on every width (#5562)
+  await tid("draw-ds-short-action").getByRole("button").click();
   await dsCount(1, "«Поставить» puts the downspout back");
   await p.getByTestId("draw-ds-short").first().waitFor({ state: "detached", timeout: 5000 });
   const back = (await els()).find((e) => e.kind === "downspout");
