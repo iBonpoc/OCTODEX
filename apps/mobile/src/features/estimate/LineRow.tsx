@@ -36,10 +36,10 @@ import { useFontScale } from "@/ui/fontScale";
 import { openClip } from "./rowOpen";
 
 /**
- * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Кратко» (the name, the
- * sum, the trash) or «Подробно» (the name, the description, «$12.00 × 86 LF» and the sum, the marks); a tap opens it where
- * it stands (one open); open — «˄ Свернуть», the name and description, one row «Кол-во · Ед. · Цена», the kind and the cost,
- * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
+ * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Подробно» (the name, the
+ * description, «$12.00 × 86 LF» and the sum, the marks; the default, #5571) or «Кратко» (the name, the quantity, the sum); a tap opens it where
+ * it stands (one open); open, by the founder's prototype — «⌃ Свернуть», the eye, the trash, «≡»; the name and the description, «Цена · Единица · Кол-во»,
+ * the sum, «Ваш расход · Группа», the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
  * 23.12: «внизу каждой позиции хочу видеть, какая маржинальность») — only for who sees costs, never on «Экран для клиента», the PDF
  * or /p/. The screen decides who is open and when a row closes; the row only draws and edits.
  */
@@ -263,6 +263,8 @@ function LineRowView(p: LineRowProps) {
   const hasBottom = !!bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t);
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
+  // open, the words with both prices stand in place of the «Проверьте цену» mark
+  const openMarks = rowMarks.filter((m) => m !== "priceKept");
   // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); $0 for one hidden at $0: its
   // «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
   const right = hiddenAtZero(l) ? rowSum(0) : rowSum(p.total, noPriceNow);
@@ -449,10 +451,10 @@ function LineRowView(p: LineRowProps) {
       </View>
       <Animated.View style={clip}>
         <View onLayout={(e) => { fieldsH.value = e.nativeEvent.layout.height; }} style={{ paddingTop: space[1], paddingBottom: space[3], paddingHorizontal: space[4], gap: space[3] }}>
-      {marks.length || p.unhiddenMark || p.checkPrice ? (
+      {openMarks.length || p.unhiddenMark || p.checkPrice ? (
         <RowView style={{ flexWrap: "wrap" }}>
           {toldChips}
-          <LineMarks marks={rowMarks.filter((m) => m !== "priceKept")} lineId={l.id} />
+          <LineMarks marks={openMarks} lineId={l.id} />
         </RowView>
       ) : null}
       {marks.length ? (

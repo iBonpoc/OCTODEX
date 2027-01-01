@@ -1048,7 +1048,7 @@ export const en: Dict = {
   "est.row.price": "Price, $",
   "est.row.cost": "Your cost, $",
   "est.row.loss": "at a loss",
-  "est.row.needName": "Enter what we do",
+  "est.row.needName": "Enter a name",
   "est.row.needQty": "Enter a quantity above zero",
   "est.row.needPrice": "Price — a number, not below zero",
   "est.row.needCost": "Cost — a number, not below zero",

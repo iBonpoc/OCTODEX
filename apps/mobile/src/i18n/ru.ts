@@ -1047,7 +1047,7 @@ export const ru = {
   "est.row.price": "Цена, $",
   "est.row.cost": "Ваш расход, $",
   "est.row.loss": "в минус",
-  "est.row.needName": "Впишите, что делаем",
+  "est.row.needName": "Впишите название",
   "est.row.needQty": "Впишите количество больше нуля",
   "est.row.needPrice": "Цена — число, не меньше нуля",
   "est.row.needCost": "Себестоимость — число, не меньше нуля",
