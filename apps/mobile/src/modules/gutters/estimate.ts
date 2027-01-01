@@ -20,6 +20,7 @@ import { uuidV5 } from "./uuid5";
 import { wholeFeet } from "./settings";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
+import { canHide, hiddenAtZero } from "@/features/estimateRows";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
 export const SECTION_ORDER = ["gutter", "corners_caps", "fasteners", "downspouts", "adapters", "ds_bottom", "guards", "consumables", "labor"] as const;
@@ -48,6 +49,8 @@ export interface LineSource extends CoreLineSource {
   unit: string;
   /** no price: no item in the price list, or its price is broken, or a $0 sample price — price 0 until someone sets it */
   noPrice?: true;
+  /** #5571: the line is hidden at $0 and the list has a price for it (`keptFree`) */
+  free?: true;
   /** the item's price is a TEST one (rule 9): the check before sending says so (C5) */
   testPrice?: true;
   /** #5314: not chosen yet, the price waits for it («profile», «size», «kind») — a line with it is never sent, whatever price stands in it */
@@ -275,14 +278,15 @@ const elsOf = (l: { source: LineSource }): string[] => (Array.isArray(l.source.e
 
 /** the person's decisions a line carries — they go with its gutters wherever an answer takes them; two lines of one part with the same
  *  decisions are one line, with different ones they stay apart (never joined silently: an extra and an obligatory one, two hand prices) */
-interface Sig { o: boolean; p: number | null; n: string | null; d: string | null }
-const PLAIN_SIG: Sig = { o: false, p: null, n: null, d: null };
-const sigText = (s: Sig) => JSON.stringify([s.o, s.p, s.n, s.d]);
+interface Sig { o: boolean; /** hidden from the client at $0 (#5571): never joined with a line he sees — its price would bill the hidden part, or it would give the seen one for free */ h: boolean; p: number | null; n: string | null; d: string | null }
+const PLAIN_SIG: Sig = { o: false, h: false, p: null, n: null, d: null };
+const sigText = (s: Sig) => JSON.stringify([s.o, s.h, s.p, s.n, s.d]);
 function sigOf(l: Ours): Sig {
   const ch = handChanges(l);
   const by = l.source.by;
   return {
     o: !!l.optional,
+    h: hiddenAtZero(l),
     // a hand price that happens to be the list's after an answer is still the person's (`by`)
     p: ch.price || (typeof by?.p === "number" && by.p === l.unitPriceCents) ? l.unitPriceCents : null,
     n: ch.name || (typeof by?.n === "string" && by.n === l.name) ? l.name : null,
@@ -325,6 +329,16 @@ function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readon
   else if ((l.catalogItemId && n.catalogItemId !== l.catalogItemId) || madeUpCost(catalog, l)) delete out.unitCostCents;
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
+}
+
+/**
+ * #5571: a line hidden from the client at $0 stays at $0 when the list has a price for it now (the rule of a template's line, #5516): with a price he would see
+ * it, and nobody asked for that. All else is of now — the choice made, the item, its cost: the line waits for nothing. Shown again, it takes the price at the
+ * next count (`priceCents` 0 — $0 is not a person's price); till then it is «нет цены» and never sent at $0 (`free`)
+ */
+export function keptFree<L extends CustomLine | ModuleLine>(l: L): L {
+  if (!hiddenAtZero(l) || canHide(l)) return l;
+  return { ...l, unitPriceCents: 0, ...(l.source ? { source: { ...(l.source as LineSource), priceCents: 0, free: true as const } } : {}) };
 }
 
 /** the namespace of the ids of the parts a line is divided into (two phones that answer the same make the same line) — fixed, never change it */
@@ -889,6 +903,9 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     const mark = answered.get(l.id);
     if (mark && isOurs(l) && !l.source.linked && !handQty(mark.qty, l.quantity) && handChanges(l).qty) out[i] = { ...l, source: { ...l.source, linked: mark } };
   }
+  // (a part of a divided hidden line too: it has a new id; a line the count did not touch stays as it is)
+  const before = new Set(old);
+  for (const [i, l] of out.entries()) if (!before.has(l) && isOurs(l)) out[i] = keptFree(l);
   return { lines: out, recounted: settled.recounted, dropped, gone: settled.gone, hq: settled.hq, cut };
 }
 

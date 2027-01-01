@@ -8,7 +8,7 @@
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry, EstimateDoc } from "@/data/types";
 import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
-import { applyPatch } from "@/features/estimateRows";
+import { applyPatch, canHide, hiddenAtZero, shownAgain, withHidden } from "@/features/estimateRows";
 
 /** what the rule reads of an item: kept as it was when the person went to it (catalogTrips.ts) */
 export type ItemMoney = Pick<CatalogItem, "id" | "kind" | "unit" | "priceCents" | "costCents" | "vendorTaxBps" | "markupBps">;
@@ -52,7 +52,12 @@ export interface Taken { was: CustomLine; now: CustomLine }
 export interface Took {
   doc: EstimateDoc;
   lines: Taken[];
+  /** hidden at $0, they have a price now: the client sees them — said on the row */
+  unhidden: string[];
 }
+
+/** a line hidden at $0 that got a price is seen by the client; the way back — hidden again */
+const priced = (l: CustomLine): CustomLine => (hiddenAtZero(l) && !canHide(l) ? withHidden(l, false) : l);
 
 /** the document with what its lines take; null — nothing changes */
 export function takeFromCatalog(doc: EstimateDoc, { visited, catalog, history = [], module, typing }: TakeInput): Took | null {
@@ -63,9 +68,9 @@ export function takeFromCatalog(doc: EstimateDoc, { visited, catalog, history = 
     if (!was || !now || typing?.(l.id)) continue;
     const own = module(l, was), next = own === undefined ? lineOfItem(l, was, now, history) : own;
     if (!next) continue;
-    lines.push({ was: l, now: applyPatch(next, {}) });
+    lines.push({ was: l, now: priced(applyPatch(next, {})) });
   }
-  return lines.length ? { doc: putTaken(doc, lines), lines } : null;
+  return lines.length ? { doc: putTaken(doc, lines), lines, unhidden: lines.filter((x) => shownAgain(x.was, x.now)).map((x) => x.now.id) } : null;
 }
 
 /** a module's marks compared by what they say: each count of a line writes a new object, a save may turn the order */
@@ -84,14 +89,15 @@ export function putTaken(doc: EstimateDoc, lines: readonly Taken[]): EstimateDoc
         const t = lines.find((x) => isAs(l, x.was));
         if (!t) return l;
         const { unitCostCents: _c, source: _s, forgot: _f, ...rest } = l;
-        // hidden or shown as the line is now, in the way the new price asks for (#5571)
-        return applyPatch({
+        // hidden or shown as the line is now; a price shows it, and «Вернуть» of that hides it back
+        const line = priced(applyPatch({
           ...rest,
           unitPriceCents: t.now.unitPriceCents,
           ...(t.now.unitCostCents !== undefined ? { unitCostCents: t.now.unitCostCents } : {}),
           ...(t.now.source ? { source: t.now.source } : {}),
           ...(t.now.forgot ? { forgot: true as const } : {}),
-        } as CustomLine, {});
+        } as CustomLine, {}));
+        return shownAgain(t.now, t.was) ? withHidden(line, true) : line;
       }),
     })),
   };

@@ -163,9 +163,9 @@ export const clientSectionsOf = (o: Pick<CustomOption, "sections">): EstimateSec
 
 /**
  * A document as it may be counted and shown (spec 2026-11-12-estimate-editor Р3, Р4) — on every way in (the cloud, a
- * draft, a template, a module, the save): a line hidden from the client keeps hidden in the way its price asks for (#5571,
- * `bundled` with a price, `clientVisible: false` at $0). Not in a document that went out (`sent`) or came without prices (its 0 is no price): the client reads it as he did — a priced line
- * marked hidden is shown; nor one «на выбор клиента»: hidden it would count. Their ids in `unhidden`, for the «Снова видна клиенту» mark; sections
+ * draft, a template, a module, the save): a line hidden from the client has no price — a priced one marked hidden is shown, its id in `unhidden`
+ * for the «Снова видна клиенту» mark. One hidden WITH its price (`bundled`, allowed 31.12–01.01) stays so; its price gone — hidden at $0 (not in a document
+ * that went out, `sent`, or came without prices: its 0 is no price); sections
  * past SECTIONS_MAX and a repeated id go (the engine's countedSections, the same order), a title is cleaned. A line whose
  * section is not there keeps its sectionId («без раздела» only where it is shown and counted). Unchanged — the same object.
  */
@@ -180,8 +180,6 @@ export function normalizeDoc(doc: EstimateDoc, /** sent, or without its prices *
       if (markedHidden(l) && l.unitPriceCents !== 0) {
         oc = true;
         const { clientVisible: _v, ...rest } = l;
-        // (a price this phone was not given is no price to hide)
-        if (!sent && !l.optional && Number.isFinite(l.unitPriceCents)) return { ...rest, bundled: true as const };
         unhidden.push(l.id);
         return rest;
       }
@@ -426,6 +424,12 @@ export const unsummed = (e: Pick<Estimate, "status" | "doc">): boolean =>
 /** #5314: «нет цены» of a line that is no module's (let go of its measurement, made from a template, a copy of a line that waits): the core's
  *  own mark — the line is never sent at $0, a price typed into it opens it */
 export const noPriceMark = (): CustomLine["source"] => ({ detached: true, noPrice: true }) as unknown as CustomLine["source"];
+/** the mark a line of a module at $0 keeps when it is the module's no more (let go of its measurement, a copy): «нет цены»; of a line hidden at $0 while the
+ *  list had a price (`free`, #5571) — one that speaks only when the client sees the line; none — nothing to keep */
+export const ownMark = (l: CustomLine): CustomLine["source"] | undefined => {
+  if (l.unitPriceCents === 0 && l.source?.free) return { ...(noPriceMark() as object), free: true } as unknown as CustomLine["source"];
+  return unpricedLine(l) ? noPriceMark() : undefined;
+};
 /** a line nobody has priced, by its mark: not chosen yet, or «нет цены» */
 export const unpricedLine = (l: CustomLine): boolean => lineMarks(l).some((m) => m === "open" || m === "noPrice");
 
@@ -446,12 +450,13 @@ export const otherQty = (l: CustomLine): string | undefined => {
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
   // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0
-  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 ? ["noPrice"] : [];
+  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 && !((s as unknown as { free?: unknown }).free && l.clientVisible === false) ? ["noPrice"] : [];
   const out: LineMark[] = ["module"];
   if (s.gone) out.push("gone");
   // #5314: not chosen says why there is no price — never both
   if (lineOpen(l)) out.push("open");
-  else if (s.noPrice && l.unitPriceCents === 0) out.push("noPrice");
+  // #5571: `free` — hidden at $0 while the list has a price; shown again, it waits for that price
+  else if ((s.noPrice || (s.free && l.clientVisible !== false)) && l.unitPriceCents === 0) out.push("noPrice");
   // a $0 TEST price is both: the card says what the check before sending will (review C4 №2)
   if (s.testPrice && l.unitPriceCents === s.priceCents) out.push("testPrice");
   if (keptPrice(l)) out.push("priceKept");

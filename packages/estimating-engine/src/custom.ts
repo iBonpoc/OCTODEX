@@ -26,6 +26,8 @@ export interface LineSource {
   priceCents?: number;
   /** no price yet: 0 until someone sets it */
   noPrice?: true;
+  /** #5571: hidden at $0 while the list has a price: shown again, it waits for that price («нет цены») */
+  free?: true;
   /** the line's price stayed as it was while what it is for changed (`priceCents` — the list's now), and nobody can tell whether a person typed it: that
    *  price, cents — said beside the line until the person takes the new one or says this one is right */
   kept?: number;

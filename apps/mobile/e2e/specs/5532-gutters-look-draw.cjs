@@ -59,7 +59,7 @@ exports.run = async (h) => {
   h.expect(same(await parts(), was) && (await tid("draw-selected").count()) === 0, "…and draws and picks nothing");
   // a part: a tap, two taps, a hold with a drag
   const quiet = async (what) => h.expect(same(await parts(), was) && !(await tid("draw-selected").count()) && !(await tid("quick-length").count()) && !(await tid("attr-panel").count()) && !(await p.locator('[aria-modal="true"]').locator("visible=true").count()), `for looking, ${what}: nothing is picked, opened or moved`);
-  const lookHint = () => p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && (e.textContent || "").trim() === "Просмотр. Чтобы менять, нажмите Gutter"), null, { timeout: 4000 }).catch(() => h.expect(false, "the line «Просмотр. Чтобы менять, нажмите Gutter»"));
+  const lookHint = () => p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-hint"]')].some((e) => e.getClientRects().length && (e.textContent || "").trim() === "Просмотр. Чтобы менять, нажмите карандаш"), null, { timeout: 4000 }).catch(() => h.expect(false, "the line «Просмотр. Чтобы менять, нажмите карандаш»"));
   await p.mouse.click(...(await markOf("d0")));
   await lookHint();
   await h.shot("look-tap");
