@@ -1035,7 +1035,7 @@ function ClientDocSheet({ e, optionId, addonIds, priced, onLine }: { e: Estimate
     <ClientSheet lang={lang}>
       <I18nOverride lang={lang}>
         <View testID="est-client-doc">
-          <EstimateView photoOf={photoOf} doc={clientDoc(e.doc!)} optionId={optionId} addonIds={addonIds} onLine={onLine} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || (!priced && officeEstimate(e, { role, me: db.me }))} />
+          <EstimateView photoOf={photoOf} doc={clientDoc(e.doc!, !!e.pricesHidden)} optionId={optionId} addonIds={addonIds} onLine={onLine} readOnly terms={clientTerms(db, e)} noMoney={isForeign(e) || !!e.pricesHidden || (!priced && officeEstimate(e, { role, me: db.me }))} />
         </View>
       </I18nOverride>
     </ClientSheet>

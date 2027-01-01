@@ -8,6 +8,7 @@ import { clientPhoto, docPhoto, photoProblem } from "../src/features/photoPageRu
 import { tFor } from "../src/i18n/translate";
 import { PHOTO_SHEETS, photoLayout, type PhotoFrame } from "../src/modules/gutters/view/photoLayout";
 import { ownFrame } from "../src/modules/gutters/view/photoCrop";
+import { factLines, layoutDiffs } from "../src/modules/gutters/view/layoutFacts";
 import { photoPages } from "../src/modules/gutters/view/photoPage";
 import type { Drawing } from "../src/modules/gutters/geometry";
 import { A, B, docOf, house } from "./gutterPhotoHouses";
@@ -26,6 +27,18 @@ const sheetAt = (d: Drawing, f: PhotoFrame, w: number) => { const was = PHOTO_SH
 const line = (ink: "story1" | "story2", x: number): PhotoShape => ({ t: "line", x1: x, y1: 0, x2: x + 9, y2: 0, sw: 5, edge: 0.75, ink, look: "plain" });
 
 describe("unit:gutterPhotoPage5555", () => {
+  it("#5571: скрытая с ценой — на странице «Other materials / labor», без названия и числа; рисунок тот же, нового предупреждения нет", () => {
+    const d = named(docOf(A)), open = pageOf(A, fA, d), secret = edit(edit(d, "part=gutter", { bundled: true, group: "material", unitPriceCents: 900 }), "work=corner_cut", { bundled: true, group: "labor", unitPriceCents: 500 });
+    const pg = pageOf(A, fA, secret);
+    expect(JSON.stringify(open)).toMatch(/K-Style/);
+    expect(JSON.stringify(pg.parts)).not.toMatch(/K-Style|238/);
+    expect(pg.parts.flatMap((x) => x.rows).filter((r) => r.title.startsWith("Other"))).toEqual([{ title: "Other labor", b: true }, { title: "Other materials", b: true }]);
+    expect(pg.parts.flatMap((x) => x.rows.map((r) => r.title))).not.toContain("Corners");
+    expect([pg.phone.items, pg.only]).toEqual([open.phone.items, open.only]);
+    expect(layoutDiffs(secret, "m1", A)[0]!.diffs).toEqual(layoutDiffs(d, "m1", A)[0]!.diffs);
+    // the page is made anew when a line is hidden
+    expect(factLines(secret, "m1")).not.toEqual(factLines(edit(edit(secret, "part=gutter", { bundled: undefined }), "work=corner_cut", { bundled: undefined }), "m1"));
+  });
   it("дом A: слова и числа одобренного макета", () => {
     const pg = pageOf(A, fA, undefined, { where: "14 Oak St", rough: true });
     const [left, right, also] = pg.parts;

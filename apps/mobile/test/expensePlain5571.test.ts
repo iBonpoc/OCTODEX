@@ -77,11 +77,11 @@ describe("unit:#5571 «Нет цены» — only where the price was forgotten"
   });
   it("a price typed: no longer forgotten — $0 again is the person's, a copy of the priced line carries nothing", () => {
     const l = line({ forgot: true });
-    const paid = applyPatch(l, { unitPriceCents: 900 }).line;
+    const paid = applyPatch(l, { unitPriceCents: 900 });
     expect(duplicateLine([paid], "l")!.lines[1]!).not.toHaveProperty("forgot");
-    expect(noPrice(applyPatch(paid, { unitPriceCents: 0 }).line)).toBe(false);
+    expect(noPrice(applyPatch(paid, { unitPriceCents: 0 }))).toBe(false);
     // another field — still forgotten
-    expect(noPrice(applyPatch(l, { name: "New" }).line)).toBe(true);
+    expect(noPrice(applyPatch(l, { name: "New" }))).toBe(true);
     // the price came from the price list: the same, «Вернуть» brings the mark back
     const was = item({ priceCents: 0 }), now = item({ priceCents: 900 });
     const doc = { settings: DEFAULT_SETTINGS, options: [{ id: "o", name: "", lines: [{ ...l, catalogItemId: "c" }] }] } as unknown as EstimateDoc;

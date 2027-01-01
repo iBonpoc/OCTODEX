@@ -362,6 +362,8 @@ export const es: Dict = {
   "att.rejected.estimate": "Presupuesto no enviado",
   "sync.stuck.reason.estimateLines": "El presupuesto no se guardó: el teléfono tiene otra versión que la guardada. No se envió al cliente y vuelve a ser borrador: ábralo, guárdelo y envíelo de nuevo.",
   "sync.stuck.reason.estimateLinesSigned": "La firma no se guardó: el presupuesto guardado difiere del que firmó el cliente. Abra el presupuesto, guárdelo y tome la firma del cliente de nuevo.",
+  "sync.stuck.reason.hiddenChoice": "El presupuesto no se envió y vuelve a ser borrador: una partida está oculta al cliente y a la vez «A elección del cliente». Ábralo, deje una de las dos opciones y envíelo de nuevo.",
+  "sync.stuck.reason.hiddenChoiceSigned": "La firma no se guardó: una partida está oculta al cliente y a la vez «A elección del cliente». Abra el presupuesto, deje una de las dos opciones y tome la firma del cliente de nuevo.",
   // «Данные и деньги» #1147
   "sync.stuck.reason.estimateTotalChanged": "La firma del cliente no se guardó: el presupuesto cambió mientras se enviaba y el cliente firmó otro total. Abra el presupuesto y pida al cliente que firme de nuevo.",
   "sync.stuck.retry": "Reintentar ahora",
@@ -634,6 +636,10 @@ export const es: Dict = {
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "Subtotal: {title}",
   "est.client.other": "Otros conceptos",
+  // #5571: the sum of the lines kept from the client, one line per kind
+  "est.rest.material": "Otros materiales",
+  "est.rest.labor": "Otra mano de obra",
+  "est.rest.service": "Otros servicios",
   "est.pdf.record": "Registro de firmas",
   "est.pdf.signer": "Firmante",
   "est.pdf.when": "Fecha y hora",
@@ -1075,9 +1081,9 @@ export const es: Dict = {
   "est.row.openCatalog": "Abrir catálogo",
   "est.row.hide": "Ocultar al cliente",
   "est.row.show": "Visible para el cliente",
-  "est.row.hideNeedZero": "Una línea se puede ocultar con precio $0",
   "est.row.hidden": "Oculto al cliente",
   "est.row.hiddenToast": "Partida oculta para el cliente",
+  "est.row.hiddenChoiceToast": "Oculta al cliente. «A elección del cliente» se desactivó: la partida entra en el total",
   "est.row.shownToast": "La partida vuelve a ser visible para el cliente",
   // редактор сметы, часть «а» (#1307, DS §8.3)
   "est2.view.brief": "Breve",
@@ -1092,7 +1098,6 @@ export const es: Dict = {
   "est2.row.deletedN": "Artículos eliminados: {n}",
   "est2.bar.officeSends": "La oficina lo envía",
   "est.row.unhiddenMark": "Visible de nuevo para el cliente",
-  "est.row.unhiddenToast": "El artículo vuelve a verse para el cliente",
   "est.row.addToCatalog": "Agregar al catálogo",
   "est.row.addedToCatalog": "Agregado al catálogo",
   "est.row.openInCatalog": "Abrir en el catálogo",

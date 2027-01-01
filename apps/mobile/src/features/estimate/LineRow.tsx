@@ -21,7 +21,7 @@ import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
 import { bottomFacts } from "./lineProfitWords";
-import { canHide, fullSwipeRuns, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
+import { fullSwipeRuns, hiddenAtZero, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
@@ -108,7 +108,7 @@ export interface LineRowProps {
   catalog?: { linked: boolean };
   /** «Добавить в каталог» is in the «⋯» (not the tech's; not for a line that is in the catalog already) */
   catalogAdd?: boolean;
-  /** the estimate came from a template / a module with this line hidden and priced: it was shown again */
+  /** the estimate came from a template with this line both hidden and «на выбор клиента»: it was shown again */
   unhiddenMark?: boolean;
   /** «Кратко» / «Подробно» — how a folded row looks (the device's choice) */
   view?: RowLook;
@@ -123,6 +123,8 @@ export interface LineRowProps {
   moreProblems?: boolean;
   /** #5051: this line's number stopped «Отправить» / «Готово» — «Не отправлено — проверьте цену», over its number fields */
   stopNote?: string;
+  /** `false` — a document with no hidden lines (a change order): no «Скрыть от клиента» */
+  hides?: boolean;
   /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
   frame?: boolean;
 }
@@ -206,7 +208,7 @@ function LineRowView(p: LineRowProps) {
   const kept = keptPrice(l);
   const drawnQty = p.clientScreen ? undefined : otherQty(l);
   // one list of what can be done: the «⋯» menu, the swipe and the screen reader's actions all take it (DS Б13, Р2)
-  const acts = rowActions(l, { locked: p.locked, catalog: p.catalogAdd });
+  const acts = rowActions(l, { locked: p.locked, catalog: p.catalogAdd, hides: p.hides });
   const META: Record<RowAct, { label: string; icon: IconKey }> = {
     replace: { label: t("est.row.replace"), icon: "refresh" },
     duplicate: { label: t("est.row.duplicate"), icon: "copy" },
@@ -220,10 +222,10 @@ function LineRowView(p: LineRowProps) {
   // more items (7 rows — «Удалить» out of the list's 6½, #2448) and «Переместить» opens the sheet that has both (#2450)
   const shifts: ("up" | "down")[] = acts.menu.includes("move") && p.api.shift ? ["up", "down"] : [];
   const items: MenuItem<RowAction>[] = [
-    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
+    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
-  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], ...(k === "replace" ? { label: t("est.row.replaceShort") } : {}), tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), full: fullSwipeRuns(k, l), testID: `est-swipe-${k}-${l.id}` });
+  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], ...(k === "replace" ? { label: t("est.row.replaceShort") } : {}), tone: k === "delete" ? "bad" : undefined, full: fullSwipeRuns(k), testID: `est-swipe-${k}-${l.id}` });
   const f = (id: "name" | "qty" | "price" | "cost") => p.form.field(rowFieldId(l.id, id));
 
   // the line's actions for the screen reader — the folded row and the open line's head take the same
@@ -256,13 +258,13 @@ function LineRowView(p: LineRowProps) {
   const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
-  // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
-  // line's «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
-  const right = hidden ? rowSum(0) : rowSum(p.total, noPriceNow);
+  // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); $0 for one hidden at $0: its
+  // «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
+  const right = hiddenAtZero(l) ? rowSum(0) : rowSum(p.total, noPriceNow);
   const chipsOf = (withOptional: boolean) => (
     <>
       {hidden ? (
-        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} />
+        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} wrap={open} />
       ) : null}
       {spend !== null ? (
         <View testID={`est-spend-${l.id}`}>
@@ -396,9 +398,15 @@ function LineRowView(p: LineRowProps) {
       <View ref={rowRef} collapsable={false} onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
         {isHidden(l) && p.frame !== false ? <DashedFrame testID={`est-hidden-frame-${l.id}`} /> : null}
         <RowView gap={0}>
+          {/* #5571 (founder 31.12): the eye — hide or show in one press; on the left, so the sum and the trash stay where they stood folded */}
+          {acts.swipeRight.map((k) => (
+            <View key={k} testID={`est-eye-${l.id}`} style={{ marginLeft: space[2], width: size.hitMin, alignItems: "center" }}>
+              <IconButton bare icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} onPress={() => p.api.action(l.id, k)} />
+            </View>
+          ))}
           <View testID={`est-collapse-${l.id}`} style={{ flex: 1 }}>
             <Press onPress={p.api.close} onLongPress={items.length ? () => openMenuAt(rowRef) : undefined} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={[l.name || t("est.row.unnamed"), right === "—" ? null : right].filter(Boolean).join(", ")} accessibilityHint={t("est.row.collapse")} accessibilityState={{ expanded: true }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} containerStyle={{ flex: 1 }}>
-              <View testID={`est-head-${l.id}`} style={{ minHeight: size.rowMin, paddingVertical: space[2], paddingLeft: space[4] }}>
+              <View testID={`est-head-${l.id}`} style={{ minHeight: size.rowMin, paddingVertical: space[2], paddingLeft: acts.swipeRight.length ? space[1] : space[4] }}>
                 <RowView style={{ flex: 1, justifyContent: "space-between" }}>
                   <RowView style={{ flex: 1, flexWrap: "wrap" }}>
                     {chips}
@@ -499,8 +507,7 @@ function LineRowView(p: LineRowProps) {
       <View testID={`est-optional-toggle-${l.id}`}>
         <ToggleRow variant="row" label={t("ue.addon")} value={!!l.optional} onChange={(on) => p.api.change(l.id, { optional: on })} />
       </View>
-      {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the swipe and «⋯ → Скрыть от
-          клиента» (a priced one: the item is pale, a press says «Скрыть можно позицию с ценой $0») */}
+      {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the eye, the swipe and «⋯» (#5571: a priced one too) */}
       {p.catalog?.linked ? (
         <>
           <Divider />
