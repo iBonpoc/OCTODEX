@@ -1,6 +1,6 @@
 /**
  * e2e 3564 — a map's scale bar on the photo is found by the program (#3557, founder 25.12; DS §19а «Шкала карты на снимке»). Every view.
- * - a photo with a bar: its window opens by itself, the two points stand on the bar's ends, clear of the screen's edges; the unit is not guessed — «Готово»
+ * - a photo with a bar: its two ends are shown by themselves (#5523), «Да» — its window opens, the two points stand on the bar's ends, clear of the screen's edges; the unit is not guessed — «Готово»
  *   waits for the unit and the number, no scale till then; 9 metres are 9 metres, not 9 feet;
  * - feet and metres on one line (Google Maps on a phone): «Метры» puts the point on the metres' own tick, «Футы» — back; a point moved by hand stays;
  * - a strip of light and dark pieces (Apple Maps): the last number is asked, at the right end;
@@ -18,7 +18,7 @@ const { roofPng } = require("../roofPng.cjs");
 exports.askNew = true;
 
 const BAR = [20, 100, 490], BAR2 = [130, 220, 480], TWO = [100, 200, 490, 118], STRIP = [90, 150, 30, "strip"]; // of the picture's 240 × 520
-const HINT = "Коснитесь первого конца|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.";
+const HINT = "Двигайте фото: первый конец — под прицел|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.";
 const map = (bar) => ({ name: "map.png", mimeType: "image/png", buffer: roofPng(240, 520, 3, bar) });
 
 exports.run = async (h) => {
@@ -31,7 +31,11 @@ exports.run = async (h) => {
   const onBar = async (bar = BAR) => { const [a, b] = await ends(), A = await where(bar[0], bar[2]), B = await where(bar[1], bar[2]), t = (far(A, B) / (bar[1] - bar[0])) * 2; return far(a, A) <= t && far(b, B) <= t; };
   const open = async () => { await h.go("/module/gutters/draw"); await newCanvas(); };
   const pickMap = async (bar = BAR) => { await choose(() => tid("draw-plan-start").getByRole("button").click(), map(bar)); await crop(); await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the photo is on the canvas"); };
+  /** #5523 (вопрос 50): both ends are looked at first — «Да», then the number */
   const barWin = async () => {
+    await tid("plan-ruler-check").waitFor({ timeout: 8000 });
+    h.expect((await tid("bar-number").count()) === 0, "no number is asked before the ends are looked at");
+    await tid("plan-ruler-check-yes").click();
     await tid("bar-number").waitFor({ timeout: 8000 });
     await p.waitForFunction(() => { for (let e = document.querySelector('[data-testid="bar-number"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false; return true; }, null, { timeout: 5000 });
   };
@@ -49,7 +53,7 @@ exports.run = async (h) => {
   const release = () => p.evaluate(() => window.__go());
   /** the search has had all the time it needs, several times over: the window did not come */
   const notCome = async (what) => {
-    for (let i = 0; i < 20; i++) { await settle(p, { quietMs: 100, maxMs: 150 }); h.expect((await tid("bar-number").count()) === 0, what); }
+    for (let i = 0; i < 20; i++) { await settle(p, { quietMs: 100, maxMs: 150 }); h.expect((await tid("bar-number").count()) + (await tid("plan-ruler-check").count()) === 0, what); }
   };
 
   await h.go("/company/modules/gutters");
@@ -74,7 +78,7 @@ exports.run = async (h) => {
   const reds = () => p.getByTestId("draw-ruler").locator("path").evaluateAll((all) => all.filter((e) => e.getAttribute("stroke") === "#FF0000").map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
   h.expect((await reds()).length === 1, "the number is asked: the red line stands between the aims"); // `red` of RulerLine
   const [red] = await reds();
-  h.expect(!!red && red[0] - n0[0] >= 12 && n1[0] - red[1] >= 12 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
+  h.expect(!!red && red[0] - n0[0] >= 9 && n1[0] - red[1] >= 9 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
   await h.shot("1-found");
   await number().fill("9");
   h.expect((await done().isDisabled()) && (await row()).underlay.scale === null, "a number with no unit is no scale");

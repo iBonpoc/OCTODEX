@@ -1,5 +1,5 @@
 /**
- * The ends of the photo's ruler while its length is asked (#3557, DS §19а): an aim on each, over the canvas and under the window — a point put
+ * The ends of the photo's ruler while its length is asked (#3557, DS §19а): a sight on each, over the canvas and under the window — a point put
  * past the edge is put right without starting again, the loupe beside the finger. The touch zone is 44, the end goes by the finger's travel from
  * where it was taken (no jump, rule 27a). On the web the arrows move it. The points are the photo's; the canvas may be turned.
  */
@@ -8,7 +8,7 @@ import { Platform, View } from "react-native";
 import { GestureDetector, PointerType, usePanGesture } from "react-native-gesture-handler";
 import { size as sizes, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
-import { AimMark } from "../canvas/AimMark";
+import { SightMark } from "../canvas/SightMark";
 import { LoupeView, type LoupeOf } from "../canvas/Loupe";
 import { toInner, toOuter } from "../canvas/outerTurn";
 import { toPlan, toScreen, type View as PlanView } from "../canvas/scene";
@@ -42,7 +42,7 @@ function End({ x, y, label, onDrag, onNudge, testID }: { x: number; y: number; l
         {...(Platform.OS === "web" ? ({ tabIndex: 0, onKeyDown: key } as object) : {})}
         style={{ position: "absolute", left: x - Z / 2, top: y - Z / 2, width: Z, height: Z }}
       >
-        <AimMark x={Z / 2} y={Z / 2} />
+        <SightMark testID="plan-ruler-sight" x={Z / 2} y={Z / 2} />
       </View>
     </GestureDetector>
   );

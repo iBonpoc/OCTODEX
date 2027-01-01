@@ -505,7 +505,7 @@ describe("design system: tokens only", () => {
 });
 
 /** colour outside a status (rule 2), by the founder's word — the file and how many times it reads the token */
-const RULE2_PLACES: Record<string, number> = { "modules/gutters/canvas/AimMark.tsx": 1, "modules/gutters/canvas/PickFlash.tsx": 1, "modules/gutters/canvas/SightMark.tsx": 1 };
+const RULE2_PLACES: Record<string, number> = { "modules/gutters/canvas/PickFlash.tsx": 1, "modules/gutters/canvas/SightMark.tsx": 1 };
 describe("design system: the red aim over a photo (#3557 — an exception to rule 2)", () => {
   it("`drawing.photoAim` only in the aim of a point put on a photo", () => {
     const hits = Object.fromEntries(code.map((f) => [relative(ROOT, f).split("\\").join("/"), (readFileSync(f, "utf8").match(/\b(photoAim|pickFlash)\b/g) ?? []).length] as const).filter(([, n]) => n));

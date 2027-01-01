@@ -1,35 +1,16 @@
 /**
- * The two points of the photo's ruler (#3557, founder 25.12: «поставьте первую точку»; DS §19а «Обвести по фото»). Pure.
- * One gesture: the finger's touch puts a point, a pull moves it, the lift leaves it there. A stroke drawn in one go is the same — its start
- * is the first point, its lift the second. What a touch does:
- *  - no point yet: a point under the finger; pulled farther than `STROKE_PX` without holding first — the line from where it touched;
- *  - the first point stands: touched on it — it is moved; anywhere else — the second point under the finger; a stroke that ends ON the first
- *    point is the line between it and the stroke's start.
+ * The red line between the two points of the photo's ruler and where the loupe stands beside a finger (#3557, DS §19а «Обвести по фото»). Pure.
+ * The points themselves are put by the aim that stands still over the photo (#5523, вопрос 50): `draw/RulerAim.tsx`.
  */
-import { drawing, size } from "@octo/design-tokens";
+import { drawing } from "@octo/design-tokens";
 import type { P } from "../geometry";
 
-/** the way after which a touch is a stroke, not a point being put right: two fingers' widths */
-export const STROKE_PX = 2 * size.hitMin;
-/** what is shown (and kept at the lift): one point, or both */
-export interface Aim { a: P; b: P | null }
-
-const far = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-
-/** the line between two aims, px of the screen, as a path: from ring to ring — the measured points and their dots stay open; the rings meet — none */
-export function aimLine(a: readonly [number, number], b: readonly [number, number]): string | null {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), R = drawing.aim / 2;
-  if (!(L > 2 * R)) return null;
-  const x = ((b[0] - a[0]) / L) * R, y = ((b[1] - a[1]) / L) * R;
-  return `M${a[0] + x} ${a[1] + y}L${b[0] - x} ${b[1] - y}`;
-}
-
-/** `down` → `now` — the touch, `held` — it stood still first (a long press); `px` — how many units of the points are one pixel */
-export function aimAt(first: P | null, down: P, now: P, held: boolean, px: number): Aim {
-  const near = (size.hitMin / 2) * px;
-  if (!first) return !held && far(down, now) > STROKE_PX * px ? { a: down, b: now } : { a: now, b: null };
-  if (far(first, down) <= near) return { a: now, b: null };
-  return far(first, now) <= near ? { a: first, b: down } : { a: first, b: now };
+/** the line between two points, px of the screen, as a path: `ra`, `rb` — how far of each it stops (a sight's ring, a dot), so what is measured stays open; they meet — none */
+export function aimLine(a: readonly [number, number], b: readonly [number, number], ra = drawing.sight / 2, rb = drawing.sight / 2): string | null {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (!(L > ra + rb)) return null;
+  const x = (b[0] - a[0]) / L, y = (b[1] - a[1]) / L;
+  return `M${a[0] + x * ra} ${a[1] + y * ra}L${b[0] - x * rb} ${b[1] - y * rb}`;
 }
 
 /**

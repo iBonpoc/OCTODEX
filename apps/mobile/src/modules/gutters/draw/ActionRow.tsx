@@ -32,13 +32,15 @@ export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, wi
 }
 
 /** the same row while the aim is on and nothing is picked (#5523): the main button puts what is under the aim, and its word says what that is; a line is led — «Закончить линию» beside it */
-export function AimRow({ word, widest, off, onPoint, onEnd, width, tight, room }: { word: string; /** the word the button mostly has: «Закончить» is short where it would not stand whole */ widest: string; off: boolean; onPoint: () => void; onEnd?: () => void; width?: number; tight?: boolean; /** the row's width, px */ room?: number }) {
+export function AimRow({ word, widest, off, onPoint, onEnd, back, width, tight, room }: { word: string; /** the word the button mostly has: «Закончить» is short where it would not stand whole */ widest: string; off: boolean; onPoint: () => void; onEnd?: () => void; /** the photo's ruler (вопрос 50): one step back beside the button */ back?: { label: string; onPress: () => void }; width?: number; tight?: boolean; /** the row's width, px */ room?: number }) {
   const { t } = useI18n();
   const w = (x: string) => textWidth(x, font.size.button, 0) + 2 * space[4];
   const long = t("mod.gutters.trace.end"), fits = !room || w(long) + space[2] + w(widest) <= room;
+  // one button beside the main one: a step back of the ruler, or the end of the line led
+  const second = back ? { ...back, a11y: undefined, testID: "draw-point-back" } : onEnd ? { label: fits ? long : t("mod.gutters.trace.endShort"), a11y: long, onPress: onEnd, testID: "draw-line-end" } : null;
   return (
     <View testID="draw-aim-row" pointerEvents="box-none" style={{ height: size.hitMin, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space[2], ...(width ? { width, alignSelf: "center" } : { alignSelf: tight ? undefined : "stretch" }) }}>
-      {onEnd ? <Button testID="draw-line-end" variant="over" size="bar" label={fits ? long : t("mod.gutters.trace.endShort")} accessibilityLabel={long} onPress={onEnd} /> : null}
+      {second ? <Button testID={second.testID} variant="over" size="bar" label={second.label} accessibilityLabel={second.a11y} onPress={second.onPress} /> : null}
       <Button grow={!tight} testID="draw-point" variant="primary" size="bar" oneLine label={word} idle={off} onPress={onPoint} />
     </View>
   );
