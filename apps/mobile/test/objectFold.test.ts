@@ -3,6 +3,7 @@
  * group not drawn; the margin of the estimate's summary only for who sees costs (the technician never).
  */
 import { describe, expect, it } from "vitest";
+import { estimateScreenSource } from "./support/estimateScreen";
 import { foldGroups, foldPeople } from "../src/features/objectFold/rule";
 import { seeCosts } from "../src/features/access";
 import { firstNoCostLine } from "../src/features/estimateDoc";
@@ -35,7 +36,7 @@ describe("«⌄» panel (#4259)", () => {
   it("the estimate's profit line — only for who sees costs: never the technician; the line is built from the gated `margin` only", () => {
     expect(seeCosts({ costsVisible: true }, "tech", "demo")).toBe(false);
     expect(seeCosts({ costsVisible: true }, "director", "demo")).toBe(true);
-    const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
+    const src = estimateScreenSource();
     expect(src).toMatch(/const margin = (!foreign && )?seeCosts\(db, store\.role, store\.mode\) \? profitView\(e\) : null;/);
     // #5105, #5516: the profit is a line under the title, from the gated `margin` only — said nowhere else on the card's screen
     expect(src).toMatch(/const marginLine = margin && margin\.kind !== "missing" && !noSum && \(margin\.kind === "spend" \|\| shown\?\.kind !== "noPrice"\) \? profitWords\(margin, t, moneyWhole\) : undefined;/);
