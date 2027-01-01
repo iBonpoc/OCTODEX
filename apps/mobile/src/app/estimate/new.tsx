@@ -1693,14 +1693,16 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     if (opened.snapshot !== "") setOpened({ snapshot: "", restored: false });
     if (!noPlace) return;
     setRefusedAt(refusedAtOf(noPlace));
-    // the server has what it had: the edits are over that one, not over the save it did not take
+    // the server has what it had: the edits are over that one, not over the save it did not take — once it is read here. Until then the refused save
+    // stands in its place, and «Готово» would compare the edits with themselves
     const over = saves.current.over;
-    if (!over) return;
+    if (!over || nowMark === baseSavedAt) return;
+    delete saves.current.over;
     setBaseSavedAt(over.mark);
     setBaseServer(over.server);
     setClientFrom(over.from);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refusedCard?.id, refusedCard?.at, opened.snapshot]);
+  }, [refusedCard?.id, refusedCard?.at, opened.snapshot, nowMark]);
   useEffect(() => {
     if (!refused || !dirty || drafts.writeFailed) return;
     let off = false;
