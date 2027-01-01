@@ -864,7 +864,7 @@ export function Screen({
             ) : null}
             {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
-              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} parentIsBack={!prev} />
+              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : nav.ownTitle ? title : undefined} go={go} parentIsBack={!prev} />
             ) : (
               <Press
                 onPress={goUp}

@@ -22,6 +22,8 @@ export interface NavContext {
   /** the tab or ☰ item the screen lives under (lit in the menu) */
   section?: SectionId;
   kind?: DictKey;
+  /** the current crumb is the screen's title (a module's screen has no `kind` of its own) */
+  ownTitle?: boolean;
   /** one level up: where the header back button goes and what it says */
   up?: { href: string; label: Label };
 }
@@ -170,7 +172,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
     }
     case "module": {
       const up = moduleUp(id, seg[2] ?? "");
-      return up ? { up: { href: up.href, label: K(up.labelKey) } } : {};
+      // (no `kind`: the screen's own title ends the breadcrumbs from 820 — it is seen there after a scroll, #3428)
+      return up ? { ownTitle: true, up: { href: up.href, label: K(up.labelKey) } } : {};
     }
     case "suppliers":
       // spec 36: a supplier sits under «Поставщики»
