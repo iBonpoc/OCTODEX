@@ -40,6 +40,7 @@ export interface MainStepTotal {
  */
 export function MainStep({
   main,
+  words,
   placement,
   second,
   total,
@@ -52,7 +53,9 @@ export function MainStep({
   testIDBase,
   above,
 }: {
-  main: MainAction;
+  /** null — there is no step for this person: `words` stand in its place (#5571: «Отправит офис» in a technician's estimate) */
+  main: MainAction | null;
+  words?: string;
   placement: "top" | "bar";
   second?: MainAction | null;
   total?: MainStepTotal | null;
@@ -78,20 +81,20 @@ export function MainStep({
 }) {
   const { c } = useTheme();
   const phase = useLoadPhase(!!loading);
-  const base = testIDBase ?? main.testID;
+  const base = testIDBase ?? main?.testID;
   // review 27.11 (#2935): «Итого · налог» and the sum must never be cut. The bar is one row while the total's own width (its caption
   // line, the sum at `shrinkFloor`) stands beside the buttons; when it does not (390 with «Готово · Отправить изменения», a long sum)
   // the total takes its own line over the buttons (`stackedBar`, measured, not guessed by the words' length)
   const [room, setRoom] = useState({ row: 0, right: 0, need: 0 });
   const [addW, setAddW] = useState(0);
-  const { layout } = mainStepLayout({ second, total, reason: placement === "bar" ? main.reason : undefined });
+  const { layout } = mainStepLayout({ second, total, reason: placement === "bar" ? main?.reason : undefined });
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»; 25.11, #2526): the bar's main button is 44 across the whole bar,
   // the hint over it; only the estimate's bar with its total keeps the buttons by their words on the right of «Итого»
   const wholeBar = placement === "bar" && layout !== "total";
   // #3878: a «what will happen» hint (`note`) steps aside while the keyboard is up; «why early» stays (DS Б1 «Клавиатура»)
   const keyboard = useKeyboardHeight() > 0;
-  const showReason = barReasonShown({ placement, keyboard, note: main.note, busy: phase === "spinner" || phase === "failed" });
-  const reasonText = phase === "failed" ? failedLabel : main.reason;
+  const showReason = barReasonShown({ placement, keyboard, note: main?.note, busy: phase === "spinner" || phase === "failed" });
+  const reasonText = phase === "failed" ? failedLabel : main?.reason;
   const reason =
     showReason && (reasonText || phase === "spinner") ? (
       <View testID={`${base}-reason`} style={{ flexDirection: "row", alignItems: "center", justifyContent: wholeBar ? "center" : undefined, gap: space[2], marginTop: placement === "top" ? component.mainStep.reasonGap : 0 }}>
@@ -116,7 +119,11 @@ export function MainStep({
   const byWords = (placement === "bar" && !wholeBar) || fit;
   // М1 (round 2): in the two-line bar the main one takes the row's remaining width, «Готово» keeps its words' width
   const stackedMain = stacked;
-  const button = (
+  const button = !main ? (
+    <View testID={`${base}-words`} style={{ flexGrow: stackedMain ? 1 : 0, minHeight: component.button.hit, justifyContent: "center" }}>
+      <T v="caption" tone="mut" style={{ textAlign: wholeBar || stackedMain ? "center" : undefined }}>{words}</T>
+    </View>
+  ) : (
     <Button
       testID={main.testID}
       label={main.label}

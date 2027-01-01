@@ -225,7 +225,21 @@ exports.wholeBar = async (h) => {
     while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement;
     if (e) e.scrollTop = 0;
   });
-  await vis(h, '[data-testid="ue-save"]').first().waitFor({ timeout: 5000 });
+  await vis(h, '[data-testid="ue-save"]').or(vis(h, '[data-testid="ue-save-bar"]')).first().waitFor({ timeout: 5000 });
+};
+
+/** «Отправить» of an estimate: the view's main step, or the one of a draft's own screen (#5571) — for `getByTestId` */
+exports.SEND = /^est-(bar-)?send$/;
+/** out of a draft's screen (#5571): «‹» of the phone; from 820 — Esc, the same way up */
+exports.leave = async (h) => {
+  const from = new URL(h.page.url()).pathname;
+  const back = vis(h, '[data-testid="hdr-back"]');
+  if (await back.count()) await back.first().click();
+  else {
+    await h.page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await require("./sheet.cjs").escOnPage(h.page);
+  }
+  await h.page.waitForFunction((p) => location.pathname !== p, from, { timeout: 8000 });
 };
 
 /**
@@ -233,6 +247,12 @@ exports.wholeBar = async (h) => {
  * opened) folded «Итого» right then (the same tries as 345, #2387). Throws after the last try.
  */
 exports.save = async (h) => {
+  // #5571: a draft on its own screen has no «Готово» — it saves itself on the way out («‹»); then the same estimate again, as it is saved
+  const own = await h.page.evaluate(() => location.pathname.match(/^\/estimate\/(?!new$)[^/]+$/)?.[0] ?? "");
+  if (own && (await vis(h, '[data-testid="estimate-editor"]').count()) && !(await vis(h, '[data-testid="ue-save"]').count())) {
+    await exports.leave(h);
+    return h.go(own);
+  }
   for (let i = 0; ; i++) {
     try {
       await exports.wholeBar(h);

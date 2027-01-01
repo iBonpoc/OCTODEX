@@ -10,8 +10,8 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
-// the «⋯» of the estimate: the header's (DS Object template) or the old card's
-const more = (p) => p.locator('[data-testid="estimate-screen-more"], [data-testid="est-more"]').locator("visible=true").first();
+// the «⋯» of the estimate: the header's (DS Object template), the old card's, or the one of a draft's own screen (#5571)
+const more = (p) => p.locator('[data-testid="estimate-screen-more"], [data-testid="est-more"], [data-testid="est-menu"]').locator("visible=true").first();
 
 async function estMore(p, timeout = 8000) {
   await more(p).waitFor({ timeout });

@@ -3,9 +3,9 @@
  * site, the template, the link, the client, the facts. Each reads the estimate, so the edits on the screen are saved first (`saved`). The view of a draft
  * stays for who may not change it (`estimateScreen`).
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams, useRoute } from "expo-router";
 import { space } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
 import { canServe } from "@/features/clients";
@@ -23,6 +23,7 @@ import { ModuleNoteCard } from "@/features/estimate/card/ModuleNoteCard";
 import { SignNow } from "@/features/estimate/sign/SignNow";
 import { useEstimateActions, type EstAction } from "@/features/estimate/useEstimateActions";
 import { useI18n } from "@/i18n";
+import { draftOpen, holdsEdits } from "@/nav/openDrafts";
 import { Banner } from "@/ui/banner";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { Sheet } from "@/ui/overlays";
@@ -40,6 +41,9 @@ export function DraftScreen(p: { e: Estimate; openSend?: boolean; back: () => vo
 function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: boolean; back: () => void; free: DraftHome["free"]; openHere: DraftHome["openHere"] }) {
   // (the send opens once the edits are saved: `sendAtOpen`)
   const { store, db, t, toast, day, q, maySend, setSendOpen, customer, notes, actions, act, sheets } = useEstimateActions(e);
+  const routeKey = useRoute().key;
+  useEffect(() => draftOpen(e.id), [e.id]);
+  useEffect(() => () => holdsEdits(routeKey, false), [routeKey]);
   const help = useHelp("estimate");
   const [signing, setSigning] = useState(false);
   const [facts, setFacts] = useState(false);
@@ -52,13 +56,26 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   // the editor says when nothing typed waits; while the client signs, the screen does not change under the phone in his hands
   const typed = useRef<() => boolean>(() => true);
   free.current = () => !signing && !facts && !pickDir && typed.current();
+  // the same draft asked for again, at another line or variant (`sameDraft`): this screen goes there
+  const at = useLocalSearchParams<{ line?: string; option?: string }>();
+  const shown = useRef(`${at.line}|${at.option}`);
+  useEffect(() => {
+    const now = `${at.line}|${at.option}`;
+    if (shown.current === now) return;
+    shown.current = now;
+    if (at.line || at.option) openHere.current({ line: at.line, option: at.option });
+  }, [at.line, at.option, openHere]);
   const mail = mailtoHref(customer?.email);
   const hasFacts = db.serviceCategories.length > 0 || !!e.validUntil || hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, ["estimate"]);
   const home: DraftHome = {
     canSend: maySend,
     noSend: !canServe(db, e.customerId) ? t("client.noServiceHint") : undefined,
     sendAtOpen: openSend,
-    openSend: () => setSendOpen(true),
+    openSend: () => {
+      // asked once: the same address later asks again
+      if (openSend) router.setParams({ send: undefined });
+      setSendOpen(true);
+    },
     // «Как видит клиент» is the editor's own item: what stands on the screen, not the link
     more: [
       ...actions.filter((x) => x.key === "pdf").map(({ key, label, icon, testID }) => ({ key, label, icon, testID })),
@@ -72,7 +89,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       if (k === "mailClient") return void (mail && Linking.openURL(mail).catch(() => undefined));
       saved(() => (k === "sign" ? setSigning(true) : k === "trash" ? trash.run() : act(k as EstAction)));
     },
-    clientWaits: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : undefined,
+    reason: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : t("proto.est.reason.notSeen"),
     above: (saved) => (
       <>
         {hasFacts ? (
@@ -91,6 +108,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       </>
     ),
     openHere,
+    onHeld: (held) => holdsEdits(routeKey, held),
     free: typed,
     help,
   };
