@@ -361,7 +361,7 @@ jobs:
     needs: [changes, build-web]
     if: needs.changes.outputs.app == 'true' && needs.changes.outputs.e2e != 'none'
     runs-on: ubuntu-24.04
-    # a part takes ~35–40 min (30.12.2026: in 2 parts it reached 59 of the 60); the limit only catches a hung run. View «all» (a PR's own specs × 6 views in one job) gets more.
+    # a part took ~35–40 min with one process (#5610: now two side by side, e2e/pair.cjs); the limit only catches a hung run. View «all» (a PR's own specs × 6 views in one job) gets more.
     timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}
     strategy:
       fail-fast: false
@@ -421,9 +421,10 @@ jobs:
             node e2e/run.cjs --no-build --width=390 --theme=light $SPECS
             exit $?
           fi
+          # #5610: a part of the full matrix is two processes side by side (e2e/pair.cjs), each with half of its specs
           # 08-layouts checks all 6 views by itself: run it in one view only
           [ "$view" = "390-dark" ] || export E2E_OWN_LAYOUTS=0
-          node e2e/run.cjs --no-build --width="${view%-*}" --theme="${view#*-}" --shard=${{ matrix.part }}/3
+          node e2e/pair.cjs --no-build --width="${view%-*}" --theme="${view#*-}" --shard=${{ matrix.part }}/3
       - uses: actions/upload-artifact@v4
         if: always()
         # screenshots are for reading a failure, not a test: a GitHub storage outage must not turn green tests red (05.11.2026)

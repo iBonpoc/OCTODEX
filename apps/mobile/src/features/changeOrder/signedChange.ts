@@ -3,8 +3,8 @@
  * discount, the whole sum; «Оставить за материалы» is what a person puts). A module says how much more or less of each of its parts there is; here it
  * meets the signed estimate: whose price, what the client took, what was agreed since. The money is the engine's (signedChange.ts). Pure; no screen.
  */
-import { dec, keptBack, lineTotal, partChange, ppmToPctText, signedChangeTotals, taxRatePpm, type CustomLine, type LineGroup, type Moved, type PartChange, type PartMoves, type ThingsNow } from "@octo/estimating-engine";
-import { changeOrderCount, changeOrderTax, coNameOf, coUnitOf } from "@/data/changeOrders";
+import { dec, isBundled, keptBack, lineTotal, partChange, ppmToPctText, signedChangeTotals, taxRatePpm, type CustomLine, type LineGroup, type Moved, type PartChange, type PartMoves, type ThingsNow } from "@octo/estimating-engine";
+import { changeOrderCount, changeOrderTax, coNameOf, coRestKind, coUnitOf } from "@/data/changeOrders";
 import { docLanguageFor } from "@/data/people";
 import type { ChangeOrder, ChangeOrderLine, ChangeOrderMade, DB, Estimate, ID } from "@/data/types";
 import { tFor } from "@/i18n/translate";
@@ -96,7 +96,7 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
     && (x.item && l.catalogItemId ? x.item.id === l.catalogItemId : coNameOf(x.name) === coNameOf(l.name))).reduce((a, x) => a[x.item?.out || x.unitPriceCents < 0 ? "plus" : "minus"](dec(x.quantity).abs()), dec(0));
   const room = new Map<string, ReturnType<typeof dec>>();
 
-  interface Row { p: SignedPart; c: PartChange; name: string; unit: string; taxable: boolean; itemId?: ID; cost?: number; why: SignedCheck[] }
+  interface Row { p: SignedPart; c: PartChange; name: string; /** #5571: kept from the client in the estimate — here too */ bundled?: LineGroup; unit: string; taxable: boolean; itemId?: ID; cost?: number; why: SignedCheck[] }
   const rows: Row[] = [];
   const left: SignedLeft[] = [];
   const swaps: Row[] = [];
@@ -135,7 +135,8 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
     // its own line of the estimate says what is taxed: a copy of a line may be of another kind; a part the estimate has no line of — as it was agreed
     const row = (c: PartChange, why: SignedCheck[]): Row => {
       const own = all.find((l) => l.id === c.id);
-      return { p, c, name: coNameOf(own?.name ?? name), unit, taxable: own ? taxed(own.group) : of || !since.length ? taxed(group) : !!since.at(-1)!.taxable, ...(itemId ? { itemId } : {}), ...(cost !== undefined ? { cost } : {}), why };
+      const kept = own ?? of, rest = kept ? (isBundled(kept) ? kept.group : undefined) : coRestKind(since.at(-1) ?? {});
+      return { p, c, name: coNameOf(own?.name ?? name), ...(rest ? { bundled: rest } : {}), unit, taxable: own ? taxed(own.group) : of || !since.length ? taxed(group) : !!since.at(-1)!.taxable, ...(itemId ? { itemId } : {}), ...(cost !== undefined ? { cost } : {}), why };
     };
     const lots = lotsOf(mine), before = beforeOf(since);
     const today = !signed.length && !since.length;
@@ -166,11 +167,11 @@ export function signedChangeDoc(db: DB, jobId: ID, est: Estimate, edit: SignedEd
   // other things for the same money: the client sees what for what
   const said = rows.length ? rows : swaps;
 
-  const lines: ChangeOrderLine[] = said.map(({ p, c, name, unit, taxable, itemId, cost }, i) => {
+  const lines: ChangeOrderLine[] = said.map(({ p, c, name, bundled, unit, taxable, itemId, cost }, i) => {
     const off = dec(c.quantity).lt(0), u = coUnitOf(unit), out = ids(edit.out, p.of), added = ids(edit.in, p.of);
     return {
       id: `p${i + 1}`, name, quantity: dec(c.quantity).abs().toString(), unitPriceCents: off ? 0 - c.unitPriceCents || 0 : c.unitPriceCents,
-      ...(u ? { unit: u } : {}), taxable,
+      ...(u ? { unit: u } : {}), taxable, ...(bundled ? { bundled } : {}),
       ...(o.costs && cost !== undefined ? { unitCostCents: cost } : {}),
       ...(itemId ? { item: { id: itemId, unit, ...(off ? { out: true as const } : {}) } } : {}),
       made: { role: "part", module: p.module, of: p.of, key: p.key, ...(c.id !== undefined ? { line: c.id } : {}), ...(off ? { off: true as const } : c.discounted ? { back: true as const } : {}), ...(said === swaps ? { same: true as const } : {}), ...(c.things?.length ? { own: c.things } : {}), ...(out.length ? { out } : {}), ...(added.length ? { in: added } : {}) },

@@ -4,7 +4,8 @@
  * fails on any page error / console error, writes screenshots to e2e/out/.
  * Width and theme (CLAUDE.md rule 4): --width=390|820|1280 --theme=dark|light, or E2E_WIDTH / E2E_THEME.
  * --all-layouts runs every spec at all 3 widths × 2 themes (CI runs them as parallel jobs instead).
- * --shard=k/n runs only the k-th of n parts of the spec list (CI splits each view in parts to finish sooner).
+ * --shard=k/n runs only the k-th of n parts of the spec list (CI splits each view in parts to finish sooner; in each part
+ * two processes side by side, e2e/pair.cjs).
  * Clock (e2e/clock.cjs): every spec starts at noon of the company's day; E2E_NOW=<ISO moment> starts every spec there instead,
  * to check a spec at a risky hour, e.g. E2E_NOW=2026-11-06T08:10:00Z = 12:10 AM in Los Angeles (docs/ai/CHECKS.md §5).
  */
@@ -18,6 +19,7 @@ const settleStats = require("./settle.cjs").stats;
 const { layersOver } = require("./layers.cjs");
 const flaky = require("./flaky.cjs");
 const layoutGuard = require("./layoutGuard.cjs");
+const { split } = require("./shard.cjs");
 
 // The clock (e2e/clock.cjs): before each spec the specs' Date is moved to the spec's start (noon of the company's day by
 // default); installClock puts a browser context on the same clock. `shift` is 0 for a spec on the real time.
@@ -46,7 +48,8 @@ async function installClock(ctx, time) {
 
 const APP = path.join(__dirname, "..");
 const DIST = path.join(APP, "dist");
-const OUT = path.join(__dirname, "out");
+// its own folder for each of the two processes of a CI job (e2e/pair.cjs)
+const OUT = process.env.E2E_OUT || path.join(__dirname, "out");
 const { startTrace } = require("./traceOnFail.cjs");
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
@@ -77,11 +80,11 @@ async function waitPastCompanyMidnight() {
   const server = await serveDist(DIST);
   const BASE = server.base;
   const browser = await chromium.launch();
-  // --shard=k/n: the k-th of n equal parts of the sorted list (CI runs the parts as parallel jobs, docs/ai/CHECKS.md §1)
+  // --shard=k/n: the k-th of n parts of the list, equal by measured time (e2e/shard.cjs; CI runs the parts side by side)
   const [shardK, shardN] = (opt("shard") || "1/1").split("/").map(Number);
   if (!(shardN >= 1 && shardK >= 1 && shardK <= shardN)) { console.error(`bad --shard=${opt("shard")} (want k/n)`); process.exit(2); }
-  const specs = fs.readdirSync(path.join(__dirname, "specs")).filter((f) => f.endsWith(".cjs") && (!only.length || only.some((o) => f.includes(o)))).sort()
-    .filter((_, i) => i % shardN === shardK - 1);
+  const all = fs.readdirSync(path.join(__dirname, "specs")).filter((f) => f.endsWith(".cjs") && (!only.length || only.some((o) => f.includes(o))));
+  const specs = split(all, shardN)[shardK - 1];
   let failed = 0;
   let runs = 0;
   const flakyRuns = [];

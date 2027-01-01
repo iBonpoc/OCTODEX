@@ -2,7 +2,7 @@
  * e2e 5517 (#5146, founder 26.12: «провести пальцем слева направо… позиция скрылась») — the row swipe in the browser under a finger,
  * REAL touches (CDP `Input.dispatchTouchEvent`, a context with `hasTouch`):
  * - a full swipe right hides a $0 line with a cost at once, «Только для вас» counts its cost the same, «Вернуть» brings it back;
- * - a short one only opens «Скрыть»; a priced line is not hidden by a full swipe (the pale button says why);
+ * - a short one only opens «Скрыть»; a priced line hides by a full swipe too (#5571), its sum in the total;
  * - left — «Заменить», «Удалить»; the row does not open by the gesture; a finger still scrolls the page from a row;
  * - the list of leads swipes too; with a mouse (1280) there is no swipe.
  */
@@ -126,15 +126,14 @@ exports.run = async (h, env) => {
     await vis(p, `est-hidden-${salary}`).waitFor({ state: "detached", timeout: 4000 }).catch(() => { throw new Error("a full swipe right did not show the hidden line"); });
     await folded("a full swipe of a hidden line");
 
-    // a priced line: a full swipe only opens the pale button, its press says why
+    // a priced line: the same (#5571) — hidden at once, its sum stays; «Вернуть»
     await swipeRow(`est-line-${work}`, { part: 0.8 });
-    await vis(p, `est-swipe-hide-${work}`).waitFor({ timeout: 4000 });
-    t.expect((await hidden(work)) === 0, "a priced line is not hidden by a full swipe");
+    await vis(p, `est-hidden-${work}`).waitFor({ timeout: 4000 }).catch(() => { throw new Error("a full swipe right did not hide the priced line"); });
+    t.expect(/\$1,800\.00/.test(await vis(p, `est-sum-${work}`).innerText()), "its sum stays in the row");
     await folded("a full swipe of a priced line");
+    await undo();
+    await vis(p, `est-hidden-${work}`).waitFor({ state: "detached", timeout: 4000 });
     await rest(vis(p, `est-line-${work}`));
-    await vis(p, `est-swipe-hide-${work}`).tap();
-    await vis(p, "toast-refusal").waitFor({ timeout: 10000 });
-    t.expect((await hidden(work)) === 0, "still shown");
 
     // left — «Заменить», «Удалить» (the trash at the outer edge)
     await swipeRow(`est-line-${work}`, { part: -0.5 });

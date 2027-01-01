@@ -11,7 +11,7 @@ import { swipeOn } from "@/ui/swipeRowLogic";
 import { LineRow, type RowApi } from "@/features/estimate/LineRow";
 import type { RowView as RowLook } from "@/features/estimate/rowView";
 import { noPriceMark } from "@/features/estimateDoc";
-import { rowFigures } from "@/features/estimateRows";
+import { applyPatch, rowFigures, setHidden } from "@/features/estimateRows";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { Segmented } from "@/ui/controls";
 import { SortableList } from "@/features/SortableList";
@@ -113,8 +113,8 @@ function LineSample() {
   const api: RowApi = {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),
     close: () => setOpen(null),
-    change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))),
-    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : undefined),
+    change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? applyPatch(l, patch) : l))),
+    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : a === "hide" || a === "show" ? setLines((ls) => setHidden(ls, id, a)) : undefined),
     bad: () => {},
     openInCatalog: () => {},
   };

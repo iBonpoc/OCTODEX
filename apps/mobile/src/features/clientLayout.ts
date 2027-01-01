@@ -4,10 +4,20 @@
  * the lines by kind, as before. The titles are in the CLIENT's language (`t` is `tFor(docLanguageFor…)`, never the app's): a
  * section made by «Разложить по видам» has only a kind and is named from the dictionary, the person's own title goes as written
  * (the caller escapes it: `esc()` in the PDF, React on the page). The money is the engine's (`sectionSubtotals`): a subtotal counts
- * the lines that count — an add-on only when chosen. Hidden lines never get here (the server's client document drops them).
+ * the lines that count — an add-on only when chosen. Hidden lines never get here: one with a price is in a line `rest` (#5571).
  */
 import { LINE_GROUPS, activeLines, countedSections, sectionIdOk, sectionSubtotals, type CustomLine, type CustomOption, type CustomSettings, type EstimateSection, type LineGroup } from "@octo/estimating-engine";
 import type { DictKey } from "@/i18n";
+
+type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
+
+/** #5571: «Other materials / labor / services» — the sum of the lines kept from the client, in HIS language (`clientLines` and the server write it in
+ *  English); every place that reads the client's document names it through here */
+export const withRestWords = <D extends { options: CustomOption[] }>(doc: D, t: Tr): D =>
+  doc.options.some((o) => o.lines.some((l) => l.rest))
+    ? { ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.rest ? { ...l, name: restName(l.group, t) } : l)) })) }
+    : doc;
+export const restName = (g: LineGroup, t: Tr): string => t(`est.rest.${LINE_GROUPS.includes(g) ? g : "service"}` as DictKey);
 
 export type ClientRow =
   /** the lines by kind (no sections in the option) */
@@ -22,8 +32,6 @@ export type ClientRow =
 
 /** which add-ons are shown: the PDF — the chosen ones; the page — all of them (with a switch) */
 export type OptionalShown = "selected" | "all";
-
-type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 
 /** the words of a section for the client: the title as written, else the kind from the dictionary, else «Untitled» */
 export function sectionTitle(s: EstimateSection, t: Tr): string {
