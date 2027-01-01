@@ -467,6 +467,7 @@
   --c-acc: #E2C15E;
   --c-on-acc: #1C1A12;
   --c-acc-edge: #7A6418;
+  --c-focus: #7A6418;
   --c-acc-text: #5E4C0C;
   --c-tint: rgba(226,193,94,0.30);
   --c-tint2: rgba(226,193,94,0.50);
@@ -543,6 +544,7 @@
     --c-acc: #E2C15E;
     --c-on-acc: #1C1A12;
     --c-acc-edge: #7A6418;
+    --c-focus: #E2C15E;
     --c-acc-text: #E2C15E;
     --c-tint: rgba(226,193,94,0.16);
     --c-tint2: rgba(226,193,94,0.20);
@@ -619,6 +621,7 @@
   --c-acc: #E2C15E;
   --c-on-acc: #1C1A12;
   --c-acc-edge: #7A6418;
+  --c-focus: #E2C15E;
   --c-acc-text: #E2C15E;
   --c-tint: rgba(226,193,94,0.16);
   --c-tint2: rgba(226,193,94,0.20);
