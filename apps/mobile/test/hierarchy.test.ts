@@ -5,6 +5,7 @@ import { makeSeed } from "../src/data/seed";
 import { activeSection, navContext } from "../src/nav/hierarchy";
 import { registerModule, type ModuleDef } from "../src/modules/registry";
 import { tabOf } from "../src/nav/sections";
+import { clientPage } from "../src/nav/backTarget";
 import { litSection } from "../src/nav/tabBarRule";
 
 const db = makeSeed();
@@ -210,3 +211,12 @@ describe("the company form's «‹» goes where its word says (#5562)", () => {
   });
 });
 
+describe("the client's page opened from the app says no «откуда» (#5562, rule 7)", () => {
+  it("/p/ and /f/ are the client's; the header takes no word there — it would be in the app's language", () => {
+    for (const p of ["/p/demo0handyman0estimate0000000001", "/f/f00000000000000000000000000000000"]) expect(clientPage(p), p).toBe(true);
+    for (const p of ["/property/p1", "/plan", "/estimate/e6"]) expect(clientPage(p), p).toBe(false);
+    const src = readFileSync(join(__dirname, "../src/ui/surfaces.tsx"), "utf8");
+    expect(src).toContain("const backKey = hasUp && !clientPage(pathname) ?");
+    expect(src).toContain('kind === "object" && hasUp && !clientPage(pathname) ?');
+  });
+});
