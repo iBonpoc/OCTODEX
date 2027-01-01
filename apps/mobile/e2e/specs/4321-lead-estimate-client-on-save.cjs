@@ -71,7 +71,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   await addStands();
   await line.addCustom(h, "Gutter cleaning", "250");
-  await p.getByTestId("ue-save").locator("visible=true").first().click();
+  await line.save(h);
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });
   s = await state();
   h.expect(!!s.client && s.customers === n.customers + 1 && s.properties === n.properties + 1 && s.estimates === n.estimates + 1, `saved: one client, one property, one estimate (${JSON.stringify(s)})`);

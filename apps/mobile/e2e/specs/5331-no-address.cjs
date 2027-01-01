@@ -44,12 +44,12 @@ exports.run = async (h) => {
   await sheetGone(p);
   h.expect(/Zoe Quill/.test(await tid("est-client-card").innerText()) && /Адрес не указан/.test(await tid("est-client-card").innerText()), "С3: the client is picked, no address yet");
   await line.addCustom(h, "Gutter cleaning", "250");
-  await tid("ue-save").click();
+  await line.save(h);
   await h.sheet().getByPlaceholder("Улица и дом", { exact: true }).fill("33 First St");
   await h.shot("ask");
   await h.sheet().getByRole("button", { name: "Сохранить", exact: true }).click();
   await sheetGone(p);
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates?.some((e) => e.customerId === id), [KEY, lead.customerId], { timeout: 6000 });
   db = await h.db();
   const made = db.properties.filter((x) => x.customerId === lead.customerId);

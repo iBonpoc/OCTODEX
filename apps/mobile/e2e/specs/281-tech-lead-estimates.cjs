@@ -38,7 +38,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?template=tpl281&customerId=c7&propertyId=p7&leadId=l4");
   await p.getByTestId("ue-not-here").first().waitFor({ state: "visible", timeout: 15000 });
   const before = (await h.db()).estimates.length;
-  await p.getByTestId("ue-save").locator("visible=true").first().click();
+  await require("../estimateLine.cjs").save(h);
   await p.getByText(/Смету по этому адресу составит офис/).last().waitFor({ state: "visible", timeout: 10000 });
   h.expect((await h.db()).estimates.length === before, "the tech: «Сохранить» saved no estimate where he does not work");
   h.expect(/\/estimate\/new/.test(p.url()), `the tech: still in the builder (${p.url()})`);

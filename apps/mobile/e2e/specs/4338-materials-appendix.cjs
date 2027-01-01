@@ -98,7 +98,7 @@ exports.run = async (h) => {
   const kept = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
   Object.assign(kept.db.estimates.find((e) => e.id === eid).doc.options[0].lines.find((l) => l.id === gutter.id), { bundled: true });
   await h.seed("octo.db.v5", kept);
-  await h.go(`/estimate/new?id=${eid}&line=${gutter.id}`);
+  await line.open(h, eid, `&line=${gutter.id}`);
   await line.ready(h);
   await tid(`est-hidden-${gutter.id}`).waitFor({ timeout: 5000 });
   // saved with another edit: hidden still
@@ -113,7 +113,7 @@ exports.run = async (h) => {
   await h.shot("appendix-other");
   await tid("est-client-view").getByTestId("sheet-close").click();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
-  await tid("ue-save").first().click();
+  await line.save(h);
   await waitFor(async () => { const rows = (await pageOf())?.rows ?? []; return rows.length > 0 && !named(rows) && JSON.stringify(rows[rows.length - 1]) === JSON.stringify(["Other materials", "", ""]); }, "hidden: «Other materials» with no number in the estimate's list, no «Gutter»");
 
   // the job's invoice PDF: the job's estimate carries the measurement (the module's pages, asked by the core)

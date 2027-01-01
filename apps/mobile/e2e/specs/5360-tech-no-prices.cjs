@@ -188,7 +188,7 @@ exports.run = async (h) => {
   await h.shot("estimate");
 
   // the editor by its address: not his; the list: no sum of it
-  await h.go("/estimate/new?id=e5");
+  await require("../estimateLine.cjs").open(h, "e5");
   await seen("no-access");
   h.expect((await p.getByTestId("ue-save").count()) === 0, "the tech: no editor of the office's estimate");
 

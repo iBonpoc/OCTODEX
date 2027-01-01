@@ -136,6 +136,6 @@ exports.run = async (h) => {
   await tid("view-action-open").waitFor({ timeout: 8000 });
   await waitFor(async () => /Изменена после отправки/.test(await p.locator("body").innerText()), "the card: «Изменена после отправки»");
   // its editor: the client gets it by «Отправить снова» (#2637, #3058)
-  await h.go(`/estimate/new?id=${encodeURIComponent(sent.id)}`);
+  await require("../estimateLine.cjs").open(h, sent.id);
   await waitFor(async () => (await p.getByRole("button", { name: "Отправить снова" }).locator("visible=true").count()) > 0, "the editor: «Отправить снова»");
 };

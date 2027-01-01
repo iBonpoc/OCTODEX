@@ -37,7 +37,7 @@ exports.run = async (h) => {
   if (h.layout.width < 820) await closeSheet(p);
   else await pressEscUntilClosed(p);
   // the signed one: the Terms row does not open
-  await h.go(`/estimate/new?id=${signedOne.id}`);
+  await require("../estimateLine.cjs").open(h, signedOne.id);
   await tid("est-terms-row").waitFor({ timeout: 8000 });
   h.expect((await tid("est-terms-row").getByRole("button").count()) === 0, "signed (a signature, another status): Terms read only");
 
@@ -63,7 +63,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => /Arbitraje/.test(document.querySelector('[data-testid="est-terms-row"]')?.textContent || ""), null, { timeout: 3000 });
 
   // the old estimate: the row shows the default its client reads; opened, closed unchanged, saved — still no key
-  await h.go(`/estimate/new?id=${old.id}`);
+  await require("../estimateLine.cjs").open(h, old.id);
   await tid("est-terms-row").waitFor({ timeout: 8000 });
   const oldRow = await tid("est-terms-row").innerText();
   h.expect(/Arbitraje vinculante/.test(oldRow) && (await tid("est-terms-lang").innerText()).trim() === "ES", `an old estimate: the company's default in its client's language (${oldRow})`);
@@ -74,17 +74,17 @@ exports.run = async (h) => {
   // #2381 Р1: «Готово» with nothing changed only closes — nothing is written
   const read = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === id), [DB_KEY, old.id]);
   const before = await read();
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await p.getByTestId("est-terms-row").waitFor({ state: "detached", timeout: 8000 });
   const closed = await read();
   h.expect(JSON.stringify(closed) === JSON.stringify(before), "«Готово» without a change: closed, nothing written (Р1)");
 
   // one change (the title), then «Готово»: saved — and the old estimate still gets no Terms key (as before #1304)
-  await h.go(`/estimate/new?id=${old.id}`);
+  await require("../estimateLine.cjs").open(h, old.id);
   await tid("ue-title").waitFor({ timeout: 8000 });
   await tid("ue-title").locator("input, textarea").first().fill("Old estimate · edited");
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").some((d) => d.ctx === `edit|${id}`), old.id, { timeout: 5000 });
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(([k, id]) => {
     const e = (JSON.parse(localStorage.getItem(k))?.db?.estimates ?? []).find((x) => x.id === id);
     return !!e && e.title === "Old estimate · edited" && !!e.doc?.savedAt;

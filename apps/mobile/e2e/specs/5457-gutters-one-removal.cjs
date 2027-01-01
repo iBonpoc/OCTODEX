@@ -99,7 +99,7 @@ exports.run = async (h) => {
   await p.waitForFunction(([k, mid]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.measurements.find((x) => x.id === mid).status === "ready", [KEY, M2], { timeout: 8000 });
   const after = (await state()).db.estimates.find((e) => e.id === eid).doc.options[0].lines.filter((l) => l.id === "e2e-own" || /work=system_removal/.test(l.source?.key || ""));
   h.expect(JSON.stringify(after.map((l) => [l.id, l.quantity, l.unitPriceCents, !!l.source])) === '[["e2e-own","1",44000,false]]', `the own line is the removal: ${JSON.stringify(after)}`);
-  await h.go(`/estimate/new?id=${eid}`);
+  await require("../estimateLine.cjs").open(h, eid);
   await tid("est-title-e2e-own").waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("ue-line-mark-priceKept-e2e-own").count()) === 0, "nothing is asked");
 

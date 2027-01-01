@@ -75,7 +75,7 @@ exports.run = async (h, { seed, admin, browser, BASE }) => {
 
   // С3 (#5381): the client keeps that page open; the contractor changes the estimate — the old version is not signed any more
   const ch = helpers(cp, BASE, path.join(__dirname, "../../out"), "cloud-4844-client", { legacyWaits: true });
-  await h.go(`/estimate/new?id=${est.id}`);
+  await require("../../estimateLine.cjs").open(h, est.id);
   const title = p.getByTestId("ue-title").locator("visible=true").first();
   await title.waitFor({ timeout: 20000 });
   await title.locator("input, textarea").first().fill("Changed 4844");
