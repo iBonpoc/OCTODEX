@@ -5,7 +5,7 @@
  *   «Ждём сигнал…», after two minutes what to check, «Работает» only by the server's mark, then «К лидам»;
  * - later: «Последний лид», a long time without one, «Новая ссылка», the link before that still works / has ended, something not understood;
  * - the office is told the owner sees the state, the technician has no way here; no network — a line and «Повторить».
- * The keys (opening never changes one, an old Zapier key, a link of another device, switched off, a refusal) — 5582-thumbtack-keys.cjs.
+ * The keys (opening never changes one, an old Zapier key, a link of another device, switched off, a refusal) — 5588-thumbtack-keys.cjs.
  * The server is put in by the browser (page.route). The key here is invented.
  */
 const LEAD = "1e582000-0000-4000-8000-000000000001";
