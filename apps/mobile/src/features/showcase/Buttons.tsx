@@ -291,7 +291,7 @@ export function ButtonsSection() {
   );
 }
 
-/** the toolbar as it works (#5559): a press on the tool in use or on the floor folds the row out in place of the neighbours, the plate keeps its size; the words go to the plate above */
+/** the toolbar as it works (#5559): a press on the tool in use or on the floor folds the row out in place of the neighbours, the plate keeps its size; the words stand under the plate */
 function FoldingToolbar() {
   const { t } = useI18n();
   const { c } = useTheme();
@@ -308,9 +308,10 @@ function FoldingToolbar() {
     : { at: "line", head: { icon: "sliders", word: t("ds.cv.foldSet"), label: t("ds.cv.foldSet"), onPress: close }, options: kinds, onClose: close };
   return (
     <View style={{ gap: space[2], alignItems: "flex-start" }}>
-      <SummaryPlate label="86′" say={fold ? (open === "floor" ? `Fl ${floor + 1}` : `Line: Kind ${kind + 1}`) : undefined} alert={{ text: t("ds.cv.check", { n: 2 }), onPress: close }}>
+      <SummaryPlate label="86′" alert={{ text: t("ds.cv.check", { n: 2 }), onPress: close }}>
         <PlateStat icon="xsK" text="line 86′" color={c.drawing.story[0]} />
       </SummaryPlate>
+      {fold ? <T v="caption" w="semibold">{open === "floor" ? `Fl ${floor + 1}` : `Line: Kind ${kind + 1}`}</T> : null}
       <Toolbar
         testID="showcase-fold"
         fold={fold}

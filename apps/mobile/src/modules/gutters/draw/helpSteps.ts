@@ -38,7 +38,9 @@ export const MOUSE_STEPS = new Set(["line", "zoom"]);
 const asDevice = (d: HelpDevice | boolean): HelpDevice => (d === true ? "mouse" : d === false ? "touch" : d);
 export const stepKey = (key: string, d: HelpDevice | boolean) => k(asDevice(d) === "mouse" && MOUSE_STEPS.has(key) ? `${key}Mouse` : key);
 /** the steps of this device: the tablet's 5th — the trackpad or the mouse (spec 33 П44) */
-export const stepsFor = (d: HelpDevice | boolean) => (asDevice(d) === "tablet" ? [...HELP_STEPS, PAD_STEP] : HELP_STEPS);
+export const stepsFor = (d: HelpDevice | boolean) => (asDevice(d) === "tablet" ? [...HELP_STEPS, PAD_STEP] : asDevice(d) === "touch" ? [...HELP_STEPS, MOVE_STEP] : HELP_STEPS);
+/** a phone has no button for it (#5523): the view turns by two fingers, the toolbar has no grip and is held */
+export const MOVE_STEP: { key: string; icon: IconKey } = { key: "move", icon: "refresh" };
 export const PAD_STEP: { key: string; icon: IconKey } = { key: "zoomPad", icon: "cursor" }; // the pointer on the screen: a trackpad or a mouse — not `pinch` (step 4 has it; one picture per item, rule 32)
 
 /** the steps as one text — the «?» sheet's (HelpButton takes a text) */

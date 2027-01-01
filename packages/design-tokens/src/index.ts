@@ -496,7 +496,8 @@ export const component = {
 } as const;
 
 /* ---------- breakpoints (HANDOFF: 390 / 820 / 1280) ---------- */
-export const breakpoint = { phone: 0, tablet: 820, desktop: 1280 } as const;
+/** `phoneSide` — a window wider than high and not higher than this is a phone on its side (#5523: phones are 360–440 there; a laptop 1280 × 800 is not one) */
+export const breakpoint = { phone: 0, tablet: 820, desktop: 1280, phoneSide: 480 } as const;
 /** sidePanel — the right column of a card on 1280 and the list panel (DS §5.2 Н-16; = component.panelW) */
 export const layout = { contentMax: 1200, formMax: 560, sidePanel: 360, gridCols: { phone: 1, tablet: 2, desktop: 3 } } as const;
 

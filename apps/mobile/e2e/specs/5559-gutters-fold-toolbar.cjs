@@ -116,8 +116,8 @@ exports.run = async (h) => {
   await folded();
   h.expect((await tid("plate-say").innerText()).trim() === "Новые gutter: Half Round", "the plate says the kind just chosen");
   await still("a kind chosen");
-  // while it says words the plate is not pressed (the figures under them open the review)
-  { const url = p.url(); await p.mouse.click(...(await mid("draw-summary-box"))); await settle(p); h.expect(p.url() === url && (await tid("draw-surface").count()) === 1 && (await runs()).length === 1, "the plate's words are not a button"); }
+  // the words stand under the figures and never over them (review of #5611 №9)
+  { const w = await tid("plate-say").boundingBox(), f = await tid("draw-summary-box").boundingBox(); h.expect(w.y >= f.y + f.height && /gutter/.test(await tid("draw-summary").innerText()), "the words are under the figures, the figures are read"); }
   await tid("plate-say").waitFor({ state: "detached", timeout: 5000 });
   await stroke(0.42);
   await skipLength(p);

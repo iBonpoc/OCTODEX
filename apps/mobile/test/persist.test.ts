@@ -153,4 +153,19 @@ describe("unit:persist — the write's answer (A-02, #756)", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(told).toEqual([]);
   });
+
+  it("#5523: a write the device refused is tried again by the next flush, and by none once it has landed", async () => {
+    let full = true;
+    const landed: string[] = [], told: boolean[] = [];
+    const w = createWriter(async (_k, raw) => { if (full) throw new Error("full"); landed.push(raw); }, 250, undefined, (ok) => told.push(ok));
+    w.schedule("k", "A");
+    w.flush();
+    expect(await w.idle()).toBe(false);
+    full = false;
+    w.flush();
+    expect(await w.idle()).toBe(true);
+    w.flush();
+    await w.idle();
+    expect([landed, told]).toEqual([["A"], [false, true]]);
+  });
 });

@@ -44,6 +44,13 @@ exports.run = async (h) => {
   h.expect(Math.abs(now.y - bar.y) < 1 && Math.abs(run1.y - at.y) < 1, "С5 the toolbar and the drawing stay as the row comes");
   h.expect(acts.y + acts.height <= now.y, "the row stands over the toolbar");
   h.expect((await tid("draw-length").count()) === (phone ? 1 : 0), "«Длина» is on a phone; a wide screen has it in the column");
+  const bin = await tid("draw-delete").getByRole("button").boundingBox();
+  h.expect(Math.abs(bin.x + bin.width - (acts.x + acts.width)) < 1.5 && Math.abs(bin.width - 40) < 1, `the bin is at the right end of the row, 40 wide (${Math.round(bin.width)})`);
+  if (!phone) {
+    const turn = await tid("draw-turn").getByRole("button").boundingBox();
+    h.expect(Math.abs(turn.y + turn.height / 2 - bin.y - bin.height / 2) < 2, "the round buttons of the view stand on the bin's line");
+    h.expect(turn.x + turn.width <= bin.x - 7 || turn.x >= bin.x + bin.width + 7, "…and clear of it");
+  }
   await h.shot("picked");
   if (phone) {
     await tid("draw-length").click();
@@ -57,6 +64,15 @@ exports.run = async (h) => {
   await pressUndo(p);
   await p.waitForFunction(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && x.kind === "run" && !x.deletedAt).length === 2, [KEY, M], { timeout: 5000 });
   h.expect((await runs()) === 2, "«Вернуть» brings the gutter back");
+
+  // a picked End Cap: what the bin does is said in words
+  await settle(p);
+  const r0 = await runBox();
+  await p.mouse.click(r0.x + 1, r0.y + r0.height / 2);
+  await tid("draw-delete").waitFor({ timeout: 4000 });
+  h.expect((await tid("draw-delete").innerText()).trim() === "Убрать End Cap", `an End Cap: the bin says what goes (${await tid("draw-delete").innerText()})`);
+  await p.mouse.click(r0.x + r0.width, r0.y + r0.height / 2);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-delete"]')].some((e) => e.textContent.trim() === "Разъединить"), null, { timeout: 4000 }).then(() => h.expect(true, "a corner: «Разъединить»"), () => h.expect(false, "a corner: «Разъединить»"));
 
   if (phone) {
     const b = await tid("draw-toolbar").boundingBox();

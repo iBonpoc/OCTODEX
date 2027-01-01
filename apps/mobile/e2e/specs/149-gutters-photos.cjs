@@ -88,7 +88,7 @@ exports.run = async (h) => {
   await tid("draw-photos").waitFor({ timeout: 5000 });
   await addIn("draw-photos");
   await waitFor(async () => (await photos()).some((f) => f.measurementId === m.id && !f.elementId), "a photo of the measurement: no element");
-  await waitFor(async () => /Фото замера · 1/.test(await tid("draw-photos").innerText()), "the measurement shows 1 photo");
+  await waitFor(async () => /Фото объекта · 1/.test(await tid("draw-photos").innerText()), "the measurement shows 1 photo");
   await h.shot("measurement");
 
   // remove → «Отменить»
@@ -118,7 +118,7 @@ exports.run = async (h) => {
     await pressEscUntilClosed(p);
   }
   if (!wide) await openPhotos();
-  await waitFor(async () => (await tid("draw-photos").count()) === 1 && /Фото замера · 1/.test(await tid("draw-photos").innerText()), "after a reload: the measurement shows its photo");
+  await waitFor(async () => (await tid("draw-photos").count()) === 1 && /Фото объекта · 1/.test(await tid("draw-photos").innerText()), "after a reload: the measurement shows its photo");
   await p.waitForTimeout(500);
   const deadUris = (await photos()).map((f) => f.uri).filter((u) => u && u.startsWith("blob:"));
   h.expect((await p.evaluate((dead) => (window.__imgSrc || []).filter((u) => dead.includes(u)).length, deadUris)) === 0, "after a reload: no dead blob: of the last page is loaded");
@@ -137,7 +137,7 @@ exports.run = async (h) => {
   await tid("draw-not-saved").waitFor({ timeout: 8000 });
   if (!wide) await openPhotos();
   await tid("draw-photos").waitFor({ timeout: 5000 });
-  h.expect(/Фото замера · 1/.test(await tid("draw-photos").innerText()), "past the trial: the measurement's photo is shown");
+  h.expect(/Фото объекта · 1/.test(await tid("draw-photos").innerText()), "past the trial: the measurement's photo is shown");
   h.expect((await tid("draw-photos").getByRole("button", { name: "Добавить фото" }).count()) === 0, "…and nothing can be added");
   await tid("draw-photos").locator('[data-testid^="photo-thumb-"]').first().click();
   await p.waitForTimeout(400);

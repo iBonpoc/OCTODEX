@@ -43,7 +43,8 @@ export interface Writer {
   /** #1633: a pending write of a key `drop` names is dropped (a sign-out wipes that person's cache only — nothing else of
    *  the device is touched: no generation, no outbox) */
   forgetKeys: (drop: (key: string) => boolean) => void;
-  /** the app is leaving (background, the tab hidden or closed): the pending write is written now (rule 6) */
+  /** the app is leaving (background, the tab hidden or closed): the pending write is written now (rule 6); nothing waits and the last one was refused — that one
+   *  is tried again (#5523: the person made room and pressed «Готово» once more) */
   flush: () => void;
   /** #4363: a write of `key` still waits its turn (its value was made before what this window heard since) */
   waiting: (key: string) => boolean;
@@ -70,6 +71,8 @@ export function createWriter(
   let pending: { key: string; raw: string; gen: number } | null = null;
   /** the latest write: an older write's answer that comes after it says nothing about what is on the device now */
   let seq = 0;
+  /** #5523: the latest write, when the device refused it */
+  let refused: { key: string; raw: string; gen: number } | null = null;
   /** the writes wait for this (hold) */
   let gate: Promise<unknown> | null = null;
   /** #4367: the last write started (in order: it settles after every earlier one) */
@@ -106,7 +109,11 @@ export function createWriter(
       () => true,
       () => false,
     );
-    const told = (ok: boolean) => my === seq && p.gen === gen() && onResult?.(ok);
+    const told = (ok: boolean) => {
+      if (my !== seq || p.gen !== gen()) return;
+      refused = ok ? null : p;
+      onResult?.(ok);
+    };
     done.then(
       () => told(true),
       () => told(false),
@@ -126,15 +133,18 @@ export function createWriter(
       if (timer) clearTimeout(timer);
       timer = null;
       pending = null;
+      refused = null;
       seq += 1; // a write still running before the wipe tells nothing after it
     },
     forgetKeys: (drop) => {
+      if (refused && drop(refused.key)) refused = null;
       if (!pending || !drop(pending.key)) return;
       if (timer) clearTimeout(timer);
       timer = null;
       pending = null;
     },
     flush: () => {
+      if (!pending && refused) { pending = refused; refused = null; }
       if (pending) write();
     },
     waiting: (key) => pending?.key === key,
@@ -157,6 +167,12 @@ export const liveWriters = (): ReadonlySet<Writer> => live;
 /** the app goes to the background / the tab is hidden or closed: write what waits (the store calls it, appActive.ts) */
 export function flushAllWriters(): void {
   for (const w of [...live]) w.flush();
+}
+
+/** #5523: every pending write now, settled once each has landed or was refused — whether the device took them the store says (`notSavedOnDevice`) */
+export async function settleAllWriters(): Promise<void> {
+  flushAllWriters();
+  await Promise.all([...live].map((w) => w.idle()));
 }
 
 /** #1633: the pending writes of the keys `drop` names are dropped in every mounted writer (the sign-out wipe) */

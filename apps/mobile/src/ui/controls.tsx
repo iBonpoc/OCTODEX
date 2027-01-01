@@ -201,7 +201,7 @@ export function Button({
         {slow ? t("btn.slow") : label}
       </T>
       ) : (
-        <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <View style={{ flexShrink: 1, minWidth: 0 /* `shrink`: each line gives way with its own «…» */ }}>
           <T v="micro" w="semibold" numberOfLines={lines ? 1 : 2} style={{ color: fg, lineHeight: LINE }}>{label}</T>
           {lines ? <T v="micro" w={variant === "outline" ? "semibold" : "regular"} numberOfLines={1} style={{ color: variant === "outline" ? fg : c.mut, lineHeight: LINE }}>{lines}</T> : null}
         </View>

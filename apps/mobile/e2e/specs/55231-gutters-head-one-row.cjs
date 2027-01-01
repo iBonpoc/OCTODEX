@@ -6,7 +6,7 @@
  * - С2: «Готово» writes, says «Сохранено» in its own width, then opens the review.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, skipLength } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e55231", N = "e2e55231n";
 
 exports.run = async (h) => {
@@ -61,6 +61,8 @@ exports.run = async (h) => {
   for (const w of ["Обвести по фото", "Показать в 3D", "Слои…", "Сменить клиента…", "Как рисовать", "Удалить замер", ...(wide ? [] : ["Фото объекта"])]) h.expect(rows.some((x) => x.startsWith(w)), `«⋯» has «${w}» (${rows.join(" | ")})`);
   h.expect(rows.at(-1) === "Удалить замер", "the deletion is the last row");
   h.expect((await tid("menu-foot").innerText()).includes("сохраняется сам"), "«⋯» says the drawing saves itself");
+  const icons = await menu.getByRole("menuitem").evaluateAll((rs) => rs.every((r) => { const i = r.querySelector("svg"), w = [...r.querySelectorAll("*")].find((e) => !e.childElementCount && e.textContent); return i && w && i.getBoundingClientRect().right <= w.getBoundingClientRect().left; }));
+  h.expect(icons, "every icon of the menu stands left of its word");
   await h.shot("menu");
   await p.getByRole("menuitem", { name: "Показать в 3D" }).click();
   await tid("draw-3d-toggle").getByRole("button").click(); // «План» — the way back stands on the volume
@@ -93,4 +95,59 @@ exports.run = async (h) => {
   h.expect(/Сохранено/.test(await tid("btn-saved").innerText()), "С2 the pressed button says «Сохранено»");
   h.expect(Math.abs((await box(done)).width - w0) < 1, "its width does not change");
   await tid("view-screen").waitFor({ timeout: 8000 });
+
+  // a long name and address: each line with its own «…», the page no wider than the screen (also 375)
+  const long = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  const q = long.db.properties.find((x) => x.id === prop.id);
+  Object.assign(q, { address: "12345 Long Canyon Ranch Road", city: "Rancho Cucamonga" });
+  long.db.customers.find((c) => c.id === q.customerId).name = "Christopher Montgomery-Williams Construction & Roofing Services";
+  await h.go("/today");
+  await h.seed(KEY, long);
+  await open(M);
+  for (const w of h.layout.width === 390 ? [390, 375] : [h.layout.width]) {
+    await p.setViewportSize({ width: w, height: p.viewportSize().height });
+    await settle(p);
+    const nb = await box(tid("draw-place").getByRole("button")), mb = await box(tid("draw-who")), pg = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    h.expect(nb.x + nb.width <= mb.x + 1 && pg[0] <= pg[1], `${w}: a long name gives way to «⋯», the page is not wider than the screen (${Math.round(nb.x + nb.width)} ≤ ${Math.round(mb.x)}, ${pg})`);
+    h.expect(Math.abs(nb.height - 40) <= 1, `${w}: …and stays in two lines of one button (${nb.height})`);
+  }
+  await h.shot("long-name");
+  await p.setViewportSize({ width: h.layout.width, height: p.viewportSize().height });
+
+  // the phone refuses the record: no «Сохранено», no way on, it is said; room made — the same button works (№1)
+  const est = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.estimates.filter((e) => !e.deletedAt).length, KEY);
+  const n0 = await est();
+  const step = () => p.locator('[data-testid^="draw-estimate-"]').locator("visible=true").first().getByRole("button");
+  await p.evaluate((k) => { const real = Storage.prototype.setItem; window.__room = () => { Storage.prototype.setItem = real; }; Storage.prototype.setItem = function (key, v) { if (key === k) throw new DOMException("full", "QuotaExceededError"); return real.call(this, key, v); }; }, KEY);
+  await tid("draw-tool-line").getByRole("button").click(); // something to write: a gutter more
+  const sf = await p.getByTestId("draw-canvas").locator("visible=true").first().boundingBox();
+  await p.mouse.move(sf.x + sf.width * 0.3, sf.y + sf.height * 0.3);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(sf.x + sf.width * (0.3 + 0.02 * i), sf.y + sf.height * 0.3);
+  await p.mouse.up();
+  await skipLength(p);
+  await step().click();
+  await tid("toast").filter({ hasText: "не записал" }).first().waitFor({ timeout: 6000 });
+  h.expect((await p.getByTestId("btn-saved").count()) === 0 && (await tid("draw-surface").count()) === 1, "refused by the phone: no «Сохранено», the drawing stays");
+  await p.evaluate(() => window.__room());
+
+  // «Смета» twice and «⋯» at once: one estimate, no menu over it (№2, №7)
+  await step().click();
+  await tid("btn-saved").waitFor({ timeout: 5000 });
+  await step().click({ force: true }).catch((e) => { if (!/Timeout|not enabled/.test(String(e))) throw e; });
+  await tid("draw-who").getByRole("button").click();
+  await p.waitForURL(/\/estimate\//, { timeout: 10000 });
+  await settle(p);
+  h.expect((await est()) === n0 + 1, `one estimate (${n0} → ${await est()})`);
+  h.expect((await p.getByRole("menu").locator("visible=true").count()) === 0, "no menu of the drawing over the estimate");
+
+  // «‹» while «Сохранено» stands: back wins, nothing opens over (№7)
+  await open(N);
+  await tid("draw-done").getByRole("button").click();
+  await tid("btn-saved").waitFor({ timeout: 5000 });
+  await tid("draw-back").getByRole("button").click();
+  await p.waitForFunction(() => !/\/gutters\/draw/.test(location.pathname), null, { timeout: 6000 });
+  const url = p.url();
+  await p.waitForFunction(([t0, n]) => Date.now() - t0 > n, [Date.now(), 1200], { polling: 50, timeout: 4000 }); // longer than the mark stands
+  h.expect(p.url() === url && (await tid("view-screen").count()) === 0, "«‹» wins: the review does not open over it");
 };

@@ -173,6 +173,7 @@
   --breakpoint-phone: 0px;
   --breakpoint-tablet: 820px;
   --breakpoint-desktop: 1280px;
+  --breakpoint-phone-side: 480px;
   --layout-content-max: 1200px;
   --layout-form-max: 560px;
   --layout-side-panel: 360px;

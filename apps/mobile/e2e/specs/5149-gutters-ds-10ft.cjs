@@ -152,7 +152,7 @@ exports.run = async (h) => {
     else await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].some((e) => e.getClientRects().length && (e.getAttribute("aria-valuetext") || "").includes(w)), side, { timeout: 5000 });
     await settle(p);
   }
-  if (await tid("draw-fit").count()) { await tid("draw-fit").getByRole("button").click(); await settle(p); } // (fingers on a phone leave the view where they let it go)
+  if (h.layout.width < 744 && (await tid("draw-fit").count())) { await tid("draw-fit").getByRole("button").click(); await settle(p); } // (fingers on a phone leave the view where they let it go)
   const at1 = await where();
   h.expect(at0.every((x, i) => Math.abs(x - at1[i]) <= 1), `a full round of the compass: the same view (${at0} / ${at1})`);
 

@@ -130,6 +130,7 @@ import { estimateFromDrawing } from "../view/estimateInput";
 import { canSeeClientMoney } from "@/features/clients";
 import { makeSaver } from "../canvas/draftStore";
 import { onAppLeave } from "@/data/appActive";
+import { settleAllWriters } from "@/data/persist";
 import { LinkSheet } from "./LinkSheet";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
@@ -195,7 +196,7 @@ function DrawCanvas() {
   // a phone on its side (founder 08.11): a clean sheet — no app menu, no side panel, only «назад» and «вписать»;
   // the attributes come in a sheet as on the phone held upright
   const win = useWindowDimensions();
-  const flat = win.width > win.height && Math.min(win.width, win.height) < breakpoint.tablet;
+  const flat = win.width > win.height && win.height <= breakpoint.phoneSide;
   const wide = wideScreen && !flat;
   useHideTabBar(flat);
   const toast = useToast();
@@ -2035,8 +2036,8 @@ function DrawCanvas() {
   const help = on3
     ? { q: t("mod.gutters.three.help.q"), text: `${t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help.touch")}\n\n${t("mod.gutters.three.help.more")}` }
     : { q: t("mod.gutters.draw.help.q"), text: `${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}` };
-  // not linked — the header's own button does it; it is not there on a phone on its side and while the photo waits for its ruler: a row here
-  const clientRow = !!inStore && canSave && (linked || flat || planRuler.waits);
+  // not linked — the header's own button does it; it is not there while the photo waits for its ruler: a row here
+  const clientRow = !!inStore && canSave && (linked || planRuler.waits);
   const whoItems: { key: WhoKey; label: string; icon: IconKey; group?: boolean; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
@@ -2146,12 +2147,26 @@ function DrawCanvas() {
   /** the number of the last way out begun: an older one that wakes up after its wait does nothing */
   const pass = useRef(0);
   const focusNow = useRef(true);
+  const warnedOut = useRef(false);
+  /** written = on the PHONE, not in the app's memory (review of PR 1 №1): the store took the change, its record went to the device and the device did not refuse it */
+  const onPhone = async (mm: MeasurementRow, d: Drawing) => {
+    const was = storeRef.current.db;
+    const r = await saver.flush(mm, toElements(d, mm.id));
+    if (r === "failed") return r;
+    const tick = () => new Promise((ok) => setTimeout(ok, 0));
+    // the change is the store's on the next render, its record is scheduled right after it
+    for (let i = 0; r === "saved" && storeRef.current.db === was && i < 50; i++) await tick();
+    await tick();
+    await settleAllWriters();
+    await tick();
+    return storeRef.current.notSavedOnDevice ? ("failed" as const) : r;
+  };
   const save = async (my: number) => {
     const write = async () => {
       const { m: mm, canSave: ok, drawing: d } = cur.current;
       if (!mm || !ok) return "nothing" as const;
       if (timer.current) clearTimeout(timer.current);
-      return saver.flush(mm, toElements(d, mm.id));
+      return onPhone(mm, d);
     };
     const mark = async () => {
       if (!cur.current.canSave) return;
@@ -2164,6 +2179,8 @@ function DrawCanvas() {
       if (shown.current) setSavedNow(false);
     };
     const end = await saveStep({ write, mark, here: () => my === pass.current && shown.current && focusNow.current });
+    // nothing of this screen stays over the next one: «⋯» opened while the mark stood would offer «Удалить замер» over the estimate
+    if (end === "go") { setWhoAt(null); setMoreSheet(null); setPhotoSheet(false); setHelpOpen(false); setLinkSheet(false); setChecksOpen(false); }
     if (end !== "go" && my === pass.current) leaving.current = false;
     if (end === "failed") {
       later.current();
@@ -2183,10 +2200,17 @@ function DrawCanvas() {
     if (timer.current) clearTimeout(timer.current);
     const mm = cur.current.m;
     try {
-      if (mm && cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
+      // refused by the phone: said once, with what to do — and the second «‹» leaves (never a dead end)
+      if (mm && cur.current.canSave && (await onPhone(mm, cur.current.drawing)) === "failed" && !warnedOut.current) {
+        warnedOut.current = true;
+        if (my === pass.current) leaving.current = false;
+        later.current();
+        toast.show(t("mod.gutters.draw.notWrittenBack"), undefined, { tone: "bad" });
+        return;
+      }
     } finally {
       // crm-review №6: a write that throws never leaves «‹» dead — the step runs with what the store has
-      setExiting({ go, ...(chosen ? { chosen } : {}) });
+      if (leaving.current) setExiting({ go, ...(chosen ? { chosen } : {}) });
     }
   };
   const money$ = canSeeClientMoney(store.role);
@@ -2316,14 +2340,15 @@ function DrawCanvas() {
   // (its height is known, so what is measured is told without it in the very same layout: «Весь рисунок» never flashes as it comes)
   const actsNow = useRef(acts);
   actsNow.current = acts;
-  /** 820 / 1280: room beside the toolbar for the round buttons; none — they stand over it and the drawing is kept clear of them. Counted for ALL of them, whichever
-   *  are seen now: «Весь рисунок» coming and going must not change what «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the
-   *  words stand beside the toolbar too: over the drawing they would lie on the house and take its presses */
+  /** 820 / 1280: the round buttons stand on the line of the row of the picked one, over the toolbar: at the right edge of the canvas where there is room past the
+   *  row's end (the bin is there), else at the row's left end. Counted for ALL of them, whichever are seen now: «Весь рисунок» coming and going must not change what
+   *  «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the words stand past the row too. The drawing is kept clear of that line */
   const sideRoom = wide && place === "bottom" && lay.current.tbW > 0 ? (win.width - panelSide - lay.current.tbW) / 2 - space[3] - space[2] : 0;
   const others = 2 * (component.button.phone + space[2]);
   const turnWords = device === "desktop" && sideRoom >= textWidth(t("mod.gutters.draw.turn90"), font.size.button, 0) + component.button.glyph + space[2] + 2 * space[4] + others;
   const beside = turnWords || sideRoom >= component.button.phone + others;
-  const turnH = wide && place === "bottom" && lay.current.tbW > 0 && !beside ? component.button.phone + space[2] : 0;
+  // (a phone: the compass stands over the toolbar while the view is turned — the turned drawing is kept clear of it too)
+  const turnH = wide ? (place === "bottom" && lay.current.tbW > 0 ? sizes.hitMin : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
   const covers = useMemo((): Insets => {
     const L = lay.current;
     const H = size.h;
@@ -2418,10 +2443,8 @@ function DrawCanvas() {
       options: kindsOf(fold),
       onClose: foldUp,
     };
-  /** what the plate says instead of the figures: what the open row chooses, else the words of the moment */
+  /** what is said under the figures before any hint: what the open row chooses, else the words of the moment */
   const plateWords = !foldRow ? said : fold === "story" ? t(storyShown.say, { n: storyShown.n }) : kindIs(fold!, foldRow.options.find((o) => o.selected)?.word ?? t("mod.gutters.open.sheetTitle"));
-  /** the same in a plate too narrow for it: the kind or the storey itself */
-  const plateShort = !foldRow ? saidShort : fold === "story" ? t("mod.gutters.draw.storyRun", { n: storyShown.n }) : foldRow.options.find((o) => o.selected)?.word.replace(/\s+/g, " ");
   /** the row over a toolbar that stands by itself in the middle (820 / 1280, at the bottom) is as wide as it: one pair of edges */
   const twin = !row && !grow && at === "bottom" && lay.current.tbW > 0;
   const tip = { below: at === "top", sayEnd: side && at === "right" };
@@ -2642,13 +2665,11 @@ function DrawCanvas() {
    *  of a finger, the keys and a screen reader (#5399: the toolbar stuck to the top still took presses) */
   const away3 = on3 ? { pointerEvents: "none" as const, "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const, ...(Platform.OS === "web" ? ({ inert: true } as object) : {}) } : { pointerEvents: "box-none" as const };
   /** the figures and «Проверить N» — ONE plate under the client's name (#5523; #4750): a tap on the figures opens «Просмотр замера», on «Проверить N» — the checks */
-  const sumPlate = (showPlate || showChecks || plateWords) && !gripping ? (
+  const sumPlate = (showPlate || showChecks) && !gripping ? (
     <View {...away3} {...(foldRow ? { pointerEvents: "none" as const } : {})} style={{ alignItems: "flex-start", opacity: on3 ? 0 : 1 }}>
     {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
         opens «Просмотр замера» (the hint «Дальше» — the downspout tool), on «Проверить N» — the checks */}
     <SummaryPlate
-      say={plateWords ?? undefined}
-      sayShort={plateShort}
       testID={showPlate ? "draw-summary" : undefined}
       // the figures open the review (`done()`: the drawing is written first); #4819: also with no downspout yet
       // (the «＋ downspout» cell next to the figures is the tool's own zone) and on a phone on its side
@@ -2683,16 +2704,19 @@ function DrawCanvas() {
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const isTurned = (normAngle(turnRad) || 0) !== 0;
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
+  /** on the row's line, at the row's left end (820: nothing fits past its right one) */
+  const floatStart = wide && at === "bottom" && !beside && lay.current.tbW > 0;
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
-  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : (wide ? barOnly : barH) + space[2];
+  const floatL = (win.width - panelSide - lay.current.tbW) / 2;
+  const floatB = side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : wide ? barOnly + (sizes.hitMin - component.button.phone) / 2 : barH + space[2];
   // the toast stands over the toolbar, its row and the round buttons over them (#5523: the figures are under the client's name, nothing has to step aside)
-  const toastB = barH + (floats && !beside && !side && floatSize.h ? floatSize.h + space[2] : 0);
+  const toastB = (wide && !side ? barOnly : barH) + (floats && !side && floatSize.h ? floatSize.h + space[2] : 0);
   useEffect(() => {
     setFooterInset(toastB);
     return () => setFooterInset(0);
   }, [toastB]);
   /** the words of the canvas keep clear of them */
-  const compassBox = floats && floatSize.w ? { l: size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: size.w - floatR, b: size.h - floatB } : null;
+  const compassBox = floats && floatSize.w ? { l: floatStart ? floatL : size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: floatStart ? floatL + floatSize.w : size.w - floatR, b: size.h - floatB } : null;
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
   const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;
   const handPx = inHand && view ? toScreen(view, inHand) : null;
@@ -2800,18 +2824,18 @@ function DrawCanvas() {
         <RowView style={{ alignItems: "center", gap: space[1] }}>
           <View testID="draw-back"><IconButton icon="chevronLeft" label={t("mod.title")} onPress={back} /></View>
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space[1] }}>
-            {flat || !canSave || (planRuler.waits && head.kind === "link") ? (
+            {!canSave || (planRuler.waits && head.kind === "link") ? (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
             ) : head.kind !== "link" ? (
               // #4095 (spec 33 П45, draw/headTitle.ts): a lead — its name; a client's address — the street, the city, else the client's
               // name; never an empty pin
-              <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1 }}>
-                <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.sub ? `${head.label}, ${head.sub}` : head.label })} variant="over" size="phone" lines={head.sub ?? ""} onPress={() => router.push(head.href as never)} />
+              <View testID={head.kind === "lead" ? "draw-lead" : "draw-place"} style={{ flexShrink: 1, minWidth: 0 }}>
+                <Button label={head.label} accessibilityLabel={t(`mod.gutters.draw.head.${head.say}`, { name: head.sub ? `${head.label}, ${head.sub}` : head.label })} variant="over" size="phone" shrink lines={head.sub ?? ""} onPress={() => router.push(head.href as never)} />
               </View>
             ) : inStore ? (
-              <View testID="draw-to-lead" style={{ flexShrink: 1 }}>
+              <View testID="draw-to-lead" style={{ flexShrink: 1, minWidth: 0 }}>
                 {/* in the name's own place and size (#5523): one phrase in two small lines; read aloud whole */}
-                <Button label={t("mod.gutters.draw.toLead")} lines={t("mod.gutters.draw.toLead2")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="outline" size="phone" onPress={() => setLinkSheet(true)} />
+                <Button label={t("mod.gutters.draw.toLead")} lines={t("mod.gutters.draw.toLead2")} accessibilityLabel={t("mod.gutters.draw.toLeadFull")} variant="outline" size="phone" shrink onPress={() => setLinkSheet(true)} />
               </View>
             ) : (
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
@@ -2935,11 +2959,12 @@ function DrawCanvas() {
 
       {/* the words of the canvas — one place for all of them, always the same: under the header at the left, clear of the round buttons and of the finger; no touch
           lands on them and they take no room of the drawing (#5546, the founder's prototype) */}
-      {hintText && !gripping && !planRuler.asking && !dimOpen && !on3 && !handLoupe && !flag && covers.t > 0 ? (
+      {/* one line of words at a time (review of PR 1 №9): what was just chosen or said, else the hint; the figures over it are never covered */}
+      {!gripping && !dimOpen && !on3 && covers.t > 0 && (plateWords || (hintText && !planRuler.asking && !handLoupe && !flag)) ? (
         <View testID="draw-hint" pointerEvents="none" style={{ position: "absolute", top: covers.t + space[2], left: (at === "left" && side ? covers.l : ins.left) + space[3], right: ins.right + space[3] + panelSide, alignItems: "flex-start" }}>
-          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
-            <T v="caption" w="semibold">{hintText}</T>
-            {planRuler.ready && !planRuler.second ? <T v="caption" tone="mut">{t("mod.gutters.plan.ruler.eg")}</T> : null}
+          <View testID={plateWords ? "plate-say" : undefined} accessibilityLiveRegion="polite" style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
+            <T v="caption" w="semibold">{plateWords || hintText}</T>
+            {!plateWords && planRuler.ready && !planRuler.second ? <T v="caption" tone="mut">{t("mod.gutters.plan.ruler.eg")}</T> : null}
           </View>
         </View>
       ) : null}
@@ -2983,9 +3008,9 @@ function DrawCanvas() {
         {...away3}
         // its top is where the drawing ends (#1667, «вписать»); its height is the toast's lane above it (#1819)
         onLayout={(e) => {
-          onLay("colY", (l) => l.y + (actsNow.current && !side ? sizes.hitMin : 0))(e);
+          onLay("colY", (l) => l.y + (actsNow.current && !row ? sizes.hitMin : 0))(e);
           setBarH(Math.round(e.nativeEvent.layout.height));
-          setBarOnly(Math.round(e.nativeEvent.layout.height) - (actsNow.current && !side ? sizes.hitMin : 0));
+          setBarOnly(Math.round(e.nativeEvent.layout.height) - (actsNow.current && !row ? sizes.hitMin : 0));
         }}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1, zIndex: foldRow && at !== "top" ? z.dragged : undefined }}
       >
@@ -2997,7 +3022,7 @@ function DrawCanvas() {
           testID="draw-chips-block"
           pointerEvents={foldRow ? "none" : "box-none"}
           onLayout={(e) => {
-            onLay("sumY", (l) => l.y + (actsNow.current && side ? sizes.hitMin : 0))(e);
+            onLay("sumY", (l) => l.y + (actsNow.current && row ? sizes.hitMin : 0))(e);
             setSumH(Math.round(e.nativeEvent.layout.height));
           }}
           style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }]}
@@ -3017,11 +3042,10 @@ function DrawCanvas() {
           <ActionRow
             width={twin ? lay.current.tbW : undefined}
             tight={row}
-            start={twin && !beside}
             // 820 / 1280: the length is in the column beside — one place to edit it
             onLength={canSave && !wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
             onDelete={doDelete}
-            deleteLabel={t(pickedC ? "mod.gutters.draw.cornerSplit" : capPicked ? "mod.gutters.draw.capDelete" : "mod.gutters.draw.delete")}
+            deleteWord={pickedC ? t("mod.gutters.draw.cornerSplitShort") : capPicked ? t("mod.gutters.draw.capDelete") : undefined}
           />
         ) : null}
         </View>
@@ -3049,7 +3073,7 @@ function DrawCanvas() {
           onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width), hh = Math.round(e.nativeEvent.layout.height); setFloatSize((o) => (o.w === w && o.h === hh ? o : { w, h: hh })); }}
           style={{
             position: "absolute", flexDirection: "row", alignItems: "center", gap: space[2],
-            right: floatR + panelSide,
+            ...(floatStart ? { left: floatL } : { right: floatR + panelSide }),
             bottom: floatB,
           }}
         >

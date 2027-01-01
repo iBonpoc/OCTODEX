@@ -159,7 +159,9 @@ exports.run = async (h) => {
   await crop();
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the picture is under the line at once");
   h.expect((await tid("plan-photo").count()) === 0 && (await tid("draw-toolbar").count()) === 0, "no step between: the same ruler is asked");
-  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1 && (await tid("draw-3d-toggle").count()) === 0, "no 3D while the photo waits for its ruler");
+  const menu3 = async () => { await tid("draw-who").getByRole("button").click(); await tid("draw-who-help").waitFor({ timeout: 4000 }); const n = await tid("draw-who-3d").count(); await pressEscUntilClosed(p); return n; };
+  await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the photo lies on the plan");
+  h.expect((await menu3()) === 0, "no «Показать в 3D» in «⋯» while the photo waits for its ruler");
   await stands();
   await h.shot("1-under-lines");
   await trace([60, 440], [180, 440]);
@@ -187,7 +189,7 @@ exports.run = async (h) => {
   h.expect(JSON.stringify((await runs(two)).map((e) => e.geom)) === line, "the line stays");
   await pressUndo(p, "Фото заменено");
   await waitFor(async () => (await row(two))?.underlay?.photoId === id0 && /Линейка 40′/.test(await labels()), "«Вернуть»: the picture before and its ruler");
-  h.expect((await tid("draw-3d-surface").count()) === 0 && (await tid("draw-3d-toggle").count()) === 0, "the plan stays");
+  h.expect((await tid("draw-3d-surface").count()) === 0 && (await menu3()) === 1, "the plan stays, «Показать в 3D» is back in «⋯»");
   await sheetGone(p);
 
   // the ruler's points too near each other (a deep zoom): said in the window, nothing is lost; an end moved off — taken

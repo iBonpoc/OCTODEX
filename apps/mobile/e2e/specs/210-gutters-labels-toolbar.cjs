@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-more").count()) === 0 && (await tid("draw-redo").count()) === 1, "«Вперёд» on the toolbar, no «Ещё»");
-  h.expect(!(await binOn(p)), "nothing picked: the bin is there, disabled (#1274)");
+  h.expect(!(await binOn(p)), "nothing picked: no bin (#5523)");
   // the total is on «Просмотр замера» now (#700): nothing under the drawing
   h.expect((await tid("draw-money").count()) === 0 && (await tid("draw-total").count()) === 0, "no total under the drawing");
   const b = await p.getByTestId("draw-surface").boundingBox();
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await stroke([x0, y0], [x1, y0]);
   await stroke([x1, y0], [x1, y1]);
   await waitFor(async () => (await svg().locator('[id^="c:"]').count()) === 1, "a corner");
-  h.expect((await binOn(p)), "something picked: the bin is active (#687, #1274)");
+  h.expect((await binOn(p)), "something picked: the bin is in the row over the toolbar (#687, #5523)");
   // no cloud when all is saved and sent (#1274, founder 12.11): the data is saved, nothing is drawn for it at the top
   await savedOnce(p);
   h.expect((await tid("draw-offline").count()) === 0, "all saved: no save mark at the top (#4129: no no-network banner)");

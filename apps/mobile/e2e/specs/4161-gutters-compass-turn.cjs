@@ -3,7 +3,7 @@
  * 33-gutters-windows С4. Every view.
  * - north up — no compass; each turn — the next side counter-clockwise: the compass's value says «восток», «юг», «запад», then north — it is gone;
  * - after each turn the whole drawing is on the canvas — its marks and its labels inside the canvas, under the header (both reviewers 11.12);
- * - from 820: one toast for the series of presses, not a stack; nothing of the drawing under the round buttons;
+ * - from 820: one toast for the series of presses, not a stack; the drawing keeps its distance from the round buttons;
  * - the turn is the view's only: the stored drawing is the same.
  * Finds things by testID; waits on what it checks.
  */
@@ -52,9 +52,9 @@ exports.run = async (h) => {
     let at = null;
     for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.5) break; await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }
     h.expect(Math.abs((((at - want[side]) % 360) + 540) % 360 - 180) < 0.5, `${side} on top: the canvas turned to ${want[side]}° (${at?.toFixed(1)}°)`);
-    // fingers leave the view where they let it go: «Весь рисунок» takes it in at that turn
+    // on a phone fingers leave the view where they let it go: «Весь рисунок» takes it in at that turn
     await settle(p);
-    if (await tid("draw-fit").count()) { await tid("draw-fit").getByRole("button").click(); await settle(p); }
+    if (!wide && (await tid("draw-fit").count())) { await tid("draw-fit").getByRole("button").click(); await settle(p); }
     const out = await p.evaluate(() => {
       // the canvas itself (not its turned layer `draw-surface`: a turned box is bigger than the screen)
       const box = [...document.querySelectorAll('[data-testid="draw-canvas"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();
@@ -97,16 +97,16 @@ exports.run = async (h) => {
       return bad.join("; ");
     });
     h.expect(wrong === "", `${side} on top: the lengths outside, the downspouts' words beside their marks (${wrong})`);
-    // #5523: nothing of the drawing lies under the round buttons at the bottom right
+    // #4244, #5523: the round buttons' corner is kept as the header is — the lines 48 px off it, a label, a mark, a cap — 16 px
     const under = await p.evaluate(() => {
       const n = [...document.querySelectorAll('[data-testid="draw-float"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
       if (!n) return "";
       const near = (sel, g) => [...document.querySelectorAll(sel)].map((e) => ({ id: e.id || e.tagName, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0 || r.height > 0)
         .filter(({ r }) => r.right >= n.left - g && r.bottom >= n.top - g).map(({ id, r }) => `${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} by ${Math.round(n.left)},${Math.round(n.bottom)}`);
       const svg = '[data-testid="draw-svg"]';
-      return [...near(`${svg} line:not([id^=halo])`, 0), ...near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 0)].join("; ");
+      return [...near(`${svg} line:not([id^=halo])`, 48), ...near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 16)].join("; ");
     });
-    h.expect(under === "", `${side} on top: nothing of the drawing under the round buttons (${under})`);
+    h.expect(under === "", `${side} on top: the drawing keeps its distance from the round buttons (${under})`);
     const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
     if (wide) h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);
