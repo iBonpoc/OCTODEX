@@ -1591,7 +1591,7 @@ export function StoreProvider({
     const next = [...add(before)];
     rejectedRef.current = next;
     // #5505, #5618: the card this one took the place of does not come back from the queue; what was saved over the refused save is known by its card
-    outboxRef.current = madeOver(withoutCards(outboxRef.current, (c) => before.some((x) => x.id === c.id) && !next.some((x) => x.id === c.id)), item, next.filter((x) => !before.some((b) => b.id === x.id)).map((x) => x.id), whoRef.current);
+    outboxRef.current = madeOver(withoutCards(outboxRef.current, (c) => before.some((x) => x.id === c.id) && !next.some((x) => x.id === c.id)), item, next.filter((x) => !before.some((b) => b.id === x.id)).map((x) => x.id), whoRef.current, behind);
     // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
     const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
     deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
@@ -1739,12 +1739,13 @@ export function StoreProvider({
           const from = sent?.estimate ? (item.op.k === "estimate.save" ? item.op.base : undefined) : before ?? undefined;
           const base = sent?.estimate ? sent.estimate.base : estId && before ? await estimateBaseAfter(estId, w.userId) : null;
           if (estId && base && !stale(gen)) {
-            const rebased = rebaseEstimateSaves(outboxRef.current, w, estId, base, from);
+            const rebased = rebaseEstimateSaves(outboxRef.current, w, estId, base, from, item);
             if (rebased !== outboxRef.current) {
               outboxRef.current = rebased;
               setOutbox(outboxRef.current);
             }
-            const known = withEstimateBase(dbRef.current, estId, base);
+            // #5618: sent again from a card — its lines are not on the phone until the estimate is read: the version is not the phone's either
+            const known = item.resent === undefined ? withEstimateBase(dbRef.current, estId, base) : dbRef.current;
             if (known !== dbRef.current) {
               dbRef.current = known;
               setDb(known);
@@ -1919,7 +1920,7 @@ export function StoreProvider({
                 continue;
               }
               if (how === "retry" && theirs) {
-                outboxRef.current = rebaseEstimateSaves(outboxRef.current, w, item.op.id, theirs.base, item.op.base);
+                outboxRef.current = rebaseEstimateSaves(outboxRef.current, w, item.op.id, theirs.base, item.op.base, item);
                 setOutbox(outboxRef.current);
                 if (!still()) break;
                 continue;
@@ -2289,7 +2290,7 @@ export function StoreProvider({
   /* ---------- mutations ---------- */
   /** Apply locally; in cloud mode record the op; return undo. */
   const mutate = useCallback(
-    (label: string, fn: (d: DB) => DB, op?: Op, how?: { now?: true }): GuardedUndo => {
+    (label: string, fn: (d: DB) => DB, op?: Op, how?: { now?: true; /** OwnedItem.resent */ resent?: string }): GuardedUndo => {
       // #4986: another person's deal of a salesman is not his to change — not applied, not queued (the server refuses it,
       // a «0 rows» write would vanish from the queue without a word)
       if (op && opOnForeignDeal(dbRef.current, op)) return NO_UNDO;
@@ -2314,9 +2315,9 @@ export function StoreProvider({
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
         // a module's op: the core records it changed (the first stroke on a lead moves the lead) — its own data has its own layer
         const touched = touchedBy(prev, op.k === "module.op" ? { ...next, moduleData: prev.moduleData } : next);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}), ...(op.k === "estimate.save" ? { marksTried: true as const } : {}) };
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}), ...(how?.resent !== undefined ? { resent: how.resent } : {}), ...(op.k === "estimate.save" ? { marksTried: true as const } : {}) };
         if (touched) runTouched.current.set(oid, touched);
-        const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
+        const at = how?.resent !== undefined ? -1 : coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
           replaced = outboxRef.current[at]!;
           runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
@@ -3108,7 +3109,7 @@ export function StoreProvider({
         for (const id of chain) if (store.restoreTrash(id) !== "back") return false;
         // what it makes comes with the read after it, as a restored record of another phone
         takenCards.current.add(taken);
-        for (const x of [op, ...rest]) mutate("trash.resend", (d) => ({ ...d }), x);
+        for (const x of [op, ...rest]) mutate("trash.resend", (d) => ({ ...d }), x, { resent: taken });
         dismissRejected(rid);
         return true;
       },

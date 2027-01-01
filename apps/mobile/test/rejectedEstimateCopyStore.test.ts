@@ -262,4 +262,28 @@ describe("unit:rejectedEstimateCopyStore — #2478", () => {
     expect(kept(r)).toEqual(["72", "73"]);
     expect(JSON.parse(storage.get("octo.cloud.v1.rejected")!)).toHaveLength(2);
   }, 40_000);
+  it("#5618 С4: the edits of a card sent again wait in the queue, then others are typed — neither replaces the other; both refused — both cards", async () => {
+    const seed = company();
+    const e = seed.estimates.find((x) => x.doc && x.status === "draft") ?? signedDoc(seed);
+    const at = (q: string, savedAt: string) => ({ ...e.doc!, savedAt, options: e.doc!.options.map((o, i) => (i ? o : { ...o, lines: o.lines.map((l, j) => (j ? l : { ...l, quantity: q })) })) });
+    const base = { versionId: "v0", rowVersion: 1 };
+    const live = { ...seed, estimates: seed.estimates.map((x) => (x.id === e.id ? { ...x, serverVersion: base } : x)) };
+    const op = { k: "estimate.save", id: e.id, versionId: "v-77", base, customerId: e.customerId, propertyId: e.propertyId, title: "T", doc: at("77", "2026-12-26T10:00:01.000Z"), costs: {}, totalCents: 1, depositCents: 0, marginPct: null };
+    storage.set("octo.cloud.v1.rejected", JSON.stringify([{ id: `trash-u1-est-${e.id}~old`, owner: OWNER, kind: "estimate.save", what: "change", href: "/settings/trash", reason: "customer_in_trash", error: "x", at: new Date().toISOString(), again: { parent: { kind: "customer", id: e.customerId }, op } }]));
+    const r = await signedIn(live);
+    expect((valueOf(r).resendAfterTrash as (id: string) => boolean)(`trash-u1-est-${e.id}~old`)).toBe(true);
+    await settle();
+    valueOf(r).saveEstimate({ id: e.id, customerId: e.customerId, propertyId: e.propertyId, title: "T", doc: at("84", "") });
+    await settle();
+    const no = () => Object.assign(new Error("no"), { message: "no", status: 400, code: "22023", hint: "property_deleted" });
+    const kept = () => (valueOf(r).rejectedOps as { estimateEdit?: { doc: EstimateDoc } }[]).flatMap((x) => (x.estimateEdit ? [String(x.estimateEdit.doc.options[0]!.lines[0]!.quantity)] : []));
+    for (let k = 0; k < 14 && kept().length < 2; k++) {
+      await tick();
+      server.sends.splice(0).forEach((x) => x.d.reject(no()));
+      await settle();
+      server.loads.splice(0).forEach((d) => d.resolve(live));
+      await settle();
+    }
+    expect(kept()).toEqual(["77", "84"]);
+  }, 40_000);
 });

@@ -11,7 +11,7 @@
 import type { Op } from "@/cloud/ops";
 import { createdBy, createdOf, isMoneyOp } from "./outboxDeps";
 import { changesClient } from "./estimateClient";
-import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
+import { mineOf, sameRun, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
 import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
@@ -316,23 +316,28 @@ const ONE = "~";
 export const cardRecordId = (id: string): string => id.split(ONE)[0]!;
 /**
  * #5618: a save of an estimate is refused — the person's later saves of it still in the queue were made over it (each carries the whole estimate):
- * marked, so that the card of one of them takes the place of this one's. Not marked — not known to hold these edits: both cards stay. One that
- * changed the client has its own chain (estimateClient.dropClientSave): what is left behind it was made from another client's lines
+ * marked, so that the card of one of them takes the place of this one's. Not marked — not known to hold these edits: both cards stay. A change of
+ * the client (`gone` — what left the queue with it) has its own chain (estimateClient.dropClientSave): what is left behind it was made from another
+ * client's lines. One sent again from a card was not on the screen: nothing typed since was made over it (sameRun)
  */
-export function madeOver(items: readonly OwnedItem[], item: OwnedItem, cards: readonly string[], who: Owner | null): OwnedItem[] {
+export function madeOver(items: readonly OwnedItem[], item: OwnedItem, cards: readonly string[], who: Owner | null, gone: readonly OwnedItem[] = []): OwnedItem[] {
   const op = item.op;
-  if (op.k !== "estimate.save" || !cards.length || changesClient(op)) return items as OwnedItem[];
+  if (op.k !== "estimate.save" || !cards.length || changesClient(op) || gone.some((x) => changesClient(x.op))) return items as OwnedItem[];
   const at = op.doc?.savedAt ?? "";
-  const mine = new Set(mineOf(items, who).filter((x) => x.op.k === "estimate.save" && x.op.id === op.id && !!at && (x.op.doc?.savedAt ?? "") > at).map((x) => x.id));
+  const mine = new Set(mineOf(items, who).filter((x) => x.op.k === "estimate.save" && x.op.id === op.id && x.id !== item.id && sameRun(x, item) && !!at && (x.op.doc?.savedAt ?? "") >= at).map((x) => x.id));
   return mine.size ? items.map((x) => (mine.has(x.id) ? { ...x, over: [...new Set([...(x.over ?? []), ...(item.over ?? []), ...cards])] } : x)) : (items as OwnedItem[]);
 }
+/** whose estimate a card of a refused save is */
+const estimateOf = (r: RejectedOp): string => (r.again?.op.k === "estimate.save" ? r.again.op.id : undefined) ?? /^\/estimate\/([^/?]+)$/.exec(r.href)?.[1] ?? cardRecordId(r.id);
+/** #5618: the save time of the document a card keeps — which save it was (features/estimate/autosave.ownCard) */
+export const savedAtOf = (r: Pick<RejectedOp, "again" | "estimateEdit">): string | undefined => (r.again?.op.k === "estimate.save" ? r.again.op.doc : r.estimateEdit?.doc)?.savedAt;
 /** what a card of a refused estimate save holds, as one text; none — another card, or one that holds more than the save (a deposit made after it) */
 function editsOf(r: RejectedOp): string | undefined {
   const op = r.again && !r.again.rest?.length && r.again.op.k === "estimate.save" ? r.again.op : undefined;
   const e = op ?? r.estimateEdit;
   if (r.kind !== "estimate.save" || !e?.doc) return undefined;
   const { savedAt: _s, ...doc } = e.doc;
-  return JSON.stringify([!!op, r.href, e.title, e.customerId, e.propertyId, e.leadId ?? null, e.templateId ?? null, doc, e.costs ?? {}]);
+  return JSON.stringify([!!op, estimateOf(r), e.title, e.customerId, e.propertyId, e.leadId ?? null, e.templateId ?? null, doc, e.costs ?? {}]);
 }
 function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
   const op = item.op;
@@ -555,14 +560,11 @@ export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: 
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
   const replaced = (x: RejectedOp) => x.id === rej.id || ((!!rej.orderEdit || !!rej.orderUndone) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
-  // #5505: a later save over the same version carries the earlier one's edits too — one card. Another version under it — they are not in it: both stay
-  const [a, b] = [rej.estimateEdit?.base, (x: RejectedOp) => x.estimateEdit?.base];
-  const earlier = (x: RejectedOp) => !!a && b(x)?.versionId === a.versionId && b(x)?.rowVersion === a.rowVersion && rej.reason === "estimate_changed_meanwhile" && x.reason === rej.reason && x.href === rej.href && sameOwner(x.owner ?? null, rej.owner ?? null);
   // #5618: this save was made over the refused one, or the very same edits are refused again — nothing of that card is only there
   const edits = editsOf(rej);
   const mine = (x: RejectedOp) => (!x.owner && !rej.owner) || sameOwner(x.owner ?? null, rej.owner ?? null);
-  const held = (x: RejectedOp) => mine(x) && (!!rej.over?.includes(x.id) || (!!edits && cardRecordId(x.id) === cardRecordId(rej.id) && editsOf(x) === edits));
-  return [...list.filter((x) => !replaced(x) && !earlier(x) && !held(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
+  const held = (x: RejectedOp) => mine(x) && (!!rej.over?.includes(x.id) || (!!edits && editsOf(x) === edits));
+  return [...list.filter((x) => !replaced(x) && !held(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const [a, b] = [old.orderUndone, rej.orderUndone];

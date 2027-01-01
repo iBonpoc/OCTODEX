@@ -15,6 +15,7 @@
  * С13. ДАНО отказ пришёл после «✕», правки есть только на карточке КОГДА потом сохранили другие правки ТОГДА карточка на месте.
  * С14. ДАНО отказ не из-за клиента, адреса или лида КОГДА исправили и «Готово» ТОГДА отправлено, карточка не мешает.
  * С15. ДАНО карточка — единственная копия правок КОГДА отклонены другие правки той же сметы ТОГДА обе карточки на месте (#5618).
+ * С16. ДАНО под экраном карточки открыт редактор, который уже сохранял сам КОГДА с карточки отправили прежние правки и сервер их отклонил ТОГДА их новая карточка остаётся: редактор закрывает только свои (#5618).
  * The server is put in by the browser (page.route), as in 5526: it counts row_version and refuses an old base.
  */
 const { settle } = require("../settle.cjs");
@@ -329,8 +330,32 @@ exports.run = async (h, { BASE }) => {
   await until(() => qtyOf(e()) === "85", "С14 put right, «Готово»: sent, the card is not asked to go first");
   h.expect((await has77()) && (await cards()) === 2, "С15 only its own card went");
 
-  // С12
+  // С16: an older refusal (the client was deleted, he is back) with a 78 that is nowhere else; the editor saves itself, then the 78 is sent again
+  // from its card over the editor and refused — another version is there
+  await p.evaluate(([est, op]) => {
+    const key = "octo.cloud.v1.rejected";
+    const list = JSON.parse(localStorage.getItem(key) || "[]").filter((r) => !r.estimateEdit);
+    localStorage.setItem(key, JSON.stringify([...list, { id: `trash-x-est-${est}~old`, owner: list[0]?.owner ?? op.owner, kind: "estimate.save", what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", error: "x", at: new Date().toISOString(), again: { parent: { kind: "customer", id: op.customerId }, op } }]));
+  }, [EST, { k: "estimate.save", id: EST, versionId: id("7"), base: { versionId: VER, rowVersion: e().row }, customerId: CU, propertyId: PR, title: e().title, doc: { ...doc(78), savedAt: new Date(Date.now() - 60_000).toISOString() }, costs: {}, totalCents: 70200, depositCents: 0, marginPct: null, owner: { userId: UID, companyId: CO } }]);
+  await p.reload();
   await openLine(85);
+  await qty().fill("86");
+  await until(() => qtyOf(e()) === "86", "С16 the editor saved itself");
+  const has78 = (k) => p.evaluate((how) => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => (how === "new" ? r.estimateEdit : r.again?.op)?.doc.options[0].lines[0].quantity === "78"), k);
+  h.expect(await has78("old"), "С16 the older card is there");
+  await tid("ue-refused").getByRole("button").first().click();
+  await p.waitForURL((u) => u.pathname === "/triage", { timeout: 8000 });
+  await tid(`rejected-resend-trash-x-est-${EST}~old`).click({ timeout: 8000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "78"), null, { timeout: 30_000 });
+  await rest();
+  h.expect(await has78("new"), "С16 the editor under it did not take the card for its own");
+  h.expect(qtyOf(e()) === "86", "С16 the 78 is not written over the newer version by itself");
+  await p.evaluate(() => localStorage.setItem("octo.cloud.v1.rejected", JSON.stringify(JSON.parse(localStorage.getItem("octo.cloud.v1.rejected")).filter((r) => r.reason !== "estimate_changed_meanwhile"))));
+  await p.reload();
+  const before12 = await cards();
+
+  // С12
+  await openLine(86);
   await p.evaluate(() => {
     const was = Storage.prototype.setItem;
     window.e2eFull = true;
@@ -344,7 +369,7 @@ exports.run = async (h, { BASE }) => {
   await tid("k1-write-failed").waitFor({ timeout: 30_000 });
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").filter((r) => r.reason === "estimate_changed_meanwhile").length === 1, null, { timeout: 15_000 });
   await rest();
-  h.expect((await cards()) === 3, "С12 the card is the only place of the edits: it stays");
+  h.expect((await cards()) === before12 + 1, "С12 the card is the only place of the edits: it stays");
   if (phone) h.expect(!/сохранено на телефоне|· сохранено$/.test(await tid("screen-head").innerText()), "С12 not said to be kept");
   await p.evaluate(() => { window.e2eFull = false; });
   await qty().fill("84");

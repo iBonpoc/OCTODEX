@@ -81,7 +81,7 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
-import { AUTOSAVE_MS, holdOf, isPlaceRefusal, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
+import { AUTOSAVE_MS, holdOf, isPlaceRefusal, isVersionRefusal, ownCard, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
 import { rejectReasonKey, type RejectedOp } from "@/data/outboxRejected";
 import { rejectedLabel } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
@@ -521,7 +521,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const itsCards = tplEdit ? [] : refusedSaves(store.rejectedOps, estimateId);
   // a card that was there before this screen is of other edits — never taken for the refusal of these
   const [cardsBefore] = useState(() => new Set(itsCards.map((r) => `${r.id}@${r.at}`)));
-  const refusedCard = savedHere ? itsCards.find((r) => !cardsBefore.has(`${r.id}@${r.at}`)) : undefined;
+  /** the save times of what this screen has saved by itself */
+  const ownSaves = useRef(new Set<string>());
+  const refusedCard = savedHere ? itsCards.find((r) => !cardsBefore.has(`${r.id}@${r.at}`) && ownCard(r, ownSaves.current)) : undefined;
   const refused = refusedCard && isVersionRefusal(refusedCard) ? refusedCard : undefined;
   /** …for another reason (the client merged, the address deleted, the lead in «Корзина»): the card stays, it has the way out; the same save is not repeated by itself */
   const noPlace = refusedCard && !refused ? refusedCard : undefined;
@@ -1656,6 +1658,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       return false;
     }
     const over = store.queue.some((q) => q.saveOf === estimateId) ? saves.current.over : { mark: baseSavedAt, server: baseServer, from: clientFrom };
+    ownSaves.current.add(markOf(now));
     saves.current = { snap, any: true, linked: saves.current.linked || done.linked, ...(over ? { over } : {}) };
     // the screen goes on from what is saved: the next save is over this one, the phone's copy of the edits is not needed
     dropDraft();

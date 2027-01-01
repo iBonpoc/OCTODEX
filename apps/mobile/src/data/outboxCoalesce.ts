@@ -57,7 +57,8 @@ function saveAt(items: readonly OwnedItem[], op: SaveOp, who: Owner, inFlight: s
     const x = items[i]!;
     const o = x.op;
     if (o.k !== "estimate.save" || o.id !== op.id) continue;
-    if (x.id === inFlight || x.tried || !x.marksTried || !x.owner || !sameOwner(x.owner, who)) return -1;
+    // #5618: one sent again from a card: the newer one was typed without seeing it — never in its place
+    if (x.resent !== undefined || x.id === inFlight || x.tried || !x.marksTried || !x.owner || !sameOwner(x.owner, who)) return -1;
     if (o.auto || op.auto || o.drawing || op.drawing || !sameBase(o.base, op.base) || clientFromOf(o, op) === null) return -1;
     // no version yet — this save MAKES the estimate: moved behind «do not service» or the trash of its client, address or lead it would be refused
     const makes = !o.base;
