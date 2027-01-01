@@ -4330,9 +4330,6 @@ export const ru = {
   "mod.gutters.card.noEstHere": "Без сметы из замера",
   "mod.gutters.card.kindLead": "Лид",
   "mod.gutters.card.kindClient": "Клиент",
-  "mod.gutters.card.kindM": "Замер",
-  "mod.gutters.card.kindMLead": "Замер · лид",
-  "mod.gutters.card.kindMClient": "Замер · клиент",
   // #4364 PR-В (the founder 13.12: «не вижу, как создать смету из чертежа»): the step said by its goal
   "mod.gutters.now.needLead": "Чтобы сделать смету, выберите клиента",
   "mod.gutters.now.needLeadTech": "Замер без клиента — клиента привяжет офис",

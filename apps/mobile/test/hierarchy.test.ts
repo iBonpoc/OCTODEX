@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import { activeSection, navContext } from "../src/nav/hierarchy";
+import { registerModule, type ModuleDef } from "../src/modules/registry";
 import { tabOf } from "../src/nav/sections";
 import { litSection } from "../src/nav/tabBarRule";
 
 const db = makeSeed();
+// the module's own description is all the core knows of it (the real one pulls React Native)
+registerModule({ key: "gutters", nameKey: "mod.gutters.list.tab", places: { tab: () => [{ id: "list", labelKey: "mod.gutters.list.tab", icon: "note", href: "/module/gutters/list" }], settings: () => [{ id: "settings", labelKey: "mod.gutters.list.tab", href: "/module/gutters/settings" }, { id: "prices", labelKey: "mod.gutters.list.tab", href: "/module/gutters/prices" }] } } as unknown as ModuleDef);
 const label = (c: ReturnType<typeof navContext>) => (c.up ? ("key" in c.up.label ? c.up.label.key : c.up.label.text) : null);
 
 describe("navigation hierarchy: back = one level up", () => {
@@ -177,5 +180,23 @@ describe("#3228: «назад» — where you came from; «Ещё» and «Рас
   it("«Расходы» (/money) opened over «Ещё» lights «Деньги»", () => {
     const own = activeSection("/money", {}, db, "director");
     expect(tabOf(litSection("money", own, "more"), "director")).toBe("finance");
+  });
+});
+
+describe("«‹» always says where it goes (#5562): every screen with a «back» has its parent", () => {
+  it("a module's screens: the measurement → its list; the settings and prices → the module's page; a section → the settings", () => {
+    expect(navContext("/module/gutters/view", { m: "x" }, db, "director").up).toEqual({ href: "/module/gutters/list", label: { key: "mod.gutters.list.tab" } });
+    for (const s of ["settings", "prices"]) expect(navContext(`/module/gutters/${s}`, {}, db, "director").up, s).toEqual({ href: "/company/modules/gutters", label: { key: "mod.gutters.list.tab" } });
+    expect(navContext("/module/gutters/settings-gutter", {}, db, "director").up?.href).toBe("/module/gutters/settings");
+    // the module's tab is a root: no «back» of its own
+    expect(navContext("/module/gutters/list", {}, db, "director").up).toBeUndefined();
+  });
+  it("«Изменение заказа» → its job; «Возврат» (credit note) → its job; unknown ids → their lists", () => {
+    const job = db.jobs[0]!;
+    const with_ = { ...db, changeOrders: [{ id: "co1", jobId: job.id }], creditNotes: [{ id: "cn1", jobId: job.id }] } as unknown as typeof db;
+    expect(navContext("/change-order/co1", {}, with_, "director").up?.href).toBe(`/job/${job.id}`);
+    expect(navContext("/change-order/none", {}, db, "director").up?.href).toBe("/jobs");
+    expect(navContext("/credit-note/cn1", {}, with_, "director").up?.href).toBe(`/job/${job.id}`);
+    expect(navContext("/credit-note/none", {}, db, "director").up?.href).toBe("/invoice");
   });
 });

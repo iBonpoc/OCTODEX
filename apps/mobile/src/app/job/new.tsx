@@ -182,7 +182,7 @@ export default function NewJob() {
 
   return (
     <>
-    <Screen form title={t("job3.newJob")} help={help} back={guard.back}>
+    <Screen form title={t("job3.newJob")} help={help} back={guard.back} creating>
       <SectionTitle title={t("job3.new.client")} required />
       {client ? (
         <Card>
