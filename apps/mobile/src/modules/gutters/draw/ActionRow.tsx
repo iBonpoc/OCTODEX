@@ -4,26 +4,28 @@
  * (a corner is taken apart, an End Cap comes off; the gutters stay) it says so in words.
  */
 import { View } from "react-native";
-import { font, size, space } from "@octo/design-tokens";
+import { component, font, size, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/controls";
 import { textWidth } from "../canvas/labels";
 
-export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, width, tight, phone, room }: { /** the width the row may take, px: two words that do not stand in it — the bin is its picture, its word read aloud */ room?: number; /** 40 high, lying on its side too (rule 3) */ phone?: boolean; onLength?: () => void; /** «Добавить угол» in the middle of the picked gutter */ onCorner?: () => void; /** the picked free end: on from it with the aim */ onGoOn?: () => void; onDelete: () => void; /** what the bin does, when it is not «Удалить» */ deleteWord?: string; /** as wide as the toolbar under it; none — the row's own place */ width?: number; /** beside the toolbar (at a side, a phone on its side): as wide as its words, not across the screen */ tight?: boolean }) {
+export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, width, tight, phone, room }: { /** the width the row may take, px: two words that do not stand in it — the bin and «End Cap», «Убрать End Cap» read aloud: the word is what tells it from «Удалить» */ room?: number; /** 40 high, lying on its side too (rule 3) */ phone?: boolean; onLength?: () => void; /** «Добавить угол» in the middle of the picked gutter */ onCorner?: () => void; /** the picked free end: on from it with the aim */ onGoOn?: () => void; onDelete: () => void; /** what the bin does, when it is not «Удалить» */ deleteWord?: string; /** as wide as the toolbar under it; none — the row's own place */ width?: number; /** beside the toolbar (at a side, a phone on its side): as wide as its words, not across the screen */ tight?: boolean }) {
   const { t } = useI18n();
   const size1 = phone ? ("phone" as const) : undefined;
   const wide = (x: string, pic = 0) => textWidth(x, font.size.button, 0) + 2 * space[4] + pic;
   const both = !deleteWord || !onGoOn || !room || wide(t("mod.gutters.trace.goOnShort")) + space[2] + wide(deleteWord, size.iconMd + space[2]) <= room;
+  // the three of a picked gutter: the corner's word is short where the whole one would push the row over the toolbar
+  const all = !room || !onLength || wide(t("mod.gutters.draw.length")) + wide(t("mod.gutters.trace.addCorner")) + component.button.phone + 3 * space[2] <= room;
   const more = onCorner ?? onGoOn; // (a gutter is picked, or its free end: one of the two)
   return (
     <View testID="draw-actions" pointerEvents="box-none" style={{ height: size.hitMin, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space[2], ...(width ? { width, alignSelf: "center" } : { alignSelf: tight ? undefined : "stretch" }) }}>
       {/* what is done to it, and apart from that — the bin (a row, not a column of buttons: DS §7.5) */}
       <View pointerEvents="box-none" style={{ flexGrow: tight ? 0 : 1, flexShrink: 1, flexDirection: "row", gap: space[2] }}>
       {onLength ? <Button grow={!tight} testID="draw-length" variant="over" size={size1} label={t("mod.gutters.draw.length")} onPress={onLength} /> : null}
-      {more ? <Button grow={!tight} testID={onCorner ? "draw-add-corner" : "draw-go-on"} variant="over" size={size1} label={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOnShort")} accessibilityLabel={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOn")} onPress={more} /> : null}
+      {more ? <Button grow={!tight} testID={onCorner ? "draw-add-corner" : "draw-go-on"} variant="over" size={size1} label={t(onCorner ? (all ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.addCornerShort") : "mod.gutters.trace.goOnShort")} accessibilityLabel={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOn")} onPress={more} /> : null}
       </View>
       <View testID="draw-delete">
-        {deleteWord && both ? <Button variant="over" size={size1} icon="trash" label={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={deleteWord ?? t("mod.gutters.draw.delete")} onPress={onDelete} />}
+        {deleteWord ? <Button variant="over" size={size1} icon="trash" label={both ? deleteWord : t("mod.gutters.pr.p.end_cap")} accessibilityLabel={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={onDelete} />}
       </View>
     </View>
   );

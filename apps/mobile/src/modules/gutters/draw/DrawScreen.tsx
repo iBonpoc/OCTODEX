@@ -70,7 +70,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
+import { autoDownspouts, commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
 import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
@@ -137,7 +137,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
-import { aimWord, endsFree, leadTo, ledStep, notYet, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
+import { aimWord, endsFree, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -678,9 +678,12 @@ function DrawCanvas() {
       // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
       // with «Вернуть» — the edit stays, what the program did does not (#1246, #5149; canvas/dsUndo.ts)
       // (the line led by the aim has them from its first side, as one by the pencil — the sheet does not draw them yet: `seen`, #5523)
-      const open = !!penRef.current?.from && !!penNow(next, penRef.current);
-      const step = quiet || (open && aiming.current) ? null : dsStep(prev, made, next);
-      if (step) announceDs.current(next.downspouts.length, step);
+      const was = penRef.current?.from ? penRef.current : null, open = !!was && !!penNow(next, was);
+      // the edit took the line's end away: over with it, what came with the line is said now
+      const rest = was && !open && aiming.current ? penLine(prev, was).runs.find((id) => next.runs.some((x) => x.id === id)) : undefined;
+      const step = quiet ? null : (rest && ledStep(was!.base, next, rest)) || dsStep(prev, made, next);
+      const mute = !!step && open && aiming.current && onLine(step, lineOf(next, was!.from!.id)); // (another line's — said at once)
+      if (step && !mute) announceDs.current(next.downspouts.length, step);
       // a downspout put by the program must not stand unseen: the layer of downspouts is switched on (#1246 review)
       if (next.downspouts.length > prev.downspouts.length && !cur.current.layers.ds) setLayers((x) => ({ ...x, ds: true }));
       setHint(null);
@@ -696,7 +699,8 @@ function DrawCanvas() {
       // the drawing goes into the phone's copy of the data on every finished edit, and the address names the
       // measurement now — a reload, an update or a killed app opens this one, not a new empty one
       cur.current = { ...cur.current, drawing: shown };
-      if (!open && penRef.current?.from) { penRef.current = null; setPenKept(null); } // an edit by hand took the line's end: it is over
+      if (was && !open) { penRef.current = null; setPenKept(null); } // an edit by hand took the line's end: it is over
+      else if (was && step && !mute && !aiming.current) { penRef.current = { ...was, base: shown }; setPenKept(penRef.current); } // said already, with the pencil in hand: not once more at the end
       book.put(shown, penRef.current);
       nameIt();
       flush();
@@ -1295,7 +1299,7 @@ function DrawCanvas() {
     measurementId: m?.id, plan: planKept, seen: planPhoto.seen, canSave, fmt: ch.lenFormat, loupe: loupeOf,
     canvas: {
       now: () => ({ drawing: cur.current.drawing, hist: histRef.current }),
-      put: (d, h) => { if (winRef.current) saveWin(); setHist(h); cur.current = { ...cur.current, drawing: setDrawing(d) }; nameIt(); flush(); },
+      put: (d, h) => { if (winRef.current) saveWin(); setHist(h); cur.current = { ...cur.current, drawing: setDrawing(d) }; /* another scale: the led line goes on from its gutter's end, a point alone has no place any more */ const led = penRef.current; if (led) keepPen(led.from ? penNow(cur.current.drawing, { ...led, base: cur.current.drawing }) : null); nameIt(); flush(); },
       at: planAt,
       withDs: autoDs && canSave ? (d, prev) => followHouse(cur.current.drawing, commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() })) : null,
       storedDs: () => (m ? drawingOf(gutterData(storeRef.current.db), m.id).downspouts : []),
@@ -1335,6 +1339,7 @@ function DrawCanvas() {
             pickedEnd: endPicked,
             pickedCorner,
             pickedSign,
+            led: ledRuns,
             lift: lifted,
             // О3: the colour is never the only sign — every run's label says its storey
             lenWithStory: true,
@@ -1356,7 +1361,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [seen, view, size, turnRad, selected, endPicked, pickedCorner, pickedSign, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
+    [seen, view, size, turnRad, selected, endPicked, pickedCorner, pickedSign, ledRuns, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
   );
   sceneRef.current = scene;
   if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
@@ -1804,8 +1809,10 @@ function DrawCanvas() {
     commit(removeElement(drawing, selected));
     setSelected(null);
     const gone = selected;
+    // what the program put instead of it goes as it comes back: a pipe more than before would be counted
+    const had = new Set(before.downspouts.map((x) => x.id)), instead = new Set(cur.current.drawing.downspouts.filter((x) => x.auto && !had.has(x.id)).map((x) => x.id));
     // «Отменить» puts back what was deleted and keeps what was drawn since
-    toast.show(t("mod.gutters.draw.deleted"), localUndo(() => commit(restoreRemoved(cur.current.drawing, before, gone), cur.current.drawing, true))); // put back as it was: no recount (#1264)
+    toast.show(t("mod.gutters.draw.deleted"), localUndo(() => { const now = cur.current.drawing; commit(restoreRemoved({ ...now, downspouts: now.downspouts.filter((x) => !instead.has(x.id)) }, before, gone), now, true); })); // put back as it was: no recount (#1264)
   };
   /* ---------- tracing with the aim (#5523; spec 91 С8–С15) ---------- */
   const keepPen = (x: Pen | null) => {
@@ -1840,7 +1847,9 @@ function DrawCanvas() {
       const id = Crypto.randomUUID();
       const next = addDownspout(d, id, a.p, tolIn(), dsFor(cur.current.ch, cur.current.newDef), cur.current.ch, { runId: a.run.id });
       if (next === d) return null;
-      commit(next);
+      // on the line still led its automatic one is not seen: it gives way to the hand's at once (the same count as ever, for this line alone)
+      const o = autoNow(), line = led?.from ? lineOf(next, led.from.id) : null;
+      commit(o && line?.has(a.run.id) && next.runs.some((x) => line.has(x.id) && x.attrs.dsAuto) ? autoDownspouts(next, o, undefined, true, line) : next, d, false, undefined, true);
       haptics.medium();
       setFresh(id);
       if (led) setTool("line"); // the line is still led: on with it
@@ -2676,7 +2685,7 @@ function DrawCanvas() {
     // (the view of this commit is on the screen a frame later: what the aim is held by is read then)
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const now = aimed.current, a = now?.aim;
-      if (!aiming.current || fingerDown.current || glide.current !== null || !now || !a || a.kind === "free" || cur.current.selected) return;
+      if (!aiming.current || restAt.current /* just finished: the sheet is free to go from that end */ || fingerDown.current || glide.current !== null || !now || !a || a.kind === "free" || cur.current.selected) return;
       glideTo(a.p, motion.durFast);
     }));
   };
@@ -2982,7 +2991,7 @@ function DrawCanvas() {
     : tool === "ds" ? (hint === "ds" && !onTarget ? t("mod.gutters.trace.hint.ds") : null)
     : drawing.runs.length ? null
     : t(`mod.gutters.trace.hint.${pen ? "next" : "first"}${planShown ? "Photo" : ""}`);
-  const hintText = aimHint ? aimHint : aimHere && hint === "ds" ? null : planRuler.waits ? t(planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && (!planShown || hint === "move" || hint === "aim" || hint === "hold" || hint === "view") ? t(`mod.gutters.draw.hint.${hint === "view" && closed ? "viewClosed" : hint}`)
+  const hintText = aimHint ? aimHint : aimHere && hint === "ds" ? null : planRuler.waits ? t(planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && (!planShown || hint === "move" || hint === "aim" || hint === "hold" || hint === "view") ? t(`mod.gutters.draw.hint.${hint === "view" && closed ? "viewClosed" : hint === "aim" && wide ? "aimWide" : hint}`)
     // an empty drawing with «Gutter» on: how the first line is drawn, until it is there
     : tool === "line" && !drawing.runs.length && !planU && !flat ? t(fine ? "mod.gutters.draw.hint.lineMouse" : "mod.gutters.draw.hint.line") : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
@@ -3418,7 +3427,7 @@ function DrawCanvas() {
             word={t(`mod.gutters.trace.${pointed}`)}
             widest={t("mod.gutters.trace.point")}
             room={twin ? lay.current.tbW : win.width - panelSide - ins.left - ins.right - 2 * space[3] - (row ? lay.current.tbW + space[2] : 0)}
-            off={pointed === "there" || (pointed === "ds" && !onTarget)}
+            off={pointed === "there" || pointed === "taken" || (pointed === "ds" && !onTarget)}
             onPoint={() => void putPoint()}
             onEnd={tool === "line" && pen?.from ? () => endLine() : undefined}
           />

@@ -10,6 +10,8 @@
  * - the last side of a line led gets a corner, or is taken back and brought again: the line goes on, its downspout is not lost (code review of #5619);
  * - the joint slid along the wall is pulled aside after it: a corner, no gutter more; a short slow way of the finger moves the sheet by as much;
  * - a tool pressed over a picked part: its button is there; the toolbar at any edge: nothing lies on the row, nothing is cut;
+ * - money (third review of #5619): a downspout by the aim on the line led is its only one; a side taken by the bin and «Вернуть» — no pipe more; another line made longer meanwhile says its second;
+ * - back along its own side — «Здесь уже gutter», no press; just finished, the sheet goes from that end by a few pixels too;
  * - a phone: two fingers zoom about the aim, wherever they are.
  */
 const { settle } = require("../settle.cjs");
@@ -199,7 +201,7 @@ exports.run = async (h) => {
   h.expect((await els("downspout")).length === ds0 + 2 && !(await tid("draw-ds-short").count()), "opened again: both lines have theirs, nothing is lacking");
 
   // the browser's «back» in the middle of a line
-  const led = async (first = "Поставить точку") => { await press(first); await move(-120, 0); await press("Поставить точку"); };
+  const led = async (first = "Поставить точку") => { await press(first); await move(-120, 0); await press(first && "Поставить точку"); };
   await h.go("/module/gutters");
   await fresh();
   const d1 = (await els("downspout")).length;
@@ -301,6 +303,69 @@ exports.run = async (h) => {
   await tid("toast").filter({ hasText: /Downspout/ }).first().waitFor({ timeout: 4000 });
   h.expect((await agree("70 ft")) === 2, "two downspouts, and the second is said");
 
+  // the hand's downspout on the line led: the automatic one, not seen, gives way — one, not two
+  await fresh();
+  await led();
+  await move(60, 0);
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="draw-point"]')].some((e) => e.getClientRects().length && e.textContent.trim() === "Здесь уже gutter"), null, { timeout: 4000 }).catch(async () => { throw new Error(`back along its own side the button says «${await word()}»`); });
+  await tid("draw-tool-ds").getByRole("button").click();
+  await settle(p);
+  await press("Поставить downspout");
+  await settle(p);
+  h.expect((await agree("put by hand on the line led")) === 1, "the hand's downspout is the only one at once");
+  await tid("draw-tool-aim").getByRole("button").click();
+  await settle(p);
+  if (await tid("draw-line-end").count()) await tid("draw-line-end").click();
+  h.expect((await agree("…and the line over")) === 1, "one downspout after «Закончить линию»");
+
+  // each side of a finished corner taken by the bin and brought back: no pipe more
+  for (const which of [0, 1]) {
+    await fresh();
+    await led();
+    await move(3, -90);
+    await press("Поставить точку");
+    await tid("draw-line-end").click();
+    h.expect((await agree("a corner finished")) === 1, "a corner has one downspout");
+    const wall = await boxOf((await ids()).slice(-2)[which]), tall = wall.height > wall.width;
+    await pastDoubleTap(p);
+    await p.mouse.click(wall.x + wall.width * (tall ? 0.5 : 0.4), wall.y + wall.height * (tall ? 0.4 : 0.5));
+    await tid("draw-delete").getByRole("button").click();
+    await pressUndo(p, "Удалено");
+    h.expect((await agree(`side ${which + 1} taken and brought back`)) === 1, "one downspout, as before");
+  }
+
+  // another line made longer while this one is led: its second downspout is said at once (a phone: its row has «Длина»)
+  if (phone) {
+  await fresh();
+  await press("Поставить точку");
+  await move(-120, 0);
+  await typed("40");
+  await tid("draw-line-end").click();
+  await settle(p);
+  const old = (await ids()).pop();
+  await move(40, -110);
+  await led("Новая линия");
+  h.expect(!(await p.locator('[data-testid="draw-svg"]:visible [id^="warn-"]').count()), "no «no downspout» sign on the line led, with another line's downspout on the sheet");
+  const ob = await boxOf(old);
+  await p.mouse.click(ob.x + ob.width - 50, ob.y + ob.height / 2);
+  await tid("draw-length").click();
+  await tid("quick-length").waitFor({ timeout: 5000 });
+  await tid("quick-length-ft").locator("input").fill("70");
+  await tid("quick-length-apply").click();
+  await tid("toast").filter({ hasText: /Downspout/ }).first().waitFor({ timeout: 4000 }).catch(() => { throw new Error("another line's second downspout came in silence"); });
+  }
+
+  // just finished: a few pixels of the finger are not taken back
+  await fresh();
+  await led();
+  await tid("draw-line-end").click();
+  await settle(p);
+  const e0 = await boxOf((await ids()).pop());
+  await move(10, 0);
+  await heldFor(p, 500);
+  const e1 = await boxOf((await ids()).pop());
+  h.expect(e1.x - e0.x > 4, `the sheet moved off the finished end stays there (${(e1.x - e0.x).toFixed(1)} px)`);
+
   // a short slow way of the finger: the sheet goes by it
   await fresh();
   await press("Поставить точку");
@@ -316,11 +381,12 @@ exports.run = async (h) => {
   h.expect(Math.abs(at1[0] - at0[0]) < 30 && Math.abs(at1[1] - at0[1]) < 6, `4 px of the finger move the sheet a little, not to the finger (${at0.map(Math.round)} → ${at1.map(Math.round)})`);
 
   // the toolbar at each edge: nothing lies on the row, nothing is out of the screen or cut
-  for (const place of ["top", "left", "right"]) {
+  for (const [place, lang] of [["top", "ru"], ["left", "ru"], ["right", "ru"], ["left", "es"]]) {
+    await p.evaluate((l) => localStorage.setItem("octo.lang.v1", JSON.stringify(l)), lang);
     await p.evaluate((v) => localStorage.setItem("octo.mod.gutters.toolbar.v1", v), place);
     if (phone) await p.setViewportSize({ width: 375, height: 667 }); // the narrowest phone
     await fresh();
-    await led();
+    await led(null);
     const check = async (what) => {
       const bad = await p.evaluate(() => {
         const see = (e) => e.getClientRects().length > 0, W = innerWidth, out = [];
@@ -328,12 +394,13 @@ exports.run = async (h) => {
           if (!see(b)) continue;
           const r = b.getBoundingClientRect(), name = b.textContent.trim() || b.getAttribute("aria-label");
           if (r.left < 0 || r.right > W) out.push(`${name}: out of the screen`);
+          for (const tool of document.querySelectorAll('[data-testid="draw-tools-hold"], [data-testid^="draw-tool-"]')) { const q = tool.getBoundingClientRect(), x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (see(tool) && x > 0.5 && y > 0.5) out.push(`${name}: ${Math.round(x)} px over the toolbar`); }
           for (const k of [0.06, 0.5, 0.94]) { const e = document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2); if (!b.contains(e) && !e?.contains(b)) out.push(`${name}: covered by ${e?.closest("[data-testid]")?.dataset.testid}`); }
           for (const t of b.querySelectorAll("*")) if (!t.children.length && t.textContent && t.scrollWidth > t.clientWidth + 1) out.push(`${name}: cut`);
         }
         return out;
       });
-      h.expect(!bad.length, `the toolbar at the ${place}, ${what}: ${bad.join("; ")}`);
+      h.expect(!bad.length, `the toolbar at the ${place} (${lang}), ${what}: ${bad.join("; ")}`);
     };
     await check("a line led");
     await tid("draw-line-end").click(); // (while a line is led, a free end pressed comes under the aim; it is picked when none is)

@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
 import { takeBackDs } from "../src/modules/gutters/canvas/dsUndo";
-import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
+import { autoDownspouts, commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { moveJoint } from "../src/modules/gutters/canvas/edit";
 import { runLengthIn } from "../src/modules/gutters/geometry";
-import { aimLen, aimTarget, aimWord, leadTo, ledStep, notYet, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
+import { aimLen, aimTarget, aimWord, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
 
 const attrs = (story = 1) => ({ story }) as DrawnRun["attrs"];
 const run = (id: string, a: P, b: P, story = 1): DrawnRun => ({ id, a, b, attrs: attrs(story) });
@@ -141,6 +141,34 @@ describe("the downspouts of a line not over", () => {
     const step = ledStep(L, far, "c")!;
     expect(step.kind).toBe("put");
     expect(takeBackDs(far, step, 600).downspouts.map((x) => x.id)).toEqual(L.downspouts.map((x) => x.id));
+  });
+});
+
+describe("the third review of #5619: downspouts are money", () => {
+  let n = 0;
+  const o = { spacingIn: 600, edgeIn: 36, attrs: { size: "2x3", shape: "rect", tailShoe: false } as never, ch: undefined, newId: () => `m${++n}` };
+  const L = commitAuto(D(run("a", [0, 0], [240, 0])), EMPTY, false, o);
+  it("the hand's one on the line: the automatic gives way, another line's stays", () => {
+    const both = commitAuto({ ...L, runs: [...L.runs, run("z", [0, 900], [240, 900])] }, L, false, o);
+    const made = { ...both, downspouts: [...both.downspouts, { ...both.downspouts[0]!, id: "hand", runId: "a", atIn: 120, auto: undefined }] } as Drawing;
+    const next = autoDownspouts(made, o, undefined, true, lineOf(made, "a"));
+    expect(next.downspouts.filter((x) => x.runId === "a").map((x) => x.id)).toEqual(["hand"]);
+    expect(next.downspouts.filter((x) => x.runId === "z")).toHaveLength(1);
+  });
+  it("whose step it is: the led line's or another's", () => {
+    const d = { ...L, runs: [...L.runs, run("z", [0, 900], [240, 900])] }, next = { ...d, downspouts: [...d.downspouts, { ...d.downspouts[0]!, id: "new", runId: "z" }] };
+    const step = { kind: "put" as const, was: d, next };
+    expect(onLine(step, lineOf(d, "z"))).toBe(true);
+    expect(onLine(step, lineOf(d, "a"))).toBe(false);
+  });
+  it("a corner taken apart: the part cut off is not the led line, its downspout is seen", () => {
+    const d = D({ ...run("a", [0, 0], [240, 0]), attrs: { ...attrs(), openEnds: { b: true } } }, { ...run("b", [240, 0], [240, -240]), attrs: { ...attrs(), openEnds: { a: true } } });
+    const two = { ...d, downspouts: [{ ...L.downspouts[0]!, id: "pa", runId: "a" }, { ...L.downspouts[0]!, id: "pb", runId: "b" }] };
+    expect(notYet(two, pen([240, -240], { id: "b", end: 1 })).downspouts.map((x) => x.id)).toEqual(["pa"]);
+  });
+  it("back along the side it came by: no press", () => {
+    expect(aimWord({ kind: "ang", deg: 0 }, { tool: "line", pen: true, any: true })).toBe("taken");
+    expect(aimWord({ kind: "ang", deg: 90 }, { tool: "line", pen: true, any: true })).toBe("point");
   });
 });
 

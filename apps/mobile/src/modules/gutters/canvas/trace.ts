@@ -5,11 +5,12 @@
  * The drawing has no «line»: it is gutters whose ends meet. The line being led is its last end — `Pen`: a first point that is no gutter yet (`from` null), or the free
  * end of a gutter. It lives on the screen only; each side is a gutter in the drawing from its second point on.
  */
-import { chainOf, isOpenEnd, projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { isOpenEnd, projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { addRun, extendRun, lineRefused, MIN_RUN_IN, SAME_POINT_IN } from "./edit";
 import { storyOf, type Story } from "./scene";
 import { runWork } from "./partKind";
 import { dsStep, type DsStep } from "./dsUndo";
+import { chains, liveRuns } from "./autoDs";
 
 export interface RunEndAt { id: string; end: 0 | 1 }
 /** the line being led: where its last point is, the gutter's end it is (none — the first point only), its storey, and the drawing before its first point:
@@ -208,10 +209,11 @@ export function aimTarget(d: Drawing, p: P, o: AimIn): Aim | null {
 }
 
 /** what the button says: one word for what a press does */
-export type AimWord = "point" | "newLine" | "close" | "join" | "cont" | "ds" | "there";
-export function aimWord(a: Pick<Aim, "kind" | "there"> | null, o: { tool: "line" | "ds"; pen: boolean; any: boolean }): AimWord {
+export type AimWord = "point" | "newLine" | "close" | "join" | "cont" | "ds" | "there" | "taken";
+export function aimWord(a: Pick<Aim, "kind" | "there" | "deg"> | null, o: { tool: "line" | "ds"; pen: boolean; any: boolean }): AimWord {
   if (o.tool === "ds") return a?.there ? "there" : "ds";
   if (a?.kind === "close" || a?.kind === "join" || a?.kind === "cont") return a.kind;
+  if (o.pen && a?.deg === 0) return "taken"; // back along the side it came by
   return o.pen || !o.any ? "point" : "newLine";
 }
 
@@ -257,16 +259,25 @@ export function penBook() {
   };
 }
 
+/** the gutters whose downspouts are counted together with this one's (a corner taken apart parts them) */
+export const lineOf = (d: Drawing, runId: string): ReadonlySet<string> => new Set(chains(liveRuns(d)).find((c) => c.includes(runId)) ?? [runId]);
+
+/** all the program did in this step it did on these gutters */
+export function onLine({ was, next }: DsStep, line: ReadonlySet<string>): boolean {
+  const had = new Set(was.downspouts.map((x) => x.id)), has = new Set(next.downspouts.map((x) => x.id));
+  return [...next.downspouts.filter((x) => !had.has(x.id)), ...was.downspouts.filter((x) => !has.has(x.id))].every((x) => line.has(x.runId));
+}
+
 /** the drawing for the sheet: without the automatic downspouts that came with the line still led; the ones that stood before it stay seen */
 export function notYet(d: Drawing, pen: Pen): Drawing {
   if (!pen.from) return d;
-  const line = chainOf(d, pen.from.id), had = new Set(pen.base.downspouts.map((x) => x.id)), hid = (x: DrawnDownspout) => !!x.auto && line.has(x.runId) && !had.has(x.id);
+  const line = lineOf(d, pen.from.id), had = new Set(pen.base.downspouts.map((x) => x.id)), hid = (x: DrawnDownspout) => !!x.auto && line.has(x.runId) && !had.has(x.id);
   return d.downspouts.some(hid) ? { ...d, downspouts: d.downspouts.filter((x) => !hid(x)) } : d;
 }
 
 /** what the program did with the downspouts of the line from its first point to its last, as one step — said by the same rule as any edit's (`dsStep`): a new line comes with its own in silence */
 export function ledStep(base: Drawing, d: Drawing, runId: string): DsStep | null {
-  const line = chainOf(d, runId), had = new Set(base.downspouts.map((x) => x.id)), has = new Set(d.downspouts.map((x) => x.id));
+  const line = lineOf(d, runId), had = new Set(base.downspouts.map((x) => x.id)), has = new Set(d.downspouts.map((x) => x.id));
   const was = { ...d, downspouts: [...d.downspouts.filter((x) => !x.auto || !line.has(x.runId) || had.has(x.id)), ...base.downspouts.filter((x) => x.auto && line.has(x.runId) && !has.has(x.id))] };
   return dsStep(base, was, d);
 }
