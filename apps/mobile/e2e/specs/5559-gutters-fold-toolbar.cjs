@@ -80,8 +80,8 @@ exports.run = async (h) => {
   await unpick(p);
   await tid("draw-summary-box").waitFor({ timeout: 5000 });
   await settle(p);
-  const bar = await box("draw-toolbar"), sums = await box("draw-summary-box"), grip = await box("draw-grip");
-  const still = async (what) => { h.expect((await box("draw-toolbar")) === bar && (await box("draw-grip")) === grip, `${what}: the toolbar is as it was (${bar} → ${await box("draw-toolbar")})`); h.expect((await box("draw-summary-box")) === sums, `${what}: the sums' plate too (${sums} → ${await box("draw-summary-box")})`); };
+  const bar = await box("draw-toolbar"), sums = await box("draw-summary-box"), gripBox = async () => ((await tid("draw-grip").count()) ? box("draw-grip") : null), grip = await gripBox(); // a phone shows none (#5523)
+  const still = async (what) => { h.expect((await box("draw-toolbar")) === bar && (await gripBox()) === grip, `${what}: the toolbar is as it was (${bar} → ${await box("draw-toolbar")})`); h.expect((await box("draw-summary-box")) === sums, `${what}: the sums' plate too (${sums} → ${await box("draw-summary-box")})`); };
   h.expect((await tid("draw-tool-line").getByTestId("tool-opens").count()) === 1 && (await tid("draw-story").getByTestId("tool-opens").count()) === 1 && (await tid("draw-tool-ds").getByTestId("tool-opens").count()) === 0, "the corner — on the tool in use and on the storey only");
   await h.shot("folded");
 
