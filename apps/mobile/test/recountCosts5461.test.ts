@@ -92,7 +92,7 @@ describe("a send holds the recount to its end (Г)", () => {
     expect(isRecountHeld()).toBe(false);
   });
   it("the send sheet sends under it", () => {
-    const src = readFileSync(new URL("../src/features/EstimateCard.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../src/features/estimate/send/SendSheet.tsx", import.meta.url), "utf8");
     expect(src).toMatch(/void heldWhile\(\(\) => send\(how\)\)/);
     expect(src).not.toMatch(/void send\(how\)/);
   });

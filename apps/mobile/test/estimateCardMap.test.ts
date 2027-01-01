@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { ru } from "../src/i18n/ru";
 
-const src = fs.readFileSync(path.join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
+/** the card and the parts taken out of it (#5571) */
+const src = ["EstimateCard.tsx", "estimate/send/SendSheet.tsx", "estimate/send/SendCheck.tsx", "estimate/sign/OnSiteSign.tsx", "estimate/sign/CountersignCard.tsx", "estimate/sign/ClientDocSheet.tsx", "estimate/sign/LegacyBody.tsx", "estimate/card/SignedParts.tsx"].map((f) => fs.readFileSync(path.join(__dirname, "..", "src", "features", f), "utf8")).join("\n");
 
 describe("карточка сметы: значки под шапкой (#2640)", () => {
   it("значков, что шлют сразу (SMS, почта, ссылка), нет", () => {

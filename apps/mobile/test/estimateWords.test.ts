@@ -21,7 +21,7 @@ describe("estimate words (MAP §7–§8)", () => {
   });
   it("dead code is gone: EstimatesBoard, the old deposit step and sheet of the card", () => {
     expect(src("features/boards.tsx")).not.toContain("EstimatesBoard");
-    const card = src("features/EstimateCard.tsx");
+    const card = ["features/EstimateCard.tsx", "features/estimate/card/SignedParts.tsx", "features/estimate/sign/LegacyBody.tsx", "features/estimate/send/SendSheet.tsx"].map(src).join("\n");
     expect(card).not.toContain("est-deposit-main");
     expect(card).not.toContain("est-deposit-sheet");
   });

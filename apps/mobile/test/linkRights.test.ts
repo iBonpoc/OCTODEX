@@ -24,7 +24,7 @@ describe("link rights (#4266)", () => {
     expect(canManageLinkAs(db, "u2", "director")).toBe(false);
   });
   it("the estimate's screen asks the role-aware check everywhere (revoke, reopen/decline, the company's signature)", () => {
-    const src = readFileSync(join(__dirname, "..", "src", "features", "EstimateCard.tsx"), "utf8");
+    const src = ["EstimateCard.tsx", "estimate/sign/CountersignCard.tsx"].map((f) => readFileSync(join(__dirname, "..", "src", "features", f), "utf8")).join("\n");
     expect(src).not.toMatch(/canManageLink\(/);
     expect(src.match(/canManageLinkAs\(/g)?.length).toBe(3);
   });
