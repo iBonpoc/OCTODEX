@@ -3,7 +3,6 @@ import { APP_NAME } from "@/config/product";
 import { useState } from "react";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
-import { size } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Estimate } from "@/data/types";
 import { useI18n } from "@/i18n";

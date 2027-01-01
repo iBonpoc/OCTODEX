@@ -18,7 +18,7 @@ import { isOpenVisit } from "@/features/schedule";
 import { dayOffsetOf, isoDayKey } from "@/features/calendar";
 import { HeadSummary } from "@/ui/headSummary";
 import { haptics } from "@/ui/haptics";
-import { rhythm, space, type StatusName, size } from "@octo/design-tokens";
+import { rhythm, space, type StatusName } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { DB, Estimate } from "@/data/types";
 import { useI18n } from "@/i18n";

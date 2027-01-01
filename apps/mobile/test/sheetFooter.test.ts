@@ -142,6 +142,11 @@ describe("unit:sheet-footer", () => {
     const found = files(src).flatMap((f) => (/features\/showcase\//.test(f) ? [] : smallLone(relative(src, f), readFileSync(f, "utf8"))));
     expect(found).toEqual([]);
   });
+  it("#5571: the send check stands in the windows of the send and of the PDF from a file of its own — one pair, no «✓», as when it was seen inside them", () => {
+    const own = readFileSync(join(src, "features/estimate/send/SendCheck.tsx"), "utf8");
+    expect(bodyButtons("a.tsx", `${own}\nconst W = () => <Sheet><SendCheck /></Sheet>;`)).toHaveLength(1);
+    expect(tickedButtons("a.tsx", `${own}\nconst W = () => <SheetFooter><SendCheck /></SheetFooter>;`)).toEqual([]);
+  });
   it("no window draws its main button in the body", () => {
     const found: Record<string, string[]> = {};
     for (const f of files(src)) {

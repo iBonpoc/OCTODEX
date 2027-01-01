@@ -84,7 +84,7 @@ const NO_ACTION: Record<string, number> = {
   "app/purchase-order/[id].tsx": 1,
   "app/team.tsx": 1,
   "app/visit/[id].tsx": 1,
-  "features/estimate/send/SendSheet.tsx": 2, // moved out of EstimateCard.tsx with CountersignCard (#5571)
+  "features/estimate/send/SendSheet.tsx": 2,
   "features/estimate/sign/CountersignCard.tsx": 1,
   "features/PhotoStrip.tsx": 3,
   "features/PlanParts.tsx": 1,

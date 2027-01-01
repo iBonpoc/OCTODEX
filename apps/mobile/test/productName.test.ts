@@ -1,3 +1,4 @@
+import { ESTIMATE_SCREEN } from "./support/estimateScreen";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ describe("the visible name — GoRix", () => {
     expect(JSON.parse(read("public/manifest.webmanifest")).name).toBe(APP_NAME);
   });
   it("what goes to the client: no old fallback name in the PDF, the portal, the documents", () => {
-    for (const f of ["src/features/estimatePdf.ts", "src/features/docPdf.ts", "src/app/p/[token].tsx", "src/features/EstimateCard.tsx", "src/features/estimate/send/SendSheet.tsx", "src/features/estimate/sign/OnSiteSign.tsx", "src/features/estimate/sign/LegacyBody.tsx", "src/features/estimate/sign/CountersignCard.tsx", "src/features/invoice/InvoiceCard.tsx", "src/app/receipt/[id].tsx", "src/app/purchase-order/[id].tsx", "src/features/version.tsx", "../../supabase/functions/send-push/handler.ts"]) {
+    for (const f of ["src/features/estimatePdf.ts", "src/features/docPdf.ts", "src/app/p/[token].tsx", ...ESTIMATE_SCREEN.map((x) => `src/features/${x}`), "src/features/invoice/InvoiceCard.tsx", "src/app/receipt/[id].tsx", "src/app/purchase-order/[id].tsx", "src/features/version.tsx", "../../supabase/functions/send-push/handler.ts"]) {
       expect(read(f), f).not.toMatch(/"OCTODEX"|OCTODEX v|Open OCTODEX|Abre OCTODEX|Откройте OCTODEX/);
     }
   });

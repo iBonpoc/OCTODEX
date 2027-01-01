@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { haptics } from "@/ui/haptics";
-import { space, size } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import type { Estimate } from "@/data/types";
 import { I18nOverride, useI18n } from "@/i18n";

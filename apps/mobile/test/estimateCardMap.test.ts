@@ -2,13 +2,12 @@
  * Карточка сметы (estimate-audit/MAP.md п.4, #2640; #4015 PR 5 — одна система верха DS §12.13.0): под шапкой — строка клиента
  * (☎ · SMS · маршрут), почта и PDF — в «⋯»; ничего не уходит клиенту одним нажатием (SMS/почта открывают приложение телефона).
  */
+import { estimateScreenSource } from "./support/estimateScreen";
 import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import { ru } from "../src/i18n/ru";
 
 /** the card and the parts taken out of it (#5571) */
-const src = ["EstimateCard.tsx", "estimate/send/SendSheet.tsx", "estimate/send/SendCheck.tsx", "estimate/sign/OnSiteSign.tsx", "estimate/sign/CountersignCard.tsx", "estimate/sign/ClientDocSheet.tsx", "estimate/sign/LegacyBody.tsx", "estimate/card/SignedParts.tsx"].map((f) => fs.readFileSync(path.join(__dirname, "..", "src", "features", f), "utf8")).join("\n");
+const src = estimateScreenSource();
 
 describe("карточка сметы: значки под шапкой (#2640)", () => {
   it("значков, что шлют сразу (SMS, почта, ссылка), нет", () => {

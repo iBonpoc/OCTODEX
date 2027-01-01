@@ -3,6 +3,7 @@
  * person (as the server) AND by the role shown: the demo's person is the director whatever role is picked, so the technician's view
  * never offers «Отозвать ссылку». Test of `canManageLinkAs` and of the estimate screen using it everywhere.
  */
+import { estimateScreenSource } from "./support/estimateScreen";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +25,7 @@ describe("link rights (#4266)", () => {
     expect(canManageLinkAs(db, "u2", "director")).toBe(false);
   });
   it("the estimate's screen asks the role-aware check everywhere (revoke, reopen/decline, the company's signature)", () => {
-    const src = ["EstimateCard.tsx", "estimate/sign/CountersignCard.tsx"].map((f) => readFileSync(join(__dirname, "..", "src", "features", f), "utf8")).join("\n");
+    const src = estimateScreenSource();
     expect(src).not.toMatch(/canManageLink\(/);
     expect(src.match(/canManageLinkAs\(/g)?.length).toBe(3);
   });

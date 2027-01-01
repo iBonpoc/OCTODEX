@@ -1,7 +1,7 @@
 /** C5: what holds a send, a signature or the PDF of an estimate — by kind, with the ways out. Moved out of features/EstimateCard.tsx as it was (#5571, spec 93 §3). */
 import { View } from "react-native";
 import { router } from "expo-router";
-import { space, size } from "@octo/design-tokens";
+import { space } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { issueCount, SEND_ISSUE_KINDS, type SendIssues } from "@/features/estimateDoc";

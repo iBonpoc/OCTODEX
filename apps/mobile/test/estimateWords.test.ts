@@ -1,3 +1,4 @@
+import { estimateScreenSource } from "./support/estimateScreen";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ru } from "../src/i18n/ru";
@@ -21,7 +22,7 @@ describe("estimate words (MAP §7–§8)", () => {
   });
   it("dead code is gone: EstimatesBoard, the old deposit step and sheet of the card", () => {
     expect(src("features/boards.tsx")).not.toContain("EstimatesBoard");
-    const card = ["features/EstimateCard.tsx", "features/estimate/card/SignedParts.tsx", "features/estimate/sign/LegacyBody.tsx", "features/estimate/send/SendSheet.tsx"].map(src).join("\n");
+    const card = estimateScreenSource();
     expect(card).not.toContain("est-deposit-main");
     expect(card).not.toContain("est-deposit-sheet");
   });
