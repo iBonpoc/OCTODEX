@@ -48,8 +48,8 @@ exports.run = async (h) => {
   h.expect(Math.abs(bin.x + bin.width - (acts.x + acts.width)) < 1.5 && Math.abs(bin.width - 40) < 1, `the bin is at the right end of the row, 40 wide (${Math.round(bin.width)})`);
   if (!phone) {
     const turn = await tid("draw-turn").getByRole("button").boundingBox();
-    h.expect(Math.abs(turn.y + turn.height / 2 - bin.y - bin.height / 2) < 2, "the round buttons of the view stand on the bin's line");
-    h.expect(turn.x + turn.width <= bin.x - 7 || turn.x >= bin.x + bin.width + 7, "…and clear of it");
+    const level = Math.abs(turn.y + turn.height / 2 - bin.y - bin.height / 2) < 2;
+    h.expect(level ? turn.x >= acts.x + acts.width + 7 : turn.y + turn.height <= acts.y - 3, `the round buttons of the view: past the row's end on its line, else over it (${[turn.x, turn.y, acts.x + acts.width, acts.y].map(Math.round)})`);
   }
   await h.shot("picked");
   if (phone) {

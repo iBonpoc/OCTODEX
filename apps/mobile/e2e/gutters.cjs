@@ -635,8 +635,12 @@ const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).loc
  * when it is not (`aria-pressed`) and leaves a chosen one alone.
  */
 async function pickTool(p, tool) {
-  const b = p.getByTestId(`draw-tool-${tool}`).locator("visible=true").getByRole("button");
+  const cell = (id) => p.getByTestId(`draw-tool-${id}`).locator("visible=true").getByRole("button"), b = cell(tool);
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+  // #5523: a downspout goes the way the gutter does — under the aim, where the canvas opens with it; a spec that puts it by a tap takes the pencil first
+  if (tool !== "ds" || !(await p.getByTestId("draw-aim").locator("visible=true").count())) return;
+  await cell("line").click();
+  await b.click();
 }
 
 /** #5559: «Эт» folds the storeys out in the toolbar — storey `n` chosen there (the second of two quick taps is not taken on what has just come under the finger) */

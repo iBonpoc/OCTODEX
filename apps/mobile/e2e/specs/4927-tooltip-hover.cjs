@@ -5,6 +5,8 @@
 const { enableGutters } = require("../gutters.cjs");
 const { escOnPage } = require("../sheet.cjs");
 
+exports.aim = true; // the canvas as it opens (#5523): the runner's press of the pencil says «Рисовать gutter» by the same plate for 1.5 s
+
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();

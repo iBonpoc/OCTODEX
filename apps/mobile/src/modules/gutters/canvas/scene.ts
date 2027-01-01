@@ -142,6 +142,8 @@ export interface Scene { runs: SceneRun[]; ds: SceneDs[]; caps: SceneCap[]; corn
 /** the grid is not part of the scene (#1434): it is a screen-sized layer of its own that follows the live view — canvas/grid.ts, GridLayer */
 
 export interface SceneOpts {
+  /** the gutters of the line still led by the aim (#5523): its downspouts are not drawn yet, so nothing is said to lack on it */
+  led?: ReadonlySet<string>;
   view: View;
   viewport: { w: number; h: number };
   /** what lies over the canvas on each side (the header, the plate, the tools): no word is put under them (#5149) */
@@ -296,7 +298,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     });
   }
   const looks = new Map<string, Pick<SceneLabel, "kind" | "ink"> & Partial<Pick<SceneLabel, "story" | "plate" | "edit">>>();
-  const signs = buildSigns({ d, runs, corners, caps, ds, ...(o.pickedEnd ? { pickedEnd: o.pickedEnd } : {}), k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}) });
+  const signs = buildSigns({ d, runs, corners, caps, ds, ...(o.pickedEnd ? { pickedEnd: o.pickedEnd } : {}), k: o.view.k, outP, joints: new Map(found.map((f) => [f.id, f.runs])), seen: { x0: -o.viewport.w, y0: -o.viewport.h, x1: 2 * o.viewport.w, y1: 2 * o.viewport.h }, ...(noDs ? { noDs } : {}), ...(o.led ? { led: o.led } : {}) });
   const placed = placeWords({ signs, words: words(), viewport: o.viewport, padX: o.padX, ...(o.clear ? { clear: o.clear } : {}), ...(o.kept ? { kept: o.kept } : {}), ...(o.lift ? { moving: true } : {}), ...(o.keepAll ? { all: true } : {}) });
   // back into the layer's frame: the painter draws a word at its centre there, turned back about it — level on the screen where it was placed
   const labels = placed.map((p): SceneLabel => {

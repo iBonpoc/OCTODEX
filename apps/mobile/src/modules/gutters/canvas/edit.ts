@@ -672,7 +672,8 @@ function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: 
   const first = d.runs.find((r) => [r.a, r.b].some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) <= SAME_POINT_IN));
   if (!first) return null;
   const ends = jointEnds(d, at, first);
-  if (ends.length < 3) return null;
+  // two — only the straight joint «Добавить угол» puts in a gutter (#5523); a corner of two is `moveCorner`
+  if (ends.length < 2 || (ends.length === 2 && findCorners(d).some((c) => Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) <= SAME_POINT_IN && ends.every((x) => c.runs.some((r) => r.id === x.id))))) return null;
   const rs = ends.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
   const far = rs.map((q) => (q.x.end === 0 ? q.r.b : q.r.a));
   const step = Math.PI / 4;
@@ -1233,10 +1234,9 @@ export function extendRun(d: Drawing, a: P, b: P, attrs: DrawnRun["attrs"]): Dra
   const add = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (add < MIN_RUN_IN) return null;
   const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1;
-  const at = d.runs.filter((r) => near(r.a, a) || near(r.b, a));
+  const at = d.runs.filter((r) => (Number(r.attrs.story) || 1) === (Number(attrs.story) || 1) && (near(r.a, a) || near(r.b, a))); // (a corner of another storey under it is not of it)
   if (at.length !== 1) return null; // a corner or a join there already
   const r = at[0]!;
-  if ((Number(r.attrs.story) || 1) !== (Number(attrs.story) || 1)) return null;
   const end: 0 | 1 = near(r.b, a) ? 1 : 0;
   const from = end ? r.a : r.b;
   const ux = a[0] - from[0], uy = a[1] - from[1];
