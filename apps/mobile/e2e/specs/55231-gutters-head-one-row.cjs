@@ -1,9 +1,9 @@
 /**
  * e2e 55231 — the top of the drawing in one row (#5523, founder 31.12: «максимум… 1 строку»; «мелким текстом… в 2 строки»). Every view:
- * - back · who and where in two small lines (40 high) · «⋯» · the main button (≥ 44) — one row, nothing else in it; not linked — «Привязать к клиенту» in the same place;
+ * - С1: back · who and where in two small lines (40 high) · «⋯» · the main button (≥ 44) — one row, nothing else in it; not linked — «Привязать к клиенту» in the same place;
  * - 3D, the photos, «Фото под чертежом», the layers, the client and «Как рисовать» are rows of «⋯»; the figures stand under the name;
  * - the compass is there only while the view is turned, a press brings north up; the turn by 90° — on 820 / 1280 only;
- * - «Готово» writes, says «Сохранено» in its own width, then opens the review.
+ * - С2: «Готово» writes, says «Сохранено» in its own width, then opens the review.
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters } = require("../gutters.cjs");
@@ -44,7 +44,7 @@ exports.run = async (h) => {
   h.expect(text.includes(who) && text.includes(prop.address.trim()), `the name and the address are both there («${text.replace(/\n/g, " / ")}»)`);
   const parts = { back: await box(tid("draw-back")), name: await box(name), more: await box(tid("draw-who")), main: await box(main()) };
   const ys = Object.values(parts).map(mid);
-  h.expect(Math.max(...ys) - Math.min(...ys) < 3, "back, the name, «⋯» and the main button stand in one row");
+  h.expect(Math.max(...ys) - Math.min(...ys) < 3, "С1 back, the name, «⋯» and the main button stand in one row");
   h.expect(Math.abs(parts.name.height - (wide ? 36 : 40)) <= 1, `the name is as high as a button of the header (${parts.name.height})`);
   h.expect(parts.main.height >= 44, `the main button is ≥ 44 (${parts.main.height})`);
   h.expect(parts.name.x + parts.name.width <= parts.more.x + 1, "the name does not run into «⋯»");
@@ -85,7 +85,7 @@ exports.run = async (h) => {
   const w0 = (await box(done)).width;
   await done.click();
   await tid("btn-saved").waitFor({ timeout: 3000 });
-  h.expect(/Сохранено/.test(await tid("btn-saved").innerText()), "the pressed button says «Сохранено»");
+  h.expect(/Сохранено/.test(await tid("btn-saved").innerText()), "С2 the pressed button says «Сохранено»");
   h.expect(Math.abs((await box(done)).width - w0) < 1, "its width does not change");
   await tid("view-screen").waitFor({ timeout: 8000 });
 };

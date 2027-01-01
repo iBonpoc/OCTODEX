@@ -14,8 +14,8 @@ const run = async (writes: Wrote[], here: boolean[] = []) => {
 
 describe("#5523: «Готово» / «Смета» — write, «✓ Сохранено», the next screen", () => {
   it("written: the mark, then on", async () => expect(await run(["saved"])).toEqual({ end: "go", log: ["saved", "mark", "nothing"] }));
-  it("not written: no mark and no way on", async () => expect(await run(["failed"])).toEqual({ end: "failed", log: ["failed"] }));
-  it("the person left while the mark stood: nothing opens over where they are", async () => expect((await run(["saved"], [true, false])).end).toBe("left"));
+  it("С3 not written: no mark and no way on", async () => expect(await run(["failed"])).toEqual({ end: "failed", log: ["failed"] }));
+  it("С4 the person left while the mark stood: nothing opens over where they are", async () => expect((await run(["saved"], [true, false])).end).toBe("left"));
   it("left during the write: not even the mark", async () => expect(await run(["saved"], [false])).toEqual({ end: "left", log: ["saved"] }));
   it("«Назад» while the mark stood is written before the next screen; refused — no way on", async () => {
     expect((await run(["saved", "saved"])).end).toBe("go");

@@ -28,7 +28,7 @@ exports.run = async (h) => {
   await settle(p);
   const runBox = () => p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w0"]`).first().boundingBox();
   const runs = () => p.evaluate(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && x.kind === "run" && !x.deletedAt).length, [KEY, M]);
-  h.expect(!(await tid("draw-actions").count()) && !(await tid("draw-delete").count()), "nothing picked: no row, no bin");
+  h.expect(!(await tid("draw-actions").count()) && !(await tid("draw-delete").count()), "С5 nothing picked: no row, no bin");
   h.expect((await tid("draw-grip").count()) === (phone ? 0 : 1), "the grip is seen on a wide screen only");
 
   await editing(p);
@@ -41,7 +41,7 @@ exports.run = async (h) => {
   await tid("draw-actions").waitFor({ timeout: 4000 });
   await settle(p);
   const now = await tid("draw-toolbar").boundingBox(), run1 = await runBox(), acts = await tid("draw-actions").boundingBox();
-  h.expect(Math.abs(now.y - bar.y) < 1 && Math.abs(run1.y - at.y) < 1, "the toolbar and the drawing stay as the row comes");
+  h.expect(Math.abs(now.y - bar.y) < 1 && Math.abs(run1.y - at.y) < 1, "С5 the toolbar and the drawing stay as the row comes");
   h.expect(acts.y + acts.height <= now.y, "the row stands over the toolbar");
   h.expect((await tid("draw-length").count()) === (phone ? 1 : 0), "«Длина» is on a phone; a wide screen has it in the column");
   await h.shot("picked");
@@ -69,10 +69,10 @@ exports.run = async (h) => {
       await settle(p);
     };
     await hold(null);
-    h.expect(Math.abs((await tid("draw-toolbar").boundingBox()).y - b.y) < 1, "held still: the toolbar stays");
+    h.expect(Math.abs((await tid("draw-toolbar").boundingBox()).y - b.y) < 1, "С6 held still: the toolbar stays");
     await hold([6, p.viewportSize().height / 2]);
     await p.waitForFunction((w) => { const e = document.querySelector('[data-testid="draw-toolbar"]'); return e && e.getBoundingClientRect().width < w / 3; }, b.width, { timeout: 5000 });
-    h.expect((await tid("draw-toolbar").boundingBox()).x < 30, "held and pulled: the toolbar stands at the left edge");
+    h.expect((await tid("draw-toolbar").boundingBox()).x < 30, "С6 held and pulled: the toolbar stands at the left edge");
     await h.shot("side");
   }
 };

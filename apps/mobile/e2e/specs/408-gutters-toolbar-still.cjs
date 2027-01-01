@@ -115,6 +115,7 @@ exports.run = async (h) => {
   // from the right to the left, on the free canvas: the row of the picked one is put away first (#5523)
   await p.mouse.click(empty[0], empty[1]);
   await p.getByTestId("draw-actions").waitFor({ state: "detached", timeout: 3000 });
+  await settled(); // (the round button takes its place once the row is gone)
   const round = await tid("draw-float").first().boundingBox().catch(() => null); // (and not from a round button beside it)
   await stroke([(round ? round.x : side.x) - 12, at[1]], [s.x + 12, at[1]]);
   await runs(2, "a second gutter, under the cell");
