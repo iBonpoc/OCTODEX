@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
-import { component, radius, size, space, statusIcon, themes, type StatusName } from "@octo/design-tokens";
+import { component, print, radius, size, space, statusIcon, themes, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
@@ -60,7 +60,7 @@ export function GuidePicture({ source, ratio, alt, rings, marks, onPress, testID
   const paper = themes.light;
   return (
     <Press onPress={onPress} accessibilityRole="imagebutton" accessibilityLabel={alt} testID={testID}>
-      <View style={{ alignSelf: "center", width: "100%", maxWidth: component.guidePictureMax, padding: space[3], borderRadius: radius.field, backgroundColor: paper.surf }}>
+      <View style={{ alignSelf: "center", width: "100%", maxWidth: component.guidePictureMax, padding: space[3], borderRadius: radius.field, backgroundColor: print.paper }}>
         <View style={{ width: "100%", aspectRatio: ratio }}>
           <Image source={source} resizeMode="contain" style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors />
           {rings?.map((r, i) => (
@@ -101,7 +101,7 @@ export function LinkRow({ label, value, tail, copyLabel, copyText: asText, onCop
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
         <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, minWidth: 0, minHeight: component.field.phone, flexDirection: "row", alignItems: "center", paddingHorizontal: space[3], borderRadius: radius.field, borderWidth: component.hairline, borderColor: c.bd }}>
           <T v="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{value.slice(0, -tail)}</T>
-          <T v="caption">{value.slice(-tail)}</T>
+          <T v="caption" numberOfLines={1} style={{ flexShrink: 0 }}>{value.slice(-tail)}</T>
         </View>
         {asText ? <Button label={copyLabel} variant="secondary" onPress={onCopy} /> : <IconButton icon="copy" label={copyLabel} onPress={onCopy} />}
       </View>
@@ -111,22 +111,23 @@ export function LinkRow({ label, value, tail, copyLabel, copyText: asText, onCop
 
 /**
  * The words of the connection's state on such a screen: the tone's icon, a title when there is one, the words. No button of its
- * own: the way out is the screen's one main button in the pinned bar (DS §8.14, §13.2). `bare` — the line above that button.
+ * own: the way out is the screen's one main button in the pinned bar (DS §8.14, §13.2). `bare` — no card (inside one, or above that button: `center`).
  */
-export function GuideNote({ tone, title, text, bare, testID }: {
+export function GuideNote({ tone, title, text, bare, center, testID }: {
   tone: Exclude<StatusName, "neutral">;
   title?: string;
   text?: string;
   bare?: boolean;
+  center?: boolean;
   testID?: string;
 }) {
   const { c } = useTheme();
   const color = c.status[tone].text;
   const body = (
     <View testID={testID} style={{ gap: space[2] }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: bare ? "center" : "flex-start", gap: space[2] }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: center ? "center" : "flex-start", gap: space[2] }}>
         <Icon name={statusIcon[tone]} s={size.iconSm} color={color} />
-        <T w={bare || title ? "semibold" : undefined} v={title ? "heading" : "body"} style={{ color, flexShrink: 1 }}>{title ?? strong(text ?? "")}</T>
+        <T w={bare || title ? "semibold" : undefined} v={title ? "heading" : "body"} style={{ color: bare || title ? color : c.ink, flexShrink: 1 }}>{title ?? strong(text ?? "")}</T>
       </View>
       {title && text ? <T>{strong(text)}</T> : null}
     </View>

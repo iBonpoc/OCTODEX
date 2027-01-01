@@ -152,7 +152,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "company/checklist/[id].tsx": { ids: ["checklist"] },
   "company/intake.tsx": { ids: ["intake"] },
   "company/leads.tsx": { ids: ["leadsWho"] },
-  "company/intake/[provider].tsx": { ids: ["thumbtack"] },
+  "company/intake/[provider].tsx": { ids: ["thumbtack"], at: ["src/features/ThumbtackScreen.tsx"] },
   "company/schedule.tsx": { ids: ["schedule"] },
   "company/modules.tsx": { ids: ["modules"] },
   "company/modules/[key].tsx": { ids: ["module"] },

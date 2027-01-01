@@ -28,7 +28,7 @@ export function PartsGuide() {
       </GuideStep>
       <WaitNote label={t("tt.waiting")} />
       <GuideNote tone="warn" title={t("tt.unreadableTitle")} text={t("tt.unreadable")} />
-      <GuideNote bare tone="warn" text={t("tt.late")} />
+      <GuideNote bare center tone="warn" text={t("tt.late")} />
     </View>
   );
 }
