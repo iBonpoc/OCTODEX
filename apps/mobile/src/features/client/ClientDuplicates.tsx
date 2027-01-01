@@ -110,7 +110,7 @@ function MergeSheet({ here, other, onClose, visible, onExited }: { here: Custome
       ) : (
         <>
           {/* #3780 пачка 5 (DS §7.3): the decision is ONE pair — «Не дубль» (second) on the left, «Слить» (main) on the right; who may
-              not merge reads why. «Открыть …» is a way to look, not a decision: a quiet button under the pair. ✕ of the sheet closes. */}
+              not merge reads why. «Открыть …» is a way to look, not a decision: a row above the pair. ✕ of the sheet closes. */}
           {/* a third way is a row above the pair, never a third button (DS §7.3) */}
           <ActionRow
             label={t("clientDup.open", { name: other.name })}
