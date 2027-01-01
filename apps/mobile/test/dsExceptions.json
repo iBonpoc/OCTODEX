@@ -15,7 +15,6 @@
     },
     "designSystem.test.ts:UI_OWN_STYLED_PRESS": {
       "ui/dayStrip.tsx": 1,
-      "ui/banner.tsx": 1,
       "ui/actionBar.tsx": 2,
       "ui/arcColorPicker.tsx": 1,
       "ui/controls.tsx": 7,
