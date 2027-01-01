@@ -9,8 +9,8 @@
  * С7. ДАНО «Изменить» на 8, потом «Оставить» на 7 КОГДА число меняют на 9 ТОГДА окно предлагает Elbow 24 → 27 — и после сохранения и повторного открытия
  * С8. ДАНО число изменено КОГДА «Отправить» ТОГДА сначала окно, после ответа — отправка сметы с этими числами
  * С9. ДАНО два варианта КОГДА число меняют в первом и нажимают второй ТОГДА после ответа открыт второй, его числа прежние
- * С10. ДАНО «Готово», «Изменить» и вопрос об убытке КОГДА «Назад» ТОГДА «Вернуть» на экране возвращает всё разом; «Готово» работает снова
- * С11. ДАНО число изменено КОГДА открывают «⋯» ТОГДА окно ждёт, пока меню закроют; КОГДА «×» ТОГДА сначала окно, потом «Сохранить правки?»
+ * С10. ДАНО смета с убытком, число изменено КОГДА «Готово», «Изменить» ТОГДА смета сохранена и закрыта, об убытке черновик не спрашивает (#5571)
+ * С11. ДАНО число изменено КОГДА открывают «⋯» ТОГДА окно ждёт, пока меню закроют; КОГДА «×» ТОГДА сначала окно, после ответа смета сохранена и закрыта без вопроса
  * С12. ДАНО «Готово» с ответом «Изменить» КОГДА «Вернуть» на карточке сметы ТОГДА вся смета как была
  * С13. ДАНО окно КОГДА «Изменить» или «Оставить» нажаты дважды подряд (через 20 и 150 мс) ТОГДА второе касание не уходит в «Отправить» и «Готово» под окном; окно ушло — «Готово» работает сразу
  */
@@ -210,20 +210,17 @@ exports.run = async (h) => {
   const two = (await est(eid)).doc.options;
   h.expect(String(two[1].lines.find(ELBOW).quantity) === "27" && String(two[1].lines.find(WORK).quantity) === "9", "С9: the second option is as it was");
 
-  // С10: a loss already there, more downspouts — a deeper one
-  // (#5571: a draft saves itself and asks neither about its loss nor at «×» — these are of one the client has)
-  const atClient = (e) => Object.assign(e, { status: "sent", sentAt: new Date().toISOString() });
-  await reset((e) => { atClient(e); for (const l of e.doc.options[0].lines) Object.assign(l, { unitPriceCents: 100, unitCostCents: ELBOW(l) ? 90000 : 50 }); });
+  // С10: a loss already there, more downspouts — a deeper one. A draft is not asked about it (#5571: the send sheet says it, 1832 С4)
+  await reset((e) => { for (const l of e.doc.options[0].lines) Object.assign(l, { unitPriceCents: 100, unitCostCents: ELBOW(l) ? 90000 : 50 }); });
   await qty(work).fill("10");
   await line.save(h);
   await ask().waitFor({ timeout: 8000 });
   await tid("est-linked-change").click();
-  await tid("est-loss-back").click({ timeout: 8000 });
-  await undo();
-  await face(elbow, 27);
-  await face(outlet, 9);
-  await open(work);
-  h.expect((await qty(work).inputValue()) === "9", "С10: «Вернуть» — the downspouts too");
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
+  await saved4(30);
+  h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "С10: no second window after the answer");
+
+  await reset();
   await qty(work).fill("8");
   await line.save(h);
   await ask().waitFor({ timeout: 8000 });
@@ -237,7 +234,7 @@ exports.run = async (h) => {
   h.expect(!JSON.stringify((await est(eid)).doc).includes('"linked"') && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", "С12: all of the estimate as it was");
 
   // С11
-  await reset(atClient);
+  await reset();
   await qty(work).fill("8");
   await tid("est-menu").getByRole("button").first().click();
   await tid("est-menu-client").waitFor({ timeout: 8000 });
@@ -252,17 +249,15 @@ exports.run = async (h) => {
   if (await p.getByTestId("hdr-close").locator("visible=true").count()) await tid("hdr-close").click();
   else await p.getByRole("button", { name: /^назад/i }).locator("visible=true").first().click();
   await ask().waitFor({ timeout: 8000 });
-  h.expect((await p.getByTestId("k1-close-ask").count()) === 0, "С11: «×» — one window at a time");
   await tid("est-linked-change").click();
-  await tid("k1-close-ask").waitFor({ timeout: 8000 });
-  await tid("k1-close-back").click();
-  await tid("toast-undo").waitFor({ timeout: 8000 });
-  await line.save(h);
+  // #5571: a draft — no «Сохранить изменения?» after the answer: closed, and saved with it
+  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
+  h.expect((await p.getByTestId("k1-close-ask").count()) === 0, "С11: «×» asks nothing more");
   await saved4(21);
 
   // С13
   for (const [answer, ms] of [["change", 20], ["change", 150], ["keep", 20], ["keep", 150]]) {
-    await reset(atClient);
+    await reset();
     await typeQty(8);
     await settle(p);
     const b = await tid(`est-linked-${answer}`).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];
@@ -270,7 +265,7 @@ exports.run = async (h) => {
     await p.mouse.click(...at, { clickCount: 2, delay: ms });
     await gone();
     await settle(p, { quietMs: 600 });
-    h.expect(/\/estimate\/new/.test(p.url()) && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", `С13: ${answer}, the second tap after ${ms} ms saves and sends nothing`);
+    h.expect(/\/estimate\/new/.test(p.url()) && (await est(eid)).status === "draft" && (await p.getByTestId("send-loss").count()) === 0, `С13: ${answer}, the second tap after ${ms} ms closes and sends nothing`);
     await line.save(h);
     await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
     await saved4(answer === "change" ? 24 : 27);
