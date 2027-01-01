@@ -9,9 +9,12 @@
  *   same {ok: true} after a minimum time, whatever the database decided (spec §3а п.1, п.9: a homeowner learns nothing about
  *   the company's leads).
  * - POST with `Authorization: Bearer gxk_…` → a webhook (Zapier / Make): no CORS, the key only in the header.
+ *   Thumbtack's own webhook too (thumbtack.ts, #5582): the same key as the password of Basic Auth, the event in Thumbtack's shape.
  * The database finds the company by the hash of the token (sha256); the body never names a company. The IP is taken from
  * one trusted header and kept only as an HMAC with the function's secret. Nothing of the request is logged.
  */
+
+import { thumbtack } from "./thumbtack.ts";
 
 /** the app's own site that may post a request and pass the captcha's hostname: gorix.expo.app and its PR previews
  *  (https://gorix--<id>.expo.app — only the owner of the name deploys those). Not octodex (#656 слой 2): that name was
@@ -88,6 +91,8 @@ export interface IntakeDeps {
 
 /** the body is cut here before anything is parsed (the database refuses more than 16 KB of fields) */
 export const MAX_BODY = 16 * 1024;
+/** a webhook's body: Thumbtack sends the links of the photos and every answer, longer than a form; the fields are cut below all the same */
+export const MAX_HOOK_BODY = 64 * 1024;
 /** every answer to the page comes after at least this long, so time tells nothing either */
 export const MIN_ANSWER_MS = 800; // above the time of making a lead under the company's lock
 /** a person needs at least this long to fill the form (the page sends when it was opened) */
@@ -126,7 +131,9 @@ function field(v: unknown, max: number): string | undefined {
   if (typeof v !== "string") return undefined;
   // control (C0, DEL, C1), bidi overrides and zero-width characters out: a name never flips or hides the text around it
   // eslint-disable-next-line no-control-regex, no-misleading-character-class
-  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, max);
+  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, max)
+    // half an emoji (the cut, or sent so) out: Postgres takes no such text, the whole request would be lost
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
   return s || undefined;
 }
 /** only the known fields, each a short string; utm only its known keys */
@@ -194,11 +201,25 @@ export function netKey(ip: string): string | null {
   return `${k.split(":").slice(0, 3).join(":")}::/48`;
 }
 
-async function readBody(req: Req): Promise<Record<string, unknown> | null> {
+/** the company's key of a webhook: «Bearer gxk_…», or Basic Auth with the key as the password (the user's name is any) */
+export function hookKey(auth: string): string {
+  const bearer = /^Bearer\s+(\S+)$/i.exec(auth)?.[1];
+  if (bearer) return bearer;
+  const basic = /^Basic\s+([A-Za-z0-9+/]+={0,2})$/i.exec(auth)?.[1];
+  if (!basic || basic.length > 1024) return "";
+  try {
+    const pair = atob(basic);
+    return pair.slice(pair.indexOf(":") + 1).trim();
+  } catch {
+    return "";
+  }
+}
+
+async function readBody(req: Req, max = MAX_BODY): Promise<Record<string, unknown> | null> {
   const len = Number(req.header("content-length") ?? "0");
-  if (len > MAX_BODY) return null;
+  if (len > max) return null;
   const raw = await req.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY) return null; // bytes, not characters
+  if (new TextEncoder().encode(raw).length > max) return null; // bytes, not characters
   try {
     const v = JSON.parse(raw);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -210,8 +231,8 @@ async function readBody(req: Req): Promise<Record<string, unknown> | null> {
 export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   const origin = req.header("origin");
   const auth = req.header("authorization") ?? "";
-  const bearer = /^Bearer\s+(\S+)$/i.exec(auth)?.[1] ?? "";
-  const isHook = HOOK_KEY.test(bearer);
+  const key = hookKey(auth);
+  const isHook = HOOK_KEY.test(key);
   const pageCors = origin && d.allowedOrigin(origin) ? cors(origin) : null;
 
   if (req.method === "OPTIONS") return pageCors ? { status: 204, body: "", headers: pageCors } : json(403, { ok: false, code: "origin" });
@@ -239,17 +260,23 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   // ---- a webhook: the key in the header, no browser ---------------------------------------------------------
   if (isHook) {
     if (origin) return json(403, { ok: false, code: "origin" }); // a browser never carries a webhook key
-    const body = await readBody(req);
+    const body = await readBody(req, MAX_HOOK_BODY);
     if (!body) return json(400, { ok: false, code: "bad_request" });
-    const payload = cleanPayload(body, "webhook");
+    const tt = thumbtack(body);
+    if (tt?.kind === "other") {
+      d.log?.(`intake: thumbtack ${tt.type} taken, not kept yet`);
+      return json(200, { ok: true });
+    }
+    const payload = cleanPayload(tt ? tt.fields : body, "webhook");
     const payloadHash = await d.sha256(canonical(payload));
-    const given = field(body.event_id, 198); // + «e:» = the database's 200
+    const given = field(tt ? tt.eventId && `tt:${tt.eventId}` : body.event_id, 198); // + «e:» = the database's 200
     try {
       const r = await d.submit({
-        kind: "webhook", tokenHash: await d.sha256(bearer), eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
+        kind: "webhook", tokenHash: await d.sha256(key), eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
         ipHash: null, payload, checks: { bot: "false", captcha: "none", consent: "false" },
       });
       const s = r?.status;
+      if (tt && s !== "unknown") d.log?.(`intake: thumbtack lead ${s ?? "none"} ${tt.shape}`); // what came, never a value
       if (s === "unknown") return json(401, { ok: false, code: "unauthorized" });
       if (s === "invalid") return json(422, { ok: false, code: "invalid" });
       return json(200, { ok: true }); // accepted / merged / held — the company's own key: it may know it was taken
@@ -258,7 +285,7 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
       return json(503, { ok: false, code: "busy" });
     }
   }
-  if (bearer.startsWith("gxk_")) return json(401, { ok: false, code: "unauthorized" });
+  if (key.startsWith("gxk_") || /^Basic\b/i.test(auth)) return json(401, { ok: false, code: "unauthorized" });
 
   // ---- a request from the page ----------------------------------------------------------------------------
   if (!pageCors) return json(403, { ok: false, code: "origin" });
