@@ -332,12 +332,25 @@ exports.run = async (h, { BASE }) => {
 
   // С16: an older refusal (the client was deleted, he is back) with a 78 that is nowhere else; the editor saves itself, then the 78 is sent again
   // from its card over the editor and refused — another version is there
-  await p.evaluate(([est, op]) => {
-    const key = "octo.cloud.v1.rejected";
-    const list = JSON.parse(localStorage.getItem(key) || "[]").filter((r) => !r.estimateEdit);
-    localStorage.setItem(key, JSON.stringify([...list, { id: `trash-x-est-${est}~old`, owner: list[0]?.owner ?? op.owner, kind: "estimate.save", what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", error: "x", at: new Date().toISOString(), again: { parent: { kind: "customer", id: op.customerId }, op } }]));
-  }, [EST, { k: "estimate.save", id: EST, versionId: id("7"), base: { versionId: VER, rowVersion: e().row }, customerId: CU, propertyId: PR, title: e().title, doc: { ...doc(78), savedAt: new Date(Date.now() - 60_000).toISOString() }, costs: {}, totalCents: 70200, depositCents: 0, marginPct: null, owner: { userId: UID, companyId: CO } }]);
-  await p.reload();
+  await p.waitForURL((u) => u.pathname === `/estimate/${EST}`, { timeout: 8000 }); // «Готово» of С14 has left the editor
+  await settle(p);
+  const REJ = "octo.cloud.v1.rejected";
+  /** put in before the app starts again: written while it runs, the app would write over it */
+  let puts = 0;
+  const reloadWith = async (list) => {
+    await p.context().addInitScript(([k, v, once]) => {
+      if (sessionStorage.getItem(once)) return;
+      sessionStorage.setItem(once, "1");
+      localStorage.setItem(k, v);
+    }, [REJ, JSON.stringify(list), `e2e5602-${++puts}`]);
+    await p.reload();
+  };
+  const kept = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "[]"), REJ);
+  const op78 = { k: "estimate.save", id: EST, versionId: id("7"), base: { versionId: VER, rowVersion: e().row }, customerId: CU, propertyId: PR, title: e().title, doc: { ...doc(78), savedAt: new Date(Date.now() - 60_000).toISOString() }, costs: {}, totalCents: 70200, depositCents: 0, marginPct: null };
+  await reloadWith([
+    ...(await kept()).filter((r) => !r.estimateEdit),
+    { id: `trash-x-est-${EST}~old`, owner: { userId: UID, companyId: CO }, kind: "estimate.save", what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", error: "x", at: new Date().toISOString(), again: { parent: { kind: "customer", id: CU }, op: op78 } },
+  ]);
   await openLine(85);
   await qty().fill("86");
   await until(() => qtyOf(e()) === "86", "С16 the editor saved itself");
@@ -350,9 +363,8 @@ exports.run = async (h, { BASE }) => {
   await rest();
   h.expect(await has78("new"), "С16 the editor under it did not take the card for its own");
   h.expect(qtyOf(e()) === "86", "С16 the 78 is not written over the newer version by itself");
-  await p.evaluate(() => localStorage.setItem("octo.cloud.v1.rejected", JSON.stringify(JSON.parse(localStorage.getItem("octo.cloud.v1.rejected")).filter((r) => r.reason !== "estimate_changed_meanwhile"))));
-  await p.reload();
-  const before12 = await cards();
+  await reloadWith((await kept()).filter((r) => r.reason !== "estimate_changed_meanwhile"));
+  const before12 = (await kept()).length;
 
   // С12
   await openLine(86);
