@@ -1,7 +1,7 @@
 /**
  * The measurement's card on its own screen in the open cards' one frame (#2995, ObjectScreen; proposed by «Открытые карточки» after
  * design + crm + layout review 27.11, taken by the director of shift 9): «‹ · ⋯», the name (the client, the lead, else the address or
- * «Без клиента») | what it is and its state in ONE line; «изменён» / «движок» — in «⌄» (no row of chips, founder 27.11 #2978); the row of
+ * «Без клиента») | its state (#5562: no second name of the screen — no «Замер · клиент»); «изменён» / «движок» — in «⌄» (no row of chips, founder 27.11 #2978); the row of
  * no row «Позвонить · SMS · Маршрут» (founder 29.11: «эти кнопки касаются клиента, а не замера»); the one step under the name («Сделать / Обновить смету», «Привязать…»); «Править чертёж»,
  * «Привязать к другому», «Отвязать», «Документы бригады», «Дублировать», «Удалить» — in «⋯» (rule 29: no menu of its own on the name).
  * The 1280 panel of «Замеры» keeps `CardHead` (a panel has no frame of its own).
@@ -49,8 +49,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   const client = prop ? db.customers.find((c) => c.id === prop.customerId) : undefined;
   const where = prop ? joinAddress(prop.address, prop.city) : lead?.address || undefined;
   const title = client?.name ?? lead?.name ?? where ?? t("mod.gutters.list.draft");
-  // #3028 (design-reviewer): the header says what the screen is — «Замер · лид», «Замер · клиент», a draft «Замер»
-  const kindWord = client ? t("mod.gutters.card.kindMClient") : lead ? t("mod.gutters.card.kindMLead") : t("mod.gutters.card.kindM");
   const v = measurementState(db, m, drawn);
   const est = v.estimate ? estimateView(v.estimate) : null;
   const status =
@@ -91,7 +89,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         header={{
           testID: "view-head",
           title,
-          ...(kindWord ? { kindWord } : {}),
           ...(status ? { status } : {}),
           ...(where ? { address: { text: where, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}) } } : {}),
           ...(client || lead ? { avatar: initialsOf(title) } : {}),
@@ -103,7 +100,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         section={section}
         onSection={onSection}
         sectionsLabel={t("mod.gutters.view.title")}
-        sectionsLook="chips"
+        sectionsLook="fit"
         more={more}
         onMore={onMore}
       >

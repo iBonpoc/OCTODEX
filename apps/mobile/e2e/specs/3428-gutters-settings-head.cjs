@@ -16,20 +16,24 @@ exports.run = async (h) => {
   const TITLE = "Дополнительно";
 
   // the header's title, where it is seen on the screen now, and whether it is the thing at its own centre (not covered)
-  const title = () =>
-    p.evaluate((name) => {
+  const title = (band = 80) =>
+    p.evaluate(([name, band]) => {
       const els = [...document.querySelectorAll("body *")].filter((e) => e.childElementCount === 0 && (e.textContent || "").trim() === name && e.getClientRects().length);
+      // what is painted: an element faded to nothing is not seen (the folded title waits at opacity 0, «‹ Настройки» fades out
+      // over it — #5562 put the word beside «‹», both stay in the DOM)
+      const opacity = (x) => { let o = 1; for (; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o; };
       const seen = els
         .map((e) => ({ e, r: e.getBoundingClientRect() }))
-        .filter(({ r }) => r.bottom > 0 && r.top < 80 && r.width > 0)
+        .filter(({ e, r }) => r.bottom > 0 && r.top < band && r.width > 0 && opacity(e) > 0.5)
         .map(({ e, r }) => {
-          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          const at = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((x) => opacity(x) > 0.5);
           return { top: Math.round(r.top), bottom: Math.round(r.bottom), free: !!at && (at === e || e.contains(at) || at.contains(e)) };
         });
       return seen.find((x) => x.free) || seen[0] || null;
-    }, TITLE);
-  const before = await title();
-  h.expect(!!before && before.free, `the title at the top before scrolling (${JSON.stringify(before)})`);
+    }, [TITLE, band]);
+  const before = await title(200);
+  // the big title takes no taps (the page scrolls under it), so before a scroll only «it is painted near the top» is asked (from 820 it stands under the address row, lower than 80)
+  h.expect(!!before, `the title at the top before scrolling (${JSON.stringify(before)})`);
 
   // to the bottom of the page: its last part in sight
   await tid("gset-use-anchor").scrollIntoViewIfNeeded();

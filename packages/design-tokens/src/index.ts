@@ -173,6 +173,9 @@ export const motion = {
   /** app-only: «Отменить» on a toast ignores taps this long after it shows — the second tap of a double tap
    *  must not undo what the first one made (reduced motion shows the toast at once, under the finger) */
   toastArmMs: 300,
+  /** #5562 (rule 5): a button for money or for good that comes up where the finger has just pressed («Далее» → «Вернуть») takes no
+   *  press for this long: the second tap of a double one never reaches it */
+  stepArmMs: 500,
   /** app-only (DS §14.1, #5132): a tab press waits for the native side, and the stack stays without its slide, no longer than this, ms —
    *  a guard, not a length anyone sees (both usually end within a frame or two) */
   tabJumpGuardMs: 1000,

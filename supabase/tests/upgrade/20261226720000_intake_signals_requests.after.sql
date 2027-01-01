@@ -1,4 +1,4 @@
--- each living lead of a service has its request, with its price; the changed key stays dead, the present one works; a replay counts nothing twice
+-- С1, С2 (spec 34 §3е): each living lead of a service has its request, with its price; the changed key stays dead, the present one works; a replay counts nothing twice
 do $$
 declare v jsonb;
 begin

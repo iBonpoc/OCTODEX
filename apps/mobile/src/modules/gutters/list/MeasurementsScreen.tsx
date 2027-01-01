@@ -166,7 +166,7 @@ export default function MeasurementsScreen() {
       // the tab's own word (DS §12.13: the title is the menu word, exactly; founder 29.11: «Замеры (Водостоки Gutters)» — непонятно):
       // «Gutters» over the groups «Черновики» and «Замеры», no second line
       title={t("mod.gutters.list.tab")}
-      headerIcons={device === "desktop" || items.length === 0 ? undefined : fh.icons}
+      headerIcons={items.length === 0 ? undefined : fh.icons}
       back={asTab ? undefined : back}
       // DS §12.2: «?» first on the right of the header
       // #5151: «Где настроить» — the first of the module's own places this role may open (the tech has none: words only)
@@ -216,7 +216,7 @@ export default function MeasurementsScreen() {
         <>
           <FilterBar<MeasurementFilter>
             search={{ value: q, onChange: setQ, placeholder: t("mod.gutters.list.search") }}
-            header={device === "desktop" ? undefined : fh.state}
+            header={fh.state}
             value={f}
             onChange={pick}
             items={MEASUREMENT_FILTERS.map((k) => ({ key: k, label: t(CHIP[k]), count: counts[k] }))}

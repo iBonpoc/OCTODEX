@@ -9,7 +9,7 @@ import type { CatalogItem, CatalogKind } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { kindLabel } from "@/features/estimatePickers";
 import { Button } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { usePersistentState } from "@/data/persist";
 import { Empty, Screen } from "@/ui/surfaces";
@@ -44,6 +44,7 @@ export default function Catalog() {
   // #5457: two items that read the same are told apart (the thickness, the size…)
   const nameOf = useMemo(() => listNames(usableItems(db.catalog), t), [db.catalog, t]);
   const canEdit = role !== "tech";
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("cat.title") }), testID: "catalog" });
   // #5146: the technician finds an item here, its price — in the estimate he makes himself
   const noPrice = hidesPrices(role);
   // #1837: the cost, the margin and «в убыток» only for who sees our costs (the server's app.can_view_costs), not by role
@@ -91,10 +92,11 @@ export default function Catalog() {
       back={back}
       help={help}
       hintKey="catalog"
-      headerIcons={canEdit ? [{ icon: "plus", a11y: t("cat.new"), testID: "cat-new", onPress: () => router.push(`/catalog/new${kind !== "all" ? `?kind=${kind}` : ""}`) }] : undefined}
+      headerIcons={[...fh.icons, ...(canEdit ? [{ icon: "plus" as const, a11y: t("cat.new"), testID: "cat-new", onPress: () => router.push(`/catalog/new${kind !== "all" ? `?kind=${kind}` : ""}`) }] : [])]}
     >
-      {/* spec 31 (variant Б): the search and one lane of kinds with counts; nothing in the sheet (no «Фильтр» button) */}
+      {/* spec 31 (variant Б), #5562: the search is the header's icon (1280 — the row), one lane of kinds with counts */}
       <FilterBar<CatalogKind | "all">
+        header={fh.state}
         search={{ value: q, onChange: setQ, placeholder: t("ue.catalogSearch") }}
         value={kind}
         onChange={setKind}

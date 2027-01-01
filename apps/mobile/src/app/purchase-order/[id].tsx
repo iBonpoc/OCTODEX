@@ -461,7 +461,7 @@ export default function PurchaseOrderScreen() {
   ) : undefined;
 
   return (
-    <Screen form title={title} help={help} back={guard.back} right={more} subtitle={plainDraft ? undefined : [supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
+    <Screen form title={title} help={help} back={guard.back} creating={isNew} right={more} subtitle={plainDraft ? undefined : [supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
       <Card>
         {plainDraft ? null : (
           <RowView style={{ justifyContent: "space-between" }}>

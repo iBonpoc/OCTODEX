@@ -101,7 +101,7 @@ export default function Plan() {
   // phone and tablet: the search and «Фильтры» are icons of the header (FilterBar «значки в шапке», founder 21.11: no row of
   // circles of its own); 1280: FilterBar's one row (the search panel and a button per group)
   const fh = useFilterHeader({ search: { value: q }, groups: filterGroups, searchA11y: t("proto.plan.searchA11y"), testID: "plan" });
-  const icons: IconAction[] = desktop ? [] : fh.icons;
+  const icons: IconAction[] = fh.icons;
   // the 820 / 1280 board by person has its own «Не назначено» on top (one thing once, П7)
   const soon = planner && !(mode === "day" && wide) ? unassignedSoon(db).length : 0;
   const waiting = planner ? waitingJobs(db).length : 0;
@@ -168,7 +168,7 @@ export default function Plan() {
             search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchPlan") }}
             groups={filterGroups}
             onReset={reset}
-            header={desktop ? undefined : fh.state}
+            header={fh.state}
           />
         }
         days={strip}

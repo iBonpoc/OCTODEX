@@ -4,7 +4,7 @@ import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import type { CallOutcome } from "@/data/types";
 import { Button } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { usePersistentState } from "@/data/persist";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
@@ -42,10 +42,12 @@ export function CommsScreen({ views }: { views?: ReactNode }) {
   const items = (filter !== "all" ? all.filter((x) => ofOutcome(x, filter)) : all).filter((x) => matchComms(x, q));
   const count = (f: CallFilter) => (f === "all" ? all.length : all.filter((x) => ofOutcome(x, f)).length);
   const record = () => setLogging({});
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("nav.messages") }), testID: "calls" });
   return (
     <Screen
       fab="calls"
       fabOn={{ call: record }}
+      headerIcons={all.length ? fh.icons : undefined}
       title={t("nav.messages")}
       subtitle={t("nav.calls.hint")}
       help={help}
@@ -53,6 +55,7 @@ export function CommsScreen({ views }: { views?: ReactNode }) {
     >
       {all.length ? (
         <FilterBar<CallFilter>
+          header={fh.state}
           value={filter}
           onChange={setFilter}
           search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchCalls") }}
