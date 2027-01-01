@@ -27,8 +27,8 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  await line.addCustom(h, "Gutter 6 in", 100);
-  await line.addCustom(h, "Downspout", 10);
+  await line.addFromList(h, "Gutter 6 in", 100);
+  await line.addFromList(h, "Downspout", 10);
 
   // one option: nothing to choose
   await line.saveSend(h);

@@ -1158,7 +1158,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const [clientScreen, setClientScreen] = useState(false);
   // #4403 (founder 14.12): the lines with a problem — a chip on the row (LineRow) and one line over the buttons for all of them (#5146); a press opens the
   // first such line at the field to fix, the next press the next one (round), in whichever option it stands
-  const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen }), [doc, seeCosts, clientScreen]);
+  const problems = useMemo(() => docProblems(doc, { costsVisible: seeCosts, clientScreen, catalog: db.catalog }), [doc, seeCosts, clientScreen, db.catalog]);
   const queue = useMemo(() => problemQueue(problems), [problems]);
   // the stop it showed last (by id: «next» is the next in the document after it, a fixed line does not make it skip one)
   const [probLast, setProbLast] = useState<{ lineId: string; kind: LineProblem } | null>(null);
@@ -2106,6 +2106,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
                     total={totalById.get(r.line.id) ?? 0}
                     costsVisible={seeCosts}
                     clientScreen={clientScreen}
+                    priceList={db.catalog}
                     qtyNext={qtyChain.includes(r.line.id) ? qtyChain[qtyChain.indexOf(r.line.id) + 1] : undefined}
                     form={rowForm}
                     api={rowApi}
