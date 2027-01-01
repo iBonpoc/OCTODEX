@@ -71,9 +71,18 @@ exports.run = async (h) => {
   await sheet().getByRole("checkbox").first().click();
   await soon(async () => (await sheet().getByRole("checkbox").first().getByTestId("selected-check").count()) === 1, "the chosen row has «✓»");
   h.expect((await sheet().getByRole("checkbox").nth(1).getByTestId("selected-check").count()) === 0, "the other rows have none");
+  // a pair at the window's foot: «Сбросить» left of «Готово», both 44
   const done = await box(tid("filter-done"));
+  const reset = await box(tid("filter-reset"));
   const row = await box(sheet().getByRole("checkbox"));
-  h.expect(done && Math.abs(done.width - row.width) <= 2, `«Готово» is as wide as the window's rows: ${done && done.width} vs ${row.width}`);
+  h.expect(done && reset && Math.abs(reset.y - done.y) <= 1 && reset.x < done.x && Math.abs(reset.width - done.width) <= 2, `«Сбросить», «Готово» — a pair: ${JSON.stringify([reset, done])}`);
+  h.expect(Math.round(done.height) === 44 && Math.round(reset.height) === 44, `both 44: ${done.height}, ${reset.height}`);
+  await tid("filter-reset").first().click();
+  await soon(async () => !(await has("filter-reset")), "nothing chosen: no «Сбросить»");
+  const alone = await box(tid("filter-done"));
+  h.expect(Math.abs(alone.width - row.width) <= 2 && Math.round(alone.height) === 44, `«Готово» alone is as wide as the window's rows: ${alone.width} vs ${row.width}`);
+  await sheet().getByRole("checkbox").first().click();
+  await soon(() => has("filter-reset"), "«Сбросить» is back");
   await tid("filter-done").first().click();
   if (w !== 1280) await soon(async () => (await tid("jobs-filters-badge").innerText().catch(() => "")) === "1", "the number of the chosen on the icon");
 

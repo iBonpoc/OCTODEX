@@ -1,6 +1,6 @@
 /**
  * e2e 4028 — #4028 / #4035 (founder 09.12: «предупреждение… сверху, но не на 2 строчки»; «нельзя закрыть… может быть, там старый даунспот»):
- * a downspout taken off — at that moment only the toast «Удалено · Вернуть», no warning; after it the warning on ONE line (44) at the top;
+ * a downspout taken off — at that moment only the toast «Удалено · Вернуть», no warning; after it the warning as ONE row ~56 at the top (#5562: «Добавить» at the right, «✕» without a plate = «Оставить так», no «⋯»);
  * «Оставить так» — the warning goes, the decision is kept on the gutter (`checkOk`), «Вернуть» brings the warning back. Every view.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
@@ -45,22 +45,25 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("draw-ds-short").count()) === 0, "at the moment of deletion — only the toast, no warning");
   await h.shot("at-delete");
 
-  // after the toast: the warning at the top, one line of 44 (not 2–3 lines and a button under them)
+  // after the toast: the warning at the top, one row ~56 (not 2–3 lines and a button under them)
   const warn = tid("draw-ds-short");
   await warn.waitFor({ timeout: 9000 });
   const wb = await warn.boundingBox();
-  h.expect(wb.height <= 46, `the warning is one line (${Math.round(wb.height)} px high)`);
+  h.expect(wb.height >= 52 && wb.height <= 64, `the warning is one row ~56 (${Math.round(wb.height)} px high)`);
+  // #5562: the button at the right, 8 from the frame; the «✕» after it; no «⋯»; the title is not cut
+  const act = await tid("draw-ds-short-action").boundingBox();
+  const x = await tid("draw-ds-short-dismiss").boundingBox();
+  h.expect(act.x + act.width <= x.x + 1 && Math.abs(x.width - 44) <= 1, `«Добавить», then «✕» in its 44 (${Math.round(act.x + act.width)} ≤ ${Math.round(x.x)}, ${x.width})`);
+  h.expect(Math.abs(act.y - wb.y - 9) <= 2, `the button 8 from the frame (${act.y - wb.y})`);
+  h.expect((await p.getByTestId("draw-ds-short-more").count()) === 0, "no «⋯»");
+  h.expect(await warn.evaluate((el) => [...el.querySelectorAll("*")].every((n) => !(n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).textOverflow === "ellipsis"))), "the title is not cut");
   const sb = await p.getByTestId("draw-surface").boundingBox();
   h.expect(wb.y < sb.y + sb.height / 3, `the warning stands at the top (${Math.round(wb.y)} in ${Math.round(sb.y)}…${Math.round(sb.y + sb.height)})`);
   h.expect(/Не хватает downspout/.test(await warn.innerText()), "it says «Не хватает downspout»");
   await h.shot("warning");
 
-  // «Оставить так»: on the phone in «⋯», from 820 a word in the line
-  const more = tid("draw-ds-short-more");
-  if ((await more.count()) > 0) {
-    await more.getByRole("button").click();
-    await p.getByTestId("draw-ds-short-dismiss").locator("visible=true").first().click();
-  } else await tid("draw-ds-short-dismiss").getByRole("button").click();
+  // «✕» is the decision «Оставить так» — the words are its name for the screen reader (#5562)
+  await tid("draw-ds-short-dismiss").getByRole("button", { name: "Оставить так" }).click();
   await warn.first().waitFor({ state: "detached", timeout: 5000 });
   await until((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Оставить так» kept on the gutter");
   h.expect((await els()).filter((e) => e.kind === "downspout").length === 0, "no downspout was put");

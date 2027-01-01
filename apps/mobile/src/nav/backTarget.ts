@@ -33,6 +33,10 @@ export function prevKey(state: StackLike, own: string): string | null {
   return prev.key;
 }
 
+/** the client's pages (/p/ estimate and extra work, /f/ intake form): an «откуда» word there would be the app's screen, in the
+ *  app's language — the client gets none (rule 7), also when the office opened the page from the app */
+export const clientPage = (path: string): boolean => /^\/[pf]\//.test(path);
+
 const DOC: [RegExp, BackKind][] = [[/^\/estimate\/(?!new|templates|signature)/, "estimate"], [/^\/invoice\/(?!index)[^/?]+/, "invoice"], [/^\/receipt\//, "receipt"], [/^\/purchase-order\//, "order"]];
 const KIND: [RegExp, BackKind][] = [
   [/^\/job\//, "job"], [/^\/client\//, "client"], [/^\/lead\//, "lead"], [/^\/property\//, "property"], [/^\/visit\//, "visit"],

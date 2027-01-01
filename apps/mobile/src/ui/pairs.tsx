@@ -99,12 +99,12 @@ export function ButtonPair({ main, second: secondProp, first, icon, equal = fals
   const halves = {
     main: (
       <View testID={ids?.main} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...main} {...half} full />
+        <Button size={big ? "bar" : undefined} {...main} {...half} style={[main.style, half?.style]} full />
       </View>
     ),
     second: second ? (
       <View testID={ids?.second} style={{ flex: 1, minWidth: 0 }}>
-        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} {...half} full />
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} {...half} style={[second.style, half?.style]} full />
       </View>
     ) : null,
     third: third ? (
