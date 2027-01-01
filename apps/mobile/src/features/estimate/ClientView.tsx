@@ -13,7 +13,7 @@ import type { Customer, Estimate, EstimateDoc, Property } from "@/data/types";
 import { estimateLanguage } from "@/data/people";
 import { PortalBody, portalSubtitle } from "@/app/p/[token]";
 import { activeLines } from "@octo/estimating-engine";
-import { estimateTitle, exemptDoc, mainOption, optionTotals } from "@/features/estimateDoc";
+import { exemptDoc, mainOption, optionTotals, titleToSave } from "@/features/estimateDoc";
 import { isBlank } from "@/features/estimateRows";
 import { isSignedEstimate } from "./notesTerms";
 import { openIds } from "./noPrice";
@@ -58,7 +58,8 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
       countersign: undefined,
       doc: whole,
       totalCents: optionTotals(clean, mainOption(clean)).total,
-      title: title.trim() || estimateTitle(clean, tFor(lang)("ue.title")),
+      // the title the save would write: it never names a hidden line (#5571)
+      title: kept && title.trim() ? title.trim() : titleToSave(title, clean, tFor(lang)("ue.title"), existing?.doc),
     };
   };
   const e = shown();

@@ -361,6 +361,8 @@ export const ru = {
   "att.rejected.estimate": "Смета не отправлена",
   "sync.stuck.reason.estimateLines": "Смета не сохранилась: на телефоне не та версия, что сохранена. Клиенту она не отправлена и снова черновик — откройте её, сохраните и отправьте ещё раз.",
   "sync.stuck.reason.estimateLinesSigned": "Подпись не сохранилась: сохранённая смета отличается от той, что подписал клиент. Откройте смету, сохраните её и возьмите подпись клиента заново.",
+  "sync.stuck.reason.hiddenChoice": "Смета не отправлена и снова черновик: одна позиция и скрыта от клиента, и «На выбор клиента». Откройте смету, оставьте одно из двух и отправьте ещё раз.",
+  "sync.stuck.reason.hiddenChoiceSigned": "Подпись не сохранилась: одна позиция и скрыта от клиента, и «На выбор клиента». Откройте смету, оставьте одно из двух и возьмите подпись клиента заново.",
   // «Данные и деньги» #1147
   "sync.stuck.reason.estimateTotalChanged": "Подпись клиента не записана: пока она отправлялась, смету изменили, и клиент подписал другую сумму. Откройте смету и возьмите подпись клиента заново.",
   "sync.stuck.retry": "Повторить сейчас",
@@ -633,6 +635,10 @@ export const ru = {
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "Итого: {title}",
   "est.client.other": "Прочее",
+  // #5571: the sum of the lines kept from the client, one line per kind
+  "est.rest.material": "Прочие материалы",
+  "est.rest.labor": "Прочие работы",
+  "est.rest.service": "Прочие услуги",
   "est.pdf.record": "Журнал подписи",
   "est.pdf.signer": "Кто подписал",
   "est.pdf.when": "Дата и время",
@@ -1074,9 +1080,9 @@ export const ru = {
   "est.row.openCatalog": "Открыть каталог",
   "est.row.hide": "Скрыть от клиента",
   "est.row.show": "Видно клиенту",
-  "est.row.hideNeedZero": "Скрыть можно позицию с ценой $0",
   "est.row.hidden": "Скрыто от клиента",
   "est.row.hiddenToast": "Позиция скрыта от клиента",
+  "est.row.hiddenChoiceToast": "Скрыто от клиента. «На выбор клиента» выключено: позиция входит в «Итого»",
   "est.row.shownToast": "Позиция снова видна клиенту",
   // редактор сметы, часть «а» (#1307, DS §8.3)
   "est2.view.brief": "Кратко",
@@ -1091,7 +1097,6 @@ export const ru = {
   "est2.row.deletedN": "Удалено позиций: {n}",
   "est2.bar.officeSends": "Отправит офис",
   "est.row.unhiddenMark": "Снова видна клиенту",
-  "est.row.unhiddenToast": "Позиция снова видна клиенту",
   "est.row.addToCatalog": "Добавить в каталог",
   "est.row.addedToCatalog": "Добавлено в каталог",
   "est.row.openInCatalog": "Открыть в каталоге",

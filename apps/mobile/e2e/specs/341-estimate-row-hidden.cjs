@@ -4,7 +4,8 @@
  * - a line typed by hand at $0 is as the person made it: no «Нет цены», shown or hidden (#5571);
  * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; on the right — «расход $X» for the owner
  *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
- * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
+ * - a price typed in: hidden still (#5571), its sum on the right, no «расход», no «Нет цены»;
+ * - «На выбор клиента» shows it, «Вернуть» hides it back;
  * - «На выбор клиента»: the mark on the folded row («по желанию клиента» in its second line, v2), «на выбор клиента, в итог не входит» in the open one.
  */
 exports.run = async (h) => {
@@ -63,18 +64,27 @@ exports.run = async (h) => {
   await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
 
-  // a price typed in: shown again
+  // a price typed in: hidden still, its sum in the total
   await tid(`est-line-${id}`).click();
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("30");
-  await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 3000 });
   await line.fold(h);
-  h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "shown again: no «Скрыто от клиента»");
-  h.expect((await count(`[data-testid="est-spend-${id}"]`)) === 0, "shown again: no «расход»");
+  await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
+  h.expect(/\$60\.00/.test(await tid(`est-sum-${id}`).innerText()), "hidden with a price: its sum on the right");
+  h.expect((await count(`[data-testid="est-spend-${id}"]`)) === 0, "a line with a price: no «расход»");
   h.expect((await count(`[data-testid="est-noprice-${id}"]`)) === 0, "a line with a price: no «Нет цены»");
 
   // «На выбор клиента»: the mark on the folded row, «в итог не входит» in the open one
   await tid(`est-line-${id}`).click();
-  await p.getByRole("switch", { name: "На выбор клиента" }).first().click();
+  const choose = () => p.getByRole("switch", { name: "На выбор клиента" }).first().click();
+  const shown = () => p.waitForFunction((x) => !document.querySelector(`[data-testid="sort-frame-l:${x}"]`), id, { timeout: 3000 });
+  await choose();
+  // what the client chooses he sees: shown, and «Вернуть» hides it back with the choice off
+  await shown();
+  h.expect(await line.undo(h), "«Вернуть» of «На выбор клиента»");
+  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  h.expect(!/на выбор клиента/.test(await tid(`est-figures-${id}`).innerText()), "hidden again: not «на выбор клиента»");
+  await choose();
+  await shown();
   h.expect(/на выбор клиента, в итог не входит/.test(await tid(`est-figures-${id}`).innerText()), "the open row: «на выбор клиента, в итог не входит»");
   await line.fold(h);
   // («Кратко», DS §12.12 №5: the mark is the row's second line — «по желанию клиента · 1 ea»; «Подробно» keeps the chip «На выбор клиента»)

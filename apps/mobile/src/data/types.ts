@@ -1268,6 +1268,8 @@ export interface ChangeOrderLine {
   isOptional?: boolean;
   selected?: boolean;
   clientVisible?: boolean;
+  /** #5571: of an estimate line kept from the client — the kind he reads instead («Other materials» with the sum, `coClientLines`); the name stays the company's */
+  bundled?: LineGroup;
   /** only who sees costs (the server keeps it in change_order_line_costs, never in the document) */
   unitCostCents?: number;
   /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
