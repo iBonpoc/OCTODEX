@@ -46,7 +46,7 @@ exports.run = async (h) => {
   const eye = (id) => tid(`est-eye-${id}`).getByRole("button");
   const pale = (loc) => loc.evaluate((el) => Math.min(...[el, ...el.querySelectorAll("*")].map((n) => Number(getComputedStyle(n).opacity))) < 1);
   const why = async (what) => {
-    const said = p.getByTestId("toast-refusal").filter({ hasText: "Скрыть можно позицию с ценой $0" });
+    const said = p.getByTestId("toast-text").filter({ hasText: "Скрыть можно позицию с ценой $0" });
     await said.first().waitFor({ timeout: 10000 }).catch(() => h.expect(false, `${what}: said why`));
     h.expect((await p.locator('[data-testid^="sort-frame-l:"]').count()) === 0, `${what}: a priced line is not hidden`);
     await said.first().waitFor({ state: "hidden", timeout: 15000 });
