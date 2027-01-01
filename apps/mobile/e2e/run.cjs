@@ -122,7 +122,7 @@ async function waitPastCompanyMidnight() {
         seen.add(b);
         b.closest('[data-testid="draw-toolbar"]')?.querySelector('[data-testid="draw-tool-line"] [role="button"]')?.click();
       });
-      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true } /* every attribute: a canvas still coming in has no size when its button appears, and is looked at again as it does */);
     });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));

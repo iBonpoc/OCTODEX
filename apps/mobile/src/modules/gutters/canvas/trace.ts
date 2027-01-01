@@ -237,6 +237,13 @@ export function penBook() {
   };
 }
 
+/** the line's downspouts are the program's, though they come only when it is over: said on its gutters from the first one — the app closed in the middle of a line, the drawing
+ *  opens with «Не хватает downspout · Поставить», not as one whose downspouts nobody puts (canvas/autoDs.ts `autoManaged`) */
+export function promiseDs(d: Drawing, runIds: readonly string[]): Drawing {
+  const of = new Set(runIds);
+  return d.runs.some((r) => of.has(r.id) && !r.attrs.dsAuto) ? { ...d, runs: d.runs.map((r) => (of.has(r.id) && !r.attrs.dsAuto ? { ...r, attrs: { ...r.attrs, dsAuto: true as const } } : r)) } : d;
+}
+
 /** «Добавить угол»: the gutter in two halves with a joint between them to be pulled; what it is made of, its downspouts and its ends stay where they are */
 export function splitMiddle(d: Drawing, id: string, newId: string): { d: Drawing; at: P } | null {
   const i = d.runs.findIndex((r) => r.id === id), r = d.runs[i];

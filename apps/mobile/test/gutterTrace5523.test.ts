@@ -1,8 +1,9 @@
 /** #5523: tracing with the aim — what it is held by, the line it leads, «Назад», «Добавить угол» (spec 91, С8–С15) */
 import { describe, expect, it } from "vitest";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
+import { commitAuto, shortChains } from "../src/modules/gutters/canvas/autoDs";
 import { moveJoint } from "../src/modules/gutters/canvas/edit";
-import { aimTarget, aimWord, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
+import { aimTarget, aimWord, leadTo, penBook, penLine, penNow, promiseDs, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
 
 const attrs = (story = 1) => ({ story }) as DrawnRun["attrs"];
 const run = (id: string, a: P, b: P, story = 1): DrawnRun => ({ id, a, b, attrs: attrs(story) });
@@ -113,6 +114,20 @@ describe("the line led", () => {
     book.put(done, null);
     expect(book.at(bent)).toBe(led);
     expect(book.at(done)).toBeNull();
+  });
+});
+
+describe("the downspouts of a line not over", () => {
+  const o = { spacingIn: 600, edgeIn: 36, attrs: { size: "2x3", shape: "rect", tailShoe: false } as never, ch: undefined, newId: () => "ds" };
+  it("closed in the middle of a line: the drawing says what is lacking; the line over — the downspout comes, once", () => {
+    const d = D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -240]));
+    expect(shortChains(d, 600)).toEqual([]); // nobody's: nothing is ever said
+    const led = promiseDs(d, ["a", "b"]);
+    expect(shortChains(led, 600)).toHaveLength(1);
+    expect(promiseDs(led, ["a", "b"])).toBe(led);
+    const over = commitAuto(led, EMPTY, false, o);
+    expect(over.downspouts).toHaveLength(1);
+    expect(commitAuto(over, EMPTY, false, o).downspouts).toHaveLength(1);
   });
 });
 

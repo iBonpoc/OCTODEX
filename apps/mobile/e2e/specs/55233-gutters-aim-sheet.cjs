@@ -6,10 +6,11 @@
  * - С11: «Назад» brings back the line, not the drawing only: it goes on from where it was;
  * - С12: a part is picked by a tap with the aim on; «Добавить угол» puts a joint the finger pulls into a corner; a free end goes on «точками»;
  * - С13: «Закончить линию» and «Готово» in the middle of a line — the line is over, with its downspout;
+ * - closed in the middle of a line: the sides are there, and «Не хватает downspout» is said with its fix; the pencil's own line meanwhile has its downspout at once;
  * - a phone: two fingers zoom about the aim, wherever they are.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pressUndo } = require("../gutters.cjs");
+const { enableGutters, skipLength } = require("../gutters.cjs");
 const { aimKit } = require("../aim.cjs");
 const KEY = "octo.db.v5";
 exports.aim = true;
@@ -157,4 +158,25 @@ exports.run = async (h) => {
   await tid("draw-done").getByRole("button").click();
   await tid("view-screen").waitFor({ timeout: 8000 });
   await have("run", was + 1, "С13 «Готово» with a line led: every side is written");
+
+  // a line led and left: the pencil's line has its downspout at once; the page closed — the led one says what it lacks
+  await fresh();
+  const ds0 = (await els("downspout")).length, r0 = (await els("run")).length;
+  await press("Поставить точку");
+  await move(-110, 0);
+  await press("Поставить точку");
+  await have("run", r0 + 1, "a side of a new line");
+  await have("downspout", ds0, "…no downspout yet");
+  await tid("draw-tool-line").getByRole("button").click();
+  const sf = await tid("draw-canvas").first().boundingBox(), y2 = sf.y + sf.height * 0.6;
+  await p.mouse.move(sf.x + sf.width * 0.3, y2);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(sf.x + sf.width * (0.3 + 0.03 * i), y2);
+  await p.mouse.up();
+  await skipLength(p);
+  await have("downspout", ds0 + 1, "a line by the pencil meanwhile: its downspout at once");
+  await p.reload();
+  await tid("draw-surface").waitFor({ timeout: 12000 });
+  await tid("draw-ds-short").waitFor({ timeout: 6000 });
+  h.expect(true, "opened again: the led line says it lacks a downspout");
 };

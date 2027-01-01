@@ -70,7 +70,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
+import { autoManaged, commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
 import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
@@ -137,7 +137,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
-import { aimWord, endsFree, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
+import { aimWord, endsFree, leadTo, penBook, penLine, penNow, promiseDs, splitMiddle, tooNear, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -662,10 +662,10 @@ function DrawCanvas() {
     (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[], /** a line led by the aim is over with this edit: the drawing before its first point */ led?: Drawing) => {
       const made = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
-      // (a line led by the aim gets them once, when it is over — not at each of its points, #5523)
-      const open = penRef.current?.from ? penNow(made, penRef.current) : null;
+      // (a line led by the aim gets them once, when it is over — not at each of its points, #5523; an edit by the pencil meanwhile — as ever)
+      const open = penRef.current?.from ? penNow(made, penRef.current) : null, waits = !!open && aiming.current;
       const since = led ?? (penRef.current?.from && !open ? penRef.current.base : prev);
-      const auto = commitAuto(made, since, placed || !!open, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
+      const auto = waits && !placed && cur.current.canSave && cur.current.autoDs && autoManaged(open.base) ? promiseDs(made, penLine(made, open).runs) : commitAuto(made, since, placed || waits, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
       const next = placed ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
       if (next === prev) return;
       // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
