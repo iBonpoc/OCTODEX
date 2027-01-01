@@ -16,6 +16,7 @@ import { costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type Mod
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
+import { estimatePages } from "./view/clientPage";
 import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view/estimateInput";
 
 /** not a draft, another person's deal, or it came without its prices (they would be written over with none) */
@@ -179,6 +180,9 @@ const heldBack = (db: DB, e: Estimate, known: KnownCosts): CostHistoryEntry[] =>
   .filter((l) => (isByFoot(l) || isServiceKey(l.source.key)) && (!known.read(l.catalogItemId!) || db.catalog.some((c) => c.id === l.catalogItemId)))
   .map((l) => ({ id: `held:${l.id}`, itemId: l.catalogItemId!, source: "manual", at: "" }));
 
+/** #5555: the client's page as the store will save it — else it would differ from the saved one every time, and the draft be written for nothing */
+const withPages = (db: DB, e: Estimate, doc: EstimateDoc): EstimateDoc => estimatePages(db, { id: e.id, customerId: e.customerId, propertyId: e.propertyId, doc });
+
 export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {
   const out: Recounted[] = [];
   let db = known.rows.length ? { ...store.db, costHistory: [...known.rows, ...(store.db.costHistory ?? [])] } : store.db;
@@ -214,7 +218,7 @@ export function recountDraft(store: EstimateStore, skip: (estimateId: string) =>
     if (doc) step.saveEstimate({ id, customerId: e.customerId, propertyId: e.propertyId, title: counted.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
     const made = last as Parameters<EstimateStore["saveEstimate"]>[0] | null;
     if (!made) continue;
-    const saved = { ...made, doc: keepPrices(e.doc!, made.doc, unknown, db.catalog, countedOf(db)) };
+    const saved = { ...made, doc: withPages(db, e, keepPrices(e.doc!, made.doc, unknown, db.catalog, countedOf(db))) };
     if (said(saved.doc) === said(e.doc)) continue;
     // switched off meanwhile: nothing is written
     if (ops.some(([key, c]) => store.moduleOp(key, c) == null)) continue;

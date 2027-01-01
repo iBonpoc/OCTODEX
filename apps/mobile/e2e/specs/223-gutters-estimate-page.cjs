@@ -1,9 +1,9 @@
 /**
  * e2e 223 — чертёж замера страницей в смете (S6g; #705, П24.7; лист «как на бумаге» #739). Every view.
  * - a lead → «Замер желобов» → a run → «Готово» → «Сделать смету»: the estimate's document carries the drawing as its
- *   page «Gutter drawing» (the client's language: en), without a dollar;
- * - the estimate PDF: the page after the lines — the sheet (svg), «Gutter drawing», no scale bar (#4333);
- * - the client page /p/: the same page, folded to its title and a small picture (#4022), a tap draws it on white paper (doc-page-gutters:<m>);
+ *   page «Your gutter layout» (the client's language: en), without a dollar;
+ * - the estimate PDF: the page after the lines — the sheet (svg), «Your gutter layout», no scale bar (#4333);
+ * - the client page /p/: the same page, folded to its title and a small picture (#4022), a tap draws it on white paper (doc-page-gutters:<m>); no photo here — the drawing stands on white (#5555);
  * - «Перенести изменения»: a second run → the same page id, its drawing now has two gutters.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
@@ -35,7 +35,7 @@ exports.run = async (h) => {
   const db = () => p.evaluate((k) => (JSON.parse(localStorage.getItem(k) || "null") || {}).db, DB_KEY);
   const estimate = async (id) => ((await db())?.estimates ?? []).find((e) => e.id === id);
   const pageOf = async (id, mid) => ((await estimate(id))?.doc?.pages ?? []).find((pg) => pg.id === `gutters:${mid}`);
-  const runsOn = (pg) => pg.items.filter((x) => x.t === "l" && x.sw === 2.5).length;
+  const runsOn = (pg) => pg.photo.phone.items.filter((x) => x.t === "line").length;
 
   await h.go("/today");
   const lead = freeLead(await db()); // #3027: no open estimate of its own — «Готово» makes a new one
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   const eid = await autoEstimateOf(p, mid);
   await waitFor(async () => !!(await pageOf(eid, mid)), "the estimate carries the drawing as its page");
   const pg = await pageOf(eid, mid);
-  h.expect(pg.title === "Gutter drawing", `in the client's language (${pg.title})`);
+  h.expect(pg.title === "Your gutter layout", `in the client's language (${pg.title})`);
   h.expect(runsOn(pg) === 1, "one gutter on the page");
   h.expect(!JSON.stringify(pg).includes("$"), "no money on the page");
 
@@ -75,9 +75,9 @@ exports.run = async (h) => {
   // a module's word may ask first (the check before the PDF, C5): then «Всё равно»; else the PDF opens at once
   await p.waitForFunction(() => !!document.querySelector('[data-testid="doc-view"]') || !!document.querySelector('[data-testid="pdf-check-force"]'), null, { timeout: 8000 });
   if (await tid("pdf-check-force").count()) await pressWhenStill(tid("pdf-check-force").getByRole("button"));
-  const pdf = await openedDoc(p, "Gutter drawing");
-  h.expect(/class="attach"/.test(pdf) && /<svg/.test(pdf) && !/Scale: /.test(pdf), "the estimate PDF: the drawing's page with the sheet, no scale bar (#4333)"); // i18n-old: ok — «Scale» must be absent
-  h.expect(pdf.indexOf("Gutter drawing") > pdf.indexOf('class="sigs"'), "after the signatures");
+  const pdf = await openedDoc(p, "Your gutter layout");
+  h.expect(/class="attach photo"/.test(pdf) && /<svg class="pic bare"/.test(pdf) && !/Scale: /.test(pdf), "the estimate PDF: the drawing's page with the sheet, no scale bar (#4333)"); // i18n-old: ok — «Scale» must be absent
+  h.expect(pdf.indexOf("Your gutter layout") > pdf.indexOf('class="sigs"'), "after the signatures");
   h.expect((await printCount(p)) === 0, "the estimate PDF: nothing printed by itself");
   await closeDoc(p);
 
@@ -90,18 +90,18 @@ exports.run = async (h) => {
   await h.go(`/p/${TOKEN}`);
   const onPage = p.getByTestId(`doc-page-gutters:${mid}`).locator("visible=true");
   await onPage.waitFor({ timeout: 8000 });
-  h.expect(/Gutter drawing/.test(await onPage.innerText()), "the client page shows the drawing's page");
+  h.expect(/Your gutter layout/.test(await onPage.innerText()), "the client page shows the drawing's page");
   // #4022 (founder 09.12): the page is folded — its title and a small picture; a tap opens the sheet in place
   const fold = tid(`doc-page-gutters:${mid}-toggle`);
   await fold.waitFor({ timeout: 3000 });
   h.expect((await fold.getAttribute("aria-expanded")) !== "true", "the heading says folded (aria-expanded)");
   h.expect((await tid(`doc-page-gutters:${mid}-toggle-body`).count()) === 0, "the drawing's page is folded at first: no sheet under the title (#4022)");
-  h.expect((await tid(`doc-page-gutters:${mid}-toggle-preview`).locator("line").count()) > 4, "folded: a small picture of the sheet beside the title");
+  h.expect((await tid(`doc-page-gutters:${mid}-toggle-preview`).locator("line").count()) >= 2, "folded: a small picture of the sheet beside the title");
   await fold.click();
   const body = tid(`doc-page-gutters:${mid}-toggle-body`);
   await body.waitFor({ timeout: 3000 });
   await waitFor(async () => (await fold.getAttribute("aria-expanded")) === "true", "a tap opens the page — the heading says expanded");
-  h.expect((await body.locator("line").count()) > 4, "the sheet is drawn");
+  h.expect((await body.locator("line").count()) >= 2, "the sheet is drawn");
   await onPage.scrollIntoViewIfNeeded();
   await h.shot("client-page");
 
@@ -113,7 +113,7 @@ exports.run = async (h) => {
   await pressWhenStill(tid("view-action-update"));
   await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
   h.expect(new URL(p.url()).searchParams.get("id") === eid, "the same estimate");
-  await waitFor(async () => runsOn((await pageOf(eid, mid)) ?? { items: [] }) === 2, "the page now has two gutters");
+  await waitFor(async () => runsOn((await pageOf(eid, mid)) ?? { photo: { phone: { items: [] } } }) === 2, "the page now has two gutters");
   // #4338: next to the drawing the measurement has its «Materials» appendix page — one drawing page per measurement
   h.expect(((await estimate(eid)).doc.pages ?? []).filter((pg) => !String(pg.id).startsWith("gutters:materials:")).length === 1, "one drawing page per measurement");
 };

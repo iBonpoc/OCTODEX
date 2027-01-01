@@ -7,6 +7,7 @@ import { drawPhoto, drawSign, PHOTO_INKS, photoColor, photoPageHtml, photoRoom, 
 import { clientPhoto, docPhoto, photoProblem } from "../src/features/photoPageRule";
 import { tFor } from "../src/i18n/translate";
 import { PHOTO_SHEETS, photoLayout, type PhotoFrame } from "../src/modules/gutters/view/photoLayout";
+import { ownFrame } from "../src/modules/gutters/view/photoCrop";
 import { photoPages } from "../src/modules/gutters/view/photoPage";
 import type { Drawing } from "../src/modules/gutters/geometry";
 import { A, B, docOf, house } from "./gutterPhotoHouses";
@@ -132,6 +133,18 @@ describe("unit:gutterPhotoPage5555", () => {
     expect(photoPageHtml(pageOf(tall, frame(0, 0, 60, 130)))).toContain(`width:${Math.round((w / P.photo.paper.w) * 1e4) / 100}%`);
   });
 
+  it("#5555 PR 5: таблица «на выбор» — по две строки рядом, картинка крупнее: лист не пустует внизу", () => {
+    const d = named(docOf(A)), pg = pageOf(A, ownFrame(A)!, edit(edit(edit(d, "work=corner_cut", { optional: true }), "work=downspout", { optional: true }, "story=2"), "part=splash_guard", { optional: true }));
+    const more = pg.parts.find((p) => p.wide)!, room = (p: PhotoPage["parts"]) => photoRoom({ ...pg, parts: p });
+    expect(more.rows).toHaveLength(3);
+    expect(photoPageHtml(pg)).toContain('<div class="two"><div class="row');
+    // three rows take two lines, not three
+    expect(room(pg.parts) - room([...pg.parts.filter((p) => !p.wide), ...more.rows.map((r, i) => ({ ...(i ? {} : { title: more.title! }), wide: true as const, rows: [r] }))])).toBeGreaterThan(20);
+    // it fills the sheet: to the side edges or to the bottom
+    expect(Math.max(pg.paper.w / P.photo.paper.w, pg.paper.h / room(pg.parts))).toBeGreaterThan(0.96);
+    expect(pg.paper.h).toBeLessThanOrEqual(room(pg.parts));
+  });
+
   it("слова: без «Gutter (Gutter)»; пятый этаж — «4th story and up»; точка не висит в конце строки", () => {
     const d = docOf(A), g = pageOf(A, fA, edit(d, "part=gutter", { name: "Gutter", source: { ...(d.options[0]!.lines.find((l) => keyOf(l).includes("part=gutter")) as unknown as { source: object }).source, name: "Gutter" } })).parts[0]!.rows[0]!;
     expect([g.title, g.note]).toEqual(["Gutter", undefined]);
@@ -185,6 +198,6 @@ describe("unit:gutterPhotoPage5555", () => {
   it("экран: чертёж своим слоем над фото (на вебе непозиционированный слой ложится под него)", () => {
     const s = readFileSync(new URL("../src/features/PhotoPageView.tsx", import.meta.url), "utf8");
     expect(s).toContain("photoSrc(raw)");
-    expect(s).toMatch(/photo-page-photo[\s\S]*photo-page-drawing" style=\{\{ position: "absolute"/);
+    expect(s).toMatch(/photo-page-photo[\s\S]*photo-page-drawing"\} style=\{\{ position: "absolute"/);
   });
 });
