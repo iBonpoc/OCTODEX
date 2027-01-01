@@ -3,13 +3,15 @@
  * A new estimate is kept on the phone while it is built: «Назад» and opening «+ Смета» from the same place again,
  * a reload — the client, the title and the lines are there, with «Продолжен черновик». Another place — no draft.
  * «Начать заново» asks «Удалить черновик?» first (rule 5). A template opened and left untouched leaves no draft.
- * A saved estimate leaves no draft. Every view; finds by testID (rule 19), waits on what it checks.
+ * #5571: with a client, an address and a line the estimate saves itself — so what waits on the phone here has no client yet; the last part
+ * is the one that is saved: no draft is left, «+ Смета» starts empty. Every view; finds by testID (rule 19), waits on what it checks.
  */
-const { sheetGone } = require("../sheet.cjs");
+const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
-  const NEW = "/estimate/new?customerId=c2&propertyId=p2";
+  const NEW = "/estimate/new";
+  const FOR_CLIENT = "/estimate/new?customerId=c2&propertyId=p2";
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const waitFor = async (ok, what, tries = 40) => {
     let v = await ok();
@@ -30,8 +32,15 @@ exports.run = async (h) => {
     await waitFor(hasLine, `the line «${name}» is in the builder`);
   };
 
+  /** the client picker stands first while no client is chosen */
+  const noPicker = async () => {
+    await tid("ue-title").waitFor({ timeout: 8000 });
+    await require("../settle.cjs").settle(p);
+    if (await h.sheet().count()) await pressEscUntilClosed(p);
+  };
+  const goNew = async () => { await h.go(NEW); await noPicker(); };
   await h.go("/today");
-  await h.go(NEW);
+  await goNew();
   h.expect((await titleValue()) === "", "a fresh builder: empty");
   h.expect(!(await draftShown()), "a fresh builder: no «Продолжен черновик»");
   await titleInput().fill("Крыша, черновик");
@@ -41,7 +50,7 @@ exports.run = async (h) => {
   // «Назад»: the builder leaves; «+ Смета» from the same client again → it goes on
   await p.goBack();
   await waitFor(async () => !p.url().includes("/estimate/new"), "back: the builder left");
-  await h.go(NEW);
+  await goNew();
   await waitFor(draftShown, "again: «Продолжен черновик»");
   h.expect((await titleValue()) === "Крыша, черновик", "again: the title is there");
   await waitFor(hasLine, "again: the line is there");
@@ -53,8 +62,9 @@ exports.run = async (h) => {
   h.expect(!(await draftShown()), "another place: no «Продолжен черновик»");
 
   // a reload (the app closed): still there
-  await h.go(NEW);
+  await goNew();
   await p.reload();
+  await noPicker();
   await waitFor(draftShown, "reload: «Продолжен черновик»");
   h.expect((await titleValue()) === "Крыша, черновик", "reload: the title is there");
   await waitFor(hasLine, "reload: the line is there");
@@ -77,6 +87,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await titleInput().inputValue()) === "" && !(await hasLine()), "«Удалить»: an empty builder");
   await waitFor(async () => (await stored()).length === 0, "«Удалить»: no draft on the phone");
   await p.reload();
+  await noPicker();
   h.expect((await titleValue()) === "", "«Удалить» → reload: empty");
   h.expect(!(await draftShown()), "«Удалить» → reload: no «Продолжен черновик»");
 
@@ -102,16 +113,17 @@ exports.run = async (h) => {
   h.expect(!(await draftShown()), "a template opened again: no false «Продолжен черновик»");
 
   // saved: the draft goes; the next «+ Смета» starts empty (a template exists now: «С чего начать?» → «Пустая смета»)
-  await h.go(NEW);
+  await h.go(FOR_CLIENT);
   await tid("est-start-blank").getByRole("button").click();
   await sheetGone(p);
   await titleInput().fill("Сохранённая");
   await addCustomLine("Вывезти мусор", "150");
-  await waitFor(async () => (await stored()).length === 1, "kept before the save");
+  // #5571: saved by itself — the phone's draft is not needed any more, the address is this estimate's
+  await p.waitForFunction(() => new URLSearchParams(location.search).get("id") && !JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").length, null, { timeout: 8000 });
   await tid("ue-save").click();
   await waitFor(async () => /\/estimate\/[^n/][^/]*$/.test(new URL(p.url()).pathname), "saved: the estimate opens");
   await waitFor(async () => (await stored()).length === 0, "saved: no draft on the phone");
-  await h.go(NEW);
+  await h.go(FOR_CLIENT);
   await tid("est-start").waitFor({ timeout: 8000 }); // a fresh builder asks «С чего начать?» again: no draft took its place
   h.expect((await titleValue()) === "", "after a save: «+ Смета» starts empty");
   h.expect(!(await draftShown()), "after a save: no «Продолжен черновик»");

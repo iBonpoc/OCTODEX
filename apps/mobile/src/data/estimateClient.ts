@@ -10,7 +10,7 @@ import type { DB, Estimate, EstimateClientAt, EstimateClientOpened, ID } from ".
 import type { OwnedItem, Owner } from "./outboxOwner";
 
 type SaveOp = Extract<Op, { k: "estimate.save" }>;
-const samePair = (a: EstimateClientAt, b: EstimateClientAt) => a.customerId === b.customerId && a.propertyId === b.propertyId;
+export const samePair = (a: EstimateClientAt, b: EstimateClientAt) => a.customerId === b.customerId && a.propertyId === b.propertyId;
 const isMine = (o: OwnedItem, who: Owner | null) => !!who && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId));
 
 /** the person changed the client (or the address) in this save; an op of an older build does not say — false */
@@ -103,10 +103,12 @@ export function withFirstClient(d: DB, op: SaveOp): DB {
   return { ...d, estimates: d.estimates.map((e) => (e.id === op.id ? { ...e, ...from, clientUnsent: e.clientUnsent && !samePair(e.clientUnsent, from) ? e.clientUnsent : undefined, serverVersion: { versionId: op.base?.versionId ?? op.versionId, rowVersion: STALE_ROW } } : e)) };
 }
 
-/** a save that changed the client is on the server: he is the one it knows now (the phone may show another, chosen after) */
+/** a save that wrote the client is on the server: he is the one it knows now (the phone may show another, chosen after). #5571: so did the
+ *  save of a new estimate (it names no first client) — the changes of him made while it waited are in it */
 export function withSentClient(d: DB, op: Op): DB {
-  const e = changesClient(op) ? d.estimates.find((x) => x.id === op.id) : undefined;
-  if (!e?.clientUnsent || !changesClient(op)) return d;
+  if (op.k !== "estimate.save" || (op.clientFrom && !changesClient(op))) return d;
+  const e = d.estimates.find((x) => x.id === op.id);
+  if (!e?.clientUnsent) return d;
   const at = { customerId: op.customerId, propertyId: op.propertyId };
   return { ...d, estimates: d.estimates.map((x) => (x.id === e.id ? { ...x, clientUnsent: samePair(x, at) ? undefined : at } : x)) };
 }

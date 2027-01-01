@@ -4,7 +4,7 @@
  *   counts; below the cost — «Убыток»; nothing to count — what is missing, each thing once; on 390 the profit is one line;
  * - an open line with no price or cost: the empty field asks for it — the triangle inside (`-attention`), the words only for the
  *   screen reader, the field no taller; a number typed — it goes; the price stands empty, not «0.00», the sum is «—»;
- * - «Нет цены: 1 · себестоимости: 2» over the buttons, one line: the press goes to the line with no price first, «Далее» — to the cost of
+ * - «Нет цены: 1» / «Нет себестоимости: 2» over the buttons, the row ~56 (#5562): the press goes to the line with no price first, «Далее» — to the cost of
  *   the same line, then to the next line; only the cost missing does not stop the send;
  * - the technician and «Экран для клиента»: no profit, no word about a cost.
  */
@@ -42,8 +42,8 @@ exports.run = async (h) => {
   h.expect((none.match(/Нет цены/g) || []).length === 1 && (none.match(/Нет себестоимости/g) || []).length === 1 && !/\$0\.00/.test(none), `each missing thing once, no $0.00 (${none})`);
   h.expect((await flat("est-sum-none")) === "—", `no price: the sum is «—» (${await flat("est-sum-none")})`);
   const both = await flat("est-problems");
-  h.expect(/Нет цены: 1/.test(both) && /· себестоимости: 2/.test(both), `both troubles over the buttons (${both})`);
-  h.expect((await tid("est-problems").boundingBox()).height <= 52, "one line over the buttons");
+  h.expect(/Нет цены: 1/.test(both) && /Нет себестоимости: 2/.test(both), `both troubles over the buttons (${both})`);
+  h.expect((await tid("est-problems").boundingBox()).height <= 64, "the row ~56 over the buttons, two lines (#5562)");
   h.expect((await tid("est-missing-none").boundingBox()).height < 24, "what is missing is one line");
   await h.shot("list");
   // the folded line read aloud: the name, the sum, the profit or what is missing
@@ -52,7 +52,7 @@ exports.run = async (h) => {
   h.expect((await heard("none")) === "Line none, Нет цены, Нет себестоимости", `heard: what is missing (${await heard("none")})`);
 
   /* the way: no price first, then the cost of the same line, then the next line */
-  await tid("est-problems").click({ position: { x: 60, y: 22 } });
+  await tid("est-problems-action").getByRole("button").click();
   await focused("price", "none");
   h.expect((await input("price", "none").inputValue()) === "", "no price: the field is empty, not «0.00»");
   await tid("est-price-none-attention").waitFor({ timeout: 3000 });
@@ -77,9 +77,9 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="est-price-none-attention"]'), null, { timeout: 3000 });
   h.expect((await count('[data-testid="est-cost-none-attention"]')) === 1, "the price typed: only the cost is asked for");
   h.expect((await places()) === was, `the first digit moves no field (${was} → ${await places()})`);
-  // … nor does the save that follows it by itself: the header's state changes its words («сохранено вчера» → «на телефоне»), not its height
+  // … nor does the save that follows it by itself: the header's state changes its words («сохранено вчера» → «сохраняем» → «сохранено», #5571), not its height
   // (#5381; red before: the state took a second line at 390 and every field went 7 down)
-  if (h.layout.width < 820) await p.waitForFunction(() => /на телефоне/.test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), null, { timeout: 5000 });
+  if (h.layout.width < 820) await p.waitForFunction(() => /· (сохраняем|сохранено)(?! [^ ])/.test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), null, { timeout: 5000 });
   else await p.waitForFunction(() => (localStorage.getItem("octo.drafts.v1.demo") || "").length > 2, null, { timeout: 5000 });
   h.expect((await places()) === was, `the save by itself moves no field (${was} → ${await places()})`);
   await p.keyboard.press("Enter");
@@ -89,7 +89,7 @@ exports.run = async (h) => {
   h.expect((await flat("est-profit-none")).endsWith("Прибыль $120.00 (100%)"), `$0 is a cost on purpose: all profit (${await flat("est-profit-none")})`);
   await p.keyboard.press("Enter");
   await focused("cost", "nocost");
-  h.expect(/Нет себестоимости: 1$/.test(await flat("est-problems")) && !/Нет цены/.test(await flat("est-problems")), `only the cost is left (${await flat("est-problems")})`);
+  h.expect(/Нет себестоимости: 1\b/.test(await flat("est-problems")) && !/Нет цены/.test(await flat("est-problems")), `only the cost is left (${await flat("est-problems")})`);
   await line.fold(h);
   h.expect((await tid("est-bar-send").getAttribute("aria-disabled")) !== "true", "a missing cost does not stop the send");
 

@@ -526,6 +526,9 @@
 | `component.roundButton.header` | 40 |
 | `component.roundButton.card` | 32 |
 | `component.roundButton.quick` | 44 |
+| `component.banner.radius` | 12 |
+| `component.banner.icon` | 20 |
+| `component.banner.row` | 56 |
 | `component.buttonRow.h` | 58 |
 | `component.buttonRow.narrow` | 480 |
 | `component.buttonRow.twoRowsFromScale` | 1.15 |
