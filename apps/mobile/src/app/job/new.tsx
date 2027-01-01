@@ -233,6 +233,7 @@ export default function NewJob() {
               value={(propertyId ?? null) as string | null}
               onChange={(k) => setPropertyId(k)}
               onOpen={() => setAddrPicker(true)}
+              expanded={addrPicker}
             />
           ) : null}
           {newAddress ? (
