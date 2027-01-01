@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ru } from "../src/i18n/ru";
 
-const src = fs.readFileSync(path.join(__dirname, "..", "src", "app", "estimate", "new.tsx"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "EstimateBuilder.tsx"), "utf8");
 const more = src.slice(src.indexOf("const moreList = ["), src.indexOf("const onMore = "));
 const tr = ru as Record<string, string>;
 

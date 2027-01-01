@@ -121,7 +121,7 @@ describe("nested corners: the whole app (#4098)", () => {
     "features/dnd.tsx": 2, // outer: the carried card
     "features/showcase/Tokens.tsx": 1, // exception 3: a colour sample of the showcase
     "features/showcase/Rows.tsx": 1, // outer: the showcase's own card
-    "app/estimate/new.tsx": 1, // flush: the «bad» frame round the lines' group, the group's R
+    "features/estimate/EstimateBuilder.tsx": 1, // flush: the «bad» frame round the lines' group, the group's R
   };
   // the module's own list (DS §6.1а; the Gutters chat takes them, #4098): only shrinks
   const MODULE_LEFT: Record<string, number> = { "modules/gutters/draw/DrawScreen.tsx": 4 };

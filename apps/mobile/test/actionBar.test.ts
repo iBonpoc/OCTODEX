@@ -39,6 +39,10 @@ describe("unit:actionBar — only a screen without the tab bar pins one", () => 
     const guarded = (f: string) => readFileSync(f, "utf8").includes(`!showsTabBar("${routeOf(f)}")`);
     const bad = files(APP).filter((f) => /\bfooter=\{/.test(readFileSync(f, "utf8"))).filter((f) => !(NO_TAB_BAR as readonly string[]).includes(routeOf(f)) && !guarded(f));
     expect(bad.map((f) => routeOf(f))).toEqual([]);
+    // #5571: the estimate's editor pins its own — every route that opens it is without the tab bar
+    const editor = files(APP).filter((f) => /EstimateBuilder"/.test(readFileSync(f, "utf8"))).map(routeOf);
+    expect(editor).toContain("estimate/new");
+    expect(editor.filter((r) => !(NO_TAB_BAR as readonly string[]).includes(r))).toEqual([]);
   });
   it("the screen itself ignores a footer where the tab bar shows", () => {
     // DS §12.11: one rule for the Screen and the templates (useFooterShown) — a phone, and a route without the tab bar (or a screen that took the bar away: a module's full-screen step)

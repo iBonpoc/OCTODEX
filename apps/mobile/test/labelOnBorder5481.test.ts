@@ -34,7 +34,7 @@ const bare = (t: { text: string; before: string }) => !/\slabel=/.test(t.text) &
 
 /** fields that a row names (DS §11 п.5), by file: nothing else may stand without a label */
 const ROW: Record<string, number> = {
-  "app/estimate/new.tsx": 4, // «Скидка» / «Депозит» — `ModeRow`
+  "features/estimate/EstimateBuilder.tsx": 4, // «Скидка» / «Депозит» — `ModeRow`
   "app/purchase-order/[id].tsx": 2, // the quantity at the end of a line of an order
   "app/catalog/[id].tsx": 1, // the quantity of a part at the end of its line in a kit
   "features/JobMaterialSheet.tsx": 2, // «Было раньше», «Своё» — the word at the left names the quantity
