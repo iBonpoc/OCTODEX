@@ -138,10 +138,10 @@ exports.run = async (h) => {
   await save("h5569", "0.03", "50");
   await h.go("/estimate/new?id=f-5569");
   await tid("est-line-h").waitFor({ timeout: 8000 });
-  await p.getByTestId("est-unhidden-h").first().waitFor({ timeout: 5000 });
+  await tid("est-hidden-h").waitFor({ timeout: 5000 });
   await tid("est-line-h").click();
   await value("est-cost-h", "0.03", "no other edits — the cost is taken too");
-  await value("est-price-h", "50.00", "hidden with no price — it has one, and is shown again");
+  await value("est-price-h", "50.00", "hidden with no price — it has one, and is hidden still (#5571)");
 
   // another phone changes the items while the estimate is open: nothing under the hands, no draft of it
   const calm = await read();

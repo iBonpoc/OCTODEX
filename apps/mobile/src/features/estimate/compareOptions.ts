@@ -4,7 +4,7 @@
  * A copy of a variant has fresh ids (`cloneOption`), so a line is known across variants by its name and unit
  * (the second «Downspout» of one is the second «Downspout» of the other).
  */
-import { activeLines, fmtUsd, type CustomLine, type CustomOption } from "@octo/estimating-engine";
+import { activeLines, clientLines, fmtUsd, type CustomLine, type CustomOption } from "@octo/estimating-engine";
 import { lineDetails, lineTitleParts } from "./lineCard";
 
 /** lines by a key; namesakes of one key are told by their order */
@@ -88,8 +88,7 @@ export const ownAddons = (o: CustomOption, picked: readonly string[]): string[] 
 /** what the client reads of a variant: its lines as they are offered — no costs, no hidden or blank rows, whatever their order */
 const offered = (o: CustomOption): string =>
   JSON.stringify(
-    activeLines(o.lines)
-      .filter((l) => l.clientVisible !== false)
+    activeLines(clientLines(o).lines)
       .map((l) => JSON.stringify([l.name.trim(), l.description?.trim() ?? "", l.unit ?? "", String(l.quantity), l.unitPriceCents, !!l.optional, !!l.selected]))
       .sort(),
   );

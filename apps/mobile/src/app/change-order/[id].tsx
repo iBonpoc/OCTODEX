@@ -15,7 +15,7 @@ import type { IconKey } from "@/ui/primitives";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { docLanguageFor } from "@/data/people";
-import { changeOrderNotHis, coSignedVia } from "@/data/changeOrders";
+import { changeOrderNotHis, coClientLines, coShownLines, coSignedVia } from "@/data/changeOrders";
 import { companyForPortal } from "@/cloud/portal";
 import { I18nOverride, useI18n } from "@/i18n";
 import { canSeeJob } from "@/features/access";
@@ -165,8 +165,8 @@ function ChangeOrderView() {
   };
   const onMain = (k: string) => (k === "pdf" ? void pdf() : k === "agree" ? agree() : setSigning(true));
   const items = steps.more.map((k) => ({ ...STEP[k], key: k, label: k === "pdf" ? t("ue.pdf") : STEP[k].label, testID: `co-act-${k}` }));
-  // the lines the client sees and that count: an optional one only when chosen (as the PDF and the total)
-  const shown = co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+  // the lines that count: an optional one only when chosen (as the total); what the client signs is `coClientLines` (#5571)
+  const shown = coShownLines(co);
   const clientLang = docLanguageFor(db, { customerId: job.customerId, sentAt: co.approvedAt ?? co.declinedAt });
   const lang = tFor(clientLang);
   const signSum = signCents(co);
@@ -315,9 +315,9 @@ function ChangeOrderView() {
         <View testID="co-sign" style={{ gap: space[3] }}>
           <T v="heading">{[lang("chg.row", { n: co.seq ?? 1 }), co.number].filter(Boolean).join(" · ")}</T>
           {co.reason?.trim() ? <T v="body">{co.reason.trim()}</T> : null}
-          {shown.map((l) => (
+          {coClientLines(co, lang).map((l) => (
             <RowView key={l.id} style={{ justifyContent: "space-between" }}>
-              <T v="body" style={{ flex: 1 }}>{`${l.name} × ${shownLineQty(l.quantity)}`}</T>
+              <T v="body" style={{ flex: 1 }}>{l.rest ? l.name : `${l.name} × ${shownLineQty(l.quantity)}`}</T>
             </RowView>
           ))}
           <Divider />
