@@ -105,9 +105,9 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
             <GroupRow compact testID="est-facts-open" lead={{ icon: "link" }} title={t("c5105.estSheet")} chevron onPress={() => saved(() => setFacts(true))} />
           </ListGroup>
         ) : null}
-        {/* #5314: what stops the send says so over the totals, with its button (the editor's own line) */}
-        {notes.filter((n) => n.hold && !n.hold.stops).map((n) => (
-          <Banner key={`${n.module}-${n.id}`} tone="info" testID={`module-${n.module}-${n.id}`} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={{ label: t(n.labelKey), onPress: () => saved(() => router.push(n.hold!.href as Href)) }} />
+        {/* #5314: what is not chosen, in the module's words; what stops the send has its button as the screen's main step */}
+        {notes.filter((n) => n.hold).map((n) => (
+          <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} testID={`module-${n.module}-${n.id}`} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={n.hold!.stops && maySend ? undefined : { label: t(n.labelKey), onPress: () => saved(() => router.push(n.hold!.href as Href)) }} />
         ))}
         {notes.filter((n) => !n.hold).map((n) => (
           <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} first={saved} />

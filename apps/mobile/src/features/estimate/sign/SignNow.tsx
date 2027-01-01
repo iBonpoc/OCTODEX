@@ -42,10 +42,11 @@ function SignWindow({ e, visible, onClose }: { e: Estimate; visible: boolean; on
   const { db } = useStore();
   const signed = !!e.approval;
   const go = useEstimateGo();
+  const place = db.properties.find((p) => p.id === e.propertyId)?.address;
   const hold = signed ? undefined : estimateNotes(db, e).find((n) => n.hold?.stops)?.hold;
   const opens = e.doc ? openIds(e.doc) : undefined;
   return (
-    <ViewScreen visible={visible} onClose={onClose} title={t("est.signOnSite")} sub={e.number} testID="est-sign-now">
+    <ViewScreen visible={visible} onClose={onClose} title={t("est.signOnSite")} sub={[e.number, e.title, place].filter(Boolean).join(" · ")} testID="est-sign-now">
       {!e.doc ? null : signed ? (
         <>
           <Card>

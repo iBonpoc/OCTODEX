@@ -93,7 +93,7 @@ import { flushAllWriters } from "@/data/persist";
 import { canTrash, trashBlock } from "@/features/trash";
 import { Banner } from "@/ui/banner";
 import { whenNoLayer } from "@/ui/openLayers";
-import { openIds } from "@/features/estimate/noPrice";
+import { estimateNoPrice, openIds } from "@/features/estimate/noPrice";
 import { catalogLineOf, estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
 import { useCatalogTrips } from "@/features/estimate/catalogTrips";
 import { itemMoney, putTaken, putTakenBack, takeFromCatalog } from "@/features/estimate/fromCatalogNow";
@@ -1309,7 +1309,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   /** #5314: what is not chosen stops the send — the main step is the choice, as on the estimate's card */
   const chooseFirst = home?.canSend && hold?.stops ? hold : undefined;
   const problemRow = hold ? (
-      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={chooseFirst ? undefined : { label: t("est.open.choose"), onPress: onBar(() => goHold(hold.href)) }} />
+      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={home ? undefined : { label: t("est.open.choose"), onPress: onBar(() => goHold(hold.href)) }} />
     ) :
     problemFacts.length && !signed && !clientScreen ? (
       <Banner
@@ -2098,12 +2098,15 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const bar = barSteps({ mayShare: canSend && !tplEdit, signed, hasLines: hasContent(doc), dirty: dirty && !(auto && existing), sent: sentBefore });
   const revert = !auto || !existing ? undefined : madeId ? (canTrash(db, store.role, "estimate", madeId) && !trashBlock(db, "estimate", madeId) ? "made" : undefined) : atOpen && snap !== atOpen.snapshot ? "open" : undefined;
   const doneStep: MainAction = { label: t("proto.est.done"), onPress: () => void save(false), testID: "ue-save" };
+  // #4134 (the founder's variant В): a line has no price — the send is off in its place and says why; the way to put it is in the line over it
+  const noPriceStops = !!home && estimateNoPrice(doc).all > 0;
+  const sendOff = { disabled: noPriceStops, reason: noPriceStops ? t("est.np.hint") : home?.reason };
   const step: MainAction | null =
     chooseFirst ? { label: barShown ? t("est.open.choose") : chooseFirst.step(t), a11y: chooseFirst.step(t), onPress: () => goHold(chooseFirst.href), reason: home?.reason, testID: "est-choose" }
     : bar.main === "add" ? { label: db.catalog.length ? t("px3.est.fromCatalog") : t("px3.est.newLine"), onPress: addFirst, testID: "est-bar-add" }
     // the header ➤'s words for VoiceOver (it said «Сохранить и отправить» / «Отправить изменения») stay with the press that took its place
-    : bar.main === "send" ? { label: t("est.bar.send"), a11y: t("proto.est.saveSend"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), reason: home?.reason, testID: "est-bar-send" }
-    : bar.main === "sendChanges" ? { label: t("r1.est.sendChanges"), a11y: t("r1.est.sendChanges"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), reason: home?.reason, testID: "est-bar-send" }
+    : bar.main === "send" ? { label: t("est.bar.send"), a11y: t("proto.est.saveSend"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), ...sendOff, testID: "est-bar-send" }
+    : bar.main === "sendChanges" ? { label: t("r1.est.sendChanges"), a11y: t("r1.est.sendChanges"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), ...sendOff, testID: "est-bar-send" }
     : home ? null
     : doneStep;
   // «Итого ˅ $…» (DS §8.9, #1362): a press opens what the total is made of (a sheet over the bar, not a plate growing under the thumb)
@@ -2151,7 +2154,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     return sec ? secTitle(sec) : t("est.sec.loose");
   };
   // (a bar with «Итого» has no place of its own for the reason: over the step, with the line of what is missing)
-  const aboveStep = home?.reason && step?.reason ? (
+  const aboveStep = home && step?.reason ? (
     <View style={{ gap: space[2] }}>
       {problemRow}
       <View testID="est-send-reason" style={{ marginLeft: space[1] }}><T v="caption" tone="mut">{step.reason}</T></View>
