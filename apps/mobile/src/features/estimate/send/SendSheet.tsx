@@ -1,4 +1,5 @@
 /** «Отправить клиенту»: the ways to send, the live link, the check before it. Moved out of features/EstimateCard.tsx as it was (#5571, spec 93 §3). */
+import { useEstimateGo } from "@/features/estimate/here";
 import { APP_NAME } from "@/config/product";
 import { seeCosts } from "@/features/access";
 import { useEffect, useRef, useState } from "react";
@@ -100,6 +101,7 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
 type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "client_changed" | "changed";
 
 export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
+  const toEditor = useEstimateGo();
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
@@ -189,7 +191,7 @@ export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boole
           ) : null}
           {/* a module's word that holds nothing (#3557 «Длины по фото, примерно»): one line and its way out */}
           {softNotes(store.db, e).map((n) => (
-            <StatusNote key={`${n.module}-${n.id}`} testID={`send-note-${n.id}`} tone="warn" action={n.action ? { label: t(n.action.labelKey), testID: `send-note-${n.id}-go`, onPress: () => { close(); router.push(n.action!.href as never); } } : undefined}>
+            <StatusNote key={`${n.module}-${n.id}`} testID={`send-note-${n.id}`} tone="warn" action={n.action ? { label: t(n.action.labelKey), testID: `send-note-${n.id}-go`, onPress: () => { close(); toEditor(n.action!.href); } } : undefined}>
               {t(n.labelKey, n.params)}
             </StatusNote>
           ))}
@@ -204,7 +206,7 @@ export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boole
                       testID: "send-same-edit",
                       onPress: () => {
                         close();
-                        router.push(`/estimate/new?id=${e.id}&option=${twins[1].id}`);
+                        toEditor(`/estimate/new?id=${e.id}&option=${twins[1].id}`);
                       },
                     }
                   : undefined
@@ -244,7 +246,7 @@ export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boole
                 isEstimateEditable(e.status)
                   ? () => {
                       close();
-                      router.push(`/estimate/new?id=${e.id}`);
+                      toEditor(`/estimate/new?id=${e.id}`);
                     }
                   : undefined
               }

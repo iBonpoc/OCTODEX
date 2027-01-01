@@ -1,19 +1,44 @@
+import { useEffect, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
+import { DraftScreen } from "@/features/estimate/DraftScreen";
+import { estimateScreen } from "@/features/estimate/estimateScreen";
+import { whenNoLayer } from "@/ui/openLayers";
 import { EstimateObject } from "@/features/EstimateCard";
 import { SignedCopyHost } from "@/features/SignedCopy";
 import { Empty, Screen } from "@/ui/surfaces";
 import { canSeeEstimate } from "@/features/access";
 import { NotFound } from "@/ui/emptyStates";
 
-/** «Смета — просмотр» (Object template): send by link (SMS/email), client view, PDF, on-site signature, deposit → job (features/EstimateCard `EstimateObject`). */
+/** how often the draft's screen, its estimate sent or signed meanwhile, looks whether anything typed still waits on it */
+const TURN_MS = 250;
+
+/** An estimate: a draft — its editor, the one screen of it (#5571, features/estimate/DraftScreen); any other, and a draft this person may not change — «Смета — просмотр» (Object template): send by link (SMS/email), client view, PDF, on-site signature, deposit → job (features/EstimateCard `EstimateObject`). */
 export default function EstimateScreen() {
   const { id, send } = useLocalSearchParams<{ id: string; send?: string }>();
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const e = db.estimates.find((x) => x.id === id);
+  const kind = e ? estimateScreen(e, { role, me: db.me }) : "view";
+  // sent or signed (here or on another phone): the screen becomes the view once nothing typed waits on it and no window is open — never under the hands
+  const [stays, setStays] = useState(false);
+  const free = useRef<() => boolean>(() => true);
+  useEffect(() => {
+    if (kind === "editor") return setStays(true);
+    if (!stays) return;
+    let stop = () => {};
+    const timer = setInterval(() => {
+      if (!free.current()) return;
+      stop();
+      stop = whenNoLayer(() => free.current() && setStays(false));
+    }, TURN_MS);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, [kind, stays]);
   if (!e)
     return (
       <Screen title={t("est.detail")} back={back}>
@@ -30,7 +55,7 @@ export default function EstimateScreen() {
   // DS §12.11 #2350: the Object template — the header with the status and the sum once, the icons, ONE next step under them
   return (
     <SignedCopyHost key={e.id}>
-      <EstimateObject e={e} openSend={send === "1"} back={back} />
+      {kind === "editor" || stays ? <DraftScreen e={e} openSend={send === "1"} back={back} free={free} /> : <EstimateObject e={e} openSend={send === "1"} back={back} />}
     </SignedCopyHost>
   );
 }

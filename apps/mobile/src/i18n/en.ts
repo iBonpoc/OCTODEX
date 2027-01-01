@@ -8650,4 +8650,7 @@ export const en: Dict = {
   "as5571.hold.noService": "The estimate is on this phone for now: this client is not serviced",
   "as5571.hold.refused": "Changes are on the phone for now: the server did not take them. Press Done to send them again",
   "as5571.hold.later": "Edits are on this phone for now — we will save them a bit later",
+  "as5571.signNow": "Sign now",
+  "as5571.signDone": "Signature received",
+  "as5571.signDoneHint": "You can take the phone back from the client",
 };

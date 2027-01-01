@@ -8650,4 +8650,7 @@ export const es: Dict = {
   "as5571.hold.noService": "El presupuesto está por ahora en el teléfono: a este cliente no se le atiende",
   "as5571.hold.refused": "Los cambios están por ahora en el teléfono: el servidor no los aceptó. Pulse Listo para enviarlos otra vez",
   "as5571.hold.later": "Los cambios están por ahora en el teléfono; se guardarán un poco después",
+  "as5571.signNow": "Firmar ahora",
+  "as5571.signDone": "Firma recibida",
+  "as5571.signDoneHint": "Ya puede recuperar el teléfono del cliente",
 };

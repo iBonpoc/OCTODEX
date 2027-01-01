@@ -1,3 +1,4 @@
+import { useEstimateGo } from "@/features/estimate/here";
 import { APP_NAME } from "@/config/product";
 import { seeCosts } from "@/features/access";
 import { cashOr, isForeign } from "@/features/foreignDeal";
@@ -32,9 +33,10 @@ export type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
  * What the estimate's screen (`EstimateObject`) and the panel beside the list on 1280 (`EstimateCardBody`) share: who may do what,
  * the PDF with its C5 check, «⋯»'s actions and the sheets they open (send, PDF check, «Сохранить как шаблон»).
  */
-export function useEstimateActions(e: Estimate, o: { openSend?: boolean; /** what «Изменить» does here; none — the editor opens (a screen that is the editor itself has its own) */ onEdit?: () => void } = {}) {
+export function useEstimateActions(e: Estimate, o: { openSend?: boolean } = {}) {
   const { openSend } = o;
-  const onEdit = o.onEdit ?? (() => router.push(`/estimate/new?id=${e.id}`));
+  const go = useEstimateGo();
+  const onEdit = () => go(`/estimate/new?id=${e.id}`);
   useWatchEstimate(e.id);
   const store = useStore();
   const { db } = store;

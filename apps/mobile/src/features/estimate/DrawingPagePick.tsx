@@ -25,7 +25,7 @@ import { DRAWING_PAGES, DRAWING_SOURCES, drawingSourceOf, hasPhoto, type Drawing
 
 const word = (p: DrawingPage) => `dp5576.${p}` as DictKey;
 
-export function DrawingPagePick({ e }: { e: Estimate }) {
+export function DrawingPagePick({ e, first }: { e: Estimate; /** #5571: on the editor — its edits are saved before the page is changed */ first?: (then: () => void) => void }) {
   const { db } = useStore(), { t } = useI18n(), [open, setOpen] = useState(false);
   // (every change of the data draws this row again; the drawings are read only when they, the estimate or its house changed)
   const { moduleData, company, customers, properties, leads } = db;
@@ -35,7 +35,7 @@ export function DrawingPagePick({ e }: { e: Estimate }) {
   return (
     <>
       <ListGroup>
-        <GroupRow compact testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} chevron onPress={() => setOpen(true)} />
+        <GroupRow compact testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} chevron onPress={() => (first ? first(() => setOpen(true)) : setOpen(true))} />
       </ListGroup>
       <PickSheet e={e} now={now} visible={open} onClose={() => setOpen(false)} />
     </>
