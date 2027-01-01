@@ -705,7 +705,7 @@ async function turnView(p, deg = -90) {
   const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   await send("touchStart", [at(0)[0]]);
   await send("touchStart", at(0));
-  for (let i = 1; i <= 30; i++) await send("touchMove", at((deg * i) / 30));
+  for (let i = 1; i <= 30; i++) await send("touchMove", at(((deg + Math.sign(deg) * 10) * i) / 30)); // the first 10° are the fingers making up their mind
   await send("touchEnd", []);
 }
 

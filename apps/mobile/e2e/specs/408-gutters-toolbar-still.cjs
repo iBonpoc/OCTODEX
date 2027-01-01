@@ -61,10 +61,10 @@ exports.run = async (h) => {
   h.expect((await box("draw-toolbar")) === still, `nothing picked, «Дальше» in the chip: the toolbar stays (${still} → ${await box("draw-toolbar")})`);
   const sum = await tid("draw-summary").boundingBox();
   const bar = await tid("draw-toolbar").boundingBox();
-  h.expect(!sum || sum.y + sum.height <= bar.y + 1, `the chip is above the toolbar, the toolbar at the edge (chip ${JSON.stringify(sum)}, toolbar ${JSON.stringify(bar)})`);
+  h.expect(!sum || sum.y + sum.height <= bar.y + 1, `the figures are above the toolbar, the toolbar at the edge (chip ${JSON.stringify(sum)}, toolbar ${JSON.stringify(bar)})`);
   await h.shot("chip-above");
 
-  // the toolbar on a side: the chip stays in the bottom corner (not over the toolbar's top, mid-screen), the toolbar keeps its place
+  // the toolbar on a side: the figures stay under the name, the toolbar keeps its place
   const firstRun = (await els()).find((e) => e.kind === "run");
   const pickFirst = async () => {
     const fb = await p.locator(`[id="run-${firstRun.id}"]`).first().boundingBox();
@@ -83,7 +83,7 @@ exports.run = async (h) => {
     await pickFirst();
     h.expect((await box("draw-toolbar")) === there, `${k}: a gutter picked, the toolbar stays (${there} → ${await box("draw-toolbar")})`);
     const chip = await tid("draw-summary").boundingBox();
-    h.expect(chip.y + chip.height > vh * 0.85, `${k}: the chip is in the bottom corner (${JSON.stringify(chip)}, window ${vh})`);
+    h.expect(chip.y + chip.height < vh * 0.3, `${k}: the figures stay under the name (#5523) (${JSON.stringify(chip)}, window ${vh})`);
     await unpick();
     h.expect((await box("draw-toolbar")) === there, `${k}: nothing picked, the toolbar stays (${there} → ${await box("draw-toolbar")})`);
     await h.shot(`side-${k}`);
@@ -112,10 +112,10 @@ exports.run = async (h) => {
   const at = [cell.x + cell.width / 2, cell.y + cell.height / 2];
   await placeTo("right");
   const side = await tid("draw-toolbar").boundingBox();
-  // from the right to the left: the chip sits in the bottom-left corner now, the stroke starts on the free canvas and passes over it
-  // #4750/#4819: the plate (two zones and «Проверить N») is wider — the stroke starts between its right edge and the toolbar, on the free canvas
-  const plateBox = await tid("draw-summary-box").first().boundingBox().catch(() => null);
-  await stroke([plateBox ? Math.min(side.x - 4, (plateBox.x + plateBox.width + side.x) / 2) : side.x - 12, at[1]], [s.x + 12, at[1]]);
+  // from the right to the left, on the free canvas: the row of the picked one is put away first (#5523)
+  await p.mouse.click(empty[0], empty[1]);
+  await p.getByTestId("draw-actions").waitFor({ state: "detached", timeout: 3000 });
+  await stroke([side.x - 12, at[1]], [s.x + 12, at[1]]);
   await runs(2, "a second gutter, under the cell");
   await p.mouse.click(empty[0], empty[1]);
   await p.waitForFunction(() => ![...document.querySelectorAll('[data-testid="draw-selected"]')].some((e) => e.offsetParent), null, { timeout: 3000 });

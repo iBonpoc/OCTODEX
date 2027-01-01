@@ -24,14 +24,14 @@ exports.run = async (h) => {
       const flat = [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width + r.height > 0);
       const drawn = [...flat, ...box('[data-testid="draw-svg"] text')];
       const header = box('[data-testid="draw-back"]')[0];
-      const bottoms = [...box('[data-testid="draw-summary"]'), ...box('[data-testid="draw-summary-next"]')];
+      const bottoms = []; // #5523: the figures are under the name — part of the header
       const tb = box('[data-testid="draw-toolbar"]')[0];
       return {
         n: drawn.length,
         top: Math.min(...drawn.map((r) => r.top)),
         low: Math.max(...drawn.map((r) => r.bottom)),
         left: Math.min(...drawn.map((r) => r.left)),
-        headerBottom: header ? header.bottom : 0,
+        headerBottom: Math.max(header ? header.bottom : 0, ...box('[data-testid="draw-summary"]').map((r) => r.bottom)),
         barsTop: Math.min(...bottoms.map((r) => r.top), tb && tb.width > tb.height ? tb.top : Infinity),
         tbRight: tb && tb.height > tb.width ? tb.right : 0,
       };

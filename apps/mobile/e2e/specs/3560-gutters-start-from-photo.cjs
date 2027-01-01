@@ -8,7 +8,7 @@
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { pickTool, enableGutters, pressUndo, sheetGone, openView } = require("../gutters.cjs");
+const { pickTool, enableGutters, pressUndo, sheetGone, openView, photoPlate } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
@@ -61,8 +61,7 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0 && (await row())?.underlay?.scale === null, "after a reload: the measurement and its picture, no line, no scale");
   h.expect((await tid("draw-ask").count()) === 0, "after a reload nothing is asked anew");
 
-  await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Убрать фото", exact: true }).click();
+  await photoPlate(p, "Убрать");
   await waitFor(async () => !(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 0, "«Убрать фото»: gone");
   await tid("draw-plan-start").waitFor({ timeout: 5000 });
   await pressUndo(p, "Фото убрано");

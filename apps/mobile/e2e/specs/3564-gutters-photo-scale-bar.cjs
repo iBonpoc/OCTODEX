@@ -238,7 +238,7 @@ exports.run = async (h) => {
   await crop();
   await stands();
   await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Другое фото", exact: true }).waitFor({ timeout: 5000 });
+  await p.getByRole("menuitem", { name: "Фото под чертежом", exact: true }).waitFor({ timeout: 5000 });
   await release();
   await notCome("nothing comes over the open «⋯»");
   await pressEscUntilClosed(p);

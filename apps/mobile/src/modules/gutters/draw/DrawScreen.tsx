@@ -2291,11 +2291,6 @@ function DrawCanvas() {
   const side = !flat && (at === "left" || at === "right");
   /** the toolbar beside the chip, not under it: on a side, or the phone on its side (#1630) */
   const row = side || flat;
-  // the toast stands over the toolbar and its row (#5523: the figures are under the client's name, nothing at the bottom has to step aside)
-  useEffect(() => {
-    setFooterInset(barH);
-    return () => setFooterInset(0);
-  }, [barH]);
   /** in that row the toolbar is at the left edge (the left side; lying, unless put on the right) */
   const toolsFirst = at === "left" || (flat && at !== "right");
 
@@ -2686,6 +2681,12 @@ function DrawCanvas() {
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
   const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH + space[2];
+  // the toast stands over the toolbar, its row and the round buttons over them (#5523: the figures are under the client's name, nothing has to step aside)
+  const toastB = barH + (floats && !beside && !side && floatSize.h ? floatSize.h + space[2] : 0);
+  useEffect(() => {
+    setFooterInset(toastB);
+    return () => setFooterInset(0);
+  }, [toastB]);
   /** the words of the canvas keep clear of them */
   const compassBox = floats && floatSize.w ? { l: size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: size.w - floatR, b: size.h - floatB } : null;
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
@@ -2814,7 +2815,7 @@ function DrawCanvas() {
           </View>
           {m ? (
             <View ref={whoRef} collapsable={false} testID="draw-who">
-              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => { planRuler.hush(); whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h })); }} />
+              <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => { planRuler.hush(); dropSheetTimer(); /* the window of a downspout just put does not open over the menu */ whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h })); }} />
             </View>
           ) : null}
           {inStore && !planRuler.waits ? (
