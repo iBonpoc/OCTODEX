@@ -117,7 +117,6 @@ const DEBT: Record<string, number> = {};
 
 /** pairs that are answers of one block inside the window, not the window's own buttons — by file, each with why */
 const IN_BLOCK: Record<string, number> = {
-  "features/EstimateCard.tsx": 1, // the send check: two ways on from the warning, the ways to send stand under it
   "features/JobMaterialSheet.tsx": 1, // «count the earlier one?» — a question in the middle of the window
   "features/lead/LeadSheets.tsx": 1, // «Что дальше?» — its first choices, the reminder's terms stand under them
   "modules/gutters/draw/LinkSheet.tsx": 1, // «Создать заявку и привязать» — the button of the new lead's own block, under its fields
@@ -142,6 +141,11 @@ describe("unit:sheet-footer", () => {
     expect(smallLone("a.tsx", `const A = () => <Sheet footer={<Button variant="secondary" full label="x" />} />;`)).toEqual(["a.tsx:1"]);
     const found = files(src).flatMap((f) => (/features\/showcase\//.test(f) ? [] : smallLone(relative(src, f), readFileSync(f, "utf8"))));
     expect(found).toEqual([]);
+  });
+  it("#5571: the send check stands in the windows of the send and of the PDF from a file of its own — one pair, no «✓», as when it was seen inside them", () => {
+    const own = readFileSync(join(src, "features/estimate/send/SendCheck.tsx"), "utf8");
+    expect(bodyButtons("a.tsx", `${own}\nconst W = () => <Sheet><SendCheck /></Sheet>;`)).toHaveLength(1);
+    expect(tickedButtons("a.tsx", `${own}\nconst W = () => <SheetFooter><SendCheck /></SheetFooter>;`)).toEqual([]);
   });
   it("no window draws its main button in the body", () => {
     const found: Record<string, string[]> = {};
