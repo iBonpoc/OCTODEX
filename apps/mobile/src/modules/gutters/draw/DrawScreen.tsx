@@ -2148,7 +2148,12 @@ function DrawCanvas() {
   /** the number of the last way out begun: an older one that wakes up after its wait does nothing */
   const pass = useRef(0);
   const focusNow = useRef(true);
+  /** the refusal was said on the way out: the next «‹» leaves. Written since (by itself too) — the next refusal is a new one and is said again */
   const warnedOut = useRef(false);
+  useEffect(() => { if (!store.notSavedOnDevice) warnedOut.current = false; }, [store.notSavedOnDevice]);
+  /** «Готово» / «Смета» writes now; «‹» pressed meanwhile waits here for the write to end */
+  const saving = useRef(false);
+  const backAsked = useRef<(() => void) | null>(null);
   /** written = on the PHONE, not in the app's memory (review of PR 1 №1): the store took the change, its record went to the device and the device did not refuse it */
   const onPhone = async (mm: MeasurementRow, d: Drawing) => {
     const was = storeRef.current.db;
@@ -2158,7 +2163,7 @@ function DrawCanvas() {
     // the change is the store's on the next render, its record is scheduled right after it
     for (let i = 0; r === "saved" && storeRef.current.db === was && i < 50; i++) await tick();
     await tick();
-    if (await settleAllWriters()) return r;
+    if (await settleAllWriters()) { warnedOut.current = false; return r; }
     // something was refused: the store says on a render to come whether it is its own record (a filter's or a cache's is not the drawing)
     for (const till = Date.now() + motion.durSlow * 2; !storeRef.current.notSavedOnDevice && Date.now() < till; ) await tick();
     return storeRef.current.notSavedOnDevice ? ("failed" as const) : r;
@@ -2180,10 +2185,14 @@ function DrawCanvas() {
       marking.current = false;
       if (shown.current) setSavedNow(false);
     };
-    const end = await saveStep({ write, mark, here: () => my === pass.current && shown.current && focusNow.current });
+    saving.current = true;
+    backAsked.current = null;
+    const end = await saveStep({ write, mark, here: () => my === pass.current && shown.current && focusNow.current, back: () => !!backAsked.current });
+    if (my === pass.current) saving.current = false;
     // nothing of this screen stays over the next one: «⋯» opened while the mark stood would offer «Удалить замер» over the estimate
     if (end === "go") { setWhoAt(null); setMoreSheet(null); setPhotoSheet(false); setHelpOpen(false); setLinkSheet(false); setChecksOpen(false); }
     if (end !== "go" && my === pass.current) leaving.current = false;
+    if (end === "back") (backAsked.current as (() => void) | null)?.();
     if (end === "failed") {
       later.current();
       toast.show(t("mod.gutters.draw.notWritten"), undefined, { tone: "bad" });
@@ -2191,9 +2200,13 @@ function DrawCanvas() {
     return end === "go";
   };
   const leaveBy = async (go: () => void, estimate?: true, chosen?: { before: Drawing; nd: NewDefaults; status: MeasurementRow["status"]; said: string | null }) => {
-    if (leaving.current && (estimate || !marking.current)) return;
+    if (leaving.current && (estimate || !marking.current)) {
+      if (!estimate && saving.current) backAsked.current = () => void leaveBy(go, undefined, chosen);
+      return;
+    }
     leaving.current = true;
     const my = ++pass.current;
+    saving.current = false;
     if (marking.current) { marking.current = false; setSavedNow(false); }
     if (estimate) {
       if (await save(my)) setExiting({ go, estimate });
