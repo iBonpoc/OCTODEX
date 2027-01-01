@@ -79,6 +79,7 @@ import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
 /** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
@@ -543,25 +544,27 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         {chosen ? <View testID="lead-chosen-client"><T v="body">{t("leadMatch.client", { name: chosen.name })}</T></View> : null}
         <ChoiceChips value={winReason} onChange={setWinReason} items={MANUAL_WIN_REASONS.map((r) => ({ key: r, label: t(`lead.win.${r}` as DictKey) }))} />
         <TextField type="note" value={winText} onChangeText={setWinText} label={t("lead.winComment")} placeholder={t("lead.winComment")} />
-        <Button
-          label={t("lead.makeClient")}
-          icon="check"
-          full
-          testID="lead-make-client"
-          onPress={() => {
-            const text = `${t("lead.wonManualNote")}: ${t(`lead.win.${winReason}` as DictKey)}${winText.trim() ? ` — ${winText.trim()}` : ""}`;
-            const win = (a?: LeadClientAnswer) => {
-              // whose client he is now: said by the client's name when it is another one
-              const to = l.customerId ? undefined : clientOfAnswer(db, l, a);
-              const undo = store.convertLead(l.id, text, a);
-              toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(to ? t("lead.linkedToast", { name: to.name }) : t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo, undo === NO_UNDO ? { tone: "bad" } : undefined);
-            };
-            setSheet(null);
-            const asked = unsure();
-            if (!asked) win(answer);
-            else void asked.then((r) => { if (r.go) win(r.answer); });
-          }}
-        />
+        <SheetFooter>
+          <Button
+            label={t("lead.makeClient")}
+           
+            full
+            testID="lead-make-client"
+            onPress={() => {
+              const text = `${t("lead.wonManualNote")}: ${t(`lead.win.${winReason}` as DictKey)}${winText.trim() ? ` — ${winText.trim()}` : ""}`;
+              const win = (a?: LeadClientAnswer) => {
+                // whose client he is now: said by the client's name when it is another one
+                const to = l.customerId ? undefined : clientOfAnswer(db, l, a);
+                const undo = store.convertLead(l.id, text, a);
+                toast.show(undo === NO_UNDO ? t("leadMatch.refused") : q(to ? t("lead.linkedToast", { name: to.name }) : t("lead.convertedToast", { name: l.name })), undo === NO_UNDO ? undefined : undo, undo === NO_UNDO ? { tone: "bad" } : undefined);
+              };
+              setSheet(null);
+              const asked = unsure();
+              if (!asked) win(answer);
+              else void asked.then((r) => { if (r.go) win(r.answer); });
+            }}
+          />
+        </SheetFooter>
       </Sheet>
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
       <LeadEditSheets l={l} edit={edit} onExited={formGone} onClose={() => setEdit(null)} />

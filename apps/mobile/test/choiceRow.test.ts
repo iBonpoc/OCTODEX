@@ -100,7 +100,7 @@ describe("ChoiceRow: the screen reader's hint (DS §9в.1, review of PR #3492)",
 });
 
 describe("ChoiceRow: the look is only tokens and the shared mark (rule 1, 29)", () => {
-  it("no fill and no `acc` on a chosen row; the mark is the shared CheckMark `ink`", () => {
+  it("no fill and no own yellow on a chosen row; the frame is `chosenRow`, the mark is the shared CheckMark `ink`", () => {
     for (const f of ["choiceRow.tsx", "choiceList.tsx", "actionList.tsx"]) {
       const s = src(f);
       expect(s, f).not.toMatch(/\bc\.acc\b|accFill|fillStyle\(/);
@@ -108,5 +108,6 @@ describe("ChoiceRow: the look is only tokens and the shared mark (rule 1, 29)", 
       expect(s, f).not.toMatch(/SelectedCheck/);
     }
     expect(src("choiceRow.tsx")).toMatch(/<CheckMark/);
+    expect(src("choiceRow.tsx")).toMatch(/chosenRow\(/);
   });
 });

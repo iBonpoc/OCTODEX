@@ -91,6 +91,7 @@ import { isForeign } from "@/features/foreignDeal";
 import { linkedWrites, writeLinked } from "@/features/estimate/linkedQty";
 import { LinkedQtySheet } from "@/features/estimate/LinkedQtySheet";
 import { docProblems, nextProblem, problemQueue, type LineProblem } from "@/features/estimate/lineProblems";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -2351,12 +2352,14 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
                   {taxAsk.diffs.length > 1 ? t("ue.taxAskOption", { name: d.name, was: docMoney(d.was), will: docMoney(d.will) }) : t("ue.taxAskBody", { was: docMoney(d.was), will: docMoney(d.will) })}
                 </T>
               ))}
-              <View testID="est-tax-ask-yes">
-                <Button label={t("ue.taxAskYes")} full onPress={() => { setSettings({ tax: taxAsk.tax }); setTaxAsk(null); }} />
-              </View>
-              <View testID="est-tax-ask-no">
-                <Button label={t("ue.taxAskNo")} variant="secondary" full onPress={() => setTaxAsk(null)} />
-              </View>
+              <SheetFooter>
+                <View testID="est-tax-ask-yes">
+                    <Button label={t("ue.taxAskYes")} full onPress={() => { setSettings({ tax: taxAsk.tax }); setTaxAsk(null); }} />
+                  </View>
+                <View testID="est-tax-ask-no">
+                  <Button label={t("ue.taxAskNo")} variant="secondary" full onPress={() => setTaxAsk(null)} />
+                </View>
+              </SheetFooter>
             </View>
           ) : null}
         </View>

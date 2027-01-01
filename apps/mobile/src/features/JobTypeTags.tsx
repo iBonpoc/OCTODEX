@@ -15,6 +15,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { ListRow, RowView } from "@/ui/surfaces";
 import { GroupRow } from "@/ui/groupedList";
 import type { ReactNode } from "react";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export function jobTypeName(db: Pick<DB, "jobTypes">, id: string | undefined, t: (k: DictKey) => string): string | undefined {
   const jt = (db.jobTypes ?? []).find((x) => x.id === id);
@@ -66,9 +67,9 @@ export function JobPickSheets({ job, sheet, onClose, onExited }: { job: Job; she
         <View style={{ gap: space[3] }}>
           {/* several marks — rows with a check (spec 56 §3 row 7), not chips */}
           <OptionRows<string> multiple testID="job-tags-options" label={t("job5.tags")} items={tags.map((x) => ({ key: x.id, title: tagLabel(x, t) }))} value={sel} onChange={setSel} />
-          <RowView>
-            <Button label={t("ue.save")} icon="check" full onPress={saveTags} />
-          </RowView>
+          <SheetFooter>
+            <Button label={t("ue.save")} full onPress={saveTags} />
+          </SheetFooter>
         </View>
       </Sheet>
     </>

@@ -33,6 +33,7 @@ export function WhyNotSheet({ why, onClose }: { why: WhyNot | null; onClose: () 
           testID={why?.go ? "why-not-go" : "why-not-close"}
           label={why?.go?.label ?? t("c5432.ok")}
           variant="secondary"
+          size="bar"
           full
           onPress={() => {
             way.current = why?.go?.onPress ?? null;

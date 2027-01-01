@@ -133,7 +133,7 @@ function MaterialForm({ job, row, visible, onClose, readOnly }: { job: Job; row:
             </RowView>
           ) : null}
           <View testID="mat-save">
-            <Button label={t("ue.save")} icon="check" full onPress={save} />
+            <Button label={t("ue.save")} full onPress={save} />
           </View>
         </View>
       )}

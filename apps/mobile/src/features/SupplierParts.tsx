@@ -16,6 +16,7 @@ import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, SheetScroll } from "@/ui/overlays";
 import { Card, Divider, ListRow } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** pick the main supplier of an item: active ones, «Новый поставщик», «Без поставщика» */
 export function SupplierPicker({
@@ -91,12 +92,14 @@ export function SupplierPicker({
           {list.length === 0 ? <T v="body" tone="mut">{t("sup.empty")}</T> : null}
         </SheetScroll>
         {/* #5146 А8 (founder 23.12: «чтобы было в одной строке»): «Без поставщика» and «Новый поставщик» side by side */}
-        <ButtonPair
-          fill
-          main={{ label: t("sup.new"), variant: "secondary", full: true, onPress: addNew }}
-          second={{ label: t("sup.none"), variant: "ghost", full: true, onPress: () => onPick(null) }}
-          ids={{ main: "sup-pick-new", second: "sup-pick-none" }}
-        />
+        <SheetFooter>
+          <ButtonPair
+            fill
+            main={{ label: t("sup.new"), variant: "secondary", full: true, onPress: addNew }}
+            second={{ label: t("sup.none"), variant: "ghost", full: true, onPress: () => onPick(null) }}
+            ids={{ main: "sup-pick-new", second: "sup-pick-none" }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

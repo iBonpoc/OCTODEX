@@ -412,10 +412,10 @@ export function useClientVisitRow(f: ClientFacts) {
   );
 }
 
-export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: string }) {
+/** the tech's «Работы»: his own visits; he plans none (the office plans them on a job) */
+export function ClientVisits({ f }: { f: ClientFacts }) {
   const { t } = useI18n();
   const { db, r } = f;
-  const [picking, setPicking] = useState(false);
   // #3072 (design + crm review of #3060): «Впереди» and «Прошли» apart, each visit with its status (icon + word), all its people;
   // the row (design review): the job is the title, «вс, 29 нояб. · 1:00–3:00 PM · Alex, Dmitry» the line, the status on the right
   // crm review #3072: an open visit (missed, late, signed and waiting for payment) never sinks into «Прошли» — the past is the closed
@@ -424,20 +424,10 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
   const open = f.visits.filter(isOpenVisit);
   const { ahead, needStep } = splitOpenVisits(open, (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
   const past = f.visits.filter((v) => !open.includes(v)).sort((a, b) => b.start.localeCompare(a.start));
-  const planner = f.role === "director" || f.role === "dispatcher";
-  const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
-  // a visit is planned on a job (docs/specs/03): one open job — its schedule; several — which one; none — a new job for the client
-  const plan = () => {
-    if (live.length === 1) return router.push(`/job/schedule?jobId=${live[0]!.id}` as Href);
-    if (!live.length) return router.push((customerId ? `/job/new?customerId=${customerId}&then=schedule` : "/job/new?then=schedule") as Href);
-    setPicking(true);
-  };
   const row = useClientVisitRow(f);
-  const add = planner ? <ActionRow testID="client-visit-plan" label={t("c3072.plan")} icon="plusCircle" onPress={plan} /> : null;
   return (
     <View style={{ gap: space[4] }} testID="client-visits">
-      {f.visits.length === 0 ? <Empty icon="calendar" title={t("prop.noVisits")} action={add ?? undefined} /> : null}
-      {f.visits.length ? add : null}
+      {f.visits.length === 0 ? <Empty icon="calendar" title={t("prop.noVisits")} /> : null}
       {f.visits.length ? (
         <GroupedList>
           {/* #3022 / #3060: each record its own frame (DS §5.5) */}
@@ -452,16 +442,6 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
           </ListGroup>
         </GroupedList>
       ) : null}
-      <Sheet visible={picking} onClose={() => setPicking(false)} title={t("c3072.pickJob")}>
-        <View testID="client-visit-pick">
-          {live.map((j) => (
-            <View key={j.id} testID={`client-visit-pick-${j.id}`}>
-              <ListRow title={j.title || j.number || t("cc.kind.job")} subtitle={[j.number, placeName(db, j)].filter(Boolean).join(" · ")} left={<Icon name="wrench" />} onPress={() => { setPicking(false); router.push(`/job/schedule?jobId=${j.id}` as Href); }} />
-            </View>
-          ))}
-          <ActionRow testID="client-visit-pick-new" label={t("c3072.newJob")} icon="plusCircle" onPress={() => { setPicking(false); router.push((customerId ? `/job/new?customerId=${customerId}&then=schedule` : "/job/new?then=schedule") as Href); }} />
-        </View>
-      </Sheet>
     </View>
   );
 }
@@ -473,7 +453,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
   const visitRowOf = useClientVisitRow(f);
   if (f.role === "tech") {
     // the tech: his own visits only (client-card.html §7 «Работы» → «Выезды»)
-    return <ClientVisits f={f} customerId={c.id} />;
+    return <ClientVisits f={f} />;
   }
   const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
   const closed = r.jobs.filter((j) => j.status === "done" || j.cancelledAt);

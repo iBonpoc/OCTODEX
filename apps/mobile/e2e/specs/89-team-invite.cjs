@@ -9,6 +9,7 @@ const { pressEscUntilClosed } = require("../sheet.cjs");
 const setRole = (h, r) => h.page.evaluate((x) => localStorage.setItem("octo.role.v1", JSON.stringify(x)), r);
 const path = (h) => new URL(h.page.url()).pathname;
 
+// a window's buttons stand in its bottom, outside its content's testID (#5562): they are looked for in the window
 exports.run = async (h) => {
   const p = h.page;
   const cards = () => p.locator('[data-testid="list-card"]:visible');
@@ -50,15 +51,15 @@ exports.run = async (h) => {
   await cardOf("Nina Invite").click();
   await sheet("invite-sheet").waitFor({ timeout: 3000 });
   await h.expectText(/nina@example\.com/, "the email on the invitation");
-  await sheet("invite-sheet").getByRole("button", { name: "Отправить ещё раз" }).click();
+  await h.sheet().getByRole("button", { name: "Отправить ещё раз" }).click();
   // #5478: one toast — this plain word waits while the invitation's «Вернуть» stands (≤ 5 s)
   await p.getByText(/Новая ссылка для Nina Invite/).waitFor({ timeout: 9000 }).catch(() => h.expect(false, "send again"));
   await p.waitForTimeout(400);
   await cardOf("Nina Invite").click();
   await sheet("invite-sheet").waitFor({ timeout: 3000 });
-  await sheet("invite-sheet").getByRole("button", { name: "Отозвать приглашение" }).click();
+  await h.sheet().getByRole("button", { name: "Отозвать приглашение" }).click();
   await h.expectText(/Ссылка перестанет работать/, "asks first");
-  await sheet("invite-sheet").getByRole("button", { name: "Да, отозвать" }).click();
+  await h.sheet().getByRole("button", { name: "Да, отозвать" }).click();
   await p.waitForTimeout(600);
   h.expect((await cards().filter({ hasText: "Nina Invite" }).count()) === 0, "the cancelled invitation is gone");
 
@@ -68,9 +69,9 @@ exports.run = async (h) => {
   h.expect(!!who, "a tech on the team");
   await cardOf(who.name).click();
   await sheet("member-sheet").waitFor({ timeout: 3000 });
-  await sheet("member-sheet").getByRole("button", { name: "Отключить" }).click();
+  await h.sheet().getByRole("button", { name: "Отключить" }).click();
   await h.expectText(/Его выезды, сметы и оплаты останутся/, "asks first, records stay");
-  await sheet("member-sheet").getByRole("button", { name: "Да, отключить" }).click();
+  await h.sheet().getByRole("button", { name: "Да, отключить" }).click();
   await p.waitForTimeout(600);
   db = await h.db();
   const offM = db.members.find((m) => m.id === who.id);
@@ -79,7 +80,7 @@ exports.run = async (h) => {
   h.expect((await last.innerText()).includes(who.name) && (await last.innerText()).includes("Отключён"), "«Отключён», last in the list");
   await h.shot("disabled");
   await cardOf(who.name).click();
-  await sheet("member-sheet").getByRole("button", { name: "Включить снова" }).click();
+  await h.sheet().getByRole("button", { name: "Включить снова" }).click();
   await p.waitForTimeout(600);
   db = await h.db();
   const backM = db.members.find((m) => m.id === who.id);
@@ -91,7 +92,7 @@ exports.run = async (h) => {
     await cardOf(sub.name).click();
     await sheet("member-sheet").waitFor({ timeout: 3000 });
     await h.expectText(new RegExp(`Субподрядчик: ${sub.name}`), "the subcontractor's own sheet");
-    h.expect((await sheet("member-sheet").getByRole("button", { name: "Отключить" }).count()) === 1, "a subcontractor can be switched off");
+    h.expect((await h.sheet().getByRole("button", { name: "Отключить" }).count()) === 1, "a subcontractor can be switched off");
     h.expect((await sheet("member-sheet").getByPlaceholder("Должность (под подписью)").count()) === 0, "no signing fields for a subcontractor");
     await pressEscUntilClosed(p);
   }

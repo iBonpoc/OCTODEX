@@ -26,6 +26,7 @@ import { Card, CardList, Empty, Screen, SectionTitle } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export default function CompanyIntake() {
   const store = useStore();
@@ -227,8 +228,10 @@ export default function CompanyIntake() {
         <View testID="intake-key-sheet" style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t("intake.set.keyOnce")}</T>
           <T v="body" tabular>{shownKey ?? ""}</T>
-          <Button label={t("intake.set.copyKey")} icon="copy" full onPress={() => shownKey && copyText(shownKey).then(() => toast.show(t("intake.set.copied")))} />
-          <Button label={t("intake.set.keyDone")} variant="secondary" full onPress={() => setShownKey(null)} />
+          <SheetFooter>
+            <Button label={t("intake.set.copyKey")} icon="copy" full onPress={() => shownKey && copyText(shownKey).then(() => toast.show(t("intake.set.copied")))} />
+            <Button label={t("intake.set.keyDone")} variant="secondary" full onPress={() => setShownKey(null)} />
+          </SheetFooter>
         </View>
       </Sheet>
 
@@ -251,8 +254,10 @@ export default function CompanyIntake() {
         <View testID="intake-held-sheet" style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t(heldReasonKey(held?.reason))}</T>
           {[held?.name, held?.phone, held?.email, held?.message].filter(Boolean).map((x, i) => <T key={i} v="body">{x}</T>)}
-          <Button label={t("intake.set.accept")} full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, true)), t("intake.set.accepted")); }} />
-          <Button label={t("intake.set.reject")} variant="secondary" full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, false))); }} />
+          <SheetFooter>
+            <Button label={t("intake.set.accept")} full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, true)), t("intake.set.accepted")); }} />
+            <Button label={t("intake.set.reject")} variant="secondary" full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, false))); }} />
+          </SheetFooter>
         </View>
       </Sheet>
     </Screen>

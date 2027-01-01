@@ -5,6 +5,7 @@ import { Sheet } from "@/ui/overlays";
 import { DateField } from "@/ui/dateField";
 import { canSnoozeTo, pickMin } from "@/features/attentionSnooze";
 import type { DayKey } from "@/features/zone";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * #2123: «Позже» → «Выбрать дату…» of «Разбор дел» — a day of one's own in a sheet (DateField, DS А7). Only a day after the
@@ -21,16 +22,18 @@ export function PickDaySheet({ open, onClose, onPick }: { open: boolean; onClose
   return (
     <Sheet visible={open} onClose={onClose} title={t("triage.pickTitle")}>
       <DateField label={t("triage.pickDate")} value={day} onChange={setDay} min={pickMin()} quick={false} testID="triage-pick-date" />
-      <Button
-        label={t("triage.pickDo")}
-        variant="primary"
-        full
-        disabled={!day || !canSnoozeTo(day)}
-        testID="triage-pick-do"
-        onPress={() => {
-          if (day) onPick(day);
-        }}
-      />
+      <SheetFooter>
+        <Button
+          label={t("triage.pickDo")}
+          variant="primary"
+          full
+          disabled={!day || !canSnoozeTo(day)}
+          testID="triage-pick-do"
+          onPress={() => {
+            if (day) onPick(day);
+          }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }

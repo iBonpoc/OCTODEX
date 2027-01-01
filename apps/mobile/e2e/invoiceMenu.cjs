@@ -24,14 +24,6 @@ async function invAct(p, key) {
   await vis(p, itemId(key)).click();
   // the item runs once the menu is gone (menuPick)
   await p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
-  // DS: a red item asks first in the template's sheet (MoreButton → ConfirmSheet); a dimmed one (it says why not) does not
-  const yes = p.getByTestId("tpl-confirm-yes").locator("visible=true");
-  try {
-    await yes.first().waitFor({ timeout: 800 });
-  } catch {
-    return;
-  }
-  await yes.first().click();
 }
 
 async function invHas(p, key) {

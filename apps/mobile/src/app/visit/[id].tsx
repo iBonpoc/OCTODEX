@@ -73,6 +73,7 @@ import { capFirst } from "@/ui/templates/templateRules";
 import { plateHalves } from "@/features/planSlots";
 import { StatusNote } from "@/ui/statusNote";
 import { signedText } from "@/i18n/translate";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const haptic = () => haptics.medium();
 type MoreKey = "checklist" | "addItem" | "noShow" | "backToWork" | "cancel" | "enRoute" | "reschedule";
@@ -764,12 +765,14 @@ export default function VisitScreen() {
           </T>
           <PhotoStrip photos={before} onAdd={addPhoto("before")} onAddPreparing={addPreparing("before")} onRemove={removePhoto} onRetry={retryPhoto} />
           <TextField type="note" label={t("noShow.note")} placeholder={t("noShow.notePh")} value={noShowNote} onChangeText={setNoShowNote} />
-          <View testID="no-show-confirm">
-            <Button label={t("noShow.confirm")} icon="check" full onPress={markNoShow} />
-          </View>
-          <View testID="no-show-keep">
-            <Button label={t("noShow.keep")} variant="secondary" full onPress={() => setNoShow(false)} />
-          </View>
+          <SheetFooter>
+            <View testID="no-show-confirm">
+                <Button label={t("noShow.confirm")} full onPress={markNoShow} />
+              </View>
+            <View testID="no-show-keep">
+              <Button label={t("noShow.keep")} variant="secondary" full onPress={() => setNoShow(false)} />
+            </View>
+          </SheetFooter>
         </View>
       </Sheet>
       {/* «Отменить выезд» asks the reason first — the sheet is the confirmation; a cancelled visit leaves the screens: the

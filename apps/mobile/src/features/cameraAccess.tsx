@@ -6,6 +6,7 @@ import { menuPick } from "@/ui/menuPick";
 import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * #4186 (DS А12 «Разрешения», З26): no access to the camera — one sheet for the whole app, «Нужен доступ к камере» (one sentence)
@@ -64,11 +65,13 @@ export function CameraAccessHost() {
         <T v="body" tone="mut">
           {t("cam4186.text")}
         </T>
-        <ButtonPair
-          main={{ label: t("cam4186.settings"), icon: "settings", onPress: () => (answer(null), void Linking.openSettings().catch(() => undefined)) }}
-          second={{ label: t("cam4186.library"), icon: "image", variant: "secondary", onPress: () => picker.pick("library") }}
-          ids={{ main: "camera-access-settings", second: "camera-access-library" }}
-        />
+        <SheetFooter>
+          <ButtonPair
+            main={{ label: t("cam4186.settings"), icon: "settings", onPress: () => (answer(null), void Linking.openSettings().catch(() => undefined)) }}
+            second={{ label: t("cam4186.library"), icon: "image", variant: "secondary", onPress: () => picker.pick("library") }}
+            ids={{ main: "camera-access-settings", second: "camera-access-library" }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

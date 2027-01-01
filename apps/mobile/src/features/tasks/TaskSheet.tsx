@@ -26,6 +26,7 @@ import { Divider, ListRow, RowView } from "@/ui/surfaces";
 import { SUBJECT_KIND, subjectLink, taskAssignees, taskPlaces, taskSubject } from "./tasks";
 import { goneId } from "@/features/team";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * The one task form (docs/specs/13 §3.7, 20 §7): what it is tied to (on top, opens it — a saved task's, not from its own screen,
@@ -218,12 +219,14 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
           {/* a person — a row (spec 56 §3 row 3): a menu for a team this size, the list with search from 13 people (SelectField) */}
           <SelectField<string> testID="task-who" label={t("task.who")} value={assigneeId ?? null} onChange={(k) => { setAssigneeId(k); form.field("who").clear(); }} items={people.map((m) => ({ key: m.id, label: m.name }))} field={form.field("who")} />
         {/* always live: what is missing comes only after a try (#2220) */}
-        <ButtonPair
-          keepRow
-          fill
-          main={{ label: t("ue.save"), icon: "check", variant: "primary", onPress: trySave, testID: "task-save" }}
-          second={value.id ? { label: t(draft.doneAt ? "task.undo" : "task.done"), icon: draft.doneAt ? "undo" : "check", variant: "secondary", onPress: toggleDone, testID: "task-done" } : null}
-        />
+        <SheetFooter>
+          <ButtonPair
+            keepRow
+            fill
+            main={{ label: t("ue.save"), variant: "primary", onPress: trySave, testID: "task-save" }}
+            second={value.id ? { label: t(draft.doneAt ? "task.undo" : "task.done"), icon: draft.doneAt ? "undo" : "check", variant: "secondary", onPress: toggleDone, testID: "task-done" } : null}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

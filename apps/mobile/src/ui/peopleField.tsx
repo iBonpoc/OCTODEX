@@ -229,7 +229,7 @@ export function PeopleField<K extends string>(
           dirty={changed}
           onSave={apply}
           footer={
-            props.multiple ? <Button testID={testID ? `${testID}-done` : undefined} variant="secondary" full label={t("ui.people.done", { n: draft.length })} onPress={apply} /> : undefined
+            props.multiple ? <Button testID={testID ? `${testID}-done` : undefined} variant="secondary" size="bar" full label={t("ui.people.done", { n: draft.length })} onPress={apply} /> : undefined
           }
         >
           {props.multiple ? (

@@ -208,7 +208,7 @@ export function OfferSheet({ s, visible, onClose, title, testID, intro, lists }:
       onSave={apply}
       footer={ro ? undefined : (
         <View testID={`${testID}-done`}>
-          <Button label={t(v2("done"))} icon="check" variant="secondary" full onPress={apply} />
+          <Button label={t(v2("done"))} variant="secondary" size="bar" full onPress={apply} />
         </View>
       )}
     >

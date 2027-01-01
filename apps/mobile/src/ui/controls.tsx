@@ -17,6 +17,7 @@ import { component, spaceHalf, font, motion, radius, space, statusGlyph, statusI
 import { segmentMove } from "./segmentMove";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle, selectedFrame } from "./fill";
+import { useInSheetFooter } from "./sheetFooter";
 import { accEdgeFrame } from "./accEdge";
 import { useI18nOrNull } from "@/i18n";
 import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
@@ -113,7 +114,9 @@ export function Button({
   const slow = buttonSlow(busy.phase);
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
-  const bar = size === "bar";
+  // the main button of a window's bottom: 44 high and the window's whole width (#5562, rule 3)
+  const footMain = useInSheetFooter() && variant === "primary";
+  const bar = size === "bar" || footMain;
   const h = bar ? component.mainBar : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
@@ -158,7 +161,7 @@ export function Button({
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full || grow || shrink ? "stretch" : "flex-start",
+          alignSelf: full || grow || shrink || footMain ? "stretch" : "flex-start",
           ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const, paddingHorizontal: space[1], gap: 0 } : null),
         },
         style,
