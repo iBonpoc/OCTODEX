@@ -19,6 +19,7 @@ import { Icon, Press, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { ListRow } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const THUMB = component.photoThumb;
 
@@ -154,17 +155,19 @@ export function PhotoStrip({ grid, caption, photos, onAdd, onAddPreparing, onRem
         ) : null}
         {/* the sheet's one main step (one filled accent, #2350): «Повторить», or «Подготовить снова» for «не открывается» — never both */}
         {open && ((onRetry && canRetry({ ...open, upload: openFailed })) || (openFailed?.failed === "unreadable" && open.uri)) ? (
-          <Button
-            label={t(openFailed?.failed === "unreadable" ? "photoUp.prep.again" : "photoUp.retry")}
-            icon="cloudUp"
-            full
-            testID={openFailed?.failed === "unreadable" ? "photo-prep-again" : "photo-upload-retry"}
-            onPress={() => {
-              if (openFailed?.failed === "unreadable") prepareAgain(open.id);
-              else onRetry?.(open.id);
-              setOpen(null);
-            }}
-          />
+          <SheetFooter>
+            <Button
+              label={t(openFailed?.failed === "unreadable" ? "photoUp.prep.again" : "photoUp.retry")}
+              icon="cloudUp"
+              full
+              testID={openFailed?.failed === "unreadable" ? "photo-prep-again" : "photo-upload-retry"}
+              onPress={() => {
+                if (openFailed?.failed === "unreadable") prepareAgain(open.id);
+                else onRetry?.(open.id);
+                setOpen(null);
+              }}
+            />
+          </SheetFooter>
         ) : null}
         {/* DS §7.5 (#3065): going to the next failed photo is a row «›» under the main step, not a third button; the sheet keeps one main + one second */}
         {nextFailed ? (

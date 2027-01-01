@@ -1,7 +1,7 @@
 /**
  * e2e 4403 — the lines with a problem are marked in the estimate editor (founder 14.12: «не открывать каждую позицию»), every view,
  * by testID:
- * - a visible $0 line: the chip «Нет цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
+ * - a visible $0 line whose item has a price (#5571): the chip «Нет цены»; a line without a cost: the chip «Нет себестоимости» (the owner only, no figure);
  *   (quantity 0 cannot be typed by hand — the editor refuses it; that rule is the unit test's, test/lineProblems.test.ts);
  * - one banner names both troubles, each on its line (#5562): «Нет цены: 1» / «Нет себестоимости: 1», «Исправить» at the right; the technician — the price only;
  *   a phone — in the bottom bar over the buttons; from 820 — over «Итого», one line;
@@ -36,7 +36,7 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  const a = await add("Haul-away (тестовые)", 2, 0, 140); // no price
+  const a = await require("../estimateLine.cjs").addFromList(h, "Haul-away (тестовые)", 0, 140, 2); // no price: its item of the price list has one (#5571)
   const b = await add("Hangers (тестовые)", 4, 25); // no cost
 
   await tid(`est-noprice-${a}`).waitFor({ timeout: 3000 });

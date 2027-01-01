@@ -81,7 +81,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
               <View style={{ flexDirection: layout.how === "row" ? "row" : "column", gap: space[2] }}>
                 {layout.order.map((a) => (
                   <View key={a.key} testID={a.testID} style={layout.how === "row" ? { flex: 1, minWidth: 0 } : undefined}>
-                    <Button label={a.label} full variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
+                    <Button label={a.label} full variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} size={a.tone === "primary" ? "bar" : undefined} onPress={() => onPick(a.key)} />
                   </View>
                 ))}
               </View>

@@ -94,7 +94,7 @@ export function useRemindQueue() {
         !inv ? null : asked ? (
           <ButtonPair
             fill
-            main={{ testID: "remind-queue-yes", label: t("r5374.yes"), icon: "check", onPress: () => reply(true) }}
+            main={{ testID: "remind-queue-yes", label: t("r5374.yes"), onPress: () => reply(true) }}
             second={{ testID: "remind-queue-no", label: t("r5374.no"), variant: "secondary", onPress: () => reply(false) }}
           />
         ) : client?.phone && client.email ? (

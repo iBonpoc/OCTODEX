@@ -30,6 +30,7 @@ import { nextCreditOf } from "@/features/payments/creditNote";
 import { paymentWayName } from "@/features/payments/payWays";
 import { invoiceRow, type RowWords } from "@/features/recordRows";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * One word of an invoice's status everywhere it is shown — its card, the list, the job's statement, the client's and the
@@ -312,21 +313,23 @@ export function ContractStatement({
             </View>
           </RowView>
           <NextInvoiceCredit jobId={jobId} amountCents={progress} inForm testID="next-credit-stage" />
-          <Button
-            label={t("inv.issue")}
-            testID="statement-progress-issue"
-            icon="check"
-            full
-            onPress={() =>
-              form.submit(problems, () => {
-                if (taken.current) return;
-                taken.current = true;
-                issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
-                setSheet(false);
-                setTitle("");
-              })
-            }
-          />
+          <SheetFooter>
+            <Button
+              label={t("inv.issue")}
+              testID="statement-progress-issue"
+             
+              full
+              onPress={() =>
+                form.submit(problems, () => {
+                  if (taken.current) return;
+                  taken.current = true;
+                  issue("progress", progress, title.trim() ? `Progress: ${title.trim()}` : "Progress payment");
+                  setSheet(false);
+                  setTitle("");
+                })
+              }
+            />
+          </SheetFooter>
         </View>
       </Sheet>
     </View>

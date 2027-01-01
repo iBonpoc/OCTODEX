@@ -28,6 +28,7 @@ import { ListCard } from "@/ui/listCard";
 import { NotFound } from "@/ui/emptyStates";
 import { type GuardedUndo } from "@/data/undo";
 import { requiredIds } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 type TermsKey = PaymentTerms | "none";
 
@@ -220,10 +221,12 @@ export default function SupplierScreen() {
       <Sheet visible={!!ask} onClose={() => { setAsk(null); done(); }} title={t("sup.applyTitle", { pct: ask?.pct ?? "", n: ask?.n ?? 0 })}>
         <View style={{ gap: space[3] }}>
           <T v="body">{t("sup.applyHint")}</T>
-          <View testID="sup-apply">
-            <Button label={t("sup.apply")} icon="check" full onPress={apply} />
-          </View>
-          <Button label={t("sup.notNow")} variant="ghost" full onPress={() => { setAsk(null); done(); }} />
+          <SheetFooter>
+            <View testID="sup-apply">
+                <Button label={t("sup.apply")} full onPress={apply} />
+              </View>
+            <Button label={t("sup.notNow")} variant="ghost" full onPress={() => { setAsk(null); done(); }} />
+          </SheetFooter>
         </View>
       </Sheet>
       {guard.sheet}

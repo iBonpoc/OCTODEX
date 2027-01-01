@@ -15,6 +15,7 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const QUIET = /^\/(auth|p|legal)(\/|$)/;
 
@@ -45,7 +46,9 @@ export function ClosedCompanyNotice() {
         <T v="body" tone="mut">
           {t("fr9.closed.text", { date: closedDay(shown.closedAt) })}
         </T>
-        <Button label={t("fr9.closed.ok")} variant="primary" full onPress={done} />
+        <SheetFooter>
+          <Button label={t("fr9.closed.ok")} variant="primary" full onPress={done} />
+        </SheetFooter>
       </View>
     </Sheet>
   );

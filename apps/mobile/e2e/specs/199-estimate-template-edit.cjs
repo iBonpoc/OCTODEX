@@ -123,7 +123,7 @@ exports.run = async (h) => {
   await role("tech");
   await h.go("/estimate/templates");
   await tid(`est-tpl-${T_OWN}`).click();
-  await tid("est-tpl-sheet").waitFor({ timeout: 8000 });
+  await tid("est-tpl-use").waitFor({ timeout: 8000 });
   h.expect((await tid("est-tpl-use").count()) === 1, "a tech: «Новая смета»");
   h.expect((await tid("est-tpl-copy").count()) === 0 && (await tid("est-tpl-edit").count()) === 0, "a tech: no copy, no edit");
   // and the builder's template mode is not his: a plain new estimate («С чего начать?» — there are templates)

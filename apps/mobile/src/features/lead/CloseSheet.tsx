@@ -11,6 +11,7 @@ import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Anchored, useRequiredForm } from "@/ui/requiredForm";
 import { useSaved } from "./LeadParts";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
   const store = useStore();
@@ -53,20 +54,22 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
         />
       </Anchored>
       {r === "other" ? <TextField type="note" value={text} onChangeText={setText} label={t("lead.reasonText")} placeholder={t("lead.reasonText")} field={form.field("closeReasonText")} /> : null}
-      <Button
-        label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
-        icon="close"
-        variant="primary"
-        full
-        testID="lead-close-confirm"
-        onPress={() =>
-          form.submit(missing, () => {
-            if (!r) return;
-            saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
-            onClose();
-          })
-        }
-      />
+      <SheetFooter>
+        <Button
+          label={close === "lost" ? t("lead.markLost") : t("lead.markDeclined")}
+          icon="close"
+          variant="primary"
+          full
+          testID="lead-close-confirm"
+          onPress={() =>
+            form.submit(missing, () => {
+              if (!r) return;
+              saved(store.closeLead(l.id, close, r, r === "other" ? text.trim() : undefined), t(close === "lost" ? "lead.lostToast" : "lead.declinedToast", { name: l.name }));
+              onClose();
+            })
+          }
+        />
+      </SheetFooter>
     </Sheet>
   );
 }

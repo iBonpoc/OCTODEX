@@ -25,6 +25,7 @@ import { WEB_APP_URL } from "@/config/backend";
 import { copyText, shareText } from "@/features/sendEstimate";
 import { dbRoleFor, INVITE_ROLES, inviteLink, inviteRoleKey, roleLabelKey, teamErrorKey, teamList, teamMay, teamState, validInviteEmail, type TeamAct } from "@/features/team";
 import { useHelp } from "@/features/help/useHelp";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** «Пригласить» → the link (cloud) to send by «Поделиться» or copy; email comes with the mail service (П1b) */
 type LinkFor = { name: string; link: string } | null;
@@ -161,7 +162,9 @@ export default function Team() {
           </T>
           {/* always there to press (DS §11 п.3, #1728): without a name or a whole email it says what is missing; pale only while it sends */}
           {need && !ok && !busy ? <StatusNote tone="warn">{t("form.need.invite")}</StatusNote> : null}
-          <Button label={t("team.send")} icon="send" full disabled={busy} onPress={() => (ok ? invite() : setNeed(true))} />
+          <SheetFooter>
+            <Button label={t("team.send")} icon="send" full disabled={busy} onPress={() => (ok ? invite() : setNeed(true))} />
+          </SheetFooter>
         </View>
       </Sheet>
       <LinkSheet link={link} onClose={() => setLink(null)} />
@@ -183,21 +186,23 @@ function LinkSheet({ link, onClose }: { link: LinkFor; onClose: () => void }) {
         <T v="caption" tone="mut">
           {link?.link ?? ""}
         </T>
-        <Button label={t("team.share")} icon="send" full onPress={() => link && shareText(text, link.link)} />
-        <Button
-          label={t("team.copy")}
-          icon="copy"
-          variant="secondary"
-          full
-          onPress={async () => {
-            if (!link) return;
-            await copyText(link.link);
-            toast.show(t("team.copied"));
-          }}
-        />
         <T v="caption" tone="mut">
           {t("team.linkExpires")}
         </T>
+        <SheetFooter>
+          <Button label={t("team.share")} icon="send" full onPress={() => link && shareText(text, link.link)} />
+          <Button
+            label={t("team.copy")}
+            icon="copy"
+            variant="secondary"
+            full
+            onPress={async () => {
+              if (!link) return;
+              await copyText(link.link);
+              toast.show(t("team.copied"));
+            }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );
@@ -258,15 +263,17 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
             {teamState(member) === "expired" ? `⚠ ${t("team.expired")}` : t("team.linkExpires")}
           </T>
         ) : null}
-        <Button label={t("team.resend")} icon="refresh" full disabled={busy} onPress={resend} />
-        {!sure ? (
-          <Button label={t("team.revoke")} icon="close" variant="ghost" full disabled={busy} onPress={() => setSure(true)} />
-        ) : (
-          <>
-            <T v="body">{t("team.revokeSure")}</T>
-            <Button label={t("team.revokeYes")} icon="close" variant="secondary" full disabled={busy} onPress={revoke} />
-          </>
-        )}
+        <SheetFooter>
+          <Button label={t("team.resend")} icon="refresh" full disabled={busy} onPress={resend} />
+          {!sure ? (
+            <Button label={t("team.revoke")} icon="close" variant="ghost" full disabled={busy} onPress={() => setSure(true)} />
+          ) : (
+            <>
+              <T v="body">{t("team.revokeSure")}</T>
+              <Button label={t("team.revokeYes")} icon="close" variant="secondary" full disabled={busy} onPress={revoke} />
+            </>
+          )}
+        </SheetFooter>
       </View>
     </Sheet>
   );
@@ -351,7 +358,9 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
         <View testID="member-sheet" style={{ gap: space[3] }}>
           <T v="body">{t("team.disabledHint")}</T>
           {may("enable") ? (
-            <Button label={t("team.enable")} icon="check" full disabled={busy} onPress={() => setDisabled(false)} />
+            <SheetFooter>
+              <Button label={t("team.enable")} full disabled={busy} onPress={() => setDisabled(false)} />
+            </SheetFooter>
           ) : (
             <T v="body">{t("team.why.enable")}</T>
           )}
@@ -381,7 +390,9 @@ function MemberSheet({ member, onClose }: { member: Member | null; onClose: () =
           </T>
         )}
         {/* always there to press (DS §11 п.3, #1728): nothing changed — it just closes */}
-        <Button label={t("team.member.save")} icon="check" full onPress={dirty ? save : close} />
+        <SheetFooter>
+          <Button label={t("team.member.save")} full onPress={dirty ? save : close} />
+        </SheetFooter>
           </>
         ) : (
           // a subcontractor never signs for the company: nothing to edit here, only the access

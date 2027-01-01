@@ -14,6 +14,7 @@ import { Button, StatusChip } from "@/ui/controls";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { ListRow } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export function AdvanceSheet({
   visible,
@@ -106,15 +107,17 @@ export function AdvanceSheet({
             <T v="body">{t(`mny.adv.err.${err}` as DictKey)}</T>
           </View>
         ) : null}
-        <View testID="advance-do">
-        <Button
-          label={busy ? t("mny.adv.busy") : t("mny.adv.do", { amount: money(advance.amountCents) })}
-          icon="check"
-          full
-          disabled={!chosen || busy || !online}
-          onPress={confirm}
-        />
-        </View>
+        <SheetFooter>
+          <View testID="advance-do">
+          <Button
+            label={busy ? t("mny.adv.busy") : t("mny.adv.do", { amount: money(advance.amountCents) })}
+           
+            full
+            disabled={!chosen || busy || !online}
+            onPress={confirm}
+          />
+          </View>
+        </SheetFooter>
       </View>
     </Sheet>
   );

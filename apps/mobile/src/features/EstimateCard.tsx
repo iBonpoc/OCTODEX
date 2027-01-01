@@ -98,6 +98,7 @@ import { useTrash } from "@/features/useTrash";
 import { estimateRemind } from "@/features/estimateRemind";
 import { leadSettingsOf } from "@/features/leadSettings";
 import { mailtoHref, smsHref, telHref } from "@/features/contactLinks";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
@@ -1721,9 +1722,11 @@ function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estimate; onC
         <View testID="est-tpl-save-name">
           <TextField type="text" required label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
         </View>
-        <View testID="est-tpl-save">
-          <Button label={t("est.tpl.saveAs")} icon="copy" full disabled={!name.trim() || done} onPress={save} />
-        </View>
+        <SheetFooter>
+          <View testID="est-tpl-save">
+            <Button label={t("est.tpl.saveAs")} icon="copy" full disabled={!name.trim() || done} onPress={save} />
+          </View>
+        </SheetFooter>
       </View>
     </Sheet>
   );

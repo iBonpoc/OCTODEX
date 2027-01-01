@@ -63,7 +63,7 @@ export function ClientView({ visible, estimateId, existing, doc, title, customer
   };
   const e = shown();
   // the lines the editor marks «Нет цены» (the same rule): the client's view says «No price», never «$0.00»
-  const noPriceMarks = e.doc && !isSignedEstimate(e) ? new Set(docProblems(e.doc, { costsVisible: false }).noPrice.map((x) => x.lineId)) : undefined;
+  const noPriceMarks = e.doc && !isSignedEstimate(e) ? new Set(docProblems(e.doc, { costsVisible: false, catalog: store.db.catalog }).noPrice.map((x) => x.lineId)) : undefined;
   // #5314: not chosen — «Not chosen» and no sum, as on the estimate's own screen; `clientDoc` drops the marks, so they come from here
   const openMarks = e.doc && !isSignedEstimate(e) ? openIds(e.doc) : undefined;
   // the lead's client to be is not in the store yet: the name and the address of the screen

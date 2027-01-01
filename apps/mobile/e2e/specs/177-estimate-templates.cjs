@@ -113,7 +113,8 @@ exports.run = async (h) => {
   h.expect(!(await estHas(p, "template")), "a tech: no «Сохранить как шаблон»");
   await h.go("/estimate/templates");
   await tid(`est-tpl-${tpl.id}`).click();
-  await tid("est-tpl-sheet").waitFor({ timeout: 8000 });
+  // a tech's sheet holds only its main button, in the window's bottom (#5562)
+  await tid("est-tpl-use").waitFor({ timeout: 8000 });
   h.expect((await tid("est-tpl-use").count()) === 1, "a tech: «Новая смета» from it");
   h.expect((await tid("est-tpl-archive").count()) === 0 && (await tid("est-tpl-rename").count()) === 0, "a tech: no rename, no archive");
   await role("director");

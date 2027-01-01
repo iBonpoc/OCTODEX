@@ -61,7 +61,7 @@ export const SCREENS: ShowcaseScreen[] = [
 ];
 
 export const SECTIONS: ShowcaseSection[] = [
-  { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost", "WhyNotSheet"] },
+  { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost", "WhyNotSheet", "SheetFooter"] },
   { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
@@ -84,7 +84,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
   { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SelectBar", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FoldRow", "FoldFact", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "QueueCard", "ModeRow", "ModeToggle"] },
   // поток Г: the five screen templates (src/ui/templates/*) and their shared parts, in their showcase frame
-  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "PullRefreshBox", "ObjectScreen", "EditorScreen", "CalendarScreen", "ViewScreen", "ModulePage", "CreateButton", "MoreButton", "ConfirmSheet", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
+  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "PullRefreshBox", "ObjectScreen", "EditorScreen", "CalendarScreen", "ViewScreen", "ModulePage", "CreateButton", "MoreButton", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
   { id: "tokens-print", screen: "base", ds: "§19", title: "ds.sec.print", tokenGroups: ["print", "drawingPrint", "shopSheet"], components: [] },
 ];
 
@@ -121,6 +121,9 @@ export const UNUSED_TOKENS: Record<string, string> = {
 
 /** components that are plumbing, not something a person sees — each with the reason */
 export const UI_NOT_SHOWN: Record<string, string> = {
+  "FooterSlotCtx": "the sheet's slot for its content's buttons; nothing to see — `SheetFooter` is the sample (Окна)",
+  "InSheetFooter": "a context: a main button in a window's bottom is 44 and full width; seen in every window sample",
+  "FooterArea": "drawn by every Sheet at its bottom; seen in the window samples",
   "BorderLabel": "the label on a frame — seen in `SelectField labelOnBorder` (Поля → the pickers)",
   "OneColumn": "a context, not a component: the 360 panel makes every CardGrid inside it one column (#1343) — seen as the client's panel at 1280, e2e 158",
   "Background": "the screen background under everything; seen on every sample",

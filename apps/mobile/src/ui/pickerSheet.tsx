@@ -3,7 +3,9 @@ import { pickMatches } from "./pickerMatch";
 import { Image, View, type ImageSourcePropType } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
+import { CheckMark } from "./checkMark";
 import { Button, TextField } from "./controls";
+import { chosenBleed } from "./fill";
 import { Sheet } from "./overlays";
 import { Icon, T, type IconKey } from "./primitives";
 import { Card, ListRow } from "./surfaces";
@@ -151,7 +153,7 @@ export function PickerSheet<K extends string>({
       // marked ones are changes: ✕, a swipe or Esc ask «Сохранить изменения?» first (DS Б1, as «Несколько» of people; design review)
       dirty={!!many && marked.length > 0}
       onSave={apply}
-      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" full label={many.label(marked.length)} onPress={apply} /> : undefined}
+      footer={many && marked.length ? <Button testID={`${testID}-apply`} variant="secondary" size="bar" full label={many.label(marked.length)} onPress={apply} /> : undefined}
       // DS А3: the search is pinned under the header — the list scrolls under it
       sticky={
         search ? (
@@ -213,22 +215,24 @@ export function PickerSheet<K extends string>({
                   {group.map((i, n) => (
                     <View key={i.key} testID={`${testID}-${i.key}`}>
                       {n > 0 ? <View style={{ height: component.hairline, backgroundColor: c.bd }} /> : null}
-                      <ListRow
-                        title={i.label}
-                        subtitle={(q.trim() && i.foundBy?.(q)) || i.subtitle}
-                        left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
-                        selected={many && picking ? marked.includes(i.key) : i.key === value}
-                        chevron={false}
-                        minHeight={component.rowOption}
-                        lines={2}
-                        right={(many && picking ? marked.includes(i.key) : i.key === value) ? <Icon name="check" color={c.ink} /> : undefined}
-                        onPress={() => {
-                          if (many && picking) return setMarked((m) => (m.includes(i.key) ? m.filter((x) => x !== i.key) : [...m, i.key]));
-                          setQ("");
-                          onSelect(i.key);
-                          onClose();
-                        }}
-                      />
+                      <View style={chosenBleed(c, many && picking ? marked.includes(i.key) : i.key === value)}>
+                        <ListRow
+                          title={i.label}
+                          subtitle={(q.trim() && i.foundBy?.(q)) || i.subtitle}
+                          left={i.leading ? <LeadingMark leading={i.leading} /> : undefined}
+                          selected={many && picking ? marked.includes(i.key) : i.key === value}
+                          chevron={false}
+                          minHeight={component.rowOption - 2 * component.selectedBorder}
+                          lines={2}
+                          right={(many && picking ? marked.includes(i.key) : i.key === value) ? <CheckMark /> : undefined}
+                          onPress={() => {
+                            if (many && picking) return setMarked((m) => (m.includes(i.key) ? m.filter((x) => x !== i.key) : [...m, i.key]));
+                            setQ("");
+                            onSelect(i.key);
+                            onClose();
+                          }}
+                        />
+                      </View>
                     </View>
                   ))}
                 </Card>

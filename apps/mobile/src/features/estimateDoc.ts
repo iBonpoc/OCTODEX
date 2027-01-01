@@ -322,7 +322,7 @@ export function clientDoc(doc: EstimateDoc): EstimateDoc {
       // a sectionId longer than an id may be (64) is no link: not passed (the server the same)
       lines: o.lines
         .filter((l) => !zeroQty(l) && !(markedHidden(l) && l.unitPriceCents === 0))
-        .map(({ unitCostCents: _c, source: _s, sectionId, ...l }) => (sectionIdOk(sectionId) ? { ...l, sectionId } : l)),
+        .map(({ unitCostCents: _c, source: _s, forgot: _f, sectionId, ...l }) => (sectionIdOk(sectionId) ? { ...l, sectionId } : l)),
       // sections that are not a list (a broken copy) never reach the client (as app.client_sections)
       sections: Array.isArray(o.sections) ? countedSections(o).map(clientSection) : undefined,
     })),
@@ -442,6 +442,22 @@ export function lineMarks(l: CustomLine): LineMark[] {
   if (s.testPrice && l.unitPriceCents === s.priceCents) out.push("testPrice");
   if (keptPrice(l)) out.push("priceKept");
   return out;
+}
+
+/**
+ * #5571 (founder 31.12: an expense is a plain line, nothing to warn about): the price of a $0 line was FORGOTTEN — a mark says so (not chosen yet,
+ * «нет цены», to be checked), a module wrote the line, or its item of the price list is no expense: it has a price, or neither a price nor a cost.
+ * A line typed by hand and an expense (a cost, no price) are $0 because the person wants it; in the place of a module's line — only one the person
+ * put there (`source.expense`): the line says it, so who sees no costs reads the same. `catalog` — the price list as it is now.
+ */
+export function forgotPrice(l: CustomLine, catalog: readonly CatalogItem[] = []): boolean {
+  if (unpricedLine(l)) return true;
+  if (l.unitPriceCents !== 0) return false;
+  if (l.forgot) return true;
+  const it = l.catalogItemId ? catalog.find((x) => x.id === l.catalogItemId) : undefined;
+  const price = it ? (it.kind === "kit" ? kitPrice(it, [...catalog]) : catalogUnitPrice(it)) : 0;
+  if (isSource(l.source)) return price > 0 || !l.source.expense || l.source.expense !== l.catalogItemId;
+  return !!it && !isExpense(price, catalogUnitCost(it));
 }
 
 /**

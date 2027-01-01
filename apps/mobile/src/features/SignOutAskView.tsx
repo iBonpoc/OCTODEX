@@ -18,6 +18,7 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
   const auth = useAuth();
@@ -60,17 +61,19 @@ export function useSignOutAsk(): { ask: () => void; sheet: React.ReactNode } {
             <T v="body">{t("signout.refused", { n: plan.refused })}</T>
           </View>
         ) : null}
-        <Button testID="signout-wait" label={t("signout.wait")} icon="clock" variant="primary" full onPress={() => setOpen(false)} />
-        <Button
-          testID="signout-exit"
-          label={plan?.exit === "wipe" ? t("signout.wipe") : t("signout.leave")}
-          variant="secondary"
-          full
-          onPress={() => {
-            setOpen(false);
-            void (plan?.exit === "wipe" ? auth.signOut({ wipeDrafts: true, askedAt: askedAt.current }) : auth.signOut());
-          }}
-        />
+        <SheetFooter>
+          <Button testID="signout-wait" label={t("signout.wait")} icon="clock" variant="primary" full onPress={() => setOpen(false)} />
+          <Button
+            testID="signout-exit"
+            label={plan?.exit === "wipe" ? t("signout.wipe") : t("signout.leave")}
+            variant="secondary"
+            full
+            onPress={() => {
+              setOpen(false);
+              void (plan?.exit === "wipe" ? auth.signOut({ wipeDrafts: true, askedAt: askedAt.current }) : auth.signOut());
+            }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

@@ -77,6 +77,12 @@ export function parseCents(text: string): Parsed<number> {
     return v === null || v > MAX_CENTS ? { state: "bad" } : { state: "ok", value: v };
   });
 }
+/** #5571: what is spent — a minus before it says the same («-800», «−800» → 800); a minus alone is unfinished. Only for a cost, never a client's price */
+export function parseSpent(text: string): Parsed<number> {
+  const s = text.replace(/^(\s*\$?\s*)[-−–]/, "$1");
+  const p = parseCents(s);
+  return s !== text && p.state === "empty" ? { state: "partial" } : p;
+}
 export function parseBps(text: string): Parsed<number> {
   return parseWith<number>(cleanPercent(text), (c) => {
     if (fracDigits(c) > 2) return { state: "bad" };
@@ -151,12 +157,13 @@ export function needsResync<V>(p: Parsed<V>, value: V, emptyValue: V | undefined
 /** leaving the field with an unfinished text («2,», «5.»): the separator is dropped, the number is what stood before it */
 export const finishText = (text: string): string => text.replace(/[\s]*[.,]$/, "");
 
-/** #5051: what the text says if the person stops here: «12,» is 12; «.» with no digit is not a number. Never `partial` */
+/** #5051: what the text says if the person stops here: «12,» is 12; «.» with no digit, and a minus alone (#5571), are not a number. Never `partial` */
 export function finished<V>(text: string, parse: (s: string) => Parsed<V>): Parsed<V> {
   const p = parse(text);
   if (p.state !== "partial") return p;
   const done = finishText(text);
-  return done.trim() === "" ? { state: "bad" } : parse(done);
+  const last = parse(done);
+  return done.trim() === "" || last.state === "partial" ? { state: "bad" } : last;
 }
 
 /** #5051: what happened in a field, for the screen that must not act on a value the person did not mean: a right text (or a value set

@@ -29,6 +29,8 @@ export interface LineSource {
   /** the line's price stayed as it was while what it is for changed (`priceCents` — the list's now), and nobody can tell whether a person typed it: that
    *  price, cents — said beside the line until the person takes the new one or says this one is right */
   kept?: number;
+  /** #5571: an expense of the price list the PERSON put in the place of the module's line — the id of that item, while the line is on it: $0 is meant */
+  expense?: string;
   /** the module took a TEST price (rule 9) */
   testPrice?: true;
   /** #5517: the quantity (and the words under the line; "" — it took them off) the module wrote when another line's number was changed and the person said
@@ -62,6 +64,9 @@ export interface CustomLine {
   selected?: boolean;
   /** written by a module (never sent to the client) */
   source?: LineSource;
+  /** #5571: came from a template at $0 with the price to be checked (not in the price list): forgotten until it has one — «Нет цены» of the company's
+   *  screen, also after the save; it holds no send and is never the client's */
+  forgot?: true;
   /** hidden from the client (PDF, /p/) — only a line priced $0 (the founder's #1100: a hidden line never changes the
    *  client's total); a priced one counts as visible (toLine), the app's normalizeDoc clears the mark */
   clientVisible?: false;

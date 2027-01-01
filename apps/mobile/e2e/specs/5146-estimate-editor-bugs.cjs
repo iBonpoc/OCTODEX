@@ -114,7 +114,7 @@ exports.run = async (h) => {
   for (const reduce of [false, true]) {
     await p.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
     await start();
-    const noPrice = await add("No price", 0, 5);
+    const noPrice = await require("../estimateLine.cjs").addFromList(h, "No price", 0, 5);
     // far from each other and from the end of the page: each jump has a way to go
     for (let i = 0; i < 5; i++) await add(`Between ${i}`, 10, 4);
     const noCost = await add("No cost", 25);
