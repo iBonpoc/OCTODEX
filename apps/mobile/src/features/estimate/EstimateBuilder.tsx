@@ -125,6 +125,8 @@ export interface DraftHome {
   openSend: () => void;
   /** «⋯» below the editor's own items */
   more: MenuItem<string>[];
+  /** … and above them */
+  first: MenuItem<string>[];
   onMore: (key: string, saved: (then: () => void) => void, /** the edits go into the estimate if they can; what cannot waits on the phone */ tried: () => void) => void;
   /** over the lines: the facts of the estimate, the modules' words, the client's drawing */
   above: (saved: (then: () => void) => void) => ReactNode;
@@ -151,7 +153,7 @@ export function EstimateBuilderScreen({ home }: { home?: DraftHome } = {}) {
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
   // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
   const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
-  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me }) || isForeign(opened)))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
@@ -2232,6 +2234,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   /** «⋯» of the editor: rare things — the layout of the list, how the rows read, the client's screen; one meaning — one icon
    *  (Д-значок-3, review 27.11: «Разложить по типам» — `sections`, «Позиции подробно» — `list`, were both `menu`) */
   const moreList: MenuItem<string>[] = [
+    // #5571: what the draft is opened for besides the send — the document and the signature — first: on a phone the menu is longer than its window
+    ...(home?.first ?? []),
     ...(!signed && option.lines.length ? [{ key: "layout", label: t("est.sec.layout"), icon: "sections" as const, testID: "est-group-by-kind" }] : []),
     // «＋ Вариант» (Good / Better / Best) — a rare way to add, in «⋯» (the four buttons over the lines are the common ones)
     ...(!signed && !tplEdit && doc.options.length < MAX_OPTIONS ? [{ key: "option", label: t("est.var.add"), icon: "copy" as const, testID: "est-add-option" }] : []),
@@ -2239,8 +2243,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
     ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
     { key: "client", label: t("est.client.on"), icon: "eye" as const, testID: "est-menu-client" },
+    ...(home?.more ?? []),
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
-    ...(home ? home.more : []),
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
     ...(revert ? [{ key: revert, label: t(revert === "open" ? "as5571.revert" : "as5571.drop"), icon: revert === "open" ? ("undo" as const) : ("trash" as const), group: true, testID: "k1-cancel" }] : []),
   ];

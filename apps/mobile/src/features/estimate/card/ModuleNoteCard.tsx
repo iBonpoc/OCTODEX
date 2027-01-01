@@ -20,7 +20,9 @@ export function ModuleNoteCard({ n, readOnly, first }: { n: ModuleNote & { modul
   // #537: a module's way out in place (`run`, one press + «Вернуть») or its address (`action`)
   const btn = readOnly ? undefined : (n.run ?? n.action);
   const press = () => {
-    const r = pressNote(n, store as unknown as ModuleEstimateStore);
+    // the estimate as it is NOW: the save just before may have taken this very word off the screen — then no newer render of it comes, and the one it
+    // was pressed on holds the estimate without that save
+    const r = pressNote(n, { ...store, db: store.dbNow() } as unknown as ModuleEstimateStore);
     if (!r) return;
     if ("go" in r) go(r.go);
     else toast.show(t(r.say), r.undo);

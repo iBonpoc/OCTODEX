@@ -77,10 +77,12 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       if (openSend) router.setParams({ send: undefined });
       setSendOpen(true);
     },
-    // «Как видит клиент» is the editor's own item: what stands on the screen, not the link
-    more: [
+    first: [
       ...actions.filter((x) => x.key === "pdf").map(({ key, label, icon, testID }) => ({ key, label, icon, testID })),
       { key: "sign", label: t("as5571.signNow"), icon: "signature", testID: "est-act-sign" },
+    ],
+    // «Как видит клиент» is the editor's own item: what stands on the screen, not the link
+    more: [
       ...actions.filter((x) => x.key === "template").map(({ key, label, icon, testID }) => ({ key, label, icon, testID })),
       ...(mail ? [{ key: "mailClient", label: t("cl6.writeMail"), icon: "mail" as const, testID: "est-client-mail" }] : []),
       ...actions.filter((x) => x.key === "revoke").map(({ key, label, icon, destructive, undoable, testID }) => ({ key, label, icon, destructive, undoable, testID })),
