@@ -39,6 +39,12 @@ describe("unit:clientLines — the engine = the server (T833)", () => {
       }
     });
   }
+  it("without prices (a technician's phone): the words stay with a sum of 0; what is hidden at $0 is not there", () => {
+    const l = (id: string, over: Partial<CustomLine>): CustomLine => ({ id, name: `SECRET ${id}`, group: "material", quantity: "1", unit: "", unitPriceCents: 0, ...over });
+    const o = { lines: [l("a", { bundled: true }), l("b", { bundled: true, group: "labor" }), l("c", { clientVisible: false })] };
+    expect(clientLines(o).lines).toEqual([]);
+    expect(clientLines(o, true).lines.map((x) => [x.name, x.unitPriceCents, x.rest])).toEqual([["Other materials", 0, true], ["Other labor", 0, true]]);
+  });
   it("the document is not touched", () => {
     const was = JSON.stringify(cases);
     for (const c of cases) clientLines({ lines: c.lines, sections: c.sections });

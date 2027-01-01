@@ -2,7 +2,7 @@
  * e2e 309 — the actions of a FOLDED estimate row on the web: «⋯» next to the row (the web has no swipe), the same list the swipe
  * and the screen reader use (РС-7c2, DS Б13, спека Р2), every view; by testID:
  * - «⋯» is on a folded row and there are no swipe buttons on the web;
- * - «Скрыть» with a price is refused with the reason (nothing changes); at $0 it hides, the row carries «Скрыто от клиента»; «Показать» brings it back;
+ * - «Скрыть» — of a line with a price too (#5571): the row carries «Скрыто от клиента», its sum stays; «Показать» brings it back; at $0 the same;
  * - «Дублировать» adds a copy; «Удалить» removes the row WITHOUT a question and the toast takes it back.
  */
 exports.run = async (h) => {
@@ -20,15 +20,14 @@ exports.run = async (h) => {
   await tid(`est-line-${id}`).waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-swipe-"]')) === 0, "the web has no swipe buttons");
 
-  // a priced line is not hidden: the reason, nothing changes
+  // a priced line hides at once, its sum stays; «Показать» brings it back
   await line.menu(h, id);
-  h.expect(
-    (await tid(`est-act-hide-${id}`).evaluate((el) => Math.min(...[el, ...el.querySelectorAll("*")].map((n) => Number(getComputedStyle(n).opacity))))) < 1,
-    "«Скрыть» of a priced line is pale in «⋯»",
-  );
   await tid(`est-act-hide-${id}`).click();
-  await p.getByText(/ценой \$0/).first().waitFor({ timeout: 3000 });
-  h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "a priced line stays visible to the client");
+  await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
+  h.expect(/\$25\.00/.test(await tid(`est-sum-${id}`).innerText()), "a priced hidden line keeps its sum");
+  await line.menu(h, id);
+  await tid(`est-act-show-${id}`).click();
+  await p.waitForFunction((i) => document.querySelectorAll(`[data-testid="est-hidden-${i}"]`).length === 0, id, { timeout: 3000 });
 
   // at $0 it hides and shows again
   await tid(`est-line-${id}`).click();

@@ -362,6 +362,8 @@ export const en: Dict = {
   "att.rejected.estimate": "Estimate not sent",
   "sync.stuck.reason.estimateLines": "The estimate was not saved: the phone has a different version than the saved one. It was not sent to the client and is a draft again — open it, save it and send it again.",
   "sync.stuck.reason.estimateLinesSigned": "The signature was not saved: the saved estimate differs from the one the client signed. Open the estimate, save it and take the client's signature again.",
+  "sync.stuck.reason.hiddenChoice": "The estimate was not sent and is a draft again: one line is both hidden from the client and “Client’s choice”. Open the estimate, keep one of the two and send it again.",
+  "sync.stuck.reason.hiddenChoiceSigned": "The signature was not saved: one line is both hidden from the client and “Client’s choice”. Open the estimate, keep one of the two and take the client’s signature again.",
   // «Данные и деньги» #1147
   "sync.stuck.reason.estimateTotalChanged": "The client's signature was not kept: the estimate was changed while it was on its way, and the client signed a different total. Open the estimate and have the client sign again.",
   "sync.stuck.retry": "Retry now",
@@ -634,6 +636,10 @@ export const en: Dict = {
   // РС-7b: what the client's document says about sections (PDF and the page /p/)
   "est.client.subtotal": "{title} subtotal",
   "est.client.other": "Other items",
+  // #5571: the sum of the lines kept from the client, one line per kind
+  "est.rest.material": "Other materials",
+  "est.rest.labor": "Other labor",
+  "est.rest.service": "Other services",
   "est.pdf.record": "Signature record",
   "est.pdf.signer": "Signer",
   "est.pdf.when": "Date and time",
@@ -1075,9 +1081,9 @@ export const en: Dict = {
   "est.row.openCatalog": "Open catalog",
   "est.row.hide": "Hide from the client",
   "est.row.show": "Visible to the client",
-  "est.row.hideNeedZero": "A line can be hidden when its price is $0",
   "est.row.hidden": "Hidden from client",
   "est.row.hiddenToast": "Line hidden from the client",
+  "est.row.hiddenChoiceToast": "Hidden from the client. “Client’s choice” is off: the line is in the total",
   "est.row.shownToast": "Line shown to the client",
   // редактор сметы, часть «а» (#1307, DS §8.3)
   "est2.view.brief": "Brief",
@@ -1092,7 +1098,6 @@ export const en: Dict = {
   "est2.row.deletedN": "Items deleted: {n}",
   "est2.bar.officeSends": "The office sends it",
   "est.row.unhiddenMark": "Shown to the client again",
-  "est.row.unhiddenToast": "The item is shown to the client again",
   "est.row.addToCatalog": "Add to catalog",
   "est.row.addedToCatalog": "Added to catalog",
   "est.row.openInCatalog": "Open in catalog",

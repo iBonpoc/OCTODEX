@@ -32344,16 +32344,103 @@ reset role; select tst.co_as('933', '13'); set role authenticated;
 select tst.ok(not exists (select 1 from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician of another company: nothing');
 reset role; reset request.jwt.claim.sub;
 
--- a template does not take the key yet (PR 4): refused, not kept in silence
-select tst.ok(app.valid_estimate_template_doc(d) and not app.valid_estimate_template_doc(jsonb_set(d, '{options,0,lines,0,bundled}', 'true')), 'T833 a template refuses the mark')
-  from (select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o', 'name', 'A', 'lines', '[{"id": "l", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100}]'::jsonb)),
-                 'settings', '{"discount": null, "tax": {"enabled": false, "rateBps": 0, "groups": {"service": true, "labor": true, "material": true}}, "deposit": {"kind": "none"}}'::jsonb) as d) x;
-
 -- rule 18: client_doc_lines has the names — nobody calls it, nor the two that read it
 select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is not for %s', f, r))
   from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.client_doc_lines(jsonb, boolean)', 'app.client_option(jsonb)', 'app.client_doc(jsonb, boolean)', 'app.client_doc(jsonb)', 'app.version_lines_mismatch(uuid)']) f;
 rollback;
 \echo 'T833 a line with a price the client does not see by name: the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T834 (#5571 PR 3, migration 20261226740000): a change order's line of an estimate line kept from the client
+-- (`bundled`: its kind): he reads «Other materials / labor / services» with the sum, by the link and in the copy he signed; the sum and the tax are the same. Every name that
+-- must not go out has «SECRET» in it. Test prices.
+\set co_client_lines_json `cat :co_client_lines`
+begin;
+-- the shared examples: the same as the app's coClientLines (apps/mobile/test/changeOrderBundled5571.test.ts); what is shown makes the sum the document counts
+select tst.ok(got = c -> 'client' and got::text not like '%SECRET%'
+              and (select coalesce(sum(round((l ->> 'quantity')::numeric * (l ->> 'unitPriceCents')::numeric)), 0) from jsonb_array_elements(got) l) = (c ->> 'subtotal')::bigint
+              and (select n.amount from app.change_order_count(c, false, 0) n) = (c ->> 'subtotal')::bigint, format('T834 %s: %s', c ->> 'name', got))
+  from jsonb_array_elements((:'co_client_lines_json')::jsonb -> 'cases') c, lateral (select app.change_order_client_lines(c) as got) g;
+select tst.ok(jsonb_array_length((:'co_client_lines_json')::jsonb -> 'cases') >= 5, 'T834 (the shared examples are there)');
+-- the mark moves no cent: with it and without — the same sum and tax, and the document keeps it
+select tst.ok(a.amount = b.amount and a.tax = b.tax and a.amount = 13358 and a.doc #>> '{lines,0,bundled}' = 'material' and not b.doc #> '{lines,0}' ? 'bundled', format('T834 the sum %s, the tax %s', a.amount, a.tax))
+  from (select tst.co_line('a', '"3"', 1167, true) as m, tst.co_line('b', '"1"', 9500) as o) l,
+       lateral app.change_order_count(tst.co_doc(l.m || '{"bundled": "material"}', l.o), true, 102000) a, lateral app.change_order_count(tst.co_doc(l.m, l.o), true, 102000) b;
+
+-- by the link, signed, and the signed copy
+select tst.co_fix('834', true, 120000), tst.co_fix('934', true, 120000);
+select tst.co_as('834', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('834', 'a1'), tst.co_id('834', '31'), tst.co_doc(tst.co_line('s', '"3"', 1167, false, 900) || '{"name": "SECRET screws", "bundled": "material"}', tst.co_line('g', '"1"', 5000)), 'Longer', 8501);
+select public.send_change_order(tst.co_id('834', 'a1')) ->> 'token' as t834_1 \gset
+select tst.ok((select doc #>> '{lines,0,name}' = 'SECRET screws' from public.change_orders where id = tst.co_id('834', 'a1')), 'T834 the office keeps the name');
+-- a technician: the mark with the line, no price
+reset role; select tst.co_as('834', '13'); set role authenticated;
+select tst.ok((select doc #> '{doc,lines,0}' = '{"id": "s", "name": "SECRET screws", "quantity": "3", "bundled": "material"}'::jsonb from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text),
+              'T834 a technician: the line, its mark, no price');
+-- whatever else the office's API puts into the key: the line stays hidden, its insides do not go to him (red before)
+reset role;
+create function pg_temp.mark834(p_mark jsonb) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update public.change_orders set doc = jsonb_set(doc, '{lines,0,bundled}', p_mark) where id = tst.co_id('834', 'a1');
+  perform set_config('session_replication_role', 'origin', true);
+  perform tst.co_as('834', '13'); set local role authenticated;
+  select doc #> '{doc,lines,0,bundled}' into r from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text;
+  reset role;
+  return r;
+end $$;
+select tst.ok(pg_temp.mark834(x -> 0) = x -> 1, format('T834 a technician: the mark %s', x))
+  from jsonb_array_elements('[[{"cost": 77, "note": "x"}, "service"], [["x"], "service"], ["cost 77", "service"], [true, "service"], ["labor", "labor"], [false, false], ["material", "material"]]'::jsonb) x;
+select tst.co_as('934', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('834', '01'))) = 0, 'T834 a technician of another company: nothing');
+reset role; reset request.jwt.claim.sub; set role anon;
+create function pg_temp.page834(p_tok text, p_what text) returns void language plpgsql as $$
+declare r jsonb := public.portal_change_order(p_tok);
+begin
+  perform tst.ok(r::text !~ 'SECRET|bundled' and (r ->> 'amount_cents')::bigint = 8501
+                 and (select string_agg((l ->> 'name') || ' ' || (l ->> 'unitPriceCents'), ', ' order by n) from jsonb_array_elements(r -> 'lines') with ordinality x(l, n)) = 'Item g 5000, Other materials 3501', format('T834 %s: %s', p_what, r));
+end $$;
+select pg_temp.page834(:'t834_1', 'sent');
+select public.portal_accept_change_order(:'t834_1', 'M1 1 L9 9', true, 8501, '2026-12-25', 'en');
+select pg_temp.page834(:'t834_1', 'signed');
+select tst.ok(public.portal_change_order(:'t834_1') #> '{signed_copy,lines}' = public.portal_change_order(:'t834_1') -> 'lines', 'T834 the signed copy: the lines he read');
+reset role;
+select tst.ok((select signed_copy::text !~ 'SECRET|bundled' from public.change_order_approvals where change_order_id = tst.co_id('834', 'a1')), 'T834 no name in the record of the signature');
+-- rule 18
+select tst.ok(not has_function_privilege(r, 'app.change_order_client_lines(jsonb)', 'execute'), 'T834 app.change_order_client_lines is not for ' || r) from unnest(array['anon', 'authenticated', 'public']) r;
+select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute') and has_function_privilege('authenticated', 'public.tech_change_orders(uuid)', 'execute'), 'T834 the rights of tech_change_orders stand');
+rollback;
+\echo 'T834 a change order: a line kept from the client — the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T835 (#5571 PR 4, migration 20261226760000): an estimate template keeps a line hidden from the client
+-- with its price (`bundled`): only true, only with a price, never «на выбор»; the office writes it, renames the template, a technician without prices reads the mark. Test prices.
+begin;
+select tst.co_fix('835', false, 0);
+create function tst.t835_doc(p_line jsonb) returns jsonb language sql immutable as $$
+  select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o1', 'name', 'Good',
+           'lines', jsonb_build_array('{"id": "l1", "name": "Shingles", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 12000}'::jsonb || p_line))),
+         'settings', '{"discount":null,"tax":{"enabled":false,"rateBps":0,"groups":{"service":true,"labor":true,"material":true}},"deposit":{"kind":"none"}}'::jsonb)
+$$;
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true, "optional": false, "clientVisible": true}')),
+              'T835 a priced line hidden from the client is kept (red before the migration)');
+select tst.ok(coalesce(string_agg(x::text, '; '), '') = '', 'T835 refused: ' || coalesce(string_agg(x::text, '; '), ''))
+  from jsonb_array_elements('[{"bundled": false}, {"bundled": null}, {"bundled": "true"}, {"bundled": 1}, {"bundled": "material"}, {"bundled": true, "unitPriceCents": 0},
+                              {"bundled": true, "optional": true}, {"bundled": true, "clientVisible": false}, {"bundled": true, "rest": true}]'::jsonb) x where app.valid_estimate_template_doc(tst.t835_doc(x));
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{}')) and app.valid_estimate_template_doc(tst.t835_doc('{"optional": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"unitPriceCents": 0, "clientVisible": false}')),
+              'T835 a template without the key — as before');
+
+select tst.co_as('835', '12'); set role authenticated;
+insert into public.estimate_templates (id, company_id, name, doc) values (tst.co_id('835', '61'), tst.co_id('835', '01'), 'T835', tst.t835_doc('{"bundled": true}'));
+update public.estimate_templates set name = 'T835 renamed' where id = tst.co_id('835', '61');
+select tst.ok((select name = 'T835 renamed' and doc #> '{options,0,lines,0,bundled}' = 'true' and doc #>> '{options,0,lines,0,unitPriceCents}' = '12000' from public.estimate_templates where id = tst.co_id('835', '61')), 'T835 the office saves and renames it');
+select tst.fails(format('update public.estimate_templates set doc = tst.t835_doc(%L) where id = %L', '{"bundled": true, "optional": true}', tst.co_id('835', '61')), 'T835 hidden and «на выбор» — refused');
+reset role;
+select tst.co_as('835', '13'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(doc #> '{doc,options,0,lines,0,bundled}' = 'true' and doc::text not like '%unitPriceCents%') from public.tech_estimate_templates(tst.co_id('835', '01'))), 'T835 a technician: the mark, no price');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege('anon', 'app.valid_estimate_template_doc(jsonb)', 'execute') and has_function_privilege('authenticated', 'app.valid_estimate_template_doc(jsonb)', 'execute'), 'T835 the rights stand');
+rollback;
+\echo 'T835 a template keeps a line hidden from the client with its price ok'
 
 -- ---------------------------------------------------------------- T836 (#5588, migration 20261226720000): a service's webhook — the link's mark, the old link until the new one is used, every paid request
 begin;

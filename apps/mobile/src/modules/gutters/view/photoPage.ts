@@ -3,6 +3,7 @@
  * `layoutFacts` (the estimate's lines alone), the picture — `photoLayout`, both widths of it. Nothing of the inside goes out: no ids of lines, gutters and downspouts, no
  * differences between the drawing and the lines. A name is the estimate line's own (already in the client's language), its first word the title, the rest — small, in brackets.
  */
+import { restName } from "@/features/clientLayout";
 import { PAGE_LIMITS } from "@/features/docPages";
 import type { EstimateDoc } from "@/data/types";
 import { FACT_SEP, photoRoom, type PhotoPage, type PhotoPart, type PhotoRow, type PhotoShape, type PhotoSheet, type PhotoSign } from "@/features/photoPage";
@@ -90,6 +91,8 @@ function rowsOf(t: Tr, st: StoryOf, f: PartFacts, on: OnPage, x: Opt): [PhotoRow
     rest.push({ title: k.title, ...(note ? { note } : {}), ...val(g.ft), b: true });
   }
   if (f.splashGuard) rest.push({ title: partWord(t, "splash_guard", ""), ...pcs(f.splashGuard.count), b: true });
+  // #5571: what the client does not read by name — the word, once; the drawing stays as it is
+  for (const g of f.rest ?? []) rest.push({ title: restName(g, t), b: true });
   return [left, right, rest];
 }
 function tables(t: Tr, st: StoryOf, f: Facts, on: OnPage): PhotoPart[] {

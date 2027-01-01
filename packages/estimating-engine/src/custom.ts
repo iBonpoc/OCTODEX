@@ -430,9 +430,10 @@ const notForClient = (l: CustomLine): boolean =>
  * one section and group are one line at the end: quantity 1, the sum of their rounded amounts — the group keeps the tax, every total is the same to a cent; a
  * sum of 0 — no line. A section where the client sees no line of its own keeps its place without its words; its bundled lines stand in the section above it
  * when the client sees that one (its subtotal stays the company's), else in no section.
+ * `priceHidden` — the document came without its prices (a technician's phone, 0 in each): the words stay, and whoever shows them leaves the sum out.
  * The costs and marks of the lines left are not touched here (the app's clientDoc takes them off).
  */
-export function clientLines(o: Pick<CustomOption, "lines" | "sections">): Pick<CustomOption, "lines" | "sections"> {
+export function clientLines(o: Pick<CustomOption, "lines" | "sections">, priceHidden = false): Pick<CustomOption, "lines" | "sections"> {
   const all = o.lines.filter((l) => !notForClient(l));
   const shown = all.filter((l) => !isBundled(l));
   const secs = countedSections(o);
@@ -453,7 +454,7 @@ export function clientLines(o: Pick<CustomOption, "lines" | "sections">): Pick<C
     sum.cents += lineTotal({ name: "", quantity: jobLineQty(l.quantity), unitPriceCents: l.unitPriceCents });
     sums.set(key, sum);
   }
-  const rest = [...sums.values()].filter((x) => x.cents !== 0).map(({ cents, ...x }, i): CustomLine => ({
+  const rest = [...sums.values()].filter((x) => x.cents !== 0 || priceHidden).map(({ cents, ...x }, i): CustomLine => ({
     id: `rest-${i + 1}`, rest: true, name: REST_NAME[x.group] ?? REST_NAME.service, quantity: "1", unit: "", unitPriceCents: cents, ...x,
   }));
   return {

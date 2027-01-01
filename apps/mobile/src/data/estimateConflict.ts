@@ -9,6 +9,7 @@
  * Also what differs between two versions, for the choice. Pure: test/estimateConflict.test.ts.
  */
 import type { Op } from "@/cloud/ops";
+import { nameHidden } from "@/features/estimateDoc";
 import type { DeviceKind } from "./deviceKind";
 import type { DB, Estimate, EstimateBase, EstimateDoc } from "./types";
 import type { RejectedOp } from "./outboxRejected";
@@ -69,7 +70,7 @@ const plain = (v: unknown): unknown =>
 const same = (a: unknown, b: unknown) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 const num = (q: unknown) => String(Number(q));
 const said = (l: Line): LineSaid => ({ qty: num(l.quantity), unit: l.unit, unitPriceCents: l.unitPriceCents });
-const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: l.clientVisible === false, c: l.catalogItemId, np: !!(l as { source?: { noPrice?: unknown } }).source?.noPrice });
+const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: nameHidden(l), c: l.catalogItemId, np: !!(l as { source?: { noPrice?: unknown } }).source?.noPrice });
 const title = (s: string) => Array.from(s ?? "").slice(0, 500).join("");
 /** where the line stands: its section's title and its place among the lines (two of one name are told apart by their figures) — said only when
  *  nothing about the line itself differs */
