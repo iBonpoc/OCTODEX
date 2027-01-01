@@ -41,7 +41,7 @@ exports.run = async (h) => {
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   }, target.id);
   await h.go("/estimates");
-  await h.expectText(/Нужно действие · \d+/, "«Needs action» group");
+  await h.expectText(/Нужно действие \| \d+/, "«Needs action» group");
   const body = await p.locator("body").innerText();
   const action = body.slice(body.indexOf("Нужно действие"));
   h.expect(action.includes("Ждёт вашей подписи"), "the estimate waiting for our signature is under «Needs action» in «Open»");

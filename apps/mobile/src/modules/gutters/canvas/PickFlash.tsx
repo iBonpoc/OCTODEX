@@ -49,7 +49,8 @@ export function PickFlash({ of, w, h, pad, turnDeg, onOver }: { /** it has been 
   return (
     <Animated.View testID="draw-pick-flash" pointerEvents="none" style={[{ position: "absolute", left: -pad, top: -pad }, seen]}>
       <Svg width={w + 2 * pad} height={h + 2 * pad} viewBox={`${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}`}>
-        <G transform={`rotate(${turnDeg} ${w / 2} ${h / 2})`}>
+        {/* the signs are in the screen's frame: turned back about the centre, as SvgPainter does (#5595: the other way — the outline lit beside the picked part) */}
+        <G transform={`rotate(${turnDeg ? -turnDeg : 0} ${w / 2} ${h / 2})`}>
           {inks.map(([color, sw]) => <Rect key={color} x={box.at[0] - box.x} y={box.at[1] - box.y} width={2 * box.x} height={2 * box.y} rx={box.r} stroke={color} strokeWidth={sw} fill="none" transform={`rotate(${box.deg} ${box.at[0]} ${box.at[1]})`} />)}
         </G>
       </Svg>

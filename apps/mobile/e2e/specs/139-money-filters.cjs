@@ -15,8 +15,8 @@ exports.run = async (h) => {
 
   // «Расходы»
   await h.go("/money");
-  const bar = vis(p.getByTestId("filter-bar")).first();
-  await bar.waitFor();
+  // #5562: the magnifier is the header's icon (390 / 820) — nothing is drawn over the list until it is tapped
+  await vis(p.locator(card)).first().waitFor();
   const all = await vis(p.locator(card)).count();
   h.expect(all === db.expenses.length && all > 1, `every expense is a card (${all})`);
   const vendor = db.expenses[0].vendor;

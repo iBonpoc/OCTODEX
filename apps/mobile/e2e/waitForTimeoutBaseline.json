@@ -47,7 +47,7 @@
  "e2e/specs/129-lead-default-assignee.cjs": 1,
  "e2e/specs/131-inspection-no-estimate.cjs": 3,
  "e2e/specs/132-cancel-notify.cjs": 10,
- "e2e/specs/133-list-filters.cjs": 10,
+ "e2e/specs/133-list-filters.cjs": 9,
  "e2e/specs/134-role-switch-tabs.cjs": 5,
  "e2e/specs/135-closed-company-people.cjs": 4,
  "e2e/specs/136-persist-on-leave.cjs": 1,
