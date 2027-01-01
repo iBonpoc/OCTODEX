@@ -1385,7 +1385,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     const k = await ask({
       title: t("k1.closeQ"),
       text: t("k1.closeText"),
-      actions: [{ key: "save", label: t("proto.est.done"), tone: "primary", testID: "k1-close-save" }, { key: "drop", label: t("k1.cancelYes"), tone: "danger", testID: "k1-close-drop" }, { key: "back", label: t("k1.keepEditing"), tone: "cancel", testID: "k1-close-back" }],
+      actions: [{ key: "save", label: t("ue.save"), tone: "primary", testID: "k1-close-save" }, { key: "drop", label: t("k1.cancelYes"), tone: "danger", testID: "k1-close-drop" }, { key: "back", label: t("k1.keepEditing"), tone: "cancel", testID: "k1-close-back" }],
       testID: "k1-close-ask",
     });
     if (k === "save") await save(false);
