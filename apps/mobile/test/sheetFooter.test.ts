@@ -120,6 +120,7 @@ const IN_BLOCK: Record<string, number> = {
   "features/EstimateCard.tsx": 1, // the send check: two ways on from the warning, the ways to send stand under it
   "features/JobMaterialSheet.tsx": 1, // «count the earlier one?» — a question in the middle of the window
   "features/lead/LeadSheets.tsx": 1, // «Что дальше?» — its first choices, the reminder's terms stand under them
+  "modules/gutters/draw/LinkSheet.tsx": 1, // «Создать заявку и привязать» — the button of the new lead's own block, under its fields
 };
 
 describe("unit:sheet-footer", () => {

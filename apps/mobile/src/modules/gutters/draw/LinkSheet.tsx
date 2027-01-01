@@ -25,7 +25,6 @@ import { gutterData, linkChoices, relink, undoAll } from "../data";
 import type { Customer, Property } from "@/data/types";
 import { type GuardedUndo } from "@/data/undo";
 import { takeNewClient } from "@/features/estimate/newClientHandoff";
-import { SheetFooter } from "@/ui/sheetFooter";
 
 /** #4364 (founder 13.12): «＋ Новый клиент» of this sheet opens the client form with this key; the form leaves the client
  *  made here (#2887's handoff), the screen under the sheet takes it on its focus and links the measurement to its address */
@@ -183,9 +182,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
                   <View testID="link-new-phone"><TextField type="phone" value={phone} onChangeText={setPhone} label={t("mod.gutters.link.newPhone")} placeholder="(555) 555-0100" hint={oneOfHint(t("form.oneOf.reach"), phone, email)} onBlurText={() => setLeft((x) => ({ ...x, phone: true }))} error={left.phone && reach.phoneBad ? t("form.req.phone") : undefined} action={{ icon: "copy", label: t("field.pastePhone"), onPress: paste, testID: "link-phone-paste" }} /></View>
                   <View testID="link-new-email"><TextField type="email" value={email} onChangeText={setEmail} label={t("co.email")} placeholder="client@example.com" onBlurText={() => setLeft((x) => ({ ...x, email: true }))} error={left.email && reach.emailBad ? t("sup.emailBad") : undefined} /></View>
                   <View testID="link-new-name"><TextField type="name" value={name} onChangeText={setName} label={t("mod.gutters.link.newName")} placeholder={t("mod.gutters.link.newName")} /></View>
-                  <SheetFooter>
-                    <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!canAdd} onPress={newLead} /></View>
-                  </SheetFooter>
+                  <View testID="link-new-save"><Button label={t("mod.gutters.link.newSave")} disabled={!canAdd} onPress={newLead} /></View>
                 </View>
                 {leads.map((l) => (
                   <View key={l.id} testID={`link-lead-${l.id}`}>
