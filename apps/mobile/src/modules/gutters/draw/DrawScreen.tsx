@@ -3083,7 +3083,7 @@ function DrawCanvas() {
           {wide ? (
             <View testID="draw-turn">{turnWords ? <Button variant="over" icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} /> : <IconButton icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} />}</View>
           ) : null}
-          {away ? <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size, turnRad)); }} /></View> : null}
+          {away ? <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (!size.w) return; wordsKept.current = null; /* each word finds its best place anew: a length that had no room outside goes back there */ setView(fit(drawing, size, turnRad)); }} /></View> : null}
         </View>
       ) : null}
       {/* 820/1280: the panel on the right (what is picked, or how to pick); 390: the sheet from «Свойства» */}
