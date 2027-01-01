@@ -37,7 +37,7 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
         {stepsFor(device).map((s) => (
           <View key={s.key} pointerEvents="none" testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
-              <Icon name={s.icon === "tool:line" ? lineIcon : s.icon === "tool:ds" ? dsIcon : s.icon} />
+              <Icon name={s.icon === "tool:ds" ? dsIcon : s.icon} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T v="body">{t(stepKey(s.key, device))}</T>
               </View>

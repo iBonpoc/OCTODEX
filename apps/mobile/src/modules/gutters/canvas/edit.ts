@@ -672,7 +672,8 @@ function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: 
   const first = d.runs.find((r) => [r.a, r.b].some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) <= SAME_POINT_IN));
   if (!first) return null;
   const ends = jointEnds(d, at, first);
-  if (ends.length < 3) return null;
+  // two — only the straight joint «Добавить угол» puts in a gutter (#5523); a corner of two is `moveCorner`
+  if (ends.length < 2 || (ends.length === 2 && findCorners(d).some((c) => Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) <= SAME_POINT_IN && ends.every((x) => c.runs.some((r) => r.id === x.id))))) return null;
   const rs = ends.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
   const far = rs.map((q) => (q.x.end === 0 ? q.r.b : q.r.a));
   const step = Math.PI / 4;
