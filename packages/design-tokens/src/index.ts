@@ -235,7 +235,7 @@ export const component = {
   field: { h: 40, phone: 44 },
   /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
    *  the field and, on focus / value, goes onto the frame's top line at `labelScale`; the frame is cut under it with `notchPad` of air
-   *  each side; the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme). The field keeps 44 / 40. */
+   *  each side; the focus frame `focusW` wide, in the theme colour `focus`. The field keeps 44 / 40. */
   floatField: { labelScale: 0.75, notchPad: 4, focusW: 2 },
   chip: { h: 24, px: 10 },
   /** DS §12.12: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
@@ -548,6 +548,9 @@ export interface ThemeColors {
   onAcc: string;
   /** palette A: the frame of an accent fill without text (a chosen day, a chip) where the fill alone is < 3:1 to the ground — light theme */
   accEdge: string;
+  /** «where I am now» (#5562, founder 31.12, question 73): the frame of the field with the cursor and of the block opened by a press —
+   *  the yellow `acc` in the dark theme; the dark yellow `accEdge` in the light one (`acc` on `in` is 1.27:1). An error frame wins. */
+  focus: string;
   /** palette A: the accent as text or a link on a card (the fill colour is too light for text on the light theme) */
   accText: string;
   /** DS §12.12: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
@@ -641,6 +644,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     onAcc: "#1C1A12",
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow main button has its dark edge in both themes
     accEdge: "#7A6418",
+    focus: "#E2C15E",
     accText: "#E2C15E",
     tint: "rgba(226,193,94,0.16)",
     tint2: "rgba(226,193,94,0.20)",
@@ -697,6 +701,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     acc: "#E2C15E",
     onAcc: "#1C1A12",
     accEdge: "#7A6418",
+    focus: "#7A6418",
     // v2 #6E5A12 → darker: the secondary button's yellow words on the cell `surf2` and the tab's word need ≥ 4.5:1 (was 4.2)
     accText: "#5E4C0C",
     tint: "rgba(226,193,94,0.30)",

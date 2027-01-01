@@ -276,6 +276,7 @@ export default function CatalogItemScreen() {
                 items={sup ? [{ key: sup.id, label: sup.active ? sup.name : t("sup.inArchive", { name: sup.name }) }] : []}
                 onChange={() => {}}
                 onOpen={() => setPickSup(true)}
+                expanded={pickSup}
                 opens="list"
                 placeholder={t("sup.pick")}
               />
