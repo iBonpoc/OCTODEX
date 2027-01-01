@@ -14,7 +14,7 @@ vi.mock("../src/cloud/client", () => ({ supabase: {} }));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { DEFAULT_TAX, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
-import type { ModuleLine } from "../src/modules/gutters/estimate";
+import { resyncLines, type ModuleLine } from "../src/modules/gutters/estimate";
 import { pricesNowOf, repriceRun, repricedDoc, stalePriceCount } from "../src/modules/gutters/estimateLink";
 import { markUndo } from "../src/data/undo";
 import gutters from "../src/modules/gutters/module";
@@ -64,6 +64,24 @@ describe("«Обновить цены» on a draft from a drawing (#537)", () =>
     expect(out.find((l) => l.id === hand.id)!.unitPriceCents).toBe(9999);
     expect(out.find((l) => l.id === gone.id)!.unitPriceCents).toBe(1234);
     expect(out.find((l) => l.id === "own")).toEqual(own);
+  });
+
+  it("#5571: a line hidden from the client at $0 stays at $0 and hidden when the list has a price for it now; shown, it takes the price", () => {
+    const ls = oldLines();
+    const free = { ...ls[0]!, unitPriceCents: 0, clientVisible: false as const, source: { ...ls[0]!.source!, priceCents: 0 } };
+    // «Обновить цены»
+    const e = est([free, ...ls.slice(1)]), db = dbOf(e, 2000);
+    expect(stalePriceCount(db, e)).toBe(ls.length - 1);
+    expect(repricedDoc(db, e)!.options[0]!.lines[0]).toEqual(free);
+    // the count of the drawing anew
+    const next = [...pricesNowOf({ moduleData: data() as never, catalog: list(2000) }, M).values()];
+    const synced = resyncLines([free, ...ls.slice(1)], next, () => false, list(2000));
+    const at = (id: string) => synced.find((l) => l.id === id)!;
+    expect([at(free.id).unitPriceCents, at(free.id).clientVisible, at(free.id).source!.priceCents]).toEqual([0, false, 0]);
+    expect(at(ls[1]!.id).unitPriceCents).toBe(2000);
+    // shown: the next count gives it the price
+    const { clientVisible: _v, ...seen } = at(free.id);
+    expect(resyncLines([seen], next, () => false, list(2000)).find((l) => l.id === free.id)!.unitPriceCents).toBe(2000);
   });
 
   it("С3: a sent or signed estimate is never repriced", () => {

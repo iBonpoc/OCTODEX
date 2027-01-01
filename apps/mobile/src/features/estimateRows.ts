@@ -183,7 +183,7 @@ export function withHidden<L extends CustomLine>(l: L, hidden: boolean): L {
 export function hiddenAs(l: CustomLine, was: CustomLine): CustomLine {
   const { optional: _o, selected: _s, ...rest } = withHidden(l, false);
   const back = { ...rest, ...(was.optional !== undefined ? { optional: was.optional } : {}), ...(was.selected !== undefined ? { selected: was.selected } : {}) };
-  return isHidden(was) ? withHidden({ ...back, ...(isBundled(was) ? { bundled: true as const } : {}) }, true) : back;
+  return isHidden(was) ? withHidden({ ...back, ...(isBundled(was) && l.unitPriceCents === was.unitPriceCents ? { bundled: true as const } : {}) }, true) : back;
 }
 
 /** a patch on a line: a price typed into a hidden line shows it (#1100) — into one hidden with a price too; so does «На выбор клиента»: the client chooses only what he sees */

@@ -20,6 +20,7 @@ import { uuidV5 } from "./uuid5";
 import { wholeFeet } from "./settings";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
 import { mergedInto, resolveMerged } from "@/features/catalogMatch";
+import { canHide, hiddenAtZero } from "@/features/estimateRows";
 
 /** the engine's sections in the order the estimate shows them; labor last (О4) */
 export const SECTION_ORDER = ["gutter", "corners_caps", "fasteners", "downspouts", "adapters", "ds_bottom", "guards", "consumables", "labor"] as const;
@@ -326,6 +327,19 @@ function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readon
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
 }
+
+/** the line of now with the price, the cost and the item it had — the whole of it, never a half (a new price beside an old cost makes the profit lie) */
+export function asPriced(l: Ours, b: Ours): ModuleLine {
+  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
+  const { noPrice, testPrice, variant, open, listed, priceCents } = b.source;
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
+  delete out.unitCostCents;
+  delete out.catalogItemId;
+  return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
+}
+/** #5571: a line hidden from the client at $0 stays at $0 when the list has a price for it now (the rule of a template's line, #5516): with a price he would see
+ *  it, and nobody asked for that. Shown again, it takes the price at the next count */
+export const staysFree = (l: CustomLine | ModuleLine, now: Pick<CustomLine, "unitPriceCents">): boolean => hiddenAtZero(l) && canHide(l) && !canHide(now);
 
 /** the namespace of the ids of the parts a line is divided into (two phones that answer the same make the same line) — fixed, never change it */
 const PART_NS = "6d0c1f5e-52a7-5b1c-9c55-0a4f2e8b7d31";
@@ -888,6 +902,11 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
   for (const [i, l] of out.entries()) {
     const mark = answered.get(l.id);
     if (mark && isOurs(l) && !l.source.linked && !handQty(mark.qty, l.quantity) && handChanges(l).qty) out[i] = { ...l, source: { ...l.source, linked: mark } };
+  }
+  const before = new Map(old.map((l) => [l.id, l]));
+  for (const [i, l] of out.entries()) {
+    const b = before.get(l.id);
+    if (b && b !== l && isOurs(b) && isOurs(l) && staysFree(b, l)) out[i] = asPriced(l, b);
   }
   return { lines: out, recounted: settled.recounted, dropped, gone: settled.gone, hq: settled.hq, cut };
 }

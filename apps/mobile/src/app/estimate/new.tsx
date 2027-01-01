@@ -550,7 +550,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     setOption((o) => ({ ...o, lines: o.lines.map((l) => (l.id === id ? applyPatch(l, patch) : l)) }));
     // a hidden line is shown by «На выбор клиента» (taken back by the toast) and by a price typed into it (no «Вернуть»: what has a price is not hidden) — said
     if (was && shownAgain(was, applyPatch(was, patch))) toast.show(t("est.row.shownToast"), patch.optional ? hideBack(was) : undefined);
-    if (unhiddenIds.includes(id)) setUnhiddenIds((ids) => ids.filter((x) => x !== id));
+    // the mark «Снова видна клиенту» is read when the line itself is edited; its quantity alone says nothing of it
+    if (unhiddenIds.includes(id) && Object.keys(patch).some((k) => k !== "quantity")) setUnhiddenIds((ids) => ids.filter((x) => x !== id));
   };
   // «Отменить» of an action takes back THAT action only (a row edited since stays as edited)
   const deleted = useRef<DeleteSeries | null>(null);

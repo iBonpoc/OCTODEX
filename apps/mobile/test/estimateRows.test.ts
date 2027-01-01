@@ -162,6 +162,15 @@ describe("«Скрыть от клиента» (Р3)", () => {
     expect([copy[0]!.bundled, copy[1]!.bundled]).toEqual([true, undefined]);
     expect(duplicateLine([line({ unitPriceCents: 0, clientVisible: false })], "l1", () => "c")!.lines[1]!.clientVisible).toBe(false);
   });
+  it("«Показать» of a line hidden with its price, another price typed, «Вернуть» — it stays seen; at the same price it is hidden again", () => {
+    const old = line({ unitPriceCents: 500, bundled: true }), seen = withHidden(old, false);
+    expect(hiddenAs(seen, old)).toEqual(old);
+    expect(hiddenAs({ ...seen, quantity: "4" }, old)).toEqual({ ...old, quantity: "4" });
+    expect(hiddenAs(applyPatch(seen, { unitPriceCents: 900 }), old)).toEqual({ ...seen, unitPriceCents: 900 });
+  });
+});
+
+describe("«Сохранить в каталог» (Р1, К1)", () => {
   it("a service / labor goes as the line says", () => {
     const o = catalogOffer(line({ group: "labor", name: " Install ", unit: "hr", unitPriceCents: 6500, description: "two people" }), true);
     expect(o).toEqual({ state: "offered", item: { kind: "labor", name: "Install", unit: "hr", priceCents: 6500, description: "two people" } });

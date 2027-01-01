@@ -26,7 +26,7 @@ import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, own
 import { knownUnitCost, madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
-import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, staysFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
@@ -289,6 +289,8 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || isHeld(l)) return null;
   const n = now.get(s.key);
   if (!n) return null;
+  // #5571: (its item changed by the person who has the estimate open — the line takes the price, and the screen says it is shown)
+  if (costToo !== "open" && staysFree(l, n)) return null;
   // #5314: what the price waits for is the list's too (a colour priced apart yesterday, one price for every colour today): the mark and the
   // price always say the same — an open line has no price of the list, a priced one waits for nothing
   const { noPrice: _np, testPrice: _tp, variant: _v, open: was, ...src } = s as LineSource;
