@@ -322,6 +322,9 @@ exports.run = async (h) => {
   // if the way back runs twice); the editor opened in the app (its own history), from the estimate's «Изменить»
   await h.go(`/estimate/${ID}`);
   // «Изменить» — the pencil of the top bar (#5105)
+  // (#5571: «Готово» made it a draft, and a draft saves itself — e2e 5602; here the client has it again)
+  await restore({ title: "Правка 523 · сохранено" });
+  await h.go(`/estimate/${ID}`);
   await tid("est-act-edit").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
   await titleInput().fill("Правка 523 · дважды");

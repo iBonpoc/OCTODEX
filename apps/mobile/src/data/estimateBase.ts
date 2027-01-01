@@ -12,7 +12,7 @@ import type { OwnedItem, Owner } from "./outboxOwner";
 
 const isMine = (o: OwnedItem, who: Owner | null) => !!who && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId));
 
-const sameBase = (a: EstimateBase | undefined, b: EstimateBase | undefined) =>
+export const sameBase = (a: EstimateBase | undefined, b: EstimateBase | undefined) =>
   a === b || (!!a && !!b && a.versionId === b.versionId && a.rowVersion === b.rowVersion);
 
 /**

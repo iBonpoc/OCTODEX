@@ -152,7 +152,7 @@ import { linesToSend } from "@/features/itemName";
 import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive, withoutSending } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
-import { coalesceAt, coalesced } from "./outboxCoalesce";
+import { coalesceAt, foldAt, unfolded } from "./outboxCoalesce";
 import type { PickedPhoto } from "./photoShrink";
 import { applyPrep, firstTry, prepTargetOf, prepTargets, type PrepTarget } from "./photoPrepare";
 import { madeHere } from "@/features/photoUri";
@@ -662,7 +662,7 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string } }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string }; /** #5571: the draft saved itself — sent at once, no «Вернуть» is shown for it */ now?: true }) => Undo;
   /** #5505 п.5: an estimate is on the screen — asked now and every WATCH_MS whether the server has another one; then the company is read. Returns «stop» */
   watchEstimate: (id: ID) => () => void;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
@@ -1070,6 +1070,8 @@ export function StoreProvider({
   onlineRef.current = online;
   const outboxRef = useRef(outbox);
   outboxRef.current = outbox;
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
   // #1659: what the store holds only in memory names photo files too (a write not landed yet); a write the device refused
   // — no sweep of photo files at all (the file may be the only copy of a queued photo). The first sweep after the start
   // waits: the store's records are read and written by then
@@ -1655,6 +1657,11 @@ export function StoreProvider({
           continue;
         }
         setSendingId(item.id);
+        // #5571: from here on the server may have it: the next save of this estimate goes after it, never in its place
+        if (item.op.k === "estimate.save" && !item.tried) {
+          outboxRef.current = outboxRef.current.map((x) => (x.id === item.id ? { ...x, tried: true as const } : x));
+          setOutbox(outboxRef.current);
+        }
         try {
           // #1913: a group's price write of someone who does not see our costs (now — a role may have changed since it was
           // queued) never carries costs to the server
@@ -2308,7 +2315,7 @@ export function StoreProvider({
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
         // a module's op: the core records it changed (the first stroke on a lead moves the lead) — its own data has its own layer
         const touched = touchedBy(prev, op.k === "module.op" ? { ...next, moduleData: prev.moduleData } : next);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}) };
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}), ...(op.k === "estimate.save" ? { marksTried: true as const } : {}) };
         if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
@@ -2316,16 +2323,23 @@ export function StoreProvider({
           runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
           keepTakenBack({ op: replaced.op }, {});
           foldedInto.current.set(replaced.id, oid);
-          const folded = coalesced(replaced!, item);
+          const queue = foldAt(outboxRef.current, at, item);
+          const folded = queue.find((x) => x.id === item.id)!;
           // #5001 (review of shift 66 №5): the folded item holds the records of both — so does its entry for this run
           foldRun(runTouched.current, replaced!.id, oid, folded.touched);
-          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? folded : x));
+          outboxRef.current = queue;
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
-        qid = uid();
         const photoId = photoIdOf(op);
-        setQueue((q) => [...q, { id: qid!, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}) }]);
+        // #5571: the same estimate saved again right after — one action in the list, as in the cloud's queue
+        const saveOf = op?.k === "estimate.save" ? op.id : undefined;
+        if (!saveOf || queueRef.current.at(-1)?.saveOf !== saveOf) {
+          qid = uid();
+          queueRef.current = [...queueRef.current, { id: qid, label, at: new Date().toISOString(), ...(photoId ? { photoId } : {}), ...(saveOf ? { saveOf } : {}) }];
+          const added = queueRef.current.at(-1)!;
+          setQueue((q) => [...q, added]);
+        }
       }
       let done = false;
       /** the op that carries this action now: its own, or a later one it was folded into (#1265) */
@@ -2349,7 +2363,9 @@ export function StoreProvider({
         if (oid && (deadOps.current.has(oid) || (live && deadOps.current.has(live)))) return "dead";
         // already on its way to the server or there (sent, being sent): taking it back on the phone only would be undone
         // by the next read — too late (the director's 4th review of #1244)
-        if (live && (sendingNow() === live || !outboxRef.current.some((x) => x.id === live))) return null;
+        // #5571: an estimate's save that went once — the server may have it, its answer lost: too late as well
+        const waits = live ? outboxRef.current.find((x) => x.id === live) : undefined;
+        if (live && (sendingNow() === live || !waits || waits.tried)) return null;
         // #1193 п.6: only this action's own changes go back — what came after it (another action, the server's copy) stays;
         // all or nothing: when a part of it was changed since, nothing is taken back and its op stays in the queue (the
         // toast says it is too late — never a half undo, the director's review of #1244 Б2)
@@ -2381,7 +2397,8 @@ export function StoreProvider({
             } else {
               // the op it replaced comes back in its place — unless that action was taken back already (#1265); back in
               // place, it carries itself again (the director's review of #1279 Б1)
-              const back = replaced && !undoneOps.current.has(replaced.id) ? replaced : null;
+              // #5571: over what the one in the queue stands on now — not the copy from before the fold
+              const back = replaced && !undoneOps.current.has(replaced.id) ? unfolded(replaced, outboxRef.current.find((x) => x.id === oid)) : null;
               if (replaced) foldedInto.current.delete(replaced.id);
               outboxRef.current = back ? outboxRef.current.map((x) => (x.id === oid ? back : x)) : outboxRef.current.filter((x) => x.id !== oid);
               // #5001 (second review №3): the one back in its place holds its records again; this one is not a dropped one
@@ -2601,7 +2618,7 @@ export function StoreProvider({
     return true;
   };
   const pendingQueue: QueuedAction[] =
-    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...(o.parked ? { parked: true as const } : {}) })) : queue;
+    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...(o.parked ? { parked: true as const } : {}), ...(o.op.k === "estimate.save" ? { saveOf: o.op.id } : {}) })) : queue;
   const queuedPhotos = useMemo(
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],
@@ -4223,7 +4240,7 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto, drawing }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto, drawing, now }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
         // #5461: the app's own recount is of a draft only — a sent one never becomes a draft by itself
@@ -4281,6 +4298,7 @@ export function StoreProvider({
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
           { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : drawing ? { drawing } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          now ? { now } : undefined,
         );
       },
       approveEstimate: (id, a, seen, shown) => {
