@@ -22,11 +22,11 @@ export function DashedFrame({ testID }: { testID?: string }) {
   );
 }
 
-/** the open line's frame (DS §8.3, #5571 — the founder's prototype): `acc`, `selectedBorder` wide, on the card's own corners — the one line being edited;
+/** the open line's frame (DS §8.3, #5571 — the founder's prototype): `focus` (yellow; on the light ground the dark yellow, ≥ 3:1), `hairline` wide, on the card's own corners — the one line being edited;
  *  over the row, so nothing moves when it opens. It never takes a press; the screen reader has `expanded` */
 export function OpenFrame({ testID }: { testID?: string }) {
   const { c } = useTheme();
-  return <View testID={testID} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.acc }} />;
+  return <View testID={testID} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.hairline, borderColor: c.focus }} />;
 }
 
 /** the mark of a hidden line: the crossed eye and «Скрыто от клиента» on their own ground (#5146 А12, DS §8.3) */

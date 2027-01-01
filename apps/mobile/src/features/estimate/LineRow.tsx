@@ -2,7 +2,7 @@ import { GroupRowBody } from "@/ui/groupedList";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Platform, View, type GestureResponderEvent } from "react-native";
 import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
-import { component, font, motion, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -259,6 +259,8 @@ function LineRowView(p: LineRowProps) {
   const fromPrice = walked && noCostNow ? () => p.form.focus(rowFieldId(l.id, "cost")) : onward;
   // #5146: what stands at the bottom of the line — folded and open: the profit, or what it waits for
   const bottom = <LineProfit mine line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
+  // (folded: nothing to say there — no empty row of it)
+  const hasBottom = !!bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t);
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
   // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); $0 for one hidden at $0: its
@@ -340,10 +342,12 @@ function LineRowView(p: LineRowProps) {
               {sum}
             </RowView>
             {/* under the sum: the profit on the right, in one row with the marks when both fit */}
-            <RowView style={{ flexWrap: "wrap" }}>
-              {chips}
-              <View style={{ marginLeft: "auto" }}>{bottom}</View>
-            </RowView>
+            {hidden || spend !== null || l.optional || p.unhiddenMark || p.checkPrice || hasBottom ? (
+              <RowView style={{ flexWrap: "wrap" }}>
+                {chips}
+                {hasBottom ? <View style={{ marginLeft: "auto" }}>{bottom}</View> : null}
+              </RowView>
+            ) : null}
             <LineMarks marks={rowMarks} lineId={l.id} />
           </View>
         ) : (
@@ -380,7 +384,7 @@ function LineRowView(p: LineRowProps) {
               {/* «≡» of the list stands over this place */}
               {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
             </RowView>
-            {p.clientScreen || !bottom ? null : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2], alignItems: "flex-end" }}>{bottom}</View>}
+            {!hasBottom ? null : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2], alignItems: "flex-end" }}>{bottom}</View>}
           </>
         )}
       </Press>
@@ -409,7 +413,7 @@ function LineRowView(p: LineRowProps) {
     // #5571 (the founder's approved prototype): the head is one row — «⌃ Свернуть», the eye, the trash, «≡»; «≡» stands where it stood folded. A tap on
     // «Свернуть» folds the line; its actions (the folded row's menu) are a long press of it (a finger too: an open line is dragged by its «≡») and the
     // screen reader's actions, which still name the line. The name stands once, in its field (#5481). The fields come out under the head by height (`openClip`)
-    <View testID={`est-line-${l.id}`} accessibilityState={{ expanded: true }} onTouchStart={p.onTouchOpen}>
+    <View testID={`est-line-${l.id}`} accessibilityState={{ expanded: true }} onTouchStart={p.onTouchOpen} style={p.frame !== false ? { backgroundColor: c.surf2, borderRadius: radius.inner } : undefined}>
       {p.frame !== false ? <OpenFrame testID={`est-open-frame-${l.id}`} /> : null}
       <View ref={rowRef} collapsable={false}>
         <RowView gap={0} style={{ height: headH }}>
@@ -430,12 +434,12 @@ function LineRowView(p: LineRowProps) {
           <RowView gap={space[3]} style={handleInHeader ? undefined : { paddingRight: space[4] }}>
             {acts.swipeRight.map((k) => (
               <View key={k} testID={`est-eye-${l.id}`}>
-                <IconButton size="card" icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} dim={k === "hide" && !canHide(l) ? t("est.row.hideNeedZero") : undefined} onPress={() => p.api.action(l.id, k)} />
+                <IconButton raised size="card" icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} dim={k === "hide" && !canHide(l) ? t("est.row.hideNeedZero") : undefined} onPress={() => p.api.action(l.id, k)} />
               </View>
             ))}
             {p.locked ? null : (
               <View testID={`est-trash-${l.id}`}>
-                <IconButton size="card" icon="trash" label={t("est2.row.trash")} onPress={() => p.api.action(l.id, "delete")} />
+                <IconButton raised size="card" icon="trash" label={t("est2.row.trash")} onPress={() => p.api.action(l.id, "delete")} />
               </View>
             )}
             {/* the list draws «≡» over this place */}

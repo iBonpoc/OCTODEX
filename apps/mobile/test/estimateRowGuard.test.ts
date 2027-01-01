@@ -34,7 +34,7 @@ describe("design system: the estimate line (DS §8.3)", () => {
     expect(src).not.toMatch(/est-row-trash/);
     expect(folded).not.toMatch(/icon="trash"/);
     const head = src.slice(src.indexOf("  const unitItems"));
-    const at = ["est-collapse-", "est-eye-", 'size="card" icon={k === "show"', "est-trash-", 'size="card" icon="trash"', "handleInHeader ? <View style={{ width: size.hitMin }}"].map((x) => head.indexOf(x));
+    const at = ["est-collapse-", "est-eye-", 'raised size="card" icon={k === "show"', "est-trash-", 'raised size="card" icon="trash"', "handleInHeader ? <View style={{ width: size.hitMin }}"].map((x) => head.indexOf(x));
     expect(at.every((x) => x > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // one sign of a hidden line while it is open — the eye (founder 01.01)

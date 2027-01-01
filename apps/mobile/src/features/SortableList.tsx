@@ -571,7 +571,8 @@ function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children 
   // #2363 (founder 21.11: «прозрачные полоски» between a group's lines): the row's ground and corners are drawn by the OUTER view
   // (the one that is carried), so the rows of a group join into one card
   const { backgroundColor: lookBg, borderTopLeftRadius, borderTopRightRadius, borderBottomLeftRadius, borderBottomRightRadius, ...lookInner } = look ?? {};
-  const lookGround = typeof lookBg === "string" ? lookBg : "transparent";
+  // #5571: the open line is a cell on the list — one layer up, as the prototype
+  const lookGround = open && k.startsWith("l:") ? c.surf2 : typeof lookBg === "string" ? lookBg : "transparent";
   // a middle line of a group has square corners (else the wrapper's own `radius.inner` rounded every line into a card of its own)
   const lookCorners = rowCorners(look);
   // #2427: a folded line is clipped by the same corners — on a phone its swipe's square ground covered the card's left corners

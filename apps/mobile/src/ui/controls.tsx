@@ -276,7 +276,10 @@ export function IconButton({
   onAccessibilityAction,
   badge,
   dim,
+  raised,
 }: {
+  /** on a card that is a cell itself (`surf2` — the open estimate line, #5571): the plate one layer up, `surf3` */
+  raised?: boolean;
   /** why it cannot be done now: the icon is pale (`dimOpacity`), the button is still pressed and the press says this too (as a menu item's and a swipe
    *  button's `dim`); the screen reader says it after the label */
   dim?: string;
@@ -355,7 +358,7 @@ export function IconButton({
         alignItems: "center",
         justifyContent: "center",
         // DS: a round button is a cell on its card, no frame
-        backgroundColor: filled ? c.acc : c.surf2,
+        backgroundColor: filled ? c.acc : raised ? c.surf3 : c.surf2,
         ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
         ...(active === false ? { backgroundColor: "transparent", borderWidth: 0 } : null),

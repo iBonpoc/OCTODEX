@@ -3,13 +3,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /**
  * «Кратко / Подробно» — how the folded lines of an estimate look (DS §8.3; the founder: «сокращённый вид и развёрнутый
- * вид»). «Кратко» by default; the choice is the device's (not the estimate's, not the company's).
+ * вид»). «Подробно» by default — the look of the approved prototype (#5571, 01.01.2027; «Кратко» from 13.11 till then); who chose «Кратко» keeps it; the choice is the device's (not the estimate's, not the company's).
  */
 export type RowView = "brief" | "full";
 export const ROW_VIEW_KEY = "octo.est.rowView.v1";
-export const DEFAULT_ROW_VIEW: RowView = "brief";
+export const DEFAULT_ROW_VIEW: RowView = "full";
 
-export const parseRowView = (raw: string | null): RowView => (raw === '"full"' || raw === "full" ? "full" : DEFAULT_ROW_VIEW);
+export const parseRowView = (raw: string | null): RowView => (raw === '"brief"' || raw === "brief" ? "brief" : DEFAULT_ROW_VIEW);
 
 export function useRowView(): [RowView, (v: RowView) => void] {
   const [view, setView] = useState<RowView>(DEFAULT_ROW_VIEW);

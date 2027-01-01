@@ -6,7 +6,7 @@
  *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
  * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
  * - hidden at $0, «На выбор клиента» shows it, «Вернуть» hides it back;
- * - «На выбор клиента»: the mark on the folded row («по желанию клиента» in its second line, v2), «на выбор клиента, в итог не входит» in the open one.
+ * - «На выбор клиента»: the mark on the folded row («На выбор клиента»), «на выбор клиента, в итог не входит» in the open one.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -93,6 +93,6 @@ exports.run = async (h) => {
   await price("30");
   h.expect(/на выбор клиента, в итог не входит/.test(await tid(`est-figures-${id}`).innerText()), "the open row: «на выбор клиента, в итог не входит»");
   await line.fold(h);
-  // («Кратко», DS §12.12 №5: the mark is the row's second line — «по желанию клиента · 1 ea»; «Подробно» keeps the chip «На выбор клиента»)
-  h.expect(/по желанию клиента/.test(await tid(`est-optional-${id}`).innerText()), `the folded row: «по желанию клиента» (${await tid(`est-optional-${id}`).innerText()})`);
+  // («Подробно»: the mark «На выбор клиента»; «Кратко» says it in the second line)
+  h.expect(/На выбор клиента/.test(await tid(`est-optional-${id}`).innerText()), `the folded row: «На выбор клиента» (${await tid(`est-optional-${id}`).innerText()})`);
 };

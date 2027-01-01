@@ -1,6 +1,6 @@
 /**
  * e2e 457 — #1427 «Тексты экранов», обрезка (DS §4.3: смысл и имена не обрезаются; §12.2: «…» — только в шапке), every view, by testID:
- * - 030: the estimate editor «Кратко» — every line name is whole (wraps, no «…»), its sum beside it is whole too;
+ * - 030: the estimate editor — every line name is whole (wraps, no «…»), its sum beside it is whole too;
  * - 082: «Своё направление» — the placeholder fits its field, «＋ Добавить» does not overlap the field;
  * - 084: the trail to the app settings says «Настройки», whole; the settings title is whole;
  * - 088: the terms gate title «Условия» is whole;
@@ -45,7 +45,7 @@ exports.run = async (h) => {
     }
   };
 
-  // 030: the estimate editor, «Кратко» (the default): the names wrap, the sums keep their width
+  // 030: the estimate editor, the names wrap, the sums keep their width
   await h.go("/estimate/new?id=e6");
   for (const [id, name] of Object.entries(NAMES)) {
     await whole(`est-title-${id}`, name, `030 line name ${id}`);
