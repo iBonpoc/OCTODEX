@@ -47,7 +47,7 @@ function clientFromOf(older: SaveOp, newer: SaveOp): SaveOp["clientFrom"] | null
 
 /**
  * #5571: the waiting save of the same estimate this one takes the place of, or -1. Only the LAST one, never sent (`tried`: the server may have
- * it — its repeat is known by its own version id and save time) and made from the same version of the server: one made from another version is a
+ * it — its repeat is known by its own version id and save time; one of an older build, which marks nothing, counts as sent) and made from the same version of the server: one made from another version is a
  * conflict of its own. The app's own saves (`auto`, `drawing`) are refused without a card — never one with what a person typed. Nothing about
  * the estimate may be queued between them (a send, a signature, the trash, a job from it), nor what the newer one needs (a new client); the
  * client, the address or the lead changed in it — nothing about those either (the lead moved to another client: the order matters there).
@@ -57,7 +57,7 @@ function saveAt(items: readonly OwnedItem[], op: SaveOp, who: Owner, inFlight: s
     const x = items[i]!;
     const o = x.op;
     if (o.k !== "estimate.save" || o.id !== op.id) continue;
-    if (x.id === inFlight || x.tried || !x.owner || !sameOwner(x.owner, who)) return -1;
+    if (x.id === inFlight || x.tried || !x.marksTried || !x.owner || !sameOwner(x.owner, who)) return -1;
     if (o.auto || op.auto || o.drawing || op.drawing || !sameBase(o.base, op.base) || clientFromOf(o, op) === null) return -1;
     const moved = lower([...(samePair(o, op) ? [] : [o.customerId, o.propertyId, op.customerId, op.propertyId]), ...(o.leadId === op.leadId ? [] : [o.leadId, op.leadId])].filter((v): v is string => !!v));
     const named = new Set([...idsIn(o, x.made), ...idsIn(op)]);
@@ -135,6 +135,27 @@ export function coalesced(older: OwnedItem, newer: OwnedItem): OwnedItem {
   // #808 (spec 85): folded into a change that waits for its module — it waits too (else sent, refused and parked again)
   const park = older.parked ? { parked: true as const, ...(older.parkedFor !== undefined ? { parkedFor: older.parkedFor } : {}) } : {};
   return withTouched({ ...withoutNow(newer), op, ...(made.length ? { made } : {}), ...park, ...windowOf(older, newer) }, older, newer);
+}
+
+/**
+ * the queue with `newer` folded into the one at `at`. An estimate's save with a «Вернуть» of its own waits its window from now: it goes to the end
+ * (nothing behind it is tied to it — coalesceAt), else every save would hold a payment behind it for one more window. One that goes at once keeps
+ * the place and the time of the older one: it never waits longer than that one
+ */
+export function foldAt(items: readonly OwnedItem[], at: number, newer: OwnedItem): OwnedItem[] {
+  const one = coalesced(items[at]!, newer);
+  return newer.op.k === "estimate.save" && !newer.now ? [...items.filter((_, i) => i !== at), one] : items.map((x, i) => (i === at ? one : x));
+}
+
+/**
+ * «Вернуть» of a folded save: the one before it goes again — over what the save in the queue stands on NOW. While they were one, an earlier save
+ * or a send may have gone through and moved the version, or the client the server has: the copy kept from before the fold would be a false conflict
+ */
+export function unfolded(older: OwnedItem, now: OwnedItem | undefined): OwnedItem {
+  if (older.op.k !== "estimate.save" || now?.op.k !== "estimate.save") return older;
+  const { base: _b, clientFrom: _c, fromStatus: _f, signedOptionId: _s, ...op } = older.op;
+  const { base, clientFrom, fromStatus, signedOptionId } = now.op;
+  return { ...older, op: { ...op, ...(base ? { base } : {}), ...(clientFrom ? { clientFrom } : {}), ...(fromStatus ? { fromStatus } : {}), ...(signedOptionId ? { signedOptionId } : {}) }, ...(now.now ? { now: true as const } : {}) };
 }
 
 const withoutNow = ({ now: _n, ...rest }: OwnedItem): OwnedItem => rest;

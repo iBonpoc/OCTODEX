@@ -23,19 +23,25 @@ vi.mock("@/cloud/client", () => ({ supabase: {} }));
 const auth = { ready: true, session: null as object | null, company: null as object | null, userId: null as string | null };
 vi.mock("@/cloud/auth", () => ({ useAuth: () => auth }));
 type SaveOp = { k: string; id: string; base?: object; title: string };
-const server = { db: null as unknown as DB, sent: [] as SaveOp[], lost: 0 };
+const server = { db: null as unknown as DB, sent: [] as SaveOp[], lost: 0, row: 3 };
 vi.mock("@/cloud/repo", async (orig) => ({ ...(await orig<object>()), loadCompanyDB: async () => (await new Promise((r) => setTimeout(r, 100)), structuredClone(server.db)) }));
 vi.mock("@/cloud/ops", async (orig) => ({
   ...(await orig<object>()),
   applyOp: async (op: SaveOp) => {
     server.sent.push(structuredClone(op));
     if (server.lost-- > 0) throw new TypeError("Failed to fetch");
-    if (op.k === "estimate.save") return { estimate: { id: op.id, base: { versionId: "v1", rowVersion: 3 + server.sent.length } } };
+    if (op.k === "estimate.save") return { estimate: { id: op.id, base: { versionId: "v1", rowVersion: (server.row = 3 + server.sent.length) } } };
+    // the send locks the version: the server's row is another one
+    if (op.k === "estimate.send") server.row += 1;
   },
+  estimateBaseNow: async () => ({ versionId: "v1", rowVersion: server.row }),
+  estimateBaseAfter: async () => ({ versionId: "v1", rowVersion: server.row }),
   renewSession: async () => {},
   sendVisitPoint: () => new Promise(() => {}),
 }));
-vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: () => true }));
+/** the «Вернуть» window of this test (ms) */
+const undoWindow = vi.hoisted(() => ({ ms: 0 }));
+vi.mock("@/cloud/outboxTiming", () => ({ SEND_AFTER_MS: 0, readyToSend: (i: { at: string; now?: true }, n: number) => i.now === true || n - Date.parse(i.at) >= undoWindow.ms }));
 vi.mock("@/data/appActive", () => ({ onAppActive: () => () => {}, onAppLeave: () => () => {} }));
 
 import { render, type Root } from "./support/miniReact";
@@ -47,6 +53,8 @@ type Value = {
   db: DB;
   queue: { id: string }[];
   setOnline: (v: boolean) => number;
+  syncNow: () => Promise<unknown>;
+  sendEstimate: (id: string, token: string, customerId: string) => unknown;
   saveEstimate: (e: { id: string; customerId: string; propertyId: string; title: string; doc: EstimateDoc }) => () => boolean;
 };
 const valueOf = (r: Root<{ children: null }>) => (r.out as { props: { value: Value } }).props.value;
@@ -80,7 +88,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   storage.clear();
   ID = "";
-  Object.assign(server, { sent: [], lost: 0 });
+  Object.assign(server, { sent: [], lost: 0, row: 3 });
+  undoWindow.ms = 0;
   server.db = { ...makeSeed(), me: "u1", costsVisible: true } as DB;
   const first = server.db.estimates.find((e) => e.doc?.options[0]?.lines.length)!.id;
   server.db = { ...server.db, estimates: server.db.estimates.map((e) => (e.id === first ? { ...e, status: "draft", serverVersion: V1 } : e)) };
@@ -144,6 +153,47 @@ describe("unit:estimateCoalesceStore", () => {
     await wait(1700);
     expect(a()).toBe(false);
     expect([title(), outbox().length]).toEqual(["one", 1]);
+  });
+  it.each(["a save", "a send"])("«Вернуть» after %s before them went through: the one before goes over the version the server has now, no false card", async (first) => {
+    await opened();
+    server.lost = 99; // no answer comes
+    if (first === "a save") await save("one");
+    else {
+      const e = valueOf(root!).db.estimates.find((x) => x.id === ID)!;
+      valueOf(root!).sendEstimate(ID, "t".repeat(24), e.customerId);
+      await wait(50);
+    }
+    await wait(21_000);
+    undoWindow.ms = 20_000;
+    await save("two");
+    const undo = await save("three");
+    server.lost = 0;
+    void valueOf(root!).syncNow();
+    for (let i = 0; i < 100 && outbox().length > 1; i++) await wait(50);
+    const now = outbox()[0]!.op;
+    expect([outbox().length, now.title, now.base]).toEqual([1, "three", { versionId: "v1", rowVersion: server.row }]);
+    expect(server.row).toBeGreaterThan(V1.rowVersion);
+    expect(undo()).toBe(true);
+    await wait(50);
+    expect(outbox().map((x) => [x.op.title, x.op.base])).toEqual([["two", { versionId: "v1", rowVersion: server.row }]]);
+    await wait(30_000);
+    expect(server.sent.at(-1)!.title).toBe("two");
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected") ?? "[]")).toEqual([]);
+  });
+  it("a save queued by the build before this one may have gone already: the next goes after it, not in its place", async () => {
+    await opened();
+    valueOf(root!).setOnline(false);
+    await save("one");
+    const keep = ID;
+    root!.unmount();
+    root = null;
+    ID = "";
+    storage.set("octo.outbox.v1", JSON.stringify(outbox().map(({ marksTried: _m, ...x }: Record<string, unknown>) => x)));
+    await opened();
+    ID = keep;
+    valueOf(root!).setOnline(false);
+    await save("two");
+    expect(outbox().map((x) => x.op.title)).toEqual(["one", "two"]);
   });
   it("the demo without the network: one line of the list for the estimate", async () => {
     await opened(false);

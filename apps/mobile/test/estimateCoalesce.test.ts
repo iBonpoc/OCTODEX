@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { coalesceAt, coalesced } from "../src/data/outboxCoalesce";
+import { coalesceAt, coalesced, foldAt, unfolded } from "../src/data/outboxCoalesce";
 import { withSentClient } from "../src/data/estimateClient";
-import { madeOnQueue } from "../src/data/outboxDeps";
+import { madeOnQueue, nextToSend } from "../src/data/outboxDeps";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import type { DB, EstimateDoc } from "../src/data/types";
 
@@ -21,12 +21,12 @@ let n = 100;
 const save = (x: Partial<Save> = {}): Save => ({ k: "estimate.save", id: EST, versionId: id(n++), base: V1, ...A, clientFrom: A, title: "t", doc: doc(), costs: {}, totalCents: 1, depositCents: 0, marginPct: null, ...x });
 const item = (op: Op, x: Partial<OwnedItem> = {}, before: object = { estimates: [{ id: EST }] }): OwnedItem => {
   const made = madeOnQueue(op, before);
-  return { id: `q${n++}`, op, at: `2027-01-01T00:00:${String(n % 60).padStart(2, "0")}.000Z`, tries: 0, owner: me, ...(made ? { made } : {}), ...x };
+  return { id: `q${n++}`, op, at: `2027-01-01T00:00:${String(n % 60).padStart(2, "0")}.000Z`, tries: 0, owner: me, marksTried: true, ...(made ? { made } : {}), ...x };
 };
 /** the queue after one more op, as the store puts it in */
 const put = (q: OwnedItem[], x: OwnedItem, flight: string | null = null): OwnedItem[] => {
   const at = coalesceAt(q, x.op, me, flight);
-  return at < 0 ? [...q, x] : q.map((o, i) => (i === at ? coalesced(o, x) : o));
+  return at < 0 ? [...q, x] : foldAt(q, at, x);
 };
 const all = (ops: (Op | OwnedItem)[]) => ops.reduce<OwnedItem[]>((q, o) => put(q, "op" in o ? o : item(o)), []);
 const op0 = (q: OwnedItem[]) => q[0]!.op as Save;
@@ -40,6 +40,34 @@ describe("unit:estimateCoalesce — one save of an estimate in the queue", () =>
   it("another estimate between them is no tie; each has its own one", () => {
     const other = save({ id: id(2) });
     expect(all([save(), other, save({ totalCents: 5 }), save({ id: id(2), totalCents: 6 })]).map((x) => (x.op as Save).totalCents)).toEqual([5, 6]);
+  });
+  it("a save of an older build has no mark that it went: the server may have it — the next goes after it", () => {
+    const { marksTried: _m, ...old } = item(save());
+    expect(put([old], item(save()))).toHaveLength(2);
+  });
+  it("a payment behind them does not wait: neither for drafts that save themselves, nor for one more «Вернуть» window", () => {
+    const at = (sec: number) => new Date(Date.UTC(2027, 0, 1, 0, 0, sec)).toISOString();
+    const ms = (sec: number) => Date.UTC(2027, 0, 1, 0, 0, sec);
+    const pay = item({ k: "payment.record", id: id(80), invoiceId: id(81), customerId: id(82), amountCents: 1, method: "cash" } as unknown as Op, { at: at(1) });
+    const next = (q: OwnedItem[], sec: number) => nextToSend(q, me, () => false, ms(sec))?.id;
+    const first = item(save(), { at: at(0) });
+    // saved by themselves every second: the first one's time stays
+    let q: OwnedItem[] = [first, pay];
+    for (let s = 2; s < 8; s++) q = put(q, item(save(), { at: at(s), now: true }));
+    expect(q).toHaveLength(2);
+    expect(next(q, 7)).toBe(q[0]!.id);
+    expect(next(q.slice(1), 7)).toBe(pay.id);
+    // saved by hand just now: it waits its own «Вернуть», the payment goes before it
+    const hand = item(save(), { at: at(5) });
+    q = put([first, pay], hand);
+    expect(q.map((x) => x.id)).toEqual([pay.id, hand.id]);
+    expect(next(q, 7)).toBe(pay.id);
+  });
+  it("«Вернуть» after an earlier save or a send went through: the one before goes over the version of now, for the client of now", () => {
+    const two = item(save({ title: "two", base: V1 }));
+    const three = { ...item(save({ title: "three", base: V2, clientFrom: { ...A, customerId: id(12) } })) };
+    expect(unfolded(two, three).op).toMatchObject({ title: "two", versionId: (two.op as Save).versionId, base: V2, clientFrom: { customerId: id(12) } });
+    expect(unfolded(two, undefined)).toBe(two);
   });
   it("never into the one on its way, nor one that has gone once (its answer may be lost); the next goes after it, and they merge there", () => {
     const first = item(save());
