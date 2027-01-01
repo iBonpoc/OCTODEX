@@ -202,6 +202,13 @@ describe("«‹» always says where it goes (#5562): every screen with a «back�
     expect(navContext("/credit-note/cn1", {}, with_, "director").up?.href).toBe(`/job/${job.id}`);
     expect(navContext("/credit-note/none", {}, db, "director").up?.href).toBe("/invoice");
   });
+  it("«Новый замер», opened from a card: one level up is that card (a link, a reload — no history)", () => {
+    const lead = db.leads[0]!;
+    const client = db.customers[0]!;
+    expect(navContext("/module/gutters/new", { lead: lead.id }, db, "director").up?.href).toBe(`/lead/${lead.id}`);
+    expect(navContext("/module/gutters/new", { customer: client.id }, db, "director").up?.href).toBe(`/client/${client.id}`);
+    expect(navContext("/module/gutters/new", {}, db, "director").up?.href).toBe("/module/gutters/list");
+  });
 });
 
 describe("the company form's «‹» goes where its word says (#5562)", () => {
