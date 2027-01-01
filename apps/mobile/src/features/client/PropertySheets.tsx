@@ -19,6 +19,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { RowView } from "@/ui/surfaces";
 import { type GuardedUndo } from "@/data/undo";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** a new property of this client, ready for the sheet */
 export const newProperty = (customerId: string): Property => ({
@@ -104,7 +105,9 @@ export function PropertySheet({ value, onClose, onSaved, onHad, step, onExited }
         onChange={(v) => set({ kind: v === "any" ? undefined : v })}
         items={[{ key: "any", label: t("lead.any") }, ...PROPERTY_KINDS.map((k) => ({ key: k, label: t(`prop.kind.${k}` as DictKey) }))]}
       />
-      <Button label={t("ue.save")} icon="check" full disabled={!ok} onPress={save} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full disabled={!ok} onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -143,7 +146,9 @@ export function AccessSheet({ value, onClose }: { value: Property | null; onClos
       <T v="caption" tone="mut">
         {t("prop.gateHidden")}
       </T>
-      <Button label={t("ue.save")} icon="check" full idle={!dirty} onPress={save} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full idle={!dirty} onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -170,7 +175,9 @@ export function PropertyPeopleSheet({ value, onClose }: { value: Property | null
       </T>
       {/* which of them — rows with a check (DS §9 А4), the role under the name */}
       <OptionRows<string> multiple testID="prop-people-rows" label={t("prop.people")} value={sel} onChange={setSel} items={people.map((p) => ({ key: p.id, title: p.name || "—", subtitle: t(`person.role.${p.role}` as DictKey) }))} />
-      <Button label={t("ue.save")} icon="check" full idle={!dirty} onPress={save} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full idle={!dirty} onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }

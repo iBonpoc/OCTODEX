@@ -30,5 +30,5 @@ export type IconAction = { icon: IconKey; a11y: string; onPress: () => void; tes
 /** «＋» in the header: opens a Menu at the button (no floating «＋», no sheet). */
 export type CreateAction = { a11y: string; items: MenuItem<string>[] };
 
-/** «⋯»: rare and dangerous steps; a `destructive` item is red and last; the Menu asks before it. */
+/** «⋯»: rare and dangerous steps; a `destructive` item is red and last; it asks by its own sheet or gives «Вернуть». */
 export type MoreAction = MenuItem<string>[];

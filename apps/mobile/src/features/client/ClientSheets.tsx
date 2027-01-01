@@ -21,6 +21,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { FieldGroup, RowView, SectionTitle } from "@/ui/surfaces";
 import { localUndo, type GuardedUndo } from "@/data/undo";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const ROLES: PersonRole[] = ["main", "spouse", "assistant", "tenant", "property_manager", "accountant", "other"];
 const LABELS: PhoneLabel[] = ["mobile", "home", "work", "other"];
@@ -193,7 +194,7 @@ export function PeopleEditSheet({
       dirty={dirty}
       onSave={save}
       onExited={onExited}
-      footer={<Button testID="people-save" label={t("ue.save")} icon="check" full onPress={save} idle={!dirty} />}
+      footer={<Button testID="people-save" label={t("ue.save")} full onPress={save} idle={!dirty} />}
     >
       <View testID="people-sheet" style={{ gap: space[3] }}>
         {/* every person's fields straight on the sheet (DS §11 п.17, #1411; #4120: no fields in a card on the glass) — a further person is a
@@ -274,7 +275,7 @@ export function TagsSheet({ visible, customer, onClose }: { visible: boolean; cu
       title={t("tag.title")}
       dirty={dirty}
       onSave={save}
-      footer={<Button testID="tags-done" label={t("cw4.done", { n: sel.length })} variant="secondary" full onPress={save} />}
+      footer={<Button testID="tags-done" label={t("cw4.done", { n: sel.length })} variant="secondary" size="bar" full onPress={save} />}
     >
       <T v="caption" tone="mut">
         {t("tag.hint")}
@@ -329,7 +330,9 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
         {t(`client.stHint.${st}` as DictKey)}
       </T>
       {st === "do_not_service" ? <TextField type="note" value={reason} onChangeText={setReason} label={t("client.reasonPlaceholder")} placeholder={t("client.reasonPlaceholder")} required /> : null}
-      <Button label={t("ue.save")} icon="check" onPress={save} idle={!dirty} disabled={!ok} />
+      <SheetFooter>
+        <Button label={t("ue.save")} onPress={save} idle={!dirty} disabled={!ok} />
+      </SheetFooter>
     </Sheet>
   );
 }

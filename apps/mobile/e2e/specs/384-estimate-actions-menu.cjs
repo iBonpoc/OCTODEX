@@ -83,5 +83,5 @@ exports.run = async (h) => {
   // the store writes a moment later: wait for the saved estimate itself
   await p.waitForFunction(() => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates?.find((x) => x.id === "e6")?.linkRevokedAt, null, { timeout: 4000 });
   await h.shot("revoked");
-  h.expect((await p.getByTestId("tpl-confirm-yes").count()) === 0, "nothing was asked");
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "nothing was asked: no window is open");
 };

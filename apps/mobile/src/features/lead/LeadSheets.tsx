@@ -29,6 +29,7 @@ import { ListGroup } from "@/ui/groupedList";
 import { ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const useQ = () => {
   const store = useStore();
@@ -57,13 +58,15 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   const dismiss = () => done("no_answer");
   return (
     <Sheet visible={visible} onExited={onExited} onClose={dismiss} title={t("lead.call.title")}>
-      <Button label={t("lead.call.yes")} icon="check" full onPress={() => done("answered")} />
-      <RowView style={{ flexWrap: "wrap" }}>
-        <Button label={t("lead.call.no")} variant="secondary" onPress={() => done("no_answer")} />
-        <Button label={t("lead.call.vm")} variant="secondary" onPress={() => done("voicemail")} />
-      </RowView>
-      {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
-      <Button label={t("lead.call.sms")} icon="sms" variant="ghost" onPress={sms} />
+      <SheetFooter>
+        <Button label={t("lead.call.yes")} full onPress={() => done("answered")} />
+        <RowView style={{ flexWrap: "wrap" }}>
+          <Button label={t("lead.call.no")} variant="secondary" onPress={() => done("no_answer")} />
+          <Button label={t("lead.call.vm")} variant="secondary" onPress={() => done("voicemail")} />
+        </RowView>
+        {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
+        <Button label={t("lead.call.sms")} icon="sms" variant="ghost" onPress={sms} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -169,7 +172,9 @@ export function SnoozeSheet({ l, visible, onClose }: { l: Lead; visible: boolean
       <Labeled label={t("lead.snooze.reason")}>
         <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("lead.snooze.reasonPh")} />
       </Labeled>
-      <Button label={t("lead.snooze.title")} icon="clock" full onPress={save} />
+      <SheetFooter>
+        <Button label={t("lead.snooze.title")} icon="clock" full onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -184,14 +189,16 @@ export function LostOrWaitSheet({ l, visible, onClose }: { l: Lead; visible: boo
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.low.title")}>
       <T v="body" tone="mut">{t("lead.low.hint")}</T>
-      <Button
-        label={t("lead.low.lost")}
-        icon="close"
-        variant="secondary"
-        full
-        onPress={() => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); }}
-      />
-      <Button label={t("lead.low.wait", { n: wait })} icon="clock" full onPress={() => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); }} />
+      <SheetFooter>
+        <Button
+          label={t("lead.low.lost")}
+          icon="close"
+          variant="secondary"
+          full
+          onPress={() => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); }}
+        />
+        <Button label={t("lead.low.wait", { n: wait })} icon="clock" full onPress={() => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); }} />
+      </SheetFooter>
     </Sheet>
   );
 }

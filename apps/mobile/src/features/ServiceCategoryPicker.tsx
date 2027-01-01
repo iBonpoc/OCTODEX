@@ -19,6 +19,7 @@ import { StatusNote } from "@/ui/statusNote";
 import { OptionRows } from "@/ui/optionRow";
 import { SelectField } from "@/ui/selectField";
 import { GroupRow } from "@/ui/groupedList";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** «Без направления» in the list */
 const NONE = "__none";
@@ -212,7 +213,9 @@ function EditSheet({ c, active, onClose }: { c: ServiceCategory | null; active: 
       <T v="caption" tone="mut">
         {t("dir.renameHint")}
       </T>
-      <Button label={t("dir.save")} icon="check" full idle={!dirty} disabled={!name.trim() || taken} onPress={save} />
+      <SheetFooter>
+        <Button label={t("dir.save")} full idle={!dirty} disabled={!name.trim() || taken} onPress={save} />
+      </SheetFooter>
       <RowView style={{ gap: space[2] }}>
         <Button label={t("dir.up")} variant="secondary" disabled={i <= 0} onPress={() => swap(i - 1)} />
         <Button label={t("dir.down")} variant="secondary" disabled={i < 0 || i >= active.length - 1} onPress={() => swap(i + 1)} />

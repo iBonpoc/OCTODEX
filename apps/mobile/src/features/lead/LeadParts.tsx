@@ -41,6 +41,7 @@ import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
@@ -257,7 +258,9 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
           items={[{ key: "", label: t("lead.any") }, ...(["call", "sms", "email"] as const).map((k) => ({ key: k, label: t(`lead.way.${k}` as DictKey) }))]}
         />
       </Labeled>
-      <Button label={t("ue.save")} icon="check" full disabled={!ok} onPress={save} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full disabled={!ok} onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -289,12 +292,14 @@ export function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: 
           <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} placeholder="91103" autoFocus={focus === "zip"} testID="lead-address-zip" />
         </Labeled>
       </RowView>
-      <Button
-        label={t("ue.save")}
-        icon="check"
-        full
-        onPress={save}
-      />
+      <SheetFooter>
+        <Button
+          label={t("ue.save")}
+         
+          full
+          onPress={save}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -339,7 +344,7 @@ function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
       help={{ body: t("c5091.help.request"), ...(to ? { to } : {}) }}
       dirty={dirty}
       onSave={dateOk ? save : undefined}
-      footer={<Button label={t("ue.save")} icon="check" full disabled={!dateOk} onPress={save} testID="lead-request-save" />}
+      footer={<Button label={t("ue.save")} full disabled={!dateOk} onPress={save} testID="lead-request-save" />}
     >
       <Labeled label={t("lead.serviceText")}>
         <TextField type="note" value={d.words} onChangeText={(v) => set({ words: v })} placeholder={t("lead.messagePh")} testID="lead-words" />
@@ -393,7 +398,9 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
       <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} label={t("ue.depositUsd")} float testID="lead-cost-field" />
-      <Button label={t("ue.save")} icon="check" full onPress={save} testID="lead-cost-save" />
+      <SheetFooter>
+        <Button label={t("ue.save")} full onPress={save} testID="lead-cost-save" />
+      </SheetFooter>
     </Sheet>
   );
 }

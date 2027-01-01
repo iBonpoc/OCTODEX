@@ -1,5 +1,5 @@
 import type { ViewStyle } from "react-native";
-import { component } from "@octo/design-tokens";
+import { component, radius, space } from "@octo/design-tokens";
 import type { ThemeColors } from "@octo/design-tokens";
 
 /**
@@ -27,4 +27,17 @@ export function fillStyle(c: ThemeColors): ViewStyle {
 /** For a moving slider (Segmented's pill, #1354): the same frame, no shadow of its own. */
 export function fillStyleFlat(c: ThemeColors): ViewStyle {
   return selectedFrame(c);
+}
+
+/**
+ * A chosen row of a list (#5562, founder 31.12, question 69): «Выбранное» frame and a `CheckMark` at the right — one of many and
+ * several alike, no squares, no circles. The unchosen row keeps the frame's width, unseen: the row does not jump.
+ */
+export function chosenRow(c: ThemeColors, on: boolean, r: number): ViewStyle {
+  return on ? { ...selectedFrame(c), borderRadius: r } : { borderWidth: component.selectedBorder, borderColor: "transparent", borderRadius: r };
+}
+
+/** `chosenRow` for a row that stands at its block's edge (no side field of its own): the frame steps out, the words stay put */
+export function chosenBleed(c: ThemeColors, on: boolean): ViewStyle {
+  return { ...chosenRow(c, on, radius.tab), marginHorizontal: -space[2], paddingHorizontal: space[2] - component.selectedBorder };
 }

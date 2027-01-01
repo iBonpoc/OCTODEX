@@ -13,6 +13,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Divider, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { accountErrorKey, afterDelete, codeErrorKey, CONFIRM_WORD, deleteBlock, makeOnce, normalizeWord, wordOk, type AccountErrorKey, type OwnedCompany } from "@/features/deleteAccount";
 import { deleteAccount, myLastOwnerCompanies, sendDeleteCode, transferOwnership, verifyDeleteCode } from "@/cloud/account";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * «Мои настройки» → «Удалить аккаунт» (wave 7а-2b, story map S22; docs/specs/19 §6.10–§6.12; Apple 5.1.1(v)).
@@ -244,7 +245,9 @@ export default function DeleteAccount() {
         ) : transfer?.to ? (
           <View testID="acct-transfer-sure" style={{ gap: space[2] }}>
             <T v="body">{t("acct.co.transferSure", { name: transfer.co.name, person: transfer.to.name })}</T>
-            <ButtonPair main={{ label: t("acct.co.transferYes"), icon: "user", variant: "danger", disabled: busy, onPress: doTransfer }} second={{ label: t("common.cancel"), variant: "ghost", onPress: () => setTransfer(null) }} />
+            <SheetFooter>
+              <ButtonPair main={{ label: t("acct.co.transferYes"), icon: "user", variant: "danger", disabled: busy, onPress: doTransfer }} second={{ label: t("common.cancel"), variant: "ghost", onPress: () => setTransfer(null) }} />
+            </SheetFooter>
           </View>
         ) : null}
       </Sheet>
@@ -258,7 +261,9 @@ export default function DeleteAccount() {
               <T v="body" style={{ flex: 1 }}>{t(c.others ? "acct.sure.closes" : "acct.sure.closesAlone", { name: c.name, n: c.others })}</T>
             </RowView>
           ))}
-          <ButtonPair main={{ label: t("acct.sure.yes"), icon: "trash", variant: "danger", disabled: busy, onPress: doDelete }} second={{ label: t("common.cancel"), variant: "ghost", onPress: () => setSure(false) }} />
+          <SheetFooter>
+            <ButtonPair main={{ label: t("acct.sure.yes"), icon: "trash", variant: "danger", disabled: busy, onPress: doDelete }} second={{ label: t("common.cancel"), variant: "ghost", onPress: () => setSure(false) }} />
+          </SheetFooter>
         </View>
       </Sheet>
     </Screen>

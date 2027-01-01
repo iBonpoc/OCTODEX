@@ -1,14 +1,15 @@
 import { Platform, View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
+import { component, size, space, spaceHalf } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { CheckMark } from "./checkMark";
+import { chosenBleed } from "./fill";
 import { Icon, Press, T, type IconKey } from "./primitives";
 import { useReadOnly } from "./readOnly";
 import { rovingKeyDown } from "./rovingKeys";
 
 /**
  * A row of a choice (DS §9 А2а, А4; spec 56 §6): an icon on the left (optional), the title, a `mut` subtitle (optional), and the
- * `CheckMark` on the right at the chosen one — no «Заливка», no «›». Row `rowOption` 48 on a phone, 44 on 820 and 1280.
+ * the frame and the `CheckMark` on the right at the chosen one (#5562) — no «Заливка», no «›». Row `rowOption` 48 on a phone, 44 on 820 and 1280.
  * One of many — `radio` (web `aria-checked`, iOS «selected»); several — `option` + `aria-selected`. `accessibilityState.checked`
  * belongs to `DoneCircle` and `Toggle` only. Usually drawn by `OptionRows`, which gives the group its role and keys.
  */
@@ -52,7 +53,7 @@ export function OptionRow({
       {...a11y}
       accessibilityState={{ selected, disabled: !!(disabled || ro) }}
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      style={{ minHeight, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2] }}
+      style={{ ...chosenBleed(c, selected), minHeight, flexDirection: "row", alignItems: "center", gap: space[3], paddingVertical: space[2] - component.selectedBorder }}
     >
       {icon ? <Icon name={icon} color={c.ink} /> : iconSlot ? <View style={{ width: size.iconMd }} /> : null}
       <View style={{ flex: 1 }}>
@@ -112,6 +113,8 @@ export function OptionRows<K extends string>(
       testID={testID}
       {...group}
       accessibilityLabel={label}
+      // two chosen rows stay two frames, and the light theme's outer edge of the first one is not cut by the scroll (#5562)
+      style={{ gap: spaceHalf.hair, paddingVertical: component.hairline }}
       {...(web
         ? ({ onKeyDown: (e: Parameters<typeof rovingKeyDown>[0]) => rovingKeyDown(e, '[role="radio"],[role="option"]', (i) => items[i] && !disabled && !ro && choose(items[i]!.key)) } as object)
         : null)}

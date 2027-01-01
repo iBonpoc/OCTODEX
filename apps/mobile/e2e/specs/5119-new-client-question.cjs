@@ -67,7 +67,8 @@ exports.run = async (h) => {
   await fill({ email: "zed@example.com" });
   await create();
   await tid("lead-match").waitFor({ timeout: 8000 });
-  const text = await tid("lead-match").innerText();
+  // the question and its answers: the answers stand in the window's bottom (#5562)
+  const text = await h.sheet().innerText();
   for (const want of ["Такой телефон уже есть у клиента ниже", client.name, "Добавим ему адрес: 77 Nowhere Rd, Reno", "Не перенесём: zed@example.com", "Тот же клиент", "Новый клиент"]) h.expect(text.includes(want), `С8: «${want}» (${text})`);
   h.expect(!/Nowhere|zed@/.test(await tid(`lead-match-${client.id}`).innerText()), "С8: what the answer does is not among the client's own lines");
   h.expect(!/лид/i.test(text.split(client.name)[0]), "С8: the question does not speak of a lead");

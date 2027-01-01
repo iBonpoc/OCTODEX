@@ -65,7 +65,7 @@ exports.run = async (h) => {
   h.expect(/скидка, налог/.test(await tid("est-var-common").innerText()), "«Общее для всех»");
   await h.shot("help");
   // «Понятно» closes it
-  await tid("est-var-help-sheet").getByRole("button").last().click();
+  await h.sheet().getByRole("button").last().click();
   await sheetGone(p);
 
   // «Ещё → Рекомендовать «Good»»: «★ рекомендуем» under its total

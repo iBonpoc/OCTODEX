@@ -92,7 +92,7 @@ export function NotesTerms(p: {
         title={open === "terms" ? t("est.nt.terms") : t("est.nt.notes")}
         footer={
           <View testID="est-nt-done">
-            <Button label={t("ue.save")} icon="check" full onPress={done} />
+            <Button label={t("ue.save")} full onPress={done} />
           </View>
         }
       >

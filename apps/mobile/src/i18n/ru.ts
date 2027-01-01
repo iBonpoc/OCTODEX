@@ -3124,6 +3124,7 @@ export const ru = {
   "ds.sheet.helpTo": "Открыть каталог",
   "ds.sheet.helpPicked": "Отмечено: {n}",
   "ds.sheet.helpPick": "Отметить",
+  "ds.sheet.sent": "Из содержимого окна",
   "ds.sheet.body": "Текст шторки: короткая самостоятельная задача поверх экрана.",
   "ds.sheet.line": "Строка",
   "ds.sheet.save": "Сохранить",
@@ -3540,8 +3541,6 @@ export const ru = {
   "ds.proto.pressed": "(витрина) {x}",
   // prototype v2: screen templates (BUILD-PLAN §1 поток Г)
   "tpl.more": "Ещё действия",
-  "tpl.confirmTitle": "{x}?",
-  "tpl.confirmText": "Это нельзя отменить.",
   "tpl.searchIn": "Поиск: {x}",
   "tpl.pickDay": "Выбрать день: {x}",
   "ds.sec.protoTemplates": "Шаблоны экранов",
@@ -6966,7 +6965,6 @@ export const ru = {
   // #3072 the client's «Выезды»
   "c3072.plan": "Запланировать выезд",
   "c3072.past": "Прошли",
-  "c3072.pickJob": "К какой работе выезд?",
   "c3072.noPrice": "Без цены",
   "c3072.newJob": "Новая работа",
   "c3072.active": "Активные",

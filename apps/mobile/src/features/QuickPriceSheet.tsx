@@ -102,12 +102,12 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
             testID="qp-series"
             ids={{ second: "qp-save", main: "qp-save-next" }}
             second={{ label: t("price.quick.saveExit"), icon: "check", variant: "secondary", size: "bar", onPress: () => save("exit") }}
-            main={{ label: t("price.quick.saveNext"), icon: "check", size: "bar", onPress: () => save("next") }}
+            main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
           />
         ) : (
           <View style={{ gap: space[1] }}>
             <View testID="qp-save">
-              <Button label={t("price.quick.save")} icon="check" size="bar" full onPress={() => save("exit")} />
+              <Button label={t("price.quick.save")} size="bar" full onPress={() => save("exit")} />
             </View>
             {/* the full editor; once something is typed it is saved here first (no way to lose it unasked); not in a series */}
             {changed || series ? null : (
