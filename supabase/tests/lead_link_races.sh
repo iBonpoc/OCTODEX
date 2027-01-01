@@ -161,6 +161,16 @@ SQL
   echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
     select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
     select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
+  # T836 (#5588): a webhook whose link «K1» was changed to «K2», the old one is kept
+  cat <<'SQL'
+insert into public.intake_endpoints (id, company_id, kind, token_hash, token_hint, source_id, prev_token_hash, prev_valid_until, rotated_at)
+values ('e8360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'webhook', app.sha256_hex('T836K2'), 'hint', '1a000000-0000-0000-0000-000000000001', app.sha256_hex('T836K1'), now() + interval '30 days', now()),
+       ('e8360000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'webhook', app.sha256_hex('T836M2'), 'hint', '1a000000-0000-0000-0000-000000000001', app.sha256_hex('T836M1'), now() + interval '30 days', now());
+create function tst.t836_hit(p_token text, p_ref text, p_cost int) returns text language sql security definer set search_path = '' as $$
+  select public.intake_submit('webhook', app.sha256_hex(p_token), 'e:tt:' || p_ref, app.sha256_hex(p_ref), null,
+    jsonb_build_object('phone', '(747) 555-8360', 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost), '{}') ->> 'status';
+$$;
+SQL
   # T811 (#5384): an estimate sent to the client; the company card «A», its license «A», the client «A»
   echo "select tst.co_fix('896', true, 200000); update public.companies set name = 'A', license_number = 'A' where id = tst.co_id('896', '01'); update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
     insert into public.company_licenses (id, company_id, kind, number, on_documents) values (tst.co_id('896', '24'), tst.co_id('896', '01'), 'cslb', 'A', true);
@@ -329,6 +339,13 @@ card() { echo "update public.companies set name = '$1', license_number = '$1' wh
 race sign-while-card-saved "$(card B) select tst.hold_through('sign-while-card-saved');" \
   "set request.jwt.claim.sub = ''; set role anon; select public.portal_accept(repeat('9', 44) || '0896', tst.co_id('896', '53'), '{}', 'x', 'M1 1 L2 2', true);" ok ok \
   "(select concat_ws('', c #>> '{company,name}', c #>> '{company,license}', c #>> '{company,licenses,0,number}', c ->> 'customer_name') = 'AAAA' from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signature_svg is not null) x)" & pids+=($!)
+# T836: two requests of one person at one moment, by the old link and by the new one: one lead, both prices; the old link ends with the new one's first
+race hook-two-requests "select tst.t836_hit('T836K1', 't836-a', 4550); $(hold hook-two-requests)" "select tst.t836_hit('T836K2', 't836-b', 3000);" ok ok \
+  "(select count(distinct r.lead_id) = 1 and count(*) = 2 and min(k.cost_cents) = 7550 from public.lead_provider_requests r join public.lead_costs k on k.lead_id = r.lead_id where r.provider_ref in ('t836-a', 't836-b')) and app.intake_hook_endpoint(app.sha256_hex('T836K1')) is null" & pids+=($!)
+# …and the link is changed while the first request by the new one is being taken: the link just used is the one kept
+race hook-rotate "select public.intake_signal(app.sha256_hex('T836M2'), 'message'); $(hold hook-rotate)" \
+  "select set_config('request.jwt.claim.sub', '$OWNER', true); set local role authenticated; select public.intake_endpoint_rotate('e8360000-0000-4000-8000-000000000002', false);" ok ok \
+  "app.intake_hook_endpoint(app.sha256_hex('T836M2')) is not null and app.intake_hook_endpoint(app.sha256_hex('T836M1')) is null" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
@@ -372,4 +389,4 @@ got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = '
   from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
         union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
 [[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"

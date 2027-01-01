@@ -53,10 +53,12 @@ export function ButtonPair({ main, second: secondProp, first, icon, equal = fals
   const reserve = icon ? (big ? component.mainBar : component.roundButton.header) + space[2] : 0;
   const labels = pairLabels(both.map((b) => ({ label: b.label, icon: !!b.icon })), layoutLabels);
   const room = w ? w - reserve : w;
-  const kept = (keepRow || third) && second ? keptPairLayout(labels, room) : null;
   const scale = useFontScale();
+  // two buttons never stand one over another — only with a large system text (founder 31.12, #5562); words that do not fit a half
+  // take two lines (`keptPairLayout`); `keepRow` and three ways — a row even then
+  const kept = second && (keepRow || third || scale < component.buttonRow.twoRowsFromScale) ? keptPairLayout(labels, room) : null;
   const equalHalves = always && second ? halvesLayout(labels, room, scale) : null;
-  const layoutBy = equalHalves ?? kept;
+  const layoutBy = equalHalves ?? (fill && kept === "words" ? "row" : kept);
   const how = layoutBy ? (layoutBy === "wrap" ? "row" : layoutBy) : buttonPairLayout(labels, room, { fill });
   // keepRow in halves: both buttons take the row's height; wrapped — the words need the whole half: no icons, the small side padding
   const wrap = layoutBy === "wrap";

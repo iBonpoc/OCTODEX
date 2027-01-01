@@ -175,11 +175,13 @@ exports.run = async (h) => {
     h.expect((await saved()).title === original, "«×» → «Отменить изменения»: nothing saved");
     await open();
   }
-  // saved: a phone by «×» → «Готово», from 820 by the column's «Готово» (the trail leaves without asking — the draft stays)
+  // saved: a phone by «×» → «Сохранить», from 820 by the column's «Готово» (the trail leaves without asking — the draft stays)
   await edit("Правка 523 · сохранено");
   if (phone) {
     await tid("hdr-close").click();
     await dialog("k1-close-ask");
+    // #5600 (founder 31.12: «если сохранить изменения, значит сохранить»): the answer says the question's word
+    h.expect((await tid("k1-close-save").innerText()).trim() === "Сохранить", "«Сохранить изменения?» → «Сохранить»");
     await tid("k1-close-save").getByRole("button").click();
   } else await tid("ue-save").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === id)?.title === "Правка 523 · сохранено", [DB, ID], { timeout: 8000 });

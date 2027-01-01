@@ -16,7 +16,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { uid } from "@/features/estimateDoc";
 import { applyTaxUndo, createdSupplier, emailBad, historyOf, itemsOfSupplier, itemsWithOtherTax, newSupplier, PAYMENT_TERMS, readSupplierTax } from "@/features/suppliers";
-import { FieldRow } from "@/ui/pairs";
+import { FieldRow, ButtonPair } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { CostHistory } from "@/features/SupplierParts";
 import { Button, TextField } from "@/ui/controls";
@@ -222,10 +222,11 @@ export default function SupplierScreen() {
         <View style={{ gap: space[3] }}>
           <T v="body">{t("sup.applyHint")}</T>
           <SheetFooter>
-            <View testID="sup-apply">
-                <Button label={t("sup.apply")} full onPress={apply} />
-              </View>
-            <Button label={t("sup.notNow")} variant="ghost" full onPress={() => { setAsk(null); done(); }} />
+            <ButtonPair
+              ids={{ main: "sup-apply" }}
+              main={{ label: t("sup.apply"), onPress: apply }}
+              second={{ label: t("sup.notNow"), variant: "ghost", onPress: () => { setAsk(null); done(); } }}
+            />
           </SheetFooter>
         </View>
       </Sheet>
