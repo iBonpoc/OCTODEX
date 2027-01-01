@@ -2,10 +2,12 @@
  * e2e 5537 — a touch picks the very part, and it lights red once (#5521, founder 30.12.2026: «когда я нажимаю на эндкапы… выбирается Gutters, а именно эндкапа не выбирается»; «каким-нибудь
  * красным морганием… что именно выбралось»; then «слишком долго моргает и красный сильно яркий цвет»). Every view: a downspout, an outlet, a corner, a gutter, an end with its cap — a thin muted red
  * outline round it at once, gone in half a second, nothing opened; an end: the ring is round the end, its gutter is not picked; 🗑 takes the End Cap alone, the bare end stays picked and 🗑 is off;
- * reduced motion — no flash, the frame at once.
+ * reduced motion — no flash, the frame at once. #5595 (the founder 31.12: «моргает не сам Gutters, а где-то рядом»): over a photo, the canvas turned by two fingers — the outline is still round
+ * the picked part.
  */
 const { settle } = require("../settle.cjs");
 const { enableGutters, pastDoubleTap, canvasAt, editing } = require("../gutters.cjs");
+const { planDataUri } = require("../planPng.cjs");
 const KEY = "octo.db.v5", M = "e2e5537", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
 
 exports.run = async (h) => {
@@ -70,6 +72,37 @@ exports.run = async (h) => {
     h.expect(!!(await el(`${M}-w0`)), "🗑 took the End Cap, not the gutter");
     h.expect(!!(await middle("ring-end")) && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "the bare end stays picked, 🗑 is off");
     await h.shot("end-bare");
+  }
+
+  // #5595: a drawing over a photo, turned — the outline turns with the drawing, not the other way
+  const ph = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+  ph.db.moduleData.gutters.measurements.find((x) => x.id === M).underlay = { photoId: `${M}-photo`, corners: [[0.035, 0.025], [0.965, 0.025], [0.965, 0.975], [0.035, 0.975]], paper: "letter", landscape: false, scale: { a: [1, 1], b: [7, 1], lengthIn: 240 } };
+  ph.db.files = [...(ph.db.files ?? []), { id: `${M}-photo`, kind: "photo", measurementId: M, uri: planDataUri(240, 320), at: new Date().toISOString() }];
+  await h.seed(KEY, ph);
+  await load();
+  await tid("draw-plan").first().waitFor({ timeout: 8000 });
+  const box = await tid("draw-surface").boundingBox(), c0 = [box.x + box.width / 2, box.y + box.height / 2], R = 90;
+  const two = (deg) => { const a = (deg * Math.PI) / 180; return [-1, 1].map((k, i) => ({ x: c0[0] + k * R * Math.cos(a), y: c0[1] + k * R * Math.sin(a), id: i + 1 })); };
+  const cdp = await p.context().newCDPSession(p), touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [two(0)[0]]);
+  await touch("touchStart", two(0));
+  for (let d = 4; d <= 36; d += 4) await touch("touchMove", two(d));
+  await touch("touchEnd", []);
+  await settle(p);
+  const ends = (id) => p.evaluate((x) => { const l = [...document.querySelectorAll(`[data-testid="draw-svg"] [id="${x}"]`)].find((e) => e.getClientRects().length), m = l.getScreenCTM(), v = (a) => l[a].baseVal.value; return [["x1", "y1"], ["x2", "y2"]].map(([a, b]) => { const q = new DOMPoint(v(a), v(b)).matrixTransform(m); return [q.x, q.y]; }); }, id);
+  const [A, B] = await ends(`run-${M}-w0`), lean = Math.abs((Math.atan2(B[1] - A[1], B[0] - A[0]) * 180) / Math.PI);
+  h.expect(lean > 15 && lean < 75, `the canvas is turned (${Math.round(lean)}°)`);
+  await p.waitForFunction((t0) => Date.now() - t0 > 900, Date.now(), { polling: 50, timeout: 5000 }); // a tap right after two fingers is theirs, not a pick (DrawScreen MULTI_TAP_MS)
+  for (const [what, id] of [["downspout", `mark-${M}-d0`], ["gutter", `run-${M}-w0`]]) {
+    const mid = what === "gutter" ? [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] : await middle(id);
+    const at = what === "gutter" ? [A[0] + (B[0] - A[0]) * 0.7, A[1] + (B[1] - A[1]) * 0.7] : mid;
+    await canvasAt(p, ...at);
+    await watch();
+    await p.mouse.click(...at);
+    await p.waitForFunction(() => window.__lit[0]?.gone, null, { timeout: 4000 }).catch(() => h.expect(false, `turned, ${what}: it lit and went out`));
+    const s = (await p.evaluate(() => window.__lit))[0];
+    h.expect(Math.hypot(s.x - mid[0], s.y - mid[1]) <= 3, `turned, ${what}: the outline is round it (${Math.round(s.x)},${Math.round(s.y)} / ${mid.map(Math.round)})`);
+    await pastDoubleTap(p);
   }
 
   await p.emulateMedia({ reducedMotion: "reduce" });
