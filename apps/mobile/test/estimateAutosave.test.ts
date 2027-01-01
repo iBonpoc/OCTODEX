@@ -2,7 +2,7 @@
 import { rejectedOf } from "@/data/outboxRejected";
 import { draftOnDevice, type EstimateDraft } from "@/features/estimateDraft";
 import { describe, expect, it } from "vitest";
-import { holdOf, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused } from "@/features/estimate/autosave";
+import { holdOf, isPlaceRefusal, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused } from "@/features/estimate/autosave";
 
 describe("unit:estimateAutosave — which estimate saves itself", () => {
   it("a new one and a draft; never one the client has got, a template, a signed one kept aside", () => {
@@ -79,6 +79,10 @@ describe("unit:estimateAutosave — a refusal", () => {
   });
   it("the card keeps the server's own reason: the screen says what to change", () => {
     expect([op("property_deleted", base), op("customer_merged", { leadId: "l" }), op("")].map((r) => r.cause)).toEqual(["property_deleted", "customer_merged", undefined]);
+  });
+  it("only the client, the address or the lead stops «Готово»; a value in a line does not", () => {
+    expect([op("property_deleted", base), op("customer_merged", base), op("lead_client_changed", base), op("estimate_client_changed", base), inTrash("lead"), inTrash("customer")].map(isPlaceRefusal)).toEqual(Array(6).fill(true));
+    expect([op("", base), op("some_new_reason", base)].map(isPlaceRefusal)).toEqual([false, false]);
   });
   it("only another version is compared at «Готово»", () => {
     expect([op("row_version_conflict", base), op("property_deleted", base), inTrash("lead")].map(isVersionRefusal)).toEqual([true, false, false]);

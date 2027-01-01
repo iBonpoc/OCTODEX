@@ -12,6 +12,8 @@
  * С10. ДАНО отказ пришёл, когда уже набрали дальше КОГДА вернули прежнее значение ТОГДА оно на экране и на телефоне, чужая версия его не заменяет.
  * С11. ДАНО сервер отказал по другой причине (адрес удалён) ТОГДА в шапке «не сохранено», причина и кнопка к карточке; сам не повторяет.
  * С12. ДАНО телефон не пишет правки ТОГДА карточка отказа остаётся и «на телефоне» не сказано; место появилось — карточка уходит.
+ * С13. ДАНО отказ пришёл после «✕», правки есть только на карточке КОГДА потом сохранили другие правки ТОГДА карточка на месте.
+ * С14. ДАНО отказ не из-за клиента, адреса или лида КОГДА исправили и «Готово» ТОГДА отправлено, карточка не мешает.
  * The server is put in by the browser (page.route), as in 5526: it counts row_version and refuses an old base.
  */
 const { settle } = require("../settle.cjs");
@@ -44,7 +46,7 @@ exports.run = async (h, { BASE }) => {
   let bump = 0;
   /** the answer of the next save waits for this; every save is refused for good (the address is deleted) */
   let gate = null;
-  let deny = false;
+  let deny = null;
   /** no network: the server does not answer at all */
   let off = false;
   await p.context().route("**/*.supabase.co/**", async (route) => {
@@ -61,7 +63,7 @@ exports.run = async (h, { BASE }) => {
       const a = JSON.parse(req.postData());
       saves.push(a);
       if (gate) await gate;
-      if (deny) return json({ code: "22023", message: "the property is deleted", hint: "property_deleted", details: null }, 400);
+      if (deny) return json({ code: "22023", message: "refused", hint: deny, details: null }, 400);
       const was = db.get(a.p_estimate_id);
       if (bump) Object.assign(was, { row: was.row + 1, doc: doc(bump), total: bump * 900, at: new Date().toISOString() });
       bump = 0;
@@ -264,7 +266,7 @@ exports.run = async (h, { BASE }) => {
   const cards = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length);
   await openLine(87);
   asked = saves.length;
-  deny = true;
+  deny = "property_deleted";
   await qty().fill("86");
   await tid("ue-refused").waitFor({ timeout: 15_000 });
   await head(/· не сохранено$/, "С11 the header never says «сохранено»");
@@ -277,14 +279,45 @@ exports.run = async (h, { BASE }) => {
   await has(86);
   await tid("ue-refused").getByRole("button").first().click();
   await p.waitForURL((u) => u.pathname === "/triage" && u.searchParams.get("id").startsWith("rej-"), { timeout: 8000 });
-  deny = false;
+  deny = null;
   await openLine(86); // the edits wait on the phone; opened again they go
   await until(() => qtyOf(e()) === "86", "С11 the address is back: saved");
-  await p.getByTestId("ue-refused").waitFor({ state: "detached", timeout: 8000 });
-  h.expect((await cards()) === 0, "С11 …and its card is gone");
+  await rest();
+  h.expect((await cards()) === 1, "С11 the card of the opening before — only the person closes it");
+
+  // С13: refused when the screen was closed already — the card alone has the 77; then other edits, kept as a draft, opened again and saved
+  await openLine(86);
+  deny = "property_deleted";
+  await qty().fill("77");
+  await close();
+  await closed("С13");
+  const has77 = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "77"));
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "77"), null, { timeout: 30_000 });
+  deny = null;
+  await openLine(86);
+  await qty().fill("");
+  await tid("ue-title").locator("input, textarea").first().fill("Later 5602");
+  await p.waitForFunction(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.drafts.v1.")).some((k) => localStorage.getItem(k).includes("Later 5602")), null, { timeout: 8000 });
+  await openLine(86); // (an empty number is no edit: opened again, the draft has the title only)
+  await until(() => e().title === "Later 5602", "С13 the later edits: saved");
+  await rest();
+  h.expect(await has77(), "С13 the card with the only copy of the 77 is still there");
+
+  // С14: refused for a value, not for where it goes
+  await openLine(86);
+  deny = "bad_value";
+  asked = saves.length;
+  await qty().fill("84");
+  await until(() => saves.length > asked, "С14 on its way");
+  await head(/· не сохранено$/, "С14 refused");
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "84"), null, { timeout: 30_000 });
+  deny = null;
+  await qty().fill("85");
+  await tid("ue-save").click();
+  await until(() => qtyOf(e()) === "85", "С14 put right, «Готово»: sent, the card is not asked to go first");
 
   // С12
-  await openLine(86);
+  await openLine(85);
   await p.evaluate(() => {
     const was = Storage.prototype.setItem;
     window.e2eFull = true;
@@ -294,7 +327,7 @@ exports.run = async (h, { BASE }) => {
     };
   });
   bump = 97;
-  await qty().fill("85");
+  await qty().fill("83");
   await tid("k1-write-failed").waitFor({ timeout: 30_000 });
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length === 1, null, { timeout: 15_000 });
   await rest();

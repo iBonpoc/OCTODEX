@@ -60,6 +60,11 @@ export const refusedSaves = (cards: readonly RejectedOp[], id: string): Rejected
 /** another version is on the server: compared at «Готово»; any other refusal stands until something is done about it */
 export const isVersionRefusal = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_changed_meanwhile" || r.reason === "estimate_signed_meanwhile";
 
+/** the client, the address or the lead is what the server said no to: the same save would get the same answer. Anything else (a value in a line) is
+ *  put right on the screen — «Готово» sends it, the card does not stand in the way */
+const PLACE: readonly (RejectedOp["reason"] | undefined)[] = ["customer_merged", "property_deleted", "lead_client_changed", "estimate_client_changed"];
+export const isPlaceRefusal = (r: Pick<RejectedOp, "reason" | "cause" | "again">): boolean => !!r.again || PLACE.includes(r.cause ?? r.reason);
+
 /** where a refused save was going. It does not go there by itself again: the same answer would come — and one more card, after the person is done with the first */
 export interface RefusedAt { customerId: string; propertyId: string; parent?: { kind: "customer" | "lead"; id: string } }
 export const refusedAtOf = (r: Pick<RejectedOp, "again" | "estimateEdit">): RefusedAt | undefined => {

@@ -81,7 +81,7 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
-import { AUTOSAVE_MS, holdOf, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
+import { AUTOSAVE_MS, holdOf, isPlaceRefusal, isVersionRefusal, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
 import { rejectReasonKey, type RejectedOp } from "@/data/outboxRejected";
 import { rejectedLabel } from "@/features/attention";
 import { canOpen } from "@/nav/roles";
@@ -1610,10 +1610,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       store.undoTogether(before)();
       return null;
     }
-    // saved again: the card of the refused one holds nothing these edits do not. Also when the screen was opened on those edits: the phone's
-    // draft was written after the refusal — an older one may lack what is on the card
-    const old = refusedCard ?? (fromEdit && noPlaceSaid && Date.parse(fromEdit.at) >= Date.parse(noPlaceSaid.at) ? noPlaceSaid : undefined);
-    if (old) store.dismissRejected(old.id);
+    // saved again: the card of what this very screen had refused holds nothing these edits do not. A card that was there before the screen may be
+    // the only copy of other edits: the person closes it
+    if (refusedCard) store.dismissRejected(refusedCard.id);
     return { undos: [...before.filter((u) => u !== NO_UNDO), undo], linked: !!linkUndo && linkUndo !== NO_UNDO };
   };
   const cleanOf = (d: EstimateDoc, taxExempt: boolean | undefined): EstimateDoc => exemptDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!taxExempt);
@@ -1798,7 +1797,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     if (!settled.closed) return;
     if (savingRef.current) return;
     // the server said no to this very client or address, and nothing has changed since: said again, nothing is sent (the card, `ue-refused`)
-    if (noPlace && sameRefusal()) return void toast.show(t(rejectedLabel(noPlace)), undefined, { tone: "bad" });
+    if (noPlace && isPlaceRefusal(noPlace) && sameRefusal()) return void toast.show(t(rejectedLabel(noPlace)), undefined, { tone: "bad" });
     savingRef.current = true;
     const clean = cleanOf(docWith(settled.option), customer.taxExempt);
     // #2381: signed meanwhile, or saved on another phone — asked first; nothing is lost («стоп» keeps the edits on the phone)
