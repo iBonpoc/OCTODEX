@@ -19,6 +19,7 @@ import { fetchIntakeStatus } from "@/cloud/intake";
 import { createEndpoint, decideEvent, listEndpoints, listEvents, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import { formLink, formPreview, heldFirst, heldReasonKey, readiness, READINESS_TONE, siteSnippet, type IntakeEndpoint, type IntakeEvent } from "@/features/intakeSettings";
 import { copyText, shareText } from "@/features/sendEstimate";
+import { thumbtackSource } from "@/features/thumbtack";
 import { Button, ChoiceChips, ReadOnly, StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -79,7 +80,9 @@ export default function CompanyIntake() {
   }
   const sources = store.db.sources.filter((s) => s.active !== false);
   const form = eps?.find((e) => e.kind === "form");
-  const hook = eps?.find((e) => e.kind === "webhook");
+  // #5582: a webhook of the source «Thumbtack» is the Thumbtack screen's; the key here is for the other services
+  const thumbtackId = thumbtackSource(store.db.sources)?.id;
+  const hook = eps?.find((e) => e.kind === "webhook" && e.sourceId !== thumbtackId);
   const ready = readiness(status, form, director);
   const link = form?.publicToken ? formLink(origin, form.publicToken) : "";
   const preview = formPreview(form);
@@ -100,6 +103,7 @@ export default function CompanyIntake() {
     }
   };
   const pickSource = sourceId || sources[0]?.id || "";
+  const hookSource = pickSource === thumbtackId ? sources.find((s) => s.id !== thumbtackId)?.id ?? "" : pickSource;
 
   return (
     <Screen title={t("intake.set.title")} help={help} back={back}>
@@ -184,8 +188,8 @@ export default function CompanyIntake() {
                     </ReadOnly>
                   </>
                 ) : (
-                  <Button label={t("intake.set.makeKey")} variant="secondary" full disabled={busy || !pickSource}
-                    onPress={() => run(async () => setShownKey((await createEndpoint(companyId, "webhook", pickSource)).token))} />
+                  <Button label={t("intake.set.makeKey")} variant="secondary" full disabled={busy || !hookSource}
+                    onPress={() => run(async () => setShownKey((await createEndpoint(companyId, "webhook", hookSource)).token))} />
                 )}
               </View>
             </Card>

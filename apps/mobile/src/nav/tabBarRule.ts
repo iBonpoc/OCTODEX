@@ -19,6 +19,8 @@ export const NO_TAB_BAR = [
   // founder 21.11 (#2350): an object's card keeps the tab bar — its next step lives in the «Сейчас» card at the top, no pinned slab
   "client/edit", "client/import",
   "company/[section]", "company/schedule",
+  // #5582: its one main button («Скопировать и открыть Thumbtack») is pinned at the bottom (ActionBar)
+  "company/intake/[provider]",
   // a checklist template is a form («Сохранить»): a tab would drop what is not saved
   "company/checklist/[id]",
   // an estimate: its one main button is pinned at the bottom (ActionBar, #1412, DS §8.9 «смета»)
@@ -83,7 +85,7 @@ const hidden = new Set<string>(NO_TAB_BAR);
  * founder 08.11, build 373 — they now keep the bar, #1426, so they are never «a form above» at all.)
  */
 // the estimate's card (#1412): no tab bar for its pinned main button, but nothing typed to lose
-export const NOT_A_FORM: readonly string[] = ["estimate/[id]", "invoice/[id]", "receipt/[id]", "lead/[id]", "client/[id]", "job/[id]", "visit/[id]"];
+export const NOT_A_FORM: readonly string[] = ["company/intake/[provider]", "estimate/[id]", "invoice/[id]", "receipt/[id]", "lead/[id]", "client/[id]", "job/[id]", "visit/[id]"];
 const notAForm = new Set<string>(NOT_A_FORM);
 
 /** "(tabs)/clients" → "clients", "company/index" → "company", "" → "index" */

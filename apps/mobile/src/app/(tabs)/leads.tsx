@@ -263,7 +263,13 @@ function LeadsList() {
             title={visible.length ? t("proto.leads.emptyChip") : t("inbox.empty")}
             // the tech sees only his own (13 §2.3): say which, not «from Thumbtack and the website»
             hint={t(office ? "inbox.emptyHint" : "leads.empty.tech")}
-            action={<Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />}
+            action={
+              <>
+                <Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />
+                {/* #5582: no lead at all yet — the way to get them by themselves (the owner / admin connects) */}
+                {role === "director" && !visible.length ? <Button testID="leads-empty-thumbtack" label={t("tt.connect")} icon="link" variant="secondary" onPress={() => router.push("/company/intake/thumbtack")} /> : null}
+              </>
+            }
           />
         }
       />

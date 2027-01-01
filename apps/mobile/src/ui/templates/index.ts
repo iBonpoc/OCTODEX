@@ -7,3 +7,4 @@ export { EditorScreen, type EditorScreenProps } from "./EditorScreen";
 export { useLeaveGuard } from "./useLeaveGuard";
 export { CalendarScreen, type CalendarScreenProps } from "./CalendarScreen";
 export { ModulePage, type ModulePageProps } from "./ModulePage";
+export { GuideScreen, type GuideScreenProps, type GuideStepAction } from "./GuideScreen";

@@ -58,6 +58,12 @@ export default function CompanyLeads() {
   return (
     <Screen title={t("co.leads.title")} help={help} back={back} subtitle={t("schs.who")}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnly")} soft /> : null}
+      {/* #5582: the first row — Thumbtack's own screen (the office sees its state, the director connects) */}
+      <Card>
+        <View testID="thumbtack-entry">
+          <ListRow title={t("tt.title")} subtitle={t("tt.entryHint")} lines={0} onPress={() => router.push("/company/intake/thumbtack")} />
+        </View>
+      </Card>
       <Card>
         <T v="heading">{t("co.leads.assignee")}</T>
         <T v="caption" tone="mut">{t("co.leads.assigneeHint")}</T>
@@ -88,7 +94,7 @@ export default function CompanyLeads() {
           </ReadOnly>
         </View>
       </Card>
-      {/* step 16 (docs/specs/34 PR 3): the request form, the Zapier key and the request log — their own screen */}
+      {/* step 16 (docs/specs/34 PR 3): the request form, the other services' key and the request log — their own screen */}
       <Card>
         <View testID="intake-entry">
           <ListRow title={t("intake.set.entry")} subtitle={t("intake.set.entryHint")} lines={0} onPress={() => router.push("/company/intake")} />

@@ -168,6 +168,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       if (id === "checklist") return { section: "company", kind: "chk2.template", up: { href: "/company/checklists", label: K("chk2.title") } };
       // #3247 (spec 71 §4.4): a module's own page sits under «Модули»
       if (id === "modules" && seg[2]) return { section: "company", kind: "mod.page.crumb", up: { href: "/company/modules", label: K("mod.title") } };
+      // «Thumbtack» (#5582): under «Лиды» too
+      if (id === "intake" && seg[2] === "thumbtack") return { section: "company", kind: "tt.title", up: { href: "/company/leads", label: K("co.leads.title") } };
       // «Приём заявок» (#422): under «Лиды» of the company settings
       if (id === "intake") return { section: "company", kind: "intake.set.title", up: { href: "/company/leads", label: K("co.leads.title") } };
       return id
