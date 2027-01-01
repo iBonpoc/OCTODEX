@@ -198,7 +198,7 @@ exports.run = async (h) => {
   // А5
   await h.go(`/module/gutters/draw?m=${encodeURIComponent(ml)}`);
   await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Клиент…", exact: true }).click();
+  await p.getByRole("menuitem", { name: "Сменить клиента…", exact: true }).click();
   await tid("link-sheet").waitFor({ timeout: 5000 });
   await tid("link-tabs").getByRole("tab").nth(1).click();
   await tid("link-search").locator("input").fill("Pia");

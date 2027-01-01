@@ -5,7 +5,7 @@
  * system and the measurement deleted: each leaves the canvas in ONE pass — one estimate, the drawing as it was; its toast only when it is made.
  * It was: held again before the router came, the pass started anew by itself, some 80 times a second, the screen stayed.
  */
-const { skipLength, savedOnce, freeLead, enableGutters, editDrawing, pickTool } = require("../gutters.cjs");
+const { skipLength, savedOnce, freeLead, enableGutters, editDrawing, pickTool, toggle3 } = require("../gutters.cjs");
 const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -69,7 +69,7 @@ exports.run = async (h) => {
   const card = "/module/gutters/view";
   await h.go(`${card}?m=${mid}`);
   await canvas();
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await tid("draw-3d-surface").first().waitFor({ timeout: 8000 });
   await press("draw-back");
   await at(card, "«‹» in 3D: back on the measurement");

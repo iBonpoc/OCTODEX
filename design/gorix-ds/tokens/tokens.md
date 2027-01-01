@@ -307,6 +307,7 @@
 | `breakpoint.phone` | 0 |
 | `breakpoint.tablet` | 820 |
 | `breakpoint.desktop` | 1280 |
+| `breakpoint.phoneSide` | 480 |
 
 ## Раскладка (`layout`)
 

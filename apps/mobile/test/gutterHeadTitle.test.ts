@@ -10,17 +10,19 @@ const place = (p: Partial<Property>) => ({ id: "p1", customerId: "c1", address: 
 const client = { id: "c1", name: "Maria Lopez" };
 
 describe("#4095: the name in the drawing's header", () => {
-  it("С1 a client's address: the street", () => {
-    expect(headTitle({ place: place({ address: "12 Oak St", city: "Pasadena, CA" }), client })).toEqual({ kind: "place", label: "12 Oak St", href: "/property/p1", say: "address" });
+  it("С1 a client's address: who and the street, in two lines (#5523)", () => {
+    expect(headTitle({ place: place({ address: "12 Oak St", city: "Pasadena, CA" }), client })).toEqual({ kind: "place", label: "Maria Lopez", sub: "12 Oak St", href: "/property/p1", say: "client" });
   });
   it("С2 no street: the city (#4083)", () => {
-    expect(headTitle({ place: place({ city: "Pasadena, CA" }), client })).toMatchObject({ kind: "place", label: "Pasadena, CA" });
+    expect(headTitle({ place: place({ city: "Pasadena, CA" }), client })).toMatchObject({ kind: "place", label: "Maria Lopez", sub: "Pasadena, CA" });
+    // the client is not on this phone — the address alone
+    expect(headTitle({ place: place({ city: "Pasadena, CA" }) })).toEqual({ kind: "place", label: "Pasadena, CA", href: "/property/p1", say: "address" });
   });
   it("С3 no street, no city: the client's name — never an empty pin (it was «» before #4095)", () => {
     expect(headTitle({ place: place({ address: " ", city: "" }), client })).toEqual({ kind: "place", label: "Maria Lopez", href: "/property/p1", say: "client" });
   });
-  it("С4 a lead: its name (as before); no name — its address, else the address it is linked to", () => {
-    expect(headTitle({ lead: { id: "l1", name: "John Doe", address: "5 Elm", city: "LA" } })).toEqual({ kind: "lead", label: "John Doe", href: "/lead/l1", say: "lead" });
+  it("С4 a lead: its name and its address; no name — its address, else the address it is linked to", () => {
+    expect(headTitle({ lead: { id: "l1", name: "John Doe", address: "5 Elm", city: "LA" } })).toEqual({ kind: "lead", label: "John Doe", sub: "5 Elm", href: "/lead/l1", say: "lead" });
     expect(headTitle({ lead: { id: "l1", name: "", address: "", city: "LA" } })).toMatchObject({ kind: "lead", label: "LA", say: "lead" });
     expect(headTitle({ lead: { id: "l1", name: "", address: "", city: "" }, place: place({ address: "12 Oak St" }) })).toMatchObject({ kind: "lead", label: "12 Oak St", href: "/lead/l1" });
   });

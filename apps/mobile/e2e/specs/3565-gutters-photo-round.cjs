@@ -4,7 +4,7 @@
  * lying down, one turned by its EXIF, and after the crop. A plan kept before (the whole picture stretched to a Tabloid sheet) is an oval — so the
  * measure sees one —, and «Другое фото» over it is round again: nothing of the old sheet is taken over.
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, photoPlate } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
@@ -89,7 +89,7 @@ exports.run = async (h) => {
   h.expect(ow / ot > 1.2, `the old sheet squeezes: ${ow.toFixed(1)} × ${ot.toFixed(1)}`);
   await h.shot("1-old-oval");
   const was = (await row()).underlay.photoId, next = await draw(1290, 2796);
-  await choose(() => menu("Другое фото"), next);
+  await choose(() => photoPlate(p, "Заменить"), next);
   await crop();
   await waitFor(async () => (await row())?.underlay?.photoId !== was, "the other photo");
   const u = (await row()).underlay;

@@ -9,7 +9,7 @@
  * - a photo with no bar, and one that cannot be read: the ordinary two points, not a word of an error.
  * The picture is drawn (roofPng), no real screenshot. The search is held by the test (`hold`) where its end matters. By testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters } = require("../gutters.cjs");
+const { enableGutters, photoPlate } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
@@ -238,7 +238,7 @@ exports.run = async (h) => {
   await crop();
   await stands();
   await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Другое фото", exact: true }).waitFor({ timeout: 5000 });
+  await p.getByRole("menuitem", { name: "Фото под чертежом", exact: true }).waitFor({ timeout: 5000 });
   await release();
   await notCome("nothing comes over the open «⋯»");
   await pressEscUntilClosed(p);
@@ -252,7 +252,7 @@ exports.run = async (h) => {
   await crop();
   await stands();
   const was = (await row()).underlay.photoId;
-  await choose(() => menu("Другое фото"), map(BAR2));
+  await choose(() => photoPlate(p, "Заменить"), map(BAR2));
   await crop();
   await waitFor(async () => (await row())?.underlay?.photoId !== was, "the other photo");
   await release();

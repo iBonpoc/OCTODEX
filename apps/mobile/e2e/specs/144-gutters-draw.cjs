@@ -15,7 +15,7 @@
  * Finds things by testID; waits on what it checks.
  */
 // the demo company's data on the phone: the module's slice DB.moduleData.gutters (spec 33 П21)
-const { pickStory, skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK, pickTool } = require("../gutters.cjs");
+const { pickStory, skipLength, closeDsMenu, savedOnce, enableGutters, pressUndo, DS_MARK, pickTool, binOn, takeToolbar } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 // #3615: this spec starts with the module NOT switched on (its «not saved» / «not connected» words), then switches it on
@@ -78,8 +78,8 @@ exports.run = async (h) => {
   h.expect((await tid("draw-redo").getAttribute("aria-disabled")) === "true", "#3983: ↷ off on the empty canvas");
   const cut = await p.getByTestId("draw-toolbar").locator("visible=true").first().evaluate((el) => [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent));
   h.expect(cut.length === 0, `no word is cut off (${cut.join(", ")})`);
-  // the bin is on the toolbar always (#1274), dimmed and not pressable while nothing is picked
-  h.expect((await tid("draw-delete").count()) === 1 && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "the bin: nothing picked — it is there, disabled");
+  // the bin is in the row over the toolbar, with a pick only (#5523)
+  h.expect(!(await binOn(p)), "nothing picked: no bin");
 
   // a run along the roof edge
   const b = await box();
@@ -153,12 +153,9 @@ exports.run = async (h) => {
   h.expect(t0.w > t0.h, "bottom: a row");
   // by its grip («Ещё» is gone, founder 09.11): dragged to an edge it sticks there
   const placeTo = async (k) => {
-    const g = await tid("draw-grip").boundingBox();
     const vp = p.viewportSize();
     const to = { right: [vp.width - 6, vp.height / 2], left: [6, vp.height / 2], bottom: [vp.width / 2, vp.height - 6] }[k];
-    const a = [g.x + g.width / 2, g.y + g.height / 2];
-    await p.mouse.move(a[0], a[1]);
-    await p.mouse.down();
+    const a = await takeToolbar(p);
     for (let i = 1; i <= 15; i++) await p.mouse.move(a[0] + ((to[0] - a[0]) * i) / 15, a[1] + ((to[1] - a[1]) * i) / 15);
     await p.mouse.up();
     await p.waitForTimeout(300);

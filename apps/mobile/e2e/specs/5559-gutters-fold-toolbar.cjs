@@ -9,7 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick, pickAttr } = require("../gutters.cjs");
+const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick, pickAttr, takeToolbar } = require("../gutters.cjs");
 const { sheetGone, escOnPage } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -33,7 +33,7 @@ exports.run = async (h) => {
   /** every word of the row whole inside its own place, the places one after another, none under the grip, 44 to the finger */
   const words = async (where) => {
     const bad = await p.evaluate(() => {
-      const f = [...document.querySelectorAll('[data-testid="toolbar-fold"]')].find((e) => e.getClientRects().length), bar = f.closest('[role="toolbar"]').getBoundingClientRect(), grip = document.querySelector('[data-testid="draw-grip"]').getBoundingClientRect(), out = [];
+      const f = [...document.querySelectorAll('[data-testid="toolbar-fold"]')].find((e) => e.getClientRects().length), bar = f.closest('[role="toolbar"]').getBoundingClientRect(), grip = document.querySelector('[data-testid="draw-grip"]')?.getBoundingClientRect() ?? { top: bar.bottom, left: bar.right } /* a phone shows none (#5523) */, out = [];
       const col = bar.height > bar.width;
       const frame = f.querySelector('[data-testid="fold-frame"]')?.getBoundingClientRect();
       if (frame && (frame.left < bar.left || frame.right > bar.right || frame.top < bar.top || frame.bottom > bar.bottom || frame.height < 55 || frame.width < 55)) out.push(`the frame ${JSON.stringify(frame)} is not in the plate`);
@@ -57,9 +57,9 @@ exports.run = async (h) => {
     h.expect(!bad.length, `${where}: every word whole, each place 44 (${bad.join("; ")})`);
   };
   const placeTo = async (k) => {
-    const g = await mid("draw-grip"), vp = p.viewportSize();
+    const vp = p.viewportSize();
     const to = { left: [6, vp.height / 2], right: [vp.width - 6, vp.height / 2], bottom: [vp.width / 2, vp.height - 6], top: [vp.width / 2, 6] }[k];
-    await p.mouse.move(...g); await p.mouse.down();
+    const g = await takeToolbar(p);
     for (let i = 1; i <= 15; i++) await p.mouse.move(g[0] + ((to[0] - g[0]) * i) / 15, g[1] + ((to[1] - g[1]) * i) / 15);
     await p.getByTestId(`draw-drop-${k}`).waitFor({ state: "visible", timeout: 5000 });
     h.expect((await p.getByTestId("toolbar-fold").count()) === 0, `carried to the ${k}: folded`);
@@ -80,8 +80,8 @@ exports.run = async (h) => {
   await unpick(p);
   await tid("draw-summary-box").waitFor({ timeout: 5000 });
   await settle(p);
-  const bar = await box("draw-toolbar"), sums = await box("draw-summary-box"), grip = await box("draw-grip");
-  const still = async (what) => { h.expect((await box("draw-toolbar")) === bar && (await box("draw-grip")) === grip, `${what}: the toolbar is as it was (${bar} → ${await box("draw-toolbar")})`); h.expect((await box("draw-summary-box")) === sums, `${what}: the sums' plate too (${sums} → ${await box("draw-summary-box")})`); };
+  const bar = await box("draw-toolbar"), sums = await box("draw-summary-box"), gripBox = async () => ((await tid("draw-grip").count()) ? box("draw-grip") : null), grip = await gripBox(); // a phone shows none (#5523)
+  const still = async (what) => { h.expect((await box("draw-toolbar")) === bar && (await gripBox()) === grip, `${what}: the toolbar is as it was (${bar} → ${await box("draw-toolbar")})`); h.expect((await box("draw-summary-box")) === sums, `${what}: the sums' plate too (${sums} → ${await box("draw-summary-box")})`); };
   h.expect((await tid("draw-tool-line").getByTestId("tool-opens").count()) === 1 && (await tid("draw-story").getByTestId("tool-opens").count()) === 1 && (await tid("draw-tool-ds").getByTestId("tool-opens").count()) === 0, "the corner — on the tool in use and on the storey only");
   await h.shot("folded");
 
@@ -116,8 +116,8 @@ exports.run = async (h) => {
   await folded();
   h.expect((await tid("plate-say").innerText()).trim() === "Новые gutter: Half Round", "the plate says the kind just chosen");
   await still("a kind chosen");
-  // while it says words the plate is not pressed (the figures under them open the review)
-  { const url = p.url(); await p.mouse.click(...(await mid("draw-summary-box"))); await settle(p); h.expect(p.url() === url && (await tid("draw-surface").count()) === 1 && (await runs()).length === 1, "the plate's words are not a button"); }
+  // the words stand under the figures and never over them (review of #5611 №9)
+  { const w = await tid("plate-say").boundingBox(), f = await tid("draw-summary-box").boundingBox(); h.expect(w.y >= f.y + f.height && /gutter/.test(await tid("draw-summary").innerText()), "the words are under the figures, the figures are read"); }
   await tid("plate-say").waitFor({ state: "detached", timeout: 5000 });
   await stroke(0.42);
   await skipLength(p);
@@ -269,7 +269,7 @@ exports.run = async (h) => {
       await words(`${k}, ${c}`);
       await h.shot(`${k}-${c.replace("draw-", "")}`);
       const s = await p.getByTestId("draw-surface").boundingBox();
-      await p.mouse.click(s.x + s.width / 2, s.y + s.height * 0.6);
+      await p.mouse.click(s.x + s.width / 2, s.y + s.height * 0.72); // (clear of a toast, which stands over the column of a side toolbar)
       await folded();
     }
   }

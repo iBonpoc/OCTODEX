@@ -7,7 +7,7 @@
  * A sent estimate whose colour is chosen later stays sent.
  * Finds things by testID / stored data; waits on what it checks.
  */
-const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr, pressUndo } = require("../gutters.cjs");
+const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr, pressUndo, toggle3 } = require("../gutters.cjs");
 const line = require("../estimateLine.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => new URL(location.href).searchParams.has("m"), null, { timeout: 9000 });
   const mid = new URL(p.url()).searchParams.get("m");
   // the house in 3D of a gutter with nothing chosen (#5149 came in beside this): it is there, as long as drawn, said by its number
-  const press3 = () => tid("draw-3d-toggle").first().locator('[role="button"], button').first().click();
+  const press3 = () => toggle3(p);
   await press3();
   await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
   h.expect((await p.evaluate(() => new Set([...document.querySelectorAll('[id^="three-gutter:"]')].map((e) => e.id)).size)) === 1, "3D: the one gutter with nothing chosen is drawn");
@@ -137,7 +137,7 @@ exports.run = async (h) => {
   h.expect((await status()) === "ready", "the measurement is in step with its estimate");
   await p.evaluate(() => {
     const on = () => {
-      const c = [...document.querySelectorAll('[data-testid="draw-north"]')].find((x) => x.getClientRects().length);
+      const c = [...document.querySelectorAll('[data-testid="draw-summary"]')].find((x) => x.getClientRects().length);
       const e = [...document.querySelectorAll('[data-testid="draw-surface"]')].find((x) => x.getClientRects().length);
       const head = [...document.querySelectorAll('[data-testid="draw-back"]')].find((x) => x.getClientRects().length);
       if (c && head) window.__compass5314 = window.__compass5314 !== false && !!e && c.getBoundingClientRect().top >= head.getBoundingClientRect().bottom;
@@ -146,7 +146,7 @@ exports.run = async (h) => {
     on();
   });
   await tid("est-choose").first().click();
-  // the canvas under the window: the drawing is there, and the compass never over the header's buttons, from its first frame
+  // the canvas under the window: the drawing is there, and the plate never over the header's buttons, from its first frame
   await p.waitForFunction(() => window.__compass5314 !== undefined, null, { timeout: 8000 });
   await tid("open-sheet").waitFor({ timeout: 8000 });
   await tid("draw-svg").waitFor({ timeout: 8000 });

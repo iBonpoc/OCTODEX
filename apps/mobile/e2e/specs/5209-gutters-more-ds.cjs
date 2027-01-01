@@ -96,7 +96,7 @@ exports.run = async (h) => {
     h.expect((await tid("view-checks").count()) === (asked ? 1 : 0), `the review, version ${version}: «Проверка чертежа» ${asked ? "is" : "is not"} there`);
     await h.shot(`signed-v${version}`);
     await h.go(`/module/gutters/draw?m=${M}`);
-    await tid("draw-chips-block").first().waitFor({ timeout: 8000 });
+    await tid("draw-summary").first().waitFor({ timeout: 8000 });
     if (asked) await tid("draw-checks").filter({ hasText: /Проверить 1/ }).waitFor({ timeout: 8000 });
     h.expect((await tid("draw-checks").count()) === (asked ? 1 : 0), `the canvas, version ${version}: «Проверить» ${asked ? "is" : "is not"} there`);
   }

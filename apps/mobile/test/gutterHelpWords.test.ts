@@ -69,14 +69,15 @@ describe("#4097: the steps of the device", () => {
     for (const d of langs) {
       const txt = helpText(tr(d) as never, "touch");
       expect(txt).not.toMatch(/ctrl|⌘|колес|wheel|rueda|мыш|mouse|ratón|тачпад|trackpad/i);
-      expect(txt.split("\n")).toHaveLength(4);
+      expect(txt.split("\n")).toHaveLength(5); // #5523: the 5th — the turn by two fingers and the toolbar held (a phone has no button and no grip for them)
+      expect(d["mod.gutters.draw.help.move"]).toBeTruthy();
     }
   });
   it("С2 the tablet app: the finger's 4 steps and a 5th — its trackpad or mouse (spec 33 П42), its own picture", () => {
     for (const d of langs) {
       const lines = helpText(tr(d) as never, "tablet").split("\n");
       expect(lines).toHaveLength(5);
-      expect(lines.slice(0, 4).join("\n")).toBe(helpText(tr(d) as never, "touch"));
+      expect(lines.slice(0, 4)).toEqual(helpText(tr(d) as never, "touch").split("\n").slice(0, 4));
       expect(lines[4]).toMatch(/^5\. /);
       expect(d["mod.gutters.draw.help.zoomPad"]).toBeTruthy();
       expect(lines[4]).not.toMatch(/ctrl|⌘/i); // iPadOS: the wheel moves, a trackpad pinch zooms — no Ctrl + wheel there

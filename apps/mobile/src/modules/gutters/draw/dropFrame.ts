@@ -19,21 +19,22 @@ export interface PlateBox {
 /** the storey cell's width before it is measured (the row stretched at 390 never shows it natural): «Эт 1» as the app says it, measured e2e 4794 */
 export const STORY_CELL_FALLBACK = 44;
 
-/** the tools of the plate (look, line, downspout, storey, undo, redo, bin) before the grip; the storey's cell is the wide one (its word «Эт 1») */
-const TOOLS = 7;
+/** the tools of the plate (look, line, downspout, storey, undo, redo) before the grip; the storey's cell is the wide one (its word «Эт 1») */
+const TOOLS = 6;
 
 /**
  * Both shapes of the plate, from what its cells measure (measured on the phone, e2e 4794): a cell is `hit` wide, the storey's one `storyW`
  * (its word makes it wider) and `dockBtn` high; the grip is `iconMd` along the line and `hit` across it. A row is as high as the grip (`hit`); a
- * column is as wide as the widest cell. `lookW` — the look cell with its word beside the eye (#5521), in a row only.
+ * column is as wide as the widest cell. `lookW` — the look cell with its word beside the eye (#5521), in a row only. `grip` — it is seen (820 / 1280).
  */
-export function plateBox(storyW: number = size.hitMin, lookW: number = size.hitMin): PlateBox {
+export function plateBox(storyW: number = size.hitMin, lookW: number = size.hitMin, grip = true): PlateBox {
   const frame = 2 * (space[2] + component.hairline);
-  const gaps = TOOLS * space[1]; // TOOLS + 1 cells, TOOLS gaps
+  // the grip is one more in the line (TOOLS gaps); a phone shows none (#5523): its row is as high as the cells
+  const gaps = (grip ? TOOLS : TOOLS - 1) * space[1], end = grip ? size.iconMd : 0;
   const story = Math.max(size.hitMin, storyW);
   return {
-    row: { w: frame + gaps + (TOOLS - 2) * size.hitMin + Math.max(size.hitMin, lookW) + story + size.iconMd, h: frame + size.hitMin },
-    col: { w: frame + story, h: frame + gaps + TOOLS * component.dockBtn + size.iconMd },
+    row: { w: frame + gaps + (TOOLS - 2) * size.hitMin + Math.max(size.hitMin, lookW) + story + end, h: frame + (grip ? size.hitMin : component.dockBtn) },
+    col: { w: frame + story, h: frame + gaps + TOOLS * component.dockBtn + end },
   };
 }
 
