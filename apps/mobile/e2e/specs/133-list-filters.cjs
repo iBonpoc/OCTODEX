@@ -1,4 +1,5 @@
 const { listSearch } = require("../listSearch.cjs");
+const { settle } = require("../settle.cjs");
 /**
  * Filters over the lists — one rule (docs/specs/31-list-filters.md, variant Б, step 10в), every view (3 widths × 2 themes).
  * Each PR of 10в adds its list to LISTS. DS §12.11 (#2350): the lists on the List template (src/ui/templates/ListScreen —
@@ -93,7 +94,11 @@ exports.run = async (h) => {
     await input.fill("zzzqqq"); await p.waitForTimeout(300);
     h.expect((await vis(p.locator(cardSel)).count()) === 0, `${L.path}: the search narrows the list`);
     if (inHead) {
-      // the header's field stays while it holds text; emptied, the icon folds it
+      // the header's field stays while it holds text — the focus gone, the icon pressed again; emptied, the icon folds it
+      await input.evaluate((el) => el.blur()); await settle(p, { quietMs: 300, maxMs: 1500 });
+      h.expect((await input.inputValue()) === "zzzqqq", `${L.path}: the text stays after a blur`);
+      await toggle.click(); await settle(p, { quietMs: 300, maxMs: 1500 });
+      h.expect((await input.inputValue()) === "zzzqqq" && (await vis(p.locator(cardSel)).count()) === 0, `${L.path}: pressed again — the same text, the list stays searched`);
       await h.shot(`${L.path.slice(1)}-search-on`);
       await input.fill("");
       await toggle.click();
