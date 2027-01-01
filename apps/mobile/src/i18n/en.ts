@@ -4172,7 +4172,7 @@ export const en: Dict = {
   "mod.gutters.draw.help.lineMouse": "The second icon on the toolbar is a gutter: drag the mouse across the grid, let go and enter its length",
   "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + wheel — zoom",
   "mod.gutters.draw.help.zoomPad": "Trackpad: two fingers — move, pinch — zoom. Mouse: the wheel — move",
-  "mod.gutters.draw.help.more": "Hover or hold an icon to see its name. These steps are under «?» at the top",
+  "mod.gutters.draw.help.more": "Hover or hold an icon to see its name. These steps are under «⋯» at the top",
   "mod.gutters.draw.help.moreMenu": "Hold an icon to see its name. These steps are in «⋯» at the top",
   "mod.gutters.draw.help.q": "How to draw",
   "mod.gutters.draw.help.brief": "To keep the drawing readable, few words are written: a gutter's length beside its line, a downspout's number beside its mark. Zoom in for more: “D9 · 20′”, “#4”, “guard”, “splash guard”, where the water goes. “st 2” is written from the second story up — at least once for each connected group of gutters. Two downspouts close together show as one frame, “2 DS”, until you zoom in. No label — there was no room for it: zoom in or tap the part. A picked downspout shows its elbows (“3 elbow A”), a picked line or corner shows “90°”. Everything is in the measurement review.\n\nSigns: the slant strokes along a gutter point to the house, the other side is the face; a square or a disc — a downspout, an empty one — an outlet; a bracket round a corner — a corner, inside and outside alike; a shield at an inside corner — a splash guard; a mesh along the line — a guard; a bar across the end — an End Cap; a thin gray line with crosses — the old gutter that comes off; a triangle — a gutter with no downspout.\n\nColors: gutter on story 1 — blue, 2 — pink, 3 — purple, 4 — sand (brown in the light theme), from story 2 the line is double; downspout — green.",
@@ -4183,9 +4183,7 @@ export const en: Dict = {
   "mod.gutters.legend.downspout": "downspout {n}′",
   "mod.gutters.legend.guard": "guard {n}′",
   "mod.gutters.legend.old": "tear-off {n}′",
-  "mod.gutters.three.open3d": "3D",
   "mod.gutters.three.back": "Plan",
-  "mod.gutters.three.openLong": "Show the house in 3D",
   "mod.gutters.three.backLong": "Back to the drawing",
   "mod.gutters.three.reset": "Reset view",
   "mod.gutters.three.roof": "The roof is approximate, dashes are behind the house.",
@@ -5262,9 +5260,7 @@ export const en: Dict = {
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Start",
   // #4402: the first question of a new drawing — no answer picked
-  "mod.gutters.draw.turn": "Turn the drawing",
   "mod.gutters.draw.northUp": "North up",
-  "mod.gutters.draw.northUpHint": "Hold to bring north up",
   "mod.gutters.draw.turnTop": "On top: {side}",
   "mod.gutters.draw.toolAgain": "{tool} · chosen. Press again for the kinds, size and color",
   "mod.gutters.draw.foldTip": "Press again for the kinds",
@@ -5294,7 +5290,6 @@ export const en: Dict = {
   "mod.gutters.draw.layer.dsHint": "Downspout marks and labels",
   // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
   "mod.gutters.plan.show": "Show the photo",
-  "mod.gutters.plan.remove": "Remove the photo",
   "mod.gutters.plan.removed": "Photo removed",
   "mod.gutters.plan.tooBig": "The photo is too large to save this change. Remove it and add it again.",
   // #3557 83-1б-2 B: «Обвести по фото» — the source, the crop, the ruler

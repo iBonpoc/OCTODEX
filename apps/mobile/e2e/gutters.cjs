@@ -718,7 +718,7 @@ async function takeToolbar(p) {
   await p.mouse.move(...at);
   await p.mouse.down();
   if (held) {
-    await p.evaluate(() => new Promise((ok) => setTimeout(ok, 650))); // the long press itself (`motion.longPressMs` 500)
+    await p.evaluate(() => new Promise((ok) => setTimeout(ok, 850))); // the long press itself (`motion.longPressMs` 500)
     await p.mouse.move(at[0] + 8, at[1] - 8);
     await p.mouse.move(at[0] + 16, at[1] - 16);
   }

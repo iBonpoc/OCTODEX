@@ -63,7 +63,7 @@ exports.run = async (h) => {
     const hold = async (to) => {
       await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await p.mouse.down();
-      await p.evaluate(() => new Promise((ok) => setTimeout(ok, 700))); // the hold itself (`motion.longPressMs`) is what is checked
+      await p.evaluate(() => new Promise((ok) => setTimeout(ok, 900))); // the hold itself (`motion.longPressMs`) is what is checked
       if (to) for (let i = 1; i <= 10; i++) await p.mouse.move(b.x + b.width / 2 + ((to[0] - b.x - b.width / 2) * i) / 10, b.y + b.height / 2 + ((to[1] - b.y - b.height / 2) * i) / 10);
       await p.mouse.up();
       await settle(p);

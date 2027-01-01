@@ -13,7 +13,7 @@ import { canvasUnsaved, unsentAfter } from "./unsent";
 import { holdsBack } from "./holdsBack";
 import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
 import { sizeText } from "../sizeText";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useDeferredValue } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Redirect, router, Stack, useIsFocused, useLocalSearchParams, usePreventRemove, type Href } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -30,7 +30,7 @@ import { moduleHref, moduleState, moduleUsable } from "@/modules/registry";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, ChoiceChips, IconButton, StatusChip } from "@/ui/controls";
 import { Icon, Press, T, type IconKey } from "@/ui/primitives";
-import { HelpButton, Menu, Sheet, useToast } from "@/ui/overlays";
+import { Menu, Sheet, useToast } from "@/ui/overlays";
 import { trialEndBanner } from "@/features/trialEnd";
 import { useTrialEndWrite } from "@/features/useTrialEndWrite";
 import { EmptyHelp, helpDevice, helpText } from "./EmptyHelp";
@@ -135,6 +135,7 @@ import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow } from "./ActionRow";
+import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
 import { choicesFor, readRules, toRulesOverride } from "../settings";
@@ -556,8 +557,8 @@ function DrawCanvas() {
     const e = (x: number) => (x > 0 ? x + space[4] : 0);
     return { t: e(c.t) + g, r: e(c.r) + g, b: e(c.b) + g, l: e(c.l) + g };
   }, []);
-  /** #5523: the round buttons at the bottom right (the compass while the view is turned, the turn by 90°, «Весь рисунок»), as laid out: the words of the canvas keep clear of them */
-  const [floatAt, setFloatAt] = useState<ScreenBox | null>(null);
+  /** #5523: how big the row of the round buttons at the bottom right is; its place is counted from what puts it there — on the web `onLayout` tells of a new size only */
+  const [floatSize, setFloatSize] = useState({ w: 0, h: 0 });
   /** #5149: the house in volume instead of the plan — a look only, kept nowhere; `moved3` — turned or zoomed there, `reset3` — the presses of «Исходный вид» */
   const [want3, setWant3] = useState(false);
   const [moved3, setMoved3] = useState(false);
@@ -1798,7 +1799,7 @@ function DrawCanvas() {
   /** the same carrying by a hold on the plate (a phone): it begins with the first move after the hold, so a hold alone moves nothing */
   const holdPan = usePanGesture({
     runOnJS: true,
-    activateAfterLongPress: motion.longPressMs,
+    activateAfterLongPress: motion.longPressMs + motion.durFast, // after the cell has said its name
     onActivate: () => { carried.current = false; },
     onUpdate: (e) => {
       if (!carried.current) {
@@ -2034,6 +2035,8 @@ function DrawCanvas() {
   const help = on3
     ? { q: t("mod.gutters.three.help.q"), text: `${t(helpDev === "mouse" ? "mod.gutters.three.help.mouse" : "mod.gutters.three.help.touch")}\n\n${t("mod.gutters.three.help.more")}` }
     : { q: t("mod.gutters.draw.help.q"), text: `${helpText(t, helpDev)}\n\n${t("mod.gutters.draw.help.brief")}` };
+  // not linked — the header's own button does it; it is not there on a phone on its side and while the photo waits for its ruler: a row here
+  const clientRow = !!inStore && canSave && (linked || flat || planRuler.waits);
   const whoItems: { key: WhoKey; label: string; icon: IconKey; group?: boolean; destructive?: boolean; testID?: string }[] = [
     // «вписать» left the header (#1273): the whole drawing is a double tap on the empty place, and a row here
     // the row says where it goes (crm-review №3); its own icon — a tick reads «chosen» in a menu (design-review №5)
@@ -2045,10 +2048,9 @@ function DrawCanvas() {
     // the way back stands on the volume itself («План», the corner)
     ...(drawing.runs.length && !planRuler.waits && !on3 ? [{ key: "three" as const, label: t("mod.gutters.three.show"), icon: "box" as const, testID: "draw-who-3d" }] : []),
     { key: "layers", label: t("mod.gutters.draw.layersItem"), icon: "layers" },
-    // not linked — the header's own button does it (not seen on a phone on its side: here)
-    ...(inStore && (linked || flat) ? [{ key: "client" as const, label: t(linked ? "mod.gutters.link.change" : "mod.gutters.link.menu"), icon: "link" as const, group: true, testID: "draw-who-client" }] : []),
-    { key: "help" as const, label: help.q, icon: "help" as const, group: !(inStore && (linked || flat)), testID: "draw-who-help" },
-    ...(inStore ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
+    ...(clientRow ? [{ key: "client" as const, label: t(linked ? "mod.gutters.link.change" : "mod.gutters.link.menu"), icon: "link" as const, group: true, testID: "draw-who-client" }] : []),
+    { key: "help" as const, label: help.q, icon: "help" as const, group: !clientRow, testID: "draw-who-help" },
+    ...(inStore && canSave ? [{ key: "delete" as const, label: t("mod.gutters.draw.mDelete"), icon: "trash" as const, destructive: true }] : []),
   ];
   const newDrawing: FreshDrawing | undefined = m && !inStore ? { m, newDefaults: newDef } : undefined;
   /** «Обвести по фото»: the picture lies on the canvas at once, whatever is drawn already (#3557) */
@@ -2137,35 +2139,57 @@ function DrawCanvas() {
   const [savedNow, setSavedNow] = useState(false);
   /** the button is as wide as its «✓ Сохранено» from the beginning: nothing jumps when it comes (the longest word of it — offline it stands in two lines) */
   const savedW = Math.ceil(Math.max(...[t("mod.gutters.draw.savedDone"), ...t("mod.gutters.draw.saved").split(" ")].map((w) => textWidth(w, font.size.micro, 0)))) + sizes.iconXs + space[1] * 4;
-  const showSaved = async () => {
-    setSavedNow(true);
-    haptics.medium();
-    await new Promise((ok) => setTimeout(ok, motion.longPressMs + (reduceRef.current ? 0 : motion.durSlow)));
-    if (shown.current) setSavedNow(false);
+  /** «✓ Сохранено» stands now: «‹» pressed meanwhile wins over the step that waits for it */
+  const marking = useRef(false);
+  /** the number of the last way out begun: an older one that wakes up after its wait does nothing */
+  const pass = useRef(0);
+  const focusNow = useRef(true);
+  const save = async (my: number) => {
+    const write = async () => {
+      const { m: mm, canSave: ok, drawing: d } = cur.current;
+      if (!mm || !ok) return "nothing" as const;
+      if (timer.current) clearTimeout(timer.current);
+      return saver.flush(mm, toElements(d, mm.id));
+    };
+    const mark = async () => {
+      if (!cur.current.canSave) return;
+      marking.current = true;
+      setSavedNow(true);
+      haptics.medium();
+      await new Promise((ok) => setTimeout(ok, motion.longPressMs + (reduceRef.current ? 0 : motion.durSlow)));
+      if (my !== pass.current) return;
+      marking.current = false;
+      if (shown.current) setSavedNow(false);
+    };
+    const end = await saveStep({ write, mark, here: () => my === pass.current && shown.current && focusNow.current });
+    if (end !== "go" && my === pass.current) leaving.current = false;
+    if (end === "failed") {
+      later.current();
+      toast.show(t("mod.gutters.draw.notWritten"), undefined, { tone: "bad" });
+    }
+    return end === "go";
   };
-  const notWritten = () => toast.show(t("mod.gutters.draw.notWritten"), undefined, { tone: "bad" });
   const leaveBy = async (go: () => void, estimate?: true, chosen?: { before: Drawing; nd: NewDefaults; status: MeasurementRow["status"]; said: string | null }) => {
-    if (leaving.current) return;
+    if (leaving.current && (estimate || !marking.current)) return;
     leaving.current = true;
+    const my = ++pass.current;
+    if (marking.current) { marking.current = false; setSavedNow(false); }
+    if (estimate) {
+      if (await save(my)) setExiting({ go, estimate });
+      return;
+    }
     if (timer.current) clearTimeout(timer.current);
     const mm = cur.current.m;
     try {
-      const wrote = mm && cur.current.canSave ? await saver.flush(mm, toElements(cur.current.drawing, mm.id)) : "nothing";
-      if (estimate) {
-        if (wrote === "failed") {
-          leaving.current = false;
-          later.current();
-          return void notWritten();
-        }
-        await showSaved();
-      }
+      if (mm && cur.current.canSave) await saver.flush(mm, toElements(cur.current.drawing, mm.id));
     } finally {
       // crm-review №6: a write that throws never leaves «‹» dead — the step runs with what the store has
-      if (leaving.current) setExiting({ go, ...(estimate ? { estimate } : {}), ...(chosen ? { chosen } : {}) });
+      setExiting({ go, ...(chosen ? { chosen } : {}) });
     }
   };
   const money$ = canSeeClientMoney(store.role);
   const focused = useIsFocused();
+  focusNow.current = focused;
   const linkedNow = !!(m && (inStore?.leadId ?? m.leadId ?? inStore?.propertyId ?? m.propertyId));
   const lift = usePreventRemove(holdsBack() && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
   // one pass per way out (#5478): the router goes back a moment later (its queue), so `exiting` stays set till the screen has left — cleared
@@ -2250,30 +2274,15 @@ function DrawCanvas() {
   // «Готово» (founder 09.11, #698; spec 33 П20.25): the drawing saved, then «Просмотр замера» — the total, the estimate
   // and the list live there now, not under the drawing (#700)
   // one way to the review at a time (#4776): `done` waits for the write, a second press in that wait would open a second review over the first
-  const going = useRef(false);
-  useEffect(() => { if (focused) going.current = false; }, [focused]);
+  // (`leaving`, the same lock as «Смета» and «‹»: it opens again when the canvas is back on the screen)
+  useEffect(() => { if (focused) leaving.current = false; }, [focused]);
   // a new drawing's measurement made by its plan (planBegin.ts): the address names it once the canvas is back on the screen
   useEffect(() => { if (focused && planU) nameIt(); }, [focused, !!planU]);
   const done = async () => {
     const mm = cur.current.m;
-    if (!mm || going.current) return;
-    going.current = true;
-    if (timer.current) clearTimeout(timer.current);
-    try {
-      if (cur.current.canSave) {
-        if ((await saver.flush(mm, toElements(cur.current.drawing, mm.id))) === "failed") {
-          going.current = false;
-          later.current();
-          return void notWritten();
-        }
-        await showSaved();
-        if (leaving.current || !shown.current) return; // «‹» was pressed meanwhile
-      }
-    } catch (e) {
-      going.current = false; // the write refused: the person may press again
-      throw e;
-    }
-    router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(mm.id)}&from=draw` as Href);
+    if (!mm || leaving.current) return;
+    leaving.current = true;
+    if (await save(++pass.current)) router.push(`${moduleHref("gutters", "view")}?m=${encodeURIComponent(mm.id)}&from=draw` as Href);
   };
 
   // on its side (founder 08.11): one strip at the bottom — the card and the toolbar as a row beside it (a column would
@@ -2306,9 +2315,10 @@ function DrawCanvas() {
   // where the drawing ends. On a side the toolbar stands in one row with the chips: it covers its side (its width), the
   // chips only their own height at the bottom
   // #5523: the row over the toolbar comes with a pick and goes with it — the drawing does not move for it
-  const [actH, setActH] = useState(0);
-  const acts = canSave && canDelete && !ghost && !gripping && !on3 && !dimOpen && !planRuler.waits && tool !== "view";
-  const rowH = acts ? actH : 0;
+  const acts = canDelete && !ghost && !gripping && !on3 && !dimOpen && !planRuler.waits && tool !== "view";
+  // (its height is known, so what is measured is told without it in the very same layout: «Весь рисунок» never flashes as it comes)
+  const actsNow = useRef(acts);
+  actsNow.current = acts;
   /** 820 / 1280: room beside the toolbar for the round buttons; none — they stand over it and the drawing is kept clear of them. Counted for ALL of them, whichever
    *  are seen now: «Весь рисунок» coming and going must not change what «the whole» is (it would call itself back) */
   const [turnW, setTurnW] = useState(0);
@@ -2321,10 +2331,10 @@ function DrawCanvas() {
     if (!H || L.colY < 0) return { t: L.header, r: 0, b: 0, l: 0 };
     if (side) {
       const w = L.tbW + space[3];
-      return { t: L.header, b: Math.max(0, H - (L.colY + Math.max(L.sumY, 0) + rowH)), l: at === "left" ? w + ins.left : 0, r: at === "right" ? w + ins.right : 0 };
+      return { t: L.header, b: Math.max(0, H - (L.colY + Math.max(L.sumY, 0))), l: at === "left" ? w + ins.left : 0, r: at === "right" ? w + ins.right : 0 };
     }
-    return { t: L.header, b: Math.max(0, H - L.colY - rowH) + turnH, l: 0, r: 0 };
-  }, [layN, size.h, at, side, ins.left, ins.right, rowH, turnH]);
+    return { t: L.header, b: Math.max(0, H - L.colY) + turnH, l: 0, r: 0 };
+  }, [layN, size.h, at, side, ins.left, ins.right, turnH]);
   coverRef.current = covers;
   useEffect(() => setClear(covers), [covers]);
   // «Прозрачность фото» open: its plate covers neither the photo's bottom nor the ruler (design-review #3557) — the view moves up by what is needed,
@@ -2629,9 +2639,12 @@ function DrawCanvas() {
     commit(followHouse(cur.current.drawing, refillChain(cur.current.drawing, short.flatMap((c) => c.runIds), { ...o, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() })), cur.current.drawing, true);
   };
 
+  /** the parts of the plan under and over the volume: they keep their place and size (the plan's fit and «План» stand on them), unseen, out of reach
+   *  of a finger, the keys and a screen reader (#5399: the toolbar stuck to the top still took presses) */
+  const away3 = on3 ? { pointerEvents: "none" as const, "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const, ...(Platform.OS === "web" ? ({ inert: true } as object) : {}) } : { pointerEvents: "box-none" as const };
   /** the figures and «Проверить N» — ONE plate under the client's name (#5523; #4750): a tap on the figures opens «Просмотр замера», on «Проверить N» — the checks */
-  const sumPlate = (showPlate || showChecks || plateWords) ? (
-    <View pointerEvents={foldRow || on3 ? "none" : "box-none"} style={{ alignItems: "flex-start", opacity: on3 ? 0 : 1 }}>
+  const sumPlate = (showPlate || showChecks || plateWords) && !gripping ? (
+    <View {...away3} {...(foldRow ? { pointerEvents: "none" as const } : {})} style={{ alignItems: "flex-start", opacity: on3 ? 0 : 1 }}>
     {/* #4750 (variant Г, DS §19а): ONE plate — the figures (gutter ft · downspout ft) and «Проверить N» in the same row; a tap on the figures
         opens «Просмотр замера» (the hint «Дальше» — the downspout tool), on «Проверить N» — the checks */}
     <SummaryPlate
@@ -2671,7 +2684,10 @@ function DrawCanvas() {
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const isTurned = (normAngle(turnRad) || 0) !== 0;
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
-  const compassBox = floats && floatAt ? { l: floatAt.x0, t: floatAt.y0, r: floatAt.x1, b: floatAt.y1 } : null;
+  const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
+  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH + space[2];
+  /** the words of the canvas keep clear of them */
+  const compassBox = floats && floatSize.w ? { l: size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: size.w - floatR, b: size.h - floatB } : null;
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
   const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;
   const handPx = inHand && view ? toScreen(view, inHand) : null;
@@ -2714,9 +2730,6 @@ function DrawCanvas() {
   // no line and no plan yet: «Обвести по фото» stands beside «Как рисовать» — the row of «⋯», the same step (#3557)
   const planStart = canSave && m && !planU?.scale ? <PlanStart onPress={() => onWho("plan")} /> : undefined;
   const rulerSeen = planRuler.aim ?? (planNode ? rulerNow : null);
-  /** the parts of the plan under and over the volume: they keep their place and size (the plan's fit and «План» stand on them), unseen, out of reach
-   *  of a finger, the keys and a screen reader (#5399: the toolbar stuck to the top still took presses) */
-  const away3 = on3 ? { pointerEvents: "none" as const, "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" as const, ...(Platform.OS === "web" ? ({ inert: true } as object) : {}) } : { pointerEvents: "box-none" as const };
   const pipe3 = on3 ? Math.round(pipeFeet(settledParts, rules.over.dsPerStory === false)) : 0;
 
   return (
@@ -2799,7 +2812,7 @@ function DrawCanvas() {
               <T v="heading" w="semibold">{t("mod.gutters.draw.title")}</T>
             )}
           </View>
-          {canSave ? (
+          {m ? (
             <View ref={whoRef} collapsable={false} testID="draw-who">
               <IconButton icon="more" label={t("mod.gutters.draw.whoMenu")} onPress={() => { planRuler.hush(); whoRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setWhoAt({ x, y, w, h })); }} />
             </View>
@@ -2965,7 +2978,7 @@ function DrawCanvas() {
         {...away3}
         // its top is where the drawing ends (#1667, «вписать»); its height is the toast's lane above it (#1819)
         onLayout={(e) => {
-          onLay("colY", (l) => l.y)(e);
+          onLay("colY", (l) => l.y + (actsNow.current && !side ? sizes.hitMin : 0))(e);
           setBarH(Math.round(e.nativeEvent.layout.height));
         }}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1, zIndex: foldRow && at !== "top" ? z.dragged : undefined }}
@@ -2978,7 +2991,7 @@ function DrawCanvas() {
           testID="draw-chips-block"
           pointerEvents={foldRow ? "none" : "box-none"}
           onLayout={(e) => {
-            onLay("sumY", (l) => l.y)(e);
+            onLay("sumY", (l) => l.y + (actsNow.current && side ? sizes.hitMin : 0))(e);
             setSumH(Math.round(e.nativeEvent.layout.height));
           }}
           style={[row ? { flex: 1, alignItems: toolsFirst ? "flex-end" : "flex-start", gap: space[2] } : { gap: space[2] }]}
@@ -2997,9 +3010,8 @@ function DrawCanvas() {
         {acts ? (
           <ActionRow
             width={twin ? lay.current.tbW : undefined}
-            onHeight={setActH}
             // 820 / 1280: the length is in the column beside — one place to edit it
-            onLength={!wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
+            onLength={canSave && !wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
             onDelete={doDelete}
             deleteLabel={t(pickedC ? "mod.gutters.draw.cornerSplit" : capPicked ? "mod.gutters.draw.capDelete" : "mod.gutters.draw.delete")}
           />
@@ -3026,11 +3038,11 @@ function DrawCanvas() {
         <View
           testID="draw-float"
           pointerEvents={foldRow ? "none" : "box-none"}
-          onLayout={(e) => { const l = e.nativeEvent.layout; setFloatAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }}
+          onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width), hh = Math.round(e.nativeEvent.layout.height); setFloatSize((o) => (o.w === w && o.h === hh ? o : { w, h: hh })); }}
           style={{
             position: "absolute", flexDirection: "row", alignItems: "center", gap: space[2],
-            right: ins.right + space[3] + panelSide + (side && at === "right" ? lay.current.tbW + space[3] : 0),
-            bottom: beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH + space[2],
+            right: floatR + panelSide,
+            bottom: floatB,
           }}
         >
           {isTurned ? (
@@ -3238,7 +3250,7 @@ function DrawCanvas() {
         }}
       />
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
-      <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} foot={t("mod.gutters.draw.selfSaved")} whole />
+      <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} foot={canSave ? t("mod.gutters.draw.selfSaved") : undefined} whole />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
         {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>

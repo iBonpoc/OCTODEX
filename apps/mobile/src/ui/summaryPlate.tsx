@@ -33,7 +33,6 @@ export function SummaryPlate({
   alert,
   say,
   sayShort,
-  stretch,
 }: {
   /** the stats: `PlateStat`s, or one line of words */
   children?: ReactNode;
@@ -52,8 +51,6 @@ export function SummaryPlate({
   say?: string;
   /** said instead when `say` does not stand in two lines of a narrow plate; none — the words take the plate for the while they are shown, never cut */
   sayShort?: string;
-  /** as wide as what it stands in (the toolbar under it, on a wide screen): one pair of edges, «Проверить N» at the right one */
-  stretch?: boolean;
 }) {
   const { c } = useTheme();
   // the height of a button on this width: 40 on a phone, 36 on a tablet / a computer (DS §7.1, rule 3)
@@ -71,9 +68,9 @@ export function SummaryPlate({
     <View
       testID={testID ? `${testID}-box` : undefined}
       onLayout={(e) => { const x = e.nativeEvent.layout.width; if (filled) setW(x); }}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: stretch ? "stretch" : "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, ...({ userSelect: "none" } as object), borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, ...({ userSelect: "none" } as object), borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
-      {filled || !words ? <View {...off} style={[{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }, stretch ? { flex: 1, justifyContent: "space-between" } : null, hidden]}>
+      {filled || !words ? <View {...off} style={[{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }, hidden]}>
       {children ? (
       <Press
         testID={testID}

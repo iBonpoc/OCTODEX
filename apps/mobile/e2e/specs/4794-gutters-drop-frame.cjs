@@ -4,7 +4,7 @@
  * the edge, read the frame; let go, read the plate — the same rectangle (a pixel or two for the border), the frame no bigger than the plate.
  * Finds things by testID; waits on what it checks.
  */
-const { enableGutters, takeToolbar } = require("../gutters.cjs");
+const { enableGutters, takeToolbar, skipLength } = require("../gutters.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
@@ -14,6 +14,14 @@ exports.run = async (h) => {
   await enableGutters(p);
   await h.go("/module/gutters/draw");
   await tid("draw-toolbar").waitFor({ timeout: 8000 });
+  // a gutter on the canvas: the figures stand in the header then (#5523) — the frame at the top must not count them
+  const b0 = await p.getByTestId("draw-surface").boundingBox();
+  await p.mouse.move(b0.x + b0.width * 0.25, b0.y + b0.height * 0.45);
+  await p.mouse.down();
+  for (let i = 1; i <= 10; i++) await p.mouse.move(b0.x + b0.width * (0.25 + 0.04 * i), b0.y + b0.height * 0.45);
+  await p.mouse.up();
+  await skipLength(p);
+  await tid("draw-summary").waitFor({ timeout: 5000 });
   // the plate's size at rest: the frame of the carried one must not be bigger than the cells it has
   for (const [place, to] of [["right", [vp.width - 8, vp.height / 2]], ["left", [8, vp.height / 2]], ["bottom", [vp.width / 2, vp.height - 8]], ["top", [vp.width / 2, 6]], ["top", [vp.width / 2, 6]]]) {
     const a = await takeToolbar(p);

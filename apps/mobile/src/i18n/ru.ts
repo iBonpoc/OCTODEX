@@ -4172,7 +4172,7 @@ export const ru = {
   "mod.gutters.draw.help.lineMouse": "Второй значок на панели — gutter: проведите мышью по сетке, отпустите и введите длину",
   "mod.gutters.draw.help.zoomMouse": "Ctrl/⌘ + колесо — приблизить",
   "mod.gutters.draw.help.zoomPad": "Тачпад: два пальца — двигать, щипок — приблизить. Мышь: колесо — двигать",
-  "mod.gutters.draw.help.more": "Наведите или держите значок — появится подпись. Эти шаги — под «?» вверху",
+  "mod.gutters.draw.help.more": "Наведите или держите значок — появится подпись. Эти шаги — в «⋯» вверху",
   "mod.gutters.draw.help.moreMenu": "Держите значок — появится подпись. Эти шаги — в «⋯» вверху",
   "mod.gutters.draw.help.q": "Как рисовать",
   "mod.gutters.draw.help.brief": "Чтобы чертёж читался, слов мало: у gutter — длина рядом с линией, у downspout — номер рядом со знаком. Приблизьте — слов станет больше: «D9 · 20′», «№ 4», «guard», «splash guard», куда идёт вода. «Эт 2» пишем со второго этажа — на каждой связной группе gutter хотя бы раз. Два downspout рядом издали — одна рамка «2 DS». Подписи нет — ей не хватило места: приблизьте чертёж или нажмите на деталь. У выбранного downspout видны колена («3 elbow A»), у выбранной линии и угла — «90°». Всё целиком — в «Просмотре замера».\n\nЗнаки: косые штрихи вдоль gutter — там дом, с другой стороны лицо; квадрат или круг — downspout, пустой — outlet; скобка вокруг угла — угол, внутренний и наружный одинаково; щиток у внутреннего угла — splash guard; сетка вдоль линии — guard; черта поперёк конца — End Cap; тонкая серая линия с крестиками — старый gutter, его снимаем; треугольник — у gutter нет downspout.\n\nЦвета: gutter 1 этажа — голубой, 2 — розовый, 3 — фиолетовый, 4 — песочный (в светлой теме — коричневый), со 2 этажа линия двойная; downspout — зелёный.",
@@ -4183,9 +4183,7 @@ export const ru = {
   "mod.gutters.legend.downspout": "downspout {n}′",
   "mod.gutters.legend.guard": "guard {n}′",
   "mod.gutters.legend.old": "демонтаж {n}′",
-  "mod.gutters.three.open3d": "3D",
   "mod.gutters.three.back": "План",
-  "mod.gutters.three.openLong": "Показать дом в 3D",
   "mod.gutters.three.backLong": "Вернуться к чертежу",
   "mod.gutters.three.reset": "Исходный вид",
   "mod.gutters.three.roof": "Крыша условная, пунктир — за домом.",
@@ -5262,9 +5260,7 @@ export const ru = {
   "mod.gutters.draw.ask.ds": "Downspout",
   "mod.gutters.draw.ask.start": "Начать",
   // #4402: the first question of a new drawing — no answer picked
-  "mod.gutters.draw.turn": "Повернуть чертёж",
   "mod.gutters.draw.northUp": "Север вверх",
-  "mod.gutters.draw.northUpHint": "Удерживайте, чтобы вернуть север вверх",
   "mod.gutters.draw.turnTop": "Сверху: {side}",
   "mod.gutters.draw.toolAgain": "{tool} · выбран. Нажмите ещё раз — виды, размер и цвет",
   "mod.gutters.draw.foldTip": "Нажмите ещё раз — виды",
@@ -5294,7 +5290,6 @@ export const ru = {
   "mod.gutters.draw.layer.dsHint": "Значки и подписи downspout",
   // #3557 83-1б-2: «Слои → Чертёж» — the plan under the drawing
   "mod.gutters.plan.show": "Показать фото",
-  "mod.gutters.plan.remove": "Убрать фото",
   "mod.gutters.plan.removed": "Фото убрано",
   "mod.gutters.plan.tooBig": "Фото слишком большое, чтобы сохранить правку. Уберите его и добавьте заново.",
   // #3557 83-1б-2 B: «Обвести по фото» — the source, the crop, the ruler

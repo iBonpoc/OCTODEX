@@ -123,7 +123,9 @@ exports.run = async (h) => {
   await tid("draw-who-plan-dim").click();
   await tid("draw-photo-dim").waitFor({ timeout: 5000 });
   const over = async () => { const [d, r, b] = [await tid("draw-photo-dim").boundingBox(), await line(), await box(p.getByTestId("draw-plan").locator("img"))]; return { panel: Math.round(d.y), ruler: Math.round(r.y + r.height), photo: Math.round(b.y + b.height) }; };
-  if (h.layout.width < 820) await waitFor(async () => { const o = await over(); return o.ruler < o.panel && o.photo <= o.panel + 1; }, "the panel is under the photo and its ruler: " + JSON.stringify(await over()));
+  // (#5523: the window of the photo is higher now — «Заменить» and «Убрать» are in it; a photo taller than the room over it keeps its ruler in sight)
+  const roomFor = async () => { const d = await tid("draw-photo-dim").boundingBox(), sm = await tid("draw-summary").boundingBox(), ph = await box(p.getByTestId("draw-plan").locator("img")); return ph.height <= d.y - sm.y - sm.height; };
+  if (h.layout.width < 820) await waitFor(async () => { const o = await over(); return o.ruler < o.panel && (o.photo <= o.panel + 1 || !(await roomFor())); }, "the panel is under the photo and its ruler: " + JSON.stringify(await over()));
   h.expect((await tid("draw-actions").count()) === 0, "in the place of the row of the picked one, not over it");
   await h.shot("6b-dim");
   await tid("draw-photo-dim-close").getByRole("button").click();

@@ -189,7 +189,7 @@ export function Button({
       {shrink ? <View style={GIVES_WAY} /> : null}
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
-        <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
+        <View style={{ flexShrink: 0, opacity: spinner || saved ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
