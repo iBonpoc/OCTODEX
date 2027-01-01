@@ -57,7 +57,7 @@ exports.run = async (h) => {
   h.expect(!/\$40|Cost|Себестоимость/.test(await view.innerText()), "the line opened: still no cost");
   await h.shot("view");
   const after = await stored();
-  h.expect(JSON.stringify(after) === JSON.stringify(before), `nothing saved, no link made (${JSON.stringify(after.filter((x) => !before.some((y) => y.id === x.id)))})`);
+  h.expect(before.every((x) => JSON.stringify(after.find((y) => y.id === x.id)) === JSON.stringify(x)) && after.filter((x) => !before.some((y) => y.id === x.id)).every((x) => x.status === "draft" && !x.token), `nothing sent, no link made; the estimate itself is a draft that saved itself (#5571) (${JSON.stringify(after.filter((x) => !before.some((y) => y.id === x.id)))})`);
 
   await tid("est-client-view").getByTestId("sheet-close").click();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });

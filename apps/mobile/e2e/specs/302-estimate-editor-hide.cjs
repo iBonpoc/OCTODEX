@@ -21,6 +21,8 @@ exports.run = async (h) => {
     await line.menu(h, id);
   };
   const catalogLen = async () => ((await h.db()).catalog ?? []).length;
+  await h.go("/today");
+  const estBefore = ((await h.db()).estimates ?? []).length; // #5571: counted first — the estimate is made by itself meanwhile
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
 
@@ -80,10 +82,14 @@ exports.run = async (h) => {
   await tid(`est-line-${id}`).click();
   await openMenu(id);
   await tid(`est-act-catalog-${id}`).click();
-  const estBefore = ((await h.db()).estimates ?? []).length;
   await tid("ue-save").click();
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, estBefore, { timeout: 5000 });
+  // (the estimate has saved itself before the item was made: wait for the link, the last save)
+  await p.waitForFunction(() => {
+    const d = JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db, item = d?.catalog.find((x) => x.name === "Courtesy check (тестовые)");
+    return !!item && d.estimates.some((e) => e.doc?.options?.[0]?.lines?.some((l) => l.catalogItemId === item.id));
+  }, null, { timeout: 5000 });
   const db1 = await h.db();
   const made = db1.catalog.find((x) => x.name === "Courtesy check (тестовые)");
   const est = db1.estimates.find((e) => e.doc?.options?.[0]?.lines?.some((l) => l.name === "Courtesy check (тестовые)"));

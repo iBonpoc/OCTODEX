@@ -4,11 +4,13 @@ import { holdOf, saidHold, savesItself, saveWord } from "@/features/estimate/aut
 
 describe("unit:estimateAutosave — which estimate saves itself", () => {
   it("a new one and a draft; never one the client has got, a template, a signed one kept aside", () => {
-    const at = { template: false, aside: false };
+    const at = { template: false, aside: false, gone: false };
     expect([undefined, "draft"].map((status) => savesItself({ ...at, status: status as never }))).toEqual([true, true]);
     for (const status of ["sent", "viewed", "declined", "expired", "awaiting_countersign", "approved"]) expect(savesItself({ ...at, status: status as never })).toBe(false);
-    expect(savesItself({ template: true, aside: false })).toBe(false);
-    expect(savesItself({ template: false, aside: true, status: "draft" })).toBe(false);
+    expect(savesItself({ ...at, template: true })).toBe(false);
+    expect(savesItself({ ...at, aside: true, status: "draft" })).toBe(false);
+    // deleted on another device while it was open: never made again by itself
+    expect(savesItself({ ...at, gone: true })).toBe(false);
   });
 });
 

@@ -512,7 +512,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const typingOf = (row: TotalsRow) => (on: boolean) => setTypingRow((r) => (on ? row : r === row ? null : r));
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   /** #5571: this draft saves itself; what of it is not in the estimate yet, why, and whether this screen has saved it already */
-  const auto = savesItself({ template: !!tplEdit, aside: keptAside, status: existing?.status });
+  const auto = savesItself({ template: !!tplEdit, aside: keptAside, gone: !!openId0 && !existing, status: existing?.status });
   const unsaved = auto && (snap !== opened.snapshot || opened.restored ? !!existing || draftWorthKeeping(held) : !!existing && dirty);
   const [holdUp, setHoldUp] = useState<Hold | null>(null);
   const [savedHere, setSavedHere] = useState(false);
@@ -1623,6 +1623,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     // the open line's «в каталог» is written when the line is left: the way out is that too
     const rowToGo = how !== "rest" && wantCatalog.length > 0;
     if (!auto || !asked || savingRef.current || leaving.current || (!rowToGo && (!unsaved || saves.current.snap === snap))) return true;
+    // the question about the related lines is up: the numbers are saved with its answer
+    if (how === "rest" && linkedHeld.current) return false;
     const live = store.dbNow().estimates.find((e) => e.id === estimateId);
     // sent or signed this very moment: not a draft any more — the screen goes on as with any estimate that went out
     if (live && live.status !== "draft") return false;
@@ -1937,7 +1939,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
   const waitsToGo = store.queue.some((q) => q.saveOf === estimateId);
   const word = saveWord({ unsaved, held: !!holdUp, waits: waitsToGo, online: store.link === "ok", here: savedHere || unsaved, full: drafts.writeFailed });
-  const savedWord = auto && word !== "last" ? (word === "none" ? undefined : t(`as5571.${word}`)) : savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
+  const savedWord = auto && word !== "last" ? (word === "none" ? undefined : word === "phone" && changedAfterSend ? t("uns5381.onPhone") /* beside «Изменена после отправки» the longer words would be cut to «сохранено…» */ : t(`as5571.${word}`)) : savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
   // the pinned bar's ONE main step (direction 20.11 §3, the founder 21.11 #2350: «большая кнопка всегда светится, перекрывает» —

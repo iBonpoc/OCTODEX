@@ -103,7 +103,7 @@ exports.run = async (h) => {
   await qty(work).fill("6");
   await line.save(h);
   await ask().waitFor({ timeout: 8000 });
-  h.expect((await est(eid)).doc.options[0].lines.find(WORK).quantity === work.quantity, "С4: nothing is saved before the answer");
+  h.expect((await est(eid)).doc.options[0].lines.find(WORK).quantity !== "6", "С4: nothing is saved before the answer");
   await tid("est-linked-change").click();
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction(([k, i, l]) => String(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.find((x) => x.id === l).quantity) === "18", [KEY, eid, elbow.id], { timeout: 8000 });
@@ -211,7 +211,9 @@ exports.run = async (h) => {
   h.expect(String(two[1].lines.find(ELBOW).quantity) === "27" && String(two[1].lines.find(WORK).quantity) === "9", "С9: the second option is as it was");
 
   // С10: a loss already there, more downspouts — a deeper one
-  await reset((e) => { for (const l of e.doc.options[0].lines) Object.assign(l, { unitPriceCents: 100, unitCostCents: ELBOW(l) ? 90000 : 50 }); });
+  // (#5571: a draft saves itself and asks neither about its loss nor at «×» — these are of one the client has)
+  const atClient = (e) => Object.assign(e, { status: "sent", sentAt: new Date().toISOString() });
+  await reset((e) => { atClient(e); for (const l of e.doc.options[0].lines) Object.assign(l, { unitPriceCents: 100, unitCostCents: ELBOW(l) ? 90000 : 50 }); });
   await qty(work).fill("10");
   await line.save(h);
   await ask().waitFor({ timeout: 8000 });
@@ -235,7 +237,7 @@ exports.run = async (h) => {
   h.expect(!JSON.stringify((await est(eid)).doc).includes('"linked"') && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", "С12: all of the estimate as it was");
 
   // С11
-  await reset();
+  await reset(atClient);
   await qty(work).fill("8");
   await tid("est-menu").getByRole("button").first().click();
   await tid("est-menu-client").waitFor({ timeout: 8000 });
@@ -260,7 +262,7 @@ exports.run = async (h) => {
 
   // С13
   for (const [answer, ms] of [["change", 20], ["change", 150], ["keep", 20], ["keep", 150]]) {
-    await reset();
+    await reset(atClient);
     await typeQty(8);
     await settle(p);
     const b = await tid(`est-linked-${answer}`).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2];

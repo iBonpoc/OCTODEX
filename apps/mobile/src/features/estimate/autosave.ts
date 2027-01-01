@@ -9,8 +9,9 @@ import type { EstimateStatus } from "@/data/types";
 /** rest after the last change; also how often a save that could not go is tried again */
 export const AUTOSAVE_MS = 2000;
 
-/** the estimate is saved by itself here: a new one or a draft. `aside` — a signed one is shown, its edits wait («Оставить черновик») */
-export const savesItself = (p: { template: boolean; aside: boolean; status?: EstimateStatus }): boolean => !p.template && !p.aside && (p.status === undefined || p.status === "draft");
+/** the estimate is saved by itself here: a new one or a draft. `gone` — it was there and is not (deleted on another device, not read yet): never made
+ *  again by itself. `aside` — a signed one is shown, its edits wait («Оставить черновик») */
+export const savesItself = (p: { template: boolean; aside: boolean; gone: boolean; status?: EstimateStatus }): boolean => !p.template && !p.aside && !p.gone && (p.status === undefined || p.status === "draft");
 
 /**
  * why the edits are on the phone only: a number that is not one · the open line has no name · no client · no address · no lines · the lead's client

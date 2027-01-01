@@ -15,6 +15,6 @@ describe("the help of the edits line (#2423)", () => {
   });
   it("the line is not shown while the phone fails to keep the edits", () => {
     const src = readFileSync(join(__dirname, "../src/app/estimate/new.tsx"), "utf8");
-    expect(src).toMatch(/existing && \(dirty \|\| changedSaid\) && !signed && !keptAside && !drafts\.writeFailed \? \(\s*<View testID=\{changedSaid \? "k1-changed" : "k1-unsaved"\}>/);
+    expect(src).toMatch(/existing && \(\(dirty && !auto\) \|\| changedSaid\) && !signed && !keptAside && !drafts\.writeFailed \? \(\s*<View testID=\{changedSaid \? "k1-changed" : "k1-unsaved"\}>/);
   });
 });
