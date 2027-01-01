@@ -2309,8 +2309,10 @@ function DrawCanvas() {
   const [actH, setActH] = useState(0);
   const acts = canSave && canDelete && !ghost && !gripping && !on3 && !dimOpen && !planRuler.waits && tool !== "view";
   const rowH = acts ? actH : 0;
-  /** 820 / 1280: room beside the toolbar for the round buttons (`floatW`); none — they stand over it and the drawing is kept clear of them */
-  const [floatW, setFloatW] = useState(0);
+  /** 820 / 1280: room beside the toolbar for the round buttons; none — they stand over it and the drawing is kept clear of them. Counted for ALL of them, whichever
+   *  are seen now: «Весь рисунок» coming and going must not change what «the whole» is (it would call itself back) */
+  const [turnW, setTurnW] = useState(0);
+  const floatW = turnW > 0 ? turnW + 2 * (component.button.phone + space[2]) : 0;
   const beside = wide && place === "bottom" && floatW > 0 && lay.current.tbW > 0 && (win.width - panelSide - lay.current.tbW) / 2 >= floatW + space[3] + space[2];
   const turnH = wide && place === "bottom" && floatW > 0 && !beside ? component.button.md + space[2] : 0;
   const covers = useMemo((): Insets => {
@@ -2667,7 +2669,9 @@ function DrawCanvas() {
   const flashOf = flash && !lifted && !ghost ? pickShape(scene, selected, pickedCorner, pickedSign) : null;
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
-  const compassBox = floatAt && { l: floatAt.x0, t: floatAt.y0, r: floatAt.x1, b: floatAt.y1 };
+  const isTurned = (normAngle(turnRad) || 0) !== 0;
+  const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
+  const compassBox = floats && floatAt ? { l: floatAt.x0, t: floatAt.y0, r: floatAt.x1, b: floatAt.y1 } : null;
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
   const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;
   const handPx = inHand && view ? toScreen(view, inHand) : null;
@@ -3018,22 +3022,22 @@ function DrawCanvas() {
       {/* #5523: at the bottom right, near the thumb, and only when there is something to press: the compass (#4101) — while the view is turned, a press is north up
           again (two fingers turn a phone's drawing: founder 31.12 «нужна ли она, если я могу это руками делать»); the turn by 90° (#4161) — 820 / 1280, where there is
           a mouse; «Весь рисунок» (#4750) — while the view is away from the whole drawing */}
-      {drawing.runs.length && view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || (normAngle(turnRad) || 0) !== 0) ? (
+      {floats ? (
         <View
           testID="draw-float"
           pointerEvents={foldRow ? "none" : "box-none"}
-          onLayout={(e) => { const l = e.nativeEvent.layout; setFloatW(Math.round(l.width)); setFloatAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }}
+          onLayout={(e) => { const l = e.nativeEvent.layout; setFloatAt((o) => (o && o.x0 === l.x && o.y0 === l.y && o.x1 === l.x + l.width && o.y1 === l.y + l.height ? o : { x0: l.x, y0: l.y, x1: l.x + l.width, y1: l.y + l.height })); }}
           style={{
             position: "absolute", flexDirection: "row", alignItems: "center", gap: space[2],
             right: ins.right + space[3] + panelSide + (side && at === "right" ? lay.current.tbW + space[3] : 0),
             bottom: beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH + space[2],
           }}
         >
-          {(normAngle(turnRad) || 0) !== 0 ? (
+          {isTurned ? (
             <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} accessibilityValue={{ text: t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) }) }} onPress={turnNorth} /></View>
           ) : null}
           {wide ? (
-            <View testID="draw-turn">{device === "desktop" ? <Button variant="over" icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} /> : <IconButton icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} />}</View>
+            <View testID="draw-turn" onLayout={(e) => setTurnW(Math.round(e.nativeEvent.layout.width))}>{device === "desktop" ? <Button variant="over" icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} /> : <IconButton icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} />}</View>
           ) : null}
           {away ? <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size, turnRad)); }} /></View> : null}
         </View>
