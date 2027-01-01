@@ -6,7 +6,11 @@
 import { INTAKE_URL } from "@/cloud/intake";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "./intakeSettings";
 
-export const THUMBTACK_PAGE = "https://www.thumbtack.com/pro/webhooks/create";
+/** Thumbtack's pages, in one place. `hooks` — where an existing webhook is changed: its address is not known yet, so the same page */
+export const THUMBTACK_PAGES = {
+  create: "https://www.thumbtack.com/pro/webhooks/create",
+  hooks: "https://www.thumbtack.com/pro/webhooks/create",
+} as const;
 /** after this long without anything: «Лид пока не пришёл» with what to check (the checking goes on) */
 export const WAIT_MS = 2 * 60_000;
 /** how often the screen asks the server while it waits */
@@ -32,8 +36,29 @@ export const LINK_TAIL = 9;
 export const thumbtackSource = <S extends { id: string; name: string }>(sources: readonly S[]): S | undefined =>
   sources.find((s) => s.name.trim().toLowerCase() === "thumbtack");
 
-export const thumbtackEndpoints = (eps: readonly IntakeEndpoint[], sourceId: string | undefined) =>
-  eps.filter((e) => e.kind === "webhook" && e.sourceId === sourceId);
+/**
+ * A way in made by this screen: a webhook of the source «Thumbtack» with `sms_consent_enabled` on. A webhook's requests never carry
+ * a consent (lead-intake handler), so the switch does nothing to them, and nothing else sets it on a webhook: it is the screen's mark.
+ * A key made for Zapier with the source «Thumbtack» has no mark and stays in «Приём заявок». `savedId` — the one this phone has just made.
+ */
+export const isPageWay = (e: IntakeEndpoint, sourceId: string | undefined, savedId?: string) =>
+  e.kind === "webhook" && e.sourceId === sourceId && (e.smsConsent || e.id === savedId);
+
+/** the link kept on the phone is the present link of this way in (the server keeps its last characters) */
+export const linkFits = (saved: SavedLink | null, e: Pick<IntakeEndpoint, "id" | "tokenHint">): saved is SavedLink =>
+  !!saved && saved.endpointId === e.id && !!e.tokenHint && saved.token.endsWith(e.tokenHint);
+
+/** a link is made by itself only when the server has just said the company has no way in of this screen, and nothing was refused */
+export const mayMakeLink = (x: { director: boolean; loaded: boolean; failed: boolean; refused: boolean; online: boolean; ways: number }) =>
+  x.director && x.loaded && !x.failed && !x.refused && x.online && x.ways === 0;
+
+/** why the server did not make a link */
+export function refusalKey(message: string): "tt.no.limit" | "tt.no.forbidden" | "tt.no.offline" | "tt.no.server" {
+  if (/too many ways/i.test(message)) return "tt.no.limit";
+  if (/forbidden|permission/i.test(message)) return "tt.no.forbidden";
+  if (/fetch|network|offline/i.test(message)) return "tt.no.offline";
+  return "tt.no.server";
+}
 
 const time = (iso: string | undefined) => (iso ? Date.parse(iso) : 0);
 
@@ -51,14 +76,15 @@ export function latestSignal(signals: readonly IntakeSignal[], ids: readonly str
 export const cameSince = (latest: IntakeSignal | undefined, baseline: string | undefined): latest is IntakeSignal =>
   !!latest && time(latest.at) > time(baseline);
 
-/** a way in as the screen judges it: when its link was made anew and what became of the link before (owner / admin only) */
+/** a way in as the screen judges it: on or off, when its link was made anew and what became of the link before */
 export interface Way {
   id: string;
   rotatedAt?: string;
   old: OldLink["state"];
+  enabled: boolean;
 }
 
-/** the signal is of the present link: nothing says otherwise (the office has no `rotatedAt`), or it came after the link was made */
+/** the signal is of the present link: it came after the link was made */
 const afterRotation = (s: IntakeSignal, ways: readonly Way[]) => {
   const at = ways.find((w) => w.id === s.endpointId)?.rotatedAt;
   return !at || time(s.at) > time(at);
@@ -87,35 +113,44 @@ export function lastLeadEvent(events: readonly IntakeEvent[], ids: readonly stri
 
 /**
  * The state of the connection, the worst first:
- * `dead` — the link before ended and nothing came by the new one; `unreadable` — what came was not understood, never «Работает»;
- * `viaOld` — leads come by the link before; `renew` — «a new link» was made and the one before still works; `stale`, `working`;
+ * `disabled` — every way in is switched off; `dead` — the link before ended, nothing came by the new one and no other way in works;
+ * `unreadable` — what came was not understood; `viaOld` — leads come by the link before; `renew` — «a new link» was made and the one
+ * before still works; `noLead` — only messages or reviews have come, no lead and no test of one: not «Работает»; `stale`, `working`;
  * `off` — nothing has come by a present link.
  */
-export type Health = "dead" | "unreadable" | "viaOld" | "renew" | "stale" | "working" | "off";
+export type Health = "disabled" | "dead" | "unreadable" | "viaOld" | "renew" | "noLead" | "stale" | "working" | "off";
 
 export interface Connection {
   health: Health;
-  /** the way in the state is about: its new link is the one to paste */
+  /** the way in the state is about */
   wayId?: string;
   /** the newest signal of these ways in */
   latest?: IntakeSignal;
 }
 
-/** `ways` — the company's Thumbtack ways in (empty for the office, which judges by the signals alone: `all`) */
-export function connectionOf(x: { ways: readonly Way[]; signals: readonly IntakeSignal[]; all?: boolean; stale: boolean }): Connection {
-  const ids = x.all ? null : x.ways.map((w) => w.id);
+/** `ways` — the company's ways in made by this screen (the office cannot read them and is told nothing of the state) */
+export function connectionOf(x: { ways: readonly Way[]; signals: readonly IntakeSignal[]; stale: boolean; /** a lead has come by these ways in (the journal) */ led?: boolean }): Connection {
+  const on = x.ways.filter((w) => w.enabled);
+  if (x.ways.length && !on.length) return { health: "disabled", wayId: x.ways[0]!.id, latest: latestSignal(x.signals, x.ways.map((w) => w.id)) };
+  const ids = on.map((w) => w.id);
   const latest = latestSignal(x.signals, ids);
-  const dead = x.ways.find((w) => w.old === "expired");
-  if (dead) return { health: "dead", wayId: dead.id, latest };
-  const current = !!latest && (!!latest.byOldLink || afterRotation(latest, x.ways));
-  if (latest?.kind === "unknown" && current) return { health: "unreadable", wayId: latest.endpointId, latest };
-  // the link before is over for good (`none`): a mark of it is of the past
-  if (latest?.byOldLink && x.ways.find((w) => w.id === latest.endpointId)?.old !== "none") return { health: "viaOld", wayId: latest.endpointId, latest };
+  const current = x.signals.filter((s) => ids.includes(s.endpointId) && afterRotation(s, on));
+  const understood = current.filter((s) => s.kind !== "unknown");
+  const dead = on.find((w) => w.old === "expired");
+  if (dead && !understood.some((s) => on.find((w) => w.id === s.endpointId)?.old !== "expired")) return { health: "dead", wayId: dead.id, latest };
+  const of = on.find((w) => w.id === latest?.endpointId);
+  if (latest?.kind === "unknown" && (latest.byOldLink || afterRotation(latest, on))) return { health: "unreadable", wayId: latest.endpointId, latest };
+  // the link before is over: a mark of it is of the past
+  if (latest?.byOldLink && of?.old === "works") return { health: "viaOld", wayId: latest.endpointId, latest };
   // a way in that has been used, its link made anew, nothing by the new one yet
-  const renew = x.ways.find((w) => w.old === "works" && x.signals.some((s) => s.endpointId === w.id) && !x.signals.some((s) => s.endpointId === w.id && !s.byOldLink && afterRotation(s, x.ways)));
+  const renew = on.find((w) => w.old === "works" && x.signals.some((s) => s.endpointId === w.id) && !x.signals.some((s) => s.endpointId === w.id && !s.byOldLink && afterRotation(s, on)));
   if (renew) return { health: "renew", wayId: renew.id, latest };
-  const connected = x.signals.some((s) => (!ids || ids.includes(s.endpointId)) && s.kind !== "unknown" && afterRotation(s, x.ways));
-  return { health: connected ? (x.stale ? "stale" : "working") : "off", wayId: latest?.endpointId, latest };
+  // a link stopped at once and made anew («Новая ссылка»): until the first request by it this way in is to be set up again
+  const cut = on.find((w) => w.rotatedAt && w.old === "none" && x.signals.some((s) => s.endpointId === w.id) && !x.signals.some((s) => s.endpointId === w.id && afterRotation(s, on)));
+  if (cut) return { health: "off", wayId: cut.id, latest };
+  if (!understood.length) return { health: "off", wayId: latest?.endpointId, latest };
+  if (!x.led && !understood.some((s) => s.kind === "lead" || s.kind === "other")) return { health: "noLead", wayId: latest?.endpointId, latest };
+  return { health: x.stale ? "stale" : "working", wayId: latest?.endpointId, latest };
 }
-/** the states where a link must be at hand to paste (made when there is none) */
+/** the states where the new link is to be pasted */
 export const needsLink = (h: Health) => h === "off" || h === "dead" || h === "viaOld" || h === "renew";

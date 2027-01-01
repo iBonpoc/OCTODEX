@@ -24,7 +24,7 @@ export function PartsGuide() {
         <GuidePicture source={p.source} ratio={p.ratio} rings={p.rings} marks={CHECK_MARKS.map((m) => ({ ...m, label: t(m.yes ? "tt.mark" : "tt.noMark") }))} alt={t("tt.alt.checks")} onPress={() => toast.show(t("tt.pictureOnly"))} />
       </GuideStep>
       <GuideStep skip title={t("tt.skip")}>
-        <LinkRow label={t("tt.yourLink")} value={SAMPLE} tail={9} copyLabel={t("tt.copy")} copyText onCopy={() => toast.show(t("tt.copied"))} />
+        <LinkRow label={t("tt.yourLink")} value={SAMPLE} tail={9} copyLabel={t("tt.copy")} />
       </GuideStep>
       <WaitNote label={t("tt.waiting")} />
       <GuideNote tone="warn" title={t("tt.unreadableTitle")} text={t("tt.unreadable")} />

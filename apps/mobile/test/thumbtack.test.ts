@@ -4,15 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/intake", () => ({ INTAKE_URL: "https://x.test/functions/v1/lead-intake" }));
 
 import {
-  connectionOf, linkSpent, needsLink, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
+  connectionOf, isPageWay, linkFits, mayMakeLink, refusalKey, linkSpent, needsLink, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
 } from "@/features/thumbtack";
 import type { IntakeSignal } from "@/features/intakeSettings";
 
 const at = (h: number) => new Date(Date.UTC(2027, 0, 10, h)).toISOString();
 const sig = (h: number, more: Partial<IntakeSignal> = {}): IntakeSignal => ({ endpointId: "e1", kind: "other", at: at(h), ...more });
-const way = (more: Partial<Way> = {}): Way => ({ id: "e1", old: "none", ...more });
-const of = (signals: IntakeSignal[], ways: Way[] = [way()], more: { all?: boolean; stale?: boolean } = {}) =>
-  connectionOf({ ways, signals, all: more.all, stale: !!more.stale }).health;
+const way = (more: Partial<Way> = {}): Way => ({ id: "e1", old: "none", enabled: true, ...more });
+const of = (signals: IntakeSignal[], ways: Way[] = [way()], more: { stale?: boolean; led?: boolean } = {}) =>
+  connectionOf({ ways, signals, led: more.led, stale: !!more.stale }).health;
 
 describe("the state of the connection", () => {
   it("nothing has come — not connected, however often it was opened", () => {
@@ -31,13 +31,13 @@ describe("the state of the connection", () => {
     // a way in never used has nothing to keep working
     expect(of([], [way({ rotatedAt: at(6), old: "works" })])).toBe("off");
   });
-  it("leads come by the link before — said so, for the office too", () => {
+  it("leads come by the link before — said so", () => {
     expect(of([sig(7, { kind: "lead", byOldLink: true })], [way({ rotatedAt: at(6), old: "works" })])).toBe("viaOld");
-    expect(of([sig(7, { byOldLink: true })], [], { all: true })).toBe("viaOld");
   });
   it("the link before ended and nothing by the new one — the worst of all", () => {
     expect(of([sig(5)], [way({ rotatedAt: at(6), old: "expired" })])).toBe("dead");
-    expect(of([sig(7)], [way(), way({ id: "e2", old: "expired" })])).toBe("dead");
+    // another way in works: not dead
+    expect(of([sig(7)], [way(), way({ id: "e2", old: "expired" })])).toBe("working");
   });
   it("something not understood — never «Работает»", () => {
     expect(of([sig(5), sig(7, { kind: "unknown" })])).toBe("unreadable");
@@ -49,11 +49,59 @@ describe("the state of the connection", () => {
   });
   it("the Zapier webhook's signals are not Thumbtack's", () => {
     expect(of([sig(5, { endpointId: "zapier" })])).toBe("off");
-    expect(of([sig(5, { endpointId: "zapier" })], [], { all: true })).toBe("working");
   });
   it("a link is needed where it is still to be pasted", () => {
     expect(["off", "dead", "viaOld", "renew"].every((h) => needsLink(h as never))).toBe(true);
     expect(["working", "stale", "unreadable"].some((h) => needsLink(h as never))).toBe(false);
+  });
+});
+
+describe("a link stopped at once", () => {
+  it("is to be pasted, even while another profile works", () => {
+    const signals = [sig(5), sig(7, { endpointId: "e2" })];
+    expect(connectionOf({ ways: [way({ rotatedAt: at(6) }), way({ id: "e2" })], signals, stale: false })).toMatchObject({ health: "off", wayId: "e1" });
+  });
+});
+
+describe("switched off, messages only", () => {
+  it("a switched off way in is not «Работает»", () => {
+    expect(of([sig(5)], [way({ enabled: false })])).toBe("disabled");
+    expect(of([sig(5)], [way({ enabled: false }), way({ id: "e2" })])).toBe("off");
+  });
+  it("only messages or reviews — connected, no leads yet", () => {
+    expect(of([sig(5, { kind: "message" }), sig(6, { kind: "review" })])).toBe("noLead");
+    expect(of([sig(5, { kind: "message" })], [way()], { led: true })).toBe("working");
+    expect(of([sig(5, { kind: "message" }), sig(6, { kind: "lead" })])).toBe("working");
+  });
+});
+
+describe("opening the screen never changes a key", () => {
+  const x = { director: true, loaded: true, failed: false, refused: false, online: true, ways: 0 };
+  it("makes the first link only; a refusal is not asked again by itself", () => {
+    expect(mayMakeLink(x)).toBe(true);
+    expect(mayMakeLink({ ...x, ways: 1 })).toBe(false);
+    expect(mayMakeLink({ ...x, refused: true })).toBe(false);
+    expect(mayMakeLink({ ...x, loaded: false })).toBe(false);
+    expect(mayMakeLink({ ...x, director: false })).toBe(false);
+  });
+  it("names why the server refused", () => {
+    expect(refusalKey("too many ways in")).toBe("tt.no.limit");
+    expect(refusalKey("forbidden")).toBe("tt.no.forbidden");
+    expect(refusalKey("TypeError: Failed to fetch")).toBe("tt.no.offline");
+    expect(refusalKey("boom")).toBe("tt.no.server");
+  });
+  it("a Zapier key with the source «Thumbtack» is not this screen's", () => {
+    const ep = { id: "e1", kind: "webhook" as const, sourceId: "s", smsConsent: false };
+    expect(isPageWay(ep as never, "s")).toBe(false);
+    expect(isPageWay({ ...ep, smsConsent: true } as never, "s")).toBe(true);
+    expect(isPageWay(ep as never, "s", "e1")).toBe(true);
+    expect(isPageWay({ ...ep, smsConsent: true, kind: "form" } as never, "s")).toBe(false);
+  });
+  it("another or an older link kept on the phone is not shown", () => {
+    const saved = { endpointId: "e1", token: "invented-abcd" };
+    expect(linkFits(saved, { id: "e1", tokenHint: "abcd" })).toBe(true);
+    expect(linkFits(saved, { id: "e1", tokenHint: "zzzz" })).toBe(false);
+    expect(linkFits(saved, { id: "e2", tokenHint: "abcd" })).toBe(false);
   });
 });
 

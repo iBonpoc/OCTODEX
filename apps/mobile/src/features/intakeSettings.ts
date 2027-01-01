@@ -17,6 +17,7 @@ export interface IntakeEndpoint {
   captcha: boolean;
   dailyLimit: number;
   rotatedAt?: string;
+  createdAt?: string;
 }
 export interface IntakeEvent {
   id: string;
@@ -118,6 +119,7 @@ export function endpointFromRow(r: Record<string, unknown>): IntakeEndpoint {
     tokenHint: String(r.token_hint ?? ""), sourceId: String(r.source_id), enabled: r.enabled === true,
     smsConsent: r.sms_consent_enabled === true, captcha: r.captcha_required === true,
     dailyLimit: Number(r.daily_limit ?? 100), rotatedAt: typeof r.rotated_at === "string" ? r.rotated_at : undefined,
+    createdAt: typeof r.created_at === "string" ? r.created_at : undefined,
   };
 }
 

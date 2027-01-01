@@ -1,8 +1,8 @@
 /**
  * «Компания → Лиды → Thumbtack», /company/intake/thumbtack (#5582; DS §8.14): the contractor pastes one link on Thumbtack's «Create a webhook» page, and
- * leads come into GoRix by themselves. The link is made by the server when the steps are opened and kept on the phone only
- * until the first request comes by it; «Работает» is said by the server's mark of that request, never by a press.
- * The director (owner / admin) connects; the office sees the state, without buttons; the technician has no way here.
+ * leads come into GoRix by themselves. Opening the screen never changes a key: it may only make the company's first one; another
+ * link — by a confirmed press. The link is kept on the phone only until the first request comes by it; «Работает» is said by the server's mark of that request, never by a press.
+ * The director (owner / admin) connects; the office is told the owner sees the state; the technician has no way here.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, View } from "react-native";
@@ -13,14 +13,15 @@ import { usePersistentState } from "@/data/persist";
 import { useAuth } from "@/cloud/auth";
 import { useI18n } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint } from "@/cloud/intakeSettings";
+import { createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "@/features/intakeSettings";
 import {
-  cameSince, connectionOf, lastLeadEvent, latestSignal, LINK_TAIL, linkSpent, needsLink, phaseOf, POLL_MS, staleDays, THUMBTACK_PAGE,
-  thumbtackEndpoints, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
+  cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkFits, linkSpent, mayMakeLink, needsLink, phaseOf, POLL_MS, refusalKey,
+  staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
 } from "@/features/thumbtack";
 import { copyChecked } from "@/features/copyChecked";
 import { openPage } from "@/features/openPage";
+import { finePointer } from "@/ui/pointer";
 import { THUMBTACK_PREFIX } from "@/features/thumbtackKey";
 import { CHECK_MARKS, PICTURES, type PagePicture } from "@/features/thumbtackPictures";
 import { Button } from "@/ui/controls";
@@ -31,7 +32,7 @@ import { ActionRow } from "@/ui/multiValueField";
 import { useToast } from "@/ui/overlays";
 import { Icon, T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
-import { Card, CardList, Empty } from "@/ui/surfaces";
+import { Card, Empty } from "@/ui/surfaces";
 import { GuideScreen } from "@/ui/templates";
 
 interface Loaded {
@@ -59,23 +60,23 @@ export function ThumbtackScreen() {
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [noCopy, setNoCopy] = useState(false);
+  /** «failed» — the link was not copied: «Скопировать» is the main button; «byHand» — copied by it: Thumbtack is next */
+  const [noCopy, setNoCopy] = useState<"no" | "failed" | "byHand">("no");
   const [show, setShow] = useState<"none" | "steps" | "add">("none");
   /** «Не приходят? Проверить»: waiting for something newer than what was there */
   const [check, setCheck] = useState<{ baseline?: string; openedAt: number } | null>(null);
-  /** what came while this screen waited — «Работает» with «К лидам» */
+  /** what came while this screen waited — «Работает» with «Открыть лид» / «К лидам» */
   const [arrived, setArrived] = useState<IntakeSignal | null>(null);
+  /** the server did not make a link: why, and the same step again — only by a press */
+  const [refused, setRefused] = useState<{ why: ReturnType<typeof refusalKey>; again: () => void } | null>(null);
   const latch = useRef(false);
 
   const load = useCallback(async () => {
-    if (!cloud || !companyId) return;
+    // the office cannot read the ways in: nothing to ask, nothing of another way in to show
+    if (!cloud || !companyId || !director) return;
     try {
-      const [signals, events, endpoints] = await Promise.all([
-        listSignals(companyId),
-        listEvents(companyId),
-        director ? listEndpoints(companyId) : Promise.resolve([]),
-      ]);
-      const old = Object.fromEntries(await Promise.all(thumbtackEndpoints(endpoints, source?.id).map(async (e) => [e.id, (await oldLink(e.id)).state] as const)));
+      const [signals, events, endpoints] = await Promise.all([listSignals(companyId), listEvents(companyId), listEndpoints(companyId)]);
+      const old = Object.fromEntries(await Promise.all(endpoints.filter((e) => e.kind === "webhook" && e.sourceId === source?.id).map(async (e) => [e.id, (await oldLink(e.id)).state] as const)));
       setData({ signals, events, endpoints, old });
       setFailed(false);
     } catch {
@@ -91,27 +92,40 @@ export function ThumbtackScreen() {
     return () => sub.remove();
   }, [load]);
 
-  const mine = director ? thumbtackEndpoints(data?.endpoints ?? [], source?.id) : [];
-  const ids = director ? mine.map((e) => e.id) : null;
-  const ways: Way[] = mine.map((e) => ({ id: e.id, rotatedAt: e.rotatedAt, old: data?.old[e.id] ?? "none" }));
+  const mine = (data?.endpoints ?? []).filter((e) => isPageWay(e, source?.id, saved?.endpointId));
+  const ids = mine.map((e) => e.id);
+  const signals = data?.signals ?? [];
+  const ways: Way[] = mine.map((e) => ({ id: e.id, rotatedAt: e.rotatedAt, old: data?.old[e.id] ?? "none", enabled: e.enabled }));
   const lastLead = lastLeadEvent(data?.events ?? [], ids);
-  const leadAt = lastLead?.at ?? latestSignal(data?.signals ?? [], ids, "lead")?.at;
+  const leadAt = lastLead?.at ?? latestSignal(signals, ids, "lead")?.at;
   const days = staleDays(leadAt, now);
-  const { health, latest, wayId } = connectionOf({ ways, signals: data?.signals ?? [], all: !director, stale: days !== null });
-  // the link kept on this phone, when it is of the way in the state is about (or of any, when the state names none)
-  const target = saved && mine.some((e) => e.id === saved.endpointId) && (!wayId || saved.endpointId === wayId || health === "off" || health === "working" || health === "stale") ? saved : null;
+  const { health, latest, wayId } = connectionOf({ ways, signals, stale: days !== null, led: !!lastLead });
+  const connected = health === "working" || health === "stale" || health === "noLead";
+  const adding = show === "add" && connected;
+  /** the link kept on this phone — only while it is the present link of a way in (never an older or another one) */
+  const fits = mine.find((e) => linkFits(saved, e));
+  const kept = fits && saved ? saved : null;
+  /** …and the one to show: to be pasted now */
+  const target = kept && (adding || (needsLink(health) && (!wayId || kept.endpointId === wayId))) ? kept : null;
+  const way = mine.find((e) => e.id === wayId) ?? mine.find((e) => e.enabled) ?? mine[0];
+
+  // the mark of this screen did not reach the server when the link was made: once more
+  const unmarked = fits && !fits.smsConsent ? fits.id : undefined;
+  useEffect(() => {
+    if (unmarked) void setEndpoint(unmarked, { smsConsent: true }).catch(() => {});
+  }, [unmarked]);
 
   // the first request by the saved link has come: the link leaves the phone
-  const targetCame = target ? latestSignal(data?.signals ?? [], [target.endpointId]) : undefined;
-  const spent = !!target && linkSpent(target, data?.signals ?? [], ways);
+  const keptCame = kept ? latestSignal(signals, [kept.endpointId]) : undefined;
+  const spent = !!kept && linkSpent(kept, signals, ways);
   useEffect(() => {
-    if (!spent || !targetCame || !target) return;
+    if (!spent || !keptCame || !kept) return;
     // long after it was opened — no «just came»: the screen simply says how the connection is
-    if (targetCame.kind !== "unknown" && target.openedAt && Date.now() - target.openedAt < WAIT_MS * 5) setArrived(targetCame);
+    if (keptCame.kind !== "unknown" && kept.openedAt && Date.now() - kept.openedAt < WAIT_MS * 5) setArrived(keptCame);
     setSaved(null);
     setShow("none");
     setCheck(null);
-    setNoCopy(false);
+    setNoCopy("no");
   }, [spent]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!check || !cameSince(latest, check.baseline) || latest.kind === "unknown") return;
@@ -119,60 +133,109 @@ export function ThumbtackScreen() {
     setCheck(null);
   }, [latest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the link is made when the steps are opened, so that «Скопировать и открыть» is one press
-  const wantLink = director && !!data && !failed && savedReady && !!source && !target && (needsLink(health) || show === "add") && store.online;
-  const makeLink = useCallback(async () => {
+  /** a new way in: by itself only when the server has none of this screen's; «one more profile» — by its press */
+  const make = useCallback(async (how: "first" | "add") => {
     if (!companyId || !source || latch.current) return;
     latch.current = true;
+    setRefused(null);
     try {
-      // a way in nothing has come by is used again (its old link keeps working until the first request by the new one)
-      const spare = mine.find((e) => e.id === wayId) ?? mine.find((e) => e.enabled && !latestSignal(data?.signals ?? [], [e.id]));
-      // «one more profile» never takes the way in that already works
-      const own = show === "add" ? mine.find((e) => e.enabled && !latestSignal(data?.signals ?? [], [e.id])) : spare;
-      const r = own ? await rotateEndpoint(own.id, { keepOld: true }) : await createEndpoint(companyId, "webhook", source.id);
-      const next = { endpointId: r.id, token: r.token };
-      setSaved(next);
+      // the fresh answer of the server, not what the screen holds
+      if (how === "first" && (await listEndpoints(companyId)).some((e) => isPageWay(e, source.id))) return await load();
+      const r = await createEndpoint(companyId, "webhook", source.id);
+      setSaved({ endpointId: r.id, token: r.token });
+      await setEndpoint(r.id, { smsConsent: true }).catch(() => {});
       await load();
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setRefused({ why: refusalKey(e instanceof Error ? e.message : ""), again: () => void make(how) });
     } finally {
       latch.current = false;
     }
-  }, [companyId, source, mine, data, load, setSaved, show, wayId]);
+  }, [companyId, source, load, setSaved]);
+  // opening the screen never changes a key: the only thing it may do is make the company's first one
+  const wantFirst = mayMakeLink({ director, loaded: !!data && savedReady && !!source, failed, refused: !!refused, online: store.online, ways: mine.length });
   useEffect(() => {
-    if (wantLink) void makeLink();
-  }, [wantLink]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (wantFirst) void make("first");
+  }, [wantFirst]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** another link for the same way in — only from a confirmed press. `keepOld` — the one before works until the new one does */
+  const replaceLink = async (id: string, keepOld: boolean) => {
+    if (latch.current) return;
+    latch.current = true;
+    setRefused(null);
+    try {
+      const baseline = latestSignal(signals, [id])?.at;
+      const r = await rotateEndpoint(id, { keepOld });
+      setSaved({ endpointId: r.id, token: r.token, baseline });
+      setShow("none");
+      setCheck(null);
+      setArrived(null);
+      setNoCopy("no");
+      await load();
+    } catch (e) {
+      setRefused({ why: refusalKey(e instanceof Error ? e.message : ""), again: () => void replaceLink(id, keepOld) });
+    } finally {
+      latch.current = false;
+    }
+  };
+  const askNewLink = async (id: string, keepOld: boolean) => {
+    const yes = await ask({
+      title: t("tt.newAsk"),
+      text: t(keepOld ? "tt.lostAskText" : "tt.newAskText"),
+      testID: "tt-new-ask",
+      actions: [
+        { key: "no", label: t("common.cancel"), tone: "cancel" },
+        { key: "yes", label: t("tt.make"), tone: keepOld ? "primary" : "danger" },
+      ],
+    });
+    if (yes !== "yes") return;
+    if (!store.online) return toast.show(t("tt.offline"), undefined, { tone: "bad" });
+    await replaceLink(id, keepOld);
+  };
 
   // while something is awaited the server is asked every few seconds
-  const waiting = director && !!data && (!!check || !!target || (health !== "working" && health !== "stale"));
+  const waiting = director && !!data && (!!check || !!kept || (health !== "working" && health !== "stale"));
   useEffect(() => {
     if (!waiting) return;
     const id = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(id);
   }, [waiting, load]);
 
+  const shell = (children: ReactNode) => (
+    <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back}>
+      {children}
+    </GuideScreen>
+  );
   if (!cloud || !companyId) {
-    return (
-      <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back}>
-        <View testID="tt-cloud-only">
-          <Empty icon="inbox" title={t("tt.cloudOnly")} hint={t("intake.set.cloudOnlyHint")} />
-        </View>
-      </GuideScreen>
+    return shell(
+      <View testID="tt-cloud-only">
+        <Empty icon="inbox" title={t("tt.demo")} action={<Button label={t("account.signIn")} icon="user" variant="secondary" onPress={() => router.push("/auth/sign-in")} />} />
+      </View>,
     );
   }
-  if (!data || (director && !source)) {
-    return (
-      <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back}>
-        <View testID={failed ? "tt-failed" : "tt-loading"}>
-          {failed ? (
-            <Empty icon="alert" title={store.online ? t("tt.failed") : t("tt.offline")} action={<Button label={t("intake.retry")} variant="secondary" onPress={() => load()} />} />
-          ) : data ? (
-            <Empty icon="alert" title={t("tt.noSource")} hint={t("tt.noSourceHint")} />
-          ) : (
-            <Empty icon="clock" title={t("portal.loading")} />
-          )}
-        </View>
-      </GuideScreen>
+  if (!director) {
+    return shell(
+      <View style={{ gap: space[3] }}>
+        <T tone="mut">{t("tt.introOn")}</T>
+        <Card>
+          <View testID="tt-office-state" style={{ gap: space[1] }}>
+            <T v="heading">{t("tt.ownerSees")}</T>
+            <T v="caption" tone="mut">{t("tt.owner")}</T>
+          </View>
+        </Card>
+      </View>,
+    );
+  }
+  if (!data || !source) {
+    return shell(
+      <View testID={failed ? "tt-failed" : "tt-loading"}>
+        {failed ? (
+          <Empty icon="alert" title={store.online ? t("tt.failed") : t("tt.offline")} action={<Button label={t("intake.retry")} variant="secondary" onPress={() => load()} />} />
+        ) : data ? (
+          <Empty icon="alert" title={t("tt.noSource")} hint={t("tt.noSourceHint")} />
+        ) : (
+          <Empty icon="clock" title={t("portal.loading")} />
+        )}
+      </View>,
     );
   }
 
@@ -184,76 +247,70 @@ export function ThumbtackScreen() {
 
   const copy = async () => {
     const ok = !!link && (await copyChecked(link));
-    setNoCopy(!ok);
+    setNoCopy((was) => (!ok ? "failed" : was === "failed" ? "byHand" : was));
     toast.show(ok ? t("tt.copied") : t("tt.noCopy"), undefined, ok ? undefined : { tone: "bad" });
     return ok;
   };
+  const disabled = health === "disabled";
+  /** the new link is to be pasted (or nothing is connected yet) */
+  const pasting = needsLink(health);
+  const checking = connected && !!check && !adding;
+  /** a link is to be pasted, but the whole of it is not on this phone: it is shown only where it was made */
+  const lost = pasting && !target && !!way && savedReady;
+  const ok = !!arrived && (health === "working" || health === "stale");
+  const stepsShown = !disabled && (pasting || health === "unreadable" || checking || (connected && show !== "none"));
+  const withLink = !!target && stepsShown;
+  /** the webhook is there on Thumbtack already: its link is replaced, no second one */
+  const replacing = !adding && (checking || (pasting && !!way && (!!way.rotatedAt || signals.some((s) => s.endpointId === way.id))));
+  const page = replacing ? THUMBTACK_PAGES.hooks : THUMBTACK_PAGES.create;
+  const phase = phaseOf(check ? check.openedAt || undefined : target?.openedAt, now);
+
   const open = () => {
     const at = Date.now();
     setNow(at);
     if (check) setCheck({ ...check, openedAt: at });
     else if (target) setSaved({ ...target, openedAt: at });
-    void openPage(THUMBTACK_PAGE).then(() => void load()).catch(() => {});
+    void openPage(page).then(() => void load()).catch(() => {});
   };
   const go = async () => {
     if (await copy()) open();
   };
-  const newLink = async () => {
-    const ep = mine.find((e) => e.id === latest?.endpointId);
-    if (!ep) return;
-    const yes = await ask({
-      title: t("tt.newAsk"),
-      text: t("tt.newAskText"),
-      testID: "tt-new-ask",
-      actions: [
-        { key: "no", label: t("common.cancel"), tone: "cancel" },
-        { key: "yes", label: t("tt.make"), tone: "danger" },
-      ],
-    });
-    if (yes !== "yes") return;
+  const addProfile = () => {
+    setNoCopy("no");
+    setCheck(null);
+    setShow("add");
+    // a profile added before and not used yet keeps its link: no second one
+    if (!mine.some((e) => linkFits(saved, e) && !latestSignal(signals, [e.id]))) void make("add");
+  };
+  const enable = async () => {
+    if (!way) return;
     if (!store.online) return toast.show(t("tt.offline"), undefined, { tone: "bad" });
     try {
-      const baseline = latestSignal(data.signals, [ep.id])?.at;
-      const r = await rotateEndpoint(ep.id, { keepOld: true });
-      const next = { endpointId: r.id, token: r.token, baseline };
-      setSaved(next);
-      setShow("none");
-      setArrived(null);
+      await setEndpoint(way.id, { enabled: true });
       await load();
     } catch {
       toast.show(t("intake.set.failed"), undefined, { tone: "bad" });
     }
   };
 
-  const ok = !!arrived && (health === "working" || health === "stale");
-  const connected = health === "working" || health === "stale";
-  /** the new link is to be pasted (or nothing is connected yet): the steps with the link, the button at the bottom */
-  const pasting = health === "off" || health === "dead" || health === "viaOld" || health === "renew";
-  const phase = phaseOf(check ? check.openedAt || undefined : target?.openedAt, now);
-  const checking = connected && !!check;
-  const withLink = !!target && (pasting || (connected && show === "add"));
-  const stepsShown = director && (pasting || health === "unreadable" || checking || (connected && show !== "none"));
-  const picture = () => toast.show(director && stepsShown ? t("tt.picture") : t("tt.pictureOnly"));
+  const picture = () => toast.show(stepsShown ? t("tt.picture") : t("tt.pictureOnly"));
   const shot = (p: PagePicture, alt: string, marked?: GuideMark[]) => (
     <GuidePicture source={p.source} ratio={p.ratio} rings={p.rings} marks={marked} alt={alt} onPress={picture} />
   );
 
   const steps = (
     <View testID="tt-steps" style={{ gap: space[3] }}>
-      <View style={{ gap: space[1] }}>
-        <T v="heading">{t("tt.howTitle")}</T>
-        <T>{t("tt.howSee")}</T>
-        <T v="caption" tone="mut">{t("tt.howSign")}</T>
-      </View>
+      <T>{t("tt.howSee")}</T>
       <GuideStep n={1} title={t("tt.s1")}>
         {withLink ? <LinkRow testID="tt-link" label={t("tt.yourLink")} value={link} tail={LINK_TAIL} copyLabel={t("tt.copy")} onCopy={() => void copy()} /> : null}
         {shot(PICTURES.link, t("tt.alt.link"))}
-        <T>{strong(t(withLink ? "tt.paste" : "tt.pasted"))}</T>
+        {withLink ? <T>{strong(t(finePointer() ? "tt.pasteMouse" : "tt.paste"))}</T> : connected ? <T>{strong(t("tt.pasted"))}</T> : null}
       </GuideStep>
       <GuideStep skip title={t("tt.skip")}>{shot(PICTURES.auth, t("tt.alt.auth"))}</GuideStep>
       <GuideStep n={2} title={t("tt.s2")}>{shot(PICTURES.business, t("tt.alt.business"))}</GuideStep>
       <GuideStep n={3} title={t("tt.s3")}>
         {shot(PICTURES.checks, t("tt.alt.checks"), CHECK_MARKS.map((m) => ({ ...m, label: t(m.yes ? "tt.mark" : "tt.noMark") })))}
+        <T v="caption" tone="mut">{t("tt.later")}</T>
       </GuideStep>
       <GuideStep skip title={t("tt.skip")}>
         {shot(PICTURES.status, t("tt.alt.status"))}
@@ -268,17 +325,17 @@ export function ThumbtackScreen() {
     <Card>
       <View testID="tt-why" style={{ gap: space[2] }}>
         <T v="heading">{t("tt.whyTitle")}</T>
-        {([1, 2, 3, 4, 5] as const).map((n) => (
-          <View key={n} style={{ flexDirection: "row", gap: space[2] }}>
+        {(["tt.why1", "tt.why2", "tt.why3", "tt.why4", "tt.whyMade", "tt.why5"] as const).map((k) => (
+          <View key={k} style={{ flexDirection: "row", gap: space[2] }}>
             <T>•</T>
-            <T style={{ flex: 1 }}>{strong(t(`tt.why${n}`))}</T>
+            <T style={{ flex: 1 }}>{strong(t(k))}</T>
           </View>
         ))}
       </View>
     </Card>
   );
 
-  /** the state in words, for the office and above the steps for the director; the way out is the button at the bottom */
+  /** the state in words above the steps; the way out is the button at the bottom */
   const note = health === "renew" || health === "dead" || health === "viaOld" ? (
     <GuideNote testID={`tt-note-${health}`} tone={health === "dead" ? "bad" : health === "viaOld" ? "warn" : "info"} text={t(`tt.${health}`)} />
   ) : health === "unreadable" ? (
@@ -288,97 +345,120 @@ export function ThumbtackScreen() {
   const stateCard = (
     <Card>
       <View testID="tt-state" style={{ gap: space[3] }}>
-        {health === "stale" ? (
+        {health === "noLead" ? (
+          <GuideNote bare testID="tt-nolead" tone="warn" title={t("tt.noLeadTitle")} text={t("tt.noLead")} />
+        ) : health === "stale" ? (
           <GuideNote bare testID="tt-stale" tone="warn" text={tn("tt.stale", days ?? 0)} />
         ) : (
           <StatusNote testID="tt-working" tone="ok" v="heading">{t("tt.working")}</StatusNote>
         )}
         {lastLead && !ok ? (
-          <Card inner onPress={director ? () => router.push(`/lead/${lastLead.leadId}`) : undefined} accessibilityLabel={`${t("tt.lastLead")}: ${lastLead.name ?? ""}`}>
+          <Card inner onPress={() => router.push(`/lead/${lastLead.leadId}`)} accessibilityLabel={`${t("tt.lastLead")}: ${lastLead.name ?? ""}`}>
             <View testID="tt-last-lead">
               <T v="caption" tone="mut">{health === "stale" ? t("tt.lastLead") : `${t("tt.lastLead")} · ${when(lastLead.at)}`}</T>
               <T w="semibold">{lastLead.name || lastLead.phone || t("intake.set.noName")}</T>
             </View>
           </Card>
-        ) : latest ? (
+        ) : latest && health !== "noLead" ? (
           <T>{t(latest.kind === "lead" ? "tt.gotLead" : "tt.gotCheck", { when: when((arrived ?? latest).at) })}</T>
         ) : null}
       </View>
     </Card>
   );
 
-  const retryNote = !store.online || failed ? (
-    <Card>
-      <StatusNote testID="tt-offline" tone="bad" v="body" action={{ label: t("intake.retry"), onPress: () => void load(), testID: "tt-retry" }}>
-        {store.online ? t("tt.failed") : t("tt.offline")}
-      </StatusNote>
-    </Card>
+  const newRow = way ? (
+    <View testID="tt-new"><ActionRow inGroup icon="refresh" tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => void askNewLink(way.id, false)} /></View>
   ) : null;
 
   /* ---- the panel at the bottom: a line about what is going on, and the screen's one button ---- */
   const waitLine = <WaitNote testID="tt-waiting" label={t("tt.waiting")} />;
   const lateLine = <GuideNote bare center testID="tt-late" tone="warn" text={t("tt.late")} />;
-  const openStep = { label: t("tt.open"), onPress: open, testID: "tt-open" };
-  let dock: { above?: ReactNode; label: string; onPress: () => void; testID: string; secondary?: boolean } | null = null;
-  if (director) {
-    if (ok) dock = { label: t("tt.toLeads"), onPress: () => router.push("/leads"), testID: "tt-to-leads" };
-    else if (checking) dock = { ...openStep, above: phase === "wait" ? waitLine : lateLine };
-    else if (health === "unreadable" || (connected && show === "steps")) dock = openStep;
-    // a long time without a lead: the check is the screen's main step
-    else if (health === "stale" && show === "none") dock = { label: t("tt.check"), testID: "tt-check", onPress: () => { setCheck({ baseline: latest?.at, openedAt: 0 }); setArrived(null); } };
-    else if (pasting || (connected && show === "add")) {
-      if (noCopy && link) dock = { ...openStep, above: <LinkRow testID="tt-nocopy" label={t("tt.yourLink")} value={link} tail={LINK_TAIL} copyLabel={t("tt.copy")} copyText onCopy={() => void copy()} /> };
-      else if (phase === "wait") dock = { above: waitLine, label: t("tt.again"), onPress: () => void go(), testID: "tt-go", secondary: true };
-      else if (phase === "fail") dock = { ...openStep, above: lateLine };
-      else dock = { label: t("tt.go"), onPress: () => void go(), testID: "tt-go" };
-    }
-  }
-  /** nothing to paste yet: the link is still being made */
-  const noLink = pasting && !link && !checking;
+  const status = phase === "wait" ? waitLine : phase === "fail" ? lateLine : undefined;
+  const openStep = { label: t("tt.open"), onPress: open, testID: "tt-open", above: status };
+  const goStep = { label: t("tt.go"), onPress: () => void go(), testID: "tt-go", above: status };
+  /** the link is still being made */
+  const making = (pasting && !way) || (adding && !target);
+  let dock: { above?: ReactNode; label: string; onPress: () => void; testID: string; secondary?: boolean; disabled?: boolean } | null = null;
+  if (refused) dock = { label: t("intake.retry"), onPress: refused.again, testID: "tt-again" };
+  else if (ok) {
+    const leadId = arrived?.kind === "lead" ? lastLead?.leadId : undefined;
+    dock = leadId ? { label: t("tt.openLead"), onPress: () => router.push(`/lead/${leadId}`), testID: "tt-open-lead" } : { label: t("tt.toLeads"), onPress: () => router.push("/leads"), testID: "tt-to-leads" };
+  } else if (disabled) dock = { label: t("tt.enable"), onPress: () => void enable(), testID: "tt-enable" };
+  else if (making) dock = { ...goStep, disabled: true };
+  else if (target) {
+    if (noCopy === "failed") dock = { label: t("tt.copy"), onPress: () => void copy(), testID: "tt-copy", above: <LinkRow testID="tt-nocopy" label={t("tt.yourLink")} value={link} tail={LINK_TAIL} copyLabel={t("tt.copy")} /> };
+    else dock = noCopy === "byHand" ? openStep : goStep;
+  } else if (lost) dock = { label: t("tt.makeNew"), onPress: () => void askNewLink(way.id, true), testID: "tt-make-new", secondary: true };
+  else if (checking || health === "unreadable" || (connected && show === "steps")) dock = openStep;
+  // a long time without a lead: the check is the screen's main step
+  else if (health === "stale") dock = { label: t("tt.check"), testID: "tt-check", onPress: () => { setCheck({ baseline: latest?.at, openedAt: 0 }); setArrived(null); } };
 
   return (
-    <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back} action={dock ? { ...dock, disabled: noLink && dock.testID === "tt-go" } : null}>
+    <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back} action={dock}>
       {dialog}
-      <CardList>
-        <T tone="mut">{t(health === "off" ? "tt.introNew" : "tt.introOn")}</T>
-        {retryNote}
+      <View style={{ gap: space[3] }}>
+        <T tone="mut">{t(health === "off" && !latest && !replacing ? "tt.introNew" : "tt.introOn")}</T>
+        {!store.online || failed ? (
+          <Card>
+            <StatusNote testID="tt-offline" tone="bad" v="body" action={{ label: t("intake.retry"), onPress: () => void load(), testID: "tt-retry" }}>
+              {store.online ? t("tt.failed") : t("tt.offline")}
+            </StatusNote>
+          </Card>
+        ) : null}
+        {refused ? <GuideNote testID="tt-refused" tone="bad" text={t(refused.why)} /> : null}
         {note}
-        {ok ? (
+        {replacing ? <GuideNote testID="tt-replace" tone="info" text={t("tt.replace")} /> : null}
+        {lost && way ? (
+          <Card>
+            <View testID="tt-made" style={{ gap: space[2] }}>
+              <T v="heading">{t("tt.madeTitle", { date: day(way.rotatedAt ?? way.createdAt ?? new Date(now).toISOString()) })}</T>
+              <T>{t("tt.madeText")}</T>
+            </View>
+          </Card>
+        ) : null}
+        {disabled ? (
+          <>
+            <Card>
+              <View testID="tt-disabled" style={{ gap: space[2] }}>
+                <T v="heading">{t("tt.disabledTitle")}</T>
+                <T>{t("tt.disabled")}</T>
+              </View>
+            </Card>
+            <ListGroup testID="tt-menu" inset={space[4]}>{newRow}</ListGroup>
+          </>
+        ) : adding ? (
+          <Card>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+              <T v="heading" style={{ flex: 1 }}>{t("tt.addTitle")}</T>
+              <Button testID="tt-add-cancel" label={t("common.cancel")} variant="secondary" onPress={() => { setShow("none"); setRefused(null); }} />
+            </View>
+          </Card>
+        ) : ok ? (
           <>
             <Card>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
-                <Icon name="check" s={size.iconSm} />
+                <View style={{ width: size.iconSm, flexShrink: 0 }}>
+                  <Icon name="check" s={size.iconSm} />
+                </View>
                 <T w="semibold" style={{ flex: 1 }}>{t("tt.done")}</T>
                 <Button testID="tt-done-show" label={show === "steps" ? t("tt.hide") : t("tt.show")} variant="secondary" onPress={() => setShow(show === "steps" ? "none" : "steps")} />
               </View>
             </Card>
             {stateCard}
+            <T v="caption" tone="mut">{t("tt.onlyNew")}</T>
           </>
         ) : connected ? (
           <>
             {checking ? why : stateCard}
-            {director && !checking ? (
-              <ListGroup testID="tt-menu">
-                <View testID="tt-show"><ActionRow inGroup label={show === "steps" ? t("tt.hideSteps") : t("tt.showSteps")} onPress={() => setShow(show === "steps" ? "none" : "steps")} /></View>
-                <View testID="tt-add"><ActionRow inGroup label={t("tt.add")} onPress={() => { setNoCopy(false); setShow("add"); }} /></View>
-                <View testID="tt-new"><ActionRow inGroup tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => void newLink()} /></View>
-              </ListGroup>
-            ) : null}
+            <ListGroup testID="tt-menu" inset={space[4]}>
+              <View testID="tt-show"><ActionRow inGroup icon="eye" label={show === "steps" ? t("tt.hideSteps") : t("tt.showSteps")} onPress={() => setShow(show === "steps" ? "none" : "steps")} /></View>
+              <View testID="tt-add"><ActionRow inGroup icon="plus" label={t("tt.add")} onPress={addProfile} /></View>
+              {newRow}
+            </ListGroup>
           </>
-        ) : health === "off" ? (
-          director ? (
-            phase === "fail" ? why : null
-          ) : (
-            <Card>
-              <View testID="tt-off" style={{ gap: space[1] }}>
-                <T v="heading">{t("tt.off")}</T>
-              </View>
-            </Card>
-          )
-        ) : phase === "fail" && health !== "unreadable" ? why : null}
-        {!director ? <T v="caption" tone="mut">{t("tt.owner")}</T> : null}
+        ) : phase === "fail" && pasting ? why : null}
         {stepsShown ? steps : null}
-      </CardList>
+      </View>
     </GuideScreen>
   );
 }

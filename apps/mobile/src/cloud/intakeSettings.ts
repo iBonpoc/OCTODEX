@@ -16,7 +16,7 @@ const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> =
 export async function listEndpoints(companyId: string): Promise<IntakeEndpoint[]> {
   const { data, error } = await supabase
     .from("intake_endpoints")
-    .select("id, kind, public_token, token_hint, source_id, enabled, captcha_required, sms_consent_enabled, daily_limit, rotated_at")
+    .select("id, kind, public_token, token_hint, source_id, enabled, captcha_required, sms_consent_enabled, daily_limit, rotated_at, created_at")
     .eq("company_id", companyId).is("deleted_at", null).order("created_at");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => endpointFromRow(r as Record<string, unknown>));

@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import { component, print, radius, size, space, statusIcon, themes, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
-import { Button, IconButton } from "./controls";
+import { IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { Card } from "./surfaces";
 
@@ -83,15 +83,14 @@ export function GuidePicture({ source, ratio, alt, rings, marks, onPress, testID
 }
 
 /** our link to paste on their page: its start, «…» and its end in a field's frame, «Скопировать» beside it */
-export function LinkRow({ label, value, tail, copyLabel, copyText: asText, onCopy, testID }: {
+export function LinkRow({ label, value, tail, copyLabel, onCopy, testID }: {
   label: string;
   value: string;
   /** how many of the last characters always stay whole */
   tail: number;
   copyLabel: string;
-  /** the button with its word instead of the icon (copying did not work: the person copies by this button) */
-  copyText?: boolean;
-  onCopy: () => void;
+  /** none — the link alone (its button is the screen's main one) */
+  onCopy?: () => void;
   testID?: string;
 }) {
   const { c } = useTheme();
@@ -103,7 +102,7 @@ export function LinkRow({ label, value, tail, copyLabel, copyText: asText, onCop
           <T v="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{value.slice(0, -tail)}</T>
           <T v="caption" numberOfLines={1} style={{ flexShrink: 0 }}>{value.slice(-tail)}</T>
         </View>
-        {asText ? <Button label={copyLabel} variant="secondary" onPress={onCopy} /> : <IconButton icon="copy" label={copyLabel} onPress={onCopy} />}
+        {onCopy ? <IconButton icon="copy" label={copyLabel} onPress={onCopy} /> : null}
       </View>
     </View>
   );
@@ -126,7 +125,10 @@ export function GuideNote({ tone, title, text, bare, center, testID }: {
   const body = (
     <View testID={testID} style={{ gap: space[2] }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: center ? "center" : "flex-start", gap: space[2] }}>
-        <Icon name={statusIcon[tone]} s={size.iconSm} color={color} />
+        {/* in a row with wrapping words the icon would be squeezed: its box keeps its size */}
+        <View style={{ width: size.iconSm, flexShrink: 0 }}>
+          <Icon name={statusIcon[tone]} s={size.iconSm} color={color} />
+        </View>
         <T w={bare || title ? "semibold" : undefined} v={title ? "heading" : "body"} style={{ color: bare || title ? color : c.ink, flexShrink: 1 }}>{title ?? strong(text ?? "")}</T>
       </View>
       {title && text ? <T>{strong(text)}</T> : null}

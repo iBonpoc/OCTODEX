@@ -1,0 +1,90 @@
+/** #5582: the fake server of the Thumbtack specs. The keys here are invented. */
+const UID = "a5582000-0000-4000-8000-000000000001";
+const CO = "c5582000-0000-4000-8000-000000000001";
+const SRC = "55582000-0000-4000-8000-000000000001";
+const KEY = "sb-kgiaxygsjkyiquhjbxdg-auth-token";
+const TOKEN = "gxk_invented-by-e2e-5582-not-a-key";
+const DAY = 86_400_000;
+
+exports.UID = UID;
+exports.CO = CO;
+exports.SRC = SRC;
+exports.TOKEN = TOKEN;
+exports.cloud = async (h) => {
+  const p = h.page;
+  const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "" };
+  const hint = (token) => token.slice(-4);
+  const now = () => p.evaluate(() => Date.now());
+  const iso = (ms) => new Date(ms).toISOString();
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const user = { id: UID, email: "sam@e2e.test", aud: "authenticated" };
+  const exp = Math.floor(Date.now() / 1000) + 40 * 86400;
+  const session = { access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, exp, role: "authenticated" })}.sig`, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "r5582", user };
+  await h.seed(KEY, session);
+  await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await p.context().addInitScript(() => {
+    window.__opened = [];
+    window.open = (url) => (window.__opened.push(String(url)), null);
+  });
+  await p.route("**/*.supabase.co/**", async (route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    const json = (body) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    if (!server.up) return route.abort("internetdisconnected");
+    const table = u.pathname.split("/").pop();
+    if (u.pathname === "/auth/v1/token") return json(session);
+    if (u.pathname.startsWith("/auth/v1/")) return json(user);
+    if (table === "legal_status") return json({ ok: true });
+    if (table === "intake_endpoint_create") {
+      const body = req.postDataJSON();
+      server.made.push(body);
+      if (server.refuse) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: server.refuse, code: "P0001" }) });
+      const id = `ee582000-0000-4000-8000-00000000000${server.endpoints.length + 1}`;
+      server.endpoints.push({ id, kind: "webhook", source_id: body.p_source_id, enabled: true, token_hint: hint(TOKEN), sms_consent_enabled: false, daily_limit: 100, rotated_at: null, created_at: iso(await now()) });
+      return json({ id, token: TOKEN });
+    }
+    if (table === "intake_endpoint_rotate") {
+      const body = req.postDataJSON();
+      server.rotated.push(body);
+      const e = server.endpoints.find((x) => x.id === body.p_endpoint_id);
+      e.rotated_at = iso(await now());
+      if (body.p_stop_old === false) server.prev[e.id] = iso((await now()) + 30 * DAY);
+      else delete server.prev[e.id];
+      const token = `${TOKEN}-${server.rotated.length + 1}`;
+      e.token_hint = hint(token);
+      return json({ id: e.id, token });
+    }
+    if (table === "intake_endpoint_set") {
+      const body = req.postDataJSON();
+      server.set.push(body);
+      const e = server.endpoints.find((x) => x.id === body.p_endpoint_id);
+      if (body.p_enabled !== null && body.p_enabled !== undefined) e.enabled = body.p_enabled;
+      if (body.p_sms_consent_enabled === true) e.sms_consent_enabled = true;
+      return json(null);
+    }
+    if (u.pathname.startsWith("/rest/v1/rpc/")) return json(null);
+    if (table === "users") return json({ deleted_at: null, full_name: "Sam Carter", locale: "ru" });
+    if (table === "memberships" && /user_id=eq\./.test(u.search) && !/company_id=eq\./.test(u.search))
+      return json([{ company_id: CO, role: server.role, status: "active", created_at: "2026-11-01T00:00:00Z", companies: { name: "Sunset Gutters" } }]);
+    if (table === "memberships") return json([{ user_id: UID, role: server.role, status: "active", users: { full_name: "Sam Carter", email: "sam@e2e.test", locale: "ru" } }]);
+    if (table === "companies") return json([{ id: CO, name: "Sunset Gutters", timezone: "America/Los_Angeles" }]);
+    if (table === "lead_sources") return json([{ id: SRC, name: "Thumbtack", kind: "marketplace", is_active: true, is_system: true, position: 1 }]);
+    if (table === "intake_endpoints") {
+      const id = u.searchParams.get("id")?.replace("eq.", "");
+      if (id) {
+        const row = { prev_valid_until: server.prev[id] ?? null };
+        return json(/vnd\.pgrst\.object/.test(req.headers().accept ?? "") ? row : [row]);
+      }
+      return json(server.role === "office" ? [] : server.endpoints);
+    }
+    if (table === "intake_signals") return json([...server.signals].sort((a, b) => b.at.localeCompare(a.at)));
+    if (table === "intake_events") return json(server.events);
+    return json([]);
+  });
+  const signal = async (kind, ago = 0, more = {}) => {
+    server.signals = [{ endpoint_id: server.endpoints[0].id, kind, at: iso((await now()) - ago), by_old_link: false, ...more }];
+  };
+  const open = () => h.go("/company/intake/thumbtack");
+
+  return { server, now, iso, signal, open };
+};
