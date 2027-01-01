@@ -148,6 +148,7 @@ export function Menu<K extends string>({
   // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
+  const icons = items.some((it) => it.icon);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
   const rowH = items.some((it) => it.lead) ? component.rowOption : size.hitMin;
   // an item picked runs only once the menu's Modal is gone (#743: on iOS a sheet opened while it closes never shows,
@@ -297,6 +298,13 @@ export function Menu<K extends string>({
               style={[{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }, checks ? { ...chosenRow(c, !!it.selected, radius.tab), marginHorizontal: space[1], paddingHorizontal: space[4] - space[1] - component.selectedBorder } : null]}
             >
               {it.lead ?? null}
+              {/* the icon stands left of its word (#5523, the founder's decision for menus); a row without one keeps its place, so that the words stand on one line.
+                  A dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+              {it.icon ? (
+                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
+                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
+                </View>
+              ) : icons && !it.lead ? <View style={{ width: size.iconMd }} /> : null}
               <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
                 <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
                   {it.label}
@@ -309,12 +317,6 @@ export function Menu<K extends string>({
                   </View>
                 ) : null}
               </View>
-              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? (
-                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
-                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
-                </View>
-              ) : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />

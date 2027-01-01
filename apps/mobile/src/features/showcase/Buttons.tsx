@@ -111,14 +111,14 @@ export function ButtonsSection() {
           <T v="caption" tone="mut">{t("ds.cv.over")}</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[2] }}>
             <Button label="Kevin Brooks" lines="1420 Oak St" variant="over" onPress={press} />
-            <Button label={t("mod.gutters.draw.toLead")} lines={t("mod.gutters.draw.toLead2")} variant="outline" onPress={press} />
+            <Button label={t("ds.cv.link")} lines={t("ds.cv.link2")} variant="outline" onPress={press} />
           </View>
         </View>
       </Card>
       <Card>
         <View testID="showcase-btn-saved" style={{ gap: space[2] }}>
           <T v="caption" tone="mut">{t("ds.cv.saved")}</T>
-          <Button label={t("mod.gutters.view.done")} size="bar" saved={t("mod.gutters.draw.savedDone")} />
+          <Button label={t("ds.cv.done")} size="bar" saved={t("ds.cv.savedWord")} />
         </View>
       </Card>
       {/* #4661 PR-3: the button that works (DS §7.4) and the one question about unsaved work (DS Б1) */}

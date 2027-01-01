@@ -709,6 +709,9 @@ async function turnView(p, deg = -90) {
   await send("touchEnd", []);
 }
 
+/** the pointer stays down that long: the hold is the gesture itself, not a wait for the screen (as `pastDoubleTap`) */
+const heldFor = (p, ms) => p.waitForFunction(([t0, n]) => Date.now() - t0 > n, [Date.now(), ms], { polling: 50, timeout: ms + 3000 });
+
 /** #5523: the toolbar taken up to be carried — by its grip from 820, on a phone by a hold on the plate itself (then a few px, so that it is in the hand); returns where the pointer is */
 async function takeToolbar(p) {
   const grip = p.getByTestId("draw-grip").locator("visible=true");
@@ -718,7 +721,7 @@ async function takeToolbar(p) {
   await p.mouse.move(...at);
   await p.mouse.down();
   if (held) {
-    await p.evaluate(() => new Promise((ok) => setTimeout(ok, 850))); // the long press itself (`motion.longPressMs` 500)
+    await heldFor(p, 850); // the long press itself (`motion.longPressMs` 500, and the moment the cell says its name)
     await p.mouse.move(at[0] + 8, at[1] - 8);
     await p.mouse.move(at[0] + 16, at[1] - 16);
   }
@@ -734,7 +737,7 @@ async function photoPlate(p, what) {
 }
 
 module.exports = {
-  binOn, toggle3, turnView, takeToolbar, photoPlate,
+  heldFor, binOn, toggle3, turnView, takeToolbar, photoPlate,
   linkToClient,
   unpick,
   pickTool,

@@ -6,7 +6,7 @@
  * - a phone: held and pulled, the toolbar goes to another edge; held still — it stays.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, editing, pressUndo, canvasAt } = require("../gutters.cjs");
+const { enableGutters, editing, pressUndo, canvasAt, heldFor } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5", M = "e2e55232";
 
@@ -63,7 +63,7 @@ exports.run = async (h) => {
     const hold = async (to) => {
       await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await p.mouse.down();
-      await p.evaluate(() => new Promise((ok) => setTimeout(ok, 900))); // the hold itself (`motion.longPressMs`) is what is checked
+      await heldFor(p, 900); // the hold itself (`motion.longPressMs`) is what is checked
       if (to) for (let i = 1; i <= 10; i++) await p.mouse.move(b.x + b.width / 2 + ((to[0] - b.x - b.width / 2) * i) / 10, b.y + b.height / 2 + ((to[1] - b.y - b.height / 2) * i) / 10);
       await p.mouse.up();
       await settle(p);
