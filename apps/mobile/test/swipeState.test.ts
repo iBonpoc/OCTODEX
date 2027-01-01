@@ -54,7 +54,7 @@ describe("row swipes: one open, tap after a swipe, one press (DS Б13, #1286)", 
 });
 
 describe("screen reader actions go to the row's own list", () => {
-  const a = rowActions({ unitPriceCents: 0, clientVisible: undefined, source: undefined }, {});
+  const a = rowActions({ clientVisible: undefined }, {});
   it("a name the row offers is forwarded; a foreign one is not", () => {
     expect(actOfName("delete", a)).toBe("delete");
     expect(actOfName("hide", a)).toBe("hide");
@@ -62,7 +62,7 @@ describe("screen reader actions go to the row's own list", () => {
     expect(actOfName("activate", a)).toBeNull();
   });
   it("a signed estimate forwards nothing", () => {
-    expect(actOfName("delete", rowActions({ unitPriceCents: 0, clientVisible: undefined, source: undefined }, { locked: true }))).toBeNull();
+    expect(actOfName("delete", rowActions({ clientVisible: undefined }, { locked: true }))).toBeNull();
   });
 });
 

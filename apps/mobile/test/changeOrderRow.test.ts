@@ -69,7 +69,7 @@ describe("unit:changeOrderRow", () => {
   };
   it("#5522. ДАНО строки со всеми полями. КОГДА записали и прочитали с сервера. ТОГДА строки те же, и позиция каталога, и «убрать»", async () => {
     const full: Required<ChangeOrderLine> = {
-      id: "a", name: "Downspout D3", quantity: "10.5", unitPriceCents: -1480, unit: "ft", taxable: true, isOptional: true, selected: true, clientVisible: true,
+      id: "a", name: "Downspout D3", quantity: "10.5", unitPriceCents: -1480, unit: "ft", taxable: true, isOptional: true, selected: true, clientVisible: true, bundled: "material",
       unitCostCents: 300, item: { id: "cat-1", unit: "ft", out: true },
       made: { role: "part", module: "gutters", of: "m1", key: "ft|part=downspout", line: "l1", off: true, back: true, same: true, own: ["d3"], out: ["d3"], in: ["d10"] },
     };

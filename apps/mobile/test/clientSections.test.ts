@@ -16,9 +16,9 @@ describe("unit:clientSections — the phone = the server (T199)", () => {
     it(c.name, () => {
       // the engine counts the same sections, in the same order, as the server passes them to the client
       expect(countedSections({ sections: c.sections as never }).map((x) => x.id)).toEqual(c.client.map((x) => x.id));
-      // and the phone's own page / PDF shows the same (clientDoc of the document as it is read: normalizeDoc)
+      // and the phone's own page / PDF shows the same (clientDoc of the document as it is read: normalizeDoc); a section needs a line he sees to keep its words (#5571)
       const d: EstimateDoc = newDoc();
-      d.options[0] = { ...d.options[0]!, sections: c.sections as never };
+      d.options[0] = { ...d.options[0]!, sections: c.sections as never, lines: c.client.map((x, i) => ({ id: `l${i}`, name: "Work", group: "labor" as const, quantity: "1", unit: "ea", unitPriceCents: 100, sectionId: x.id })) };
       expect(clientDoc(normalizeDoc(d).doc).options[0]!.sections).toEqual(c.client);
     });
   }

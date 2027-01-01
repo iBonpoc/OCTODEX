@@ -4,11 +4,11 @@
  * and the changes stay (back at the next start); «Убрать…» asks first (rule 5), «Нет» changes nothing, «Да, убрать» drops them.
  * Another person's changes and a2's own company's changes are never touched.
  */
-const { signIn, seedOutbox } = require("../signIn.cjs");
+const { signIn, seedOutbox, waitRows } = require("../signIn.cjs");
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
-exports.run = async (h, { seed }) => {
+exports.run = async (h, { seed, admin }) => {
   const p = h.page;
   const a1 = seed.users.a1;
   const b1 = seed.users.b1;
@@ -22,7 +22,8 @@ exports.run = async (h, { seed }) => {
     owner: { userId, companyId },
   });
   // two changes of a1 in company B (he is not in it), one of his own company, one of another person in B
-  await seedOutbox(h, [op("Nightly 418 B1", b1.companyId), op("Nightly 418 B2", b1.companyId), op("Nightly 418 mine", a1.companyId), op("Nightly 418 other", b1.companyId, b1.userId)]);
+  const mine = op("Nightly 418 mine", a1.companyId);
+  await seedOutbox(h, [op("Nightly 418 B1", b1.companyId), op("Nightly 418 B2", b1.companyId), mine, op("Nightly 418 other", b1.companyId, b1.userId)]);
   const vis = (id) => p.getByTestId(id).locator("visible=true");
   const outbox = () => p.evaluate(() => JSON.parse(localStorage.getItem("octo.outbox.v1") || "[]"));
   const mineInB = async () => (await outbox()).filter((o) => o.owner?.userId === a1.userId && o.owner?.companyId === b1.companyId).length;
@@ -48,6 +49,10 @@ exports.run = async (h, { seed }) => {
   await vis("removed-drop-yes").first().click();
   await vis("removed-notice").first().waitFor({ state: "detached", timeout: 8000 });
   h.expect((await mineInB()) === 0, "«Да, убрать»: a1's changes in B are gone");
+  // #2848: his own company's change is an ordinary one — the app sends it as soon as it can, so by now it is either still in
+  // the queue or on the server (the spec lost that race three runs in a row). Dropped would be: in neither
   const left = await outbox();
-  h.expect(left.some((o) => o.owner?.companyId === a1.companyId) && left.some((o) => o.owner?.userId === b1.userId), "his own company's changes and the other person's stay");
+  h.expect(left.some((o) => o.owner?.userId === b1.userId), "the other person's change stays");
+  if (!left.some((o) => o.id === mine.id))
+    await waitRows(admin, `expenses?id=eq.${mine.op.id}&select=id,company_id,vendor`, (r) => r.length === 1 && r[0].company_id === a1.companyId, "his own company's change (it left the phone)");
 };

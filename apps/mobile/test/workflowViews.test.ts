@@ -159,7 +159,7 @@ describe("checks.yml wiring", () => {
     expect(e).toContain("SPECS: ${{ needs.changes.outputs.specs }}");
     expect(e).toContain("timeout-minutes: ${{ matrix.view == 'all' && 120 || matrix.view == 'smoke' && 15 || 60 }}");
     expect(e).toMatch(/if \[ "\$view" = "all" \]; then[\s\S]*node e2e\/run\.cjs --no-build --all-layouts \$SPECS/);
-    expect(e).toMatch(/node e2e\/run\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/3/);
+    expect(e).toMatch(/node e2e\/pair\.cjs --no-build --width="\$\{view%-\*\}" --theme="\$\{view#\*-\}" --shard=\$\{\{ matrix\.part \}\}\/3/);
   });
   it("08-layouts (all 6 views by itself) runs once in the full matrix: other views set E2E_OWN_LAYOUTS=0 except 390-dark", () => {
     expect(yml).toMatch(/\[ "\$view" = "390-dark" \] \|\| export E2E_OWN_LAYOUTS=0/);

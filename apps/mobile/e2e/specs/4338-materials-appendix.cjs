@@ -7,6 +7,7 @@
  * - the job's invoice PDF prints it at the end (the module's pages, the core asks for them);
  * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
  *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
+ * - #5571: the gutter's line hidden from the client (the eye) — the page and the invoice say «Other materials» with no number, never «Gutter».
  */
 const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead, pickTool } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
@@ -89,6 +90,27 @@ exports.run = async (h) => {
   const estPdf = await docHtml("Materials");
   h.expect(/class="attach"/.test(estPdf) && /<tr class="grp">/.test(estPdf), "the estimate PDF: the appendix page with its group rows");
 
+  // #5571: the gutter's line hidden from the client — its part is not named on the list
+  const line = require("../estimateLine.cjs");
+  const gutter = (await db()).estimates.find((e) => e.id === eid).doc.options[0].lines.find((l) => /part=gutter(\||$)/.test(l.source?.key ?? ""));
+  const named = (rows) => rows.some((r) => r.length === 3 && r[0] === "Gutter");
+  h.expect(named((await pageOf()).rows), "the gutter is on the list before");
+  await h.go(`/estimate/new?id=${eid}&line=${gutter.id}`);
+  await line.ready(h);
+  await tid(`est-eye-${gutter.id}`).getByRole("button").click();
+  await line.editorMenu(h, "est-menu-client");
+  const list = tid("est-client-view").getByTestId(`doc-page-gutters:materials:${mid}`);
+  await list.getByTestId(`doc-page-gutters:materials:${mid}-toggle`).click();
+  await list.getByText("Other materials", { exact: true }).waitFor({ timeout: 5000 });
+  h.expect((await list.getByText("Gutter", { exact: true }).locator("visible=true").count()) <= 1, "the list on the screen: only the group is called «Gutter»");
+  await list.scrollIntoViewIfNeeded();
+  await require("../settle.cjs").settle(p);
+  await h.shot("appendix-other");
+  await tid("est-client-view").getByTestId("sheet-close").click();
+  await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
+  await tid("ue-save").first().click();
+  await waitFor(async () => { const rows = (await pageOf())?.rows ?? []; return rows.length > 0 && !named(rows) && JSON.stringify(rows[rows.length - 1]) === JSON.stringify(["Other materials", "", ""]); }, "hidden: «Other materials» with no number in the estimate's list, no «Gutter»");
+
   // the job's invoice PDF: the job's estimate carries the measurement (the module's pages, asked by the core)
   await h.go("/today");
   const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
@@ -109,6 +131,7 @@ exports.run = async (h) => {
   const on = await invoicePdf();
   h.expect(/Materials/.test(on) && on.indexOf("Invoice total") > 0 && on.indexOf("Materials") > on.indexOf("Invoice total"), "the invoice PDF: the appendix at the end (after the work's «Invoice total», #4852 v7)");
   h.expect(!/order only/i.test(on), "the invoice appendix: no order-only part");
+  h.expect(on.includes("<td>Other materials</td>") && !on.includes("<td>Gutter</td>"), "#5571: the invoice's list does not name the hidden line's part");
 
   // the settings: «in the invoice» on by default; off → no appendix
   await openSetPage(h, "estimate");
