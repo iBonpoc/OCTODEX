@@ -7,15 +7,17 @@
  */
 const DB = "octo.db.v5";
 const PHONE = /на телефоне|on this phone|en el teléfono/;
+/** #5571: a draft saves itself: «сохраняем» → «сохранено» */
+const SAVED = /· (сохран|sav|guard)/;
 
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   if (h.layout.width >= 820) return; // the wide editor has no state line: its head is the pinned bar
-  const type = async (what) => {
+  const type = async (what, words) => {
     await tid("ue-title").waitFor({ timeout: 8000 });
     await tid("ue-title").locator("input, textarea").first().fill(what);
-    await p.waitForFunction((re) => new RegExp(re).test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), PHONE.source, { timeout: 5000 });
+    await p.waitForFunction((re) => new RegExp(re).test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), words.source, { timeout: 5000 });
   };
   const look = () =>
     tid("demo-badge").evaluate((box) => {
@@ -36,11 +38,11 @@ exports.run = async (h) => {
         label: box.getAttribute("aria-label") ?? box.querySelector("[aria-label]")?.getAttribute("aria-label") ?? "",
       };
     });
-  const check = async (lang, name, must) => {
+  const check = async (lang, name, must, words) => {
     const s = await look();
     h.expect(s.out.length === 0 && s.box[0] >= s.left - 0.5 && s.box[1] <= s.right + 0.5, `${lang} ${name}: the state line is between «×» and «⋯» (${Math.round(s.left)}…${Math.round(s.right)}; the line ${s.box[0]}…${s.box[1]}; out: ${s.out.join(", ") || "—"})`);
     h.expect(s.icon && must.every((re) => re.test(s.said)) && s.cut.length === 0, `${lang} ${name}: the icon and the words that must be read are drawn, and nothing drawn is cut («…») («${s.said}»; col ${Math.round(s.left)}…${Math.round(s.right)} line ${s.box}; cut: ${s.cut.join(", ") || "—"})`);
-    h.expect(must.every((re) => re.test(s.label)) && PHONE.test(s.label), `${lang} ${name}: a screen reader hears the whole line (${s.label})`);
+    h.expect(must.every((re) => re.test(s.label)) && words.test(s.label), `${lang} ${name}: a screen reader hears the whole line (${s.label})`);
     return s;
   };
   const heights = new Set();
@@ -55,16 +57,16 @@ exports.run = async (h) => {
     raw.db.estimates = raw.db.estimates.map((e) => (e.id === "e6" ? { ...e, status: "sent", sentAt: e6.sentAt ?? e6.lastSentAt ?? new Date(Date.now() - 3600e3).toISOString(), savedAt: now, doc: { ...e.doc, savedAt: now } } : e));
     await h.seed(DB, raw);
     await h.go("/estimate/new?id=e6");
-    await type(`Sent ${lang}`);
-    const sent = await check(lang, "sent, changed after sending", [/Отправлена · изменена после отправки|Sent · changed after sending|Enviad[oa] · /i]);
+    await type(`Sent ${lang}`, PHONE);
+    const sent = await check(lang, "sent, changed after sending", [/Отправлена · изменена после отправки|Sent · changed after sending|Enviad[oa] · /i], PHONE);
     heights.add(sent.head);
     await h.shot(`sent-${lang}`);
-    // «Изменена после отправки · на телефоне»: taken back to a draft by «Готово», then edited again
+    // «Изменена после отправки · сохранено»: taken back to a draft by «Готово», then edited again
     await tid("ue-save").click();
     await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).find((e) => e.id === "e6")?.status === "draft", null, { timeout: 8000 });
     await h.go("/estimate/new?id=e6");
-    await type(`Draft ${lang}`);
-    const draft = await check(lang, "a draft changed after sending", [/Изменена после отправки|Changed after sending|Cambiad[oa] tras el envío/i, ...(lang === "ru" ? [] : [PHONE])]);
+    await type(`Draft ${lang}`, SAVED);
+    const draft = await check(lang, "a draft changed after sending", [/Изменена после отправки|Changed after sending|Cambiad[oa] tras el envío/i], SAVED);
     heights.add(draft.head);
     await h.shot(`draft-${lang}`);
   }

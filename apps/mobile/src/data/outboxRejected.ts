@@ -170,6 +170,8 @@ export interface RejectedOp {
   labelKey?: string;
   /** a refusal we can explain (REJECT_REASONS): the card says why in our words */
   reason?: RejectReason;
+  /** #5571: …and the server's own reason where `reason` says only what was not done (estimate_not_saved): the editor says what to change */
+  cause?: RejectReason;
   /** the server's text, kept for support; never shown (our own words on the card, review #259) */
   error: string;
   at: string;
@@ -340,7 +342,7 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
     // #5245: another client there — the same card, its words say so
     if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
     // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
-    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit, ...(reason ? { cause: reason } : {}) };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };

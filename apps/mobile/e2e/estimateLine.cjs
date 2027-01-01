@@ -241,3 +241,12 @@ exports.save = async (h) => {
     }
   }
 };
+
+/** #5571: a new estimate with a client, an address and a line saves itself — its own address from then on, once it is on the disk */
+exports.made = async (h) => {
+  await h.page.waitForFunction(() => {
+    const id = new URLSearchParams(location.search).get("id");
+    return !!id && (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).some((e) => e.id === id);
+  }, null, { timeout: 8000 });
+  return `/estimate/new?id=${new URL(h.page.url()).searchParams.get("id")}`;
+};

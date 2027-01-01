@@ -46,9 +46,11 @@ exports.run = async (h) => {
   await h.shot("hidden");
 
   // the tech does not see costs: $0 on the right, no «расход»
-  // (the draft of this new estimate is on the phone: it opens again for the tech, then for the owner)
+  // (this new estimate has saved itself: it opens again for the tech, then for the owner)
+  // #5571: it has saved itself — the address is this estimate's now
+  const own = await require("../estimateLine.cjs").made(h);
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
   const right = await tid(`est-sum-${id}`).innerText();
   h.expect(/\$0\.00\b/.test(right) && (await count(`[data-testid="est-spend-${id}"]`)) === 0, `the tech: $0, no «расход» (${right})`);
@@ -59,7 +61,7 @@ exports.run = async (h) => {
   h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()) && !/расход/.test(techRow), `the tech's open hidden row: no «расход» (${techRow})`);
   await line.fold(h);
   await h.seed("octo.role.v1", "director");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
 
   // a price typed in: hidden still, its sum in the total

@@ -62,14 +62,16 @@ exports.run = async (h) => {
   }
   await h.shot("marked");
   // the technician: no cost chip, no cost banner; the price banner stays
+  // #5571: it has saved itself — the address is this estimate's now
+  const own = await require("../estimateLine.cjs").made(h);
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid(`est-line-${a}`).waitFor({ timeout: 8000 });
   h.expect((await count(`[data-testid^="est-nocost-"]`)) === 0, "the technician: nothing about costs");
   await tid("est-problems").waitFor({ timeout: 3000 });
   h.expect(/Нет цены: 1/.test(await tid("est-problems").innerText()) && !/себестоимост/i.test(await tid("est-problems").innerText()), "the technician: the price only, nothing about the cost");
   await h.seed("octo.role.v1", "director");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid("est-problems").waitFor({ timeout: 8000 });
 
   // the banner's button: the price field of the line
