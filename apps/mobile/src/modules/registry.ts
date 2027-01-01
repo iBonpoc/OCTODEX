@@ -183,12 +183,22 @@ export interface ModuleNote {
   id: string;
   labelKey: DictKey;
   hintKey: DictKey;
+  /** #5555: what the two texts name — the line of the estimate, its numbers */
+  params?: Record<string, string | number>;
   action?: ModuleAction;
+  /** #5555: its way out stands in the check before the send and the signature too — it leads to the very line, the check's own button only to the estimate */
+  inCheck?: true;
   /** #537: the way out done in place, one press (e.g. «Обновить цены»): no screen to go to. Instead of `action` when both are set */
   run?: ModuleNoteRun;
   /** #3557: said only in «Отправить», one line with its way out over the ways to send — it never holds the send (the rest wait for «Всё равно») */
   soft?: true;
 }
+/** #5555: an estimate as its pages are asked about: with its document, saved or not */
+export type PagesOf = Pick<import("@/data/types").Estimate, "doc" | "customerId" | "propertyId"> & Partial<Pick<import("@/data/types").Estimate, "id" | "status" | "approval">>;
+/** #5555: a copy of a photo cut for the client's page: `file` — the id it has or will have (db.files, kind «drawing»), `from` — the photo's, `owner` — the module's own id of
+ *  what the photo is of; `px` of a photo `of` this size */
+export interface PageCopy { file: string; from: string; owner: string; px: { x: number; y: number; w: number; h: number }; of: { w: number; h: number } }
+
 /** #537: a module's note's button that changes what the module owns right where the note stands; the core says what came of it —
  *  `saidKey` in a toast with «Вернуть» (DS §15.2, rule 5), or `refusedKey` (nothing written) */
 export interface ModuleNoteRun {
@@ -355,6 +365,20 @@ export interface ModuleDef {
    * thing to the lead through the store it is given (moduleOp). The lead form is the core's, unchanged (spec 14).
    */
   leadCreated?: (x: { ref: string; leadId: string }, store: ModuleStore) => import("@/data/undo").GuardedUndo | null | undefined;
+  /**
+   * #5555: the pages the module puts in the client's estimate, as they should be for this document — asked by the store at every save (never of a sent or a signed one: that
+   * is not saved). The same document back — nothing to change. `on`: false — the module may not be used now (switched off, not paid): nothing new is made, only a page that is
+   * no more true goes. Pure; `e.doc` is there.
+   */
+  estimatePages?: (db: import("@/data/types").DB, e: PagesOf, on: boolean) => import("@/data/types").EstimateDoc;
+  /** #5555: there is a drawing the client may be shown, how it is shown now and whether a photo fits it; null — nothing to choose */
+  drawingPage?: (db: import("@/data/types").DB, e: PagesOf) => { choice: import("@/features/estimate/drawingPage").DrawingPage; fits: boolean; /** the photo it would stand on */ cut: PageCopy | null } | null;
+  /** #5555: the cut photos the estimate's pages name — whoever has the document makes those that are not there yet (features/PageCopies.tsx) */
+  pageCopies?: (db: import("@/data/types").DB, e: PagesOf) => PageCopy[];
+  /** the photo of a page is of the house of this estimate: another one is not shown to its client (the server asks the same of `/p/`). Asked of a sent estimate too, the module on or off */
+  pagePhotoFits?: (db: import("@/data/types").DB, e: Pick<import("@/data/types").Estimate, "customerId" | "propertyId">, f: import("@/data/types").FileItem) => boolean;
+  /** …and gives them back made */
+  keepPageCopy?: (store: ModuleStore, copy: PageCopy, uri: string) => void;
   /** its words on an open (draft / sent) estimate; `data` — DB.moduleData[key]. Pure: called on every render */
   estimateNotes?: (e: import("@/data/types").Estimate, db: import("@/data/types").DB, data: unknown) => ModuleNote[];
   /**
@@ -574,6 +598,21 @@ export const softNotes = (db: import("@/data/types").DB, e: import("@/data/types
 export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/types").Estimate, now = Date.now()): (ModuleNote & { module: string })[] {
   return allNotes(db, e, now).filter((n) => !n.soft);
 }
+
+/* ---------- #5555: the client's page with a module's drawing ---------- */
+/** the document with the modules' pages as they should be now; the same object when nothing changes */
+export function withModulePages(db: import("@/data/types").DB, e: PagesOf, now = Date.now()): import("@/data/types").EstimateDoc {
+  let doc = e.doc!;
+  for (const d of allModules()) doc = d.estimatePages?.(db, { ...e, doc }, moduleActive(db.company, d.key, now)) ?? doc;
+  return doc;
+}
+export function drawingPageChoice(db: import("@/data/types").DB, e: PagesOf, now = Date.now()) {
+  for (const d of activeModules(db.company, now)) { const c = d.drawingPage?.(db, e); if (c) return c; }
+  return null;
+}
+export const pagePhotoFits = (db: import("@/data/types").DB, e: Pick<import("@/data/types").Estimate, "customerId" | "propertyId">, f: import("@/data/types").FileItem): boolean => allModules().some((d) => !!d.pagePhotoFits?.(db, e, f));
+export const pageCopiesOf = (db: import("@/data/types").DB, e: PagesOf, now = Date.now()): { copy: PageCopy; keep: (store: ModuleStore, uri: string) => void }[] =>
+  activeModules(db.company, now).flatMap((d) => (d.pageCopies?.(db, e) ?? []).map((copy) => ({ copy, keep: (store: ModuleStore, uri: string) => d.keepPageCopy?.(store, copy, uri) })));
 
 const named = new WeakMap<import("@/data/types").CatalogItem, import("@/data/types").CatalogItem>();
 /** #5457: the price list as it is shown — a module's renamed items under their new names (nothing stored changes until a person saves one).
