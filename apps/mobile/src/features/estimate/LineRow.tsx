@@ -66,7 +66,7 @@ export interface RowApi {
   openInCatalog: (id: string) => void;
   /** «›» in «Кол-во» of a line from a template: the next line from it opens, the cursor in its «Кол-во» (DS §8.13) */
   nextQty?: (id: string) => void;
-  /** #4590 (DS §8.2а): «Ввод» in the price (iOS: «Новая строка» on the number bar) — a new line right after this one, in its group */
+  /** #4590 (DS §8.2а): «Ввод» in the quantity (iOS: «Новая позиция» on the number bar; #5571: it stands after the price, and the price leads to it) — a new line right after this one, in its group */
   nextLine?: (id: string) => void;
   /** #5146: the line was opened by «Нет цены · Нет себестоимости» — «Далее» in its last field to fill goes to the next such line */
   nextProblem?: (id: string) => void;
@@ -490,7 +490,7 @@ function LineRowView(p: LineRowProps) {
       {/* #5571 (the prototype): «Цена · Единица · Кол-во», what comes of them and the sum, «Ваш расход · Группа», the profit */}
       <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <NumberField kind="money" bare label={t("est.row.price")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
+          <NumberField kind="money" bare label={t("est.row.price")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (() => p.form.focus(rowFieldId(l.id, "qty")))} nextLabel={fromPrice ? t("ue.next") : undefined} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
         </View>
         <View style={{ width: component.estRow.unit }}>
           <SelectField<string>
@@ -503,7 +503,7 @@ function LineRowView(p: LineRowProps) {
           />
         </View>
         <View style={{ width: component.estRow.qty }}>
-          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} onLeft={() => p.api.qtyLeft?.(l.id)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : undefined} testID={`est-qty-${l.id}`} />
+          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} onLeft={() => p.api.qtyLeft?.(l.id)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.locked ? undefined : p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined} nextLabel={!p.qtyNext && p.api.nextLine ? t("e4590.nextLine") : undefined} testID={`est-qty-${l.id}`} />
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID={`est-unit-own-${l.id}`} /> : null}
