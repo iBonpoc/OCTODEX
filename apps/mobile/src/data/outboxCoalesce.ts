@@ -59,7 +59,9 @@ function saveAt(items: readonly OwnedItem[], op: SaveOp, who: Owner, inFlight: s
     if (o.k !== "estimate.save" || o.id !== op.id) continue;
     if (x.id === inFlight || x.tried || !x.marksTried || !x.owner || !sameOwner(x.owner, who)) return -1;
     if (o.auto || op.auto || o.drawing || op.drawing || !sameBase(o.base, op.base) || clientFromOf(o, op) === null) return -1;
-    const moved = lower([...(samePair(o, op) ? [] : [o.customerId, o.propertyId, op.customerId, op.propertyId]), ...(o.leadId === op.leadId ? [] : [o.leadId, op.leadId])].filter((v): v is string => !!v));
+    // no version yet — this save MAKES the estimate: moved behind «do not service» or the trash of its client, address or lead it would be refused
+    const makes = !o.base;
+    const moved = lower([...(samePair(o, op) && !makes ? [] : [o.customerId, o.propertyId, op.customerId, op.propertyId]), ...(o.leadId === op.leadId && !makes ? [] : [o.leadId, op.leadId])].filter((v): v is string => !!v));
     const named = new Set([...idsIn(o, x.made), ...idsIn(op)]);
     const made = lower([...madeIn(x), op.id, op.versionId]);
     const tied = items.slice(i + 1).some((y) => [...madeIn(y)].some((v) => named.has(v)) || [...idsIn(y.op, y.made)].some((v) => made.has(v) || moved.has(v)));

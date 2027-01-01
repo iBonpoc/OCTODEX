@@ -98,6 +98,16 @@ describe("unit:estimateCoalesce — one save of an estimate in the queue", () =>
     expect(all([save(), moved, save({ leadId: LEAD })])).toHaveLength(3);
     expect(all([save({ leadId: LEAD }), moved, save({ leadId: LEAD })])).toHaveLength(2);
   });
+  it("a new estimate and something about its client, address or lead between: made before it, in their order", () => {
+    const fresh = (x: Partial<Save> = {}) => save({ base: undefined, clientFrom: undefined, leadId: LEAD, ...x });
+    const blocked = { k: "customer.status", id: A.customerId, status: "do_not_service" } as unknown as Op;
+    for (const between of [blocked, { k: "trash.put", kind: "customer", ids: [A.customerId] } as unknown as Op, { k: "trash.put", kind: "lead", ids: [LEAD] } as unknown as Op, { k: "property.update", propertyId: A.propertyId } as unknown as Op]) {
+      expect(all([fresh(), between, fresh()]).map((x) => x.op.k)).toEqual(["estimate.save", between.k, "estimate.save"]);
+    }
+    // nothing about them — one; the server has the estimate already — one, and the order does not matter
+    expect(all([fresh(), save({ id: id(2) }), fresh()])).toHaveLength(2);
+    expect(all([save(), blocked, save()])).toHaveLength(2);
+  });
   it("made from another version of the server: a conflict of its own, two saves", () => {
     expect(all([save(), save({ base: V2 })])).toHaveLength(2);
     expect(all([save({ base: undefined }), save({ base: V1 })])).toHaveLength(2);
