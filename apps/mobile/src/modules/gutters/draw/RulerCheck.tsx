@@ -15,7 +15,7 @@ import { PhotoSpot, type LoupeOf } from "../canvas/Loupe";
 import type { P } from "../geometry";
 
 /** this much of the bar is seen in one place: its end and the number beside it, however small the bar is on the photo */
-const SEEN = 1 / 2;
+const SEEN = 0.7;
 
 export function RulerCheck({ a, b, half, of, onEnd, onSelf, onYes }: { a: P; b: P; /** a phone on its side: lower, in the right half */ half: boolean; of: LoupeOf; onEnd: (i: 0 | 1) => void; onSelf: () => void; onYes: () => void }) {
   const { t } = useI18n();
