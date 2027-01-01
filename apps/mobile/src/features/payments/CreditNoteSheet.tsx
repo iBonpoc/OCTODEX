@@ -26,6 +26,7 @@ import { Sheet } from "@/ui/overlays";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
 import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 
 export type CreditChoice =
@@ -318,17 +319,11 @@ export function CreditNoteSheet({
             </View>
           ) : null}
           <SheetFooter>
-            <View testID="cn-do">
-              <Button
-                label={busy ? t("mny.refund.busy") : doLabel}
-                variant={way === "refund" ? "danger" : "primary"}
-                full
-                disabled={busy || !online}
-                onPress={confirm}
-              />
-            </View>
-            {/* under the action: a second tap after «Далее» lands on «Назад», never on the money */}
-            <Button label={t("mny.refund.back")} variant="secondary" full disabled={busy} onPress={() => setStep("form")} />
+            <ButtonPair
+              ids={{ main: "cn-do" }}
+              main={{ label: busy ? t("mny.refund.busy") : doLabel, variant: way === "refund" ? "danger" : "primary", armLate: true, disabled: busy || !online, onPress: confirm }}
+              second={{ label: t("mny.refund.back"), variant: "secondary", disabled: busy, onPress: () => setStep("form") }}
+            />
           </SheetFooter>
         </View>
       )}

@@ -58,14 +58,16 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   const dismiss = () => done("no_answer");
   return (
     <Sheet visible={visible} onExited={onExited} onClose={dismiss} title={t("lead.call.title")}>
+      {/* two answers at the bottom; the rarer ways are rows above them (never a column of buttons, DS §7.3) */}
+      <ActionRow label={t("lead.call.vm")} icon="phone" onPress={() => done("voicemail")} />
+      <ActionRow label={t("lead.call.sms")} icon="sms" onPress={sms} />
+      {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
       <SheetFooter>
-        <Button label={t("lead.call.yes")} full onPress={() => done("answered")} />
-        <RowView style={{ flexWrap: "wrap" }}>
-          <Button label={t("lead.call.no")} variant="secondary" onPress={() => done("no_answer")} />
-          <Button label={t("lead.call.vm")} variant="secondary" onPress={() => done("voicemail")} />
-        </RowView>
-        {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
-        <Button label={t("lead.call.sms")} icon="sms" variant="ghost" onPress={sms} />
+        <ButtonPair
+          // the window comes up under the finger that pressed «Перезвонить»: a double tap records nothing (#5562)
+          main={{ label: t("lead.call.yes"), armLate: true, onPress: () => done("answered") }}
+          second={{ label: t("lead.call.no"), variant: "secondary", armLate: true, onPress: () => done("no_answer") }}
+        />
       </SheetFooter>
     </Sheet>
   );
@@ -190,14 +192,10 @@ export function LostOrWaitSheet({ l, visible, onClose }: { l: Lead; visible: boo
     <Sheet visible={visible} onClose={onClose} title={t("lead.low.title")}>
       <T v="body" tone="mut">{t("lead.low.hint")}</T>
       <SheetFooter>
-        <Button
-          label={t("lead.low.lost")}
-          icon="close"
-          variant="secondary"
-          full
-          onPress={() => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); }}
+        <ButtonPair
+          main={{ label: t("lead.low.wait", { n: wait }), icon: "clock", onPress: () => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); } }}
+          second={{ label: t("lead.low.lost"), icon: "close", variant: "secondary", onPress: () => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); } }}
         />
-        <Button label={t("lead.low.wait", { n: wait })} icon="clock" full onPress={() => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); }} />
       </SheetFooter>
     </Sheet>
   );

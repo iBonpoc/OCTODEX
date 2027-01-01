@@ -42,7 +42,7 @@ exports.run = async (h) => {
   const m = await merge.boundingBox(), n = await not.boundingBox();
   h.expect(m && n && Math.abs(m.y - n.y) < 2 && n.x < m.x, `2 «Не дубль» left, «Слить» right, one row (${JSON.stringify({ m, n })})`);
   const open = await sheet.getByRole("button", { name: /^Открыть/ }).boundingBox();
-  h.expect(open && open.y > m.y, "2 «Открыть …» under the pair");
+  h.expect(open && open.y < m.y, "2 «Открыть …» is a row above the pair, never a third button (#5562)");
   await h.shot("dup");
   await pressEscUntilClosed(p, sheet);
 

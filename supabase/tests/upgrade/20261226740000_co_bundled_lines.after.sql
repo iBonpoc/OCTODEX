@@ -6,4 +6,4 @@ do $$ begin
   end if;
 end $$;
 drop table app.up_5571_co;
-\echo 'upgrade 20261226680000_co_bundled_lines ok'
+\echo 'upgrade 20261226740000_co_bundled_lines ok'

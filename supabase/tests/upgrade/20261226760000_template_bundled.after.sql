@@ -5,4 +5,4 @@ do $$ begin
   end if;
 end $$;
 drop table app.up_5571_tpl;
-\echo 'upgrade 20261226700000_template_bundled ok'
+\echo 'upgrade 20261226760000_template_bundled ok'

@@ -2340,12 +2340,11 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
                 </T>
               ))}
               <SheetFooter>
-                <View testID="est-tax-ask-yes">
-                    <Button label={t("ue.taxAskYes")} full onPress={() => { setSettings({ tax: taxAsk.tax }); setTaxAsk(null); }} />
-                  </View>
-                <View testID="est-tax-ask-no">
-                  <Button label={t("ue.taxAskNo")} variant="secondary" full onPress={() => setTaxAsk(null)} />
-                </View>
+                <ButtonPair
+                  ids={{ main: "est-tax-ask-yes", second: "est-tax-ask-no" }}
+                  main={{ label: t("ue.taxAskYes"), onPress: () => { setSettings({ tax: taxAsk.tax }); setTaxAsk(null); } }}
+                  second={{ label: t("ue.taxAskNo"), variant: "secondary", onPress: () => setTaxAsk(null) }}
+                />
               </SheetFooter>
             </View>
           ) : null}
