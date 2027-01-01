@@ -1624,8 +1624,10 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       store.undoTogether(before)();
       return null;
     }
-    // saved again: the card of the refused one holds nothing these edits do not
-    if (refusedCard) store.dismissRejected(refusedCard.id);
+    // saved again: the card of the refused one holds nothing these edits do not. Also when the screen was opened on those edits: the phone's
+    // draft was written after the refusal — an older one may lack what is on the card
+    const old = refusedCard ?? (fromEdit && noPlaceSaid && Date.parse(fromEdit.at) >= Date.parse(noPlaceSaid.at) ? noPlaceSaid : undefined);
+    if (old) store.dismissRejected(old.id);
     return { undos: [...before.filter((u) => u !== NO_UNDO), undo], linked: !!linkUndo && linkUndo !== NO_UNDO };
   };
   const cleanOf = (d: EstimateDoc, taxExempt: boolean | undefined): EstimateDoc => exemptDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!taxExempt);

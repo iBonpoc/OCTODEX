@@ -280,9 +280,10 @@ exports.run = async (h, { BASE }) => {
   deny = false;
   await openLine(86); // the edits wait on the phone; opened again they go
   await until(() => qtyOf(e()) === "86", "С11 the address is back: saved");
+  await p.getByTestId("ue-refused").waitFor({ state: "detached", timeout: 8000 });
+  h.expect((await cards()) === 0, "С11 …and its card is gone");
 
   // С12
-  await p.evaluate(() => localStorage.setItem("octo.cloud.v1.rejected", "[]"));
   await openLine(86);
   await p.evaluate(() => {
     const was = Storage.prototype.setItem;
