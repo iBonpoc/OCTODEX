@@ -156,3 +156,40 @@ describe("unit:sheet-footer", () => {
     expect(Object.entries({ ...DEBT, ...IN_BLOCK }).filter(([f, n]) => (found[f]?.length ?? 0) < n).map(([f]) => f)).toEqual([]);
   });
 });
+
+/** a window's bottom with its answers one over another: two or more separate `Button`s sent to the same `SheetFooter` / `footer`,
+ *  not in a row and not a `ButtonPair` (founder: two buttons never in a column, except with a large text — `ButtonPair` decides) */
+export function stackedAnswers(file: string, text: string): string[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const out: string[] = [];
+  const at = (n: ts.Node) => `${file}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+  // how many buttons can stand one over another: siblings add up, the branches of a condition do not; a row or a pair is one line
+  const count = (n: ts.Node): number => {
+    const tag = tagOf(n);
+    if (tag === "Button") return 1;
+    if (tag === "ButtonPair") return 1;
+    if (ts.isConditionalExpression(n)) return Math.max(count(n.whenTrue), count(n.whenFalse));
+    let sum = 0;
+    ts.forEachChild(n, (c) => void (sum += ts.isJsxAttributes(c) ? 0 : count(c)));
+    return tag === "RowView" ? Math.min(sum, 1) : sum;
+  };
+  const find = (n: ts.Node) => {
+    if (ts.isJsxElement(n) && n.openingElement.tagName.getText() === "SheetFooter" && n.children.reduce((s, c) => s + count(c), 0) > 1) out.push(at(n));
+    if (ts.isJsxAttribute(n) && n.name.getText() === "footer" && n.initializer && count(n.initializer) > 1) out.push(at(n));
+    ts.forEachChild(n, find);
+  };
+  find(sf);
+  return out;
+}
+
+describe("unit:sheet-footer — no column of answers", () => {
+  it("sees two buttons one over another, not a pair and not the branches of a condition", () => {
+    expect(stackedAnswers("a.tsx", `const A = () => <SheetFooter><Button /><Button /></SheetFooter>;`)).toEqual(["a.tsx:1"]);
+    expect(stackedAnswers("a.tsx", `const A = () => <SheetFooter>{x ? <Button /> : <Button />}</SheetFooter>;`)).toEqual([]);
+    expect(stackedAnswers("a.tsx", `const A = () => <SheetFooter><ButtonPair main={m} second={s} /></SheetFooter>;`)).toEqual([]);
+  });
+  it("no window's bottom stacks its answers", () => {
+    const found = files(src).flatMap((f) => (/features\/showcase\//.test(f) ? [] : stackedAnswers(relative(src, f), readFileSync(f, "utf8"))));
+    expect(found).toEqual([]);
+  });
+});

@@ -11,7 +11,7 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const IP_SECRET = Deno.env.get("INTAKE_IP_SECRET");
 const TURNSTILE = Deno.env.get("TURNSTILE_SECRET");
 const admin = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-// service_role calls (public.intake_submit / intake_form grant EXECUTE to service_role only — T120); the error text of the
+// service_role calls (public.intake_submit / intake_signal / intake_form grant EXECUTE to service_role only — T120, T836); the error text of the
 // database is never passed on, only its code
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await admin.rpc(name, args);
@@ -39,10 +39,11 @@ async function serve(req: Request): Promise<Response> {
     { method: req.method, url: req.url, header: (n) => req.headers.get(n), text: () => req.text() },
     {
       submit: (c: IntakeCall) =>
-        rpc<{ status?: string }>("intake_submit", {
+        rpc<{ status?: string; reason?: string | null }>("intake_submit", {
           p_kind: c.kind, p_token_hash: c.tokenHash, p_event_key: c.eventKey, p_payload_hash: c.payloadHash,
           p_ip_hash: c.ipHash, p_payload: c.payload, p_checks: c.checks,
         }),
+      signal: (h, kind) => rpc<{ status?: string }>("intake_signal", { p_token_hash: h, p_kind: kind }),
       formInfo: async (h) => (await rpc<Record<string, unknown> | null>("intake_form", { p_token_hash: h })) ?? {},
       verifyCaptcha: TURNSTILE
         ? async (token, ip) => {

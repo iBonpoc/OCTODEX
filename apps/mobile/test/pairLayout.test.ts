@@ -215,3 +215,14 @@ describe("unit:pairLayout — halves (#5562): a Banner's words, equal across the
     expect(halvesLayout([two[0]!], 319)).toBe("column");
   });
 });
+
+describe("unit:pairLayout — two buttons never in a column (#5562, founder 31.12)", () => {
+  it("`ButtonPair` keeps the row for every pair; the column is only for a large system text", () => {
+    const src = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    expect(src).toMatch(/const kept = second && \(keepRow \|\| third \|\| scale < component\.buttonRow\.twoRowsFromScale\) \? keptPairLayout\(labels, room\) : null;/);
+  });
+  it("long words take two lines, not a column", () => {
+    const two = [{ label: "x".repeat(component.pair.labelMax + 10) }, { label: "Ok" }];
+    expect(keptPairLayout(two, 320)).toBe("wrap");
+  });
+});
