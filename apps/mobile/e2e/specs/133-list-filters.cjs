@@ -76,7 +76,7 @@ exports.run = async (h) => {
     // no empty chip but the chosen one
     const texts = await chips.allInnerTexts();
     const checked = await vis(bar.locator('[role="radio"][aria-checked="true"]')).allInnerTexts();
-    h.expect(texts.filter((x) => /· 0$/.test(x) && !checked.includes(x)).length === 0, `${L.path}: no «· 0» chips (${texts.join(" | ")})`);
+    h.expect(texts.filter((x) => / 0$/.test(x) && !checked.includes(x)).length === 0, `${L.path}: no «… 0» chips (${texts.join(" | ")})`);
 
     // the search icon: a tap opens the field with the focus
     const cardSel = L.card ?? '[data-testid="list-card"]';

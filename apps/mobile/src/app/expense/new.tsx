@@ -53,7 +53,8 @@ export default function NewExpense() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   // #5562 (rule 5): «✕» and every other «back» ask while the form differs from what it opened with; after a save — not
   const openedJob = useRef(jobId);
-  const dirty = amount !== "" || !!picked || vendor !== "" || category !== "materials" || jobId !== openedJob.current;
+  // `can` false (his job went away by a sync): the form is not drawn, so nothing is held — no question without its sheet
+  const dirty = can && (amount !== "" || !!picked || vendor !== "" || category !== "materials" || jobId !== openedJob.current);
   const guard = useLeaveGuard({ dirty, back, save: () => submit() });
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 }).catch(() => null);
