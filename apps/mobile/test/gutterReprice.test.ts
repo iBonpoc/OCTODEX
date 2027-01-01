@@ -15,6 +15,7 @@ vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { DEFAULT_TAX, GUTTER_PARTS_VERSION, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, Estimate, EstimateDoc } from "../src/data/types";
 import { resyncLines, type ModuleLine } from "../src/modules/gutters/estimate";
+import { sendIssues } from "../src/features/estimateDoc";
 import { pricesNowOf, repriceRun, repricedDoc, stalePriceCount } from "../src/modules/gutters/estimateLink";
 import { markUndo } from "../src/data/undo";
 import gutters from "../src/modules/gutters/module";
@@ -71,8 +72,11 @@ describe("«Обновить цены» on a draft from a drawing (#537)", () =>
     const free = { ...ls[0]!, unitPriceCents: 0, clientVisible: false as const, source: { ...ls[0]!.source!, priceCents: 0 } };
     // «Обновить цены»
     const e = est([free, ...ls.slice(1)]), db = dbOf(e, 2000);
-    expect(stalePriceCount(db, e)).toBe(ls.length - 1);
-    expect(repricedDoc(db, e)!.options[0]!.lines[0]).toEqual(free);
+    const once = repricedDoc(db, e)!, kept = once.options[0]!.lines[0]!;
+    expect(kept).toEqual({ ...free, unitCostCents: kept.unitCostCents, source: { ...kept.source } });
+    expect([kept.unitPriceCents, kept.clientVisible, kept.source!.priceCents]).toEqual([0, false, 0]);
+    // nothing more to say after it
+    expect(repricedDoc(dbOf(est(once.options[0]!.lines), 2000), est(once.options[0]!.lines))).toBeNull();
     // the count of the drawing anew
     const next = [...pricesNowOf({ moduleData: data() as never, catalog: list(2000) }, M).values()];
     const synced = resyncLines([free, ...ls.slice(1)], next, () => false, list(2000));
@@ -82,6 +86,25 @@ describe("«Обновить цены» on a draft from a drawing (#537)", () =>
     // shown: the next count gives it the price
     const { clientVisible: _v, ...seen } = at(free.id);
     expect(resyncLines([seen], next, () => false, list(2000)).find((l) => l.id === free.id)!.unitPriceCents).toBe(2000);
+  });
+
+  it("#5571: a hidden line of «нет цены» waits for nothing when the list has its price: the estimate goes out; shown before the count, it is «нет цены» again", () => {
+    const ls = oldLines();
+    const bare = { ...ls[0]!, unitPriceCents: 0, clientVisible: false as const, source: { ...ls[0]!.source!, priceCents: 0, noPrice: true as const } };
+    const db = dbOf(est([bare, ...ls.slice(1)]), 2000);
+    const byButton = repricedDoc(db, est([bare, ...ls.slice(1)]))!.options[0]!.lines;
+    const byCount = resyncLines([bare, ...ls.slice(1)], [...pricesNowOf({ moduleData: data() as never, catalog: list(2000) }, M).values()], () => false, list(2000)) as CustomLine[];
+    for (const lines of [byButton, byCount]) {
+      const doc = est(lines).doc!, l = lines.find((x) => x.id === bare.id)!;
+      expect([l.unitPriceCents, l.clientVisible]).toEqual([0, false]);
+      expect(sendIssues(doc).noPrice).toEqual([]);
+      const { clientVisible: _v, ...seen } = l;
+      expect(sendIssues(est([seen]).doc!).noPrice.map((x) => x.lineId)).toEqual([bare.id]);
+      // the next count gives it the price, the mark goes
+      const got = repricedDoc(dbOf(est([seen]), 2000), est([seen]))!.options[0]!.lines[0]!;
+      expect([got.unitPriceCents, (got.source as { free?: true }).free]).toEqual([2000, undefined]);
+      expect(sendIssues(est([got]).doc!).noPrice).toEqual([]);
+    }
   });
 
   it("С3: a sent or signed estimate is never repriced", () => {

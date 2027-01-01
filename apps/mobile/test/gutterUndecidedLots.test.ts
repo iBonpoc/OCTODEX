@@ -136,6 +136,19 @@ describe("#5314 the third review's finds — each red before the count was made 
     const doc = edit(update(undefined, p(NO_COLOR, OPEN)), (l) => isGutter(l) && !prop(l, "size").includes("TBD"), extra);
     expect(g(update(doc, p(BROWN, WHITE)))).toEqual([["brown", "10", 193, true], ["white", "30", 193, false]]);
   });
+  it("#5571: a hidden line that waited: answered — at $0, hidden, waits for nothing; divided — each part so; never joined with a line the client sees", () => {
+    const hide = (doc: EstimateDoc): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (isGutter(l) && waitedForChoice(l) ? { ...l, clientVisible: false } : l)) })) });
+    const gutters = (doc: EstimateDoc) => linesOf(doc).filter(isGutter);
+    const plan = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "a", ft: 40, a }, { id: "b", ft: 30, a: b }] });
+    // one line of two gutters, hidden; each answered its own way
+    const two = update(hide(update(undefined, plan(NO_COLOR, NO_COLOR))), plan(WHITE, BROWN));
+    expect(gutters(two).map((l) => [l.unitPriceCents, l.clientVisible])).toEqual([[0, false], [0, false]]);
+    expect([sendIssues(two).open, sendIssues(two).noPrice.filter((x) => gutters(two).some((l) => l.id === x.lineId))]).toEqual([[], []]);
+    expect(update(two, plan(WHITE, BROWN))).toEqual(two);
+    // the hidden one answered into the part of a seen one: two lines, the seen one alone is billed
+    const one = gutters(update(hide(update(undefined, plan(NO_COLOR, WHITE))), plan(WHITE, WHITE)));
+    expect(one.map((l) => [String(l.quantity), l.unitPriceCents > 0, l.clientVisible]).sort()).toEqual([["30", true, undefined], ["40", false, false]]);
+  });
   it("№3: what a person deleted stays deleted — one by one or at once; and a deleted line takes no feet of another", () => {
     const p = (ft: number, b: RunA, c: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }, { id: "r3", ft: 30, a: c }] });
     const noWhite = edit(update(undefined, p(10, OPEN, OPEN)), (l) => isGutter(l) && !open(l), null);

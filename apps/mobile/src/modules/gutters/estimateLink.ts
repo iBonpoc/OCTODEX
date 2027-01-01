@@ -26,7 +26,7 @@ import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, own
 import { knownUnitCost, madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
-import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, staysFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, keptFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
@@ -289,11 +289,9 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || isHeld(l)) return null;
   const n = now.get(s.key);
   if (!n) return null;
-  // #5571: (its item changed by the person who has the estimate open — the line takes the price, and the screen says it is shown)
-  if (costToo !== "open" && staysFree(l, n)) return null;
   // #5314: what the price waits for is the list's too (a colour priced apart yesterday, one price for every colour today): the mark and the
   // price always say the same — an open line has no price of the list, a priced one waits for nothing
-  const { noPrice: _np, testPrice: _tp, variant: _v, open: was, ...src } = s as LineSource;
+  const { noPrice: _np, testPrice: _tp, variant: _v, free: _f, open: was, ...src } = s as LineSource;
   const waits = n.source.open?.length ? { open: n.source.open } : {};
   const moved = (was ?? []).join() !== (n.source.open ?? []).join();
   // a price typed by hand stays; only what it waits for is said anew
@@ -322,7 +320,10 @@ function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: M
   }
   if (n.catalogItemId) out.catalogItemId = n.catalogItemId;
   else delete out.catalogItemId;
-  return out;
+  // #5571: hidden at $0 — stays so, with nothing to say when only the price is another. Its item changed by the person who has the estimate open: the line
+  // takes the price, and the screen says it is shown
+  const free = costToo === "open" ? out : keptFree(out);
+  return free !== out && JSON.stringify(ordered(free)) === JSON.stringify(ordered(l)) ? null : free;
 }
 
 /**

@@ -449,7 +449,8 @@ export function lineMarks(l: CustomLine): LineMark[] {
   if (s.gone) out.push("gone");
   // #5314: not chosen says why there is no price — never both
   if (lineOpen(l)) out.push("open");
-  else if (s.noPrice && l.unitPriceCents === 0) out.push("noPrice");
+  // #5571: `free` — hidden at $0 while the list has a price; shown again, it waits for that price
+  else if ((s.noPrice || (s.free && l.clientVisible !== false)) && l.unitPriceCents === 0) out.push("noPrice");
   // a $0 TEST price is both: the card says what the check before sending will (review C4 №2)
   if (s.testPrice && l.unitPriceCents === s.priceCents) out.push("testPrice");
   if (keptPrice(l)) out.push("priceKept");
