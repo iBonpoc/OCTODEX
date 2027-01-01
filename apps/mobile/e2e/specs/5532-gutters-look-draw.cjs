@@ -101,7 +101,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   await settle(p);
   // …and the finger ends over another gutter: what it moved stays picked, not what it ended over
-  { const from = await markOf("d0"), b = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w1"]`).first().boundingBox(); await drag(from, b.x + b.width / 2 - from[0], b.y + b.height * 0.4 - from[1]); }
+  { const from = await markOf("d0"), b = await p.locator(`[data-testid="draw-svg"]:visible [id="run-${M}-w1"]`).first().boundingBox(); await drag(from, b.x + b.width / 2 - 4 - from[0], b.y + b.height * 0.4 - from[1]); } // (a hair short of its line: ON it the downspout goes over to that gutter or not by a pixel's rounding, #2287)
   await tid("toast").first().waitFor({ timeout: 4000 });
   const moved = await parts();
   h.expect(moved.ds.d0 !== was.ds.d0 && moved.ds.d1 === was.ds.d1, `the picked downspout goes with the finger (${was.ds.d0} → ${moved.ds.d0})`);

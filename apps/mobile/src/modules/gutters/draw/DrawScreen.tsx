@@ -2828,10 +2828,10 @@ function DrawCanvas() {
               <View testID={`draw-estimate-${estNow.kind === "open" && estNow.signed ? "signed" : estNow.kind}`}>
                 {/* one word on every width (rule 34; design-review №2: «Сделать смету» left «Kev…» of the name at 390); no icon — the
                     client's name stays whole at 390 (e2e 4111 С6, 4129 С2: «Смета» is narrower than «Готово» was) */}
-                <Button label={t("mod.gutters.draw.est")} accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown ? "secondary" : "primary"} size="bar" oneLine style={{ minWidth: savedW }} saved={savedNow ? t(store.online ? "mod.gutters.draw.savedDone" : "mod.gutters.draw.saved") : undefined} onPress={() => void leaveBy(() => {}, true)} />
+                <Button label={t("mod.gutters.draw.est")} accessibilityLabel={t(estNow.kind === "make" ? "mod.gutters.est.make" : estNow.kind === "update" ? "mod.gutters.est.update" : "mod.gutters.est.open")} variant={winShown || acts /* a part is picked: what is done now is in its row (#5523) */ ? "secondary" : "primary"} size="bar" oneLine style={{ minWidth: savedW }} saved={savedNow ? t(store.online ? "mod.gutters.draw.savedDone" : "mod.gutters.draw.saved") : undefined} onPress={() => void leaveBy(() => {}, true)} />
               </View>
             ) : (
-              <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown || !drawing.runs.length /* nothing drawn yet: the canvas is what to do */ ? "secondary" : "primary"} size="bar" oneLine style={{ minWidth: savedW }} saved={savedNow ? t(store.online ? "mod.gutters.draw.savedDone" : "mod.gutters.draw.saved") : undefined} onPress={() => void done()} /></View>
+              <View testID="draw-done"><Button label={t("mod.gutters.view.done")} variant={winShown || acts || !drawing.runs.length /* nothing drawn yet: the canvas is what to do */ ? "secondary" : "primary"} size="bar" oneLine style={{ minWidth: savedW }} saved={savedNow ? t(store.online ? "mod.gutters.draw.savedDone" : "mod.gutters.draw.saved") : undefined} onPress={() => void done()} /></View>
             )
           ) : null}
         </RowView>
