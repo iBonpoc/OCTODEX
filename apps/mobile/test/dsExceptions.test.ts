@@ -37,7 +37,14 @@ const LISTS: Record<string, string[]> = {
 const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 376;
+const DEBT_MAX = 374;
+
+/** #5571: a file whose code was taken out of another one as it was — its exceptions are the old ones at a new address. Together the two never
+ *  have more than the first had: a move, never a way to add one */
+const MOVED_FROM: Record<string, string> = {
+  "features/estimate/send/SendSheet.tsx": "features/EstimateCard.tsx",
+  "features/estimate/sign/CountersignCard.tsx": "features/EstimateCard.tsx",
+};
 
 type Counts = Record<string, Record<string, number>>;
 interface Approved { list: string; key: string; count?: number; reason: string; task: number }
@@ -162,7 +169,13 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
     } catch {
       return; // the file is new: DEBT_MAX holds
     }
-    const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(keys).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
+    // (a file moved already in the base stands there under its own name)
+    const atHome = (list: string, keys: Record<string, number>) => {
+      const out: Record<string, number> = {};
+      for (const [key, n] of Object.entries(keys)) add(out, base.debt[list]?.[key] === undefined ? MOVED_FROM[key] ?? key : key, n);
+      return out;
+    };
+    const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(atHome(list, keys)).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
     expect(grown).toEqual([]);
   });
 
