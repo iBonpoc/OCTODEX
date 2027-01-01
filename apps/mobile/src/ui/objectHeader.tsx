@@ -4,6 +4,7 @@ import { GestureDetector, GestureStateManager, State, usePanGesture } from "reac
 import Animated, { Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { component, motion, size, space, type StatusName } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
+import { useI18n } from "@/i18n";
 import { claimTouch, webTouch } from "./dragTouch";
 import { NestRadius } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
@@ -39,22 +40,23 @@ export interface ObjectHeaderProps {
   recordPress?: { onPress: () => void; label: string; testID?: string };
   /** the tags after the status: «VIP · Regular» */
   meta?: MetaPart[];
-  /** what the object is, first on the line right of the rule (DS «Клиент · VIP») */
-  kindWord?: string;
   /** the contacts panel over the page when «⌄» is pressed in the folded row (DS «⌄ в свёрнутой»: 4 rows 48); `details` by default */
   contacts?: ReactNode;
   /** the sum at the end of the meta line («$1,840») */
   amount?: string;
   /** StatusPill; `menu` — the transitions of the office at the badge (`StatusMenu`, DS А10); `onPress` — the old StatusPicker */
   status?: { name: StatusName; label: string; /** grey «draft» — the dashed ring */ draft?: boolean; onPress?: () => void; menu?: { title: string; items: StatusMenuItem[] }; /** the icon of the status line instead of the status's own (DS «◷ Активный») */ icon?: IconKey };
-  /** the address line 13 `accText` «›» — opens the route in the platform's maps (#2353); hidden while the panel is open */
+  /** the address line 13 — opens the route in the platform's maps (#2353), with the «Маршрут» icon beside it (#5562); hidden
+   *  while the panel is open */
   address?: { text: string; onPress: () => void };
-  /** «Клиент ›» — the parent object */
+  /** the parent object («Клиент») */
   link?: { label: string; onPress: () => void };
   /** initials (36, `avatar.md`) */
   avatar?: string;
   /** QuickActions `inline` at the end of the address line: «Позвонить», «SMS» (≤ 2) */
   actions?: IconRowItem[];
+  /** the screen's own row of actions has «Маршрут» already: none beside the address */
+  routeInRow?: boolean;
   /** the panel under the header: «Контакты · N», «Адреса · N», «Сведения» (Collapsible / ListRow of the screen) */
   details?: ReactNode;
   /** #5105 (the client): `details` open as a sheet over the page — the screen under it does not move, «⌄» stays «⌄». `open` /
@@ -81,7 +83,7 @@ export interface ObjectHeaderProps {
  */
 export function objectHeadSub(p: ObjectHeaderProps): { line1?: string; line2?: ReactNode } {
   const id = (part: string) => `${p.testID}-${part}`;
-  const line1 = [p.kindWord, ...(p.meta ?? []).map((m) => m.label), p.amount].filter(Boolean).join(" · ") || undefined;
+  const line1 = [...(p.meta ?? []).map((m) => m.label), p.amount].filter(Boolean).join(" · ") || undefined;
   // DS: «◷ Активный» 13/500 — the status's icon and word, no plate
   const s = p.status;
   const badge = (b?: { open?: () => void; expanded: boolean; a11y: string }) =>
@@ -121,6 +123,12 @@ export function ObjectHeader(p: ObjectHeaderProps) {
     p.onToggle?.(next);
   };
   const id = (part: string) => `${p.testID}-${part}`;
+  const { t } = useI18n();
+  // #5562: the address reads as words, «Маршрут» is its own button — the same icon as in the lists' rows; never twice
+  const address = p.address;
+  const route: IconRowItem[] =
+    address && !p.routeInRow && !p.actions?.some((a) => a.icon === "route") ? [{ icon: "route", a11y: `${t("client.route")}: ${address.text}`, onPress: address.onPress, testID: id("route") }] : [];
+  const actions = [...route, ...(p.actions ?? [])];
   // the row's «← Sarah Mitchell» already says the parent: its link here would say it a second time (П7, audit 12 «Работа»)
   const parent = useHeaderParent();
   const link = p.link && !(p.inHead && parent && p.link.label.trim() === parent.trim()) ? p.link : undefined;
@@ -230,9 +238,9 @@ export function ObjectHeader(p: ObjectHeaderProps) {
         <HeaderFade>
         {link ? (
           <Press testID={id("link")} onPress={link.onPress} accessibilityRole="link" accessibilityLabel={link.label} style={{ alignSelf: "flex-start", minHeight: size.hitMin, justifyContent: "center" }}>
-            {/* DS §12.13 «Шапка» (#2841): a link is the text tone with «›» — yellow is the main action only (rule 2) */}
+            {/* DS §12.13 «Шапка» (#2841, #5562): a link is the text tone, semibold, no «›» — yellow is the main action only (rule 2) */}
             <T v="caption" w="semibold" numberOfLines={1}>
-              {`${link.label} ›`}
+              {link.label}
             </T>
           </Press>
         ) : null}
@@ -242,12 +250,12 @@ export function ObjectHeader(p: ObjectHeaderProps) {
               {p.address ? (
                 <Press testID={id("address")} onPress={p.address.onPress} accessibilityRole="link" accessibilityLabel={p.address.text} style={{ minHeight: size.hitMin, justifyContent: "center" }}>
                   <T v="caption" numberOfLines={1}>
-                    {`${p.address.text} ›`}
+                    {p.address.text}
                   </T>
                 </Press>
               ) : null}
             </View>
-            {p.actions?.length ? <IconRow variant="inline" actions={p.actions} testID={id("actions")} /> : null}
+            {actions.length ? <IconRow variant="inline" actions={actions} testID={id("actions")} /> : null}
           </View>
         ) : null}
         </HeaderFade>

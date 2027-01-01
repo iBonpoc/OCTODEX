@@ -11,7 +11,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { isEmptyDraft, PO_DRAFT, PO_TONE, receivedCount } from "@/features/purchaseOrders";
 import { itemsOfSupplier, sortedSuppliers, suppliersOf } from "@/features/suppliers";
 import { Button, ViewSwitch } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { usePersistentState } from "@/data/persist";
 import { CardList, Empty, Screen } from "@/ui/surfaces";
@@ -65,6 +65,7 @@ function Orders({ views }: { views: ReactNode }) {
   );
   // the order is made on its first «Сохранить» / «Отправить», not here (review SUP2-б №4)
   const newOrder = () => router.push("/purchase-order/new");
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("more.buy.orders") }), testID: "po" });
   const card = (o: PurchaseOrder) => {
     const job = jobOf(o);
     return (
@@ -90,9 +91,10 @@ function Orders({ views }: { views: ReactNode }) {
       back={back}
       help={help}
       views={views}
-      headerIcons={db.purchaseOrdersLegacy ? undefined : [{ icon: "plus", a11y: t("po.new"), testID: "po-new", onPress: newOrder }]}
+      headerIcons={[...fh.icons, ...(db.purchaseOrdersLegacy ? [] : [{ icon: "plus" as const, a11y: t("po.new"), testID: "po-new", onPress: newOrder }])]}
     >
       <FilterBar<OrderLane>
+        header={fh.state}
         search={{ value: q, onChange: setQ, placeholder: t("po.title") }}
         value={lane}
         onChange={setLane}
@@ -155,15 +157,17 @@ function Suppliers({ views }: { views: ReactNode }) {
     );
   };
   const newSupplier = () => router.push("/suppliers/new");
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("more.buy.suppliers") }), testID: "sup" });
   return (
     <Screen
       title={t("more.buy.row")}
       back={back}
       help={help}
       views={views}
-      headerIcons={[{ icon: "plus", a11y: t("sup.new"), testID: "sup-new", onPress: newSupplier }]}
+      headerIcons={[...fh.icons, { icon: "plus", a11y: t("sup.new"), testID: "sup-new", onPress: newSupplier }]}
     >
       <FilterBar<SupplierLane>
+        header={fh.state}
         search={{ value: q, onChange: setQ, placeholder: t("sup.search") }}
         value={lane}
         onChange={setLane}

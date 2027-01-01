@@ -76,7 +76,8 @@ exports.run = async (h) => {
   const row = (id) => tid(`catalog-row-${id}`);
   await row("e2e-5507-cap27").waitFor({ timeout: 8000 });
   h.expect(plain(await row("e2e-5507-cap27").innerText()).includes("White · 0.027″") && plain(await row("e2e-5507-cap32").innerText()).includes("White · 0.032″"), "С4: the two read apart");
-  await tid("filter-search-toggle").first().click();
+  // #5562: the header's magnifier (390 / 820), FilterBar's own row (1280)
+  await p.locator('[data-testid="catalog-search"], [data-testid="filter-search-toggle"]').locator("visible=true").first().click();
   const search = p.getByPlaceholder("Поиск в каталоге").locator("visible=true").first();
   for (const q of ["0.032 k style cap", "5″ K-Style End Cap · Aluminum · 0.032″"]) {
     await search.fill(q);

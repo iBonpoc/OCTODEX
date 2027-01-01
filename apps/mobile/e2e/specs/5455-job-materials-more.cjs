@@ -38,7 +38,9 @@ exports.run = async (h) => {
   await h.go("/purchase-orders");
   await tid("po-card-po-s").waitFor({ timeout: 6000 });
   h.expect(!(await p.getByTestId("po-card-po-e").count()), "an empty draft is not listed");
-  h.expect(/Открытые\s*·?\s*1(?!\d)/.test(await p.locator("body").innerText()), "«Открытые · 1»: what is listed is counted");
+  // #5562: nothing closed — a lane of the one «Открытые» is not drawn; the empty draft would make nothing to switch to either
+  h.expect((await p.locator('[data-testid^="po-card-"]:visible').count()) === 1, "one order listed");
+  h.expect(!(await p.locator('[data-testid^="filter-lane-"]:visible').count()), "no row of one button");
 
   const plan = async () => { await h.go("/job/plan?jobId=j2"); await tid("job-materials").waitFor({ timeout: 6000 }); };
   const drafts = async (want, what) => {

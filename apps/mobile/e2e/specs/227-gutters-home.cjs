@@ -2,7 +2,7 @@
  * e2e 227 — «Замеры», дом модуля (основатель 11.11: «открываешь модуль — там кнопка „Новый замер“, внутри — карточки
  * замеров»; docs/specs/33-gutters-workflow.md П25.3 А, П25.4, PR-H1). Every view.
  * - four measurements on the phone: a draft for nobody, a lead's without an estimate, a client's with a sent estimate,
- *   a client's with an approved one → the chips count them (Все 4 · Черновики 1 · Без сметы 1 · Со сметой 1 · Подписаны 1),
+ *   a client's with an approved one → the chips count them («Все 4», «Черновики 1», «Без сметы 1», «Со сметой 1», «Подписаны 1»),
  *   each card says its state with a word;
  * - a chip shows only its cards and is kept after a reload; the search finds by a client's name and by a lead's phone;
  *   an empty chip says so and «Показать все» brings the whole list back;
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await cards().count()) === 4, "four cards");
   // the chips count every state
   for (const [name, n] of [["Все", 4], ["Черновики", 1], ["Без сметы", 1], ["Со сметой", 1], ["Подписаны", 1]]) {
-    h.expect((await chip(name).count()) === 1 && new RegExp(`· ${n}$`).test((await chip(name).innerText()).trim()), `the chip «${name} · ${n}»`);
+    h.expect((await chip(name).count()) === 1 && new RegExp(`^${name} ${n}$`).test((await chip(name).innerText()).trim()), `the chip «${name} ${n}»`);
   }
   const text = async (id) => (await tid(`measurement-${id}`).innerText()).replace(/\n/g, " | ");
   // #3033: the state is the icon in line 1 — its word is the screen reader's label

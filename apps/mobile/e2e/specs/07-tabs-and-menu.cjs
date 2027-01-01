@@ -26,7 +26,8 @@ exports.run = async (h) => {
   // DS: the estimates list is grouped (ListGroup) — a group's title carries its count
   const estGroup = h.page.locator('[data-testid^="est-list-group-"]:visible').first();
   await estGroup.waitFor({ timeout: 5000 });
-  h.expect(/· \d+/.test(await estGroup.innerText()), "estimate groups with their count");
+  // #5562: the number is a square beside the title (CountPill), not «· N»
+  h.expect((await h.page.locator('[data-testid^="est-list-group-"][data-testid$="-count"]:visible').count()) > 0, "estimate groups with their count");
   // the invoice rows with groups: «Счета» is the one invoices list (spec 31 §7а)
   await h.go("/invoice");
   const db = await h.db();
@@ -40,5 +41,5 @@ exports.run = async (h) => {
   await h.go("/jobs");
   // the job filters, by key (the words follow the status: a job is «Запланирована», #1417)
   await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().waitFor({ timeout: 5000 });
-  h.expect(/· \d+/.test(await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().innerText()), "job filters: «scheduled» with its count");
+  h.expect(/ \d+$/.test(await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().innerText()), "job filters: «scheduled» with its count");
 };

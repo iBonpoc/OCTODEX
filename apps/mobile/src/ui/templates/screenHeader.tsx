@@ -5,8 +5,8 @@
  * - **root** of a tab (Главная, План, Клиенты, Деньги, Лиды): the row 48 — the avatar 40 with its ring on the left (→ «Ещё»), ≤ 3
  *   circles 40 on the right; the big block 64 under it — a 13/600 line (the date, the «Демо» plate) and the 30/600 title (tracked
  *   −0,02 em, one line: it shrinks to `fitMinScale`, then «…»). Folded (from 64): one line 52 «avatar 36 · small title 17 · icons».
- * - **object** (Клиент, Работа, Выезд, Смета, Счёт, Лид): the row — «←» 40 and the parent's word 15/600 (where it goes back; the
- *   «Демо» plate next to it), «＋» · «⋯» on the right; the big block — the name 30/600 (a client's «⌄» 24 after it) · the rule
+ * - **object** (Клиент, Работа, Выезд, Смета, Счёт, Лид): the row — «←» 40 and the parent's word 15/600 (where it goes back; no
+ *   «Демо» here — #5562), «＋» · «⋯» on the right; the big block — the name 30/600 (a client's «⌄» 24 after it) · the rule
  *   1 × 40 · two lines 15/600 and 13/500. Folded (from 112): «← Имя ⌄ · ⋯», «＋» goes into «⋯».
  * - **editor** (смета, форма, событие): one line 52 — «×» 40, the title 17/700 and the state 12/600 («Черновик · сохранено · Демо»)
  *   in the middle, «⋯» 40 on the right. Never folds.
@@ -237,13 +237,15 @@ function DemoDotAt({ look }: { look: ReturnType<typeof useAnimatedStyle> }) {
   );
 }
 
-/** «←» 40 (VoiceOver «Назад: Клиенты»); with the folded «Демо» dot */
+/** «←» 40 (VoiceOver «Назад: Клиенты»). #5562: no «Демо» beside «‹ Откуда» of an inner screen — only a root with its own head
+ *  (the calendar opened from «Ещё») keeps the folded dot */
 export function HeaderBack({ label, onPress, testID = "hdr-back" }: { label: string; onPress: () => void; testID?: string }) {
   const dot = useLook((f) => {
     "worklet";
     return { opacity: f.demoDot };
   });
-  return <HeaderButton testID={testID} icon="arrowLeft" label={label} onPress={onPress} dot={<DemoDotAt look={dot} />} />;
+  const root = useContext(ScrollCtx)?.kind === "root";
+  return <HeaderButton testID={testID} icon="arrowLeft" label={label} onPress={onPress} dot={root ? <DemoDotAt look={dot} /> : undefined} />;
 }
 
 /** the editor's «×» 40 (it asks first when something is not saved — the screen's `back` does) */
@@ -278,7 +280,7 @@ function ChevronMark({ open }: { open: boolean }) {
 /* ---------- the row ---------- */
 /**
  * The pinned row: `bar` 52 (the open row's 48 + the 4 the big block starts under it). Left — `lead`; the middle — an object's
- * parent word with the «Демо» plate (fades 56–80) under the small title (comes in as it folds); an editor's title + state, always;
+ * parent word (fades 56–80) under the small title (comes in as it folds); an editor's title + state, always;
  * the right — the circles. Its plate (`ov` + the line) fades in as the header folds.
  */
 export function HeaderBar({
@@ -416,8 +418,6 @@ export function HeaderBar({
                     {parent.label}
                   </T>
                 </Press>
-                {/* #5230: a root with a way back (the calendar from «Ещё») has its plate in the big block's small line — one, not two */}
-                {kind === "root" ? null : <DemoPlate />}
               </Animated.View>
             ) : null}
             <Animated.View

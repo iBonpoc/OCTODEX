@@ -34,10 +34,9 @@ type ViewTabsProps<K extends string> = {
   testID?: string;
   bleed?: number;
   fade?: string;
-  /** DS §12.12 «Клиент» (#2350, макет 3): `chips` — every pill a plate 32 on `surf`, the selected one light (`ink`) with `bg` words */
   /** `fit` (#5105, the card template) — plain, tighter sides and the pills share the row, so five sections are seen whole at 390;
    *  the height and the 44 zone are the same; longer words (es, big text) scroll with the fade as before */
-  look?: "plain" | "chips" | "fit";
+  look?: "plain" | "fit";
 };
 
 function Tabs<K extends string>({
@@ -60,9 +59,8 @@ function Tabs<K extends string>({
   bleed?: number;
   /** the colour the edges fade into — what is behind the row (the page, or the bar once it sticks) */
   fade?: string;
-  look?: "plain" | "chips" | "fit";
+  look?: "plain" | "fit";
 }) {
-  const chips = look === "chips";
   const fit = look === "fit";
   const { c } = useTheme();
   const reduce = useReducedMotion();
@@ -76,7 +74,7 @@ function Tabs<K extends string>({
   const ready = Object.keys(boxes).length === items.length && view > 0;
   // #3060: room after the last tab, so the row can stop on a whole tab at its end too (no sliver «4» at the left edge)
   // `fit` with counts («Выезды 2», «Деньги 1»): five words still whole at 390 (#5105)
-  const gapW = chips ? spaceHalf.tight : fit ? spaceHalf.hair : space[2];
+  const gapW = fit ? spaceHalf.hair : space[2];
   const tail = ready ? tailRoom(items.map((it) => boxes[it.key]).filter((x): x is { x: number; w: number } => !!x), view) : 0;
 
   // the selected pill to the middle (a remembered tab past the edge comes into view too)
@@ -174,32 +172,6 @@ function Tabs<K extends string>({
               // a phone: the pills share the row's width; from 820 they stay by their words on the left
               containerStyle={fit && view <= layout.formMax ? { flexGrow: 1 } : undefined}
             >
-              {chips ? (
-                // v2 макет 3 «.chp»: a plate 32 on `surf` each; the selected one light with dark words; the number paler
-                <View
-                  style={{
-                    minHeight: component.button.sm,
-                    paddingHorizontal: space[3],
-                    borderRadius: radius.filter,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: space[1],
-                    backgroundColor: hover === it.key ? c.surf2 : c.surf,
-                    ...(sel ? fillStyle(c) : null),
-                  }}
-                >
-                  <T v="caption" w="semibold" style={{ color: sel ? c.ink : c.mut }} numberOfLines={1}>
-                    {it.label}
-                  </T>
-                  {it.count ? (
-                    <View testID={testID ? `${testID}-${it.key}-count` : undefined}>
-                      <T v="caption" w="semibold" tabular style={{ color: sel ? c.ink : c.dash }}>
-                        {String(it.count)}
-                      </T>
-                    </View>
-                  ) : null}
-                </View>
-              ) : (
               <View
                 style={{
                   minHeight: component.tab.h,
@@ -224,7 +196,6 @@ function Tabs<K extends string>({
                   </View>
                 ) : null}
               </View>
-              )}
             </Press>
           );
         })}
