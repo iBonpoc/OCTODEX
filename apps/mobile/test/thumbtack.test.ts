@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/intake", () => ({ INTAKE_URL: "https://x.test/functions/v1/lead-intake" }));
 
 import {
-  connectionOf, isPageWay, linkFits, mayMakeLink, refusalKey, linkSpent, needsLink, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
+  connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, needsLink, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
 } from "@/features/thumbtack";
-import type { IntakeSignal } from "@/features/intakeSettings";
+import { endpointFromRow, type IntakeSignal } from "@/features/intakeSettings";
 
 const at = (h: number) => new Date(Date.UTC(2027, 0, 10, h)).toISOString();
 const sig = (h: number, more: Partial<IntakeSignal> = {}): IntakeSignal => ({ endpointId: "e1", kind: "other", at: at(h), ...more });
@@ -91,11 +91,20 @@ describe("opening the screen never changes a key", () => {
     expect(refusalKey("boom")).toBe("tt.no.server");
   });
   it("a Zapier key with the source «Thumbtack» is not this screen's", () => {
-    const ep = { id: "e1", kind: "webhook" as const, sourceId: "s", smsConsent: false };
-    expect(isPageWay(ep as never, "s")).toBe(false);
-    expect(isPageWay({ ...ep, smsConsent: true } as never, "s")).toBe(true);
-    expect(isPageWay(ep as never, "s", "e1")).toBe(true);
-    expect(isPageWay({ ...ep, smsConsent: true, kind: "form" } as never, "s")).toBe(false);
+    const row = { id: "e1", kind: "webhook", source_id: "s", sms_consent_enabled: false, made_for: null };
+    expect(isPageWay(endpointFromRow(row))).toBe(false);
+    expect(isPageWay(endpointFromRow({ ...row, made_for: "thumbtack" }))).toBe(true);
+    expect(isPageWay(endpointFromRow({ ...row, made_for: "thumbtack", kind: "form" }))).toBe(false);
+    // another service of a newer server; the consent to SMS is no mark
+    expect(isPageWay(endpointFromRow({ ...row, made_for: "angi" }))).toBe(false);
+    expect(isPageWay(endpointFromRow({ ...row, sms_consent_enabled: true }))).toBe(false);
+  });
+  it("«one more profile» takes the way in nothing has come by", () => {
+    const ep = (id: string, more: object = {}) => endpointFromRow({ id, kind: "webhook", source_id: "s", enabled: true, made_for: "thumbtack", ...more });
+    expect(spareWay([ep("e1")], [sig(5)])).toBeUndefined();
+    expect(spareWay([ep("e1"), ep("e2"), ep("e3")], [sig(5)])?.id).toBe("e2");
+    expect(spareWay([ep("e1"), ep("e2"), ep("e3")], [sig(5)], "e3")?.id).toBe("e3");
+    expect(spareWay([ep("e1"), ep("e2", { enabled: false }), ep("e3", { made_for: null })], [sig(5)])).toBeUndefined();
   });
   it("another or an older link kept on the phone is not shown", () => {
     const saved = { endpointId: "e1", token: "invented-abcd" };

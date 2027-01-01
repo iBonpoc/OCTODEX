@@ -16,7 +16,7 @@ const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> =
 export async function listEndpoints(companyId: string): Promise<IntakeEndpoint[]> {
   const { data, error } = await supabase
     .from("intake_endpoints")
-    .select("id, kind, public_token, token_hint, source_id, enabled, captcha_required, sms_consent_enabled, daily_limit, rotated_at, created_at")
+    .select("id, kind, public_token, token_hint, source_id, enabled, captcha_required, sms_consent_enabled, daily_limit, rotated_at, created_at, made_for")
     .eq("company_id", companyId).is("deleted_at", null).order("created_at");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => endpointFromRow(r as Record<string, unknown>));
@@ -47,8 +47,9 @@ export async function oldLinkUntil(endpointId: string): Promise<string | null> {
   const o = await oldLink(endpointId);
   return o.state === "works" ? (o.until ?? null) : null;
 }
-export const createEndpoint = (companyId: string, kind: "form" | "webhook", sourceId: string) =>
-  call<{ id: string; token: string }>("intake_endpoint_create", { p_company_id: companyId, p_kind: kind, p_source_id: sourceId });
+/** `madeFor` — the screen that makes it: the only moment this mark is given (#5582) */
+export const createEndpoint = (companyId: string, kind: "form" | "webhook", sourceId: string, madeFor?: IntakeEndpoint["madeFor"]) =>
+  call<{ id: string; token: string }>("intake_endpoint_create", { p_company_id: companyId, p_kind: kind, p_source_id: sourceId, ...(madeFor ? { p_made_for: madeFor } : {}) });
 /** a new link / key. The old one stops at once; `keepOld` (a webhook, #5588) — it works until the first request by the new one, 30 days at most */
 export const rotateEndpoint = (id: string, o: { keepOld?: boolean } = {}) =>
   call<{ id: string; token: string }>("intake_endpoint_rotate", { p_endpoint_id: id, ...(o.keepOld ? { p_stop_old: false } : {}) });

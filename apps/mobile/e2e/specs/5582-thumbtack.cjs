@@ -34,7 +34,7 @@ exports.run = async (h) => {
   // 1. nothing yet: the link is made, the steps are pictures, one button
   await open();
   await seen("tt-link").waitFor({ timeout: 30000 });
-  h.expect(server.made.length === 1 && server.made[0].p_source_id === SRC && server.made[0].p_kind === "webhook", `one link of the source «Thumbtack» (${JSON.stringify(server.made)})`);
+  h.expect(server.made.length === 1 && server.made[0].p_source_id === SRC && server.made[0].p_kind === "webhook" && server.made[0].p_made_for === "thumbtack", `one link of the source «Thumbtack» (${JSON.stringify(server.made)})`);
   await h.expectText(/Новые лиды сами появятся в GoRix/, "what it is for");
   await h.expectText(/Это картинки\. Нажимать нужно/, "the steps are pictures");
   await none(["tt-working", "tt-to-leads", "tt-waiting"], "nothing has come");
@@ -127,6 +127,14 @@ exports.run = async (h) => {
   await seen("tt-why").waitFor({ timeout: 5000 });
   await seen("tt-menu").waitFor({ timeout: 5000 });
   await seen("tt-replace").waitFor({ timeout: 5000 });
+  // the steps are open: the row hides them
+  await seen("tt-steps").waitFor({ timeout: 5000 });
+  await h.expectText(/Скрыть шаги/, "the steps are open");
+  await seen("tt-show").click();
+  await seen("tt-steps").waitFor({ state: "detached", timeout: 5000 });
+  await h.expectText(/Показать шаги/, "the steps are hidden");
+  await seen("tt-show").click();
+  await seen("tt-steps").waitFor({ timeout: 5000 });
   await seen("tt-open").click();
   await seen("tt-waiting").waitFor({ timeout: 5000 });
   await h.shot("check");

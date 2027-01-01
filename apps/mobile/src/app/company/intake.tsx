@@ -83,7 +83,7 @@ export default function CompanyIntake() {
   const form = eps?.find((e) => e.kind === "form");
   // #5582: a way in the Thumbtack screen made is its own; every other key (one made for Zapier with that source too) stays here
   const thumbtackId = thumbtackSource(store.db.sources)?.id;
-  const hook = eps?.find((e) => e.kind === "webhook" && !isPageWay(e, thumbtackId));
+  const hook = eps?.find((e) => e.kind === "webhook" && !isPageWay(e));
   const ready = readiness(status, form, director);
   const link = form?.publicToken ? formLink(origin, form.publicToken) : "";
   const preview = formPreview(form);

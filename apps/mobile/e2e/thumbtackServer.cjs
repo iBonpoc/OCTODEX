@@ -40,7 +40,7 @@ exports.cloud = async (h) => {
       server.made.push(body);
       if (server.refuse) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: server.refuse, code: "P0001" }) });
       const id = `ee582000-0000-4000-8000-00000000000${server.endpoints.length + 1}`;
-      server.endpoints.push({ id, kind: "webhook", source_id: body.p_source_id, enabled: true, token_hint: hint(TOKEN), sms_consent_enabled: false, daily_limit: 100, rotated_at: null, created_at: iso(await now()) });
+      server.endpoints.push({ id, kind: "webhook", source_id: body.p_source_id, enabled: true, token_hint: hint(TOKEN), sms_consent_enabled: false, made_for: body.p_made_for ?? null, daily_limit: 100, rotated_at: null, created_at: iso(await now()) });
       return json({ id, token: TOKEN });
     }
     if (table === "intake_endpoint_rotate") {
@@ -59,7 +59,6 @@ exports.cloud = async (h) => {
       server.set.push(body);
       const e = server.endpoints.find((x) => x.id === body.p_endpoint_id);
       if (body.p_enabled !== null && body.p_enabled !== undefined) e.enabled = body.p_enabled;
-      if (body.p_sms_consent_enabled === true) e.sms_consent_enabled = true;
       return json(null);
     }
     if (u.pathname.startsWith("/rest/v1/rpc/")) return json(null);

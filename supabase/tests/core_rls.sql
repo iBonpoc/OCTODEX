@@ -4136,7 +4136,7 @@ begin
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
-                        'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
+                        'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)', 'intake_endpoint_create(uuid,text,uuid,text)',
                         'intake_endpoint_rotate(uuid)', 'intake_endpoint_rotate(uuid,boolean)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
@@ -32596,5 +32596,73 @@ select tst.ok(tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '
 select tst.ok((select count(*) = 1 and bool_and(status = 'accepted') from public.intake_events where company_id = tst.co_id('836', '01') and event_key = 'e:tt:f1'), 'T836 …one line in the journal');
 rollback;
 \echo 'T836 a service''s webhook: the link''s mark, the old link until the new one is used, every paid request ok'
+
+-- ---------------------------------------------------------------- T837 (#5582, migration 20261226780000): who a way in was made for — given when it is made, by the owner and the admin, never changed
+begin;
+select tst.co_fix('837', false, 0), tst.co_fix('937', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('837', '71'), tst.co_id('837', '01'), 'T837 Thumbtack', 'marketplace'), (tst.co_id('937', '71'), tst.co_id('937', '01'), 'T937', 'marketplace');
+update public.memberships set role = 'admin' where user_id = tst.co_id('837', '16');
+set local session_replication_role = origin;
+create temp table t837_ep (k text primary key, id uuid) on commit drop;
+grant all on t837_ep to authenticated;
+
+-- the owner and the admin make one with the mark; the call of the app of today makes one without it
+select tst.co_as('837', '11'); set role authenticated;
+insert into t837_ep select 'owner', (public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id')::uuid;
+insert into t837_ep select 'old', (public.intake_endpoint_create(p_company_id => tst.co_id('837', '01'), p_kind => 'webhook', p_source_id => tst.co_id('837', '71')) ->> 'id')::uuid;
+insert into t837_ep select 'null', (public.intake_endpoint_create(tst.co_id('837', '01'), 'form', tst.co_id('837', '71'), null) ->> 'id')::uuid;
+reset role;
+select tst.co_as('837', '16'); set role authenticated;
+insert into t837_ep select 'admin', (public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id')::uuid;
+select tst.ok((select string_agg(k.k || '=' || coalesce(e.made_for, '-'), ' ' order by k.k) = 'admin=thumbtack null=- old=- owner=thumbtack' and bool_and(not e.sms_consent_enabled) filter (where e.kind = 'webhook')
+                 from t837_ep k join public.intake_endpoints e on e.id = k.id), 'T837 the mark is where it was asked for, the SMS consent of these webhooks is off');
+
+-- a wrong mark, a form with a mark
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), k, tst.co_id('837', '71'), m), '%bad made_for%', format('T837 %s for «%s» is refused', k, m))
+  from (values ('webhook', 'zapier'), ('webhook', ''), ('webhook', 'Thumbtack'), ('form', 'thumbtack')) v(k, m);
+select tst.fails_like(format('select public.intake_endpoint_create(%L, null, %L, null)', tst.co_id('837', '01'), tst.co_id('837', '71')), '%bad kind%', 'T837 no kind is refused');
+
+-- a change and a new link keep the mark; nobody writes it past the function
+select public.intake_endpoint_set((select id from t837_ep where k = 'owner'), p_enabled => false, p_sms_consent_enabled => false, p_daily_limit => 50);
+select public.intake_endpoint_set((select id from t837_ep where k = 'old'), p_enabled => true);
+select public.intake_endpoint_rotate((select id from t837_ep where k = 'owner')), public.intake_endpoint_rotate((select id from t837_ep where k = 'admin'), false), public.intake_endpoint_rotate((select id from t837_ep where k = 'old'));
+select tst.ok((select string_agg(k.k || '=' || coalesce(e.made_for, '-'), ' ' order by k.k) = 'admin=thumbtack null=- old=- owner=thumbtack'
+                 from t837_ep k join public.intake_endpoints e on e.id = k.id), 'T837 switched, limited, made anew: the mark is the same');
+select tst.fails(format('update public.intake_endpoints set made_for = null where id = %L', (select id from t837_ep where k = 'owner')), 'T837 the admin does not write the mark');
+reset role; reset request.jwt.claim.sub;
+select tst.fails(format('update public.intake_endpoints set made_for = %L where id = %L', 'zapier', (select id from t837_ep where k = 'owner')), 'T837 the table refuses another word');
+select tst.fails(format('update public.intake_endpoints set made_for = %L where id = %L', 'thumbtack', (select id from t837_ep where k = 'null')), 'T837 the table refuses a form with the mark');
+
+-- the office, the technician, sales, another company; a source of another company
+do $$
+declare r record;
+begin
+  for r in select * from (values ('837', '12'), ('837', '13'), ('837', '15'), ('937', '11')) v(co, who) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack'), '%forbidden%', format('T837 %s/%s makes none', r.co, r.who));
+    perform tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71')), '%forbidden%', format('T837 %s/%s makes none by the old call', r.co, r.who));
+    perform tst.ok((select count(made_for) = 0 from public.intake_endpoints), format('T837 %s/%s reads no mark', r.co, r.who));
+    reset role;
+  end loop;
+end $$;
+select tst.co_as('837', '11'); set role authenticated;
+select tst.fails(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('937', '71'), 'thumbtack'), 'T837 a source of another company');
+-- ten at most, whichever call makes them
+select public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') from generate_series(1, 6);
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack'), '%too many ways in%', 'T837 the eleventh with the mark');
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71')), '%too many ways in%', 'T837 the eleventh by the old call');
+-- one is deleted: there is room again
+select public.intake_endpoint_set((select id from t837_ep where k = 'admin'), p_delete => true);
+select tst.ok((public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id') is not null, 'T837 a deleted one leaves its place');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T837 %s is not for %s', f, r))
+  from unnest(array['anon', 'public']) r, unnest(array['public.intake_endpoint_create(uuid, text, uuid)', 'public.intake_endpoint_create(uuid, text, uuid, text)']) f;
+select tst.ok(has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'select') and not has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'update')
+          and not has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'insert') and not has_column_privilege('anon', 'public.intake_endpoints', 'made_for', 'select')
+          and not has_column_privilege('authenticated', 'public.intake_endpoints', 'token_hash', 'select') and has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_valid_until', 'select'), 'T837 the column is read only; the rest of the rights are as they were');
+rollback;
+\echo 'T837 who a way in was made for: given once, by the owner and the admin ok'
 
 \echo 'ALL TESTS PASSED'

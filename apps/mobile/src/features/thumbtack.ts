@@ -36,13 +36,14 @@ export const LINK_TAIL = 9;
 export const thumbtackSource = <S extends { id: string; name: string }>(sources: readonly S[]): S | undefined =>
   sources.find((s) => s.name.trim().toLowerCase() === "thumbtack");
 
-/**
- * A way in made by this screen: a webhook of the source «Thumbtack» with `sms_consent_enabled` on. A webhook's requests never carry
- * a consent (lead-intake handler), so the switch does nothing to them, and nothing else sets it on a webhook: it is the screen's mark.
- * A key made for Zapier with the source «Thumbtack» has no mark and stays in «Приём заявок». `savedId` — the one this phone has just made.
- */
-export const isPageWay = (e: IntakeEndpoint, sourceId: string | undefined, savedId?: string) =>
-  e.kind === "webhook" && e.sourceId === sourceId && (e.smsConsent || e.id === savedId);
+/** a way in made by this screen: the server's mark, given when it was made (`made_for`). A key made for Zapier with the source «Thumbtack» has none and stays in «Приём заявок» */
+export const isPageWay = (e: Pick<IntakeEndpoint, "kind" | "madeFor">) => e.kind === "webhook" && e.madeFor === "thumbtack";
+
+/** a way in of this screen nothing has ever come by: «one more profile» takes it, no second one is made. The one whose link is on this phone — first */
+export const spareWay = <E extends Pick<IntakeEndpoint, "id" | "kind" | "madeFor" | "enabled">>(ways: readonly E[], signals: readonly IntakeSignal[], savedId?: string): E | undefined => {
+  const spare = ways.filter((e) => isPageWay(e) && e.enabled && !signals.some((s) => s.endpointId === e.id));
+  return spare.find((e) => e.id === savedId) ?? spare[0];
+};
 
 /** the link kept on the phone is the present link of this way in (the server keeps its last characters) */
 export const linkFits = (saved: SavedLink | null, e: Pick<IntakeEndpoint, "id" | "tokenHint">): saved is SavedLink =>

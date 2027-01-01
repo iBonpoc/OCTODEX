@@ -17,15 +17,15 @@ exports.run = async (h) => {
   const { server, now, iso, signal, open } = await cloud(h);
   const untouched = (where) => h.expect(server.rotated.length === 0, `${where}: no key was changed (${JSON.stringify(server.rotated)})`);
   const forget = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.tt.")).forEach((k) => localStorage.removeItem(k)));
-  const way = async (more = {}) => ({ id: "ee582000-0000-4000-8000-0000000000a1", kind: "webhook", source_id: SRC, enabled: true, token_hint: "abcd", sms_consent_enabled: true, daily_limit: 100, rotated_at: null, created_at: iso((await now()) - 40 * DAY), ...more });
+  const way = async (more = {}) => ({ id: "ee582000-0000-4000-8000-0000000000a1", kind: "webhook", source_id: SRC, enabled: true, token_hint: "abcd", sms_consent_enabled: false, made_for: "thumbtack", daily_limit: 100, rotated_at: null, created_at: iso((await now()) - 40 * DAY), ...more });
 
   // an old Zapier key with the source «Thumbtack», never used yet
-  server.endpoints = [await way({ id: "ee582000-0000-4000-8000-0000000000f1", token_hint: "zap1", sms_consent_enabled: false })];
+  server.endpoints = [await way({ id: "ee582000-0000-4000-8000-0000000000f1", token_hint: "zap1", made_for: null })];
   await open();
   await seen("tt-link").waitFor({ timeout: 30000 });
   untouched("the Zapier key");
   h.expect(server.made.length === 1 && server.endpoints.length === 2, "the screen made its own link");
-  h.expect(server.set.every((x) => x.p_endpoint_id !== server.endpoints[0].id), "the old key is not set");
+  h.expect(server.made[0].p_made_for === "thumbtack" && server.set.length === 0, "its mark is given when it is made, no switch is touched");
   await h.go("/company/intake");
   await seen("intake-hook-card").waitFor({ timeout: 30000 });
   await h.expectText(/zap1/, "the old key is in «Приём заявок»");
@@ -86,6 +86,36 @@ exports.run = async (h) => {
   await seen("tt-nolead").waitFor({ timeout: 30000 });
   h.expect((await count("tt-working")) === 0, "messages alone are not «Работает»");
   await h.shot("nolead");
+
+  // «one more profile» on a second device: the way in made before and not used yet is taken, no second one
+  server.endpoints = [await way(), await way({ id: "ee582000-0000-4000-8000-0000000000a2", token_hint: "bbbb" })];
+  server.made = [];
+  server.rotated = [];
+  await signal("lead", 3600_000);
+  await forget();
+  await open();
+  await seen("tt-add").click();
+  await seen("tt-made").waitFor({ timeout: 10000 });
+  await seen("tt-steps").waitFor({ timeout: 5000 });
+  h.expect(server.made.length === 0 && (await count("tt-link")) === 0 && (await count("tt-go")) === 0, "no second way in, no link to copy");
+  h.expect(!/Ссылка уже вставлена/.test(await h.text()), "not said that it is pasted");
+  untouched("one more profile");
+  await h.shot("add-made");
+  await seen("tt-make-new").click();
+  await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
+  await seen("tt-link").waitFor({ timeout: 10000 });
+  await seen("tt-add-cancel").waitFor({ timeout: 5000 });
+  h.expect(server.made.length === 0 && server.rotated.length === 1 && server.rotated[0].p_endpoint_id.endsWith("a2"), `the unused one is made anew, the working one is not touched (${JSON.stringify(server.rotated)})`);
+  // …the first lead by it, seen on a device without the link
+  await forget();
+  await open();
+  await seen("tt-add").click();
+  await seen("tt-made").waitFor({ timeout: 10000 });
+  server.signals = [...server.signals, { endpoint_id: server.endpoints[1].id, kind: "lead", at: iso(await now()), by_old_link: false }];
+  await p.clock.runFor(5000);
+  await seen("tt-working").waitFor({ timeout: 10000 });
+  h.expect((await count("tt-made")) === 0 && server.made.length === 0, "the second profile is connected");
+  server.rotated = [];
 
   // the server refuses: named, asked once, again by a press
   server.endpoints = [];

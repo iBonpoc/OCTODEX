@@ -17,7 +17,7 @@ import { createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotate
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "@/features/intakeSettings";
 import {
   cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkFits, linkSpent, mayMakeLink, needsLink, phaseOf, POLL_MS, refusalKey,
-  staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
+  spareWay, staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
 } from "@/features/thumbtack";
 import { copyChecked } from "@/features/copyChecked";
 import { openPage } from "@/features/openPage";
@@ -76,14 +76,14 @@ export function ThumbtackScreen() {
     if (!cloud || !companyId || !director) return;
     try {
       const [signals, events, endpoints] = await Promise.all([listSignals(companyId), listEvents(companyId), listEndpoints(companyId)]);
-      const old = Object.fromEntries(await Promise.all(endpoints.filter((e) => e.kind === "webhook" && e.sourceId === source?.id).map(async (e) => [e.id, (await oldLink(e.id)).state] as const)));
+      const old = Object.fromEntries(await Promise.all(endpoints.filter(isPageWay).map(async (e) => [e.id, (await oldLink(e.id)).state] as const)));
       setData({ signals, events, endpoints, old });
       setFailed(false);
     } catch {
       setFailed(true);
     }
     setNow(Date.now());
-  }, [cloud, companyId, director, source?.id]);
+  }, [cloud, companyId, director]);
 
   // on coming to the screen and back to the app (Thumbtack's window closed, the tab switched back)
   useFocusEffect(useCallback(() => void load(), [load]));
@@ -92,7 +92,7 @@ export function ThumbtackScreen() {
     return () => sub.remove();
   }, [load]);
 
-  const mine = (data?.endpoints ?? []).filter((e) => isPageWay(e, source?.id, saved?.endpointId));
+  const mine = (data?.endpoints ?? []).filter((e) => isPageWay(e));
   const ids = mine.map((e) => e.id);
   const signals = data?.signals ?? [];
   const ways: Way[] = mine.map((e) => ({ id: e.id, rotatedAt: e.rotatedAt, old: data?.old[e.id] ?? "none", enabled: e.enabled }));
@@ -107,13 +107,9 @@ export function ThumbtackScreen() {
   const kept = fits && saved ? saved : null;
   /** …and the one to show: to be pasted now */
   const target = kept && (adding || (needsLink(health) && (!wayId || kept.endpointId === wayId))) ? kept : null;
-  const way = mine.find((e) => e.id === wayId) ?? mine.find((e) => e.enabled) ?? mine[0];
-
-  // the mark of this screen did not reach the server when the link was made: once more
-  const unmarked = fits && !fits.smsConsent ? fits.id : undefined;
-  useEffect(() => {
-    if (unmarked) void setEndpoint(unmarked, { smsConsent: true }).catch(() => {});
-  }, [unmarked]);
+  /** «one more profile»: the way in made before (here or on another device) and not used yet */
+  const spare = spareWay(mine, signals, kept?.endpointId);
+  const way = (adding ? spare : undefined) ?? mine.find((e) => e.id === wayId) ?? mine.find((e) => e.enabled) ?? mine[0];
 
   // the first request by the saved link has come: the link leaves the phone
   const keptCame = kept ? latestSignal(signals, [kept.endpointId]) : undefined;
@@ -131,7 +127,15 @@ export function ThumbtackScreen() {
     if (!check || !cameSince(latest, check.baseline) || latest.kind === "unknown") return;
     setArrived(latest);
     setCheck(null);
+    setShow("none");
   }, [latest?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the way in of «one more profile» was made on another device: once something comes by it, it is connected
+  const spareWas = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (show === "add" && !kept && spareWas.current && spareWas.current !== spare?.id) setShow("none");
+    spareWas.current = show === "add" ? spare?.id : undefined;
+  }, [show, spare?.id, kept]);
 
   /** a new way in: by itself only when the server has none of this screen's; «one more profile» — by its press */
   const make = useCallback(async (how: "first" | "add") => {
@@ -140,10 +144,10 @@ export function ThumbtackScreen() {
     setRefused(null);
     try {
       // the fresh answer of the server, not what the screen holds
-      if (how === "first" && (await listEndpoints(companyId)).some((e) => isPageWay(e, source.id))) return await load();
-      const r = await createEndpoint(companyId, "webhook", source.id);
+      const [there, came] = await Promise.all([listEndpoints(companyId), listSignals(companyId)]);
+      if (how === "first" ? there.some(isPageWay) : spareWay(there, came)) return await load();
+      const r = await createEndpoint(companyId, "webhook", source.id, "thumbtack");
       setSaved({ endpointId: r.id, token: r.token });
-      await setEndpoint(r.id, { smsConsent: true }).catch(() => {});
       await load();
     } catch (e) {
       setRefused({ why: refusalKey(e instanceof Error ? e.message : ""), again: () => void make(how) });
@@ -166,7 +170,7 @@ export function ThumbtackScreen() {
       const baseline = latestSignal(signals, [id])?.at;
       const r = await rotateEndpoint(id, { keepOld });
       setSaved({ endpointId: r.id, token: r.token, baseline });
-      setShow("none");
+      setShow((was) => (was === "add" ? was : "none"));
       setCheck(null);
       setArrived(null);
       setNoCopy("no");
@@ -193,7 +197,7 @@ export function ThumbtackScreen() {
   };
 
   // while something is awaited the server is asked every few seconds
-  const waiting = director && !!data && (!!check || !!kept || (health !== "working" && health !== "stale"));
+  const waiting = director && !!data && (!!check || !!kept || adding || (health !== "working" && health !== "stale"));
   useEffect(() => {
     if (!waiting) return;
     const id = setInterval(() => void load(), POLL_MS);
@@ -256,9 +260,9 @@ export function ThumbtackScreen() {
   const pasting = needsLink(health);
   const checking = connected && !!check && !adding;
   /** a link is to be pasted, but the whole of it is not on this phone: it is shown only where it was made */
-  const lost = pasting && !target && !!way && savedReady;
+  const lost = (pasting || (adding && !!spare)) && !target && !!way && savedReady;
   const ok = !!arrived && (health === "working" || health === "stale");
-  const stepsShown = !disabled && (pasting || health === "unreadable" || checking || (connected && show !== "none"));
+  const stepsShown = !disabled && (pasting || health === "unreadable" || (connected && show !== "none"));
   const withLink = !!target && stepsShown;
   /** the webhook is there on Thumbtack already: its link is replaced, no second one */
   const replacing = !adding && (checking || (pasting && !!way && (!!way.rotatedAt || signals.some((s) => s.endpointId === way.id))));
@@ -280,7 +284,7 @@ export function ThumbtackScreen() {
     setCheck(null);
     setShow("add");
     // a profile added before and not used yet keeps its link: no second one
-    if (!mine.some((e) => linkFits(saved, e) && !latestSignal(signals, [e.id]))) void make("add");
+    if (!spare) void make("add");
   };
   const enable = async () => {
     if (!way) return;
@@ -304,7 +308,7 @@ export function ThumbtackScreen() {
       <GuideStep n={1} title={t("tt.s1")}>
         {withLink ? <LinkRow testID="tt-link" label={t("tt.yourLink")} value={link} tail={LINK_TAIL} copyLabel={t("tt.copy")} onCopy={() => void copy()} /> : null}
         {shot(PICTURES.link, t("tt.alt.link"))}
-        {withLink ? <T>{strong(t(finePointer() ? "tt.pasteMouse" : "tt.paste"))}</T> : connected ? <T>{strong(t("tt.pasted"))}</T> : null}
+        {withLink ? <T>{strong(t(finePointer() ? "tt.pasteMouse" : "tt.paste"))}</T> : connected && !adding ? <T>{strong(t("tt.pasted"))}</T> : null}
       </GuideStep>
       <GuideStep skip title={t("tt.skip")}>{shot(PICTURES.auth, t("tt.alt.auth"))}</GuideStep>
       <GuideStep n={2} title={t("tt.s2")}>{shot(PICTURES.business, t("tt.alt.business"))}</GuideStep>
@@ -377,9 +381,9 @@ export function ThumbtackScreen() {
   const openStep = { label: t("tt.open"), onPress: open, testID: "tt-open", above: status };
   const goStep = { label: t("tt.go"), onPress: () => void go(), testID: "tt-go", above: status };
   /** the link is still being made */
-  const making = (pasting && !way) || (adding && !target);
+  const making = (pasting && !way) || (adding && !target && !spare);
   let dock: { above?: ReactNode; label: string; onPress: () => void; testID: string; secondary?: boolean; disabled?: boolean } | null = null;
-  if (refused) dock = { label: t("intake.retry"), onPress: refused.again, testID: "tt-again" };
+  if (refused) dock = { label: t("intake.retry"), onPress: refused.again, testID: "tt-again", secondary: refused.why === "tt.no.limit" };
   else if (ok) {
     const leadId = arrived?.kind === "lead" ? lastLead?.leadId : undefined;
     dock = leadId ? { label: t("tt.openLead"), onPress: () => router.push(`/lead/${leadId}`), testID: "tt-open-lead" } : { label: t("tt.toLeads"), onPress: () => router.push("/leads"), testID: "tt-to-leads" };
@@ -391,7 +395,7 @@ export function ThumbtackScreen() {
   } else if (lost) dock = { label: t("tt.makeNew"), onPress: () => void askNewLink(way.id, true), testID: "tt-make-new", secondary: true };
   else if (checking || health === "unreadable" || (connected && show === "steps")) dock = openStep;
   // a long time without a lead: the check is the screen's main step
-  else if (health === "stale") dock = { label: t("tt.check"), testID: "tt-check", onPress: () => { setCheck({ baseline: latest?.at, openedAt: 0 }); setArrived(null); } };
+  else if (health === "stale") dock = { label: t("tt.check"), testID: "tt-check", onPress: () => { setCheck({ baseline: latest?.at, openedAt: 0 }); setArrived(null); setShow("steps"); } };
 
   return (
     <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back} action={dock}>
