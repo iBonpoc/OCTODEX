@@ -823,8 +823,12 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       // it became an expense hidden from the client: the same plate says so and keeps «Вернуть» of the replacement (rule 5); to show it — the row's own «Показать»
       const h = isHidden(old) ? null : cameHidden([replaceLine(old, made[0]!)]);
       // a hidden line took a thing with a price: the client sees it — said on the row, the plate keeps «Вернуть» of the replacement
-      if (shownAgain(old, replaceLine(old, made[0]!))) setUnhiddenIds((ids) => [...ids.filter((x) => x !== target), target]);
-      toast.show(h ? t("est5516.hidden", { name: h.name ?? "" }) : t("est.row.replaced"), localUndo(() => setOption((o) => ({ ...o, lines: restoreLine(o.lines, old) }))));
+      const seen = shownAgain(old, replaceLine(old, made[0]!));
+      if (seen) setUnhiddenIds((ids) => [...ids.filter((x) => x !== target), target]);
+      toast.show(h ? t("est5516.hidden", { name: h.name ?? "" }) : t("est.row.replaced"), localUndo(() => {
+        setOption((o) => ({ ...o, lines: restoreLine(o.lines, old) }));
+        if (seen) setUnhiddenIds((ids) => ids.filter((x) => x !== target));
+      }));
       return;
     }
     setOption((o) => ({ ...o, lines: [...o.lines, ...made] }));

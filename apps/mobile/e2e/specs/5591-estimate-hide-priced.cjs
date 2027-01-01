@@ -46,13 +46,16 @@ exports.run = async (h) => {
   const eye = (id) => tid(`est-eye-${id}`).getByRole("button");
   const pale = (loc) => loc.evaluate((el) => Math.min(...[el, ...el.querySelectorAll("*")].map((n) => Number(getComputedStyle(n).opacity))) < 1);
   const why = async (what) => {
-    await p.getByText("Скрыть можно позицию с ценой $0").locator("visible=true").first().waitFor({ timeout: 10000 }).catch(() => h.expect(false, `${what}: said why`));
+    const said = p.getByTestId("toast-refusal").filter({ hasText: "Скрыть можно позицию с ценой $0" });
+    await said.first().waitFor({ timeout: 10000 }).catch(() => h.expect(false, `${what}: said why`));
     h.expect((await p.locator('[data-testid^="sort-frame-l:"]').count()) === 0, `${what}: a priced line is not hidden`);
-    await p.getByText("Скрыть можно позицию с ценой $0").first().waitFor({ state: "hidden", timeout: 15000 });
+    await said.first().waitFor({ state: "hidden", timeout: 15000 });
   };
   await tid(`est-line-${screws}`).click();
   await settle(p);
   h.expect(await pale(eye(screws)), "the eye of a priced line is pale");
+  const reads = await eye(screws).evaluate((el) => document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent);
+  h.expect(reads === "Скрыть можно позицию с ценой $0", `the screen reader says why: ${reads}`);
   await h.shot("open-eye");
   await eye(screws).click();
   await why("the eye");
@@ -60,6 +63,7 @@ exports.run = async (h) => {
   await line.menu(h, crew);
   await tid(`est-act-hide-${crew}`).waitFor({ timeout: 4000 });
   await settle(p);
+  h.expect(/Скрыть можно позицию с ценой \$0/.test(await flat(tid(`est-act-hide-${crew}-note`))), "the item says why");
   await h.shot("menu");
   await tid(`est-act-hide-${crew}`).click();
   await why("«⋯»");

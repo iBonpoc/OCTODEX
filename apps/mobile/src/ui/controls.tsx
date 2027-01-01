@@ -1,4 +1,4 @@
-import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { FieldHint, useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { CaptionedCtx } from "./requiredCtx";
 import { RequiredMark, useRequiredName } from "./requiredMark";
@@ -277,8 +277,9 @@ export function IconButton({
   badge,
   dim,
 }: {
-  /** pale (`dimOpacity`) but pressable: the press says why it cannot be done (as a menu item's and a swipe button's `dim`) */
-  dim?: boolean;
+  /** why it cannot be done now: the icon is pale (`dimOpacity`), the button is still pressed and the press says this too (as a menu item's and a swipe
+   *  button's `dim`); the screen reader says it after the label */
+  dim?: string;
   /** #4792: a round count on the corner (the photos of a measurement): `ink` with its number in `bg` by default (a `tone` — that status's fill and `on`);
    *  none at 0, «99+» past 99; testID `<testID>-badge`. The count is read in the label by the screen. Default colour — `ink` with the number in `bg` */
   badge?: { n: number; tone?: StatusName };
@@ -311,7 +312,12 @@ export function IconButton({
 }) {
   const { c, highContrast } = useTheme();
   // the web: RN Web's Pressable drops `accessibilityValue` — the same text as `aria-valuetext` (as `arcColorPicker`), read by screen readers there
-  const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint, accessibilityActions, onAccessibilityAction };
+  // …and `accessibilityHint`: the reason is a hidden line the button points to (as a menu's item)
+  const whyId = `why-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const onWeb = Platform.OS === "web" && !!dim;
+  const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint: dim ?? accessibilityHint, accessibilityActions, onAccessibilityAction, ...(onWeb ? { "aria-describedby": whyId } : null) };
+  const why = onWeb ? <View nativeID={whyId} style={{ display: "none" }}><T v="caption">{dim}</T></View> : null;
+  const pale = dim ? { opacity: component.dimOpacity } : undefined;
   const s = size === "card" ? component.roundButton.card : size === "bar" ? component.mainBar : component.roundButton.header;
   if (bare)
     return (
@@ -324,9 +330,10 @@ export function IconButton({
         accessibilityLabel={label}
         style={{ width: sizes.hitMin, minHeight: sizes.hitMin, alignItems: "center", justifyContent: "center" }}
       >
-        <View style={dim ? { opacity: component.dimOpacity } : undefined}>
+        <View style={pale}>
           <Icon name={icon} s={component.valueIcon} color={tone === "bad" ? c.status.bad.text : c.ink} />
         </View>
+        {why}
       </Press>
     );
   // yellow is the main action only (tone «acc»); a switched-on button (a pinned note) is «Заливка», like every chosen thing (DS §9,
@@ -364,8 +371,11 @@ export function IconButton({
           <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
         </TurnedIcon>
       ) : (
-        <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        <View style={pale}>
+          <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        </View>
       )}
+      {why}
     </Press>
   );
   const count = badge ? (!(badge.n > 0) ? null : badge.n > 99 ? "99+" : String(Math.floor(badge.n))) : null;
