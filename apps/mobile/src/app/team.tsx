@@ -26,6 +26,7 @@ import { copyText, shareText } from "@/features/sendEstimate";
 import { dbRoleFor, INVITE_ROLES, inviteLink, inviteRoleKey, roleLabelKey, teamErrorKey, teamList, teamMay, teamState, validInviteEmail, type TeamAct } from "@/features/team";
 import { useHelp } from "@/features/help/useHelp";
 import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 /** «Пригласить» → the link (cloud) to send by «Поделиться» or copy; email comes with the mail service (П1b) */
 type LinkFor = { name: string; link: string } | null;
@@ -190,16 +191,17 @@ function LinkSheet({ link, onClose }: { link: LinkFor; onClose: () => void }) {
           {t("team.linkExpires")}
         </T>
         <SheetFooter>
-          <Button label={t("team.share")} icon="send" full onPress={() => link && shareText(text, link.link)} />
-          <Button
-            label={t("team.copy")}
-            icon="copy"
-            variant="secondary"
-            full
-            onPress={async () => {
-              if (!link) return;
-              await copyText(link.link);
-              toast.show(t("team.copied"));
+          <ButtonPair
+            main={{ label: t("team.share"), icon: "send", onPress: () => link && shareText(text, link.link) }}
+            second={{
+              label: t("team.copy"),
+              icon: "copy",
+              variant: "secondary",
+              onPress: async () => {
+                if (!link) return;
+                await copyText(link.link);
+                toast.show(t("team.copied"));
+              },
             }}
           />
         </SheetFooter>
@@ -263,16 +265,12 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
             {teamState(member) === "expired" ? `⚠ ${t("team.expired")}` : t("team.linkExpires")}
           </T>
         ) : null}
+        {sure ? <T v="body">{t("team.revokeSure")}</T> : null}
         <SheetFooter>
-          <Button label={t("team.resend")} icon="refresh" full disabled={busy} onPress={resend} />
-          {!sure ? (
-            <Button label={t("team.revoke")} icon="close" variant="ghost" full disabled={busy} onPress={() => setSure(true)} />
-          ) : (
-            <>
-              <T v="body">{t("team.revokeSure")}</T>
-              <Button label={t("team.revokeYes")} icon="close" variant="secondary" full disabled={busy} onPress={revoke} />
-            </>
-          )}
+          <ButtonPair
+            main={{ label: t("team.resend"), icon: "refresh", disabled: busy, onPress: resend }}
+            second={sure ? { label: t("team.revokeYes"), icon: "close", variant: "secondary", disabled: busy, onPress: revoke } : { label: t("team.revoke"), icon: "close", variant: "ghost", disabled: busy, onPress: () => setSure(true) }}
+          />
         </SheetFooter>
       </View>
     </Sheet>

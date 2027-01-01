@@ -105,25 +105,19 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
             main={{ label: t("price.quick.saveNext"), size: "bar", onPress: () => save("next") }}
           />
         ) : (
-          <View style={{ gap: space[1] }}>
-            <View testID="qp-save">
-              <Button label={t("price.quick.save")} size="bar" full onPress={() => save("exit")} />
-            </View>
-            {/* the full editor; once something is typed it is saved here first (no way to lose it unasked); not in a series */}
-            {changed || series ? null : (
-              <View testID="qp-open">
-                <Button
-                  label={t("price.quick.open")}
-                  variant="ghost"
-                  full
-                  onPress={() => {
-                    onClose();
-                    router.push(`/catalog/${item.id}`);
-                  }}
-                />
-              </View>
-            )}
-          </View>
+          // the full editor beside «Сохранить»; once something is typed it is saved here first (no way to lose it unasked); not in a series
+          <ButtonPair
+            ids={{ main: "qp-save", second: "qp-open" }}
+            main={{ label: t("price.quick.save"), size: "bar", onPress: () => save("exit") }}
+            second={changed || series ? null : {
+              label: t("price.quick.open"),
+              variant: "ghost",
+              onPress: () => {
+                onClose();
+                router.push(`/catalog/${item.id}`);
+              },
+            }}
+          />
         )
       }
     >
