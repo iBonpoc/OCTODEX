@@ -10,10 +10,12 @@
  * С8. ДАНО новая смета КОГДА есть клиент, адрес и строка ТОГДА создана на сервере один раз; перезагрузка открывает её же; «✕» без вопроса.
  * С9. ДАНО отправленная смета КОГДА правка и пауза ТОГДА запросов нет, статус прежний, «✕» спрашивает.
  * С10. ДАНО отказ пришёл, когда уже набрали дальше КОГДА вернули прежнее значение ТОГДА оно на экране и на телефоне, чужая версия его не заменяет.
- * С11. ДАНО сервер отказал по другой причине (адрес удалён) ТОГДА в шапке «не сохранено», причина и кнопка к карточке; сам не повторяет.
+ * С11. ДАНО сервер отказал по другой причине (адрес удалён) ТОГДА в шапке «не сохранено», причина и кнопка к карточке; сам не повторяет; сразу «Готово» — ничего не отправлено, сказано почему, правка и карточка на месте.
  * С12. ДАНО телефон не пишет правки ТОГДА карточка отказа остаётся и «на телефоне» не сказано; место появилось — карточка уходит.
  * С13. ДАНО отказ пришёл после «✕», правки есть только на карточке КОГДА потом сохранили другие правки ТОГДА карточка на месте.
  * С14. ДАНО отказ не из-за клиента, адреса или лида КОГДА исправили и «Готово» ТОГДА отправлено, карточка не мешает.
+ * С15. ДАНО карточка — единственная копия правок КОГДА отклонены другие правки той же сметы ТОГДА обе карточки на месте (#5618).
+ * С16. ДАНО под экраном карточки открыт редактор, который уже сохранял сам КОГДА с карточки отправили прежние правки и сервер их отклонил ТОГДА их новая карточка остаётся: редактор закрывает только свои (#5618).
  * The server is put in by the browser (page.route), as in 5526: it counts row_version and refuses an old base.
  */
 const { settle } = require("../settle.cjs");
@@ -273,6 +275,15 @@ exports.run = async (h, { BASE }) => {
   h.expect(/Адрес удалён/.test(await tid("ue-refused").innerText()), "С11 why");
   await settle(p);
   await h.shot("refused");
+  // «Готово» right after it: nothing is sent, the screen stays, said why
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length === 1, null, { timeout: 15_000 });
+  asked = saves.length;
+  await tid("ue-save").click();
+  await p.getByTestId("toast").getByText("Правки сметы не сохранены").first().waitFor({ timeout: 8000 });
+  await tid("ue-refused").waitFor({ timeout: 5000 });
+  h.expect(saves.length === asked && (await cards()) === 1 && new URL(p.url()).pathname === "/estimate/new", "С11 «Готово» at once: nothing sent, the card and the screen stay");
+  if (!(await qty().count())) await tid(`est-line-${LINE}`).click();
+  await has(86);
   asked = saves.length; // (the queue asks a few times by itself before it makes the card)
   await rest();
   h.expect(saves.length === asked && (await cards()) === 1 && (await count("k1-changed")) === 0, `С11 not sent again by itself, one card, nobody else is blamed (${saves.length - asked}, ${await cards()})`);
@@ -302,6 +313,7 @@ exports.run = async (h, { BASE }) => {
   await until(() => e().title === "Later 5602", "С13 the later edits: saved");
   await rest();
   h.expect(await has77(), "С13 the card with the only copy of the 77 is still there");
+  h.expect((await cards()) === 2, "С15 the card of the С11 refusal is there too");
 
   // С14: refused for a value, not for where it goes
   await openLine(86);
@@ -311,13 +323,51 @@ exports.run = async (h, { BASE }) => {
   await until(() => saves.length > asked, "С14 on its way");
   await head(/· не сохранено$/, "С14 refused");
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "84"), null, { timeout: 30_000 });
+  h.expect((await has77()) && (await cards()) === 3, "С15 other edits refused: the card with the 77 is still there");
   deny = null;
   await qty().fill("85");
   await tid("ue-save").click();
   await until(() => qtyOf(e()) === "85", "С14 put right, «Готово»: sent, the card is not asked to go first");
+  h.expect((await has77()) && (await cards()) === 2, "С15 only its own card went");
+
+  // С16: an older refusal (the client was deleted, he is back) with a 78 that is nowhere else; the editor saves itself, then the 78 is sent again
+  // from its card over the editor and refused — another version is there
+  await p.waitForURL((u) => u.pathname === `/estimate/${EST}`, { timeout: 8000 }); // «Готово» of С14 has left the editor
+  await settle(p);
+  const REJ = "octo.cloud.v1.rejected";
+  /** put in before the app starts again: written while it runs, the app would write over it */
+  let puts = 0;
+  const reloadWith = async (list) => {
+    await p.context().addInitScript(([k, v, once]) => {
+      if (sessionStorage.getItem(once)) return;
+      sessionStorage.setItem(once, "1");
+      localStorage.setItem(k, v);
+    }, [REJ, JSON.stringify(list), `e2e5602-${++puts}`]);
+    await p.reload();
+  };
+  const kept = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "[]"), REJ);
+  const op78 = { k: "estimate.save", id: EST, versionId: id("7"), base: { versionId: VER, rowVersion: e().row }, customerId: CU, propertyId: PR, title: e().title, doc: { ...doc(78), savedAt: new Date(Date.now() - 60_000).toISOString() }, costs: {}, totalCents: 70200, depositCents: 0, marginPct: null };
+  await reloadWith([
+    ...(await kept()).filter((r) => !r.estimateEdit),
+    { id: `trash-x-est-${EST}~old`, owner: { userId: UID, companyId: CO }, kind: "estimate.save", what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", error: "x", at: new Date().toISOString(), again: { parent: { kind: "customer", id: CU }, op: op78 } },
+  ]);
+  await openLine(85);
+  await qty().fill("86");
+  await until(() => qtyOf(e()) === "86", "С16 the editor saved itself");
+  const has78 = (k) => p.evaluate((how) => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => (how === "new" ? r.estimateEdit : r.again?.op)?.doc.options[0].lines[0].quantity === "78"), k);
+  h.expect(await has78("old"), "С16 the older card is there");
+  await tid("ue-refused").getByRole("button").first().click();
+  await p.waitForURL((u) => u.pathname === "/triage", { timeout: 8000 });
+  await tid(`rejected-resend-trash-x-est-${EST}~old`).click({ timeout: 8000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").some((r) => r.estimateEdit?.doc.options[0].lines[0].quantity === "78"), null, { timeout: 30_000 });
+  await rest();
+  h.expect(await has78("new"), "С16 the editor under it did not take the card for its own");
+  h.expect(qtyOf(e()) === "86", "С16 the 78 is not written over the newer version by itself");
+  await reloadWith((await kept()).filter((r) => r.reason !== "estimate_changed_meanwhile"));
+  const before12 = (await kept()).length;
 
   // С12
-  await openLine(85);
+  await openLine(86);
   await p.evaluate(() => {
     const was = Storage.prototype.setItem;
     window.e2eFull = true;
@@ -329,13 +379,13 @@ exports.run = async (h, { BASE }) => {
   bump = 97;
   await qty().fill("83");
   await tid("k1-write-failed").waitFor({ timeout: 30_000 });
-  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length === 1, null, { timeout: 15_000 });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").filter((r) => r.reason === "estimate_changed_meanwhile").length === 1, null, { timeout: 15_000 });
   await rest();
-  h.expect((await cards()) === 1, "С12 the card is the only place of the edits: it stays");
+  h.expect((await cards()) === before12 + 1, "С12 the card is the only place of the edits: it stays");
   if (phone) h.expect(!/сохранено на телефоне|· сохранено$/.test(await tid("screen-head").innerText()), "С12 not said to be kept");
   await p.evaluate(() => { window.e2eFull = false; });
   await qty().fill("84");
-  await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length, null, { timeout: 15_000 });
+  await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").filter((r) => r.reason === "estimate_changed_meanwhile").length, null, { timeout: 15_000 });
   h.expect((await drafts()) === 1, "С12 written on the phone: the card goes");
   await tid("ue-save").click();
   await tid("conflict-take").click({ timeout: 8000 });

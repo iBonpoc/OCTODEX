@@ -4,7 +4,7 @@
  * all the while (features/estimateDraft.ts). An estimate the client has got never saves itself: a save makes it a draft again, and his page is
  * empty until it is sent. Pure: test/estimateAutosave.test.ts; the screen — app/estimate/new.tsx.
  */
-import type { RejectedOp } from "@/data/outboxRejected";
+import { cardRecordId, savedAtOf, type RejectedOp } from "@/data/outboxRejected";
 import type { EstimateStatus } from "@/data/types";
 
 /** rest after the last change; also how often a save that could not go is tried again */
@@ -56,7 +56,10 @@ export const saveWord = (p: { unsaved: boolean; held: boolean; waits: boolean; o
 
 /** the cards of this estimate's refused saves: one that opens it, or — not on the server, its client or lead in «Корзина» — the one named by its id */
 export const refusedSaves = (cards: readonly RejectedOp[], id: string): RejectedOp[] =>
-  cards.filter((r) => r.kind === "estimate.save" && (r.href === `/estimate/${id}` || r.id.endsWith(`-est-${id}`) || (r.id.startsWith("est-") && r.id.endsWith(`-${id}`))));
+  cards.filter((r) => r.kind === "estimate.save" && (r.href === `/estimate/${id}` || cardRecordId(r.id).endsWith(`-est-${id}`) || (r.id.startsWith("est-") && cardRecordId(r.id).endsWith(`-${id}`))));
+/** #5618: the card is of a save this screen made itself (`marks` — the save times it wrote). One of another window, or of a card sent again, may be the
+ *  only copy of other edits: only the person closes it */
+export const ownCard = (r: Pick<RejectedOp, "again" | "estimateEdit">, marks: ReadonlySet<string>): boolean => marks.has(savedAtOf(r) ?? "");
 /** another version is on the server: compared at «Готово»; any other refusal stands until something is done about it */
 export const isVersionRefusal = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_changed_meanwhile" || r.reason === "estimate_signed_meanwhile";
 
