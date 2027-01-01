@@ -21,7 +21,7 @@ exports.run = async (h) => {
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const openPhotos = async () => { // #5523: the photos are a row of «⋯»
-    if (!(await tid("draw-who").count())) return tid("draw-photos-open").getByRole("button").click(); // past the trial: a button under its banner
+    if (await tid("draw-photos-open").count()) return tid("draw-photos-open").getByRole("button").click(); // past the trial: a button under its banner
     await tid("draw-who").getByRole("button").click();
     await tid("draw-who-photos").click();
   };

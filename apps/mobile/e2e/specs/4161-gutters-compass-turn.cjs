@@ -52,6 +52,9 @@ exports.run = async (h) => {
     let at = null;
     for (let i = 0; i < 50; i++) { at = await layerDeg(); const d = Math.abs((((at - want[side]) % 360) + 540) % 360 - 180); if (d < 0.5) break; await p.waitForFunction(() => new Promise((r) => requestAnimationFrame(() => r(true)))); }
     h.expect(Math.abs((((at - want[side]) % 360) + 540) % 360 - 180) < 0.5, `${side} on top: the canvas turned to ${want[side]}° (${at?.toFixed(1)}°)`);
+    // fingers leave the view where they let it go: «Весь рисунок» takes it in at that turn
+    await settle(p);
+    if (await tid("draw-fit").count()) { await tid("draw-fit").getByRole("button").click(); await settle(p); }
     const out = await p.evaluate(() => {
       // the canvas itself (not its turned layer `draw-surface`: a turned box is bigger than the screen)
       const box = [...document.querySelectorAll('[data-testid="draw-canvas"]')].find((e) => e.getClientRects().length > 0).getBoundingClientRect();

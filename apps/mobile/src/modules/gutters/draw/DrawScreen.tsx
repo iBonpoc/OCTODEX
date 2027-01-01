@@ -3011,6 +3011,7 @@ function DrawCanvas() {
         {acts ? (
           <ActionRow
             width={twin ? lay.current.tbW : undefined}
+            tight={row}
             // 820 / 1280: the length is in the column beside — one place to edit it
             onLength={canSave && !wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
             onDelete={doDelete}
