@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { BorderLabel } from "./borderLabel";
 import { labelOverhang } from "./floatLabelRule";
 import { useInRow } from "./inRow";
+import { fieldFrame } from "./floatLabelRule";
 import { useI18n } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Menu, Sheet, useSheetBody, type MenuItem } from "./overlays";
@@ -134,12 +135,15 @@ export function SelectField<K extends string>({
   useFieldScroll(field);
   useFieldGroup(field);
   const press = useSharedValue(1);
+  // #5562: opened by a press — «where I am», the same frame as the field with the cursor; an error stays red
+  const opened = !!anchor || picker || !!expanded;
+  const frame = fieldFrame(c, opened, shownError ? c.status.bad.text : undefined);
   const open = () => (onOpen ? onOpen() : long ? openPicker() : ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h })));
   return (
     <View ref={field?.anchorRef} collapsable={false} style={{ gap: space[1], marginTop: onBorder ? labelOverhang(line) : 0, marginBottom: onBorder && inRow ? labelOverhang(line) : 0 }} testID={testID ?? field?.testID}>
       <View ref={(n) => { ref.current = n; rowRef?.(n); }} collapsable={false}>
         {/* beside the button, not in it: the button's text stays the chosen value; first in reading order, drawn over (zIndex) */}
-        {onBorder ? <BorderLabel label={label} required={required} color={shownError ? c.status.bad.text : c.bdField} scale={press} dim={disabled || ro} testID={testID ? `border:${testID}` : undefined} /> : null}
+        {onBorder ? <BorderLabel label={label} required={required} color={frame.color} strokeWidth={frame.width} scale={press} dim={disabled || ro} testID={testID ? `border:${testID}` : undefined} /> : null}
         <Press
           testID={testID ? `${testID}-button` : undefined}
           onPress={open}
@@ -165,7 +169,8 @@ export function SelectField<K extends string>({
             borderRadius: radius.field,
             borderWidth: component.hairline,
             // with the label on the border the frame is drawn by `BorderLabel`, cut under the label
-            borderColor: onBorder ? "transparent" : shownError ? c.status.bad.text : c.bdField,
+            borderColor: onBorder ? "transparent" : frame.color,
+            ...(!onBorder && frame.width > component.hairline ? { boxShadow: `0 0 0 ${frame.width - component.hairline}px ${frame.color}` } : null),
             backgroundColor: c.in,
           }}
         >

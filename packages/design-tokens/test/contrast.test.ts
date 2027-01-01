@@ -109,6 +109,9 @@ describe.each(names)("%s input frame (DS §8.1, #1594: ≥ 3:1 to the screen, WC
     expect(ratio(over(c.bdField, c.bg), parse(c.bg))).toBeGreaterThanOrEqual(3);
     expect(ratio(over(c.bdField, c.bg), over(c.in, c.bg))).toBeGreaterThanOrEqual(2.5);
   });
+  it("#5562 (question 73): «where I am» — the frame `focus` is seen ≥ 3:1 on the screen, a card and the field's own fill", () => {
+    for (const under of [c.bg, c.surf, c.in]) expect(ratio(over(c.focus, c.bg), over(under, c.bg))).toBeGreaterThanOrEqual(3);
+  });
   it("#3970 / #4661: a switch in a form — the off knob `knobOff` on its opaque `trackOff` ≥ 3:1 (WCAG 1.4.11)", () => {
     expect(ratio(parse(c.knobOff), parse(c.trackOff))).toBeGreaterThanOrEqual(3);
   });
