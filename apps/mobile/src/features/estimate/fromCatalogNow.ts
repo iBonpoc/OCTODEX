@@ -3,7 +3,7 @@
  * of the price list — back in it, the item's lines take what it says now, in every option, both lines of one item. Only the items the person went to: what comes from
  * another phone meanwhile changes nothing under his hands (nor on a screen shown to the client). ONE rule: the cost is taken when the line has none or its cost was the list's,
  * the price when it changed meanwhile and nobody typed one; what was typed by hand stays. Nothing is ever wiped: an item with no cost, or no price, now gives none. A line a
- * module wrote is asked of the module (`ModuleDef.catalogLine`). Pure; the editor (app/estimate/new.tsx) says who may and when.
+ * module wrote is asked of the module (`ModuleDef.catalogLine`). Pure; the editor (features/estimate/EstimateBuilder.tsx) says who may and when.
  */
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry, EstimateDoc } from "@/data/types";

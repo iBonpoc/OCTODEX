@@ -42,8 +42,7 @@ const DEBT_MAX = 374;
 /** #5571: a file whose code was taken out of another one as it was — its exceptions are the old ones at a new address. Together the two never
  *  have more than the first had: a move, never a way to add one */
 const MOVED_FROM: Record<string, string> = {
-  "features/estimate/send/SendSheet.tsx": "features/EstimateCard.tsx",
-  "features/estimate/sign/CountersignCard.tsx": "features/EstimateCard.tsx",
+  "features/estimate/EstimateBuilder.tsx": "app/estimate/new.tsx",
 };
 
 type Counts = Record<string, Record<string, number>>;

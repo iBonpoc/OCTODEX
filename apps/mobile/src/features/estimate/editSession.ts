@@ -1,6 +1,6 @@
 /**
  * #2381 (К1, «сессия правки»; ревью 2): what the estimate editor does with an edit of a SAVED estimate — pure, unit-tested
- * (test/editSession.test.ts); the screen (app/estimate/new.tsx) only asks and acts. Spec: notes/review-v2/k1-2381-stage0.md §4, §10–11.
+ * (test/editSession.test.ts); the screen (features/estimate/EstimateBuilder.tsx) only asks and acts. Spec: notes/review-v2/k1-2381-stage0.md §4, §10–11.
  */
 import { isStaleVersion } from "@/data/estimateClient";
 import type { DB, Estimate, EstimateBase, ID, Role } from "@/data/types";
@@ -33,7 +33,7 @@ export const doneAction = (p: { existing: boolean; dirty: boolean; stale?: boole
  * (one place for one action). The bar holds «Итого», «Готово» and «Отправить» — no room for a fourth: «Отменить» (only with edits,
  * #2381) then goes into «⋯». Where it is not possible — «Готово» stays the main one, «Отменить» beside it as before. No line yet —
  * the first step adds one (#2387). The press of «Отправить» with no client says what is missing (DS §11 п.3: the main one is never
- * off). Pure: test/editSession.test.ts; the screen — app/estimate/new.tsx, e2e 308.
+ * off). Pure: test/editSession.test.ts; the screen — features/estimate/EstimateBuilder.tsx, e2e 308.
  */
 export type BarStep = "add" | "send" | "sendChanges" | "done";
 /** `sent` — the estimate already went to the client (saved, status not `draft`): its send is «Отправить изменения» (`r1.est.sendChanges`,
