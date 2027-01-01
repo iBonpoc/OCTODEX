@@ -45,7 +45,7 @@ exports.run = async (h) => {
   const parts = { back: await box(tid("draw-back")), name: await box(name), more: await box(tid("draw-who")), main: await box(main()) };
   const ys = Object.values(parts).map(mid);
   h.expect(Math.max(...ys) - Math.min(...ys) < 3, "С1 back, the name, «⋯» and the main button stand in one row");
-  h.expect(Math.abs(parts.name.height - (wide ? 36 : 40)) <= 1, `the name is as high as a button of the header (${parts.name.height})`);
+  h.expect(Math.abs(parts.name.height - 40) <= 1, `the name is as high as a button of the header (${parts.name.height})`);
   h.expect(parts.main.height >= 44, `the main button is ≥ 44 (${parts.main.height})`);
   h.expect(parts.name.x + parts.name.width <= parts.more.x + 1, "the name does not run into «⋯»");
   for (const id of ["draw-photos-btn", "draw-3d-toggle", "draw-help", "draw-north"]) h.expect(!(await tid(id).count()), `no ${id} over the drawing`);
