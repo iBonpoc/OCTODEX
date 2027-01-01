@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button, TextField } from "./controls";
+import { ButtonPair } from "./pairs";
 import { activeFilterCount, chosenFilters, chosenLabel, filterLabel, SEARCH_FROM, searchAfter, sheetOptions, searchState, laneFilters, type FilterGroup, type FilterItem, type SearchState } from "./filterBarRules";
 import { fillStyle } from "./fill";
 import { SelectedCheck } from "./selectedCheck";
@@ -231,7 +232,19 @@ export function FilterBar<K extends string>({
   ) : null;
 
   const sheetEl = (
-    <Sheet visible={open !== null} onClose={closeSheet} title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}>
+    <Sheet
+      visible={open !== null}
+      onClose={closeSheet}
+      title={open === "*" ? t("fix.filters.title") : (sheetGroups[0]?.title ?? t("fix.filters.title"))}
+      // #5562 (DS Б1): the window's pair pinned at its foot — «Сбросить» left of «Готово», 44; nothing chosen — «Готово» across
+      footer={
+        <ButtonPair
+          fill
+          main={{ testID: "filter-done", label: t("fix.filters.done"), variant: "secondary", size: "bar", onPress: closeSheet }}
+          second={active > 0 && onReset ? { testID: "filter-reset", label: t("fix.filters.reset"), size: "bar", onPress: onReset } : null}
+        />
+      }
+    >
       {sheetGroups.map((g) => (
         <View key={g.key} style={{ gap: space[1] }}>
           {open === "*" ? (
@@ -249,11 +262,6 @@ export function FilterBar<K extends string>({
           ))}
         </View>
       ))}
-      {/* #5562 (DS Б1): «Готово» across the window; «Сбросить» over it */}
-      <View style={{ gap: space[2], marginTop: space[3] }}>
-        {active > 0 && onReset ? <Button label={t("fix.filters.reset")} variant="ghost" onPress={onReset} /> : null}
-        <Button testID="filter-done" label={t("fix.filters.done")} variant="secondary" full onPress={closeSheet} />
-      </View>
     </Sheet>
   );
   // «значки в шапке» with nothing open and nothing on: no row at all (the sheet is a layer, it takes no place)

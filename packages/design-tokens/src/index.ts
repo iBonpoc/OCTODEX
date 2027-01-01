@@ -426,6 +426,8 @@ export const component = {
   timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
   /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
+  /** #5562 (founder 31.12, DS Б9): `Banner` — corners 12 inside a card too (§6.1а, named exception), the mark 20, the row ~56 */
+  banner: { radius: 12, icon: 20, row: 56 },
   /** #4892: `ButtonRow` — a row of 3–4 tiles (icon 22 over the word 12/600): the visible height; on a narrow row (< `narrow`) with a bigger system text (≥ `twoRowsFromScale`) — two rows of two */
   buttonRow: { h: 58, narrow: 480, twoRowsFromScale: 1.15 },
   /** the phone's tab bar (DS §12.12): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */

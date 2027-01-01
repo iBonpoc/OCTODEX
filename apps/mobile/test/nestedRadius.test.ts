@@ -68,7 +68,7 @@ describe("nested corners: nested surfaces take the outer's radius", () => {
   // a fixed radius left on a surface that can lie in a card or a sheet; the list only shrinks
   const FIXED_LEFT: Record<string, number> = {};
   const CONSUMERS = [
-    "ui/figures.tsx", "ui/accessNote.tsx", "ui/banner.tsx", "ui/optionTile.tsx",
+    "ui/figures.tsx", "ui/accessNote.tsx", "ui/optionTile.tsx",
     // PR Б (#4045): photos, the signature pad, the lead's photos, the company logo — they lie in a card or a sheet
     "features/PhotoStrip.tsx", "features/SignaturePad.tsx", "features/lead/LeadCard.tsx", "app/company/[section].tsx",
     // PR В (#4045 п.49а): the tape of the Gutters input window

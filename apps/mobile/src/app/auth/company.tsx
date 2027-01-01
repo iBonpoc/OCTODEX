@@ -44,7 +44,7 @@ export default function CompanySetup() {
     AsyncStorage.getItem(peekInviteKey).then((v) => v && router.replace("/auth/invite")).catch(() => {});
   }, []);
   return (
-    <Screen form title={t("company.title")} back={() => router.replace("/")}>
+    <Screen form title={t("company.title")} back={() => (router.canGoBack() ? router.back() : router.replace("/"))}>
       {/* 7а-3 «в»: why there is no company any more (docs/specs/22 §3.6) */}
       <ClosedCompanies />
       {/* the app speaks for itself (DS §18.2): the GoRix mark over the form; «Создать» is yellow — the dot is ink */}

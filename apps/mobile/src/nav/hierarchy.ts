@@ -171,6 +171,9 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       return { section: "invoices", kind: "cn.title", up: cn ? toJob(cn.jobId) : invList };
     }
     case "module": {
+      // «Новый замер» opened from a card goes back into that card (its «‹» had no history: a link, a reload)
+      if (seg[2] === "new" && params.lead) return { ownTitle: true, up: toLead(one(params.lead)!) };
+      if (seg[2] === "new" && params.customer) return { ownTitle: true, up: toClient(one(params.customer)!) };
       const up = moduleUp(id, seg[2] ?? "");
       // (no `kind`: the screen's own title ends the breadcrumbs from 820 — it is seen there after a scroll, #3428)
       return up ? { ownTitle: true, up: { href: up.href, label: K(up.labelKey) } } : {};
