@@ -10,7 +10,7 @@
  * - a new empty drawing opens for drawing at once; one line says how, until the first gutter is there.
  */
 const { settle } = require("../settle.cjs");
-const { pickStory, enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength, editing } = require("../gutters.cjs");
+const { pickStory, enableGutters, pickTool, pressUndo, pastDoubleTap, canvasAt, skipLength, editing, binOn } = require("../gutters.cjs");
 const KEY = "octo.db.v5", M = "e2e5532";
 
 exports.run = async (h) => {
@@ -76,7 +76,7 @@ exports.run = async (h) => {
   at1 = await markOf("d0");
   h.expect(went(at1[1] - at0[1], 40), `a held downspout is not taken: the drawing goes (${at0.map(Math.round)} → ${at1.map(Math.round)})`);
   await quiet("a hold and a drag");
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "for looking, 🗑 is off");
+  h.expect(!(await binOn(p)), "for looking, 🗑 is off");
   // drawing on
   await editing(p);
   // the mode is said in a word: over the cell for a moment
@@ -158,7 +158,7 @@ exports.run = async (h) => {
   await editing(p);
   await p.mouse.click(...(await markOf("d1")));
   await tid("draw-selected").first().waitFor({ timeout: 4000 });
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "a picked downspout: 🗑 is on");
+  h.expect((await binOn(p)), "a picked downspout: 🗑 is on");
   await pickTool(p, "view");
   await tid("draw-frame").waitFor({ state: "detached", timeout: 4000 });
   // the eye's first press on this canvas says what it is for, in the plate over the toolbar (#5559)
@@ -170,7 +170,7 @@ exports.run = async (h) => {
   if (h.layout.width >= 1280) h.expect((await tid("draw-tool-view").innerText()).trim() === "Смотреть" && (await tid("draw-tool-view").getByTestId("tooltip").count()) === 0, "a wide screen: «Смотреть» beside its eye");
   else h.expect((await tid("tooltip").first().innerText()).trim() === "Смотреть", "«Смотреть» over the pressed eye");
   h.expect((await parts()).runs === 4, "opened again — for looking; «Смотреть» takes the frame off");
-  h.expect((await tid("draw-selected").count()) === 0 && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "…and the pick: nothing is picked, 🗑 is off");
+  h.expect((await tid("draw-selected").count()) === 0 && !(await binOn(p)), "…and the pick: nothing is picked, 🗑 is off");
 
   // a new one: draw at once
   await h.go("/module/gutters/draw");

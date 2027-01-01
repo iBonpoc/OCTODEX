@@ -238,11 +238,15 @@ describe("design system: components", () => {
   });
   it("the Gutters toolbar's grip is a drag: lift = light, set down on another edge = medium (DS §15.6, #1159)", () => {
     const src = readFileSync(join(ROOT, "modules", "gutters", "draw", "DrawScreen.tsx"), "utf8");
-    const grip = src.slice(src.indexOf("const gripPan = usePanGesture"), src.indexOf("const pickPlace"));
-    expect(grip).toMatch(/onActivate:[\s\S]*?haptics\.light\(\)/);
+    const grip = src.slice(src.indexOf("const gripPan = usePanGesture"), src.indexOf("const toggleLayer"));
+    // one «picked up» and one «set down» for both ways to carry it — the grip, and the hold on the plate of a phone (#5523)
+    const before = src.slice(src.indexOf("const lifts = "), src.indexOf("const gripPan = usePanGesture"));
+    expect(before.slice(0, before.indexOf("const setToolbarAt"))).toMatch(/haptics\.light\(\)/);
+    expect(grip).toMatch(/onActivate: lifts/);
+    expect(grip.match(/setToolbarAt\(e\)/g)).toHaveLength(2);
     // not on every move, and nothing when it stays at its edge
     expect(grip.slice(grip.indexOf("onUpdate:"), grip.indexOf("onFinalize:"))).not.toMatch(/haptics\./);
-    expect(grip).toMatch(/dropHaptic\(place, p\)/);
+    expect(before.slice(before.indexOf("const setToolbarAt"))).toMatch(/dropHaptic\(place, p\)/);
   });
   it("the canvas's own pan and pinch (CanvasView) are navigation of the view, not dragging a thing: no haptics, no Draggable (the exception is written here)", () => {
     const src = readFileSync(join(ROOT, "modules", "gutters", "canvas", "CanvasView.tsx"), "utf8");

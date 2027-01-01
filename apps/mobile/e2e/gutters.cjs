@@ -683,7 +683,58 @@ async function linkToClient(p, clientId, placeId) {
   await row(`link-place-${placeId}`).getByRole("button").click();
 }
 
+/** #5523: the bin stands in the row over the toolbar, and only while something it can take is picked */
+const binOn = async (p) => (await p.getByTestId("draw-delete").locator("visible=true").count()) > 0;
+
+/** #5523: into the volume by «⋯ → Показать в 3D»; from it by «План» in its corner */
+async function toggle3(p) {
+  const back = p.getByTestId("draw-3d-toggle").locator("visible=true");
+  if (await back.count()) return back.first().getByRole("button").first().click();
+  await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("draw-who-3d").locator("visible=true").first().click();
+}
+
+/** #5523: the view turned to the next side — «Повернуть на 90°» from 820; on a phone by two fingers about the middle (they snap to the quarter) */
+async function turnView(p, deg = -90) {
+  const btn = p.getByTestId("draw-turn").locator("visible=true");
+  if (await btn.count()) return btn.first().getByRole("button").click();
+  const b = await p.getByTestId("draw-canvas").locator("visible=true").first().boundingBox();
+  const mid = [b.x + b.width / 2, b.y + b.height / 2], r = 90;
+  const at = (d) => { const a = (d * Math.PI) / 180; return [{ x: mid[0] - r * Math.cos(a), y: mid[1] - r * Math.sin(a), id: 1 }, { x: mid[0] + r * Math.cos(a), y: mid[1] + r * Math.sin(a), id: 2 }]; };
+  const cdp = await p.context().newCDPSession(p);
+  const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [at(0)[0]]);
+  await send("touchStart", at(0));
+  for (let i = 1; i <= 30; i++) await send("touchMove", at((deg * i) / 30));
+  await send("touchEnd", []);
+}
+
+/** #5523: the toolbar taken up to be carried — by its grip from 820, on a phone by a hold on the plate itself (then a few px, so that it is in the hand); returns where the pointer is */
+async function takeToolbar(p) {
+  const grip = p.getByTestId("draw-grip").locator("visible=true");
+  const held = !(await grip.count());
+  const g = await (held ? p.getByTestId("draw-toolbar").locator("visible=true") : grip).first().boundingBox();
+  const at = [g.x + g.width / 2, g.y + g.height / 2];
+  await p.mouse.move(...at);
+  await p.mouse.down();
+  if (held) {
+    await p.evaluate(() => new Promise((ok) => setTimeout(ok, 650))); // the long press itself (`motion.longPressMs` 500)
+    await p.mouse.move(at[0] + 8, at[1] - 8);
+    await p.mouse.move(at[0] + 16, at[1] - 16);
+  }
+  return at;
+}
+
+/** #5523: «⋯ → Фото под чертежом» — the one window of the photo; `what` — its button: «Заменить» or «Убрать» */
+async function photoPlate(p, what) {
+  await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("draw-who-plan-dim").locator("visible=true").first().click();
+  await p.getByTestId("draw-photo-dim").locator("visible=true").first().waitFor({ timeout: 5000 });
+  if (what) await p.getByTestId(what === "Заменить" ? "draw-plan-other" : "draw-who-plan-off").locator("visible=true").first().click();
+}
+
 module.exports = {
+  binOn, toggle3, turnView, takeToolbar, photoPlate,
   linkToClient,
   unpick,
   pickTool,

@@ -7,7 +7,7 @@
  * - «⋯» → «Убрать фото»: the underlay AND its photo go in one step; «Вернуть» puts both back.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { skipLength, savedOnce, enableGutters } = require("../gutters.cjs");
+const { skipLength, savedOnce, enableGutters, photoPlate } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { pressUndo, sheetGone } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
@@ -96,7 +96,7 @@ exports.run = async (h) => {
 
   // the transparency: the slider over the canvas; the value is the measurement's
   const menu = async (name) => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name, exact: true }).click(); };
-  await menu("Прозрачность фото");
+  await photoPlate(p);
   await tid("draw-photo-dim").waitFor({ timeout: 5000 });
   const said = async () => Number((await tid("draw-photo-dim-value").innerText()).replace(/\D/g, ""));
   h.expect([85, 75].includes(await said()), "С3: it opens on the value there is: " + (await said()));
@@ -120,7 +120,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await p.getByTestId("draw-photo-dim").count()) === 0, "С3: closed");
 
   // «Убрать фото»: the underlay and its photo together; «Вернуть» both back
-  await menu("Убрать фото");
+  await photoPlate(p, "Убрать");
   await waitFor(async () => !(await row(mid))?.underlay && !(await planFile()), "С4: the underlay and its photo are gone together");
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 0, "С4: no photo on the canvas");
   await h.shot("removed");
@@ -134,13 +134,13 @@ exports.run = async (h) => {
   await h.seed(KEY, raw3);
   await h.go(`/module/gutters/draw?m=${mid}`);
   await tid("draw-surface").waitFor({ timeout: 8000 });
-  await menu("Прозрачность фото");
+  await photoPlate(p);
   const before = (await row(mid)).underlay.opacity;
   await drag(0.9);
   await p.getByText("Фото слишком большое", { exact: false }).locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect((await row(mid)).underlay.opacity === before, "С5: the value is not saved");
   await waitFor(async () => Math.abs((await said()) - (1 - before) * 100) < 1, "С5: and the slider is back at the kept one");
   await h.shot("toobig");
-  await menu("Убрать фото");
+  await photoPlate(p, "Убрать");
   await waitFor(async () => !(await row(mid))?.underlay, "С5: the photo can be taken off");
 };

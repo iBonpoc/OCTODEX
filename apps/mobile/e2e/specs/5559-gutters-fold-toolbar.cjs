@@ -9,7 +9,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick, pickAttr } = require("../gutters.cjs");
+const { enableGutters, pickTool, pickStory, pressUndo, pastDoubleTap, skipLength, winClose, unpick, pickAttr, takeToolbar } = require("../gutters.cjs");
 const { sheetGone, escOnPage } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -57,9 +57,9 @@ exports.run = async (h) => {
     h.expect(!bad.length, `${where}: every word whole, each place 44 (${bad.join("; ")})`);
   };
   const placeTo = async (k) => {
-    const g = await mid("draw-grip"), vp = p.viewportSize();
+    const vp = p.viewportSize();
     const to = { left: [6, vp.height / 2], right: [vp.width - 6, vp.height / 2], bottom: [vp.width / 2, vp.height - 6], top: [vp.width / 2, 6] }[k];
-    await p.mouse.move(...g); await p.mouse.down();
+    const g = await takeToolbar(p);
     for (let i = 1; i <= 15; i++) await p.mouse.move(g[0] + ((to[0] - g[0]) * i) / 15, g[1] + ((to[1] - g[1]) * i) / 15);
     await p.getByTestId(`draw-drop-${k}`).waitFor({ state: "visible", timeout: 5000 });
     h.expect((await p.getByTestId("toolbar-fold").count()) === 0, `carried to the ${k}: folded`);

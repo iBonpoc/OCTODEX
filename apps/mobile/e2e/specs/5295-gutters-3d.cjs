@@ -5,7 +5,7 @@
  * colours and stripes of the plan. On 820/1280 the column says what to press, an open window is back with the plan
  * with what was typed; the plan's toolbar at any edge and its banner are out of reach in 3D; the arrows of the keyboard turn the house (#5399).
  */
-const { enableGutters, editing } = require("../gutters.cjs");
+const { enableGutters, editing, toggle3, binOn } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
@@ -48,14 +48,13 @@ exports.run = async (h) => {
   const stored = (m) => p.evaluate(([k, id]) => JSON.stringify(JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === id)), [KEY, m]);
   const look = async () => tid("draw-3d-surface").first().evaluate((e) => ({ turn: +e.dataset.turn, tilt: +e.dataset.tilt, zoom: +e.dataset.zoom }));
   const press = (id) => tid(id).first().locator('[role="button"], button').first().click();
-  const open3 = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-3d-toggle").first().waitFor({ timeout: 8000 }); await press("draw-3d-toggle"); await tid("draw-3d-surface").first().waitFor({ timeout: 5000 }); };
+  const open3 = async (m) => { await h.go(`/module/gutters/draw?m=${m}`); await tid("draw-summary").first().waitFor({ timeout: 8000 }); await toggle3(p); await tid("draw-3d-surface").first().waitFor({ timeout: 5000 }); };
   const count = (kind) => p.evaluate((k) => new Set([...document.querySelectorAll(`[id^="three-${k}:"]`)].map((e) => e.id)).size, kind);
 
   await h.go("/module/gutters/draw?m=e2e3d");
-  await tid("draw-3d-toggle").first().waitFor({ timeout: 8000 });
+  await tid("draw-summary").first().waitFor({ timeout: 8000 });
   const before = await stored("e2e3d");
-  h.expect((await tid("draw-3d-toggle").first().innerText()).trim() === "3D", "the button says «3D»");
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
   h.expect((await count("gutter")) === 12 && (await count("ds")) === 7, `every gutter and downspout is there (${await count("gutter")}, ${await count("ds")})`);
   h.expect(/^Крыша условная, пунктир — за домом\./.test(await tid("draw-3d-note").first().innerText()), "the note: the roof is not from the drawing");
@@ -98,16 +97,15 @@ exports.run = async (h) => {
   const l2 = await look();
   h.expect(l2.turn === l0.turn && l2.tilt === l0.tilt && l2.zoom === 1, `«Исходный вид» (${JSON.stringify(l2)})`);
   h.expect(await waited(tid("draw-3d-reset").first().waitFor({ state: "detached", timeout: 3000 })), "put back — «Исходный вид» is gone");
-  // (on a phone the header is the client's name's: «?» is a row of «⋯», #3557)
-  if (h.layout.width === 390) { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name: "Дом в 3D", exact: true }).click(); }
-  else await tid("draw-help").first().click();
+  await tid("draw-who").getByRole("button").click(); // #5523: «?» is a row of «⋯» on every width
+  await p.getByRole("menuitem", { name: "Дом в 3D", exact: true }).click();
   h.expect(await waited(p.getByText("Крыша условная: она стоит там").first().waitFor({ timeout: 4000 })), "«?» tells about the 3D");
   await pressEscUntilClosed(p);
 
   if (h.layout.width > 390) h.expect(/Нажмите на gutter или downspout/.test(await tid("draw-panel-3d").first().innerText()), "the column says what to press");
   h.expect(await p.evaluate(() => !!document.querySelector("[inert] [data-testid=draw-toolbar], [inert] [data-testid=draw-summary]")), "the tools of the plan are out of reach");
-  await press("draw-3d-toggle");
-  await tid("draw-north").first().waitFor({ timeout: 4000 });
+  await toggle3(p);
+  await p.getByTestId("draw-3d").first().waitFor({ state: "detached", timeout: 4000 });
   h.expect((await tid("draw-3d").count()) === 0, "«План» — back on the drawing");
   h.expect((await stored("e2e3d")) === before, "the drawing did not change");
 
@@ -129,7 +127,7 @@ exports.run = async (h) => {
   const plan = await p.evaluate(() => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => [e.id.slice(4), e.getAttribute("stroke")]));
   const ofRun = Object.fromEntries(plan);
   h.expect(new Set(Object.values(ofRun)).size === 4 && Object.keys(ofRun).length === 4, `the plan: four storeys — four colours of the gutters (${plan})`);
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await p.waitForSelector('[id^="three-stripe:"]', { state: "attached", timeout: 10000 });
   const solid = await p.evaluate(() => [...document.querySelectorAll('[id^="three-stripe:"]')].map((e) => [e.id.slice(13), e.getAttribute("stroke")]));
   h.expect(new Set(solid.map((x) => x[0])).size === 3 && solid.every(([id, c]) => ofRun[id.replace(/-d(\d)/, "-0-$1").replace(/:.*$/, "")] === c), `3D: 3 of 4 downspouts, each striped in the colour of its OWN gutter on the plan (${JSON.stringify(solid)})`);
@@ -143,12 +141,12 @@ exports.run = async (h) => {
   await p.waitForSelector('[data-testid="draw-svg"] [id^="mark-"]', { state: "attached", timeout: 8000 });
   await settle(p);
   const plan0 = await planNow();
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
   h.expect(await away("draw-ds-short"), "3D: no «Не хватает downspout»");
   h.expect(await p.evaluate(() => !!document.querySelector('[data-testid="draw-svg"]').closest('[aria-hidden="true"]')), "3D: the plan under it is not read out");
   await h.shot("no-banner");
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await tid("draw-ds-short").first().waitFor({ timeout: 4000 });
   await settle(p);
   h.expect((await planNow()) === plan0, "«План»: the same scale and place, the banner is back");
@@ -174,7 +172,7 @@ exports.run = async (h) => {
   await tid("quick-length-apply").first().click();
   const toast = tid("toast").filter({ hasText: "Downspout стало" }).first();
   await step(async () => (await toast.count()) > 0, "«Downspout стало 2 · Вернуть»");
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await step(async () => Object.keys(await pipes()).length > 1, "3D: both downspouts are there");
   const bright = await pipes(), added = Object.keys(bright).find((id) => id !== one), spot = await mid(added);
   await p.mouse.click(spot.x, spot.y);
@@ -184,7 +182,7 @@ exports.run = async (h) => {
   await undo.click();
   await p.clock.resume();
   h.expect(await waited(p.waitForFunction(([id, c]) => { const l = [...document.querySelectorAll('[id^="three-ds:"]')]; return l.length > 0 && l.every((e) => e.id === `three-ds:${id}` && e.getAttribute("stroke") === c); }, [one, bright[one]], { timeout: 4000 })), `«Вернуть»: what was picked is gone, the rest is bright (${JSON.stringify([bright, await pipes()])})`);
-  await press("draw-3d-toggle");
+  await toggle3(p);
 
   // «3D» pressed while a new downspout still blinks: its window does not open over the volume (from 820 it is the column)
   if (h.layout.width === 390) {
@@ -195,9 +193,8 @@ exports.run = async (h) => {
     await press("draw-tool-ds");
     await settle(p); // (the tool's hint takes its place: the drawing may fit itself anew)
     const line = await p.evaluate(() => { const r = document.querySelector('[data-testid="draw-svg"] [id="run-e2e3dopen-0-0"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-    // pressed by the page itself on the frame the mark is there: the blink is shorter than a test's own click
-    await p.evaluate(() => { const n = () => document.querySelectorAll('[data-testid="draw-svg"] [id^="mark-"]').length, n0 = n(), go = () => (n() > n0 ? document.querySelector('[data-testid="draw-3d-toggle"] [role="button"], [data-testid="draw-3d-toggle"] button').click() : requestAnimationFrame(go)); requestAnimationFrame(go); });
     await p.mouse.click(line.x, line.y);
+    await toggle3(p); // (#5523: by «⋯» — the window of the new downspout waits for its blink meanwhile)
     await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
     h.expect(!(await waited(p.locator('[aria-modal="true"]').first().waitFor({ timeout: 2500 }))), "3D: the window of the new downspout does not open over it");
     await p.emulateMedia({ reducedMotion: "reduce" });
@@ -214,9 +211,9 @@ exports.run = async (h) => {
   await editing(p); // a drawing opened is for looking (#5546)
   await p.mouse.click(m1.x, m1.y);
   await settle(p);
-  const on = () => tid("draw-delete").first().evaluate((e) => !e.querySelector('[aria-disabled="true"]') && e.getAttribute("aria-disabled") !== "true");
+  const on = () => binOn(p);
   // (one tap is told from two only when the time of the second is over)
-  h.expect(await waited(p.waitForFunction(() => document.querySelector('[data-testid="draw-delete"]')?.getAttribute("aria-disabled") !== "true", null, { timeout: 4000 })), "the downspout is picked");
+  h.expect(await waited(tid("draw-delete").first().waitFor({ timeout: 4000 })), "the downspout is picked");
   await settle(p);
   // (zoomed after the tap: a tap right after a zoom is the fingers lifting)
   await p.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
@@ -228,11 +225,11 @@ exports.run = async (h) => {
     await own().fill("999");
   }
   const plan1 = await planNow(), typed = h.layout.width > 390;
-  await press("draw-3d-toggle");
+  await toggle3(p);
   await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
   if (typed) h.expect((await tid("attr-ds-length").count()) === 0, "3D: the window of the plan is not seen");
-  await press("draw-3d-toggle");
-  await tid("draw-north").first().waitFor({ timeout: 4000 });
+  await toggle3(p);
+  await p.getByTestId("draw-3d").first().waitFor({ state: "detached", timeout: 4000 });
   await settle(p);
   h.expect((await planNow()) === plan1 && plan1.length > 0, "«План»: the zoom and what is picked are as they were");
   h.expect(await on(), "still picked");
@@ -250,9 +247,9 @@ exports.run = async (h) => {
     h.expect(place === "top" ? tb.y < sf.y + sf.height / 2 && tb.width > tb.height : tb.height > tb.width || h.layout.width === 390, `the toolbar stands ${place} (${JSON.stringify(tb)})`);
     // something to take away and to put back: a picked downspout, and a step of «Назад»
     const was = await stored("e2e3d");
-    await press("draw-3d-toggle");
+    await toggle3(p);
     await tid("draw-3d-surface").first().waitFor({ timeout: 5000 });
-    for (const id of ["draw-tool-line", "draw-tool-ds", "draw-story", "draw-undo", "draw-redo", "draw-delete"]) h.expect(await away(id), `${place}: «${id}» is out of reach in 3D`);
+    for (const id of ["draw-tool-line", "draw-tool-ds", "draw-story", "draw-undo", "draw-redo"]) h.expect(await away(id), `${place}: «${id}» is out of reach in 3D`);
     if (place === "top") {
       await h.shot("toolbar-top");
       const a = await look();
@@ -264,8 +261,8 @@ exports.run = async (h) => {
       h.expect(b.turn > a.turn && b.tilt === a.tilt && c.tilt < b.tilt, `the arrows turn the house (${JSON.stringify([a, b, c])})`);
     }
     h.expect((await stored("e2e3d")) === was, `${place}: the drawing is as it was`);
-    await press("draw-3d-toggle");
-    await tid("draw-north").first().waitFor({ timeout: 4000 });
+    await toggle3(p);
+    await p.getByTestId("draw-3d").first().waitFor({ state: "detached", timeout: 4000 });
     h.expect(!(await away("draw-tool-line")), `${place}: the tools are back with the plan`);
   }
 };

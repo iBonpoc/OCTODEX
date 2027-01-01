@@ -9,7 +9,7 @@
  * - the grip: while dragged it says where to let go.
  * Finds things by testID / id; waits on what it checks.
  */
-const { pickStory, openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor, pickTool } = require("../gutters.cjs");
+const { pickStory, openProps, skipLength, canvasAt, pickAttr, attrShown, openAttrMore, winSave, enableGutters, dsMore, kindFor, pickTool, takeToolbar } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -137,10 +137,8 @@ exports.run = async (h) => {
   await closePanel();
 
   // the grip: while dragged it says where to let go
-  const g = await tid("draw-grip").boundingBox();
-  await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await p.mouse.down();
-  for (let i = 1; i <= 6; i++) await p.mouse.move(g.x + g.width / 2 + i * 6, g.y + g.height / 2 - i * 8);
+  const g = await takeToolbar(p);
+  for (let i = 1; i <= 6; i++) await p.mouse.move(g[0] + i * 6, g[1] - i * 8);
   await tid("draw-grip-hint").waitFor({ timeout: 3000 });
   await p.mouse.up();
   await waitFor(async () => (await tid("draw-grip-hint").count()) === 0, "the hint goes once let go");

@@ -10,7 +10,7 @@
  *   cloud refused say so with the way out.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { pickTool, enableGutters, sheetGone } = require("../gutters.cjs");
+const { pickTool, enableGutters, sheetGone, photoPlate } = require("../gutters.cjs");
 const { pressEscUntilClosed, waited } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
@@ -124,7 +124,7 @@ exports.run = async (h) => {
   await tid("draw-photo-dim").waitFor({ timeout: 5000 });
   const over = async () => { const [d, r, b] = [await tid("draw-photo-dim").boundingBox(), await line(), await box(p.getByTestId("draw-plan").locator("img"))]; return { panel: Math.round(d.y), ruler: Math.round(r.y + r.height), photo: Math.round(b.y + b.height) }; };
   if (h.layout.width < 820) await waitFor(async () => { const o = await over(); return o.ruler < o.panel && o.photo <= o.panel + 1; }, "the panel is under the photo and its ruler: " + JSON.stringify(await over()));
-  h.expect((await tid("draw-summary").count()) === 0, "in the place of the plate, not over it");
+  h.expect((await tid("draw-actions").count()) === 0, "in the place of the row of the picked one, not over it");
   await h.shot("6b-dim");
   await tid("draw-photo-dim-close").getByRole("button").click();
   await waitFor(async () => { const n = await line(); return n && Math.abs(n.y - was.y) < 1.5; }, "closed: the view as it was");
@@ -158,7 +158,7 @@ exports.run = async (h) => {
   await tid("photo-crop").waitFor({ state: "detached", timeout: 8000 });
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "then the photo is on the canvas");
   await stands();
-  await menu("Убрать фото");
+  await photoPlate(p, "Убрать");
   await tid("draw-plan-start").waitFor({ timeout: 5000 });
   h.expect((await tid("draw-plan-start").innerText()).trim() === "Обвести по фото", "taken off: the button is in sight at once");
   await sheetGone(p);

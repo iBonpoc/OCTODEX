@@ -6,7 +6,7 @@
  * The same drawing with a SIGNED estimate of version 15: all as it was then — the card's bigger sum, 46′ in the review, 50′ on the canvas's
  * plate, no «В смету» in the window.
  */
-const { attrKeys, enableGutters, pastDoubleTap, showSection, editing, openDsMenu } = require("../gutters.cjs");
+const { attrKeys, enableGutters, pastDoubleTap, showSection, editing, openDsMenu, turnView } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const { waited } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
@@ -147,10 +147,12 @@ exports.run = async (h) => {
   const where = () => p.evaluate((m) => [0, 1, 2, 3].flatMap((i) => { const r = [...document.querySelectorAll(`[id="mark-${m}-d${i}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y)]; }), M);
   const at0 = await where();
   for (const side of ["восток", "юг", "запад", "север"]) {
-    await tid("draw-north").getByRole("button").click();
-    await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].some((e) => e.getClientRects().length && (e.getAttribute("aria-valuetext") || "").includes(w)), side, { timeout: 5000 });
+    await turnView(p);
+    if (side === "север") await p.getByTestId("draw-north").waitFor({ state: "detached", timeout: 5000 }); // north up: no compass (#5523)
+    else await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].some((e) => e.getClientRects().length && (e.getAttribute("aria-valuetext") || "").includes(w)), side, { timeout: 5000 });
     await settle(p);
   }
+  if (await tid("draw-fit").count()) { await tid("draw-fit").getByRole("button").click(); await settle(p); } // (fingers on a phone leave the view where they let it go)
   const at1 = await where();
   h.expect(at0.every((x, i) => Math.abs(x - at1[i]) <= 1), `a full round of the compass: the same view (${at0} / ${at1})`);
 

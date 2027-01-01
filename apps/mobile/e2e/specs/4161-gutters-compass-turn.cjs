@@ -1,17 +1,14 @@
 /**
- * e2e 4161 — the compass turns the drawing round (#4161, founder 10.12: «кнопка, которая выравнивает север, юг, запад, восток… я на неё
- * нажимал, и оно постоянно чертеж крутило по кругу»; spec 33-gutters-windows «Компас крутит чертёж» С4). Every view.
- * - the compass stands as soon as there is a line, north on top;
- * - each press — the next side counter-clockwise: the toast and the button's name say «восток», «юг», «запад», then «север» again;
- * - after each press the whole drawing is on the canvas — its marks and its labels (lengths, «AAA», degrees) inside the canvas, under the
- *   header (both reviewers 11.12: the labels beside an upright gutter were cut by the edge);
- * - one toast for the series of presses, not a stack (both reviewers 11.12);
- * - the compass's corner kept as the header is: no line within 48 px left of it or below it, no label or mark within 16 px (#4244);
+ * e2e 4161 — «Повернуть на 90°» turns the drawing round (#4161; #5523: on 820 / 1280 by its button, on a phone by two fingers that snap to the quarter); spec
+ * 33-gutters-windows С4. Every view.
+ * - north up — no compass; each turn — the next side counter-clockwise: the compass's value says «восток», «юг», «запад», then north — it is gone;
+ * - after each turn the whole drawing is on the canvas — its marks and its labels inside the canvas, under the header (both reviewers 11.12);
+ * - from 820: one toast for the series of presses, not a stack; nothing of the drawing under the round buttons;
  * - the turn is the view's only: the stored drawing is the same.
  * Finds things by testID; waits on what it checks.
  */
 const { settle } = require("../settle.cjs");
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, turnView } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 exports.autoDs = true;
 
@@ -35,9 +32,9 @@ exports.run = async (h) => {
   await stroke(A, B);
   await stroke(B, C);
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.75);
-  await tid("draw-north").waitFor({ timeout: 5000 });
+  const wide = h.layout.width >= 744;
   await settle(p); // the canvas has measured the compass's corner (its fit keeps clear of it)
-  h.expect(/север/.test(await label()), `a line drawn: the compass stands, north on top («${await label()}»)`);
+  h.expect((await tid("draw-north").count()) === 0 && (await tid("draw-turn").count()) === (wide ? 1 : 0), "a line drawn, north on top: no compass; the turn by 90° — from 820");
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => !e.deletedAt && e.kind === "run").length === 2, KEY, { timeout: 8000 });
   const stored = await runs();
 
@@ -45,10 +42,11 @@ exports.run = async (h) => {
   const layerDeg = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-testid="draw-canvas"] > div')].find((x) => x.getClientRects().length > 0); const t = e ? getComputedStyle(e).transform : "none"; if (!t || t === "none") return 0; const m = new DOMMatrix(t); return (Math.atan2(m.b, m.a) * 180) / Math.PI; });
   const want = { восток: -90, юг: 180, запад: 90, север: 0 };
   for (const side of ["восток", "юг", "запад", "север"]) {
-    await tid("draw-north").getByRole("button").click();
-    await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0 && (e.textContent || "").includes(`Сверху: ${w}`)), side, { timeout: 5000 })
+    await turnView(p);
+    if (wide) await p.waitForFunction((w) => [...document.querySelectorAll('[data-testid="toast"]')].some((e) => e.getClientRects().length > 0 && (e.textContent || "").includes(`Сверху: ${w}`)), side, { timeout: 5000 })
       .catch(() => h.expect(false, `the toast says «Сверху: ${side}»`));
-    await p.waitForFunction((w) => { const e = [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].find((x) => x.getClientRects().length > 0); return !!e && (e.getAttribute("aria-valuetext") || "").includes(w); }, side, { timeout: 5000 })
+    if (side === "север") await p.getByTestId("draw-north").waitFor({ state: "detached", timeout: 5000 });
+    else await p.waitForFunction((w) => { const e = [...document.querySelectorAll('[data-testid="draw-north"] [role="button"]')].find((x) => x.getClientRects().length > 0); return !!e && (e.getAttribute("aria-valuetext") || "").includes(w); }, side, { timeout: 5000 })
       .catch(async () => h.expect(false, `the button's value says ${side} on top («${await label()}»)`));
     // the turn has come (motion.durBase): the layer stands at the side's angle; then every mark of the drawing is on the canvas
     let at = null;
@@ -96,19 +94,18 @@ exports.run = async (h) => {
       return bad.join("; ");
     });
     h.expect(wrong === "", `${side} on top: the lengths outside, the downspouts' words beside their marks (${wrong})`);
-    // #4244: the compass's corner is kept as the header is — the lines 48 px off it (a cover's 16 and the labels' room 32); a label, a
-    // downspout's mark, an end's cap (they stand out of the line's points, as under the header) — 16 px
+    // #5523: nothing of the drawing lies under the round buttons at the bottom right
     const under = await p.evaluate(() => {
-      const n = [...document.querySelectorAll('[data-testid="draw-north"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
-      if (!n) return "no compass";
+      const n = [...document.querySelectorAll('[data-testid="draw-float"]')].find((e) => e.getClientRects().length > 0)?.getBoundingClientRect();
+      if (!n) return "";
       const near = (sel, g) => [...document.querySelectorAll(sel)].map((e) => ({ id: e.id || e.tagName, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0 || r.height > 0)
-        .filter(({ r }) => r.right >= n.left - g && r.top <= n.bottom + g).map(({ id, r }) => `${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} by ${Math.round(n.left)},${Math.round(n.bottom)}`);
+        .filter(({ r }) => r.right >= n.left - g && r.bottom >= n.top - g).map(({ id, r }) => `${id} ${[r.left, r.top, r.right, r.bottom].map(Math.round)} by ${Math.round(n.left)},${Math.round(n.bottom)}`);
       const svg = '[data-testid="draw-svg"]';
-      return [...near(`${svg} line:not([id^=halo])`, 48), ...near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 16)].join("; ");
+      return [...near(`${svg} line:not([id^=halo])`, 0), ...near(`${svg} [id^="mark-"], ${svg} [id^="cap-"], ${svg} [id^="lbl-"]`, 0)].join("; ");
     });
-    h.expect(under === "", `${side} on top: nothing of the drawing under the compass (${under})`);
+    h.expect(under === "", `${side} on top: nothing of the drawing under the round buttons (${under})`);
     const toasts = await p.evaluate(() => [...document.querySelectorAll('[data-testid="toast"]')].filter((e) => e.getClientRects().length > 0 && /Сверху:/.test(e.textContent || "")).length);
-    h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
+    if (wide) h.expect(toasts === 1, `${side} on top: one toast «Сверху: …», not a stack (${toasts})`);
     await h.shot(`top-${side === "восток" ? "e" : side === "юг" ? "s" : side === "запад" ? "w" : "n"}`);
   }
   h.expect((await runs()) === stored, "the turn is the view's only: the stored gutters are the same");

@@ -105,6 +105,22 @@ export function ButtonsSection() {
           </View>
         </View>
       </Card>
+      <Card>
+        {/* #5523: over a drawing — who and where in two small lines, the link in the same place, and the saved mark in the button's own width */}
+        <View testID="showcase-btn-over" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("ds.cv.over")}</T>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[2] }}>
+            <Button label="Kevin Brooks" lines="1420 Oak St" variant="over" onPress={press} />
+            <Button label={t("mod.gutters.draw.toLead")} lines={t("mod.gutters.draw.toLead2")} variant="outline" onPress={press} />
+          </View>
+        </View>
+      </Card>
+      <Card>
+        <View testID="showcase-btn-saved" style={{ gap: space[2] }}>
+          <T v="caption" tone="mut">{t("ds.cv.saved")}</T>
+          <Button label={t("mod.gutters.view.done")} size="bar" saved={t("mod.gutters.draw.savedDone")} />
+        </View>
+      </Card>
       {/* #4661 PR-3: the button that works (DS §7.4) and the one question about unsaved work (DS Б1) */}
       <Card>
         <View testID="showcase-btn-busy" style={{ gap: space[2] }}>
