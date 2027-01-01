@@ -662,7 +662,7 @@ interface StoreCtx {
   /** #795 `base`: the server's version the edit began from (the builder holds it from its opening); null — none known (no check);
    *  absent — the estimate's version in the store now (a save made at once: a module, a resave).
    *  #5245 `clientFrom`: the client the builder was opened with — only with it does a save change the client of an estimate that exists */
-  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string } }) => Undo;
+  saveEstimate: (e: { id: ID; customerId: ID; propertyId: ID; title: string; doc: EstimateDoc; leadId?: ID; templateId?: ID; base?: EstimateBase | null; clientFrom?: EstimateClientOpened; /** #5461: the app's own save, nobody pressed */ auto?: true; /** #5505: from this measurement's drawing, nobody typed in it */ drawing?: { module: string; id: string }; /** #5571: the draft saved itself — sent at once, no «Вернуть» is shown for it */ now?: true }) => Undo;
   /** #5505 п.5: an estimate is on the screen — asked now and every WATCH_MS whether the server has another one; then the company is read. Returns «stop» */
   watchEstimate: (id: ID) => () => void;
   /** E3 (docs/specs/07 §11): an estimate template, whole (new, changed, archived = archivedAt); director and office */
@@ -2616,7 +2616,7 @@ export function StoreProvider({
     return true;
   };
   const pendingQueue: QueuedAction[] =
-    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...(o.parked ? { parked: true as const } : {}) })) : queue;
+    mode === "cloud" ? mineOf(outbox, who).map((o) => ({ id: o.id, label: o.op.k, at: o.at, ...(o.parked ? { parked: true as const } : {}), ...(o.op.k === "estimate.save" ? { saveOf: o.op.id } : {}) })) : queue;
   const queuedPhotos = useMemo(
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],
@@ -4238,7 +4238,7 @@ export function StoreProvider({
       },
       estimateTerms: (at) => termsForNew(dbRef.current, at),
       estimateTermsOnClientChange: (current, at) => termsOnClientChange(dbRef.current, current, at.from, at.to),
-      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto, drawing }) => {
+      saveEstimate: ({ id, customerId: customerId0, propertyId: propertyId0, title, doc: doc0, leadId: leadId0, templateId: templateId0, base: base0, clientFrom: clientFrom0, auto, drawing, now }) => {
         const prev = dbRef.current.estimates.find((e) => e.id === id);
         if (prev?.status === "approved") return NO_UNDO;
         // #5461: the app's own recount is of a draft only — a sent one never becomes a draft by itself
@@ -4296,6 +4296,7 @@ export function StoreProvider({
             return !prev || prev.leadId !== next.leadId ? leadWorkNext(withEst, next.leadId, work, "estimate") : withEst;
           },
           { k: "estimate.save", id, versionId, ...(auto ? { auto: true as const } : drawing ? { drawing } : {}), ...((base0 === undefined ? prev?.serverVersion : base0) ? { base: (base0 === undefined ? prev?.serverVersion : base0)! } : {}), customerId, propertyId, ...(clientFrom ? { clientFrom } : {}), leadId: leadId0 ?? prev?.leadId, templateId: prev ? prev.templateId : templateId0, title, doc: storedDoc(doc), costs: costsOf(doc), ...(linesFrom ? { linesFrom } : {}), totalCents: sum.totalCents, depositCents: sum.depositCents, marginPct: sum.marginPct, ...(prev?.status === "awaiting_countersign" ? { fromStatus: "awaiting_countersign" as const, ...withSignedOption(prev) } : {}) },
+          now ? { now } : undefined,
         );
       },
       approveEstimate: (id, a, seen, shown) => {

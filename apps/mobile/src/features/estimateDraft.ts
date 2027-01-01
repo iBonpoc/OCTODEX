@@ -226,11 +226,18 @@ export function useDraftEditorOpen() {
 }
 
 export function restoreDraftOnDevice(key: string, d: EstimateDraft, now = Date.now(), s: Kv = AsyncStorage as never): Promise<boolean> {
+  return changeOnDevice(key, (list) => upsertDraft(list, d, now), s);
+}
+/** #5571: the edits went into the estimate while their editor was closing — its own list is gone by then: the draft is taken off the phone straight */
+export function removeDraftOnDevice(key: string, ctx: string | null, s: Kv = AsyncStorage as never): Promise<boolean> {
+  return changeOnDevice(key, (list) => removeDraft(list, ctx), s);
+}
+function changeOnDevice(key: string, change: (list: EstimateDraft[]) => EstimateDraft[], s: Kv): Promise<boolean> {
   const run = async () => {
     try {
       const raw = await s.getItem(key);
       const list = raw ? cleanDrafts(JSON.parse(raw)) : [];
-      await s.setItem(key, JSON.stringify(upsertDraft(list, d, now)));
+      await s.setItem(key, JSON.stringify(change(list)));
       tellWritten();
       return true;
     } catch {
