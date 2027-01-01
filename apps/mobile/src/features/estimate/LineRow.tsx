@@ -484,7 +484,7 @@ function LineRowView(p: LineRowProps) {
       {/* #5571 (the prototype): «Цена · Единица · Кол-во», what comes of them and the sum, «Ваш расход · Группа», the profit */}
       <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <NumberField kind="money" bare label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
+          <NumberField kind="money" bare label={t("est.row.price")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
         </View>
         <View style={{ width: component.estRow.unit }}>
           <SelectField<string>
@@ -501,7 +501,7 @@ function LineRowView(p: LineRowProps) {
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID={`est-unit-own-${l.id}`} /> : null}
-      <RowView style={{ justifyContent: "space-between" }}>
+      <RowView style={{ justifyContent: "space-between", marginTop: -space[2] }}>
         <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
           <T v="caption" tone="mut" tabular>
             {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
@@ -513,7 +513,7 @@ function LineRowView(p: LineRowProps) {
       <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         {p.costsVisible && !p.clientScreen ? (
           <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-            <NumberField kind="money" bare spent label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
+            <NumberField kind="money" bare spent label={t("est.row.cost")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
           </View>
         ) : null}
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
@@ -521,7 +521,7 @@ function LineRowView(p: LineRowProps) {
         </View>
       </RowView>
       {spendWords || l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (
-        <View testID={`est-figures-${l.id}`} style={{ gap: space[1] }}>
+        <View testID={`est-figures-${l.id}`} style={{ gap: space[1], marginTop: -space[2] }}>
           {spendWords}
           {l.optional ? (
             <T v="caption" tone="mut">

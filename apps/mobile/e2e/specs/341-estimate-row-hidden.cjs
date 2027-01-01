@@ -33,10 +33,10 @@ exports.run = async (h) => {
   await tid(`est-line-${id}`).click();
   await line.menu(h, id);
   await tid(`est-act-hide-${id}`).click();
-  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  await line.hidden(h, id, true, 3000);
   h.expect((await p.getByTestId(`est-hide-${id}`).count()) === 0, "the open hidden line has no switch «Скрыть от клиента» (#2424)");
   await h.shot("open-hidden");
-  h.expect(/расход \$280\.00/.test(await tid(`est-spend-${id}`).innerText()) && /\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the open hidden row: «расход $280.00» and $0.00 in its head");
+  h.expect(/расход \$280\.00/.test(await tid(`est-spend-${id}`).innerText()) && /\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the open hidden row: «расход $280.00» and $0.00 in it");
   await line.fold(h);
   await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
   h.expect(/Скрыто от клиента/.test(await tid(`est-hidden-${id}`).innerText()), "«Скрыто от клиента»");
@@ -77,16 +77,16 @@ exports.run = async (h) => {
   // «На выбор клиента»: the mark on the folded row, «в итог не входит» in the open one
   await tid(`est-line-${id}`).click();
   const choose = () => p.getByRole("switch", { name: "На выбор клиента" }).first().click();
-  const shown = () => p.waitForFunction((x) => !document.querySelector(`[data-testid="sort-frame-l:${x}"]`), id, { timeout: 3000 });
+  const shown = () => line.hidden(h, id, false);
   // hidden at $0 once more (the eye)
   await price("0");
   await tid(`est-eye-${id}`).getByRole("button").click();
-  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  await line.hidden(h, id, true, 3000);
   await choose();
   // what the client chooses he sees: shown, and «Вернуть» hides it back with the choice off
   await shown();
   h.expect(await line.undo(h), "«Вернуть» of «На выбор клиента»");
-  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  await line.hidden(h, id, true, 3000);
   h.expect((await p.getByRole("switch", { name: "На выбор клиента" }).first().getAttribute("aria-checked")) === "false", "hidden again: not «на выбор клиента»");
   await choose();
   await shown();

@@ -29,7 +29,7 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-cost-${b}"] input`).first().fill("30");
   await line.menu(h, b);
   await tid(`est-act-hide-${b}`).click();
-  await tid(`sort-frame-l:${b}`).waitFor({ timeout: 3000 });
+  await line.hidden(h, b, true, 3000);
   await line.fold(h);
   const c = await line.addFromList(h, "Trim (тестовые)", 0);
   await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");

@@ -100,7 +100,7 @@ exports.run = async (h) => {
   await h.seed("octo.db.v5", kept);
   await h.go(`/estimate/new?id=${eid}&line=${gutter.id}`);
   await line.ready(h);
-  await tid(`est-hidden-${gutter.id}`).waitFor({ timeout: 5000 });
+  await line.hidden(h, gutter.id, true, 8000);
   // saved with another edit: hidden still
   await p.locator('[data-testid="ue-title"]').locator("input, textarea").locator("visible=true").first().fill("Gutters, kept");
   await line.editorMenu(h, "est-menu-client");

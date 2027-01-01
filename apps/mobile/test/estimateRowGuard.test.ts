@@ -21,7 +21,7 @@ describe("design system: the estimate line (DS §8.3)", () => {
   it("a folded line writes no profit, margin or cost by itself — `LineProfit` and the hidden line's «расход» do", () => {
     for (const bad of ["est.row.profit", "marginPct", "unitCostCents", "figures.", "est.row.cost"]) expect(folded, bad).not.toContain(bad);
     expect(folded).toContain("hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen })");
-    expect(src).toContain("<LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={");
+    expect(src).toContain("<LineProfit mine line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={");
     const part = fs.readFileSync(path.join(__dirname, "..", "src", "features", "estimate", "LineProfit.tsx"), "utf8");
     expect(part).toContain("const own = costsVisible && !clientScreen;");
     expect(part).toContain("bottomFacts(line, { costsVisible, clientScreen, catalog }, t)");
@@ -29,13 +29,20 @@ describe("design system: the estimate line (DS §8.3)", () => {
     expect(words).toContain("o.costsVisible && !o.clientScreen && !hiddenAtZero(l) ? profitFacts(");
     expect(part).not.toContain("unitCostCents");
   });
-  it("the trash (#5146, founder 23.12, variant «Б»): none on a folded line — a quiet IconButton in the open line's head, `space[6]` from the sum, the zone 44", () => {
+  it("the head of the open line (#5571, the founder's prototype): «Свернуть», the eye, the trash (none on a folded line), «≡» — plates 32 on the card, the zone 44", () => {
     expect(size.hitMin).toBe(44);
     expect(src).not.toMatch(/est-row-trash/);
     expect(folded).not.toMatch(/icon="trash"/);
-    // its column stays empty on a folded line: nothing moves when the line opens (#2421)
-    expect(folded).toMatch(/<View style=\{\{ marginLeft: space\[6\], width: size\.hitMin \}\} \/>/);
-    expect(src).toMatch(/testID=\{`est-trash-\$\{l\.id\}`\} style=\{\{ marginLeft: space\[6\], width: size\.hitMin, alignItems: "center" \}\}>\s*<IconButton bare icon="trash"/);
+    const head = src.slice(src.indexOf("  const unitItems"));
+    const at = ["est-collapse-", "est-eye-", 'size="card" icon={k === "show"', "est-trash-", 'size="card" icon="trash"', "handleInHeader ? <View style={{ width: size.hitMin }}"].map((x) => head.indexOf(x));
+    expect(at.every((x) => x > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // one sign of a hidden line while it is open — the eye (founder 01.01)
+    expect(head).not.toContain("HiddenMark");
+    // the fields' order
+    const fields = ["est-name-", "est-note-", "est-price-", "est-unit-", "est-qty-", "est-times-", "{sum}", "est-cost-", "est-kind-", "{bottom}", "est-optional-toggle-", "est-open-catalog-"].map((x) => head.indexOf(x));
+    expect(fields.every((x) => x > 0)).toBe(true);
+    expect([...fields].sort((a, b) => a - b)).toEqual(fields);
     void component;
   });
 });

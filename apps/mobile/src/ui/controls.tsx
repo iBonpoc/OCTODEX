@@ -1042,10 +1042,11 @@ export function TextField({
         gap: space[2],
       }}
       onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
+      // (#5571: a one-line field with no unit too — «Цена, $» has its sign in the label)
       // #5146 п.3: the unit and the frame's padding are the field too — in a narrow totals field (80) the input itself is ~31, a press
       // beside the number did nothing. The input and the field's buttons take their own presses first (the deepest responder)
-      onStartShouldSetResponder={prefix || suffix ? () => !ro : undefined}
-      onResponderRelease={prefix || suffix ? () => input.current?.focus() : undefined}
+      onStartShouldSetResponder={prefix || suffix || !multi ? () => !ro : undefined}
+      onResponderRelease={prefix || suffix || !multi ? () => input.current?.focus() : undefined}
     >
       {isFloat && frameBox.w > 0 ? (
         <Svg
