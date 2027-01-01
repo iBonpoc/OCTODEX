@@ -242,20 +242,38 @@ describe("unit:docAppendix — a line hidden from the client (#5571)", () => {
   const isPart = (l: L) => !/work=/.test(l.source.key), isPipe = (l: L) => /part=downspout\b/.test(l.source.key), isGutter = (l: L) => /part=gutter\b/.test(l.source.key);
   const REST = ["Other materials", "", ""];
 
-  for (const [how, mark] of [["with a price", { bundled: true }], ["at $0", { unitPriceCents: 0, clientVisible: false }]] as const) {
-    it(`hidden ${how}: not in the invoice's list — one «Other materials» with no number, in his language; the rest as it was`, () => {
-      const open = world().invoice()!, w = world((l) => (isPipe(l) || isGutter(l) ? mark : {})), page = w.invoice()!;
-      const names = open.rows!.filter((r) => r.length === 3).map((r) => r[0]!), left = page.rows!.filter((r) => r.length === 3).map((r) => r[0]!);
-      const gone = names.filter((n) => !left.includes(n));
-      expect(gone).toHaveLength(2);
-      expect(gone.sort()).toEqual(["Downspout", "Gutter"]);
-      expect(page.rows!.at(-1)).toEqual(REST);
-      expect(page.rows!.filter((r) => r[0] === REST[0])).toHaveLength(1);
-      expect(left.filter((n) => n !== REST[0])).toEqual(names.filter((n) => !gone.includes(n)));
-      expect(w.invoice("es")!.rows!.at(-1)![0]).toBe("Otros materiales");
-      expect(w.invoice("ru")!.rows!.at(-1)![0]).toBe("Прочие материалы");
-    });
-  }
+  it("hidden with a price: not in the invoice's list — one «Other materials» with no number, in his language; the rest as it was", () => {
+    const open = world().invoice()!, w = world((l) => (isPipe(l) || isGutter(l) ? { bundled: true } : {})), page = w.invoice()!;
+    const names = open.rows!.filter((r) => r.length === 3).map((r) => r[0]!), left = page.rows!.filter((r) => r.length === 3).map((r) => r[0]!);
+    const gone = names.filter((n) => !left.includes(n));
+    expect(gone).toHaveLength(2);
+    expect(gone.sort()).toEqual(["Downspout", "Gutter"]);
+    expect(page.rows!.at(-1)).toEqual(REST);
+    expect(page.rows!.filter((r) => r[0] === REST[0])).toHaveLength(1);
+    expect(left.filter((n) => n !== REST[0])).toEqual(names.filter((n) => !gone.includes(n)));
+    expect(w.invoice("es")!.rows!.at(-1)![0]).toBe("Otros materiales");
+    expect(w.invoice("ru")!.rows!.at(-1)![0]).toBe("Прочие материалы");
+  });
+  // #4338 «полный список материалов»: hidden at $0 is not hidden from the list — as before #5571
+  const free = { unitPriceCents: 0, clientVisible: false };
+  it("signed with a downspout and its extension hidden at $0: the invoice has the very list he signed", () => {
+    const small = (l: L) => isPipe(l) || /part=extension\b/.test(l.source.key), w = world((l) => (small(l) ? free : {}));
+    expect(w.lines.filter((l) => l.clientVisible === false)).toHaveLength(2);
+    w.db.estimates = [{ ...w.est, status: "approved", approval: { optionId: "o1", addonIds: [], totalCents: 0 } } as unknown as Estimate];
+    expect(w.invoice()!.rows).toEqual(world().invoice()!.rows);
+    expect(w.invoice()!.rows).toEqual(w.full.rows);
+  });
+  it("one price for the job, every material hidden at $0: the whole list in the estimate and in the invoice", () => {
+    const w = world((l) => (isPart(l) ? free : {}));
+    expect(w.saved([w.full]), "saved again — the very list").toBe(w.full);
+    expect(w.invoice()!.rows).toEqual(w.full.rows);
+    w.db.moduleData = {} as never;
+    expect(w.saved([w.full]), "the drawing is not on this phone").toBe(w.full);
+  });
+  it("one at $0, one with a price: only the second is not named", () => {
+    const names = world((l) => (isPipe(l) ? free : isGutter(l) ? { bundled: true } : {})).invoice()!.rows!.filter((r) => r.length === 3).map((r) => r[0]);
+    expect([names.includes("Downspout"), names.includes("Gutter"), names.at(-1)]).toEqual([true, false, REST[0]]);
+  });
   it("all of them hidden — no list; only a work hidden — the list as it was", () => {
     expect(world((l) => (isPart(l) ? { bundled: true } : {})).invoice()).toBeUndefined();
     expect(world((l) => (isPart(l) ? {} : { bundled: true })).invoice()).toEqual(world().invoice());

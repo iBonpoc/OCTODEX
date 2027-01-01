@@ -20,11 +20,11 @@ import { appendixIdOf, appendixOfLines, keptKeys, saysRest } from "../docAppendi
 import { docWho, joinAddress } from "../docWho";
 import { clientLangOf, measurementIdsOf, pageIdOf } from "../estimateLink";
 import { linesVersion } from "../estimateVersion";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { computeGutterParts, isBundled } from "@octo/estimating-engine";
 import { toMeasurement, type Drawing } from "../geometry";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "../settings";
 import { uuidV5 } from "../uuid5";
-import { diffLine, factLines, layoutDiffs, layoutFacts, unread, type Counted, type Diff } from "./layoutFacts";
+import { diffLine, factLines, layoutDiffs, layoutFacts, type Counted, type Diff } from "./layoutFacts";
 import { ownFrame, photoCrop, photoShape, type PhotoCrop } from "./photoCrop";
 import { photoPages } from "./photoPage";
 import { remembered } from "./remembered";
@@ -120,7 +120,7 @@ export function pageChoice(db: DB, e: Est): { choice: DrawingPage; fits: boolean
 }
 
 /**
- * #5571: the «Materials» lists of the estimate by its lines of now: a part whose line is kept from the client is not named there — «Other materials». A list of lines he reads all
+ * #5571: the «Materials» lists of the estimate by its lines of now: a part whose line is hidden with its price is not named there (hidden at $0 it stays) — «Other materials». A list of lines he reads all
  * of is left as it was written. All of them kept — no list; shown again — it is back. The drawing is not on this phone: a list that may name what is hidden now goes.
  */
 function listsOf(db: DB, e: Est, was: DocAttachPage[], here: readonly Thing[], prev: Estimate | undefined): DocAttachPage[] {
@@ -134,7 +134,7 @@ function listsOf(db: DB, e: Est, was: DocAttachPage[], here: readonly Thing[], p
     const mid = typeof p?.id === "string" && p.id.startsWith(appendixIdOf("")) ? p.id.slice(appendixIdOf("").length) : undefined;
     if (mid === undefined) return [p];
     // let go of its measurement, a line says nothing of its part any more: any hidden material may be on the list
-    const kept = now.some((l) => countsIn(l, mid)) ? keptKeys(now, mid) : now.filter((l) => unread(l) && l.group === "material").map((l) => l.id);
+    const kept = now.some((l) => countsIn(l, mid)) ? keptKeys(now, mid) : now.filter((l) => isBundled(l) && l.group === "material").map((l) => l.id);
     if (!kept.length && !saysRest(p)) return [p];
     const x = here.find((y) => y.m.id === mid);
     if (x) { const page = made(x, now); return page ? [page] : []; }

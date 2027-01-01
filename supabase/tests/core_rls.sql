@@ -32376,7 +32376,22 @@ select tst.ok((select doc #>> '{lines,0,name}' = 'SECRET screws' from public.cha
 reset role; select tst.co_as('834', '13'); set role authenticated;
 select tst.ok((select doc #> '{doc,lines,0}' = '{"id": "s", "name": "SECRET screws", "quantity": "3", "bundled": "material"}'::jsonb from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text),
               'T834 a technician: the line, its mark, no price');
-reset role; select tst.co_as('934', '13'); set role authenticated;
+-- whatever else the office's API puts into the key: the line stays hidden, its insides do not go to him (red before)
+reset role;
+create function pg_temp.mark834(p_mark jsonb) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update public.change_orders set doc = jsonb_set(doc, '{lines,0,bundled}', p_mark) where id = tst.co_id('834', 'a1');
+  perform set_config('session_replication_role', 'origin', true);
+  perform tst.co_as('834', '13'); set local role authenticated;
+  select doc #> '{doc,lines,0,bundled}' into r from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text;
+  reset role;
+  return r;
+end $$;
+select tst.ok(pg_temp.mark834(x -> 0) = x -> 1, format('T834 a technician: the mark %s', x))
+  from jsonb_array_elements('[[{"cost": 77, "note": "x"}, "service"], [["x"], "service"], ["cost 77", "service"], [true, "service"], ["labor", "labor"], [false, false], ["material", "material"]]'::jsonb) x;
+select tst.co_as('934', '13'); set role authenticated;
 select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('834', '01'))) = 0, 'T834 a technician of another company: nothing');
 reset role; reset request.jwt.claim.sub; set role anon;
 create function pg_temp.page834(p_tok text, p_what text) returns void language plpgsql as $$

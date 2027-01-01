@@ -164,12 +164,12 @@ export const clientSectionsOf = (o: Pick<CustomOption, "sections">): EstimateSec
 /**
  * A document as it may be counted and shown (spec 2026-11-12-estimate-editor Р3, Р4) — on every way in (the cloud, a
  * draft, a template, a module, the save): a line hidden from the client keeps hidden in the way its price asks for (#5571,
- * `bundled` with a price, `clientVisible: false` at $0). Not in a document that went out (`sent`): the client reads it as he did — a priced line
+ * `bundled` with a price, `clientVisible: false` at $0). Not in a document that went out (`sent`) or came without prices (its 0 is no price): the client reads it as he did — a priced line
  * marked hidden is shown; nor one «на выбор клиента»: hidden it would count. Their ids in `unhidden`, for the «Снова видна клиенту» mark; sections
  * past SECTIONS_MAX and a repeated id go (the engine's countedSections, the same order), a title is cleaned. A line whose
  * section is not there keeps its sectionId («без раздела» only where it is shown and counted). Unchanged — the same object.
  */
-export function normalizeDoc(doc: EstimateDoc, sent = false): { doc: EstimateDoc; unhidden: string[] } {
+export function normalizeDoc(doc: EstimateDoc, /** sent, or without its prices */ sent = false): { doc: EstimateDoc; unhidden: string[] } {
   const unhidden: string[] = [];
   let changed = false;
   const options = doc.options.map((o) => {
@@ -319,7 +319,7 @@ export const withAddons = (o: CustomOption, addonIds: string[]): CustomOption =>
  * Remove costs and what a module wrote (`source`: its price, name, «test price») before anything leaves for the client
  * from the app (the page /p/ on this device, PDF, letters). The server cuts the same on its side (app.client_doc).
  */
-export function clientDoc(doc: EstimateDoc): EstimateDoc {
+export function clientDoc(doc: EstimateDoc, /** it came without prices (`pricesHidden`): «Other …» is named all the same, with no sum */ priceHidden = false): EstimateDoc {
   const { pages: raw, drawingPage: _d, drawingSource: _s, ...rest } = doc;
   // pages the server would refuse never go (ops.ts withSendablePages): the client's PDF shows them neither
   const pages = pagesProblem(raw) === null ? clientPages(raw) : [];
@@ -331,7 +331,7 @@ export function clientDoc(doc: EstimateDoc): EstimateDoc {
     // a line hidden from the client goes whole at $0; with a price its sum is in «Other materials / labor / services» (#5571, the engine's
     // `clientLines`; the server's app.client_option the same); a section keeps only what the client reads (a module's key stays the company's)
     options: doc.options.map((o) => {
-      const seen = clientLines(o);
+      const seen = clientLines(o, priceHidden);
       return {
         ...o,
         // a sectionId longer than an id may be (64) is no link: not passed (the server the same)
@@ -610,13 +610,14 @@ export const estimateTitle = (doc: EstimateDoc, fallback: string): string => nam
 /**
  * Does the title name a line hidden from the client? Every option of this document and of the saved one (`before`) counts: the name
  * the app once made of the lines stays after lines are added, moved or another option recommended. A name a visible line carries
- * too is no secret.
+ * too is no secret. A line renamed (or replaced) and hidden in one edit: the name it had in the saved one is hidden too, by its id.
  */
 export function namesHidden(title: string, doc: EstimateDoc, before?: EstimateDoc): boolean {
-  const lines = [doc, ...(before ? [before] : [])].flatMap((d) => d.options.flatMap((o) => o.lines));
-  const shown = new Set(doc.options.flatMap((o) => o.lines).filter((l) => !nameHidden(l)).map((l) => l.name.trim()));
+  const now = doc.options.flatMap((o) => o.lines), was = before?.options.flatMap((o) => o.lines) ?? [];
+  const ids = new Set(now.filter(nameHidden).map((l) => l.id));
+  const shown = new Set(now.filter((l) => !nameHidden(l)).map((l) => l.name.trim()));
   const list = `, ${title.trim().replace(/ \+\d+$/, "")}, `;
-  return lines.some((l) => nameHidden(l) && l.name.trim() !== "" && !shown.has(l.name.trim()) && list.includes(`, ${l.name.trim()}, `));
+  return [...now, ...was].some((l) => (nameHidden(l) || ids.has(l.id)) && l.name.trim() !== "" && !shown.has(l.name.trim()) && list.includes(`, ${l.name.trim()}, `));
 }
 
 /** The title to save: typed words stay, unless they name a hidden line — then the name is made anew of what the client sees. */

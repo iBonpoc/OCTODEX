@@ -9,7 +9,7 @@
  * made or updated (`makeEstimate`, the setting «in the estimate»); the INVOICE's pages are asked by the core when it prints
  * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
  */
-import { computeGutterParts, type CustomLine, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, isBundled, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
 import { restName } from "@/features/clientLayout";
 import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
@@ -27,7 +27,6 @@ import { countsIn, sourceOf } from "./deletedLines";
 import { bandKeyOf, matchAttrs, matchKey } from "./prices";
 import { jobMeasurements, signedOption } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
-import { unread } from "./view/layoutFacts";
 import { partGroups, stickKey } from "./view/spec";
 import { KEY } from "./data";
 import { moduleActive } from "../registry";
@@ -39,12 +38,13 @@ export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measu
 
 /** what part a line's key names; a work — none */
 const partOfKey = (key: string): string | undefined => key.split("|").find((x) => x.startsWith("part="))?.slice(5);
-/** the materials of this measurement kept from the client (hidden at $0 or with a price, #5571), by their lines' keys */
+/** the materials of this measurement kept from the client with a price (#5571), by their lines' keys. One hidden at $0 stays on the list: it is the full list of
+ *  what goes on the house (#4338), and «one price for the job» hides every material at $0 */
 export const keptKeys = (lines: readonly CustomLine[], measurementId: string): string[] =>
-  [...new Set(lines.filter((l) => unread(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string" && !!partOfKey(k)))].sort();
+  [...new Set(lines.filter((l) => isBundled(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string" && !!partOfKey(k)))].sort();
 /**
- * #5571: the part is of a line the client does not read — its name is not on the list either. Hidden in one option is hidden: the list is one for all of them. A line whose
- * very part the drawing has no more (another size since, a colour chosen) keeps back every part of its kind that no line he reads is of: a name too few, never one too many.
+ * #5571: the part is of a line hidden with its price — its name is not on the list either. Hidden in one option is hidden: the list is one for all of them. A line whose
+ * very part the drawing has no more (another size since, a colour chosen) keeps back every part of its kind that no other line is of: a name too few, never one too many.
  */
 function keptPart(parts: readonly PartQty[], lines: readonly CustomLine[], measurementId: string): ((p: PartQty) => boolean) | undefined {
   const keys = new Set(keptKeys(lines, measurementId));
@@ -52,7 +52,7 @@ function keptPart(parts: readonly PartQty[], lines: readonly CustomLine[], measu
   const has = (p: PartQty) => { const k = matchKey(p), band = bandKeyOf(k); return keys.has(k) || (!!band && keys.has(band)); };
   const there = new Set(parts.flatMap((p) => { const k = matchKey(p); return [k, bandKeyOf(k) ?? k]; }));
   const kinds = new Set([...keys].filter((k) => !there.has(k)).map(partOfKey));
-  const read = new Set(lines.filter((l) => !unread(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key));
+  const read = new Set(lines.filter((l) => !isBundled(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key));
   const pipes = new Set(parts.filter((p) => has(p) && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
   return (p) => has(p) || (kinds.has(matchAttrs(p).part) && !read.has(matchKey(p))) || (!!p.attrs.stickIn && pipes.has(stickKey(p.attrs)));
 }
@@ -129,6 +129,6 @@ export function appendixDropped(e: Pick<Estimate, "doc">, db: Pick<DB, "company"
   }
   // (#5571: all its materials are kept from the client — there is no list of them, and nothing did not fit)
   const all = (e.doc?.options ?? []).flatMap((o) => o.lines);
-  const silent = (id: string) => keptKeys(all, id).length > 0 && !all.some((l) => countsIn(l, id) && !unread(l) && partOfKey(String(sourceOf(l)?.key)));
+  const silent = (id: string) => keptKeys(all, id).length > 0 && !all.some((l) => countsIn(l, id) && !isBundled(l) && partOfKey(String(sourceOf(l)?.key)));
   return [...ids].find((id) => !have.has(appendixIdOf(id)) && !silent(id));
 }

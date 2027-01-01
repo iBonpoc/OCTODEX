@@ -3,7 +3,7 @@
 -- * app.change_order_client_lines (20261226360000) — the same lines as before; those with the key are added together by kind and tax: one line at the end
 --   {"rest": kind, quantity 1, the sum of the rounded amounts}, a sum of 0 — no line. What is shown adds up to the document's sum to a cent. Read by
 --   public.portal_change_order and by the trigger of the signed copy (20261226420000): neither changes.
--- * public.tech_change_orders (20261226220000) — a technician's phone gets the mark: the client signs on it, and his own draft saved again keeps it.
+-- * public.tech_change_orders (20261226220000) — a technician's phone gets the mark (a known kind, nothing nested): the client signs on it, and his own draft saved again keeps it.
 -- Any value of the key but false and null hides the name, an unknown kind is a service. app.change_order_count keeps keys it does not know and counts the line
 -- as any other: the sum, the tax and the invoice do not change. A document without the key: the very answer as before. Rule 16: bodies only, the signatures
 -- kept, nothing dropped; the builds of today print a `rest` line as an ordinary one. Rule 18: the rights as they were. Tests: core_rls.sql T834,
@@ -68,7 +68,10 @@ returns table (id text, doc jsonb) language sql stable security definer set sear
                                   or (c.status = 'approved' and c.approval_method = 'manual' and s.channel is null and m.status <> 'cancelled')
                                 then c.amount_cents end))
          || jsonb_build_object('doc', jsonb_build_object('lines', coalesce((
-              select jsonb_agg((select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(l.value) e
+              select jsonb_agg((select coalesce(jsonb_object_agg(e.key, case
+                                   -- only a kind goes out, never what else lies in the key; an unknown value is a service, as for the client
+                                   when e.key <> 'bundled' or e.value in ('null'::jsonb, 'false'::jsonb, '"material"'::jsonb, '"labor"'::jsonb) then e.value
+                                   else '"service"'::jsonb end), '{}'::jsonb) from jsonb_each(l.value) e
                                  where e.key in ('id', 'name', 'quantity', 'unit', 'isOptional', 'selected', 'clientVisible', 'bundled')
                                     or (o.own and e.key in ('unitPriceCents', 'taxable'))) order by l.ordinality)
                 from jsonb_array_elements(case when jsonb_typeof(c.doc -> 'lines') = 'array' then c.doc -> 'lines' else '[]'::jsonb end) with ordinality l

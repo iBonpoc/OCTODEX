@@ -57,7 +57,7 @@ function normalizeFields(d: DB, mode: "demo" | "cloud"): DB {
     payments: d.payments ?? [],
     // an estimate's document as it may be counted and shown (normalizeDoc, spec 2026-11-12-estimate-editor Р3, Р4): the
     // phone's own copy at the start too, not only the cloud's — a line marked hidden stays so, sections in limits
-    estimates: (d.estimates ?? []).map((e) => (e.doc && Array.isArray(e.doc.options) ? { ...e, doc: normalizeDoc(e.doc, e.status !== "draft").doc } : e)),
+    estimates: (d.estimates ?? []).map((e) => (e.doc && Array.isArray(e.doc.options) ? { ...e, doc: normalizeDoc(e.doc, e.status !== "draft" || !!e.pricesHidden).doc } : e)),
     ...invoicesApart(d),
     company: companyWithPlan(d.company ?? null),
     sources,

@@ -14,12 +14,13 @@ import type { CustomLine, CustomOption } from "@octo/estimating-engine";
 import { portalFromEstimate } from "../src/cloud/portal";
 import { HIDDEN_CHOICE, rejectedOf } from "../src/data/outboxRejected";
 import { diffEstimates } from "../src/data/estimateConflict";
+import { normalizeDB } from "../src/data/normalize";
 import { makeSeed } from "../src/data/seed";
 import type { Estimate, EstimateDoc, EstimateTemplate } from "../src/data/types";
 import { withRestWords } from "../src/features/clientLayout";
 import { clientDoc, DEFAULT_SETTINGS, estimateTitle, normalizeDoc, optionResult, optionTotals, sendIssues, titleToSave } from "../src/features/estimateDoc";
 import { estimateHtml } from "../src/features/estimatePdf";
-import { applyPatch, setHidden } from "../src/features/estimateRows";
+import { applyPatch, replaceLine, setHidden } from "../src/features/estimateRows";
 import { compareOptions, includedNames } from "../src/features/estimate/compareOptions";
 import { copyTemplate, editedTemplate, fromTemplate, splitCosts, templateForEdit, toTemplateDoc, validTemplateDoc } from "../src/features/estimateTemplate";
 import { docWithoutPrices } from "../src/cloud/repo";
@@ -80,12 +81,43 @@ describe("unit:hiddenPriced5571 — what the client reads", () => {
     expect(titleToSave("Gutter, SECRET", hid, "Estimate", open)).toBe("Gutter");
     expect(estimateTitle(docOf([line("SECRET", { bundled: true })]), "Estimate")).toBe("Estimate");
   });
+  it("…renamed (or replaced) and hidden in one edit: the name it had goes too, by its id", () => {
+    const open = docOf([line("Gutter"), line("glue", { name: "SECRET glue" })]);
+    const hid = (over: Partial<CustomLine>) => docOf([line("Gutter"), line("glue", { name: "Sealant", ...over })]);
+    expect(titleToSave("Gutter, SECRET glue", hid({ bundled: true }), "Estimate", open)).toBe("Gutter");
+    expect(titleToSave("Gutter, SECRET glue", hid({ unitPriceCents: 0, clientVisible: false }), "Estimate", open)).toBe("Gutter");
+    const swapped = { ...open, options: [{ ...open.options[0]!, lines: setHidden([open.options[0]!.lines[0]!, replaceLine(open.options[0]!.lines[1]!, line("new", { name: "Sealant" }))], "glue", "hide") }] };
+    expect(titleToSave("Gutter, SECRET glue", swapped, "Estimate", open)).toBe("Gutter");
+    // renamed and read by the client: the words stay; so do words typed by a person, and a name another line he reads carries
+    expect(titleToSave("Gutter, SECRET glue", hid({}), "Estimate", open)).toBe("Gutter, SECRET glue");
+    expect(titleToSave("Front of the house", hid({ bundled: true }), "Estimate", open)).toBe("Front of the house");
+    const twin = docOf([line("Gutter"), line("glue", { name: "Sealant", bundled: true }), line("b", { name: "SECRET glue" })]);
+    expect(titleToSave("Gutter, SECRET glue", twin, "Estimate", open)).toBe("Gutter, SECRET glue");
+  });
   it("two options side by side: the word, its sum when it is another", () => {
     const of = (id: string, cents: number, name: string): CustomOption => ({ id, name: id, lines: [line("Gutter"), line(`SECRET ${id}`, { name, unitPriceCents: cents, bundled: true })] });
     const his = withRestWords(clientDoc({ options: [of("a", 2000, "SECRET thin"), of("b", 3000, "SECRET thick")], settings } as EstimateDoc), tFor("en")).options;
     expect(includedNames(his[0]!)).toEqual(["Gutter", "Other materials"]);
     const d = compareOptions(his[0]!, his[1]!);
     expect([d.added, d.removed, d.changed.map((x) => [x.name, !!x.price, !!x.qty])]).toEqual([[], [], [["Other materials", true, false]]]);
+  });
+});
+
+describe("unit:hiddenPriced5571 — a technician without prices", () => {
+  /** as the server sends it to him (app.estimate_doc_no_prices) */
+  const sent = { ...docOf([...hide(LINES), line("SECRET ad", { unitPriceCents: 0, clientVisible: false })]) };
+  const bare = { options: sent.options.map((o) => ({ ...o, lines: o.lines.map(({ unitPriceCents: _p, unitCostCents: _c, ...l }) => l) })) };
+  it("reads «Other …» of what is hidden with a price, no name; a draft kept on his phone too", () => {
+    for (const status of ["draft", "sent", "approved"] as const) {
+      const e = { ...makeSeed().estimates[0]!, status, pricesHidden: true as const, doc: docWithoutPrices(bare).doc as EstimateDoc };
+      const kept = normalizeDB({ ...makeSeed(), estimates: [e] }, "demo").estimates[0]!;
+      const his = withRestWords(clientDoc(kept.doc!, !!kept.pricesHidden), tFor("es"));
+      expect(his.options[0]!.lines.map((l) => [l.name, l.unitPriceCents]), status).toEqual([["Gutter", 0], ["Otros materiales", 0], ["Otra mano de obra", 0], ["Otros servicios", 0]]);
+      expect(JSON.stringify(his)).not.toContain("SECRET");
+    }
+  });
+  it("with prices a sum of 0 is no line, as on the server", () => {
+    expect(clientDoc(docOf([line("Gutter"), line("SECRET", { unitPriceCents: 0, bundled: true })])).options[0]!.lines.map((l) => l.name)).toEqual(["Gutter"]);
   });
 });
 
