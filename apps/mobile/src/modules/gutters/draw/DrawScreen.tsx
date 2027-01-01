@@ -2117,6 +2117,8 @@ function DrawCanvas() {
   // the toast stands above what lies at the bottom of the canvas — the hints, the chips and the toolbar (#1819: «Замер удалён ·
   // Отменить» lay on the toolbar); the same lane the pinned action bar gives (ui/footerInset), gone with the screen
   const [barH, setBarH] = useState(0);
+  /** the same without the row of the picked one (told in the very layout that has it): the round buttons of 820 / 1280 share its line and never jump onto the grip as it comes */
+  const [barOnly, setBarOnly] = useState(0);
   /** the hints and the summary chips' block (bottom column, toolbar at the bottom): a toast takes its place (#3895) */
   const [sumH, setSumH] = useState(0);
   // from 820 the side panel of properties stands at the right over the whole height: the toast is centred in the canvas, not on it (#1895)
@@ -2682,7 +2684,7 @@ function DrawCanvas() {
   const isTurned = (normAngle(turnRad) || 0) !== 0;
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
-  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH - (acts && wide ? sizes.hitMin : 0) /* (they share the line with the bin, at its other end) */ + space[2];
+  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : (wide ? barOnly : barH) + space[2];
   // the toast stands over the toolbar, its row and the round buttons over them (#5523: the figures are under the client's name, nothing has to step aside)
   const toastB = barH + (floats && !beside && !side && floatSize.h ? floatSize.h + space[2] : 0);
   useEffect(() => {
@@ -2983,6 +2985,7 @@ function DrawCanvas() {
         onLayout={(e) => {
           onLay("colY", (l) => l.y + (actsNow.current && !side ? sizes.hitMin : 0))(e);
           setBarH(Math.round(e.nativeEvent.layout.height));
+          setBarOnly(Math.round(e.nativeEvent.layout.height) - (actsNow.current && !side ? sizes.hitMin : 0));
         }}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingLeft: ins.left + space[3], paddingRight: ins.right + space[3] + panelSide, paddingBottom: ins.bottom + space[3], gap: space[2], opacity: on3 ? 0 : 1, zIndex: foldRow && at !== "top" ? z.dragged : undefined }}
       >
