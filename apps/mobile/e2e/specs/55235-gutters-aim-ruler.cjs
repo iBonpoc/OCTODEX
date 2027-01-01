@@ -5,7 +5,7 @@
  * - «Назад» over the new scale: the line is led on at every step.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { enableGutters, pressUndo, sheetGone } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 const { aimKit } = require("../aim.cjs");
 exports.aim = true;
@@ -53,6 +53,12 @@ exports.run = async (h) => {
   h.expect((await onSheet()) === 1, "the line led on: its old downspout is seen, the second is not yet");
   await ruler("41");
   h.expect((await onSheet()) === 1 && (await tid("draw-line-end").count()) === 1, "another scale: the same is seen, the line goes on");
+  // …and brought back, and changed once more: a typing mistake put right
+  await pressUndo(p, "Линейка");
+  await settle(p);
+  h.expect((await onSheet()) === 1 && (await tid("draw-line-end").count()) === 1, "the ruler brought back: the second downspout is still not seen");
+  await ruler("42");
+  h.expect((await onSheet()) === 1, "the ruler changed once more: the same");
   await tid("draw-line-end").click();
   await tid("toast").filter({ hasText: /Downspout стало 2/ }).first().waitFor({ timeout: 4000 }).catch(() => { throw new Error("the second downspout came in silence after another ruler"); });
   await settle(p);

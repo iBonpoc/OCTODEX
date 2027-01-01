@@ -419,8 +419,8 @@ exports.run = async (h) => {
 
   // the toolbar at each edge: nothing lies on the row, nothing is out of the screen or cut
   for (const [place, lang] of [["top", "ru"], ["left", "ru"], ["right", "ru"], ["left", "es"]]) {
-    await p.evaluate((l) => localStorage.setItem("octo.lang.v1", JSON.stringify(l)), lang);
-    await p.evaluate((v) => localStorage.setItem("octo.mod.gutters.toolbar.v1", v), place);
+    await h.seed("octo.lang.v1", lang);
+    await p.addInitScript((v) => localStorage.setItem("octo.mod.gutters.toolbar.v1", v), place); // (kept as it is, no JSON: h.seed is not for it)
     if (phone) await p.setViewportSize({ width: 375, height: 667 }); // the narrowest phone
     await fresh();
     await led(null);

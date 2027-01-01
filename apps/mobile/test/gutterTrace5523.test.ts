@@ -166,11 +166,16 @@ describe("the third review of #5619: downspouts are money", () => {
     const far = commitAuto({ ...L, runs: [...L.runs, run("b", [240, 0], [240, -480])] }, L, false, o);
     expect(far.downspouts).toHaveLength(2);
     const big = (d: Drawing): Drawing => ({ runs: d.runs.map((r) => ({ ...r, a: [r.a[0] * 1.02, r.a[1] * 1.02] as P, b: [r.b[0] * 1.02, r.b[1] * 1.02] as P })), downspouts: d.downspouts.map((x) => ({ ...x, id: o.newId() })) });
-    const was = big(L), now = big(far), p = carryPen(pen([240, -480], { id: "b", end: 1 }, 1, L), now, (d) => (d === L ? was : undefined))!;
+    const now = big(far), p = carryPen(pen([240, -480], { id: "b", end: 1 }, 1, L), far, now, big)!;
     expect(p.at).toEqual([240 * 1.02, -480 * 1.02]);
     expect(notYet(now, p).downspouts).toHaveLength(1);
     expect(ledStep(p.base, now, "b")?.kind).toBe("put");
-    expect(carryPen(pen([5, 5]), now, () => was)).toBeNull(); // a point alone has no place any more
+    const old = far.downspouts.find((x) => x.id === L.downspouts[0]!.id)!; // the one of before, where it has gone to
+    expect(notYet(now, p).downspouts[0]).toMatchObject({ runId: old.runId, atIn: old.atIn });
+    const third = big(now), q = carryPen(p, now, third, big)!; // another scale once more, or the first one brought back
+    expect(notYet(third, q).downspouts).toHaveLength(1);
+    expect(ledStep(q.base, third, "b")?.kind).toBe("put");
+    expect(carryPen(pen([5, 5]), far, now, big)).toBeNull(); // a point alone has no place any more
   });
   it("whose step it is: the led line's or another's", () => {
     const d = { ...L, runs: [...L.runs, run("z", [0, 900], [240, 900])] }, next = { ...d, downspouts: [...d.downspouts, { ...d.downspouts[0]!, id: "new", runId: "z" }] };

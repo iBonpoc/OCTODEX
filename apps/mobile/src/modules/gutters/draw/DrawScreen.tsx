@@ -1303,8 +1303,9 @@ function DrawCanvas() {
     lines: [...drawing.runs.map((r) => ({ a: r.a, b: r.b, color: c.drawing.story[storyOf(r.attrs.story) - 1]!, w: dt.runW })), ...(ghost ? [{ ...ghost, color: c.drawing.story[story - 1]!, w: dt.runW }] : [])],
   };
   /** the photo got another scale: the line led, and the one of every step of «Назад», goes on in the drawing as it is now (#5523) */
-  const carryPens = (pairs: [Drawing, Drawing][], led: Pen | null) => {
-    const to = new Map(pairs), kept = pairs.map(([x, y], i) => [y, i ? (book.has(x) ? carryPen(book.at(x), y, (b) => to.get(b)) : undefined) : carryPen(led, y, (b) => to.get(b))] as const);
+  const carryPens = (pairs: [Drawing, Drawing][], led: Pen | null, f: (d: Drawing) => Drawing = (d) => d) => {
+    const done = new Map<Drawing, Drawing>(), to = (b: Drawing) => { const n = done.get(b) ?? f(b); done.set(b, n); return n; }; // (many steps began from one drawing)
+    const kept = pairs.map(([x, y], i) => [y, i ? (book.has(x) ? carryPen(book.at(x), x, y, to) : undefined) : carryPen(led, x, y, to)] as const);
     for (const [y, x] of kept) if (x !== undefined) book.put(y, x);
     penRef.current = kept[0]![1] ?? null;
     setPenKept(penRef.current);
@@ -1313,13 +1314,13 @@ function DrawCanvas() {
     measurementId: m?.id, plan: planKept, seen: planPhoto.seen, canSave, fmt: ch.lenFormat, loupe: loupeOf,
     canvas: {
       now: () => ({ drawing: cur.current.drawing, hist: histRef.current }),
-      put: (d, h) => {
+      put: (d, h, f) => {
         if (winRef.current) saveWin();
         const was = histRef.current, from = cur.current.drawing, led = penRef.current;
         setHist(h);
         const now = setDrawing(d);
         cur.current = { ...cur.current, drawing: now };
-        carryPens([[from, now], ...was.past.map((x, i): [Drawing, Drawing] => [x, h.past[i] ?? x]), ...was.future.map((x, i): [Drawing, Drawing] => [x, h.future[i] ?? x])], led);
+        carryPens([[from, now], ...was.past.map((x, i): [Drawing, Drawing] => [x, h.past[i] ?? x]), ...was.future.map((x, i): [Drawing, Drawing] => [x, h.future[i] ?? x])], led, f);
         nameIt();
         flush();
       },
