@@ -1453,6 +1453,8 @@ export interface QueuedAction {
   photoId?: ID;
   /** #5509: it waits for the module or the company plan, not for the network — said at once (data/syncLink.ts) */
   parked?: true;
+  /** #5571: a save of this estimate — the next ones are the same action (one line in the list). Optional: older saves have none (rule 16) */
+  saveOf?: ID;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

@@ -12,13 +12,16 @@
  * both they and a later op only refer to — made before them, e.g. the measurement all its elements point at — is no tie
  * (review M5a №2: else moves of one element never merge). Otherwise it goes
  * to the end, as any op, and both are sent in order. Never an op on its way to the server (in flight), never another
- * person's or an owner-less one, never another module's or another kind. Other kinds of ops never merge.
+ * person's or an owner-less one, never another module's or another kind. Two more kinds merge, each by its own rule: a group's price (#1913) and an
+ * estimate's save (#5571: a draft saves itself — an hour without the network is one save, not hundreds). Others never merge.
  */
 import type { Op } from "@/cloud/ops";
 import { createdOf, refsOf, uuidsOf } from "./outboxDeps";
 import { sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { carriesCosts } from "./priceGroup";
 import { mergeTouched } from "./recordOverlay";
+import { sameBase } from "./estimateBase";
+import { samePair } from "./estimateClient";
 
 const lower = (xs: Iterable<string>) => new Set([...xs].map((x) => x.toLowerCase()));
 /** every id an op names (made, own, referred to) */
@@ -29,6 +32,60 @@ function idsIn(op: Op, made?: readonly string[]): Set<string> {
 
 /** what an op in the queue makes: its own list (the queue's, a module.op's) or what its kind creates */
 const madeIn = (o: OwnedItem) => lower([...createdOf(o), ...(o.op.k === "module.op" ? o.op.made ?? [] : [])]);
+
+type SaveOp = Extract<Op, { k: "estimate.save" }>;
+
+/**
+ * what the client of two saves in a row comes to, as one (#5245): from the one the server has to the last one chosen. `null` — they do not
+ * follow each other (the estimate got another client in between, not from here): two saves. Undefined — a new estimate (or an older build's op)
+ */
+function clientFromOf(older: SaveOp, newer: SaveOp): SaveOp["clientFrom"] | null {
+  const a = older.clientFrom, b = newer.clientFrom;
+  if (!a) return !b || samePair(b, older) ? undefined : null;
+  return b && (samePair(b, older) || samePair(b, a)) ? a : null;
+}
+
+/**
+ * #5571: the waiting save of the same estimate this one takes the place of, or -1. Only the LAST one, never sent (`tried`: the server may have
+ * it — its repeat is known by its own version id and save time; one of an older build, which marks nothing, counts as sent) and made from the same version of the server: one made from another version is a
+ * conflict of its own. The app's own saves (`auto`, `drawing`) are refused without a card — never one with what a person typed. Nothing about
+ * the estimate may be queued between them (a send, a signature, the trash, a job from it), nor what the newer one needs (a new client); the
+ * client, the address or the lead changed in it — nothing about those either (the lead moved to another client: the order matters there).
+ */
+function saveAt(items: readonly OwnedItem[], op: SaveOp, who: Owner, inFlight: string | null): number {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const x = items[i]!;
+    const o = x.op;
+    if (o.k !== "estimate.save" || o.id !== op.id) continue;
+    if (x.id === inFlight || x.tried || !x.marksTried || !x.owner || !sameOwner(x.owner, who)) return -1;
+    if (o.auto || op.auto || o.drawing || op.drawing || !sameBase(o.base, op.base) || clientFromOf(o, op) === null) return -1;
+    // no version yet — this save MAKES the estimate: moved behind «do not service» or the trash of its client, address or lead it would be refused
+    const makes = !o.base;
+    const moved = lower([...(samePair(o, op) && !makes ? [] : [o.customerId, o.propertyId, op.customerId, op.propertyId]), ...(o.leadId === op.leadId && !makes ? [] : [o.leadId, op.leadId])].filter((v): v is string => !!v));
+    const named = new Set([...idsIn(o, x.made), ...idsIn(op)]);
+    const made = lower([...madeIn(x), op.id, op.versionId]);
+    const tied = items.slice(i + 1).some((y) => [...madeIn(y)].some((v) => named.has(v)) || [...idsIn(y.op, y.made)].some((v) => made.has(v) || moved.has(v)));
+    return tied ? -1 : i;
+  }
+  return -1;
+}
+
+/** the newer document over what the older save was made from: the version, the first client, the signature it takes off, the lines' first ids */
+function savedOver(older: SaveOp, newer: SaveOp): SaveOp {
+  const { base: _b, clientFrom: _c, fromStatus: _f, signedOptionId: _s, linesFrom: _l, ...rest } = newer;
+  const from = clientFromOf(older, newer) ?? undefined;
+  const was = older.linesFrom ?? {};
+  // a line of the newer one copied from a line of the older one: from where that one came
+  const lines = { ...was, ...Object.fromEntries(Object.entries(newer.linesFrom ?? {}).map(([id, x]) => [id, was[x] ?? x])) };
+  const has = new Set(newer.doc.options.flatMap((o) => o.lines.map((l) => l.id)));
+  const linesFrom = Object.fromEntries(Object.entries(lines).filter(([id]) => has.has(id)));
+  return {
+    ...rest,
+    ...(older.base ? { base: older.base } : {}), ...(from ? { clientFrom: from } : {}),
+    ...(older.fromStatus ? { fromStatus: older.fromStatus } : {}), ...(older.signedOptionId ? { signedOptionId: older.signedOptionId } : {}),
+    ...(Object.keys(linesFrom).length ? { linesFrom } : {}),
+  };
+}
 
 /** where the op merges into the queue, or -1 (append) */
 export function coalesceAt(items: readonly OwnedItem[], op: Op, who: Owner | null, inFlight: string | null): number {
@@ -50,6 +107,7 @@ export function coalesceAt(items: readonly OwnedItem[], op: Op, who: Owner | nul
     }
     return -1;
   }
+  if (op.k === "estimate.save") return who ? saveAt(items, op, who, inFlight) : -1;
   if (op.k !== "module.op" || !op.coalesceKey || !who) return -1;
   for (let i = items.length - 1; i >= 0; i--) {
     const x = items[i]!;
@@ -75,10 +133,31 @@ export function coalesced(older: OwnedItem, newer: OwnedItem): OwnedItem {
   }
   const ids = (o: OwnedItem) => [...(o.made ?? []), ...(o.op.k === "module.op" ? o.op.made ?? [] : [])];
   const made = [...lower([...ids(older), ...ids(newer)])];
-  const op = newer.op.k === "module.op" && made.length ? { ...newer.op, made } : newer.op;
+  const op = newer.op.k === "module.op" && made.length ? { ...newer.op, made } : older.op.k === "estimate.save" && newer.op.k === "estimate.save" ? savedOver(older.op, newer.op) : newer.op;
   // #808 (spec 85): folded into a change that waits for its module — it waits too (else sent, refused and parked again)
   const park = older.parked ? { parked: true as const, ...(older.parkedFor !== undefined ? { parkedFor: older.parkedFor } : {}) } : {};
   return withTouched({ ...withoutNow(newer), op, ...(made.length ? { made } : {}), ...park, ...windowOf(older, newer) }, older, newer);
+}
+
+/**
+ * the queue with `newer` folded into the one at `at`. An estimate's save with a «Вернуть» of its own waits its window from now: it goes to the end
+ * (nothing behind it is tied to it — coalesceAt), else every save would hold a payment behind it for one more window. One that goes at once keeps
+ * the place and the time of the older one: it never waits longer than that one
+ */
+export function foldAt(items: readonly OwnedItem[], at: number, newer: OwnedItem): OwnedItem[] {
+  const one = coalesced(items[at]!, newer);
+  return newer.op.k === "estimate.save" && !newer.now ? [...items.filter((_, i) => i !== at), one] : items.map((x, i) => (i === at ? one : x));
+}
+
+/**
+ * «Вернуть» of a folded save: the one before it goes again — over what the save in the queue stands on NOW. While they were one, an earlier save
+ * or a send may have gone through and moved the version, or the client the server has: the copy kept from before the fold would be a false conflict
+ */
+export function unfolded(older: OwnedItem, now: OwnedItem | undefined): OwnedItem {
+  if (older.op.k !== "estimate.save" || now?.op.k !== "estimate.save") return older;
+  const { base: _b, clientFrom: _c, fromStatus: _f, signedOptionId: _s, ...op } = older.op;
+  const { base, clientFrom, fromStatus, signedOptionId } = now.op;
+  return { ...older, op: { ...op, ...(base ? { base } : {}), ...(clientFrom ? { clientFrom } : {}), ...(fromStatus ? { fromStatus } : {}), ...(signedOptionId ? { signedOptionId } : {}) }, ...(now.now ? { now: true as const } : {}) };
 }
 
 const withoutNow = ({ now: _n, ...rest }: OwnedItem): OwnedItem => rest;
