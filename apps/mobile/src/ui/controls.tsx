@@ -1165,7 +1165,7 @@ export function TextField({
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
-          fontFamily: big ? font.families.bold : font.families.regular,
+          fontFamily: big ? font.families.bold : wrap ? font.families.semibold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
           lineHeight: one ? textLine : undefined,
           textAlignVertical: multi ? "top" : "center",

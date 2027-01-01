@@ -7,7 +7,7 @@ import { component, gesture, motion, radius, size, space, z } from "@octo/design
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "@/ui/haptics";
-import { DashedFrame } from "@/ui/dashedFrame";
+import { DashedFrame, OpenFrame } from "@/ui/dashedFrame";
 import { GroupHairline } from "@/ui/groupedList";
 import { Icon } from "@/ui/primitives";
 import { useScreenScroll } from "@/ui/requiredForm";
@@ -667,7 +667,9 @@ function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children 
         </View>
       ) : null}
       {/* #2424: a hidden line's dashed frame around the WHOLE line, its «≡» too (not while it is carried: the «acc» frame is its frame) */}
-      {framed && !mine ? <DashedFrame testID={`sort-frame-${k}`} /> : null}
+      {framed && !open && !mine ? <DashedFrame testID={`sort-frame-${k}`} /> : null}
+      {/* #5571: the open line — the yellow frame, around its «≡» too */}
+      {open && inHeader && !mine ? <OpenFrame testID={`sort-open-${k}`} /> : null}
       {mine ? <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.acc }, frameStyle]} /> : null}
       {flashing ? <Animated.View pointerEvents="none" testID={`sort-flash-${k}`} style={[{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.acc }, flashStyle]} /> : null}
       </Animated.View>
