@@ -147,6 +147,8 @@ const exitEdit = () => { if (!S.edit) return; prune(); ownNow(); const now = dat
   if (w && !diff) { const all = JSON.stringify(S); S.cos = S.cos.filter((c) => c !== w); say("Изменение отозвано: вы вернули всё как было", () => { S = JSON.parse(all); if (S.vars) S.lines = curVar().lines; show(S.agreed); }); }
   show(S.agreed); };
 const billed = () => S.invs.reduce((a, i) => a + i.cents, 0);
+// the lowest the total may go: what the client has paid, the deposit with it (the founder, 01.01.2027)
+const got = () => (S.paid?.cents ?? 0) + S.invs.reduce((a, i) => a + (i.kind === "fin" && i.paid ? i.cents : 0), 0);
 const pm = (c) => (c > 0 ? "+" : "") + $$(c);
 /* autosave: every change is written at once, a closed page comes back as it was */
 const STORE = "gorix-co-v1|" + (Q.get("st") || "");
@@ -265,7 +267,7 @@ const modeRow = (id, base, val) => {
 const pay = (t) => {
   if (!deal().length || tech()) return `<i id="pay" hidden></i>`;
   const R = (a, v, r, c = "") => `<div class="row ${c}"><span class="n">${a}</span><span class="v"${r ? ` data-r="${r}"` : ""}>${v}</span></div>`;
-  const last = S.paid ? R(`Депозит получен ${S.paid.date}, ${S.paid.how}`, "−" + $$(S.paid.cents)) + R("Осталось получить", $$(t.total - S.paid.cents)) : S.dep ? R("Остаток после работы", $$(t.total - t.deposit), "left") : "";
+  const last = S.paid ? R(`Депозит получен ${S.paid.date}, ${S.paid.how}`, "−" + $$(S.paid.cents)) + (got() > S.paid.cents ? R("Оплачено по счёту", "−" + $$(got() - S.paid.cents)) : "") + R("Осталось получить", $$(t.total - got())) : S.dep ? R("Остаток после работы", $$(t.total - t.deposit), "left") : "";
   return `<section class="card tot" id="pay"><div class="th"><span>Клиент платит</span></div>
   ${R("Сумма позиций", $$(t.subtotal), "sub")}${modeRow("disc", t.subtotal, t.discount)}${modeRow("tax", 0, t.tax)}
   ${R("Итого", $$(t.total), "total", "sum")}
@@ -300,8 +302,8 @@ const signedPlate = (card, line) => {
   const c = S.edData && changes(S.agreed, S.edData);
   const now = w ? sentLine : last?.st === "declined" ? line(`${I("close")}<span>Клиент отказался ${last.on}${last.why ? `: ${E(last.why)}` : ""}</span>`, "chip bad") : "";
   const mine_ = c ? line(`${w ? "Новые правки" : "Правки"} не отправлены: <span class="nb">${pm(c.cents)}</span>`) : "";
-  const due_ = `<div id="due">К получению <b>${$$(due(t))}</b> · <span class="nb">оплачено ${S.paid ? $$(S.paid.cents) : "$0"}</span></div>`;
-  const fin = S.invs.find((i) => i.kind === "fin"), bill_ = fin ? line(`Счёт ${fin.no} выставлен · <span class="nb">${$$(fin.cents)}</span>`) : "";
+  const due_ = `<div id="due">К получению <b>${$$(due(t))}</b> · <span class="nb">оплачено ${got() ? $$(got()) : "$0"}</span></div>`;
+  const bill_ = S.invs.filter((i) => i.kind === "fin").map((i) => line(`Счёт ${i.no} ${i.paid ? "оплачен" : "выставлен"} · <span class="nb">${$$(i.cents)}</span>`)).join("");
   return card(title + due_ + bill_ + now + mine_ + (w || c ? line(keeps, "cap") : ""), w ? pair(btn("coedit", "Внести изменения"), btn("sheet:coremind", "Напомнить")) : btn("coedit", "Внести изменения"));
 };
 // one plate for every status: the colour and the sign stay in the header, here is the matter and what to press
@@ -332,10 +334,10 @@ const techSigns = () => S.canSign && ((S.st === "sent" && !expired() && !dirty()
 // a company that takes a signature only: no spoken «yes»
 const yes = () => (S.signOnly ? ["Подписать сейчас", "cosignnow"] : ["Клиент согласился", "coagree"]);
 const coBar = () => {
-  const c = edits(), w = waiting(), again = w && !changes(w.to, data()).changed, low = c.changed && c.now < billed();
+  const c = edits(), w = waiting(), again = w && !changes(w.to, data()).changed, low = c.changed && c.now < got();
   const f = (a, v, x = "") => `<div class="${x}"><span class="cap">${a}</span><span class="b">${v}</span></div>`;
   return `<div class="bar co" id="bar"><div class="c1"><button type="button" class="add" data-a="sheet:add" aria-label="Добавить">${I("plus", "m")}</button><div class="dif">${f("Было", $$(c.was))}${f("Стало", $$(c.now))}${f("Разница", c.cents ? pm(c.cents) : "$0.00", "r")}</div></div>${low
-    ? `<div class="low" role="alert">${I("alert")}<span>Счета выставлены на ${$$(billed())}: итог не может быть меньше</span></div><button type="button" class="big sec2" data-a="openbill">Открыть счёт</button>`
+    ? `<div class="low" role="alert">${I("alert")}<span>Клиент уже оплатил ${$$(got())}: итог не может быть меньше</span></div><button type="button" class="big sec2" data-a="openbill">Открыть счёт</button>`
     : `<div class="c2"><button type="button" class="big sec2" data-a="${yes()[1]}"${c.changed ? "" : " disabled"}>${yes()[0]}</button><button type="button" class="big pri" data-a="cosend"${c.changed && !again ? "" : " disabled"}>Отправить на согласие</button></div>`}</div>`;
 };
 const bar = (t) => {
@@ -354,7 +356,7 @@ const texts = (k) => ((S.txt ??= {})[k] ??= TX[k][2].map(([name, text]) => ({ na
 const dirs = () => (S.dirs ??= [...DIRS]);
 const list = (title, rows, id) => `<section class="card lst"${id ? ` id="${id}"` : ""}><div class="th">${title}</div>${rows}</section>`;
 /* a signed estimate: what is still owed, the invoices, the job and its visits */
-const due = (t) => t.total - (S.paid?.cents ?? 0);
+const due = (t) => t.total - got();
 const workBlock = () => {
   if (S.st !== "signed" || S.edit) return "";
   if (!S.visits) return waiting() && !tech() ? list("Работа", rec("sheet:job", "calendar", "Запланировать", "Даты ещё нет"), "work") : "";
@@ -363,7 +365,7 @@ const workBlock = () => {
 const invoices = () => {
   if (S.st !== "signed" || tech() || S.edit) return "";
   const t = calc().t, rest = t.total - billed();
-  return list("Счета по договору", `${S.invs.map((i) => (i.kind === "dep" ? rec("invoice", "receipt", `Депозит · ${$$(i.cents)}`, S.paid ? `${i.no} · Оплачен ${S.paid.date}` : `${i.no} · Ждёт оплаты`, S.paid ? "ok" : "") : rec("openbill", "receipt", `Остаток · ${$$(i.cents)}`, `${i.no} · Ждёт оплаты`))).join("")}${S.paid || !S.depFix ? "" : `<button type="button" class="acc" data-a="sheet:paid">${I("dollar", "m")}<span class="n">Записать депозит</span></button>`}${rest > 0 ? `<button type="button" class="acc" data-a="sheet:bill">${I("plus", "m")}<span class="n">Выставить счёт<span class="cap">Осталось выставить ${$$(rest)}</span></span></button>` : ""}`, "inv");
+  return list("Счета по договору", `${S.invs.map((i) => (i.kind === "dep" ? rec("invoice", "receipt", `Депозит · ${$$(i.cents)}`, S.paid ? `${i.no} · Оплачен ${S.paid.date}` : `${i.no} · Ждёт оплаты`, S.paid ? "ok" : "") : rec("openbill", "receipt", `Остаток · ${$$(i.cents)}`, `${i.no} · ${i.paid ? "Оплачен 12/31" : "Ждёт оплаты"}`, i.paid ? "ok" : ""))).join("")}${S.paid || !S.depFix ? "" : `<button type="button" class="acc" data-a="sheet:paid">${I("dollar", "m")}<span class="n">Записать депозит</span></button>`}${rest > 0 ? `<button type="button" class="acc" data-a="sheet:bill">${I("plus", "m")}<span class="n">Выставить счёт<span class="cap">Осталось выставить ${$$(rest)}</span></span></button>` : ""}`, "inv");
 };
 const coWord = (c) => (c.st === "sent" ? ["send", `На согласии с ${c.at}`, "info"] : c.st === "agreed" ? ["check", `${c.via === "signed" ? "Клиент подписал" : "Согласовано устно"} ${c.on}`, "ok"] : ["close", `Отклонено ${c.on}`, "bad"]);
 const coBlock = () => (S.st !== "signed" || S.edit || !S.cos.length ? "" : list("Изменения заказа", S.cos.map((c) => { const [ic, w, tone] = coWord(c); return tech() ? rec("hint:co", ic, `№${c.no}`, w, tone) : `<button type="button" data-a="sheet:coview:${c.id}">${I(ic, "m")}<span class="n">Изменение заказа №${c.no}<span class="cap ${tone}">${w}</span></span><span class="b">${pm(c.c.cents)}</span></button>`; }).join(""), "cos"));
@@ -490,16 +492,16 @@ const coDoc = () => {
   return `${head(page ? "Экран клиента" : co.st === "draft" ? "Как увидит клиент" : "Как видит клиент", `<span class="st">${sub}</span>`, "coback")}<article class="doc" lang="en"><div class="hd2"><div class="b">Your Company LLC<div class="m">CSLB #000000</div></div><div class="m r">EST-0005<br>${day(TODAY)}</div></div>
   <h1>Change order #${co.no}</h1><div class="m">To estimate EST-0005, signed ${day(S.signedAt)}</div><div class="m">${WHO}, ${ADDR}</div>
   <h2>What changes</h2>${rows.map(row).join("")}${rest.map(([g, v]) => `<div class="d rest"><div class="fm"><span class="nm">Other ${other[g]}</span><span class="s">${pm(v)}</span></div></div>`).join("")}
-  <h2>Your total</h2>${R(before ? "Total before this change" : "Signed total", $$(c.was))}${c.disc || c.tax ? R("Lines", pm(c.cents - c.disc - c.tax)) : R("This change", pm(c.cents))}${c.disc ? R("Discount", pm(c.disc)) : ""}${c.tax ? R("Sales tax", pm(c.tax)) : ""}${R("New total", $$(c.now), "sum")}${S.paid ? R("Deposit received", "−" + $$(S.paid.cents)) : S.depFix ? R("Deposit", "−" + $$(S.depFix)) : ""}${R("Balance when the work is done", $$(c.now - (S.paid?.cents ?? S.depFix ?? 0)))}
+  <h2>Your total</h2>${R(before ? "Total before this change" : "Signed total", $$(c.was))}${c.disc || c.tax ? R("Lines", pm(c.cents - c.disc - c.tax)) : R("This change", pm(c.cents))}${c.disc ? R("Discount", pm(c.disc)) : ""}${c.tax ? R("Sales tax", pm(c.tax)) : ""}${R("New total", $$(c.now), "sum")}${got() > (S.paid?.cents ?? 0) ? R("Paid", "−" + $$(got())) : S.paid ? R("Deposit received", "−" + $$(S.paid.cents)) : S.depFix ? R("Deposit", "−" + $$(S.depFix)) : ""}${R("Balance when the work is done", $$(c.now - (got() || (S.depFix ?? 0))))}
   <div class="m same">Everything else in the signed estimate stays the same.</div>${sign}</article>`;
 };
 const client = () => {
   const s = status(), { t } = calc(), [street, ...city] = ADDR.split(", ");
   const contact = (icon, a, b, act) => `<button type="button" data-a="${act}">${I(icon, "m")}<span class="n">${a}<span class="cap">${b}</span></span></button>`;
-  const owed = S.st === "signed" ? t.total - (S.paid?.cents ?? 0) : 0;
+  const owed = S.st === "signed" ? due(t) : 0;
   return `<header class="hd"><button type="button" class="sq" data-a="openest" aria-label="Назад к смете">${I("chevronLeft", "m")}</button><div class="c"><b>Клиент</b></div><button type="button" class="sq" data-a="mock" aria-label="Изменить клиента">${I("pencil", "m")}</button></header><main id="cl">
   <div class="card cli"><span class="av">${INI}</span><b>${WHO}</b><span class="cap">Клиент · ${city.join(", ")}</span><div class="cb"><button type="button" class="big sec2" data-a="sheet:call">${I("phone")}Позвонить</button><button type="button" class="big sec2" data-a="sheet:sms">${I("message")}SMS</button></div></div>
-  <section class="card lst">${contact("phone", TEL, "Телефон", "sheet:call")}${contact("mail", MAIL, "Email", "mailto")}${contact("pin", street, city.join(", "), "map")}${tech() ? "" : contact("dollar", `Должен ${$$(owed)}`, `Оплачено ${$$(S.paid?.cents ?? 0)}`, "mock")}</section>
+  <section class="card lst">${contact("phone", TEL, "Телефон", "sheet:call")}${contact("mail", MAIL, "Email", "mailto")}${contact("pin", street, city.join(", "), "map")}${tech() ? "" : contact("dollar", `Должен ${$$(owed)}`, `Оплачено ${$$(S.st === "signed" ? got() : 0)}`, "mock")}</section>
   <section class="gr"><div class="gh"><span class="t">Сметы</span></div>${S.gone ? `<div class="card void"><div class="b">Смет пока нет</div><div class="cap">Создайте смету для этого клиента</div><button type="button" class="btn" data-a="newest">Новая смета</button></div>` : `<div class="ln"><button type="button" class="f" data-a="openest"><span class="one"><span class="nm">${E(S.title || "Без названия")}</span>${tech() ? "" : `<span class="s">${$$(t.total)}</span>`}</span><span class="pf ${s[2]}">${I(s[0])}EST-0005 · ${s[1]}${dirty() ? " · есть неотправленные правки" : ""}</span></button></div>`}</section></main>`;
 };
 
@@ -528,7 +530,7 @@ const sheets = () => {
   switch (k) {
     case "own": return ["Как считается прибыль", `<p><b>Выручка</b> — сколько платит клиент после скидки, без налога.</p><p><b>Материалы</b>, <b>Работа и зарплата</b>, <b>Другие расходы</b> — то, что вы вписали в «Ваш расход».</p><p>Остаток — ваша <b>прибыль</b>. В скобках её доля от выручки.</p><p><b>Расход отдельной строкой</b>: обычная позиция, где вписан «Ваш расход», а цены нет. Он сразу вычитается из прибыли, в «Итого» его нет. Чтобы клиент не видел строку, скройте её.</p><p><b>Скрытая позиция</b> остаётся в «Итого», прибыль не меняется. Клиент не видит названия: все скрытые в группе идут одной строкой «Other».</p><p>Если где-то расход не вписан, прибыль показана как «до»: на самом деле она меньше. Если зарплата записана расходом в группе «Работа», отдельный расход у работ не нужен.</p><p>Этот блок видите только вы.</p>`];
     case "more": if (S.st === "signed") { const c = S.edit && edits().changed; return ["Смета EST-0005", lst(
-      c && row("colook", "eye", "Как увидит клиент"), c && !S.signOnly && edits().now >= billed() && row("cosignnow", "signature", "Подписать изменение сейчас"),
+      c && row("colook", "eye", "Как увидит клиент"), c && !S.signOnly && edits().now >= got() && row("cosignnow", "signature", "Подписать изменение сейчас"),
       row("doc", "doc", "Подписанный документ"), !S.edit && waiting() && S.visits && row("openjob", "hammer", "Открыть работу"), !S.edit && row("copy", "link", "Копировать ссылку"), row("brief", "layers", "Позиции подробно", "", false, false, !S.brief), row("pdf", "receipt", "PDF"), row("sheet:tpl", "template", "Сохранить как шаблон"), row("sheet:help", "help", "Помощь"), !S.edit && row("trash", "trash", "Удалить", "Клиент подписал", false, true))]; }
     { const block = why(); return ["Смета EST-0005", lst(
       row("doc", "eye", "Как видит клиент"), (S.st === "draft" || (out && !expired())) && clean && row("signnow", "signature", "Подписать сейчас"), out && clean && !expired() && row("copy", "link", "Копировать ссылку"),
@@ -576,7 +578,7 @@ const sheets = () => {
     case "coremind": return ["Напомнить об изменении", ways("reminded")];
     case "bill": {
       const w = waiting(), last = S.cos[S.cos.length - 1], said = last?.st === "declined" && S.edData && !changes(last.to, S.edData).changed, c = w ? w.c : S.edData && !said ? changes(S.agreed, S.edData) : null, rest = t.total - billed(), r = (a, v, x = "") => `<div class="row ${x}"><span class="n">${a}</span><span class="v">${v}</span></div>`;
-      return ["Выставить счёт", `${c ? `<div class="warnbox" role="alert">${I("alert")}<div>Клиент ещё не согласовал изменение <span class="nb">${pm(c.cents)}</span>. В счёт оно не войдёт${w && w.c.now < t.total ? " и будет отозвано: итог не может быть меньше счёта" : ""}</div></div>` : ""}<div class="kv">${r("Согласованная сумма", $$(t.total))}${billed() ? r("Уже выставлено", "−" + $$(billed())) : ""}${r("Счёт", $$(rest), "sum")}</div>${c ? pair(btn("coedit", "К изменениям"), `<button type="button" class="big pri" data-a="bill">Выставить</button>`) : form("", "bill", "Выставить счёт")}`];
+      return ["Выставить счёт", `${c ? `<div class="warnbox" role="alert">${I("alert")}<div>Клиент ещё не согласовал изменение <span class="nb">${pm(c.cents)}</span>. В счёт оно не войдёт${c.cents < 0 ? ": после согласия счёт уменьшится сам" : ""}</div></div>` : ""}<div class="kv">${r("Согласованная сумма", $$(t.total))}${billed() ? r("Уже выставлено", "−" + $$(billed())) : ""}${r("Счёт", $$(rest), "sum")}</div>${c ? pair(btn("coedit", "К изменениям"), `<button type="button" class="big pri" data-a="bill">Выставить</button>`) : form("", "bill", "Выставить счёт")}`];
     }
     // a stand-in for the phone's Messages or Mail: nothing is sent until «Отправить» there
     case "app": {
@@ -595,11 +597,11 @@ const sheets = () => {
 
 /* ---- drawing the page ---- */
 // the panel of the prototype: every state of the estimate, folded into one button
-const coNow = () => (S.st !== "signed" ? "" : S.edit ? "edit" : waiting() ? "sent" : S.invs.some((i) => i.kind === "fin") ? "billed" : { agreed: "agreed", declined: "declined" }[S.cos[S.cos.length - 1]?.st] || "signed");
+const coNow = () => (S.st !== "signed" ? "" : S.edit ? "edit" : waiting() ? "sent" : S.invs.some((i) => i.kind === "fin" && i.paid) ? "paid" : S.invs.some((i) => i.kind === "fin") ? "billed" : { agreed: "agreed", declined: "declined" }[S.cos[S.cos.length - 1]?.st] || "signed");
 const switches = () => {
   if (Q.has("bare") || S.scr !== "est") return "";
   const seg = (label, a, opts, v) => `<div class="pg"><span>${label}</span><div class="chips" role="group" aria-label="${label}">${opts.map(([k, w]) => `<button type="button" aria-pressed="${v === k}" data-a="${a}:${k}">${w}</button>`).join("")}</div></div>`;
-  return `<div class="sw"><button type="button" class="btn" data-a="panel" aria-expanded="${!!S.panel}">Состояния</button></div>${S.panel ? `<div class="panel">${seg("Подписанная смета", "co", [["signed", "Подписана"], ["edit", "Вношу изменения"], ["sent", "На согласии"], ["agreed", "Клиент согласился"], ["declined", "Клиент отказался"], ["billed", "Счёт выставлен"]], coNow())}<button type="button" class="btn" data-a="cpage"${waiting() ? "" : " disabled"}>Экран клиента${waiting() ? "" : ": когда отправлено на согласие"}</button>${seg("Кто смотрит", "role", [["owner", "Владелец"], ["tech", "Мастер"]], S.role)}${seg("Согласие клиента", "signonly", [["off", "Можно устно"], ["on", "Только подпись"]], S.signOnly ? "on" : "off")}${seg("Пример", "demo", [["plain", "Обычная"], ["money", "Скидка и налог"], ["vars", "Три варианта"], ["secs", "Два раздела"]], S.demo || "plain")}<button type="button" class="btn" data-a="reset">Начать прототип заново</button></div>` : ""}`;
+  return `<div class="sw"><button type="button" class="btn" data-a="panel" aria-expanded="${!!S.panel}">Состояния</button></div>${S.panel ? `<div class="panel">${seg("Подписанная смета", "co", [["signed", "Подписана"], ["edit", "Вношу изменения"], ["sent", "На согласии"], ["agreed", "Клиент согласился"], ["declined", "Клиент отказался"], ["billed", "Счёт выставлен"], ["paid", "Счёт оплачен"]], coNow())}<button type="button" class="btn" data-a="cpage"${waiting() ? "" : " disabled"}>Экран клиента${waiting() ? "" : ": когда отправлено на согласие"}</button>${seg("Кто смотрит", "role", [["owner", "Владелец"], ["tech", "Мастер"]], S.role)}${seg("Согласие клиента", "signonly", [["off", "Можно устно"], ["on", "Только подпись"]], S.signOnly ? "on" : "off")}${seg("Пример", "demo", [["plain", "Обычная"], ["money", "Скидка и налог"], ["vars", "Три варианта"], ["secs", "Два раздела"]], S.demo || "plain")}<button type="button" class="btn" data-a="reset">Начать прототип заново</button></div>` : ""}`;
 };
 const draw = () => {
   setWho(S.client);
@@ -658,9 +660,16 @@ const revert = () => {
 const mark = () => { S.wasSent = S.st !== "draft"; if (S.ext) S.valid = inDays(+S.ext); else if (S.valid < TODAY) S.valid = inDays(15); S.ext = null; S.msg = null; S.force = false; S.everSent = true; S.st = "sent"; S.sentAt = "12/31"; S.seen = null; S.editing = false; S.open = S.sheet = null; publish(); S.base = data(); };
 const putCo = (x) => { const w = waiting(), co = { ...draftCo(), id: w?.id ?? "c" + ++n, at: "12/31", ...x }; if (w) Object.assign(w, co); else S.cos.push(co); S.edit = false; S.edData = null; return S.cos.find((c) => c.id === co.id); };
 const pushCo = (via) => { const u = snap(); putCo({ st: "sent" }); S.sheet = null; S.scr = "est"; show(S.agreed); draw(); scrollTo(0, 0); say(`Отправлено на согласие: ${via}`, u); return true; };
+// as the app does it today: an unpaid invoice of the balance goes up or down with the change; a paid one is not touched, more work is a new invoice
+const rebill = (d) => {
+  const f = S.invs.find((i) => i.kind === "fin" && !i.paid), paid = S.invs.some((i) => i.kind === "fin" && i.paid);
+  if (f) { f.cents = Math.max(0, f.cents + d); if (!f.cents) { S.invs = S.invs.filter((i) => i !== f); return `. Счёт ${f.no} снят`; } return `. Счёт ${f.no} теперь ${$$(f.cents)}`; }
+  if (paid && d > 0) { S.invs.push({ no: "INV-0113", cents: d, kind: "fin" }); return `. Новый счёт INV-0113 на ${$$(d)}`; }
+  return "";
+};
 // the client's yes: the change is in force, the signed document stays as it is, an unpaid invoice of the balance grows with it
-const agreeCo = (co, via, x = {}) => { Object.assign(co, x, { st: "agreed", via, on: "12/31" }); const later = S.edit ? null : S.edData; S.agreed = co.to; S.edit = false; S.edData = later && changes(S.agreed, later).changed ? later : null; const f = S.invs.find((i) => i.kind === "fin"); if (f && co.c.cents > 0) f.cents += co.c.cents; show(S.agreed); return f && co.c.cents > 0 ? `. Счёт ${f.no} теперь ${$$(f.cents)}` : ""; };
-const lowCo = (c) => c.now < billed();
+const agreeCo = (co, via, x = {}) => { Object.assign(co, x, { st: "agreed", via, on: "12/31" }); const later = S.edit ? null : S.edData; S.agreed = co.to; S.edit = false; S.edData = later && changes(S.agreed, later).changed ? later : null; const bill = rebill(co.c.cents); show(S.agreed); return bill; };
+const lowCo = (c) => c.now < got();
 const act = {
   st: (k) => { prune(); stage(k); S.saved = false; S.opened = null; S.open = S.sheet = null; S.scr = "est"; hush(); if (S.st !== "draft") publish(); if (S.st === "signed") seal(); S.base = data(); S.opened = data(); },
   panel: () => { S.panel = !S.panel; },
@@ -688,7 +697,7 @@ const act = {
     if (!ready) { S.st = "draft"; act.demo(S.demo || "plain"); }
     act.st("signed"); S.paid = { cents: S.depFix, how: "Zelle", date: "12/30" }; S.jobD = "2027-01-28"; S.jobT = "09:00"; S.job = "1/28/27, 9:00 AM"; S.visits = 1; S.ui = {};
     if (k === "signed") return;
-    if (k === "billed") { S.invs.push({ no: "INV-0112", cents: calc().t.total - billed(), kind: "fin" }); return; }
+    if (k === "billed" || k === "paid") { S.invs.push({ no: "INV-0112", cents: calc().t.total - billed(), kind: "fin", ...(k === "paid" ? { paid: true } : {}) }); return; }
     enter(); S.lines = S.lines.filter((l) => !/^Flashing|Flashing ·/.test(l.name)); touched();
     if (k === "edit") return;
     const co = putCo({ st: "sent" }); show(S.agreed);
@@ -702,7 +711,7 @@ const act = {
   coagree: () => {
     const g = S.edit && gap(); if (g && (g[1] !== "price" || g[0].src)) { S.open = g[0].id; S.fold = {}; say(g[2]); return focus(`.ln.open [data-f="${g[1]}"]`); }
     prune(); const c = S.edit ? edits() : waiting().c;
-    if (lowCo(c)) { say(`Счета выставлены на ${$$(billed())}: итог не может быть меньше`, () => act.openbill(), "Открыть счёт"); return; }
+    if (lowCo(c)) { say(`Клиент уже оплатил ${$$(got())}: итог не может быть меньше`, () => act.openbill(), "Открыть счёт"); return; }
     const u = snap(), co = S.edit ? putCo({ st: "sent" }) : waiting(); bill = agreeCo(co, "verbal"); draw(); scrollTo(0, 0); say(`Изменение заказа №${co.no} согласовано. Новая сумма ${$$(c.now)}${bill}`, u); return true;
   },
   cosee: (id) => { S.coSee = id; S.coSign = false; S.back2 = S.sheet; S.sheet = null; S.scr = "codoc"; return top(); },
@@ -715,7 +724,7 @@ const act = {
   },
   codecline: (who) => { const co = waiting(), why = val(), u = snap(); Object.assign(co, { st: "declined", on: "12/31", why, by: who }); S.edData ??= co.to; S.sheet = null; if (who === "client") return; S.scr = "est"; draw(); scrollTo(0, 0); say("Отказ клиента записан", u); return true; },
   corevoke: () => { const u = snap(), co = waiting(); S.edData ??= co.to; if (!changes(S.agreed, S.edData).changed) S.edData = null; S.cos = S.cos.filter((c) => c !== co); S.sheet = null; say("Отозвано: клиент по ссылке изменение не откроет", u); return top(); },
-  bill: () => { const u = snap(), c = calc().t.total - billed(); S.invs.push({ no: "INV-0112", cents: c, kind: "fin" }); const w = waiting(); if (w && lowCo(w.c)) { S.edData ??= w.to; S.cos = S.cos.filter((x) => x !== w); } S.sheet = null; say(`Счёт INV-0112 на ${$$(c)}`, u); },
+  bill: () => { const u = snap(), c = calc().t.total - billed(); S.invs.push({ no: "INV-0112", cents: c, kind: "fin" }); S.sheet = null; say(`Счёт INV-0112 на ${$$(c)}`, u); },
   openbill: () => { say(`В приложении откроется счёт ${S.invs[S.invs.length - 1].no}`); },
   toast: () => { const f = toast?.fn; hush(); f?.(); }, shut: () => shut(), sheet: (k, id) => { hush(); if (k === "add") prune(); if (k === "title") S.was = S.title; S.sheet = id ? `${k}:${id}` : k; draw(); const f = $(".sh [data-v]"); if (f && !/date/.test(f.type)) f.focus(); return true; },
   open: (id) => { prune(); S.open = id; }, close: () => { collapse(); return true; }, fold: (k) => { S.fold[k] = !S.fold[k]; },
