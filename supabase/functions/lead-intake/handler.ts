@@ -8,7 +8,7 @@
  * - POST {t, …fields}     → a request from the page /f/<token> (only from the app's own origins). The answer is ALWAYS the
  *   same {ok: true} after a minimum time, whatever the database decided (spec §3а п.1, п.9: a homeowner learns nothing about
  *   the company's leads).
- * - POST with `Authorization: Bearer gxk_…` → a webhook (Zapier / Make): no CORS, the key only in the header.
+ * - POST with `Authorization: Bearer gxk_…` → a webhook (Zapier / Make): no CORS, the key in the header or as the last part of the address (pathKey).
  *   Thumbtack's own webhook too (thumbtack.ts, #5582): the same key as the password of Basic Auth, the event in Thumbtack's shape.
  * The database finds the company by the hash of the token (sha256); the body never names a company. The IP is taken from
  * one trusted header and kept only as an HMAC with the function's secret. Nothing of the request is logged.
@@ -218,7 +218,7 @@ export function hookKey(auth: string): string {
 /** …or as the last part of the address, «…/lead-intake/gxk_…» (#5582): a service where the person pastes one link and sets up nothing else. Whoever has the
  *  link can only add a request, as with the key; «Новый ключ» stops it. Never logged by the function */
 export function pathKey(url: string): string {
-  const last = /\/lead-intake\/([^/?#]+)\/?(?:[?#]|$)/.exec(url)?.[1] ?? "";
+  const last = /\/lead-intake\/([^/]+)\/?$/.exec(new URL(url).pathname)?.[1] ?? "";
   return last.startsWith("gxk_") ? last : "";
 }
 
