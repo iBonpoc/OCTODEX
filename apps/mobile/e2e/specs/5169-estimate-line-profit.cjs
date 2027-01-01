@@ -23,8 +23,10 @@ exports.run = async (h) => {
   const base = raw.db.estimates.find((e) => e.doc && e.customerId);
   const L = (id, quantity, unitPriceCents, unitCostCents) => ({ id, group: "material", name: `Line ${id}`, quantity, unit: "ea", unitPriceCents, ...(unitCostCents === undefined ? {} : { unitCostCents }) });
   const doc = JSON.parse(JSON.stringify(base.doc));
+  // «none»: its price is forgotten — the item of the price list has one (#5571)
+  raw.db.catalog.push({ id: "i5169", kind: "service", name: "Item 5169", unit: "ea", priceCents: 500 });
   // «nocost» stands ABOVE «none»: the way still starts at the line with no price
-  doc.options = [{ ...doc.options[0], sections: undefined, lines: [L("nocost", "2", 4850), L("none", "24", 0), L("full", "1", 13000, 10000), L("three", "3", 13000, 10000), L("loss", "2", 8000, 9500)] }];
+  doc.options = [{ ...doc.options[0], sections: undefined, lines: [L("nocost", "2", 4850), { ...L("none", "24", 0), catalogItemId: "i5169" }, L("full", "1", 13000, 10000), L("three", "3", 13000, 10000), L("loss", "2", 8000, 9500)] }];
   raw.db.estimates.push({ ...base, id: "e-5169", number: "EST-5169", title: "5169", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
   await h.go("/estimate/new?id=e-5169");

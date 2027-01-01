@@ -1,7 +1,7 @@
 /**
  * e2e 341 — a hidden line and «Нет цены» on the folded row (DS §8.3, spec §11.2.2–11.2.3, #1307 part «а»), every view,
  * by testID:
- * - a visible line at $0 carries «Нет цены» (a soft warning; «Сохранить» still works);
+ * - a line typed by hand at $0 is as the person made it: no «Нет цены», shown or hidden (#5571);
  * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; on the right — «расход $X» for the owner
  *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
  * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
@@ -24,9 +24,9 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("140");
   await line.fold(h);
 
-  // visible at $0: «Нет цены»
-  await tid(`est-noprice-${id}`).waitFor({ timeout: 3000 });
-  h.expect(/Нет цены/.test(await tid(`est-noprice-${id}`).innerText()), "«Нет цены» on a visible $0.00 line");
+  // visible at $0, typed by hand: its expense, no «Нет цены» (#5571)
+  await tid(`est-spend-${id}`).waitFor({ timeout: 3000 });
+  h.expect(!/Нет цены/.test(await tid(`est-line-${id}`).innerText()), "no «Нет цены» on a line typed by hand");
 
   // hide it (#2424: «⋯ → Скрыть от клиента»): «Скрыто от клиента», «расход $280» on the right, no «Нет цены»
   await tid(`est-line-${id}`).click();

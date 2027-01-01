@@ -2,8 +2,8 @@
  * #4403 (founder 14.12.2026: «позиции с ошибкой должны как-то подсвечиваться — не открывать каждую»): which lines of the
  * estimate editor have a problem the office can fix, and by which rule. One place: the folded row's chip, the editor's banners
  * and the «next» step all read it (none counts for itself).
- *  - «noPrice» — a line the client sees priced $0 (`estimateRows.noPrice`); $0 IS «no price»: the document keeps no «free on purpose»
- *    (such a line is hidden from the client);
+ *  - «noPrice» — a line the client sees at $0 whose price was forgotten (`estimateRows.noPrice`, #5571): a module's, one of an item that has a
+ *    price, one marked so; a line typed by hand and an expense are $0 as the person made them;
  *  - «noCost» — a line with no cost (`unitCostCents` unknown; $0 written by hand is a cost) — only for who sees costs and not on
  *    «Экран для клиента»; an add-on the client has not taken too (#5146: every line says its profit); not a discount row (a price below
  *    zero costs nothing, #5156 — the engine counts it as $0);
@@ -13,18 +13,18 @@
  */
 import type { CustomLine } from "@octo/estimating-engine";
 import { activeLines, costUnknown } from "@octo/estimating-engine";
-import type { EstimateDoc } from "@/data/types";
+import type { CatalogItem, EstimateDoc } from "@/data/types";
 import { lineOpen, zeroQty } from "../estimateDoc";
 import { noPrice } from "../estimateRows";
 
 export type LineProblem = "noPrice" | "noCost";
 export const LINE_PROBLEMS: LineProblem[] = ["noPrice", "noCost"];
-export type ProblemOpts = { costsVisible: boolean; clientScreen?: boolean };
+export type ProblemOpts = { costsVisible: boolean; clientScreen?: boolean; /** the price list as it is now: a $0 line of an item with a price (#5571) */ catalog?: readonly CatalogItem[] };
 
 export function lineProblems(l: CustomLine, o: ProblemOpts): LineProblem[] {
   if (zeroQty(l) || lineOpen(l)) return [];
   const out: LineProblem[] = [];
-  if (noPrice(l)) out.push("noPrice");
+  if (noPrice(l, o.catalog)) out.push("noPrice");
   if (o.costsVisible && !o.clientScreen && costUnknown(l)) out.push("noCost");
   return out;
 }

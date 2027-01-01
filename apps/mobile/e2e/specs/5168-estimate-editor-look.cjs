@@ -19,9 +19,9 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  await line.addCustom(h, "Haul-away (тестовые)", 0);
+  await line.addFromList(h, "Haul-away (тестовые)", 0);
   await line.addCustom(h, "Hangers (тестовые)", 25);
-  await line.addCustom(h, "Second free (тестовые)", 0);
+  await line.addFromList(h, "Second free (тестовые)", 0);
 
   const row = tid("est-problems");
   await row.waitFor({ timeout: 3000 });

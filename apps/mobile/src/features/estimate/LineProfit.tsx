@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
+import type { CatalogItem } from "@/data/types";
 import { isHidden } from "@/features/estimateRows";
 import { useI18n } from "@/i18n";
 import { FactLine } from "@/ui/factLine";
@@ -15,11 +16,19 @@ import { bottomFacts } from "./lineProfitWords";
  * The figures only for who sees costs and never on «Экран для клиента»; a hidden line says its «расход» (LineRow), not a loss.
  */
 /** `spent`: the cost of this line with no price is already taken from the estimate's profit (`spendCounted`) — a catalog item has no estimate */
-export function LineProfit({ line, costsVisible, clientScreen, open, spent }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; open: boolean; spent?: boolean }) {
+export function LineProfit({ line, costsVisible, clientScreen, catalog, open, spent }: { line: CustomLine; costsVisible: boolean; clientScreen?: boolean; catalog?: readonly CatalogItem[]; open: boolean; spent?: boolean }) {
   const { t } = useI18n();
   const own = costsVisible && !clientScreen;
-  const said = bottomFacts(line, { costsVisible, clientScreen }, t);
-  if (!said) return null;
+  const wait = (k: "est5146.pf.spent" | "est5146.pf.waitPrice" | "est5146.pf.waitCost" | "est5146.pf.waitBoth") => (
+    <View testID={`est-profit-wait-${line.id}`}>
+      <T v="caption" tone="mut">
+        {t(k)}
+      </T>
+    </View>
+  );
+  const said = bottomFacts(line, { costsVisible, clientScreen, catalog }, t);
+  // #5571: an expense the client sees asks for no price — open, it says what became of its cost
+  if (!said) return open && own && spent && !isHidden(line) ? wait("est5146.pf.spent") : null;
   const { probs, facts } = said;
   const body = !probs.length ? (
     <View testID={`est-profit-${line.id}`}>{said.loss ? <StatusNote tone="warn" facts={facts} /> : <FactLine facts={facts} v="caption" tone="mut" tabular />}</View>
@@ -28,11 +37,7 @@ export function LineProfit({ line, costsVisible, clientScreen, open, spent }: { 
       <StatusNote tone="warn" facts={facts} ids={probs.map((k) => `est-${k === "noPrice" ? "noprice" : "nocost"}-${line.id}`)} />
     </View>
   ) : own && !isHidden(line) ? (
-    <View testID={`est-profit-wait-${line.id}`}>
-      <T v="caption" tone="mut">
-        {t(probs.length > 1 ? "est5146.pf.waitBoth" : probs[0] === "noPrice" ? (spent ? "est5146.pf.spent" : "est5146.pf.waitPrice") : "est5146.pf.waitCost")}
-      </T>
-    </View>
+    wait(probs.length > 1 || (probs[0] === "noCost" && line.unitPriceCents === 0) ? "est5146.pf.waitBoth" : probs[0] === "noPrice" ? (spent ? "est5146.pf.spent" : "est5146.pf.waitPrice") : "est5146.pf.waitCost")
   ) : null;
   // a folded line: the whole width of the card, its own padding — the row's face stands over it without a gap
   return !body || open ? body : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2] }}>{body}</View>;

@@ -88,7 +88,7 @@ export function putTaken(doc: EstimateDoc, lines: readonly Taken[]): EstimateDoc
       lines: o.lines.map((l) => {
         const t = lines.find((x) => isAs(l, x.was));
         if (!t) return l;
-        const { unitCostCents: _c, source: _s, clientVisible, ...rest } = l;
+        const { unitCostCents: _c, source: _s, forgot: _f, clientVisible, ...rest } = l;
         // shown again with the price, or hidden back with it; otherwise as the line is now
         const visible = t.was.clientVisible === t.now.clientVisible ? clientVisible : t.now.clientVisible;
         return {
@@ -96,6 +96,7 @@ export function putTaken(doc: EstimateDoc, lines: readonly Taken[]): EstimateDoc
           unitPriceCents: t.now.unitPriceCents,
           ...(t.now.unitCostCents !== undefined ? { unitCostCents: t.now.unitCostCents } : {}),
           ...(t.now.source ? { source: t.now.source } : {}),
+          ...(t.now.forgot ? { forgot: true as const } : {}),
           ...(visible !== undefined ? { clientVisible: visible } : {}),
         } as CustomLine;
       }),
