@@ -6,7 +6,6 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import { router, useFocusEffect } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -20,6 +19,7 @@ import {
   cameSince, connectionOf, lastLeadEvent, latestSignal, LINK_TAIL, linkSpent, needsLink, phaseOf, POLL_MS, staleDays, THUMBTACK_PAGE,
   thumbtackEndpoints, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
 } from "@/features/thumbtack";
+import { copyChecked } from "@/features/copyChecked";
 import { openPage } from "@/features/openPage";
 import { THUMBTACK_PREFIX } from "@/features/thumbtackKey";
 import { CHECK_MARKS, PICTURES, type PagePicture } from "@/features/thumbtackPictures";
@@ -183,12 +183,7 @@ export function ThumbtackScreen() {
   };
 
   const copy = async () => {
-    let ok = false;
-    try {
-      ok = !!link && (await Clipboard.setStringAsync(link)) !== false;
-    } catch {
-      ok = false;
-    }
+    const ok = !!link && (await copyChecked(link));
     setNoCopy(!ok);
     toast.show(ok ? t("tt.copied") : t("tt.noCopy"), undefined, ok ? undefined : { tone: "bad" });
     return ok;
