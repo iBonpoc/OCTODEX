@@ -19,6 +19,7 @@ import { fetchIntakeStatus } from "@/cloud/intake";
 import { createEndpoint, decideEvent, listEndpoints, listEvents, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import { formLink, formPreview, heldFirst, heldReasonKey, readiness, READINESS_TONE, siteSnippet, type IntakeEndpoint, type IntakeEvent } from "@/features/intakeSettings";
 import { copyText, shareText } from "@/features/sendEstimate";
+import { isPageWay, thumbtackSource } from "@/features/thumbtack";
 import { Button, ChoiceChips, ReadOnly, StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -80,7 +81,9 @@ export default function CompanyIntake() {
   }
   const sources = store.db.sources.filter((s) => s.active !== false);
   const form = eps?.find((e) => e.kind === "form");
-  const hook = eps?.find((e) => e.kind === "webhook");
+  // #5582: a way in the Thumbtack screen made is its own; every other key (one made for Zapier with that source too) stays here
+  const thumbtackId = thumbtackSource(store.db.sources)?.id;
+  const hook = eps?.find((e) => e.kind === "webhook" && !isPageWay(e));
   const ready = readiness(status, form, director);
   const link = form?.publicToken ? formLink(origin, form.publicToken) : "";
   const preview = formPreview(form);
@@ -111,6 +114,12 @@ export default function CompanyIntake() {
             <T v="caption" tone="mut">{t(`intake.set.readyHint.${ready}` as DictKey)}</T>
           </View>
         </Card>
+
+        {thumbtackId ? (
+          <ListGroup>
+            <GroupRow testID="intake-thumbtack" title={t("tt.title")} subtitle={t("tt.entryHint")} subtitleLines={2} lead={{ icon: "link" }} chevron onPress={() => router.push("/company/intake/thumbtack")} />
+          </ListGroup>
+        ) : null}
 
         {director && (eps === null || loadFailed) ? (
           <Card>
