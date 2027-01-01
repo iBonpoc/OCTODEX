@@ -137,7 +137,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
-import { aimWord, endsFree, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, withWaiting, type Pen } from "../canvas/trace";
+import { aimWord, endsFree, leadTo, ledStep, notYet, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -298,6 +298,12 @@ function DrawCanvas() {
   const penRef = useRef<Pen | null>(null);
   const book = useRef(penBook()).current;
   const pen = useMemo(() => penNow(drawing, penKept), [drawing, penKept]);
+  const ledRuns = useMemo(() => new Set(pen?.from ? penLine(drawing, pen).runs : []), [pen, drawing]);
+  /** the drawing as the sheet shows it: without the automatic downspouts of the line still led by the aim — they come when it is over, not jumping from end to end with each point.
+   *  They ARE in the drawing all the while: written, counted, taken back with it — one drawing, one truth */
+  const seen = useMemo(() => (way === "aim" && tool !== "view" && pen ? notYet(drawing, pen) : drawing), [drawing, pen, way, tool]);
+  const seenNow = useRef(seen);
+  seenNow.current = seen;
   useEffect(() => { if (!book.has(drawing)) book.put(drawing, penNow(drawing, penRef.current)); }, [drawing, book]);
   /** the aim is on the screen: a finger moves the sheet and takes nothing (kept fresh each render for the gestures, made once) */
   const aiming = useRef(false);
@@ -620,15 +626,6 @@ function DrawCanvas() {
   const flushRef = useRef<() => void>(() => {});
   /** the company's rule of automatic downspouts, for this drawing now; none — the person puts them */
   const autoNow = () => (cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
-  /** the automatic downspouts of the line led by the aim: written with it, seen when it is over (`withWaiting`) */
-  const waitingDs = useRef<DrawnDownspout[]>([]);
-  const written = useRef((d: Drawing): Drawing => {
-    const led = penNow(d, penRef.current), o = autoNow();
-    if (!led?.from || !o) return d;
-    const had = new Set(d.downspouts.map((x) => x.id)), w = commitAuto(withWaiting(d, waitingDs.current), led.base, false, o);
-    waitingDs.current = w.downspouts.filter((x) => x.auto && !had.has(x.id));
-    return w;
-  });
   /** the address gets the measurement's id at its first edit (a reload opens it again) — only while this screen is shown */
   const nameIt = () => {
     const mm = cur.current.m;
@@ -640,7 +637,7 @@ function DrawCanvas() {
     const { drawing: d, m: mm, canSave: ok } = cur.current;
     if (!mm || !ok) return;
     if (shown.current) setUnsent(true);
-    void saver.flush(mm, toElements(written.current(d), mm.id)).then((r) => {
+    void saver.flush(mm, toElements(d, mm.id)).then((r) => {
       if (shown.current) setUnsent(unsentAfter(r)); // #1912: a failed write stays «unsent» until it lands
       if (r === "saved") {
         if (!shown.current) return;
@@ -672,21 +669,17 @@ function DrawCanvas() {
 
   /** one finished edit: history, the drawing, the save */
   const commit = useCallback(
-    (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[], /** a line led by the aim is over with this edit: the drawing before its first point */ led?: Drawing) => {
-      const made1 = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
+    (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[], /** a line led by the aim: what the program did with its downspouts is said once, when it is over (`sayLed`) */ quiet = false) => {
+      const made = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
-      // (a line led by the aim gets them once, when it is over — not at each of its points, #5523; an edit by the pencil meanwhile — as ever)
-      const open = penRef.current?.from ? penNow(made1, penRef.current) : null, waits = !!open && aiming.current;
-      // an edit that takes the line's end away ends the line: its downspouts come with it, whatever the edit was
-      const ends = led ?? (penRef.current?.from && !open ? penRef.current.base : undefined), since = ends ?? prev;
-      const made = ends ? withWaiting(made1, waitingDs.current) : made1;
-      if (ends) waitingDs.current = [];
-      const auto = commitAuto(made, since, (placed && !ends) || waits, autoNow());
-      const next = placed && !ends ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
+      const auto = commitAuto(made, prev, placed, autoNow());
+      const next = placed ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
       if (next === prev) return;
       // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
       // with «Вернуть» — the edit stays, what the program did does not (#1246, #5149; canvas/dsUndo.ts)
-      const step = dsStep(since, made, next);
+      // (the line led by the aim has them from its first side, as one by the pencil — the sheet does not draw them yet: `seen`, #5523)
+      const open = !!penRef.current?.from && !!penNow(next, penRef.current);
+      const step = quiet || (open && aiming.current) ? null : dsStep(prev, made, next);
       if (step) announceDs.current(next.downspouts.length, step);
       // a downspout put by the program must not stand unseen: the layer of downspouts is switched on (#1246 review)
       if (next.downspouts.length > prev.downspouts.length && !cur.current.layers.ds) setLayers((x) => ({ ...x, ds: true }));
@@ -785,7 +778,7 @@ function DrawCanvas() {
   /** a point of the layer where the turned screen shows it: the signs' own frame (canvas/signs.ts) */
   const onScreen = (at: [number, number]): [number, number] => { const th = live.r.value, q = th ? toOuter(th, cur.current.size.w / 2, cur.current.size.h / 2, at[0], at[1]) : null; return q ? [q.x, q.y] : at; };
   /** what is under the finger — the same for a tap, a hold and a drag (canvas/touch.ts, #5149) */
-  const under = (at: [number, number]) => underFinger(withoutDs(cur.current.drawing, !cur.current.layers.ds), sceneRef.current, at, onScreen(at), plan(at[0], at[1]), tolIn(), live.r.value);
+  const under = (at: [number, number]) => underFinger(withoutDs(seenNow.current, !cur.current.layers.ds), sceneRef.current, at, onScreen(at), plan(at[0], at[1]), tolIn(), live.r.value);
   /** the hold ran out with the finger still: if it is on something that can be taken, `light` and the lifted look — before any move */
   const liftAtHold = () => {
     holdTimer.current = null;
@@ -1148,7 +1141,7 @@ function DrawCanvas() {
       if (aiming.current) {
         // the corner brought right under the aim: a short slow way of the finger moves the sheet by as much; only a touch that stood is «bring this place here»
         const d = [e.absoluteX - downAbs.current[0], e.absoluteY - downAbs.current[1]] as const, way = Math.hypot(d[0], d[1]);
-        if (way >= NUDGE_PX || (way >= NUDGE_PX / 3 && Date.now() - downTime.current >= motion.doubleTapMs)) {
+        if (way >= NUDGE_PX || (way >= NUDGE_PX / 3 && Date.now() - downTime.current >= motion.doubleTapMs && !under([ex, ey]) && !labelAt()) /* (a slow finger on a part picks it) */) {
           lastTap.current = null;
           touched.current = mine.current = true;
           canvas.mouse.drag(d[0], d[1]);
@@ -1328,7 +1321,7 @@ function DrawCanvas() {
   const scene = useMemo(
     () =>
       view && size.w > 0
-        ? buildScene(drawing, {
+        ? buildScene(seen, {
             fmt: ch.lenFormat,
             approx: true,
             ruler: rulerSaid,
@@ -1363,7 +1356,7 @@ function DrawCanvas() {
             layers,
           })
         : null,
-    [drawing, view, size, turnRad, selected, endPicked, pickedCorner, pickedSign, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
+    [seen, view, size, turnRad, selected, endPicked, pickedCorner, pickedSign, t, dim, fresh, ch.lenFormat, layers, lifted, faceFlash, elbowRules, dsLenText, clear, signText, rulerSaid],
   );
   sceneRef.current = scene;
   if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
@@ -1873,8 +1866,9 @@ function DrawCanvas() {
     const over = a.kind === "close" || a.kind === "join";
     book.put(d, led);
     penRef.current = over ? null : { at: a.p, from: r.from, story: led.story, base: led.base };
-    commit(r.d, d, false, [led.at, a.p], over ? led.base : undefined);
+    commit(r.d, d, false, [led.at, a.p], true);
     keepPen(penRef.current);
+    if (over) sayLed(led, r.from.id);
     haptics.medium();
     if (over) {
       restAt.current = a.p;
@@ -1883,17 +1877,20 @@ function DrawCanvas() {
     }
     return { id: r.from.id, grew: r.d.runs.length === d.runs.length };
   };
+  /** the line is over: the downspouts put on a gutter that was there before it, or taken off one, are said — a pipe is money (canvas/dsUndo.ts) */
+  const sayLed = (led: Pen, id: string) => {
+    const now = cur.current.drawing, step = ledStep(led.base, now, id);
+    if (step) announceDs.current(now.downspouts.length, step);
+  };
   const [endSaid, setEndSaid] = useState(false);
   /** «Закончить линию»: a step of «Назад»; its downspouts are put now */
   const endLine = (words = true) => {
     const d = cur.current.drawing, led = penNow(d, penRef.current);
     if (!led?.from) return led ? keepPen(null) : undefined; // (one point is no gutter yet)
-    book.put(d, led);
-    penRef.current = null;
     restAt.current = led.at;
     quietTill.current = Date.now() + motion.doubleTapMs + motion.durFast;
-    commit({ ...d }, d, false, undefined, led.base);
-    keepPen(null);
+    penStep(null);
+    sayLed(led, led.from.id);
     if (!words) return;
     haptics.medium();
     if (!endSaid) { setEndSaid(true); sayFor(t("mod.gutters.trace.done"), motion.toastInfoMs); }
@@ -1963,7 +1960,7 @@ function DrawCanvas() {
         endLine(false);
         setStoryN(n);
         haptics.medium();
-        toast.show(t("mod.gutters.trace.storyDone", { n: led.story }), localUndo(() => { commit(before, cur.current.drawing, true); keepPen(led); setStoryN(led.story); }));
+        toast.show(t("mod.gutters.trace.storyDone", { n: led.story }), localUndo(() => { penRef.current = led; commit(before, cur.current.drawing, true); keepPen(led); setStoryN(led.story); }));
         return;
       }
       if (led) keepPen({ ...led, story: n });
@@ -2400,7 +2397,7 @@ function DrawCanvas() {
   /** written = on the PHONE, not in the app's memory (review of PR 1 №1): the store took the change, its record went to the device and the device did not refuse it */
   const onPhone = async (mm: MeasurementRow, d: Drawing) => {
     const was = storeRef.current.db;
-    const r = await saver.flush(mm, toElements(written.current(d), mm.id));
+    const r = await saver.flush(mm, toElements(d, mm.id));
     if (r === "failed") return r;
     const tick = () => new Promise((ok) => setTimeout(ok, 0));
     // the change is the store's on the next render, its record is scheduled right after it
@@ -2845,12 +2842,12 @@ function DrawCanvas() {
   /** a phone shows no grip (#5523): the plate itself is held and taken to another edge; held still — the cell says its name, as before */
   const tools = bar && !wide ? <GestureDetector gesture={holdPan}><View collapsable={false} testID="draw-tools-hold" style={{ alignSelf: grow ? "stretch" : undefined, flexShrink: 0 }}>{bar}</View></GestureDetector> : bar;
   // the summary chip: the parts are the engine's (rule 8) from the drawing as it is when the finger rests — not on every frame of a drag
-  const calmDrawing = useDeferredValue(drawing);
+  const calmDrawing = useDeferredValue(seen);
   const parts = useMemo(() => (calmDrawing.runs.length ? computeGutterParts(toMeasurement(calmDrawing, { method: rules.corner }), rules.over).parts : []), [calmDrawing, rules]);
   // «Дальше: водостоки» goes when «Водосток» is picked (the user is doing it) — but only once the window of a double tap is over (#1563 PR B):
   // the row going away at once moved the whole toolbar down by its height under the finger, and the second of two taps on the tool landed
   // on the canvas
-  const summary0 = summaryOf(drawing, parts, (tool === "ds" && !toolFresh) || !!ghost, rules.over.dsPerStory === false);
+  const summary0 = summaryOf(seen, parts, (tool === "ds" && !toolFresh) || !!ghost, rules.over.dsPerStory === false);
   // the hint and the totals are for a drawing that is saved. What is picked is not written here (#5546, founder 30.12: «внизу где-то писать, это не нужно»)
   const summary = canSave ? summary0 : null;
   // spec 79 (#3449): the drawing's checks from the drawing as it was when the finger last left the canvas (С7: a drag or a line being
@@ -2859,7 +2856,6 @@ function DrawCanvas() {
   const runPerDsFt = useMemo(() => readRules(settings).runPerDsFt, [settings]);
   // #4028: from the drawing as the finger left it (spec 79 С7), and the ones marked «Оставить так» left out (`shortChains`)
   // (the line led by the aim is not over: nothing is lacking on it yet)
-  const ledRuns = useMemo(() => new Set(pen?.from ? penLine(drawing, pen).runs : []), [pen, drawing]);
   const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn).filter((x) => !x.runIds.some((id) => ledRuns.has(id))) : []), [canSave, autoDs, settled, ledRuns]);
   // #5149: a line short of downspouts is said once — by the banner over the canvas while the program puts them, else here (the same key)
   const hints = useMemo(() => { const said = new Set(short.map((c) => c.key)); return shownHints(settled, runPerDsFt, rules.over).filter((h) => !said.has(h.key) && !h.runIds.some((id) => ledRuns.has(id))); }, [settled, runPerDsFt, short, rules, ledRuns]);
@@ -3168,7 +3164,7 @@ function DrawCanvas() {
 
       {aimHere && view ? (
         <AimLayer
-          live={live} size={size} at={aimAt} drawing={drawing} tool={tool === "ds" ? "ds" : "line"} pen={pen} story={story} photo={planShown} rest={restAt} down={fingerDown}
+          live={live} size={size} at={aimAt} drawing={seen} tool={tool === "ds" ? "ds" : "line"} pen={pen} story={story} photo={planShown} rest={restAt} down={fingerDown}
           fmt={(n) => `${planShown ? ABOUT : ""}${fmtLen(Math.round(n), ch.lenFormat)}`}
           onAim={onAimed}
           onType={aimRow ? typeSide : undefined}

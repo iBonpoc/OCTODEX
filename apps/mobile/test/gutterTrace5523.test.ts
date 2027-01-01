@@ -1,10 +1,11 @@
 /** #5523: tracing with the aim — what it is held by, the line it leads, «Назад», «Добавить угол» (spec 91, С8–С15) */
 import { describe, expect, it } from "vitest";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
+import { takeBackDs } from "../src/modules/gutters/canvas/dsUndo";
 import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { moveJoint } from "../src/modules/gutters/canvas/edit";
 import { runLengthIn } from "../src/modules/gutters/geometry";
-import { aimLen, aimTarget, aimWord, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, withWaiting, type Pen } from "../src/modules/gutters/canvas/trace";
+import { aimLen, aimTarget, aimWord, leadTo, ledStep, notYet, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
 
 const attrs = (story = 1) => ({ story }) as DrawnRun["attrs"];
 const run = (id: string, a: P, b: P, story = 1): DrawnRun => ({ id, a, b, attrs: attrs(story) });
@@ -121,18 +122,25 @@ describe("the line led", () => {
 describe("the downspouts of a line not over", () => {
   let n = 0;
   const o = { spacingIn: 600, edgeIn: 36, attrs: { size: "2x3", shape: "rect", tailShoe: false } as never, ch: undefined, newId: () => `ds${++n}` };
-  it("are in every write with the same ids, and the line over brings those very ones", () => {
-    const one = D(run("a", [0, 0], [240, 0])), two = D(...one.runs, run("b", [240, 0], [240, -240]));
-    const w1 = commitAuto(withWaiting(one, []), EMPTY, false, o);
-    expect(w1.downspouts).toHaveLength(1);
-    const w2 = commitAuto(withWaiting(two, w1.downspouts), EMPTY, false, o);
-    expect(w2.downspouts.map((x) => x.id)).toEqual(w1.downspouts.map((x) => x.id));
-    expect(commitAuto(withWaiting(two, w2.downspouts), EMPTY, false, o).downspouts.map((x) => x.id)).toEqual(["ds1"]);
+  const L = commitAuto(D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -240])), EMPTY, false, o);
+  it("are in the drawing, as by the pencil; the sheet does not draw them till the line is over", () => {
+    expect(L.downspouts).toHaveLength(1);
+    expect(notYet(L, pen([240, -240], { id: "b", end: 1 })).downspouts).toEqual([]);
+    expect(notYet(L, pen([240, -240]))).toBe(L); // one point alone hides nothing
+    expect(ledStep(EMPTY, L, "b")).toBeNull(); // a new line comes with its own in silence
   });
-  it("a gutter taken back takes its own away; one on the drawing already is not put twice", () => {
-    const d = D(run("a", [0, 0], [240, 0])), x = { id: "s", runId: "gone", atIn: 1 } as never, y = { id: "t", runId: "a", atIn: 1 } as never;
-    expect(withWaiting(d, [x])).toBe(d);
-    expect(withWaiting({ ...d, downspouts: [y] }, [y]).downspouts).toHaveLength(1);
+  it("what stood before the line, another line's and the hand's own stay seen", () => {
+    const by = { id: "hand", runId: "b", atIn: 50 } as never, other = { ...L.downspouts[0]!, id: "z", runId: "z" };
+    const d = { runs: [...L.runs, run("z", [0, 900], [240, 900])], downspouts: [...L.downspouts, by, other] };
+    expect(notYet(d, pen([240, -240], { id: "b", end: 1 }, 1, EMPTY)).downspouts.map((x) => x.id)).toEqual(["hand", "z"]);
+    expect(notYet(L, pen([240, -240], { id: "b", end: 1 }, 1, L))).toBe(L);
+  });
+  it("a line that was there led farther needs one more: said, with what takes that one back", () => {
+    const far = commitAuto({ ...L, runs: [...L.runs, run("c", [240, -240], [700, -240])] }, L, false, o);
+    expect(far.downspouts).toHaveLength(2);
+    const step = ledStep(L, far, "c")!;
+    expect(step.kind).toBe("put");
+    expect(takeBackDs(far, step, 600).downspouts.map((x) => x.id)).toEqual(L.downspouts.map((x) => x.id));
   });
 });
 

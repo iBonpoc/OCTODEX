@@ -92,6 +92,15 @@ exports.run = async (h) => {
   await have("run", 4, "closed: four sides");
   await have("downspout", 1, "С10 the line over: one downspout");
   h.expect((await seen()) === 1, "…and it is on the sheet");
+  /** one drawing, one truth: every downspout written is the one on the sheet, each in its own place (second review of #5619) */
+  const agree = async (what) => {
+    await settle(p);
+    const mid1 = new URL(p.url()).searchParams.get("m"), sheet = await p.locator('[data-testid="draw-svg"]:visible [id^="mark-"]').evaluateAll((a) => a.map((e) => e.id.slice(5)).sort());
+    const kept = await p.evaluate(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === m && e.kind === "downspout" && !e.deletedAt).map((e) => [e.id, `${e.geom.runId}@${Math.round(e.geom.atIn)}`]), [KEY, mid1]);
+    h.expect(kept.map((x) => x[0]).sort().join() === sheet.join() && new Set(kept.map((x) => x[1])).size === kept.length, `${what}: the sheet and what is written have the same downspouts (${sheet.length} / ${JSON.stringify(kept)})`);
+    return kept.length;
+  };
+  await agree("closed");
   const R = await els("run"), ends = R.flatMap((r) => [r.a, r.b]).map(String);
   h.expect(ends.every((e) => ends.filter((x) => x === e).length === 2), "every end meets another: the house is closed");
   h.expect((await word()) === "Новая линия" && !(await tid("draw-line-end").count()), "the line is over: the next press begins a new one");
@@ -183,13 +192,14 @@ exports.run = async (h) => {
   await p.mouse.up();
   await skipLength(p);
   await have("downspout", ds0 + 2, "a line by the pencil meanwhile: its downspout at once");
+  h.expect((await agree("the pencil in hand")) === 2, "…and it is seen, with the led line's");
   await p.reload();
   await tid("draw-surface").waitFor({ timeout: 12000 });
   await settle(p);
   h.expect((await els("downspout")).length === ds0 + 2 && !(await tid("draw-ds-short").count()), "opened again: both lines have theirs, nothing is lacking");
 
   // the browser's «back» in the middle of a line
-  const led = async () => { await press("Поставить точку"); await move(-120, 0); await press("Поставить точку"); };
+  const led = async (first = "Поставить точку") => { await press(first); await move(-120, 0); await press("Поставить точку"); };
   await h.go("/module/gutters");
   await fresh();
   const d1 = (await els("downspout")).length;
@@ -239,6 +249,57 @@ exports.run = async (h) => {
   await tid("view-screen").waitFor({ timeout: 8000 });
   await have("downspout", d2, "«Готово»: the line has its downspout");
   h.expect(d2 > d1 + 1, `a downspout for this line too (${d1 + 1} → ${d2})`);
+
+  // «Закончить», «Назад», a while, «Вперёд», and another line: none is put twice
+  await fresh();
+  await led();
+  await tid("draw-line-end").click();
+  await tid("draw-undo").getByRole("button").click();
+  await heldFor(p, 1400); // the write of a step of «Назад» is a second later (SAVE_AFTER_MS)
+  await tid("draw-redo").getByRole("button").click();
+  await agree("«Назад» and «Вперёд» over the line's end");
+  await move(60, -110);
+  await led("Новая линия");
+  await tid("draw-line-end").click();
+  h.expect((await agree("another line after them")) === 2, "one downspout a line");
+
+  // the only side taken by the bin and brought back; a corner taken apart in the middle of a line and brought back after it
+  await fresh();
+  await led();
+  const only = await boxOf((await ids()).pop());
+  await p.mouse.click(only.x + only.width * 0.4, only.y + only.height / 2);
+  await tid("draw-delete").getByRole("button").click();
+  await pressUndo(p, "Удалено");
+  h.expect((await agree("the bin and «Вернуть»")) === 1, "the side is back with its downspout");
+  await fresh();
+  await led();
+  await move(3, -90);
+  await press("Поставить точку");
+  const bend = await boxOf((await ids()).pop());
+  await p.mouse.click(bend.x + bend.width / 2, bend.y);
+  await tid("draw-delete").getByRole("button").click();
+  await tid("draw-line-end").waitFor({ timeout: 4000 });
+  await tid("draw-line-end").click();
+  await pressUndo(p, "Угол разъединён");
+  h.expect((await agree("a corner taken apart and brought back")) >= 1, "the line has its downspout");
+
+  // a line led farther than one downspout drains: one more, and it is said
+  await fresh();
+  const typed = async (ft) => { await tid("draw-aim-len").first().click(); await tid("quick-length").waitFor({ timeout: 5000 }); await tid("quick-length-ft").locator("input").fill(ft); await tid("quick-length-apply").click(); await p.getByTestId("quick-length").waitFor({ state: "detached", timeout: 5000 }); await settle(p); };
+  await press("Поставить точку");
+  await move(-120, 0);
+  await typed("40");
+  await tid("draw-line-end").click();
+  await settle(p);
+  await move(-40, -40);
+  await move(40, 40);
+  await press("Продолжить линию");
+  await move(3, -90);
+  await typed("30");
+  h.expect(!(await tid("toast").count()), "nothing is said at a point");
+  await tid("draw-line-end").click();
+  await tid("toast").filter({ hasText: /Downspout/ }).first().waitFor({ timeout: 4000 });
+  h.expect((await agree("70 ft")) === 2, "two downspouts, and the second is said");
 
   // a short slow way of the finger: the sheet goes by it
   await fresh();

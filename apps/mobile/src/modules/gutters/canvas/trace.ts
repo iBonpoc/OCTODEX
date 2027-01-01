@@ -5,14 +5,15 @@
  * The drawing has no «line»: it is gutters whose ends meet. The line being led is its last end — `Pen`: a first point that is no gutter yet (`from` null), or the free
  * end of a gutter. It lives on the screen only; each side is a gutter in the drawing from its second point on.
  */
-import { isOpenEnd, projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { chainOf, isOpenEnd, projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { addRun, extendRun, lineRefused, MIN_RUN_IN, SAME_POINT_IN } from "./edit";
 import { storyOf, type Story } from "./scene";
 import { runWork } from "./partKind";
+import { dsStep, type DsStep } from "./dsUndo";
 
 export interface RunEndAt { id: string; end: 0 | 1 }
 /** the line being led: where its last point is, the gutter's end it is (none — the first point only), its storey, and the drawing before its first point:
- *  the automatic downspouts are put once, when the line is over — for everything changed since then */
+ *  what stood before it is told from what came with it (`notYet`, `ledStep`) */
 export interface Pen { at: P; from: RunEndAt | null; story: Story; base: Drawing }
 
 /** the aim is held by (px of the screen): another line's end, the other marks; the least way between two points; a downspout's gutter */
@@ -256,13 +257,18 @@ export function penBook() {
   };
 }
 
-/**
- * The automatic downspouts of a line not over yet: not on the screen, but in every write (`more` — the ones of the writes before, so that they keep their ids). The phone rings, the tab
- * is closed, Android's «back»: whatever way the canvas is left, the estimate is never made of a line nobody finished (CRM review of #5619)
- */
-export function withWaiting(d: Drawing, more: readonly DrawnDownspout[]): Drawing {
-  const runs = new Set(d.runs.map((r) => r.id)), has = new Set(d.downspouts.map((x) => x.id)), add = more.filter((x) => runs.has(x.runId) && !has.has(x.id));
-  return add.length ? { ...d, downspouts: [...d.downspouts, ...add] } : d;
+/** the drawing for the sheet: without the automatic downspouts that came with the line still led; the ones that stood before it stay seen */
+export function notYet(d: Drawing, pen: Pen): Drawing {
+  if (!pen.from) return d;
+  const line = chainOf(d, pen.from.id), had = new Set(pen.base.downspouts.map((x) => x.id)), hid = (x: DrawnDownspout) => !!x.auto && line.has(x.runId) && !had.has(x.id);
+  return d.downspouts.some(hid) ? { ...d, downspouts: d.downspouts.filter((x) => !hid(x)) } : d;
+}
+
+/** what the program did with the downspouts of the line from its first point to its last, as one step — said by the same rule as any edit's (`dsStep`): a new line comes with its own in silence */
+export function ledStep(base: Drawing, d: Drawing, runId: string): DsStep | null {
+  const line = chainOf(d, runId), had = new Set(base.downspouts.map((x) => x.id)), has = new Set(d.downspouts.map((x) => x.id));
+  const was = { ...d, downspouts: [...d.downspouts.filter((x) => !x.auto || !line.has(x.runId) || had.has(x.id)), ...base.downspouts.filter((x) => x.auto && line.has(x.runId) && !has.has(x.id))] };
+  return dsStep(base, was, d);
 }
 
 /** «Добавить угол»: the gutter in two halves with a joint between them to be pulled; what it is made of, its downspouts and its ends stay where they are */
