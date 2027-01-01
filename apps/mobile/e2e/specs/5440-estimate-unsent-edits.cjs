@@ -19,7 +19,7 @@ exports.run = async (h) => {
   await tid("estimate-head-status").waitFor({ timeout: 8000 });
   h.expect((await count("est-unsent")) === 0, "untouched: the card says nothing");
 
-  await h.go("/estimate/new?id=e6");
+  await line.open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
   h.expect(!/· на телефоне/.test(await seen()) && (await count("ue-client-can-sign")) === 0, "untouched: the editor says neither");
   await title().fill("Правка 5440");
@@ -67,7 +67,7 @@ exports.run = async (h) => {
   };
   const role = (r) => h.seed("octo.role.v1", r);
   const ask = async () => {
-    await h.go("/estimate/new?id=e6");
+    await line.open(h, "e6");
     await tid("k1-open-copy").waitFor({ timeout: 8000 });
     return count("k1-open-unsign");
   };

@@ -97,7 +97,7 @@ exports.run = async (h) => {
   await openEstimate();
   await tid("est-draft-restart").waitFor({ timeout: 8000 });
   await h.expectText(new RegExp(client.name), "the draft is still here, for the lead's client now");
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });
   let d = await h.db();
   h.expect(d.estimates.find((e) => e.leadId === lead.id && e.doc).customerId === client.id && d.customers.length === n.customers, "С3. saved for the existing client, no second one");
@@ -122,7 +122,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   await h.expectText(new RegExp(client.name), "«Начать заново»: still his");
   await line.addCustom(h, "Gutter cleaning", "250");
-  await tid("ue-save").click();
+  await line.save(h);
   await leadIs(client.id);
   s = await state();
   h.expect(s.customers === n.customers && s.estimates === n.estimates + 1, `С2. one estimate, no second client (${JSON.stringify(s)})`);

@@ -72,7 +72,7 @@ exports.run = async (h) => {
   const doc = { options: [{ id: "own-o", name: "A", recommended: true, lines: [line1, line2], sections: [{ id: "own-s1", title: "Front (тестовые)" }, { id: "own-s2", title: "Back (тестовые)" }] }], settings };
   st.db.estimates = [...st.db.estimates, { id: "own-5146", customerId: "c2", propertyId: "p2", title: "Two sections (тестовые)", status: "draft", totalCents: 150000, doc }];
   await h.seed(DB_KEY, st);
-  await h.go("/estimate/new?id=own-5146");
+  await line.open(h, "own-5146");
   await tid("est-own").waitFor({ timeout: 8000 });
   await card.scrollIntoViewIfNeeded();
   h.expect(/Прибыль \$900\.00$/.test(await said("est-tot-profit")) && /Себестоимость не вписана: 1/.test(await said("est-own-missing")), `one cost not written: no percent, how many (${await said("est-tot-own")})`);

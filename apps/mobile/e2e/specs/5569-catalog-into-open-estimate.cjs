@@ -46,7 +46,7 @@ exports.run = async (h) => {
   const plant = (id, more) => raw.db.estimates.push({ ...base, id, number: id.toUpperCase(), title: id, status: "draft", approval: undefined, countersign: undefined, doc, ...more });
   plant("e-5569");
   await h.seed(KEY, raw);
-  await h.go("/estimate/new?id=e-5569&option=good");
+  await line.open(h, "e-5569", "&option=good");
   await tid("est-line-a").waitFor({ timeout: 8000 });
   const said = (await tid("est-problems").innerText()).replace(/\s+/g, " ");
   h.expect(/ебестоимости: \d/.test(said), `lines wait for a cost (${said})`);
@@ -85,7 +85,7 @@ exports.run = async (h) => {
   await h.go("/catalog/w5569");
   await tid("catalog-save").waitFor({ timeout: 8000 });
   await save("w5569", "0.02", "71");
-  await h.go("/estimate/new?id=e-5569&option=good");
+  await line.open(h, "e-5569", "&option=good");
   await tid("est-line-a").waitFor({ timeout: 8000 });
   await tid("est-line-a").click();
   await value("est-cost-a", "0.02", "opened again — the line has the cost of now");
@@ -111,7 +111,7 @@ exports.run = async (h) => {
   delete it.costCents;
   for (const l of e.doc.options[0].lines) if (l.catalogItemId === it.id) delete l.unitCostCents;
   await h.seed(KEY, st);
-  await h.go(`/estimate/new?id=${eid}&line=${mine.id}`);
+  await line.open(h, eid, `&line=${mine.id}`);
   await tid(`est-line-${mine.id}`).or(tid(`est-collapse-${mine.id}`)).first().waitFor({ timeout: 8000 });
   if ((await vis(`[data-testid="est-collapse-${mine.id}"]`).count()) === 0) await tid(`est-line-${mine.id}`).click();
   await openItem(mine.id);
@@ -126,7 +126,7 @@ exports.run = async (h) => {
   still.db.catalog.push({ id: "h5569", kind: "labor", name: "Hidden 5569", unit: "ea", priceCents: 0 });
   still.db.estimates.push({ ...base, id: "f-5569", number: "F-5569", title: "f-5569", status: "draft", approval: undefined, countersign: undefined, doc: { ...doc, options: [{ ...doc.options[0], lines: [L("a", "w5569", { unitCostCents: 7 }), L("h", "h5569", { unitPriceCents: 0, clientVisible: false })] }] } });
   await h.seed(KEY, still);
-  await h.go("/estimate/new?id=f-5569");
+  await line.open(h, "f-5569");
   await tid("est-line-h").waitFor({ timeout: 8000 });
   await tid("est-line-h").click();
   await openItem("h");
@@ -136,7 +136,7 @@ exports.run = async (h) => {
   await h.go("/catalog/h5569");
   await tid("catalog-save").waitFor({ timeout: 8000 });
   await save("h5569", "0.03", "50");
-  await h.go("/estimate/new?id=f-5569");
+  await line.open(h, "f-5569");
   await tid("est-line-h").waitFor({ timeout: 8000 });
   await p.getByTestId("est-unhidden-h").first().waitFor({ timeout: 5000 });
   await tid("est-line-h").click();
@@ -147,7 +147,7 @@ exports.run = async (h) => {
   const calm = await read();
   calm.db.estimates.push({ ...calm.db.estimates.find((x) => x.id === "f-5569"), id: "g-5569", number: "G-5569", title: "g-5569", doc: { ...doc, options: [{ ...doc.options[0], lines: [L("a", "w5569"), L("c", "o5569", { unitCostCents: 4242 })] }] } });
   await h.seed(KEY, calm);
-  await h.go("/estimate/new?id=g-5569");
+  await line.open(h, "g-5569");
   await tid("est-line-a").waitFor({ timeout: 8000 });
   const far = await read();
   for (const i of ["w5569", "o5569"]) Object.assign(far.db.catalog.find((c) => c.id === i), { priceCents: 12300, costCents: 4500 });
@@ -169,7 +169,7 @@ exports.run = async (h) => {
   const hid = await read();
   hid.db.costsVisible = false;
   await h.seed(KEY, hid);
-  await h.go("/estimate/new?id=e-5569&option=good");
+  await line.open(h, "e-5569", "&option=good");
   await tid("est-line-a").waitFor({ timeout: 8000 });
   await tid("est-line-a").click();
   await openItem("a");

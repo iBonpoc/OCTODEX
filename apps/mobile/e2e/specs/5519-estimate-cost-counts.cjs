@@ -18,7 +18,7 @@ exports.run = async (h) => {
   doc.options = [{ ...doc.options[0], sections: [{ id: "g", title: "Gutters" }, { id: "x", title: "Office" }], lines: [L("mat", 183593, 70433, "g"), L("pay", 0, undefined, "x"), L("ads", 0, 25000, "x")] }];
   raw.db.estimates.push({ ...base, id: "e-5519", number: "EST-5519", title: "5519", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
-  await h.go("/estimate/new?id=e-5519");
+  await require("../estimateLine.cjs").open(h, "e-5519");
   await tid("est-line-ads").waitFor({ timeout: 8000 });
 
   // an expense the client still sees: counted, and the line says so; typed by hand, it asks for no price (#5571)

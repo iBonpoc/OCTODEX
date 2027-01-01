@@ -59,7 +59,7 @@ exports.run = async (h) => {
   o0.sections = [{ id: "S1", title: "Roof" }];
   o0.lines = o0.lines.map((l) => ({ ...l, sectionId: "S1" }));
   await h.seed("octo.db.v5", raw);
-  await h.go(`/estimate/new?id=${est.id}`);
+  await line.open(h, est.id);
   await require("../estimateLine.cjs").ready(h);
   h.expect((await p.getByTestId("est-sec-loose").count()) === 0, "no «Без раздела» while nothing is carried");
   // #4403: the rows carry a chip (taller) — the LAST line of «Roof» is taken: «Без раздела» comes right under it, not down in the edge

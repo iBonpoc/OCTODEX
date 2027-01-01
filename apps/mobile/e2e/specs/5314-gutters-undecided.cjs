@@ -69,7 +69,7 @@ exports.run = async (h) => {
 
   // #5381 (merge of the new editor): the phone's bar says the words alone — no «Итого» cut to «И..» beside them
   if (h.layout.width < 600) {
-    await h.go(`/estimate/new?id=${eid}`);
+    await line.open(h, eid);
     await tid("est-bar-total").first().waitFor({ timeout: 8000 });
     const said = (await tid("est-bar-total").first().innerText()).trim();
     h.expect(said === "Сумма не посчитана", `the bar's total: «${said}»`);
@@ -108,7 +108,7 @@ exports.run = async (h) => {
   } else await h.shot("estimates-list");
 
   // the editor has no total either
-  await h.go(`/estimate/new?id=${eid}`);
+  await line.open(h, eid);
   await p.getByText("Сумма не посчитана").locator("visible=true").first().waitFor({ timeout: 8000 });
   await tid("est-open").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText(/\$0\.00/).locator("visible=true").count()) === 0, "no «$0.00» of what is not chosen");

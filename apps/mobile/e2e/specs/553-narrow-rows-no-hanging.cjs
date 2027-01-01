@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await h.shot("client-form");
 
   // С2: the deposit row of an estimate
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   await require("../estimateLine.cjs").ready(h);
   await tid("est-deposit-row").scrollIntoViewIfNeeded();
   const [seg, field, sum] = [await box("est-deposit-row-mode-pct"), await box("est-deposit-row-field"), await box("est-deposit-row-sum")];

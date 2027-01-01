@@ -116,7 +116,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c-e2e-5400");
   await tid("ue-tech-no-address").waitFor({ timeout: 8000 });
   await line.addCustom(h, "Gutter cleaning", "250");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("ue-tech-no-address").waitFor({ timeout: 3000 });
   h.expect((await sheetStreet().count()) === 0, "С7: the tech gets no address form");
   h.expect((await p.getByText(/составит офис/).locator("visible=true").count()) === 0, "С7: one message, not two");

@@ -25,7 +25,7 @@ exports.run = async (h) => {
   ] }];
   raw.db.estimates.push({ ...base, id: "e-5513", number: "EST-5513", title: "5513", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
-  await h.go("/estimate/new?id=e-5513");
+  await line.open(h, "e-5513");
   await line.ready(h);
   await tid("est-line-g").scrollIntoViewIfNeeded();
 

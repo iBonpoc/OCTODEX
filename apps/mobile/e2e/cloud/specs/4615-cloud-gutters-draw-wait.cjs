@@ -6,7 +6,7 @@
  * - the read comes: the measurement's own drawing is on the canvas, whole, and the server's measurement is untouched.
  */
 const { signIn, waitRows } = require("../signIn.cjs");
-const { enableGutters, skipLength } = require("../../gutters.cjs");
+const { enableGutters, skipLength, pickTool } = require("../../gutters.cjs");
 
 exports.run = async (h, { seed, admin }) => {
   const p = h.page;
@@ -48,6 +48,7 @@ exports.run = async (h, { seed, admin }) => {
   await tid("draw-ask-later").click(); // #5314: the questions are 4153's — here everything is left for later
   await tid("draw-ask-start").getByRole("button").click();
   await until((x) => ![...document.querySelectorAll(`[data-testid="${x}"]`)].some((e) => e.getClientRects().length > 0), "draw-ask", "the question of a new drawing is answered");
+  await pickTool(p, "line"); // #5523: an empty canvas opens with the aim; this spec draws with a finger
   await stroke(0.42);
   await skipLength(p);
   await until(runsIs(), 1, "one gutter drawn");

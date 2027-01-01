@@ -14,18 +14,18 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").ready(h);
   await line.addCustom(h, "Gutter cleaning", 150);
   await line.addCustom(h, "Secret 5377", 0);
-  await tid("ue-save").click();
+  await line.save(h);
   await named("Gutter cleaning, Secret 5377");
   const est = (await h.db()).estimates.find((e) => e.title === "Gutter cleaning, Secret 5377");
   const id = est.doc.options[0].lines[1].id;
 
-  await h.go(`/estimate/new?id=${est.id}`);
+  await line.open(h, est.id);
   await tid(`est-line-${id}`).click();
   await vis(`[data-testid="est-collapse-${id}"]`).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
   await line.menu(h, id);
   await tid(`est-act-hide-${id}`).click();
   await line.fold(h);
-  await tid("ue-save").click();
+  await line.save(h);
   await named("Gutter cleaning");
   await h.shot("saved");
 };

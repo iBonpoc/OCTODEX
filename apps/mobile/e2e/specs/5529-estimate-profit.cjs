@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await h.seed(KEY, raw);
 
   // С1
-  await h.go("/estimate/new?id=e5529");
+  await require("../estimateLine.cjs").open(h, "e5529");
   await tid("est-tot-own").waitFor({ timeout: 10000 });
   await says("est-tot-revenue", "Выручка $1,842.00", "С1: what the client pays without his tax");
   await says("est-own", "Себестоимость −$956.00", "С1: the cost");
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await tid("est-collapse-w").waitFor({ timeout: 5000 });
 
   // С3
-  await h.go("/estimate/new?id=e5530");
+  await require("../estimateLine.cjs").open(h, "e5530");
   await says("est-tot-profit", "Прибыль $1,036.00", "С3: no percent while a cost is not written");
   await says("est-own-missing", "Себестоимость не вписана: 1", "С3: how many");
   await tid("est-own-missing").scrollIntoViewIfNeeded();
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   h.expect((await count("est-own-missing")) === 0, "С3: nothing more is asked");
 
   // С4
-  await h.go("/estimate/new?id=e5531");
+  await require("../estimateLine.cjs").open(h, "e5531");
   await says("est-tot-profit", "Убыток −$114.00 (−6%)", "С4: the loss");
   await tid("est-tot-profit").scrollIntoViewIfNeeded();
   await h.shot("loss");
@@ -84,7 +84,7 @@ exports.run = async (h) => {
   await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
   h.expect(/Прибыль \$886 \(48%\)/.test(await flat("estimate-screen-subtitle")), `С5: the card (${await flat("estimate-screen-subtitle")})`);
   await h.shot("card");
-  await h.go("/estimate/new?id=e5532");
+  await require("../estimateLine.cjs").open(h, "e5532");
   await says("est-tot-profit", "Прибыль $886.00 (48%)", "С5: a signed one — the same");
   await tid("est-own").click();
   await tid("est-own-cost-w").waitFor({ timeout: 3000 });
@@ -104,22 +104,22 @@ exports.run = async (h) => {
   await h.shot("expenses");
   const noPrice = await card("e5536");
   h.expect(/Нет цены/.test(noPrice) && /Расходы \$60(?!\.?\d)/.test(noPrice) && !/Прибыль|Убыток/.test(noPrice), "С7: «Нет цены» — no profit and no loss beside it");
-  await h.go("/estimate/new?id=e5533");
+  await require("../estimateLine.cjs").open(h, "e5533");
   await says("est-tot-profit", "Расходы $60.00", "С7: the bottom says the same");
-  await h.go("/estimate/new?id=e5535");
+  await require("../estimateLine.cjs").open(h, "e5535");
   await says("est-tot-profit", "Убыток −$60.00", "С7: the bottom says the same of a loss");
   const open = await card("e5534");
   h.expect(/Сумма не посчитана/.test(open) && !/Прибыль|Убыток/.test(open), "С7: the sum is not counted — no profit beside it");
   await h.shot("not-counted");
 
   // С6
-  await h.go("/estimate/new?id=e5530");
+  await require("../estimateLine.cjs").open(h, "e5530");
   await tid("est-tot-own").waitFor({ timeout: 8000 });
   await require("../estimateLine.cjs").editorMenu(h, "est-menu-client");
   await tid("est-client-view").waitFor({ timeout: 5000 });
   h.expect(!/выручка|revenue|прибыль|profit|себестоимост|\bcost\b/i.test(await flat("est-client-view")), "С6: the client reads none of it");
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/new?id=e5530");
+  await require("../estimateLine.cjs").open(h, "e5530");
   await p.locator('[data-testid^="est-line-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("est-tot-own").count()) === 0 && !/выручка|прибыль|не вписана/i.test(await h.text()), "С6: the technician — none of it");
 };

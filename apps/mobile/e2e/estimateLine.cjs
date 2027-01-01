@@ -11,6 +11,8 @@ const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
  */
 /** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */
 exports.ready = (h, timeout = 8000) => h.page.getByTestId("est-add-new").or(h.page.getByTestId("est-add")).locator("visible=true").first().waitFor({ timeout });
+/** a saved estimate in its editor — the one place that knows its address (spec 93 §5 р.4: the address changes with the one screen). `query` — «&line=…», «&option=…» */
+exports.open = (h, id, query = "") => h.go(`/estimate/new?id=${encodeURIComponent(id)}${query}`);
 const UNDER = { new: "est-add-new", catalog: "est-add-catalog", section: "est-add-section", template: "est-from-template" };
 exports.press = async (h, kind) => {
   const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");

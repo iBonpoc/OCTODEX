@@ -120,7 +120,7 @@ exports.run = async (h) => {
   await addCustomLine("Вывезти мусор", "150");
   // #5571: saved by itself — the phone's draft is not needed any more, the address is this estimate's
   await p.waitForFunction(() => new URLSearchParams(location.search).get("id") && !JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").length, null, { timeout: 8000 });
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await waitFor(async () => /\/estimate\/[^n/][^/]*$/.test(new URL(p.url()).pathname), "saved: the estimate opens");
   await waitFor(async () => (await stored()).length === 0, "saved: no draft on the phone");
   await h.go(FOR_CLIENT);

@@ -82,7 +82,7 @@ exports.run = async (h) => {
   await tid(`est-line-${id}`).click();
   await openMenu(id);
   await tid(`est-act-catalog-${id}`).click();
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, estBefore, { timeout: 5000 });
   // (the estimate has saved itself before the item was made: wait for the link, the last save)

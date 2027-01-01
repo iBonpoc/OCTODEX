@@ -56,15 +56,15 @@ exports.run = async (h) => {
     const now = new Date().toISOString();
     raw.db.estimates = raw.db.estimates.map((e) => (e.id === "e6" ? { ...e, status: "sent", sentAt: e6.sentAt ?? e6.lastSentAt ?? new Date(Date.now() - 3600e3).toISOString(), savedAt: now, doc: { ...e.doc, savedAt: now } } : e));
     await h.seed(DB, raw);
-    await h.go("/estimate/new?id=e6");
+    await require("../estimateLine.cjs").open(h, "e6");
     await type(`Sent ${lang}`, PHONE);
     const sent = await check(lang, "sent, changed after sending", [/Отправлена · изменена после отправки|Sent · changed after sending|Enviad[oa] · /i], PHONE);
     heights.add(sent.head);
     await h.shot(`sent-${lang}`);
     // «Изменена после отправки · сохранено»: taken back to a draft by «Готово», then edited again
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).find((e) => e.id === "e6")?.status === "draft", null, { timeout: 8000 });
-    await h.go("/estimate/new?id=e6");
+    await require("../estimateLine.cjs").open(h, "e6");
     await type(`Draft ${lang}`, SAVED);
     const draft = await check(lang, "a draft changed after sending", [/Изменена после отправки|Changed after sending|Cambiad[oa] tras el envío/i], SAVED);
     heights.add(draft.head);
