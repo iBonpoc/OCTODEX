@@ -457,6 +457,7 @@
 | `component.toastFlickVelocity` | 0.5 |
 | `component.toastRing` | 2 |
 | `component.backMax` | 220 |
+| `component.guidePictureMax` | 390 |
 | `component.crumbMax` | 160 |
 | `component.dimOpacity` | 0.45 |
 | `component.menuW` | 240 |

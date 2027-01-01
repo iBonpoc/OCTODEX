@@ -27,6 +27,7 @@ import { BROKEN_PREFIX, forgetPendingWrites } from "@/data/persist";
 import { savedCompaniesKey } from "./savedCompanies";
 import { sweepSoon } from "@/data/localFiles";
 import { TRIPS_PREFIX } from "@/features/estimate/catalogTrips";
+import { THUMBTACK_PREFIX } from "@/features/thumbtackKey";
 import { DRAFT_DAYS, DRAFTS_PREFIX, draftWorthKeeping, isEditCtx, type EstimateDraft } from "@/features/estimateDraft";
 
 /** the mark of a sign-out wipe not finished: the person's id */
@@ -40,8 +41,8 @@ export const SIGNOUT_CARDS_KEY = "octo.signoutCards.v1";
 function cacheOf(k: string, me: string, gone: (companyId: string) => boolean, drafts: boolean): "mine" | "legacy" | null {
   // #1662: my drafts of the company (`<company>.<me>`) — only when the person chose to wipe them; never the demo's
   if (k.startsWith(DRAFTS_PREFIX)) return drafts && draftsCompany(k, me) !== null && gone(draftsCompany(k, me)!) ? "mine" : null;
-  if (k.startsWith(TRIPS_PREFIX)) {
-    const company = companyOf(k, TRIPS_PREFIX, me);
+  if (k.startsWith(TRIPS_PREFIX) || k.startsWith(THUMBTACK_PREFIX)) {
+    const company = companyOf(k, k.startsWith(TRIPS_PREFIX) ? TRIPS_PREFIX : THUMBTACK_PREFIX, me);
     return company !== null && gone(company) ? "mine" : null;
   }
   if (!k.startsWith(CLOUD_CACHE_PREFIX) || k === REJECTED_KEY) return null;

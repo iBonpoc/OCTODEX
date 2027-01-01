@@ -9,7 +9,7 @@ vi.mock("../src/cloud/client", () => {
   q.maybeSingle = async () => ({ data: h.row, error: null });
   return { supabase: { from: () => q, rpc: async (...a: unknown[]) => (h.rpc.push(a), { data: { id: "e1", token: "t" }, error: null }) } };
 });
-import { listSignals, oldLink, oldLinkUntil, rotateEndpoint } from "../src/cloud/intakeSettings";
+import { createEndpoint, listSignals, oldLink, oldLinkUntil, rotateEndpoint } from "../src/cloud/intakeSettings";
 
 describe("a webhook's link (#5588)", () => {
   beforeEach(() => void (h.rpc.length = 0));
@@ -17,6 +17,12 @@ describe("a webhook's link (#5588)", () => {
     await rotateEndpoint("e1");
     await rotateEndpoint("e1", { keepOld: true });
     expect(h.rpc).toEqual([["intake_endpoint_rotate", { p_endpoint_id: "e1" }], ["intake_endpoint_rotate", { p_endpoint_id: "e1", p_stop_old: false }]]);
+  });
+  it("made by the Thumbtack screen — with its mark; any other call is the one of before", async () => {
+    await createEndpoint("c1", "webhook", "s1");
+    await createEndpoint("c1", "webhook", "s1", "thumbtack");
+    const was = { p_company_id: "c1", p_kind: "webhook", p_source_id: "s1" };
+    expect(h.rpc).toEqual([["intake_endpoint_create", was], ["intake_endpoint_create", { ...was, p_made_for: "thumbtack" }]]);
   });
   it("what came, by kind; a kind of a newer server is «other»", async () => {
     h.rows = [{ endpoint_id: "e1", kind: "message", at: "2027-01-01T00:00:00Z" }, { endpoint_id: "e1", kind: "booking", at: "2026-12-31T00:00:00Z" }, { endpoint_id: "e1", kind: "unknown", at: "2026-12-30T00:00:00Z", by_old_link: true }];
