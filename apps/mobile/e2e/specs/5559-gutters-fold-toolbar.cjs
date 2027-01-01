@@ -33,7 +33,7 @@ exports.run = async (h) => {
   /** every word of the row whole inside its own place, the places one after another, none under the grip, 44 to the finger */
   const words = async (where) => {
     const bad = await p.evaluate(() => {
-      const f = [...document.querySelectorAll('[data-testid="toolbar-fold"]')].find((e) => e.getClientRects().length), bar = f.closest('[role="toolbar"]').getBoundingClientRect(), grip = document.querySelector('[data-testid="draw-grip"]').getBoundingClientRect(), out = [];
+      const f = [...document.querySelectorAll('[data-testid="toolbar-fold"]')].find((e) => e.getClientRects().length), bar = f.closest('[role="toolbar"]').getBoundingClientRect(), grip = document.querySelector('[data-testid="draw-grip"]')?.getBoundingClientRect() ?? { top: bar.bottom, left: bar.right } /* a phone shows none (#5523) */, out = [];
       const col = bar.height > bar.width;
       const frame = f.querySelector('[data-testid="fold-frame"]')?.getBoundingClientRect();
       if (frame && (frame.left < bar.left || frame.right > bar.right || frame.top < bar.top || frame.bottom > bar.bottom || frame.height < 55 || frame.width < 55)) out.push(`the frame ${JSON.stringify(frame)} is not in the plate`);
@@ -269,7 +269,7 @@ exports.run = async (h) => {
       await words(`${k}, ${c}`);
       await h.shot(`${k}-${c.replace("draw-", "")}`);
       const s = await p.getByTestId("draw-surface").boundingBox();
-      await p.mouse.click(s.x + s.width / 2, s.y + s.height * 0.6);
+      await p.mouse.click(s.x + s.width / 2, s.y + s.height * 0.72); // (clear of a toast, which stands over the column of a side toolbar)
       await folded();
     }
   }

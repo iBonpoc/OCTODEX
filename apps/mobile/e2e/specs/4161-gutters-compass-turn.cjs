@@ -31,7 +31,7 @@ exports.run = async (h) => {
   const A = [b.x + b.width * 0.12, b.y + b.height * 0.24], B = [b.x + b.width * 0.85, b.y + b.height * 0.24], C = [b.x + b.width * 0.85, b.y + b.height * 0.5];
   await stroke(A, B);
   await stroke(B, C);
-  await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.75);
+  await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.6);
   const wide = h.layout.width >= 744;
   await settle(p); // the canvas has measured the compass's corner (its fit keeps clear of it)
   h.expect((await tid("draw-north").count()) === 0 && (await tid("draw-turn").count()) === (wide ? 1 : 0), "a line drawn, north on top: no compass; the turn by 90° — from 820");

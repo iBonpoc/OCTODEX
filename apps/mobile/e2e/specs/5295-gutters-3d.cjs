@@ -172,7 +172,10 @@ exports.run = async (h) => {
   await tid("quick-length-apply").first().click();
   const toast = tid("toast").filter({ hasText: "Downspout стало" }).first();
   await step(async () => (await toast.count()) > 0, "«Downspout стало 2 · Вернуть»");
-  await toggle3(p);
+  // into 3D by «⋯» (#5523) with the clock in hand: the menu opens and goes by its steps too
+  await tid("draw-who").first().getByRole("button").click();
+  await step(async () => (await tid("draw-who-3d").count()) > 0, "«⋯» opens");
+  await tid("draw-who-3d").first().click();
   await step(async () => Object.keys(await pipes()).length > 1, "3D: both downspouts are there");
   const bright = await pipes(), added = Object.keys(bright).find((id) => id !== one), spot = await mid(added);
   await p.mouse.click(spot.x, spot.y);
