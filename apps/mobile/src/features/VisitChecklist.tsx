@@ -23,6 +23,7 @@ import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
 import { RequiredMark } from "@/ui/requiredMark";
 import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 /** the checklist card of a visit at work (or an inspection on site) */
 /** `adding` — the «Свой пункт» field (the visit screen opens it from «⋯»: at work the card is just the ticks, K6) */
@@ -203,12 +204,11 @@ export function MissingSheet({ v, missing, open, onFill, onSkip, step, onShootAf
           {t("chk.sheetHint")}
         </T>
         <SheetFooter>
-          <View testID="chk-fill">
-              <Button label={t("chk.fill")} variant="primary" full onPress={onFill} />
-            </View>
-          <View testID="chk-skip">
-            <Button label={t("chk.skip")} variant="secondary" full onPress={onSkip} />
-          </View>
+          <ButtonPair
+            ids={{ main: "chk-fill", second: "chk-skip" }}
+            main={{ label: t("chk.fill"), onPress: onFill }}
+            second={{ label: t("chk.skip"), variant: "secondary", onPress: onSkip }}
+          />
         </SheetFooter>
       </View>
     </Sheet>

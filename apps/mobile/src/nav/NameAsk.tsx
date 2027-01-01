@@ -17,6 +17,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 const QUIET = /^\/(auth|p|f|legal)(\/|$)/;
 
@@ -55,8 +56,10 @@ export function NameAsk() {
         </T>
         <TextField type="name" label={t("profile.name.label")} value={name} onChangeText={setName} onSubmit={name.trim() ? save : undefined} testID="name-ask-field" />
         <SheetFooter>
-          <Button testID="name-ask-save" label={t("profile.name.save")} variant="primary" full onPress={save} />
-          <Button testID="name-ask-later" label={t("profile.name.later")} variant="ghost" full onPress={close} />
+          <ButtonPair
+            main={{ testID: "name-ask-save", label: t("profile.name.save"), onPress: save }}
+            second={{ testID: "name-ask-later", label: t("profile.name.later"), variant: "ghost", onPress: close }}
+          />
         </SheetFooter>
       </View>
     </Sheet>
