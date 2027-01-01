@@ -23,15 +23,14 @@ export function DashedFrame({ testID }: { testID?: string }) {
 }
 
 /** the mark of a hidden line: the crossed eye and «Скрыто от клиента» on their own ground (#5146 А12, DS §8.3) */
-export function HiddenMark({ label, testID }: { label: string; testID?: string }) {
+export function HiddenMark({ label, testID, wrap }: { label: string; testID?: string; /** a narrow row with a sum beside it: the words go on under themselves, never over the sum */ wrap?: boolean }) {
   const { c } = useTheme();
   return (
-    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", maxWidth: "100%", gap: space[1], paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.filter, backgroundColor: c.surf3 }}>
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", ...(wrap ? { maxWidth: "100%" as const } : {}), gap: space[1], paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.filter, backgroundColor: c.surf3 }}>
       <View style={{ flexShrink: 0 }}>
         <Icon name="eyeOff" s={size.iconSm} color={c.ink} />
       </View>
-      {/* no room in the row — the words go on under themselves, never over the sum beside them */}
-      <View style={{ flexShrink: 1 }}>
+      <View style={{ flexShrink: wrap ? 1 : 0 }}>
         <T v="caption">{label}</T>
       </View>
     </View>

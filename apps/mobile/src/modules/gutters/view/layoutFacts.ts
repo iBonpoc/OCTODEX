@@ -129,7 +129,7 @@ function isOf(at: Readonly<Record<string, string>>): Is | undefined {
 
 const hiddenLine = (l: CustomLine) => l.clientVisible === false && l.unitPriceCents === 0; // (one with a price is a visible one: the engine's rule)
 /** the client does not read it: hidden at $0, or with a price — «Other materials» (#5571) */
-const unread = (l: CustomLine) => hiddenLine(l) || isBundled(l);
+export const unread = (l: CustomLine) => hiddenLine(l) || isBundled(l);
 
 /** «lf», «LF», «FT » are feet as well */
 const unitOf = (u: unknown) => { const x = String(u ?? "").trim().toLowerCase().replace(/\.$/, ""); return x === "lf" ? "ft" : x; };

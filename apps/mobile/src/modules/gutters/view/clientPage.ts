@@ -15,15 +15,16 @@ import type { ModuleNote, PageCopy } from "../../registry";
 import type { ElementRow, MeasurementRow } from "../canvas/model";
 import { traced } from "../canvas/planSide";
 import { drawnNow, rowsIn } from "../canvas/readDrawing";
-import { KEY } from "../deletedLines";
-import { appendixIdOf } from "../docAppendix";
+import { countsIn, KEY } from "../deletedLines";
+import { appendixIdOf, appendixOfLines, keptKeys, saysRest } from "../docAppendix";
 import { docWho, joinAddress } from "../docWho";
 import { clientLangOf, measurementIdsOf, pageIdOf } from "../estimateLink";
 import { linesVersion } from "../estimateVersion";
-import type { Drawing } from "../geometry";
-import { readRules, readUse, rulesOfVersion } from "../settings";
+import { computeGutterParts } from "@octo/estimating-engine";
+import { toMeasurement, type Drawing } from "../geometry";
+import { readLenFormat, readRules, readUse, rulesOfVersion } from "../settings";
 import { uuidV5 } from "../uuid5";
-import { diffLine, factLines, layoutDiffs, layoutFacts, type Counted, type Diff } from "./layoutFacts";
+import { diffLine, factLines, layoutDiffs, layoutFacts, unread, type Counted, type Diff } from "./layoutFacts";
 import { ownFrame, photoCrop, photoShape, type PhotoCrop } from "./photoCrop";
 import { photoPages } from "./photoPage";
 import { remembered } from "./remembered";
@@ -119,6 +120,35 @@ export function pageChoice(db: DB, e: Est): { choice: DrawingPage; fits: boolean
 }
 
 /**
+ * #5571: the «Materials» lists of the estimate by its lines of now: a part whose line is kept from the client is not named there — «Other materials». A list of lines he reads all
+ * of is left as it was written. All of them kept — no list; shown again — it is back. The drawing is not on this phone: a list that may name what is hidden now goes.
+ */
+function listsOf(db: DB, e: Est, was: DocAttachPage[], here: readonly Thing[], prev: Estimate | undefined): DocAttachPage[] {
+  const linesOf = (d: EstimateDoc | null | undefined) => (d?.options ?? []).flatMap((o) => (Array.isArray(o?.lines) ? o.lines : [])), now = linesOf(e.doc), before = linesOf(prev?.doc);
+  const settings = db.company?.modules?.[KEY]?.settings, fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
+  const made = (x: Thing, lines: typeof now) => {
+    const how = countedOf(db, e, x.m.id);
+    return appendixOfLines(x.m.id, tFor(clientLangOf(db, x.m)) as Parameters<typeof appendixOfLines>[1], computeGutterParts(toMeasurement(x.drawing, how.corner), how.rules).parts, lines, fmt, x.drawing.runs);
+  };
+  const out = was.flatMap((p): DocAttachPage[] => {
+    const mid = typeof p?.id === "string" && p.id.startsWith(appendixIdOf("")) ? p.id.slice(appendixIdOf("").length) : undefined;
+    if (mid === undefined) return [p];
+    // let go of its measurement, a line says nothing of its part any more: any hidden material may be on the list
+    const kept = now.some((l) => countsIn(l, mid)) ? keptKeys(now, mid) : now.filter((l) => unread(l) && l.group === "material").map((l) => l.id);
+    if (!kept.length && !saysRest(p)) return [p];
+    const x = here.find((y) => y.m.id === mid);
+    if (x) { const page = made(x, now); return page ? [page] : []; }
+    return !kept.length || (saysRest(p) && same(kept, keptKeys(before, mid))) ? [p] : [];
+  });
+  if (readUse(settings).appendixEstimate) for (const x of here) {
+    if (out.length >= PAGE_LIMITS.pages || out.some((p) => p?.id === appendixIdOf(x.m.id)) || !keptKeys(before, x.m.id).length || made(x, before)) continue;
+    const page = made(x, now);
+    if (page) out.push(page);
+  }
+  return out;
+}
+
+/**
  * The document with its pages as they should be now; the same object — nothing changes. A page of ours stands only while it is true:
  *  - its drawing is here and of the estimate's house — it is made anew; of another house — it goes;
  *  - its measurement has no line in the estimate any more (deleted, let go of) — it goes, with its «Only the marked edges are included»;
@@ -128,8 +158,9 @@ export function pageChoice(db: DB, e: Est): { choice: DrawingPage; fits: boolean
  * of the other options.
  */
 export function estimatePages(db: DB, e: Est, on = true): EstimateDoc {
-  const doc = e.doc!, was: DocAttachPage[] = Array.isArray(doc.pages) ? doc.pages : [], ids = measurementIdsOf(e as Pick<Estimate, "doc">);
+  const doc = e.doc!, saved: DocAttachPage[] = Array.isArray(doc.pages) ? doc.pages : [], ids = measurementIdsOf(e as Pick<Estimate, "doc">);
   const here = on ? drawnOf(db, e) : [], own = here.filter((x) => ofThisHouse(db, e, x.m)), prev = e.id ? db.estimates.find((x) => x.id === e.id) : undefined;
+  const was = listsOf(db, e, saved, here, prev), all = doc.options.flatMap((o) => o.lines);
   const lines = (d: EstimateDoc, mid: string) => factLines(d, mid).map(([, ...rest]) => rest);
   const asSaved = (mid: string) => !!prev?.doc && prev.customerId === e.customerId && prev.propertyId === e.propertyId && same(lines(prev.doc, mid), lines(doc, mid));
   const mine = new Map(own.map((x) => [x.m.id, built(db, e, x, drawingPageOf(doc, cutOf(x) !== null))]));
@@ -137,7 +168,7 @@ export function estimatePages(db: DB, e: Est, on = true): EstimateDoc {
   const others = was.filter(stays);
 
   // how many of each: one, then what is left after the lists
-  const wanted = on && readUse(db.company?.modules?.[KEY]?.settings).appendixEstimate ? own.filter((x) => !was.some((p) => p?.id === appendixIdOf(x.m.id))).length : 0;
+  const wanted = on && readUse(db.company?.modules?.[KEY]?.settings).appendixEstimate ? own.filter((x) => !was.some((p) => p?.id === appendixIdOf(x.m.id)) && !keptKeys(all, x.m.id).length).length : 0;
   const n = new Map<string, number>();
   let room = Math.max(0, PAGE_LIMITS.pages - others.length);
   for (const [mid, ps] of mine) if (ps.length && room) { n.set(mid, 1); room--; }
@@ -155,7 +186,7 @@ export function estimatePages(db: DB, e: Est, on = true): EstimateDoc {
   // whose photo it is stays as it was first said: another estimate's choice changes nothing under this one's
   const source = doc.drawingSource === undefined && own.some((x) => pages.some((p) => isPageOf(p.id, x.m.id) && p.photo && p.photo.file !== NO_PHOTO)) ? drawingSourceOf(doc, db.estimates) : undefined;
   // (as values: the server gives the keys back in an order of its own)
-  if (same(pages, was)) return source ? { ...doc, drawingSource: source } : doc;
+  if (same(pages, saved)) return source ? { ...doc, drawingSource: source } : doc;
   const { pages: _p, ...rest } = doc;
   return { ...rest, ...(pages.length ? { pages } : {}), ...(source ? { drawingSource: source } : {}) };
 }

@@ -22,6 +22,12 @@ import { toElements, DEFAULT_RUN_ATTRS } from "../src/modules/gutters/canvas/mod
 import { appendixDropped, appendixPage, gutterDocPages } from "../src/modules/gutters/docAppendix";
 import { withPageId } from "../src/modules/gutters/estimateLink";
 import { sampleJob } from "../src/modules/gutters/prices";
+import { linesFromParts } from "../src/modules/gutters/estimate";
+import { GUTTER_PARTS_VERSION } from "@octo/estimating-engine";
+import { toMeasurement } from "../src/modules/gutters/geometry";
+import { partName } from "../src/modules/gutters/prices";
+import { toRulesOverride } from "../src/modules/gutters/settings";
+import { estimatePages } from "../src/modules/gutters/view/clientPage";
 import { tFor } from "../src/i18n/translate";
 
 const parts = computeGutterParts(sampleJob({})).parts;
@@ -202,5 +208,85 @@ describe("unit:docAppendix — never dropped in silence (rule 33)", () => {
     // #4495: the estimate's appendix is off by default — a full document says nothing of it
     expect(appendixDropped(est([page("a"), page("b"), page("c"), page("d")]), co())).toBeUndefined();
     expect(appendixDropped(est([page("a"), page("b"), page("c"), page("d")]), co({ v: 1, use: { appendixEstimate: false } }))).toBeUndefined();
+  });
+});
+
+/** #5571 (founder 31.12: «клиент видит Other»): a part of a line kept from the client is not named in the list */
+describe("unit:docAppendix — a line hidden from the client (#5571)", () => {
+  const ID = "m1", LIST = `gutters:materials:${ID}`;
+  const run = { id: "r1", a: [0, 0], b: [1200, 0], lengthIn: 1200, attrs: DEFAULT_RUN_ATTRS };
+  const downspouts = [{ id: "d1", runId: "r1", atIn: 200, shape: "rect", size: "2x3", dsStyle: "plain", material: "aluminum", color: "white", bottom: { kind: "extension", lengthIn: 48 } }];
+  const elements = toElements({ runs: [run], downspouts } as never, ID);
+  type L = { id: string; name: string; bundled?: true; clientVisible?: boolean; unitPriceCents: number; group: string; source: { key: string; measurementId?: string } };
+  /** the draft of the drawing, every material with a price; `hide` — how its lines are kept */
+  const world = (hide: (l: L) => object = () => ({}), use: object = { appendixEstimate: true }) => {
+    const db = makeSeed(), job = db.jobs.find((j) => j.customerId)!;
+    db.company = { ...db.company!, modules: { gutters: { enabled: true, unlimited: true, settings: { v: 1, use } as never, rowVersion: 0 } } };
+    const counted = computeGutterParts(toMeasurement({ runs: [run], downspouts } as never), toRulesOverride({ v: 1, use })).parts;
+    let n = 0;
+    const lines = linesFromParts(counted, [], (p) => partName(tFor("en"), p), () => `l${n++}`, "rev", ID, "2026-12-31T00:00:00Z", GUTTER_PARTS_VERSION)
+      .map((l) => ({ ...l, unitPriceCents: 100 })).map((l) => ({ ...l, ...hide(l as unknown as L) })) as unknown as L[];
+    job.estimateId = "e1";
+    const row = { id: ID, propertyId: job.propertyId, title: "", status: "ready", accuracy: "tape", updatedAt: "2026-12-31T00:00:00Z" };
+    const data = { measurements: [row], elements, revisions: [] };
+    db.moduleData = { gutters: data } as never;
+    const doc = { options: [{ id: "o1", name: "O", lines }], settings: {} };
+    const est = { id: "e1", customerId: job.customerId!, propertyId: job.propertyId, title: "E", totalCents: 0, status: "draft", doc } as unknown as Estimate;
+    db.estimates = [est];
+    const invoice = (lang: "en" | "es" | "ru" = "en") => gutterDocPages({ job, lang }, db, data)[0];
+    const full = appendixPage(LIST, tFor("en"), counted, "ftin", [run] as never)!;
+    /** the draft saved with these pages, the lines as `to` */
+    const saved = (pages: unknown[], to = lines) => { const d = { ...doc, options: [{ ...doc.options[0]!, lines: to }], pages } as never; return estimatePages(db, { ...est, doc: d }).pages?.find((p) => p.id === LIST); };
+    return { db, est, lines, invoice, full, saved };
+  };
+  const isPart = (l: L) => !/work=/.test(l.source.key), isPipe = (l: L) => /part=downspout\b/.test(l.source.key), isGutter = (l: L) => /part=gutter\b/.test(l.source.key);
+  const REST = ["Other materials", "", ""];
+
+  for (const [how, mark] of [["with a price", { bundled: true }], ["at $0", { unitPriceCents: 0, clientVisible: false }]] as const) {
+    it(`hidden ${how}: not in the invoice's list — one «Other materials» with no number, in his language; the rest as it was`, () => {
+      const open = world().invoice()!, w = world((l) => (isPipe(l) || isGutter(l) ? mark : {})), page = w.invoice()!;
+      const names = open.rows!.filter((r) => r.length === 3).map((r) => r[0]!), left = page.rows!.filter((r) => r.length === 3).map((r) => r[0]!);
+      const gone = names.filter((n) => !left.includes(n));
+      expect(gone).toHaveLength(2);
+      expect(gone.sort()).toEqual(["Downspout", "Gutter"]);
+      expect(page.rows!.at(-1)).toEqual(REST);
+      expect(page.rows!.filter((r) => r[0] === REST[0])).toHaveLength(1);
+      expect(left.filter((n) => n !== REST[0])).toEqual(names.filter((n) => !gone.includes(n)));
+      expect(w.invoice("es")!.rows!.at(-1)![0]).toBe("Otros materiales");
+      expect(w.invoice("ru")!.rows!.at(-1)![0]).toBe("Прочие материалы");
+    });
+  }
+  it("all of them hidden — no list; only a work hidden — the list as it was", () => {
+    expect(world((l) => (isPart(l) ? { bundled: true } : {})).invoice()).toBeUndefined();
+    expect(world((l) => (isPart(l) ? {} : { bundled: true })).invoice()).toEqual(world().invoice());
+  });
+  it("the hidden line is of a size the drawing has no more: the gutter of now is not named either", () => {
+    const w = world((l) => (isGutter(l) ? { bundled: true, source: { ...l.source, key: l.source.key.replace(/size=[^|]*/, "size=7") } } : {}));
+    expect(w.invoice()!.rows!.some((r) => r.length === 3 && r[0] === "Gutter")).toBe(false);
+    expect(w.invoice()!.rows!.at(-1)).toEqual(REST);
+  });
+  it("the estimate's own list follows the lines at every save: hidden, all hidden, shown again", () => {
+    const { lines, full, saved, db, est } = world();
+    expect(saved([full]), "nothing hidden — the very list").toBe(full);
+    const some = lines.map((l) => (isPipe(l) ? { ...l, bundled: true as const } : l)), all = lines.map((l) => (isPart(l) ? { ...l, bundled: true as const } : l));
+    const cut = saved([full], some)!;
+    expect(cut.rows!.at(-1)).toEqual(REST);
+    expect(cut.rows!.some((r) => r.length === 3 && r[0] === "Downspout")).toBe(false);
+    expect(saved([cut], some), "saved again — the same").toEqual(cut);
+    expect(saved([cut], lines)!.rows, "shown again").toEqual(full.rows);
+    expect(saved([full], all)).toBeUndefined();
+    db.estimates = [{ ...est, doc: { ...est.doc!, options: [{ ...est.doc!.options[0]!, lines: all as never }] } }];
+    expect(saved([], lines)!.rows, "all shown again: the list is back").toEqual(full.rows);
+    expect(appendixDropped({ doc: { ...est.doc!, options: [{ ...est.doc!.options[0]!, lines: all as never }], pages: [1, 2, 3, 4] as never } }, db), "no list of hidden lines is no list that did not fit").toBeUndefined();
+  });
+  it("the drawing is not on this phone: a list that may name what is hidden now goes; one already cut stays", () => {
+    const { lines, full, saved, db, est } = world(), some = lines.map((l) => (isPipe(l) ? { ...l, bundled: true as const } : l)), cut = saved([full], some)!;
+    db.moduleData = {} as never;
+    expect(saved([full])).toBe(full);
+    expect(saved([full], some)).toBeUndefined();
+    db.estimates = [{ ...est, doc: { ...est.doc!, options: [{ ...est.doc!.options[0]!, lines: some as never }] } }];
+    expect(saved([cut], some)).toBe(cut);
+    // let go of the measurement: the line says no part any more
+    expect(saved([full], some.map(({ source: _s, ...l }) => l) as never)).toBeUndefined();
   });
 });

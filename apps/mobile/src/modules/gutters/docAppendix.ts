@@ -9,11 +9,12 @@
  * made or updated (`makeEstimate`, the setting «in the estimate»); the INVOICE's pages are asked by the core when it prints
  * (`ModuleDef.docPages`, the setting «in the invoice»). Both are on by default.
  */
-import { computeGutterParts, type PartQty } from "@octo/estimating-engine";
+import { computeGutterParts, type CustomLine, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, Job } from "@/data/types";
+import { restName } from "@/features/clientLayout";
 import { PAGE_LIMITS, type DocAttachPage } from "@/features/docPages";
 import type { DictKey } from "@/i18n";
-import { tFor, type DocLang } from "@/i18n/translate";
+import { DOC_LANGS, tFor, type DocLang } from "@/i18n/translate";
 import type { LenFormat } from "./canvas/format";
 import { drawingOf, rowsIn } from "./canvas/readDrawing";
 import { countable } from "./canvas/undecided";
@@ -22,9 +23,12 @@ import { toMeasurement, type DrawnRun } from "./geometry";
 import { partViewBefore, partViewBoxEra } from "./prices/legacyNames";
 import { aboutOf } from "./photoParts";
 import { linesVersion } from "./estimateVersion";
-import { jobMeasurements } from "./purchase";
+import { countsIn, sourceOf } from "./deletedLines";
+import { bandKeyOf, matchAttrs, matchKey } from "./prices";
+import { jobMeasurements, signedOption } from "./purchase";
 import { readLenFormat, readRules, readUse, rulesOfVersion } from "./settings";
-import { partGroups } from "./view/spec";
+import { unread } from "./view/layoutFacts";
+import { partGroups, stickKey } from "./view/spec";
 import { KEY } from "./data";
 import { moduleActive } from "../registry";
 
@@ -33,12 +37,36 @@ type Tr = (key: DictKey, params?: Record<string, string | number>) => string;
 /** the id of a measurement's appendix page in the estimate's document (next to its drawing's page, `pageIdOf`) */
 export const appendixIdOf = (measurementId: string) => `${KEY}:materials:${measurementId}`;
 
-/** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price */
-export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = [], view?: Parameters<typeof partGroups>[4]): DocAttachPage | undefined {
+/** what part a line's key names; a work — none */
+const partOfKey = (key: string): string | undefined => key.split("|").find((x) => x.startsWith("part="))?.slice(5);
+/** the materials of this measurement kept from the client (hidden at $0 or with a price, #5571), by their lines' keys */
+export const keptKeys = (lines: readonly CustomLine[], measurementId: string): string[] =>
+  [...new Set(lines.filter((l) => unread(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key).filter((k): k is string => typeof k === "string" && !!partOfKey(k)))].sort();
+/**
+ * #5571: the part is of a line the client does not read — its name is not on the list either. Hidden in one option is hidden: the list is one for all of them. A line whose
+ * very part the drawing has no more (another size since, a colour chosen) keeps back every part of its kind that no line he reads is of: a name too few, never one too many.
+ */
+function keptPart(parts: readonly PartQty[], lines: readonly CustomLine[], measurementId: string): ((p: PartQty) => boolean) | undefined {
+  const keys = new Set(keptKeys(lines, measurementId));
+  if (!keys.size) return undefined;
+  const has = (p: PartQty) => { const k = matchKey(p), band = bandKeyOf(k); return keys.has(k) || (!!band && keys.has(band)); };
+  const there = new Set(parts.flatMap((p) => { const k = matchKey(p); return [k, bandKeyOf(k) ?? k]; }));
+  const kinds = new Set([...keys].filter((k) => !there.has(k)).map(partOfKey));
+  const read = new Set(lines.filter((l) => !unread(l) && countsIn(l, measurementId)).map((l) => sourceOf(l)?.key));
+  const pipes = new Set(parts.filter((p) => has(p) && p.section === "downspouts" && !p.attrs.part).map((p) => stickKey(p.attrs)));
+  return (p) => has(p) || (kinds.has(matchAttrs(p).part) && !read.has(matchKey(p))) || (!!p.attrs.stickIn && pipes.has(stickKey(p.attrs)));
+}
+
+/** the page of what goes on the house, or none when there is nothing to say; no order-only part, no price. What is kept from the client (`kept`) is one «Other materials»
+ *  with no number (#5571); nothing else is on the list — no page */
+export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: LenFormat = "ftin", /** the gutters drawn: read off a photo — «≈» at their feet and one line (#3557) */ runs: readonly DrawnRun[] = [], view?: Parameters<typeof partGroups>[4], kept?: (p: PartQty) => boolean): DocAttachPage | undefined {
   // materials only: the work (install, haul) is the estimate's lines, never a part that goes on the house
-  const groups = partGroups(t, parts.filter((p) => p.kind !== "labor" && p.section !== "labor"), fmt, aboutOf(runs), view)
+  const said = (ps: readonly PartQty[]) => partGroups(t, ps, fmt, aboutOf(runs), view)
     .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.buy) }))
     .filter((g) => g.rows.length);
+  const goods = parts.filter((p) => p.kind !== "labor" && p.section !== "labor");
+  const groups = said(kept ? goods.filter((p) => !kept(p)) : goods);
+  const rest = kept && said(goods.filter(kept)).length ? [[restName("material", t), "", ""]] : [];
   if (!groups.length) return undefined;
   return {
     id,
@@ -48,9 +76,14 @@ export function appendixPage(id: string, t: Tr, parts: readonly PartQty[], fmt: 
     h: 1,
     items: [],
     head: [t("mod.gutters.docAppx.item"), t("mod.gutters.docAppx.details"), t("mod.gutters.docAppx.qty")],
-    rows: groups.flatMap((g) => [[g.title], ...g.rows.map((r) => [r.title, r.props.join(" · "), r.qty])]),
+    rows: [...groups.flatMap((g) => [[g.title], ...g.rows.map((r) => [r.title, r.props.join(" · "), r.qty])]), ...rest],
   };
 }
+/** …of a measurement, by the lines of the estimate */
+export const appendixOfLines = (id: string, t: Tr, parts: readonly PartQty[], lines: readonly CustomLine[], ...[fmt, runs, view]: [LenFormat?, (readonly DrawnRun[])?, Parameters<typeof partGroups>[4]?]): DocAttachPage | undefined =>
+  appendixPage(appendixIdOf(id), t, parts, fmt, runs, view, keptPart(parts, lines, id));
+/** the list already says «Other materials» */
+export const saysRest = (page: Pick<DocAttachPage, "rows">): boolean => (page.rows ?? []).some((r) => r.length === 3 && !r[1] && !r[2] && DOC_LANGS.some((l) => r[0] === restName("material", tFor(l))));
 
 /** the invoice's pages (`ModuleDef.docPages`): one appendix page for each measurement of the job's estimate, in the client's language */
 export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: string }, db: DB, data: unknown): DocAttachPage[] {
@@ -73,7 +106,7 @@ export function gutterDocPages(x: { job: Job; lang: DocLang; invoiceKind?: strin
     if (!d.runs.length) return [];
     // #5457, #5538: what was signed before a renaming is listed in the words it was signed with
     const words = wordsOf((est?.doc?.options ?? []).flatMap((o) => o.lines).filter((l) => (l.source as { measurementId?: unknown } | undefined)?.measurementId === id));
-    const page = appendixPage(`${KEY}:materials:${id}`, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), fmt, d.runs,
+    const page = appendixOfLines(id, t, countable(computeGutterParts(toMeasurement(d, { method }), rulesOfVersion(settings, linesVersion(est, id))).parts), signedOption(est)?.lines ?? [], fmt, d.runs,
       words === "now" ? undefined : words === "box" ? partViewBoxEra(x.lang) : partViewBefore(x.lang));
     return page ? [page] : [];
   });
@@ -94,5 +127,8 @@ export function appendixDropped(e: Pick<Estimate, "doc">, db: Pick<DB, "company"
     const src = (l as { source?: { module?: unknown; measurementId?: unknown } }).source;
     if (src?.module === KEY && typeof src.measurementId === "string") ids.add(src.measurementId);
   }
-  return [...ids].find((id) => !have.has(appendixIdOf(id)));
+  // (#5571: all its materials are kept from the client — there is no list of them, and nothing did not fit)
+  const all = (e.doc?.options ?? []).flatMap((o) => o.lines);
+  const silent = (id: string) => keptKeys(all, id).length > 0 && !all.some((l) => countsIn(l, id) && !unread(l) && partOfKey(String(sourceOf(l)?.key)));
+  return [...ids].find((id) => !have.has(appendixIdOf(id)) && !silent(id));
 }

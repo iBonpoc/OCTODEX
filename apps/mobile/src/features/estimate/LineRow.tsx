@@ -264,7 +264,7 @@ function LineRowView(p: LineRowProps) {
   const chipsOf = (withOptional: boolean) => (
     <>
       {hidden ? (
-        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} />
+        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} wrap={open} />
       ) : null}
       {spend !== null ? (
         <View testID={`est-spend-${l.id}`}>
