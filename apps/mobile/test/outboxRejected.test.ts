@@ -1,12 +1,16 @@
 /** A money change the server refused stays visible (docs/specs/23 §3): what is kept, where it opens, «Требует внимания». */
 import { describe, expect, it } from "vitest";
 import type { Op } from "../src/cloud/ops";
-import { dropSettingsOps, freshRejected, REJECTED_KEEP_MS, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "../src/data/outboxRejected";
+import { dropSettingsOps, freshRejected, keepRejected, madeOver, REJECTED_KEEP_MS, REJECTED_KEY, rejectedMine, rejectedOf, rejectedOthers, settingsRejected, type RejectedOp } from "../src/data/outboxRejected";
 import { wipedOnDelete } from "../src/data/outboxOwner";
 import type { DB } from "../src/data/types";
 import { MONEY_KINDS } from "../src/data/syncLink";
 import type { OwnedItem } from "../src/data/outboxOwner";
 import { attentionHref, buildAttention, rejectedHint } from "../src/features/attention";
+import { coalesceAt, coalesced } from "../src/data/outboxCoalesce";
+import { rebaseEstimateSaves } from "../src/data/estimateBase";
+import { cardsWaiting, heldBack } from "../src/data/refusedHandover";
+import { ownCard, refusedSaves } from "../src/features/estimate/autosave";
 import { isDeviceKey } from "../src/features/deleteAccount";
 import { makeSeed } from "../src/data/seed";
 
@@ -176,5 +180,96 @@ describe("unit:outboxRejected — a module's settings changed by someone else fi
     const [card] = settingsRejected([], "gutters", 1, "conflict", NOW, me);
     expect(rejectedHint(card!, "director")).toBe("sync.rejected.settingsHint");
     expect(rejectedHint({ what: "module", href: "/company/modules", kind: "module.op" }, "director")).toBe("sync.rejected.moduleHint");
+  });
+});
+
+/**
+ * #5618. С1. ДАНО карточка с правками, которых больше нигде нет КОГДА отказ других правок той же сметы ТОГДА обе на месте.
+ * С2. ДАНО две записи в очереди подряд КОГДА обе отклонены ТОГДА карточка одна, с последней.
+ * С3. ДАНО те же правки отклонены ещё раз ТОГДА второй карточки нет.
+ * С4. ДАНО клиент или лид в Корзине ТОГДА то же самое.
+ */
+describe("unit:outboxRejected — a refused save of an estimate never takes off the edits of another one (#5618)", () => {
+  const EST = "11111111-1111-4111-8111-111111111111", CU = "22222222-2222-4222-8222-222222222222";
+  const save = (id: string, qty: string, sec: number, extra: object = {}): OwnedItem =>
+    item({ k: "estimate.save", id: EST, versionId: `v-${id}`, base: { versionId: "v", rowVersion: 1 }, customerId: CU, propertyId: "p", title: "T", costs: {}, doc: { options: [{ id: "o", name: "Good", lines: [{ id: "l", quantity: qty }] }], settings: {}, savedAt: `2026-11-07T10:00:${String(sec).padStart(2, "0")}.000Z` }, ...extra } as unknown as Op, { id });
+  const trash = [`customer_in_trash: ${CU}`, "customer_in_trash"] as const;
+  const gone = ["refused", "property_deleted"] as const;
+  const qty = (r: RejectedOp) => ((r.estimateEdit ?? (r.again!.op as unknown as { doc: unknown })) as { doc: { options: { lines: { quantity: string }[] }[] } }).doc.options[0]!.lines[0]!.quantity;
+  const refuse = (list: RejectedOp[], it0: OwnedItem, [error, hint]: readonly [string, string], n = 0) => keepRejected(list, rejectedOf(it0, error, NOW + n, me, hint)!, NOW + n);
+  for (const [name, no] of [["the address is deleted", gone], ["С4 the client is in «Корзина»", trash], ["another client there", ["x", "estimate_client_changed"]], ["an unknown reason", ["x", "bad_value"]], ["another phone was first", ["x", "row_version_conflict"]], ["signed meanwhile", ["x", "estimate_signed_meanwhile"]]] as const) {
+    it(`С1 ${name}: other edits are refused later — both cards stay, each opens from its estimate`, () => {
+      const list = refuse(refuse([], save("q1", "77", 1), no), save("q2", "84", 30), no, 1);
+      expect(list.map(qty)).toEqual(["77", "84"]);
+      expect(refusedSaves(list, EST)).toHaveLength(2);
+      expect(new Set(list.map((r) => r.id)).size).toBe(2);
+    });
+    it(`С3 ${name}: the same edits refused again, the same save refused again — one card`, () => {
+      const list = refuse(refuse(refuse([], save("q1", "77", 1), no), save("q2", "77", 30), no, 1), save("q2", "77", 30), no, 2);
+      expect(list.map(qty)).toEqual(["77"]);
+      expect(list[0]!.at).toBe(new Date(NOW + 2).toISOString());
+    });
+    it(`С2 ${name}: the later save waited in the queue — made over the refused one: one card, the last edits; also when one more was folded into it`, () => {
+      const first = refuse([], save("q1", "77", 1), no);
+      const [next] = madeOver([save("q2", "84", 2)], save("q1", "77", 1), [first[0]!.id], me);
+      const second = refuse(first, next!, no, 1);
+      expect(second.map(qty)).toEqual(["84"]);
+      expect(refuse(first, coalesced(next!, save("q3", "90", 3)), no, 1).map(qty)).toEqual(["90"]);
+      // …and a third one over both: also when the card of the first is still there
+      const [third] = madeOver([save("q4", "91", 4)], next!, [second[0]!.id], me);
+      expect(refuse([...first, ...second], third!, no, 2).map(qty)).toEqual(["91"]);
+    });
+  }
+  it("С1 only what was surely made over it is marked: not an earlier save, another estimate's, another person's, one behind a change of the client", () => {
+    const at = (x: OwnedItem) => madeOver([x], save("q1", "77", 5), ["card"], me)[0]!.over;
+    expect(at(save("q2", "84", 6))).toEqual(["card"]);
+    expect(at(save("q2", "84", 4))).toBeUndefined();
+    expect(at(save("q2", "84", 6, { id: CU }))).toBeUndefined();
+    expect(at({ ...save("q2", "84", 6), owner: { userId: "u2", companyId: "c1" } })).toBeUndefined();
+    expect(madeOver([save("q2", "84", 6)], save("q1", "77", 5, { clientFrom: { customerId: "other", propertyId: "p" } }), ["card"], me)[0]!.over).toBeUndefined();
+  });
+  it("С1 a save sent again from a card was not on the screen: what is typed after it is not made over it, never folded into it, and meets it as another phone's", () => {
+    const again = { ...save("q1", "77", 1), resent: "card-1", marksTried: true as const };
+    const typed = { ...save("q2", "84", 30), marksTried: true as const };
+    for (const no of [gone, ["x", "row_version_conflict"]] as const) {
+      const first = refuse([], again, no);
+      const [next] = madeOver([typed], again, first.map((r) => r.id), me);
+      expect(refuse(first, next!, no, 1).map(qty)).toEqual(["77", "84"]);
+    }
+    expect(coalesceAt([again], typed.op, me, null)).toBe(-1);
+    expect(coalesceAt([{ ...again, resent: undefined }], typed.op, me, null)).toBe(0);
+    const now = { versionId: "v", rowVersion: 2 }, from = { versionId: "v", rowVersion: 1 };
+    const base = (x: OwnedItem) => (x.op as { base?: object }).base;
+    expect(rebaseEstimateSaves([typed], me, EST, now, from, again).map(base)).toEqual([from]);
+    expect(rebaseEstimateSaves([typed], me, EST, now, from, save("q0", "1", 0)).map(base)).toEqual([now]);
+    // the changes of one card follow one another
+    expect(rebaseEstimateSaves([{ ...typed, resent: "card-1" }, { ...typed, resent: "card-2" }], me, EST, now, from, again).map(base)).toEqual([now, from]);
+  });
+  it("С1 the last of a chain of saves for a client chosen here: a save left behind it is not made over it", () => {
+    const toV = save("q1", "70", 1, { clientFrom: { customerId: "other", propertyId: "p" } });
+    const card = save("q2", "77", 2);
+    expect(madeOver([save("q3", "84", 3)], card, ["card"], me, [toV, card])[0]!.over).toBeUndefined();
+  });
+  it("С2 a full device: held back and made again after a restart, the card still takes the place of what it was made over", () => {
+    const first = refuse([], save("q1", "77", 1), gone);
+    const [next] = madeOver([save("q2", "84", 2)], save("q1", "77", 1), [first[0]!.id], me);
+    const held = { ...(JSON.parse(JSON.stringify(heldBack(next!, []))) as OwnedItem), id: "after-restart", at: new Date(NOW).toISOString() };
+    const [card] = cardsWaiting([held]);
+    expect(keepRejected(first, card!, NOW + 1).map(qty)).toEqual(["84"]);
+  });
+  it("С1 the open editor closes only the card of a save it made itself", () => {
+    const [mine] = refuse([], save("q1", "84", 30), gone), [other] = refuse([], save("q2", "77", 1), trash);
+    const marks = new Set(["2026-11-07T10:00:30.000Z"]);
+    expect([ownCard(mine!, marks), ownCard(other!, marks), ownCard({}, marks)]).toEqual([true, false, false]);
+  });
+  it("С1 another person's card, a card with a deposit made after the save: never taken off; a card of an older build stays", () => {
+    const list = refuse([], save("q1", "77", 1), trash);
+    const paid = [{ ...list[0]!, again: { ...list[0]!.again!, rest: [{ k: "estimate.deposit" } as Op] } }];
+    expect(refuse(paid, save("q2", "77", 30), trash, 1)).toHaveLength(2);
+    const theirs = refuse([], { ...save("q1", "77", 1), owner: { userId: "u2", companyId: "c1" } }, gone);
+    expect(refuse(theirs, { ...save("q2", "84", 2), over: [theirs[0]!.id] }, gone, 1)).toHaveLength(2);
+    const old = [{ ...refuse([], save("q1", "77", 1), gone)[0]!, id: `est-u1-${EST}` }];
+    expect(refuse(old, save("q2", "84", 30), gone, 1).map(qty)).toEqual(["77", "84"]);
+    expect(refusedSaves(old, EST)).toHaveLength(1);
   });
 });

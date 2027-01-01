@@ -33,11 +33,14 @@ import { usePeek } from "./usePeek";
 /** the canvas as this needs it: what is drawn now, and the one way to put a whole drawing with its history (saved at once) */
 export interface RulerCanvas {
   now: () => { drawing: Drawing; hist: History };
-  put: (d: Drawing, h: History) => void;
+  /** `f` — what was done to the drawing and to each step of it: the same for any other kept drawing */
+  put: (d: Drawing, h: History, f: (d: Drawing) => Drawing) => void;
   /** the plan the drawing's inches are of (`DrawScreen.planAt`) */
   at: MutableRefObject<Underlay | undefined>;
   /** downspouts by themselves for the chains `prev` has not; null — the company's setting is off */
   withDs: ((d: Drawing, prev: Drawing) => Drawing) | null;
+  /** the photo has another scale and nothing is drawn by it: what only waits on the sheet (the first point of a line) has lost its place */
+  lost: () => void;
   /** the downspouts kept with the measurement (another phone may have put them) */
   storedDs: () => DrawnDownspout[];
   view: PlanView | null;
@@ -105,6 +108,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     const downspouts = d.downspouts.filter((s) => !s.auto || !on.has(s.runId));
     return withDs({ ...d, downspouts }, { ...d, runs: d.runs.filter((r) => !on.has(r.id)), downspouts: downspouts.filter((s) => !on.has(s.runId)) });
   };
+  /** the drawing as it is now, and every step of «Назад» by the same change */
+  const putAll = (d: Drawing, hist: History, f: (x: Drawing) => Drawing) => live.current.canvas.put(d, mapHistory(hist, f), f);
   const moved = (d: Drawing, was: Underlay | undefined, now: Underlay) => { const n = rescale(d, was, now); return n === d ? d : fresh(n); };
 
   // the plan changed under the drawing: its scale came from another phone (or an older app's «Масштаб»), another picture lies there — the
@@ -118,19 +123,19 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     if (was?.photoId !== plan.photoId) {
       // «Вернуть» of a picture taken off or replaced: what was moved meanwhile stays where it is
       const n = settle(d, plan);
-      if (n !== d) cv.put(n, mapHistory(hist, (x) => settle(x, plan)));
+      if (n !== d) putAll(n, hist, (x) => settle(x, plan));
       return;
     }
     const n = rescale(d, was, plan);
     const k = planPer(plan) / (planPer(was) || 1);
-    if (n === d) return;
+    if (n === d) return void (Math.abs(k - 1) > 1e-9 && cv.lost());
     const on = new Set(n.runs.filter((r) => r.ph?.p === plan.photoId).map((r) => r.id));
     const mine = d.downspouts.filter((s) => s.auto && on.has(s.runId));
     const theirs = cv.storedDs().filter((s) => s.auto && on.has(s.runId));
     const same = theirs.length === mine.length && theirs.every((s) => mine.some((x) => x.id === s.id));
     // the other phone has put its downspouts: they are taken, not doubled
     const next = theirs.length && !same ? { ...n, downspouts: [...n.downspouts.filter((s) => !mine.some((x) => x.id === s.id)), ...theirs] } : fresh(n);
-    cv.put(next, mapHistory(hist, (x) => moved(x, was, plan)));
+    putAll(next, hist, (x) => moved(x, was, plan));
     if (!plan.own) zoomBy(k, plan.at ?? [0, 0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan]);
@@ -144,7 +149,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     setUnderlay(s, measurementId, r.underlay, "now"); // «Вернуть» of the ruler sets the length back — a change of its own
     cv.at.current = r.underlay;
     const n = moved(d, was, r.underlay);
-    if (n !== d) cv.put(n, mapHistory(hist, (x) => moved(x, was, r.underlay)));
+    if (n !== d) putAll(n, hist, (x) => moved(x, was, r.underlay));
+    else cv.lost();
     if (r.underlay.own) refit(); // the lines stood first and stay: the picture changed its size under them — all of it is shown
     else zoomBy(r.k, r.at);
     return true;

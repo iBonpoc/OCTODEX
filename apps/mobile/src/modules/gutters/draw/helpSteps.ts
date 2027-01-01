@@ -3,12 +3,13 @@ import type { DictKey } from "@/i18n";
 import type { IconKey } from "@/ui/primitives";
 
 export const k = (s: string) => `mod.gutters.draw.help.${s}` as DictKey;
-/** the steps, in the order of the work; a gutter's and a downspout's picture is the toolbar's own (design review #2186:
+/** the steps, in the order of the work; the pictures are the toolbar's own (design review #2186:
  *  the person looks for the same picture below — DS §19а, the tool's icon is the chosen profile / kind) */
-export const HELP_STEPS: { key: string; icon: IconKey | "tool:line" | "tool:ds" }[] = [
-  { key: "line", icon: "tool:line" },
+export const HELP_STEPS: { key: string; icon: IconKey | "tool:ds" }[] = [
+  { key: "aim", icon: "aim" }, // #5523: points under the aim come first — the way the canvas opens with
+  { key: "line", icon: "pencil" },
   { key: "ds", icon: "tool:ds" },
-  { key: "len", icon: "pencil" },
+  { key: "len", icon: "ruler" },
   { key: "zoom", icon: "pinch" }, // #2195 п.6: not the magnifier (read as «search»); `pinch` — two fingertips spread apart, one icon for a finger and a mouse (design review)
 ];
 

@@ -55,6 +55,8 @@ export interface SignsIn extends Pick<Scene, "runs" | "corners" | "caps" | "ds">
   seen?: SignBox;
   /** the downspouts' layer is off: nothing is said of what is hidden */
   noDs?: boolean;
+  /** the gutters of the line still led by the aim (#5523): its downspouts are there and not drawn yet — nothing lacks on it */
+  led?: ReadonlySet<string>;
 }
 
 export function buildSigns(q: SignsIn): Signs {
@@ -170,6 +172,7 @@ export function buildSigns(q: SignsIn): Signs {
 
   // gutters joined end to end with no downspout: the check's own list (checks.ts), one triangle a chain — by its longest gutter; once the drawing has a downspout at all
   const warns = q.noDs || !q.ds.length ? [] : dryChains(q.d).flatMap((chain) => {
+    if (q.led && chain.some((x) => q.led!.has(x.id))) return [];
     const r = chain.map((x) => runOf.get(x.id)!).reduce((a, b) => (b.L > a.L ? b : a));
     return r.src.lifted ? [] : [{ id: r.id, at: along(along(r.a, r.u, r.L / 2), r.n, -(hatchFrom(r.src) + deep + S.warnOff)) }];
   });

@@ -147,13 +147,15 @@ describe("unit:rejectReasons — a refusal we can explain", () => {
     // #787: without the hint — the general card «не сохранено», never dropped silently
     expect(rejectedOf(add, "x", NOW, me)).toMatchObject({ what: "change" });
   });
-  it("С9: made for a client or a lead in «Корзина» — one card of the estimate, the change kept whole for «Вернуть клиента»", () => {
+  it("С9: made for a client or a lead in «Корзина» — a card of the estimate, the change kept whole for «Вернуть клиента»", () => {
     const P = "c5432000-0000-4000-8000-000000000001";
     const item = (id: string, op: object) => ({ id, op, at: "2026-11-08T10:00:00.000Z", tries: 1, owner: me }) as unknown as OwnedItem;
     const save = { k: "estimate.save", id: "e1", title: "New roof" };
     const r = rejectedOf(item("q1", save), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")!;
     expect(r).toMatchObject({ what: "change", href: "/settings/trash", labelKey: "c5432.rej.lost.estimate", reason: "customer_in_trash", again: { parent: { kind: "customer", id: P }, op: save } });
-    expect(rejectedOf(item("q0", { k: "estimate.add", id: "e1" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")!.id).toBe(r.id);
+    expect(rejectedOf(item("q0", { k: "estimate.add", id: "e1" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")!.id).toBe("trash-u1-est-e1");
+    // #5618: each refused save has its own: what another one held is never taken off by the id alone
+    expect(r.id).toBe("trash-u1-est-e1~q1");
     const task = { k: "task.save", task: { id: "t1", subjectType: "lead", subjectId: P } };
     expect(rejectedOf(item("q2", task), `lead_in_trash: ${P}`, NOW, me, "lead_in_trash")).toMatchObject({ labelKey: "c5432.rej.lost.task", again: { parent: { kind: "lead", id: P } } });
     expect(rejectedOf(item("q3", { k: "lead.add", id: "l1", name: "Ann" }), `customer_in_trash: ${P}`, NOW, me, "customer_in_trash")).toMatchObject({ form: { k: "lead.new", lead: { name: "Ann" } }, again: {} });

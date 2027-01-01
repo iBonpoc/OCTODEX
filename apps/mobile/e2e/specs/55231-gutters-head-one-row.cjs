@@ -150,4 +150,44 @@ exports.run = async (h) => {
   const url = p.url();
   await p.waitForFunction(([t0, n]) => Date.now() - t0 > n, [Date.now(), 1200], { polling: 50, timeout: 4000 }); // longer than the mark stands
   h.expect(p.url() === url && (await tid("view-screen").count()) === 0, "«‹» wins: the review does not open over it");
+
+  // «‹» pressed while «Готово» still writes (both in one turn of the page: the write cannot have ended): remembered, the way out is back
+  await open(N);
+  await p.evaluate(() => {
+    const press = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].filter((e) => e.getClientRects().length).pop().querySelector('button, [role="button"]').click();
+    press("draw-done");
+    press("draw-back");
+  });
+  await p.waitForFunction(() => !/\/gutters\/draw/.test(location.pathname), null, { timeout: 6000 });
+  h.expect((await tid("view-screen").count()) === 0 && !/gutters\/view/.test(p.url()), "«‹» during the write: back, not the review");
+
+  // refused and said → written since → refused again: said again, the drawing is not left behind in silence
+  await open(M);
+  const full = () => p.evaluate((k) => { const real = Storage.prototype.setItem; window.__room = () => { Storage.prototype.setItem = real; }; Storage.prototype.setItem = function (key, v) { if (key === k) throw new DOMException("full", "QuotaExceededError"); return real.call(this, key, v); }; }, KEY);
+  const kept = () => p.evaluate(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === m).length, [KEY, M]);
+  const more = async (y) => {
+    const s = await p.getByTestId("draw-canvas").locator("visible=true").first().boundingBox();
+    await p.mouse.move(s.x + s.width * 0.3, s.y + s.height * y);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(s.x + s.width * (0.3 + 0.02 * i), s.y + s.height * y);
+    await p.mouse.up();
+    await skipLength(p);
+  };
+  const said = tid("toast").filter({ hasText: "выйти без записи" });
+  await tid("draw-tool-line").getByRole("button").click();
+  const k0 = await kept();
+  await full();
+  await more(0.42);
+  await tid("draw-back").getByRole("button").click();
+  await said.first().waitFor({ timeout: 6000 });
+  await p.evaluate(() => window.__room());
+  await said.first().waitFor({ state: "detached", timeout: 9000 });
+  await more(0.5);
+  await p.waitForFunction(([k, m, n]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((e) => e.measurementId === m).length >= n, [KEY, M, k0 + 2], { timeout: 6000 });
+  await full();
+  await more(0.58);
+  await tid("draw-back").getByRole("button").click();
+  await said.first().waitFor({ timeout: 6000 });
+  h.expect((await tid("draw-surface").count()) === 1, "refused again after a write that landed: said again, still on the drawing");
+  await p.evaluate(() => window.__room());
 };
