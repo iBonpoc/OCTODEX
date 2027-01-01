@@ -48,7 +48,7 @@ export interface EstimatePdfOpts extends DocOpts {
  * contract (#1324): no text below `contract.minPt`. Terms — the company's own text only (founder #4876: no state law texts).
  * Every sum from the engine (`optionTotals`), as before v7.
  */
-export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
+export function estimateHtml(p: PortalData, opts: EstimatePdfOpts & { /** #5555: the photos of the attached pages that have come (`photosFor`) */ photos?: ReadonlyMap<string, string> }): string {
   const t = tFor(opts.lang);
   const money = docMoney;
   const tz = p.company.timezone;
@@ -208,7 +208,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
       ]),
       ...works,
       end,
-      pagesHtml(doc?.pages),
+      pagesHtml(doc?.pages, { photos: opts.photos, head: { company: p.company.name, doc: [t("portal.estimate"), p.number].filter(Boolean).join(" ") } }),
     ],
   });
 }

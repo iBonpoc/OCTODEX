@@ -161,8 +161,11 @@ describe("#5555 PR 3: the drawing over the photo of the house in a page", () => 
     }
     expect(photoProblem({ ...withPhoto[0]!.photo, where: "Oak 🏠 St" })).toBe(false);
   });
-  it("until the picture is handed out (PR 4) the paper draws the white drawing of the same page, nothing of the photo", () => {
-    const h = pagesHtml([{ ...(fx.cases[0]!.in as object[])[0], photo: withPhoto[0]!.photo }]);
-    expect(h).toBe(pagesHtml(fx.cases[0]!.in));
+  it("the paper draws the page of the photo: over the photo when it is here, on white when it is not (PR 5); a page without one — as before", () => {
+    const pg = { ...(fx.cases[0]!.in as object[])[0], photo: withPhoto[0]!.photo }, src = "data:image/jpeg;base64,/9j/4AAQ";
+    const bare = pagesHtml([pg]), over = pagesHtml([pg], { photos: new Map([[withPhoto[0]!.photo!.file as string, src]]) });
+    expect([bare.includes('class="attach photo"'), bare.includes("<image"), over.includes(src)]).toEqual([true, false, true]);
+    expect(pagesHtml([pg], { photos: new Map([["another", src]]) })).toBe(bare);
+    expect(pagesHtml(fx.cases[0]!.in)).not.toContain("attach photo");
   });
 });

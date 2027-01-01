@@ -307,7 +307,7 @@ export const withAddons = (o: CustomOption, addonIds: string[]): CustomOption =>
  * from the app (the page /p/ on this device, PDF, letters). The server cuts the same on its side (app.client_doc).
  */
 export function clientDoc(doc: EstimateDoc): EstimateDoc {
-  const { pages: raw, ...rest } = doc;
+  const { pages: raw, drawingPage: _d, drawingSource: _s, ...rest } = doc;
   // pages the server would refuse never go (ops.ts withSendablePages): the client's PDF shows them neither
   const pages = pagesProblem(raw) === null ? clientPages(raw) : [];
   return {

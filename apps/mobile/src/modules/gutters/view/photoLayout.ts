@@ -70,10 +70,13 @@ export function onPage(drawing: Drawing): { runs: DrawnRun[]; downspouts: DrawnD
   };
 }
 
-/** a length for the client: read off the photo — whole feet, up, by the estimate's own rule (`wholeFt`, the founder 26.12), entered by hand — as it was entered */
-export function clientLength(r: DrawnRun, fmt: LenFormat = "ftin"): string {
+/** a length for the client: read off the photo — whole feet, `feet` of `wholeLengths` (they add up to the total under the drawing), by itself — up as it is billed; entered by hand — as it was entered */
+export function clientLength(r: DrawnRun, fmt: LenFormat = "ftin", feet?: number): string {
   const n = runLengthIn(r);
-  return fmtLen(r.byPhoto && fmt === "ftin" ? wholeFt(dec(n).div(12)).toNumber() * 12 : n, fmt);
+  if (!r.byPhoto || fmt !== "ftin") return fmtLen(n, fmt);
+  const ft = feet ?? wholeFt(dec(n).div(12)).toNumber();
+  // (more walls under a foot than the total has feet)
+  return ft ? fmtLen(ft * 12, fmt) : "<1′";
 }
 
 type Pt = readonly [number, number];
@@ -90,6 +93,25 @@ const lostOf = (w: { what: "length" | "ds" | "no" }) => (w.what === "ds" ? 1e5 :
 const ROUNDS = 8;
 /** how many pairs of words are looked at while they are moved aside, for a page: counted, not timed — a slow phone draws the very same page */
 const LOOKS = 1_500_000;
+/** a house of more lines than this is a big one: the search below is held short, so that saving its estimate is not waited for. Up to it the page is the best that is found */
+const BIG = 40;
+/** …how it is held, the more the bigger it is: the best places tried for a word, the pairs looked at, the orders and the rounds (the last of them — all of the lines by their numbers) */
+const effortFor = (n: number) => {
+  if (n <= BIG) return { places: Infinity, looks: LOOKS, orders: Infinity, rounds: ROUNDS };
+  const k = BIG / n, of = (all: number, least: number) => Math.max(least, Math.round(all * k ** 4));
+  return { places: of(720, 40), looks: of(LOOKS, 40_000), orders: Math.max(2, Math.round(5 * k)), rounds: Math.max(3, Math.round(ROUNDS * k * k)) };
+};
+export const isBig = (runs: number): boolean => runs > BIG;
+/** boxes by the squares of the page they lie in: a small box is asked about those beside it, not about all of them. What it gives may be twice, or not touch the box after all */
+const CELL = 32;
+function gridOf(boxes: readonly Box[], w: number, h: number): (b: Box) => number[] {
+  const nx = Math.max(1, Math.ceil(w / CELL)), ny = Math.max(1, Math.ceil(h / CELL)), cells: number[][] = Array.from({ length: nx * ny }, () => []), seen = new Int32Array(boxes.length).fill(-1);
+  const at = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v / CELL)));
+  const each = (b: Box, f: (cell: number[]) => void) => { for (let y = at(b.y0, ny), y1 = at(b.y1, ny); y <= y1; y++) for (let x = at(b.x0, nx), x1 = at(b.x1, nx); x <= x1; x++) f(cells[y * nx + x]!); };
+  boxes.forEach((b, i) => each(b, (c) => c.push(i)));
+  let turn = 0;
+  return (b) => { const out: number[] = [], t = turn++; each(b, (c) => { for (const i of c) if (seen[i] !== t) { seen[i] = t; out.push(i); } }); return out; };
+}
 const grow = (b: Box, k: number): Box => ({ x0: b.x0 - k, y0: b.y0 - k, x1: b.x1 + k, y1: b.y1 + k });
 const about = (x: number, y: number, w: number, h: number): Box => ({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
 const hullOf = (a: Pt, b: Pt): Box => ({ x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) });
@@ -107,7 +129,7 @@ const WAYS: readonly Pt[] = Array.from({ length: 24 }, (_, i) => [Math.cos((i * 
 const FAR = [2, 2.7, 3.5, 4.5, 6, 8, 10.5, 14, 18, 24];
 
 /** what of the drawing is shown: only these gutters and downspouts (all — no `show`), the numbers stay those of the whole drawing (`OnPage` of layoutFacts.ts) */
-export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string> }
+export interface Show { runs: ReadonlySet<string>; ds: ReadonlySet<string>; corners: ReadonlySet<string>; optional: ReadonlySet<string>; /** whole feet of the lengths read off the photo (`wholeLengths`) */ feet?: ReadonlyMap<string, number> }
 
 export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoSheet, opts: { /** the size of the text; never under the sheet's own */ fs?: number; fmt?: LenFormat; show?: Show } = {}): PhotoLayout {
   const { runs, downspouts, corners, no, sideOf } = onPage(drawing), show = opts.show;
@@ -140,14 +162,15 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   // ---- where a word may stand at all: inside the page, on no line and no mark; its leader over as few others as can be ----
   const page: Box = { x0: GAP, y0: GAP, x1: W - GAP, y1: H - GAP };
   const near = lines.map((l) => ({ l, box: hullOf(l.a, l.b) })), spots = marks.map((m) => ({ m, box: about(m.p[0], m.p[1], m.r * 2, m.r * 2) }));
+  const big = isBig(lines.length), effort = effortFor(lines.length), widest = Math.max(0, ...lines.map((l) => l.sw)), linesBy = gridOf(near.map((o) => o.box), W, H), spotsBy = gridOf(spots.map((o) => o.box), W, H);
   const clear = (b: Box) => {
     if (b.x0 < page.x0 || b.y0 < page.y0 || b.x1 > page.x1 || b.y1 > page.y1) return false;
     const m = grow(b, GAP / 2);
-    for (const s of spots) if (overlaps(m, s.box)) return false;
-    for (const { l, box } of near) { const g = grow(b, (l.sw + GAP) / 2); if (touch(g, box) && segmentHitsBox([l.a[0], l.a[1]], [l.b[0], l.b[1]], g)) return false; }
+    for (const i of spotsBy(m)) if (overlaps(m, spots[i]!.box)) return false;
+    for (const i of linesBy(grow(b, (widest + GAP) / 2))) { const { l, box } = near[i]!, g = grow(b, (l.sw + GAP) / 2); if (touch(g, box) && segmentHitsBox([l.a[0], l.a[1]], [l.b[0], l.b[1]], g)) return false; }
     return true;
   };
-  const over = (from: Pt, to: Pt, hull: Box, mine: string) => near.reduce((n, o) => n + (o.l.r.id !== mine && touch(hull, o.box) && crosses(from, to, o.l.a, o.l.b) ? 1 : 0), 0);
+  const over = (from: Pt, to: Pt, hull: Box, mine: string) => linesBy(hull).reduce((n, i) => { const o = near[i]!; return n + (o.l.r.id !== mine && touch(hull, o.box) && crosses(from, to, o.l.a, o.l.b) ? 1 : 0); }, 0);
   /** a place with a leader from `from`: null — it may not be */
   const led = (from: Pt, x: number, y: number, w: number, h: number, mine: string, cost: number): Place | null => {
     const box = about(x, y, w, h);
@@ -156,13 +179,13 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
     if (!cut) return null;
     const to = cut[0], len = Math.hypot(to[0] - from[0], to[1] - from[1]);
     // over a mark (it is drawn on top) — only when there is nothing better
-    const way = hullOf(from, to), under = spots.filter(({ m, box: b }) => touch(way, b) && Math.hypot(m.p[0] - from[0], m.p[1] - from[1]) > m.r + GAP && segmentHitsBox([from[0], from[1]], [to[0], to[1]], b)).length;
+    const way = hullOf(from, to), under = spotsBy(way).filter((i) => { const { m, box: b } = spots[i]!; return touch(way, b) && Math.hypot(m.p[0] - from[0], m.p[1] - from[1]) > m.r + GAP && segmentHitsBox([from[0], from[1]], [to[0], to[1]], b); }).length;
     return { box, hull: grow({ x0: Math.min(box.x0, from[0]), y0: Math.min(box.y0, from[1]), x1: Math.max(box.x1, from[0]), y1: Math.max(box.y1, from[1]) }, GAP), lead: [[from[0], from[1]], to], cost: cost + 10 + (len / fs) * 2 + over(from, to, way, mine) * 14 + under * 40 };
   };
-  const sorted = (ps: (Place | null)[]) => ps.filter((p): p is Place => !!p).map((p) => ({ ...p, cost: Math.round(p.cost * 1e3) / 1e3 })).sort((p, q) => p.cost - q.cost);
+  const sorted = (ps: (Place | null)[], all: boolean) => ps.filter((p): p is Place => !!p).map((p) => ({ ...p, cost: Math.round(p.cost * 1e3) / 1e3 })).sort((p, q) => p.cost - q.cost).slice(0, all ? undefined : effort.places);
   const h = Math.ceil(fs * 1.4), widthOf = (s: string) => textWidth(s, fs, Math.ceil(fs / 4));
 
-  const lineWord = (l: (typeof lines)[number], s: string, what: "length" | "no"): Word => {
+  const lineWord = (l: (typeof lines)[number], s: string, what: "length" | "no", /** every place that there is: of a big house only a word that found none is given them */ all = !big): Word => {
     const w = widthOf(s), ps: (Place | null)[] = [], reach = Math.abs(l.out[0]) * (w / 2) + Math.abs(l.out[1]) * (h / 2) + Math.max(...lines.filter((o) => o === l || toSeg([(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], o.a, o.b) < sheet.line / 2).map((o) => o.sw)) / 2 + GAP;
     const on = (t: number): Pt => [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
     // beside its line, no leader: only where it cannot be read as another's — its own line is the nearest and it stands along it
@@ -176,13 +199,17 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
     // a leader from its middle, or another place of it that no downspout covers
     const free = [0.5, 0.35, 0.65, 0.2, 0.8].filter((t) => !pipes.some((d) => Math.hypot(d.p[0] - on(t)[0], d.p[1] - on(t)[1]) < sheet.ds + GAP * 2)).slice(0, 3);
     const most = what === "no" ? Infinity : W * 0.3;
-    for (const t of free.length ? free : [0.2, 0.8]) for (const f of FAR) for (const v of WAYS) {
+    for (const t of free.length ? free : [0.2, 0.8]) for (const f of FAR) {
+      // (near first: with this many the farther ones are only worse)
+      if (!all && ps.length >= effort.places) break;
+      for (const v of WAYS) {
       const from = on(t), p = led(from, from[0] + v[0] * f * h, from[1] + v[1] * f * h, w, h, l.r.id, Math.abs(t - 0.5) * 6 + (v[0] * l.out[0] + v[1] * l.out[1] < -0.01 ? 2 : 0));
       if (p && Math.hypot(p.lead![1][0] - from[0], p.lead![1][1] - from[1]) <= most) ps.push(p);
+      }
     }
-    return { key: l.r.id, of: l.r.id, what, s, ink: inkOf(l.story), w, h, places: sorted(ps) };
+    return { key: l.r.id, of: l.r.id, what, s, ink: inkOf(l.story), w, h, places: sorted(ps, all) };
   };
-  const dsWord = (d: (typeof pipes)[number]): Word => {
+  const dsWord = (d: (typeof pipes)[number], all = !big): Word => {
     const s = `D${no.ds.get(d.x.id) ?? 0}`, w = widthOf(s), ps: (Place | null)[] = [];
     // beside its mark; its number looked for on the whole drawing, it stays near rather than a length does
     for (const v of [...WAYS.filter((_, i) => i % 3 === 0), d.l.out, [-d.l.out[0], -d.l.out[1]] as const]) {
@@ -192,7 +219,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
       if (clear(box) && !pipes.some((o) => o !== d && Math.hypot(o.p[0] - d.p[0], o.p[1] - d.p[1]) > GAP && Math.hypot(o.p[0] - c[0], o.p[1] - c[1]) < Math.hypot(d.p[0] - c[0], d.p[1] - c[1]) + GAP)) ps.push({ box, hull: grow(box, GAP), cost: (1 - way) * 6 });
     }
     for (const f of FAR) for (const v of WAYS) ps.push(led(d.p, d.p[0] + v[0] * f * h, d.p[1] + v[1] * f * h, w, h, d.x.runId, 6 + f * 2 + (v[0] * d.l.out[0] + v[1] * d.l.out[1] < -0.01 ? 2 : 0)));
-    return { key: d.x.id, of: d.x.id, what: "ds", s, ink: "downspout", w, h, places: sorted(ps) };
+    return { key: d.x.id, of: d.x.id, what: "ds", s, ink: "downspout", w, h, places: sorted(ps, all) };
   };
 
   // ---- the words among themselves ----
@@ -215,7 +242,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
   const shift = (w: Word, plan: Plan, byKey: ReadonlyMap<string, Word>) => {
     const had = plan.get(w.key);
     for (const p of w.places) {
-      if (p.cost >= (had?.cost ?? Infinity) || looks > LOOKS) return;
+      if (p.cost >= (had?.cost ?? Infinity) || looks > effort.looks) return;
       const off: [string, Place][] = [];
       for (const [k0, q] of plan) if (k0 !== w.key && !apart(p, q) && off.push([k0, q]) > 2) break;
       if (off.length > 2) continue;
@@ -237,7 +264,7 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
     const tight = [...of].sort((p, q) => p.places.length - q.places.length);
     const byKey = new Map(words.map((w) => [w.key, w]));
     let top: Plan = new Map(), least = Infinity;
-    for (const order of [[...ds, ...of], [...ds, ...tight], [...tight, ...ds], [...ds, ...[...of].sort((p, q) => long(p) - long(q))], [...ds, ...[...of].reverse()]]) {
+    for (const order of [[...ds, ...of], [...ds, ...tight], [...tight, ...ds], [...ds, ...[...of].sort((p, q) => long(p) - long(q))], [...ds, ...[...of].reverse()]].slice(0, effort.orders)) {
       const plan: Plan = new Map();
       for (const w of order) { const p = best(w, plan); if (p) plan.set(w.key, p); }
       for (let round = 0; round < 3; round++) {
@@ -256,22 +283,24 @@ export function photoLayout(drawing: Drawing, frame: PhotoFrame, sheet: PhotoShe
 
   // a length with no place says its line's number, the length is in the table; still no place for a number or a D — the lines round it say numbers too (they are
   // narrower), a few more each time, at last all of them. The page kept is the one with the fewest words that have no place at all, then with the shortest table
-  const nos = pipes.map(dsWord), long = new Map(lines.map((l) => [l.r.id, lineWord(l, clientLength(l.r, opts.fmt), "length")])), short = new Map<string, Word>();
+  const nos = pipes.map((d) => dsWord(d)), long = new Map(lines.map((l) => [l.r.id, lineWord(l, clientLength(l.r, opts.fmt, show?.feet?.get(l.r.id)), "length")])), short = new Map<string, Word>();
   const numbered = (l: (typeof lines)[number]) => { let w = short.get(l.r.id); if (!w) short.set(l.r.id, (w = lineWord(l, String(l.no), "no"))); return w; };
   const spotOf = (w: Word): Pt => { const l = byRun.get(w.of); return l ? [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2] : pipes.find((d) => d.x.id === w.of)!.p; };
   const only = new Set<string>();
   let words: Word[] = [], plan: Plan = new Map(), least = Infinity;
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < effort.rounds; round++) {
     const ws = [...nos, ...lines.map((l) => (only.has(l.r.id) ? numbered(l) : long.get(l.r.id)!))], now = settle(ws), lost = ws.filter((w) => !now.has(w.key));
     const n = lost.reduce((x, w) => x + (w.what === "ds" ? 1e6 : 1e3), 0) + only.size;
     if (n < least) [words, plan, least] = [ws, now, n];
     if (!lost.length || only.size === lines.length) break;
+    // (a word of a big house that found no place among its best ones looks at all of them)
+    if (big) for (const w of lost) if (w.what === "ds") { const i = nos.findIndex((x) => x.key === w.key); nos[i] = dsWord(pipes[i]!, true); } else if (w.what === "no") short.set(w.of, lineWord(byRun.get(w.of)!, w.s, "no", true));
     for (const w of lost) {
       if (w.what === "length") { only.add(w.of); continue; }
       const c = spotOf(w), free = lines.filter((l) => !only.has(l.r.id)).map((l) => ({ id: l.r.id, d: toSeg(c, l.a, l.b) })).sort((p, q) => p.d - q.d);
       for (const l of free.slice(0, 3)) only.add(l.id);
     }
-    if (round === ROUNDS - 2) for (const l of lines) only.add(l.r.id);
+    if (round === effort.rounds - 2) for (const l of lines) only.add(l.r.id);
   }
   // …and back: some of those lines gave their lengths for nothing. Each takes it again where it fits — moving others aside, if nobody loses his place by it
   looks = 0;
