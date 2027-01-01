@@ -5,9 +5,10 @@
  * amount the server counts (p_expected_cents), an op the server is sure to refuse is never queued, and no version is guessed.
  * Pure: test/changeOrders.test.ts.
  */
-import { changeOrderInvoiceDue, changeOrderTotals, type TaxContext } from "@octo/estimating-engine";
+import { LINE_GROUPS, changeOrderInvoiceDue, changeOrderTotals, isBundled, lineTotal, sumCents, type LineGroup, type TaxContext } from "@octo/estimating-engine";
 import type { ChangeOrder, ChangeOrderLine, DB, ID, Invoice, Job } from "./types";
 import { tFor, type DocLang } from "@/i18n/translate";
+import { restName } from "@/features/clientLayout";
 import { docLanguageFor } from "./people";
 import type { ConsentShown } from "./esign";
 
@@ -145,8 +146,36 @@ export function changeOrderSave(
   };
 }
 export type CoSaveOp = { k: "co.save"; id: string; jobId: string; lines: ChangeOrderLine[]; reason?: string; expectedCents: number; rowVersion?: number };
-/** the lines a client's copy prints: not a hidden one, and an optional one only when it was chosen (as the total counts) */
+/** the lines that count: not a hidden one, and an optional one only when it was chosen. The company's own — the client reads `coClientLines` */
 export const coShownLines = (co: Pick<ChangeOrder, "lines">): ChangeOrderLine[] => co.lines.filter((l) => l.clientVisible !== false && (!l.isOptional || l.selected));
+
+/** a line of the client's copy; `rest` — the sum of the lines kept from him, by kind (#5571) */
+export type CoClientLine = Pick<ChangeOrderLine, "id" | "name" | "quantity" | "unit" | "unitPriceCents" | "taxable"> & { description?: string; rest?: LineGroup };
+/** the kind of a line kept from the client; undefined — he reads the line. Any mark but false hides the name, an unknown kind is a service (the server the same) */
+export const coRestKind = (l: { bundled?: unknown }): LineGroup | undefined =>
+  isBundled(l as Parameters<typeof isBundled>[0]) ? (LINE_GROUPS.find((g) => g === l.bundled) ?? "service") : undefined;
+/**
+ * The lines the client reads, in his language (`t`): those of estimate lines kept from him are added together by kind and tax, in the end — the sum, never the name;
+ * a sum of 0 — no line (the server's app.change_order_client_lines; test/fixtures/coClientLines.json, core_rls T834). Every copy for the client is made of these.
+ * Without prices (a technician's phone, `priceHidden`) the kind is named all the same.
+ */
+export function coClientLines(co: Pick<ChangeOrder, "lines" | "priceHidden">, t: Parameters<typeof restName>[1]): CoClientLine[] {
+  const shown = coShownLines(co), out: CoClientLine[] = [];
+  const sums = new Map<string, { rest: LineGroup; taxable: boolean; cents: number }>();
+  for (const l of shown) {
+    const rest = coRestKind(l);
+    if (!rest) {
+      const d = (l as { description?: unknown }).description;
+      out.push({ id: l.id, name: l.name, quantity: l.quantity, ...(l.unit ? { unit: l.unit } : {}), unitPriceCents: l.unitPriceCents, ...(l.taxable !== undefined ? { taxable: l.taxable } : {}), ...(typeof d === "string" ? { description: d } : {}) });
+      continue;
+    }
+    const key = `${rest}|${!!l.taxable}`, sum = sums.get(key) ?? { rest, taxable: !!l.taxable, cents: 0 };
+    sum.cents = sumCents([sum.cents, lineTotal({ name: "", quantity: l.quantity.trim(), unitPriceCents: l.unitPriceCents })]);
+    sums.set(key, sum);
+  }
+  const rest = [...sums.values()].filter((x) => x.cents !== 0 || co.priceHidden);
+  return [...out, ...rest.map(({ rest, taxable, cents }, i): CoClientLine => ({ id: `rest-${i + 1}`, rest, name: restName(rest, t), quantity: "1", unitPriceCents: cents, taxable }))];
+}
 
 /** #3828: how the client's signature is on an approved change order — signed at once (on_site / portal), or after the office's
  *  «yes» by their word (`signed`, the method stays «manual» as on the server); undefined — no signature known */

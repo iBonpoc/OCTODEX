@@ -19,11 +19,13 @@ const docOf = (lines: CustomLine[], sections?: NonNullable<EstimateDoc["options"
 };
 
 describe("normalizeDoc", () => {
-  it("a priced line marked hidden is visible again (its id for the mark); a hidden $0 stays hidden", () => {
+  it("#5571: a priced line marked hidden stays hidden — its way (`bundled`); sent, it is visible as he read it; a hidden $0 stays hidden", () => {
     const d = docOf([line({ id: "a", clientVisible: false }), line({ id: "b", unitPriceCents: 0, clientVisible: false })]);
-    const r = normalizeDoc(d);
-    expect(r.unhidden).toEqual(["a"]);
-    expect(r.doc.options[0]!.lines.map((l) => l.clientVisible)).toEqual([undefined, false]);
+    const r = normalizeDoc(d), sent = normalizeDoc(d, true);
+    expect(r.unhidden).toEqual([]);
+    expect(r.doc.options[0]!.lines.map((l) => [l.clientVisible, l.bundled])).toEqual([[undefined, true], [false, undefined]]);
+    expect(sent.unhidden).toEqual(["a"]);
+    expect(sent.doc.options[0]!.lines.map((l) => [l.clientVisible, l.bundled])).toEqual([[undefined, undefined], [false, undefined]]);
     expect(d.options[0]!.lines[0]!.clientVisible).toBe(false); // the given one is not changed
   });
   it("nothing to change: the same document, the same object", () => {
@@ -69,10 +71,10 @@ describe("the ways in and out", () => {
   it("a draft is read normalized", () => {
     const d = docOf([line({ id: "a", clientVisible: false })]);
     const r = cleanDraft({ ctx: "c", at: "2026-11-12", estimateId: "e", doc: d });
-    expect(r?.doc.options[0]!.lines[0]!.clientVisible).toBeUndefined();
+    expect(r?.doc.options[0]!.lines[0]).toEqual(line({ id: "a", bundled: true }));
   });
   it("clientDoc: a hidden $0 line goes whole; a section without its module key; a priced «hidden» line stays (it is visible)", () => {
-    const d = docOf([line({ id: "a", unitPriceCents: 0, clientVisible: false }), line({ id: "b", clientVisible: false }), line({ id: "c" })], [{ id: "m", kind: "module", module: "gutters", title: "Gutters" }]);
+    const d = docOf([line({ id: "a", unitPriceCents: 0, clientVisible: false }), line({ id: "b", clientVisible: false }), line({ id: "c", sectionId: "m" })], [{ id: "m", kind: "module", module: "gutters", title: "Gutters" }]);
     const o = clientDoc(d).options[0]!;
     expect(o.lines.map((l) => l.id)).toEqual(["b", "c"]);
     expect(o.sections).toEqual([{ id: "m", kind: "module", title: "Gutters" }]);

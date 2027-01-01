@@ -32355,4 +32355,51 @@ select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is no
 rollback;
 \echo 'T833 a line with a price the client does not see by name: the sum, never the name ok'
 
+-- ---------------------------------------------------------------- T834 (#5571 PR 3, migration 20261226680000): a change order's line of an estimate line kept from the client
+-- (`bundled`: its kind): he reads «Other materials / labor / services» with the sum, by the link and in the copy he signed; the sum and the tax are the same. Every name that
+-- must not go out has «SECRET» in it. Test prices.
+\set co_client_lines_json `cat :co_client_lines`
+begin;
+-- the shared examples: the same as the app's coClientLines (apps/mobile/test/changeOrderBundled5571.test.ts); what is shown makes the sum the document counts
+select tst.ok(got = c -> 'client' and got::text not like '%SECRET%'
+              and (select coalesce(sum(round((l ->> 'quantity')::numeric * (l ->> 'unitPriceCents')::numeric)), 0) from jsonb_array_elements(got) l) = (c ->> 'subtotal')::bigint
+              and (select n.amount from app.change_order_count(c, false, 0) n) = (c ->> 'subtotal')::bigint, format('T834 %s: %s', c ->> 'name', got))
+  from jsonb_array_elements((:'co_client_lines_json')::jsonb -> 'cases') c, lateral (select app.change_order_client_lines(c) as got) g;
+select tst.ok(jsonb_array_length((:'co_client_lines_json')::jsonb -> 'cases') >= 5, 'T834 (the shared examples are there)');
+-- the mark moves no cent: with it and without — the same sum and tax, and the document keeps it
+select tst.ok(a.amount = b.amount and a.tax = b.tax and a.amount = 13358 and a.doc #>> '{lines,0,bundled}' = 'material' and not b.doc #> '{lines,0}' ? 'bundled', format('T834 the sum %s, the tax %s', a.amount, a.tax))
+  from (select tst.co_line('a', '"3"', 1167, true) as m, tst.co_line('b', '"1"', 9500) as o) l,
+       lateral app.change_order_count(tst.co_doc(l.m || '{"bundled": "material"}', l.o), true, 102000) a, lateral app.change_order_count(tst.co_doc(l.m, l.o), true, 102000) b;
+
+-- by the link, signed, and the signed copy
+select tst.co_fix('834', true, 120000), tst.co_fix('934', true, 120000);
+select tst.co_as('834', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('834', 'a1'), tst.co_id('834', '31'), tst.co_doc(tst.co_line('s', '"3"', 1167, false, 900) || '{"name": "SECRET screws", "bundled": "material"}', tst.co_line('g', '"1"', 5000)), 'Longer', 8501);
+select public.send_change_order(tst.co_id('834', 'a1')) ->> 'token' as t834_1 \gset
+select tst.ok((select doc #>> '{lines,0,name}' = 'SECRET screws' from public.change_orders where id = tst.co_id('834', 'a1')), 'T834 the office keeps the name');
+-- a technician: the mark with the line, no price
+reset role; select tst.co_as('834', '13'); set role authenticated;
+select tst.ok((select doc #> '{doc,lines,0}' = '{"id": "s", "name": "SECRET screws", "quantity": "3", "bundled": "material"}'::jsonb from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text),
+              'T834 a technician: the line, its mark, no price');
+reset role; select tst.co_as('934', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('834', '01'))) = 0, 'T834 a technician of another company: nothing');
+reset role; reset request.jwt.claim.sub; set role anon;
+create function pg_temp.page834(p_tok text, p_what text) returns void language plpgsql as $$
+declare r jsonb := public.portal_change_order(p_tok);
+begin
+  perform tst.ok(r::text !~ 'SECRET|bundled' and (r ->> 'amount_cents')::bigint = 8501
+                 and (select string_agg((l ->> 'name') || ' ' || (l ->> 'unitPriceCents'), ', ' order by n) from jsonb_array_elements(r -> 'lines') with ordinality x(l, n)) = 'Item g 5000, Other materials 3501', format('T834 %s: %s', p_what, r));
+end $$;
+select pg_temp.page834(:'t834_1', 'sent');
+select public.portal_accept_change_order(:'t834_1', 'M1 1 L9 9', true, 8501, '2026-12-25', 'en');
+select pg_temp.page834(:'t834_1', 'signed');
+select tst.ok(public.portal_change_order(:'t834_1') #> '{signed_copy,lines}' = public.portal_change_order(:'t834_1') -> 'lines', 'T834 the signed copy: the lines he read');
+reset role;
+select tst.ok((select signed_copy::text !~ 'SECRET|bundled' from public.change_order_approvals where change_order_id = tst.co_id('834', 'a1')), 'T834 no name in the record of the signature');
+-- rule 18
+select tst.ok(not has_function_privilege(r, 'app.change_order_client_lines(jsonb)', 'execute'), 'T834 app.change_order_client_lines is not for ' || r) from unnest(array['anon', 'authenticated', 'public']) r;
+select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute') and has_function_privilege('authenticated', 'public.tech_change_orders(uuid)', 'execute'), 'T834 the rights of tech_change_orders stand');
+rollback;
+\echo 'T834 a change order: a line kept from the client — the sum, never the name ok'
+
 \echo 'ALL TESTS PASSED'

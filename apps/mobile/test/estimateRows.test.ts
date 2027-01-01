@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { catalogUnitPrice } from "../src/features/estimateDoc";
-import { applyPatch, canHide, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, leaveDecision, reinsertLine, replaceLine, restoreLine, rowFigures, rowProblems, rowSummary, rowActions, setHidden } from "../src/features/estimateRows";
+import { applyPatch, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, leaveDecision, reinsertLine, replaceLine, restoreLine, rowFigures, rowProblems, rowSummary, rowActions, setHidden, hiddenAs, withHidden } from "../src/features/estimateRows";
 
 const line = (over: Partial<CustomLine> = {}): CustomLine => ({ id: "l1", name: "Gutter 5in", group: "material", quantity: "120", unit: "LF", unitPriceCents: 850, ...over });
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -119,21 +119,32 @@ describe("the open row is asked to close (DS §8.3)", () => {
 });
 
 describe("«Скрыть от клиента» (Р3)", () => {
-  it("only a line priced $0 may be hidden", () => {
-    expect(canHide(line({ unitPriceCents: 0 }))).toBe(true);
-    expect(canHide(line({ unitPriceCents: 1 }))).toBe(false);
-  });
-  it("a price typed into a hidden line shows it again", () => {
+  it("#5571: a price typed into a hidden line — it stays hidden, and its price away again — too", () => {
     const hidden = line({ unitPriceCents: 0, clientVisible: false });
     const r = applyPatch(hidden, { unitPriceCents: 500 });
-    expect(r.unhidden).toBe(true);
-    expect(r.line.clientVisible).toBeUndefined();
-    expect(r.line.unitPriceCents).toBe(500);
+    expect(r).toEqual(line({ unitPriceCents: 500, bundled: true }));
+    expect(applyPatch(r, { unitPriceCents: 0 })).toEqual(hidden);
   });
-  it("a price of $0 or another field keeps it hidden; a visible line is never touched", () => {
+  it("another field keeps it hidden; a visible line is never touched", () => {
     const hidden = line({ unitPriceCents: 0, clientVisible: false });
-    expect(applyPatch(hidden, { name: "x" })).toMatchObject({ unhidden: false, line: { clientVisible: false } });
-    expect(applyPatch(line({ unitPriceCents: 100 }), { unitPriceCents: 200 }).unhidden).toBe(false);
+    expect(applyPatch(hidden, { name: "x" })).toEqual({ ...hidden, name: "x" });
+    expect(applyPatch(line({ bundled: true }), { quantity: "3" })).toEqual(line({ bundled: true, quantity: "3" }));
+    expect(applyPatch(line({ unitPriceCents: 100 }), { unitPriceCents: 200 })).toEqual(line({ unitPriceCents: 200 }));
+  });
+  it("#5571: «На выбор клиента» shows a hidden line, hiding takes the choice away; «Вернуть» brings back just that", () => {
+    const hidden = line({ bundled: true });
+    expect(applyPatch(hidden, { optional: true })).toEqual(line({ optional: true }));
+    const offered = line({ optional: true, selected: false });
+    const now = withHidden(offered, true);
+    expect(now).toEqual(line({ bundled: true }));
+    // typed meanwhile: it stays
+    expect(hiddenAs({ ...now, quantity: "7" }, offered)).toEqual({ ...offered, quantity: "7" });
+    expect(hiddenAs(applyPatch(hidden, { optional: true }), hidden)).toEqual(hidden);
+  });
+  it("#5571: another thing in place of a hidden line, a copy of it — hidden too", () => {
+    expect(replaceLine(line({ bundled: true }), line({ id: "n", name: "Other" })).bundled).toBe(true);
+    expect(replaceLine(line({ bundled: true }), line({ id: "n", name: "Free", unitPriceCents: 0 }))).toMatchObject({ clientVisible: false });
+    expect(duplicateLine([line({ bundled: true })], "l1", () => "c")!.lines[1]).toMatchObject({ id: "c", bundled: true });
   });
 });
 
@@ -251,21 +262,26 @@ describe("row actions: menu, swipe and screen reader share one list (DS Б13, Р
   it("a signed estimate has no actions at all", () => {
     expect(rowActions(line(), { locked: true })).toEqual({ menu: [], swipeLeft: [], swipeRight: [] });
   });
-  it("hide: only a $0 line; a priced one is refused with a reason and nothing changes", () => {
+  it("#5571: hide — a $0 line and a priced one, each in its own way; the other line is not touched", () => {
     const lines = [line({ id: "a", unitPriceCents: 0 }), line({ id: "b", unitPriceCents: 500 })];
-    expect(setHidden(lines, "b", "hide")).toBe("needZero");
+    expect(setHidden(lines, "b", "hide")).toEqual([lines[0], { ...lines[1], bundled: true }]);
     const r = setHidden(lines, "a", "hide");
-    expect(r).not.toBe("needZero");
-    expect((r as typeof lines)[0]!.clientVisible).toBe(false);
-    expect((r as typeof lines)[1]).toBe(lines[1]);
+    expect(r[0]).toEqual({ ...lines[0], clientVisible: false });
+    expect(r[1]).toBe(lines[1]);
+    expect(rowActions(setHidden(lines, "b", "hide")[1]!, {}).swipeRight).toEqual(["show"]);
+    expect(setHidden(setHidden(lines, "b", "hide"), "b", "show")).toEqual(lines);
+  });
+  it("#5571: a change order has no hidden lines — neither «hide» nor «show»", () => {
+    expect(rowActions(line(), { hides: false })).toMatchObject({ swipeRight: [] });
+    expect(rowActions(line(), { hides: false }).menu).not.toContain("hide");
   });
   it("show clears the mark (also on a priced line that came hidden)", () => {
     const lines = [line({ id: "b", unitPriceCents: 500, clientVisible: false })];
-    const r = setHidden(lines, "b", "show") as typeof lines;
+    const r = setHidden(lines, "b", "show");
     expect(r[0]!.clientVisible).toBeUndefined();
   });
   it("an unknown id changes nothing", () => {
     const lines = [line()];
-    expect(setHidden(lines, "zzz", "hide")).toBe(lines);
+    expect(setHidden(lines, "zzz", "hide")).toEqual(lines);
   });
 });

@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { isHidden } from "@/features/estimateRows";
+import { hiddenAtZero } from "@/features/estimateRows";
 import { useI18n } from "@/i18n";
 import { FactLine } from "@/ui/factLine";
 import { T } from "@/ui/primitives";
@@ -28,7 +28,7 @@ export function LineProfit({ line, costsVisible, clientScreen, catalog, open, sp
   );
   const said = bottomFacts(line, { costsVisible, clientScreen, catalog }, t);
   // #5571: an expense the client sees asks for no price — open, it says what became of its cost
-  if (!said) return open && own && spent && !isHidden(line) ? wait("est5146.pf.spent") : null;
+  if (!said) return open && own && spent && !hiddenAtZero(line) ? wait("est5146.pf.spent") : null;
   const { probs, facts } = said;
   const body = !probs.length ? (
     <View testID={`est-profit-${line.id}`}>{said.loss ? <StatusNote tone="warn" facts={facts} /> : <FactLine facts={facts} v="caption" tone="mut" tabular />}</View>
@@ -36,7 +36,7 @@ export function LineProfit({ line, costsVisible, clientScreen, catalog, open, sp
     <View testID={`est-missing-${line.id}`}>
       <StatusNote tone="warn" facts={facts} ids={probs.map((k) => `est-${k === "noPrice" ? "noprice" : "nocost"}-${line.id}`)} />
     </View>
-  ) : own && !isHidden(line) ? (
+  ) : own && !hiddenAtZero(line) ? (
     wait(probs.length > 1 || (probs[0] === "noCost" && line.unitPriceCents === 0) ? "est5146.pf.waitBoth" : probs[0] === "noPrice" ? (spent ? "est5146.pf.spent" : "est5146.pf.waitPrice") : "est5146.pf.waitCost")
   ) : null;
   // a folded line: the whole width of the card, its own padding — the row's face stands over it without a gap

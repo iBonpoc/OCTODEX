@@ -7,10 +7,11 @@
 import type { ChangeOrder, DB } from "@/data/types";
 import { billedByFinal } from "@/features/changeOrder/payWay";
 import { docLanguageFor } from "@/data/people";
-import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
-import type { DocLang } from "@/i18n/translate";
-import { sumCents } from "@octo/estimating-engine";
+import { coNameOf, coClientLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { tFor, type DocLang } from "@/i18n/translate";
+import { sumCents, type LineGroup } from "@octo/estimating-engine";
 import { contractInvoices } from "@/features/contractKind";
+import { restName } from "@/features/clientLayout";
 import { strokeCount } from "@/features/signatureInk";
 import { supabase } from "./client";
 import { rpcShown } from "./consentShown";
@@ -25,6 +26,8 @@ export interface ChangeOrderPortalLine {
   quantity: string;
   unit?: string;
   unitPriceCents: number;
+  /** #5571: the sum of the lines kept from the client, by kind — no quantity, no unit price */
+  rest?: LineGroup;
 }
 
 export interface PortalCreditNote {
@@ -130,14 +133,16 @@ const langOf = (x: unknown): DocLang => (x === "es" || x === "ru" ? x : "en");
 const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
 const str = (x: unknown): string | undefined => (typeof x === "string" && x.trim() ? x : undefined);
 
-const linesFrom = (x: unknown): ChangeOrderPortalLine[] =>
+/** `lang` — the paper's: a line of what is kept from the client has the server's English words, the page says them in the client's language (#5571) */
+const linesFrom = (x: unknown, lang: DocLang): ChangeOrderPortalLine[] =>
   (Array.isArray(x) ? (x as Record<string, unknown>[]) : []).map((l, i) => ({
     id: str(l.id) ?? String(i),
-    name: str(l.name) ?? "",
+    name: str(l.rest) ? restName(l.rest as LineGroup, tFor(lang)) : str(l.name) ?? "",
     description: str(l.description),
     quantity: String(l.quantity ?? "1"),
     unit: str(l.unit),
     unitPriceCents: num(l.unitPriceCents),
+    ...(str(l.rest) ? { rest: l.rest as LineGroup } : {}),
   }));
 
 /** the server's answer → the page (an unknown status reads as an ended link: the page never shows what it does not know) */
@@ -151,7 +156,7 @@ export function fromServer(r: Record<string, unknown> | null | undefined): Chang
     status,
     number: str(r.number),
     reason: str(r.reason),
-    lines: linesFrom(r.lines),
+    lines: linesFrom(r.lines, langOf(r.doc_language)),
     amountCents: num(r.amount_cents),
     taxCents: num(r.tax_cents),
     estimateNumber: str(r.estimate_number),
@@ -212,7 +217,7 @@ function keptFrom(x: unknown, langNow: unknown): { raw: { company: unknown; prop
     paper: {
       number: str(r.number),
       reason: str(r.reason),
-      lines: linesFrom(r.lines),
+      lines: linesFrom(r.lines, langOf(r.doc_language ?? langNow)),
       amountCents: num(r.amount_cents),
       taxCents: num(r.tax_cents),
       estimateNumber: str(r.estimate_number),
@@ -339,7 +344,7 @@ export function localChangeOrderPortal(db: DB, token: string, companyName: strin
     // #3820: cleaned as the server's page (#3810) — the demo's data may be older than its checks
     reason: co.reason ? coTextOf(co.reason).trim() || undefined : undefined,
     // only what the client sees and what counts, as the card and the PDF (#5330)
-    lines: coShownLines(co).map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents })),
+    lines: coClientLines(co, tFor(lang)).map((l) => ({ id: l.id, name: coNameOf(l.name), quantity: l.quantity, unit: coUnitOf(l.unit), unitPriceCents: l.unitPriceCents, ...(l.rest ? { rest: l.rest } : {}) })),
     amountCents: co.amountCents,
     taxCents: co.taxCents,
     estimateNumber: est?.number,

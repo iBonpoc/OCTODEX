@@ -26,9 +26,14 @@ export function DashedFrame({ testID }: { testID?: string }) {
 export function HiddenMark({ label, testID }: { label: string; testID?: string }) {
   const { c } = useTheme();
   return (
-    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: space[1], paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.filter, backgroundColor: c.surf3 }}>
-      <Icon name="eyeOff" s={size.iconSm} color={c.ink} />
-      <T v="caption">{label}</T>
+    <View testID={testID} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", maxWidth: "100%", gap: space[1], paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.filter, backgroundColor: c.surf3 }}>
+      <View style={{ flexShrink: 0 }}>
+        <Icon name="eyeOff" s={size.iconSm} color={c.ink} />
+      </View>
+      {/* no room in the row — the words go on under themselves, never over the sum beside them */}
+      <View style={{ flexShrink: 1 }}>
+        <T v="caption">{label}</T>
+      </View>
     </View>
   );
 }

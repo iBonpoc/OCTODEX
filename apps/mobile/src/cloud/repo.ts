@@ -3,6 +3,7 @@
  * Tables follow docs/04-domain-model.md v0.3.1 (supabase/migrations). RLS decides what each role sees.
  */
 import { savedOnOf } from "@/data/estimateConflict";
+import { coRestKind } from "@/data/changeOrders";
 import { storedAddress } from "@/features/addressLine";
 import { viaStripe } from "@/features/payments/refund";
 import { invoicePaidAt } from "@/features/invoicePaidAt";
@@ -255,6 +256,7 @@ export function changeOrderFromRow(r: Row, costs: Row[] = [], sigs: CoSignatures
       ...(typeof l.unit === "string" && l.unit ? { unit: l.unit } : {}),
       ...(l.taxable === true ? { taxable: true } : {}), ...(l.isOptional === true ? { isOptional: true, selected: l.selected === true } : {}),
       ...(l.clientVisible === false ? { clientVisible: false } : {}),
+      ...(coRestKind(l) ? { bundled: coRestKind(l)! } : {}),
       ...(costOf.has(s(l.id)) ? { unitCostCents: costOf.get(s(l.id))! } : {}),
       ...coItemOf(l.item), ...coMadeOf(l.made),
     })),
@@ -704,11 +706,11 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
   const costOf = new Map(lineCosts.map((r) => [s(r.line_item_id), n(r.unit_cost_cents)]));
   // the side table's row wins over the item's own (blank since 20261108130000) columns
   const itemCostOf = new Map(itemCosts.map((r) => [s(r.item_id), { unit_cost_cents: r.unit_cost_cents, vendor_tax_bps: r.vendor_tax_bps, markup_bps: r.markup_bps, markup_from_company: r.markup_from_company }]));
-  const withCosts = (doc: unknown): EstimateDoc | undefined => {
+  const withCosts = (doc: unknown, sent: boolean): EstimateDoc | undefined => {
     const d = doc as EstimateDoc | null;
     if (!d || !Array.isArray(d.options) || !d.settings) return undefined;
-    // as it may be counted and shown (Р3, Р4): a priced line marked hidden is visible again, sections within the limits
-    return normalizeDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.map((l) => (costOf.has(l.id) ? { ...l, unitCostCents: costOf.get(l.id) } : l)) })) }).doc;
+    // as it may be counted and shown (Р3, Р4): a line marked hidden stays so (#5571), sections within the limits
+    return normalizeDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: o.lines.map((l) => (costOf.has(l.id) ? { ...l, unitCostCents: costOf.get(l.id) } : l)) })) }, sent).doc;
   };
 
   const sourceName = new Map(sources.map((r) => [s(r.id), s(r.name)]));
@@ -871,7 +873,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
       depositCents: sel?.deposit !== undefined ? n(sel.deposit) : legacy ? legacy.depositCents : totals.deposit,
       marginPct: marginOf.has(s(ver?.id)) ? marginOf.get(s(ver?.id)) ?? null : totals.marginPct ?? null,
       signature: (appr?.signature_svg as string | null) ?? undefined,
-      doc: withCosts(ver?.calc_inputs),
+      doc: withCosts(ver?.calc_inputs, (estimateStatus[s(e.status)] ?? "draft") !== "draft"),
       templateId: (ver?.template_id as string | null) ?? undefined,
       token: linkOf ? linkOf.get(s(e.id)) : ((e.public_token as string | null) ?? undefined),
       number: s(e.number) || undefined,
