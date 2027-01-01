@@ -152,7 +152,7 @@ import { linesToSend } from "@/features/itemName";
 import { canEditOrders, canMove, canReceive, honestNotes, linesEditable, ordersOfJob, statusAfterReceive, withoutSending } from "@/features/purchaseOrders";
 import { variantOk } from "@/features/catalogMatch";
 import { canSeeSuppliers, cleanSupplier, cleanSupplierLink, itemsOfSupplier, itemsWithOtherTax, keepCostHistory, localHistoryEntry, mergeHistory } from "@/features/suppliers";
-import { coalesceAt, coalesced } from "./outboxCoalesce";
+import { coalesceAt, foldAt, unfolded } from "./outboxCoalesce";
 import type { PickedPhoto } from "./photoShrink";
 import { applyPrep, firstTry, prepTargetOf, prepTargets, type PrepTarget } from "./photoPrepare";
 import { madeHere } from "@/features/photoUri";
@@ -2315,7 +2315,7 @@ export function StoreProvider({
         // #5001: the records this mutation changed (ids only) — a read shows them as the phone has them while the op waits
         // a module's op: the core records it changed (the first stroke on a lead moves the lead) — its own data has its own layer
         const touched = touchedBy(prev, op.k === "module.op" ? { ...next, moduleData: prev.moduleData } : next);
-        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}) };
+        const item: OwnedItem = { id: oid, op, at: new Date().toISOString(), tries: 0, ...(whoRef.current ? { owner: whoRef.current } : {}), ...(made ? { made } : {}), ...(touched ? { touched } : {}), ...(how?.now ? { now: true as const } : {}), ...(op.k === "estimate.save" ? { marksTried: true as const } : {}) };
         if (touched) runTouched.current.set(oid, touched);
         const at = coalesceAt(outboxRef.current, op, whoRef.current, sendingNow());
         if (at >= 0) {
@@ -2323,10 +2323,11 @@ export function StoreProvider({
           runTouched.current.delete(replaced.id); // folded into this one (its records go on with it), not dropped
           keepTakenBack({ op: replaced.op }, {});
           foldedInto.current.set(replaced.id, oid);
-          const folded = coalesced(replaced!, item);
+          const queue = foldAt(outboxRef.current, at, item);
+          const folded = queue.find((x) => x.id === item.id)!;
           // #5001 (review of shift 66 №5): the folded item holds the records of both — so does its entry for this run
           foldRun(runTouched.current, replaced!.id, oid, folded.touched);
-          outboxRef.current = outboxRef.current.map((x, i) => (i === at ? folded : x));
+          outboxRef.current = queue;
         } else outboxRef.current = [...outboxRef.current, item];
         setOutbox(outboxRef.current);
       } else if (!onlineRef.current) {
@@ -2396,7 +2397,8 @@ export function StoreProvider({
             } else {
               // the op it replaced comes back in its place — unless that action was taken back already (#1265); back in
               // place, it carries itself again (the director's review of #1279 Б1)
-              const back = replaced && !undoneOps.current.has(replaced.id) ? replaced : null;
+              // #5571: over what the one in the queue stands on now — not the copy from before the fold
+              const back = replaced && !undoneOps.current.has(replaced.id) ? unfolded(replaced, outboxRef.current.find((x) => x.id === oid)) : null;
               if (replaced) foldedInto.current.delete(replaced.id);
               outboxRef.current = back ? outboxRef.current.map((x) => (x.id === oid ? back : x)) : outboxRef.current.filter((x) => x.id !== oid);
               // #5001 (second review №3): the one back in its place holds its records again; this one is not a dropped one
