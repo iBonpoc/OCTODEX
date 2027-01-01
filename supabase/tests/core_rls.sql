@@ -4137,7 +4137,7 @@ begin
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
                         'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
-                        'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
+                        'intake_endpoint_rotate(uuid)', 'intake_endpoint_rotate(uuid,boolean)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'po_unsend(uuid,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
@@ -32354,5 +32354,247 @@ select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is no
   from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.client_doc_lines(jsonb, boolean)', 'app.client_option(jsonb)', 'app.client_doc(jsonb, boolean)', 'app.client_doc(jsonb)', 'app.version_lines_mismatch(uuid)']) f;
 rollback;
 \echo 'T833 a line with a price the client does not see by name: the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T836 (#5588, migration 20261226720000): a service's webhook — the link's mark, the old link until the new one is used, every paid request
+begin;
+select tst.co_fix('836', false, 0), tst.co_fix('936', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('836', '71'), tst.co_id('836', '01'), 'T836 Thumbtack', 'marketplace'), (tst.co_id('936', '71'), tst.co_id('936', '01'), 'T936', 'marketplace');
+set local session_replication_role = origin;
+create temp table t836_tok (k text primary key, id uuid, token text) on commit drop;
+grant all on t836_tok to authenticated;
+-- the Edge Function's calls
+create function tst.t836_in(p_k text, p_key text, p_payload jsonb, p_kind text default 'webhook') returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  return public.intake_submit(p_kind, app.sha256_hex((select token from pg_temp.t836_tok where k = p_k)), p_key, app.sha256_hex(p_payload::text), null, p_payload, '{}');
+end $$;
+create function tst.t836_sig(p_k text, p_kind text) returns text language sql security definer set search_path = '' as $$
+  select public.intake_signal(app.sha256_hex((select token from pg_temp.t836_tok where k = p_k)), p_kind) ->> 'status';
+$$;
+create function tst.t836_tt(p_ref text, p_phone text, p_cost text, p_more jsonb default '{}') returns jsonb language sql immutable as $$
+  select jsonb_strip_nulls(jsonb_build_object('name', 'Maria Lopez', 'phone', p_phone, 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost)) || p_more;
+$$;
+create function tst.t836_kinds() returns text language sql security definer set search_path = '' as $$
+  select coalesce(string_agg(s.kind, ',' order by s.kind), '') from public.intake_signals s where s.company_id = tst.co_id('836', '01');
+$$;
+create function tst.t836_rotate(p_old text, p_new text, p_stop boolean) returns void language plpgsql as $$
+declare v_id uuid; v text;
+begin
+  select id into v_id from t836_tok where k = p_old;
+  v := case when p_stop is null then public.intake_endpoint_rotate(v_id) else public.intake_endpoint_rotate(v_id, p_stop) end ->> 'token';
+  insert into t836_tok values (p_new, v_id, v);
+end $$;
+select tst.co_as('836', '11'); set role authenticated;
+insert into t836_tok select 'k1', (r ->> 'id')::uuid, r ->> 'token' from public.intake_endpoint_create(tst.co_id('836', '01'), 'webhook', tst.co_id('836', '71')) r;
+insert into t836_tok select 'form', (r ->> 'id')::uuid, r ->> 'token' from public.intake_endpoint_create(tst.co_id('836', '01'), 'form', tst.co_id('836', '71')) r;
+reset role; reset request.jwt.claim.sub;
+insert into t836_tok values ('wrong', null, 'gxk_' || repeat('0', 64));
+
+-- 1. «the link works»
+select tst.ok(tst.t836_sig('wrong', 'message') = 'unknown' and tst.t836_sig('form', 'message') = 'unknown' and tst.t836_kinds() = '', 'T836 a wrong key, a form''s link: unknown, no mark');
+select tst.ok(tst.t836_in('wrong', 'e:0', '{"phone":"(626) 555-0836"}') ->> 'status' = 'unknown' and tst.t836_kinds() = '', 'T836 a lead by a wrong key: no mark');
+select tst.ok(tst.t836_sig('k1', 'message') = 'ok' and tst.t836_sig('k1', 'review') = 'ok' and tst.t836_sig('k1', 'junk') = 'ok' and tst.t836_kinds() = 'message,other,review', 'T836 a message, a review and an unknown event mark the link');
+select tst.ok(not exists (select 1 from public.leads where company_id = tst.co_id('836', '01')) and not exists (select 1 from public.intake_events where company_id = tst.co_id('836', '01')), 'T836 …and make no lead');
+update public.intake_signals set at = now() - interval '3 seconds' where company_id = tst.co_id('836', '01') and kind = 'message';
+update public.intake_signals set at = now() - interval '9 seconds' where company_id = tst.co_id('836', '01') and kind = 'review';
+update public.intake_endpoints set rotated_at = null where company_id = tst.co_id('836', '01');
+select tst.t836_sig('k1', 'message'), tst.t836_sig('k1', 'review');
+select tst.ok((select at = now() - interval '3 seconds' from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'message')
+          and (select at = now() from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'review'), 'T836 a mark is renewed once in 5 seconds, not at every request');
+select tst.ok(tst.t836_in('k1', 'e:z0', '{"name":"No contact"}') ->> 'status' = 'invalid' and tst.t836_kinds() = 'message,other,review,unknown', 'T836 nothing to make a lead of: refused as before, the mark is «unknown»');
+select tst.ok(tst.t836_in('k1', 'e:z1', '{"name":"Ann","phone":"(626) 555-0836"}') ->> 'status' = 'accepted' and tst.t836_kinds() = 'lead,message,other,review,unknown', 'T836 a lead of any service marks the link');
+
+-- what could not be read: a line in the journal without a word of it, a mark of its own, 100 a day, the limit of leads is not touched
+create function tst.t836_unread(p_key text, p_why text) returns text language sql security definer set search_path = '' as $$
+  select public.intake_submit('webhook', app.sha256_hex((select token from pg_temp.t836_tok where k = 'k1')), p_key, app.sha256_hex(p_key), null, '{}', jsonb_build_object('unread', p_why)) ->> 'reason';
+$$;
+delete from public.intake_signals where company_id = tst.co_id('836', '01');
+select tst.ok(tst.t836_unread('u:1', 'unknown_event') = 'unknown_event' and tst.t836_unread('u:1', 'unknown_event') = 'unknown_event' and tst.t836_unread('u:2', 'too_big') = 'too_big' and tst.t836_unread('u:3', 'not_json') = 'not_json'
+          and tst.t836_kinds() = 'unknown', 'T836 what was not read: marked as «unknown», not as «works»');
+select tst.ok((select count(*) = 3 and bool_and(status = 'invalid' and payload is null) from public.intake_events where company_id = tst.co_id('836', '01') and event_key like 'u:%'), 'T836 …a line each, no words of it');
+select tst.t836_unread('u:n' || i, 'unknown_event') from generate_series(1, 120) i \g /dev/null
+select tst.ok((select count(*) = 100 from public.intake_events where company_id = tst.co_id('836', '01') and event_key like 'u:%'), 'T836 …100 lines a day at most');
+update public.intake_endpoints set daily_limit = 5 where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_in('k1', 'e:z2', '{"name":"Ann","phone":"(626) 555-0836"}') ->> 'status' = 'merged', 'T836 …and they do not stop the leads');
+update public.intake_endpoints set daily_limit = 100 where id = (select id from t836_tok where k = 'k1');
+-- the lines nothing came of go after 30 days
+update public.intake_events set received_at = now() - interval '31 days' where company_id = tst.co_id('836', '01') and event_key in ('u:1', 'e:z1');
+insert into public.intake_events (company_id, endpoint_id, event_key, payload_hash, status, reason, received_at)
+  select company_id, id, 'e:oldflood', repeat('0', 64), 'rejected', 'flood', now() - interval '31 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1');
+select app.purge_intake_events();
+select tst.ok((select string_agg(event_key, ',' order by event_key) = 'e:z1,u:2' from public.intake_events where company_id = tst.co_id('836', '01') and event_key in ('u:1', 'u:2', 'e:z1', 'e:oldflood')), 'T836 refused and over-the-limit lines go after 30 days, a lead''s line and the fresh ones stay');
+update public.intake_events set received_at = now() where company_id = tst.co_id('836', '01') and event_key = 'e:z1';
+
+-- who reads the marks and the requests
+do $$
+declare r record;
+begin
+  for r in select * from (values ('836', '11', true), ('836', '12', true), ('836', '13', false), ('836', '15', false), ('936', '11', false)) v(co, who, sees) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.ok((select count(*) > 0 from public.intake_signals) = r.sees, format('T836 %s/%s sees the marks: %s', r.co, r.who, r.sees));
+    reset role;
+  end loop;
+end $$;
+reset request.jwt.claim.sub;
+select tst.ok(not has_table_privilege(r, t, p) , format('T836 %s has no %s on %s', r, p, t))
+  from unnest(array['anon', 'authenticated']) r, unnest(array['public.intake_signals', 'public.lead_provider_requests']) t, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p;
+select tst.ok(not has_table_privilege('anon', t, 'SELECT'), 'T836 anon reads no ' || t) from unnest(array['public.intake_signals', 'public.lead_provider_requests']) t;
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T836 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['public.intake_signal(text, text)', 'public.intake_submit(text, text, text, text, text, jsonb, jsonb)', 'app.intake_signal(text, text)', 'app.intake_hook_endpoint(text)',
+    'app.intake_add_request(uuid, uuid, text, text, bigint, uuid)', 'app.intake_fill_request(uuid, uuid, text, text, text, bigint)', 'app.purge_intake_events()', 'app.intake_lead(text, text, text, text, text, jsonb, jsonb)', 'app.intake_make_lead(public.intake_endpoints, uuid, jsonb, boolean)']) f;
+select tst.ok(has_function_privilege('service_role', 'public.intake_signal(text, text)', 'execute') and not has_function_privilege('anon', 'public.intake_endpoint_rotate(uuid, boolean)', 'execute')
+          and has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_valid_until', 'select') and not has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_token_hash', 'select'), 'T836 the rest of the rights');
+
+-- 2. a new link that keeps the old one
+do $$
+declare r record;
+begin
+  for r in select * from (values ('836', '12'), ('836', '13'), ('936', '11')) v(co, who) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.fails_like(format('select public.intake_endpoint_rotate(%L, false)', (select id from t836_tok where k = 'k1')), '%forbidden%', format('T836 %s/%s makes no new link', r.co, r.who));
+    reset role;
+  end loop;
+end $$;
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k1', 'k2', false);
+select tst.ok((select prev_valid_until = now() + interval '30 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 the owner reads until when the old link works');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_in('k1', 'e:o1', '{"name":"Old","phone":"(626) 555-0837"}') ->> 'status' = 'accepted' and tst.t836_sig('k1', 'message') = 'ok', 'T836 nothing by the new link yet: the old one works');
+select tst.ok((select bool_and(by_old_link) and count(*) = 2 from public.intake_signals where company_id = tst.co_id('836', '01') and kind in ('lead', 'message')), 'T836 …and the mark says it came by the old one');
+update public.intake_endpoints set prev_valid_until = now() + interval '3 days' where id = (select id from t836_tok where k = 'k1');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k2', 'k3', false);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k2', 'other') = 'unknown' and tst.t836_sig('k1', 'other') = 'ok', 'T836 changed again before its first request: the link that works is kept, not the one in the middle');
+select tst.ok((select prev_valid_until = now() + interval '3 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 …and its term is not longer');
+select tst.ok(tst.t836_in('k3', 'e:n0', '{"name":"No contact"}') ->> 'status' = 'invalid' and tst.t836_sig('k1', 'message') = 'unknown' and tst.t836_in('k1', 'e:o2', '{"phone":"(626) 555-0838"}') ->> 'status' = 'unknown', 'T836 the first request by the new link ends the old one');
+select tst.ok((select not by_old_link from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'unknown'), 'T836 …its mark is the new one''s');
+select tst.ok((select prev_valid_until is null and prev_token_hash is null from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 …nothing of it is kept');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k3', 'k4', false);
+reset role; reset request.jwt.claim.sub;
+update public.intake_endpoints set prev_valid_until = now() - interval '1 second' where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown', 'T836 after 30 days the old link stops by itself');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k4', 'k4b', false);
+select tst.ok((select prev_valid_until < now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 changed again after that: the link in between was never used, it is not called a working one');
+update t836_tok set token = (select token from t836_tok where k = 'k4b') where k = 'k4';
+reset role; reset request.jwt.claim.sub;
+update public.intake_endpoints set prev_valid_until = now() + interval '1 day' where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k3', 'message') = 'ok', 'T836 (the old link works again for the next checks)');
+select tst.co_as('836', '11'); set role authenticated;
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_daily_limit => 100);
+select tst.ok((select prev_valid_until > now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 another setting does not touch the old link');
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_enabled => false);
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_enabled => true);
+select tst.ok((select prev_valid_until = now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 switched off and on: the old link has ended, and that is seen');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown', 'T836 …and does not work');
+update public.intake_endpoints set prev_valid_until = now() + interval '1 day' where id = (select id from t836_tok where k = 'k1');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k4', 'k5', true);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown' and tst.t836_sig('k4', 'message') = 'unknown' and tst.t836_sig('k5', 'message') = 'ok', 'T836 «stop at once»: neither the link before nor the one kept works');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k5', 'k6', null);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k5', 'message') = 'unknown' and tst.t836_sig('k6', 'message') = 'ok', 'T836 today''s app: the old key stops at once');
+-- a key changed before this migration: its hash was kept for nothing, it must not come to life
+update public.intake_endpoints set prev_token_hash = app.sha256_hex((select token from t836_tok where k = 'k1')), prev_rotated_at = now() where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k1', 'message') = 'unknown', 'T836 a key changed before the migration stays dead');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('form', 'form2', false);
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select prev_valid_until is null and prev_token_hash = app.sha256_hex((select token from t836_tok where k = 'form')) and prev_rotated_at = now() from public.intake_endpoints where id = (select id from t836_tok where k = 'form')), 'T836 a form''s new link: as before');
+
+-- 3. a numbered request without a phone and an email
+select tst.ok(tst.t836_in('k6', 'e:tt:n1', tst.t836_tt('n1', null, '4550')) ->> 'status' = 'accepted' and tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000')) ->> 'status' = 'accepted', 'T836 no phone, no email, the service''s number: taken');
+select tst.ok((select count(*) = 2 and count(distinct id) = 2 and bool_and(parse_status = 'needs_review' and phone is null and customer_id is null and contact_name = 'Maria Lopez') from public.leads where company_id = tst.co_id('836', '01') and provider_ref in ('n1', 'n2')),
+              'T836 …to be checked; the same name is not the same person');
+select tst.ok(tst.t836_in('k6', 'e:n3', '{"name":"X","provider":"Bad Name!","provider_ref":"n3"}') ->> 'status' = 'invalid', 'T836 a name of a service not read and no contact: refused');
+
+-- 4. the second request of the same person
+create function tst.t836_cost(p_ref text) returns text language sql security definer set search_path = '' as $$
+  select format('%s %s', k.cost_cents, (select string_agg(q.provider_ref || ':' || coalesce(q.cost_cents::text, '-'), ',' order by q.provider_ref) from public.lead_provider_requests q where q.lead_id = r.lead_id))
+    from public.lead_provider_requests r left join public.lead_costs k on k.lead_id = r.lead_id where r.company_id = tst.co_id('836', '01') and r.provider_ref = p_ref;
+$$;
+select tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550'));
+select tst.ok(tst.t836_cost('p1') = '4550 p1:4550', 'T836 the first request: its price once: ' || tst.t836_cost('p1'));
+select tst.ok(tst.t836_in('k6', 'e:tt:p2', tst.t836_tt('p2', '747.555.0836', '3000')) ->> 'status' = 'merged', 'T836 the second request of the person: his open lead');
+select tst.ok(tst.t836_cost('p2') = '7550 p1:4550,p2:3000', 'T836 …its number and price are kept, the lead cost grew: ' || tst.t836_cost('p2'));
+select tst.t836_in('k6', 'e:tt:p2', tst.t836_tt('p2', '747.555.0836', '3000')), tst.t836_in('k6', 'e:other-key', tst.t836_tt('p2', '747.555.0836', '3000')), tst.t836_in('k6', 'e:other-key1', tst.t836_tt('p1', '747.555.0836', '4550'));
+select tst.ok(tst.t836_cost('p2') = '7550 p1:4550,p2:3000', 'T836 the same request again, by the same key or another: nothing twice');
+select tst.t836_in('k6', 'e:tt:p' || i, tst.t836_tt('p' || i, '747.555.0836', '100')) from generate_series(3, 7) i;
+select tst.ok(tst.t836_cost('p7') = '8050 p1:4550,p2:3000,p3:100,p4:100,p5:100,p6:100,p7:100'
+          and (select count(*) = 3 from public.activities a join public.lead_provider_requests r on r.lead_id = a.subject_id where r.provider_ref = 'p1' and r.company_id = tst.co_id('836', '01') and a.kind = 'intake'), 'T836 past three events a day the prices still count');
+select tst.t836_in('k6', 'e:tt:p8', tst.t836_tt('p8', '747.555.0836', 'free'));
+select tst.ok(tst.t836_cost('p8') like '8050 %,p8:-', 'T836 a price not read: the number is kept, no sum made up');
+select tst.ok((select l.parse_status = 'needs_review' from public.leads l join public.lead_provider_requests r on r.lead_id = l.id where r.provider_ref = 'p8' and r.company_id = tst.co_id('836', '01')), 'T836 …and the lead is to be checked');
+-- more than ten numbers of one person in a day: a person looks first
+select tst.t836_in('k6', 'e:tt:q' || i, tst.t836_tt('q' || i, '747.555.0836', '100')) from generate_series(1, 2) i;
+select tst.ok(tst.t836_in('k6', 'e:tt:q3', tst.t836_tt('q3', '747.555.0836', '100')) ->> 'status' = 'held' and tst.t836_cost('p1') like '8250 %', 'T836 the 11th number of a lead in a day waits, its price is not added: ' || tst.t836_cost('p1'));
+select tst.ok((select reason = 'lead_limit' and payload ->> 'provider_ref' = 'q3' from public.intake_events where company_id = tst.co_id('836', '01') and event_key = 'e:tt:q3'), 'T836 …with its fields, in the journal');
+select tst.co_as('836', '12'); set role authenticated;
+select tst.ok(public.intake_event_decide((select id from public.intake_events where event_key = 'e:tt:q3'), true) ->> 'status' = 'merged', 'T836 …the office takes it');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_cost('p1') like '8350 %', 'T836 …and it counts: ' || tst.t836_cost('p1'));
+delete from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref like 'q%';
+update public.lead_costs set cost_cents = 8050 where lead_id = (select lead_id from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref = 'p1');
+do $$
+begin
+  perform tst.co_as('836', '12'); set local role authenticated;
+  perform tst.ok((select count(*) = 8 from public.lead_provider_requests where provider_ref like 'p%'), 'T836 the office reads the requests and their prices');
+  reset role; perform tst.co_as('836', '13'); set local role authenticated;
+  perform tst.ok(not exists (select 1 from public.lead_provider_requests), 'T836 a technician does not');
+  reset role; perform tst.co_as('936', '11'); set local role authenticated;
+  perform tst.ok(not exists (select 1 from public.lead_provider_requests), 'T836 another company does not');
+  reset role;
+end $$;
+reset request.jwt.claim.sub;
+-- the same number in another company is its own
+insert into t836_tok values ('b', null, 'gxk_' || repeat('1', 64));
+insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id) values (tst.co_id('936', '01'), 'webhook', app.sha256_hex('gxk_' || repeat('1', 64)), '1111', tst.co_id('936', '71'));
+select tst.ok(tst.t836_in('b', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550')) ->> 'status' = 'accepted', 'T836 the same number in another company: taken');
+select tst.ok((select count(*) = 2 from public.lead_provider_requests where provider_ref = 'p1' and company_id in (tst.co_id('836', '01'), tst.co_id('936', '01'))), 'T836 the same number in another company: its own lead');
+-- a deleted lead and its request again (by another key): a new lead, its price once
+update public.leads set deleted_at = now() where company_id = tst.co_id('936', '01');
+select tst.ok(tst.t836_in('b', 'e:again', tst.t836_tt('p1', '(747) 555-0836', '4550')) ->> 'status' = 'accepted', 'T836 the lead was deleted, the request came again: taken');
+select tst.ok((select count(*) = 1 and bool_and(l.deleted_at is null) from public.lead_provider_requests r join public.leads l on l.id = r.lead_id where r.company_id = tst.co_id('936', '01')), 'T836 the lead was deleted, the request came again: the new lead''s');
+
+-- 5. the same number with other fields
+select tst.ok(tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550', '{"message":"edited"}')) ->> 'status' = 'merged'
+          and (tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550', '{"message":"edited"}')) ->> 'repeat')::boolean, 'T836 the number of a request with other words: taken, once');
+select tst.ok((select count(*) = 1 and bool_and(e.status = 'merged' and e.payload ->> 'message' = 'edited' and e.lead_id = (select lead_id from public.lead_provider_requests where provider_ref = 'p1' and company_id = e.company_id))
+                 from public.intake_events e where e.company_id = tst.co_id('836', '01') and e.reason = 'key_reuse') and tst.t836_cost('p1') like '8050 %', 'T836 …one line in the journal by its lead, no price twice');
+-- …with what it lacked: an empty phone and price are filled in, once; what is there stays
+create function tst.t836_lead(p_ref text) returns text language sql security definer set search_path = '' as $$
+  select format('%s|%s|%s|%s', l.phone, (select string_agg(p.number, ',') from public.contacts c join public.contact_phones p on p.contact_id = c.id and p.deleted_at is null where c.lead_id = l.id), (select k.cost_cents from public.lead_costs k where k.lead_id = l.id), r.cost_cents)
+    from public.lead_provider_requests r join public.leads l on l.id = r.lead_id where r.company_id = tst.co_id('836', '01') and r.provider_ref = p_ref;
+$$;
+select tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', null, null));
+select tst.ok(tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', '(747) 555-0861', '2000')) ->> 'status' = 'merged' and tst.t836_lead('m1') = '(747) 555-0861|(747) 555-0861|2000|2000', 'T836 the phone and the price came later: ' || tst.t836_lead('m1'));
+select tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', '(747) 555-0999', '9000'));
+select tst.ok(tst.t836_lead('m1') = '(747) 555-0861|(747) 555-0861|2000|2000', 'T836 …another phone and price do not replace them: ' || tst.t836_lead('m1'));
+select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', null));
+insert into public.lead_costs (lead_id, company_id, cost_cents) select lead_id, company_id, 3500 from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref = 'm2';
+select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', '4000'));
+select tst.ok(tst.t836_lead('m2') = '(747) 555-0862|(747) 555-0862|3500|4000', 'T836 the office typed the price itself: it is not counted on top: ' || tst.t836_lead('m2'));
+select tst.ok(tst.t836_in('k6', 'e:z1', '{"name":"Bob","phone":"(626) 555-0840"}') ->> 'status' = 'invalid', 'T836 a plain webhook''s repeated key with another person: refused as before, never joined');
+select tst.ok(tst.t836_in('k6', 'e:z0', '{"name":"Now with a phone","phone":"(626) 555-0841"}') ->> 'status' = 'accepted', 'T836 what was refused and comes right is taken');
+-- …a person refused the first one: a person decides
+update public.intake_events set status = 'rejected', reason = 'by_hand', payload = null where company_id = tst.co_id('836', '01') and event_key = 'e:tt:n2';
+select tst.ok(tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000')) ->> 'status' = 'rejected' and tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000', '{"message":"new"}')) ->> 'status' = 'held', 'T836 refused by hand: the same stays refused, a changed one waits for a person');
+
+-- 6. past ten days' worth: not taken, said so, and taken when it comes later
+update public.intake_endpoints set daily_limit = 1 where id = (select id from t836_tok where k = 'k1');
+select tst.ok(f ->> 'status' = 'rejected' and f ->> 'reason' = 'flood', 'T836 flood says its name: ' || f::text) from tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) f;
+select tst.ok(f ->> 'reason' = 'flood', 'T836 …and again when it comes again: ' || f::text) from tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) f;
+update public.intake_events set received_at = now() - interval '25 hours' where company_id = tst.co_id('836', '01') and reason is distinct from 'flood';
+select tst.ok(tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) ->> 'status' = 'accepted', 'T836 the limit is over: the lead is taken');
+select tst.ok((select count(*) = 1 and bool_and(status = 'accepted') from public.intake_events where company_id = tst.co_id('836', '01') and event_key = 'e:tt:f1'), 'T836 …one line in the journal');
+rollback;
+\echo 'T836 a service''s webhook: the link''s mark, the old link until the new one is used, every paid request ok'
 
 \echo 'ALL TESTS PASSED'

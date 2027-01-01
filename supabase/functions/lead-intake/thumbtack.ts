@@ -8,8 +8,11 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
-/** null — not Thumbtack's event; lead — a new lead; other — a message, a review…: taken, nothing to make of it yet */
-export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string } | { kind: "other"; type: string } | null;
+/** what came, as the company's link remembers it (public.intake_signals) */
+export type Signal = "message" | "review" | "other";
+/** null — not Thumbtack's event; lead — a new lead; other — a message, a review…: taken, nothing to make of it yet; unknown — an event
+ *  of a name or a shape we do not know: it may be a paid lead, so it is never taken in silence (handler.ts) */
+export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string } | { kind: "other"; signal: Signal; type: string } | { kind: "unknown"; type: string } | null;
 
 /** «$25.00», «$1,025.5» → whole cents as text; anything else → absent (never a guess: a lead without a price is still a lead) */
 export function priceCents(v: unknown): string | undefined {
@@ -21,10 +24,15 @@ export function priceCents(v: unknown): string | undefined {
 export function thumbtack(body: Obj): Thumbtack {
   const event = obj(body.event);
   const type = str(event.eventType);
-  if (!type || !body.data || typeof body.data !== "object") return null;
-  // only Thumbtack's own names: another service may have an event and data too, its lead must not be lost here
-  if (!/^(Negotiation|Message|Review|Incentive|PresetJob|Order)[A-Za-z]{1,30}V\d{1,2}$/.test(type)) return null;
-  if (!/^NegotiationCreatedV/.test(type)) return { kind: "other", type };
+  if (!type) return null;
+  // another service may have an event and data too, with the person beside them: its lead must not be lost here
+  const has = !!body.data && typeof body.data === "object";
+  const other = has && /^(Message|Review|Incentive|Order|DirectDeposit)[A-Za-z]{1,30}V\d{1,2}$/.test(type); // the names of Thumbtack's schema without a lead in them
+  if (!other && !(has && /^NegotiationCreatedV\d{1,2}$/.test(type))) {
+    if (str(body.phone) || str(body.email) || str(body.provider_ref)) return null;
+    return { kind: "unknown", type: /^[A-Za-z][A-Za-z0-9_.]{0,39}$/.test(type) ? type : "?" }; // a name only: it goes to the log
+  }
+  if (other) return { kind: "other", signal: /^Message/.test(type) ? "message" : /^Review/.test(type) ? "review" : "other", type };
   const data = obj(body.data);
   const who = obj(data.customer);
   const ask = obj(data.request);

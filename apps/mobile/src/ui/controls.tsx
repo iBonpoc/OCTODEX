@@ -69,7 +69,11 @@ export function Button({
   loading,
   waits,
   tone,
+  armLate,
 }: {
+  /** #5562 (rule 5): for money and for good, when the button comes up under a finger that has just pressed (the step after «Далее»,
+   *  «Да, …» in place of the first word): no press for `motion.stepArmMs`, the look unchanged */
+  armLate?: boolean;
   /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
    *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete). #5105: «acc» — a `ghost` whose words are
    *  `accText` («＋ Смета» at a section's title) */
@@ -111,6 +115,14 @@ export function Button({
   const i18n = useI18nOrNull();
   const t = (key: "btn.busy" | "btn.slow") => i18n?.t(key) ?? "";
   const busy = useButtonBusy(onPress, !!loading, !!waits);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    if (!armLate) return;
+    const id = setTimeout(() => setReady(true), motion.stepArmMs);
+    return () => clearTimeout(id);
+  }, [armLate]);
+  const armed = !armLate || ready;
   const slow = buttonSlow(busy.phase);
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
@@ -133,8 +145,8 @@ export function Button({
       testID={testID}
       onPress={busy.press}
       // while the press goes: not pressable, but not dimmed — it is working, not off (DS §7.4)
-      disabled={disabled || idle || !buttonPressable(busy.phase)}
-      undimmed={off || !buttonPressable(busy.phase)}
+      disabled={disabled || idle || !armed || !buttonPressable(busy.phase)}
+      undimmed={off || !armed || !buttonPressable(busy.phase)}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
