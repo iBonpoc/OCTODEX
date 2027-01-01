@@ -8,8 +8,10 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
-/** null — not Thumbtack's event; lead — a new lead; other — a message, a review…: taken, nothing to make of it yet */
-export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string } | { kind: "other"; type: string } | null;
+/** what came, as the company's link remembers it (public.intake_signals) */
+export type Signal = "message" | "review" | "other";
+/** null — not Thumbtack's event; lead — a new lead; other — a message, a review, an event we do not know: taken, nothing to make of it yet */
+export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string } | { kind: "other"; signal: Signal; type: string } | null;
 
 /** «$25.00», «$1,025.5» → whole cents as text; anything else → absent (never a guess: a lead without a price is still a lead) */
 export function priceCents(v: unknown): string | undefined {
@@ -21,10 +23,11 @@ export function priceCents(v: unknown): string | undefined {
 export function thumbtack(body: Obj): Thumbtack {
   const event = obj(body.event);
   const type = str(event.eventType);
-  if (!type || !body.data || typeof body.data !== "object") return null;
-  // only Thumbtack's own names: another service may have an event and data too, its lead must not be lost here
-  if (!/^(Negotiation|Message|Review|Incentive|PresetJob|Order)[A-Za-z]{1,30}V\d{1,2}$/.test(type)) return null;
-  if (!/^NegotiationCreatedV/.test(type)) return { kind: "other", type };
+  if (!type) return null;
+  // another service may have an event and data too, with the person beside them: its lead must not be lost here
+  const own = /^(Negotiation|Message|Review|Incentive|PresetJob|Order)[A-Za-z]{1,30}V\d{1,2}$/.test(type) && !!body.data && typeof body.data === "object";
+  if (!own) return str(body.phone) || str(body.email) || str(body.provider_ref) ? null : { kind: "other", signal: "other", type: "unknown event" };
+  if (!/^NegotiationCreatedV/.test(type)) return { kind: "other", signal: /^Message/.test(type) ? "message" : /^Review/.test(type) ? "review" : "other", type };
   const data = obj(body.data);
   const who = obj(data.customer);
   const ask = obj(data.request);

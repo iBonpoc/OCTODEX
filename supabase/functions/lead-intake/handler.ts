@@ -14,7 +14,7 @@
  * one trusted header and kept only as an HMAC with the function's secret. Nothing of the request is logged.
  */
 
-import { thumbtack } from "./thumbtack.ts";
+import { thumbtack, type Signal } from "./thumbtack.ts";
 
 /** the app's own site that may post a request and pass the captcha's hostname: gorix.expo.app and its PR previews
  *  (https://gorix--<id>.expo.app — only the owner of the name deploys those). Not octodex (#656 слой 2): that name was
@@ -72,7 +72,9 @@ export interface Payload {
 }
 export interface IntakeDeps {
   /** public.intake_submit → {status, …}; throws on a database error */
-  submit: (c: IntakeCall) => Promise<{ status?: string } | null>;
+  submit: (c: IntakeCall) => Promise<{ status?: string; reason?: string | null } | null>;
+  /** public.intake_signal (#5588): the key is checked and its link marked «something came»; {status: "ok" | "unknown"}; throws on a database error */
+  signal: (tokenHash: string, kind: Signal) => Promise<{ status?: string } | null>;
   /** public.intake_form → {} or {company, language, captcha, sms_consent, categories} */
   formInfo: (tokenHash: string) => Promise<Record<string, unknown>>;
   /** Cloudflare Turnstile siteverify; null when no secret is configured */
@@ -93,6 +95,9 @@ export interface IntakeDeps {
 export const MAX_BODY = 16 * 1024;
 /** a webhook's body: Thumbtack sends the links of the photos and every answer, longer than a form; the fields are cut below all the same */
 export const MAX_HOOK_BODY = 64 * 1024;
+/** a webhook's 503 says when to send it again, in seconds: the database is busy; the day's limit is over (#5588) */
+export const RETRY_BUSY_S = 60;
+export const RETRY_FLOOD_S = 3600;
 /** every answer to the page comes after at least this long, so time tells nothing either */
 export const MIN_ANSWER_MS = 800; // above the time of making a lead under the company's lock
 /** a person needs at least this long to fill the form (the page sends when it was opened) */
@@ -216,17 +221,21 @@ export function hookKey(auth: string): string {
 }
 
 /** …or as the last part of the address, «…/lead-intake/gxk_…» (#5582): a service where the person pastes one link and sets up nothing else. Whoever has the
- *  link can only add a request, as with the key; «Новый ключ» stops it. Never logged by the function */
+ *  link can only add a request, as with the key; a new link stops it (at once, or from its first request). Never logged by the function */
 export function pathKey(url: string): string {
   const last = /\/lead-intake\/([^/]+)\/?$/.exec(new URL(url).pathname)?.[1] ?? "";
   return last.startsWith("gxk_") ? last : "";
 }
 
-async function readBody(req: Req, max = MAX_BODY): Promise<Record<string, unknown> | null> {
+/** the body's text; null — longer than the limit */
+async function readText(req: Req, max: number): Promise<string | null> {
   const len = Number(req.header("content-length") ?? "0");
   if (len > max) return null;
   const raw = await req.text();
-  if (new TextEncoder().encode(raw).length > max) return null; // bytes, not characters
+  return new TextEncoder().encode(raw).length > max ? null : raw; // bytes, not characters
+}
+function parseBody(raw: string | null): Record<string, unknown> | null {
+  if (raw === null) return null;
   try {
     const v = JSON.parse(raw);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -267,11 +276,23 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   // ---- a webhook: the key in the header or in the address, no browser ---------------------------------------------------------
   if (isHook) {
     if (origin) return json(403, { ok: false, code: "origin" }); // a browser never carries a webhook key
-    const body = await readBody(req, MAX_HOOK_BODY);
-    if (!body) return json(400, { ok: false, code: "bad_request" });
-    const tt = thumbtack(body);
-    if (tt?.kind === "other") {
-      d.log?.(`intake: thumbtack ${tt.type} taken, not kept yet`);
+    const tokenHash = await d.sha256(key);
+    const busy = (after: number) => json(503, { ok: false, code: "busy" }, { "Retry-After": String(after) }); // 5XX — Thumbtack sends it again, 4XX — never
+    const raw = await readText(req, MAX_HOOK_BODY);
+    const body = parseBody(raw);
+    const tt = body && thumbtack(body);
+    const empty = raw?.trim() === "" || (!!body && !Object.keys(body).length);
+    // nothing to make a lead of (#5588): a message, a review, a test, an empty body. The key is checked and its link marked all the same
+    if (!body || empty || tt?.kind === "other") {
+      try {
+        const r = await d.signal(tokenHash, tt?.kind === "other" ? tt.signal : "other");
+        if (r?.status !== "ok") return json(401, { ok: false, code: "unauthorized" });
+      } catch {
+        d.log?.("intake: webhook signal failed");
+        return busy(RETRY_BUSY_S);
+      }
+      if (!body && !empty) return json(400, { ok: false, code: "bad_request" }); // too long or not JSON
+      d.log?.(`intake: webhook ${tt?.kind === "other" ? tt.type : "empty"} taken, not kept`);
       return json(200, { ok: true });
     }
     const payload = cleanPayload(tt ? tt.fields : body, "webhook");
@@ -279,17 +300,21 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
     const given = field(tt ? tt.eventId && `tt:${tt.eventId}` : body.event_id, 198); // + «e:» = the database's 200
     try {
       const r = await d.submit({
-        kind: "webhook", tokenHash: await d.sha256(key), eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
+        kind: "webhook", tokenHash, eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
         ipHash: null, payload, checks: { bot: "false", captcha: "none", consent: "false" },
       });
       const s = r?.status;
       if (tt && s !== "unknown") d.log?.(`intake: thumbtack lead ${s ?? "none"} ${tt.shape}`); // what came, never a value
       if (s === "unknown") return json(401, { ok: false, code: "unauthorized" });
       if (s === "invalid") return json(422, { ok: false, code: "invalid" });
+      if (s === "rejected" && r?.reason === "flood") {
+        d.log?.("intake: webhook over the day's limit, asked to send it later");
+        return busy(RETRY_FLOOD_S);
+      }
       return json(200, { ok: true }); // accepted / merged / held — the company's own key: it may know it was taken
     } catch {
       d.log?.("intake: webhook submit failed");
-      return json(503, { ok: false, code: "busy" });
+      return busy(RETRY_BUSY_S);
     }
   }
   if (key.startsWith("gxk_") || /^Basic\b/i.test(auth)) return json(401, { ok: false, code: "unauthorized" });
@@ -297,7 +322,7 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   // ---- a request from the page ----------------------------------------------------------------------------
   if (!pageCors) return json(403, { ok: false, code: "origin" });
   const started = d.now();
-  const body = await readBody(req);
+  const body = parseBody(await readText(req, MAX_BODY));
   const t = typeof body?.t === "string" ? body.t : "";
   if (!body || !FORM_TOKEN.test(t)) return json(400, { ok: false, code: "bad_request" }, pageCors);
   const payload = cleanPayload(body, "form");

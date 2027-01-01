@@ -3,7 +3,7 @@
  * is made by the server and a held request becomes a lead there — not queued offline (like «Команда», 13 §3.13).
  * Only the owner / admin read and change the ways in; the office reads the journal and decides held requests (T112).
  */
-import { endpointFromRow, eventFromRow, type IntakeEndpoint, type IntakeEvent } from "@/features/intakeSettings";
+import { endpointFromRow, eventFromRow, signalFromRow, type IntakeEndpoint, type IntakeEvent, type IntakeSignal } from "@/features/intakeSettings";
 import { supabase } from "./client";
 
 const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
@@ -30,9 +30,24 @@ export async function listEvents(companyId: string): Promise<IntakeEvent[]> {
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => eventFromRow(r as Record<string, unknown>));
 }
+/** #5588 «the link works»: when something last came by each webhook, newest first; the office reads it too */
+export async function listSignals(companyId: string): Promise<IntakeSignal[]> {
+  const { data, error } = await supabase.from("intake_signals").select("endpoint_id, kind, at").eq("company_id", companyId).order("at", { ascending: false }).limit(50);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => signalFromRow(r as Record<string, unknown>));
+}
+/** the webhook's old link still works: until when at most; null — only the present one does (owner / admin) */
+export async function oldLinkUntil(endpointId: string): Promise<string | null> {
+  const { data, error } = await supabase.from("intake_endpoints").select("prev_valid_until").eq("id", endpointId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const until = (data as { prev_valid_until?: string | null } | null)?.prev_valid_until ?? null;
+  return until && Date.parse(until) > Date.now() ? until : null;
+}
 export const createEndpoint = (companyId: string, kind: "form" | "webhook", sourceId: string) =>
   call<{ id: string; token: string }>("intake_endpoint_create", { p_company_id: companyId, p_kind: kind, p_source_id: sourceId });
-export const rotateEndpoint = (id: string) => call<{ id: string; token: string }>("intake_endpoint_rotate", { p_endpoint_id: id });
+/** a new link / key. The old one stops at once; `keepOld` (a webhook, #5588) — it works until the first request by the new one, 30 days at most */
+export const rotateEndpoint = (id: string, o: { keepOld?: boolean } = {}) =>
+  call<{ id: string; token: string }>("intake_endpoint_rotate", { p_endpoint_id: id, ...(o.keepOld ? { p_stop_old: false } : {}) });
 export const setEndpoint = (id: string, o: { enabled?: boolean; smsConsent?: boolean; /** spam protection (Turnstile), #3360 */ captcha?: boolean }) =>
   call<void>("intake_endpoint_set", {
     p_endpoint_id: id, p_enabled: o.enabled ?? null, p_sms_consent_enabled: o.smsConsent ?? null, p_captcha_required: o.captcha ?? null,

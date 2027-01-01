@@ -1,7 +1,7 @@
 /** #5582: Thumbtack's own webhook → a lead. The event — the shape of Thumbtack's schema (NegotiationCreatedV4, MessageSentV4), invented people. */
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MAX_BODY, MAX_HOOK_BODY, handleIntake, hookKey, pathKey, type IntakeCall, type IntakeDeps, type Req } from "../../../supabase/functions/lead-intake/handler";
+import { MAX_BODY, MAX_HOOK_BODY, RETRY_BUSY_S, RETRY_FLOOD_S, handleIntake, hookKey, pathKey, type IntakeCall, type IntakeDeps, type Req } from "../../../supabase/functions/lead-intake/handler";
 import { priceCents, thumbtack } from "../../../supabase/functions/lead-intake/thumbtack";
 
 const KEY = `gxk_${"b".repeat(64)}`;
@@ -22,16 +22,23 @@ const lead = (over: Record<string, unknown> = {}, ask: Record<string, unknown> =
     leadPrice: "$45.50", ...over,
   },
 });
-function run(body: unknown, o: { auth?: string; status?: string; origin?: string; at?: string; method?: string } = {}) {
+function run(body: unknown, o: { auth?: string; status?: string; reason?: string; raw?: string; signal?: string; origin?: string; at?: string; method?: string } = {}) {
   const calls: IntakeCall[] = [];
   const logs: string[] = [];
+  const signals: [string, string][] = [];
   const h: Record<string, string> = { authorization: o.auth ?? basic(`gorix:${KEY}`), ...(o.origin ? { origin: o.origin } : {}) };
-  const req: Req = { method: o.method ?? "POST", url: `https://x.supabase.co/functions/v1/lead-intake${o.at ?? ""}`, header: (n) => h[n.toLowerCase()] ?? null, text: async () => JSON.stringify(body) };
+  const req: Req = { method: o.method ?? "POST", url: `https://x.supabase.co/functions/v1/lead-intake${o.at ?? ""}`, header: (n) => h[n.toLowerCase()] ?? null, text: async () => o.raw ?? JSON.stringify(body) };
   const d = {
-    submit: async (c: IntakeCall) => (calls.push(c), { status: o.status ?? "accepted" }), formInfo: async () => ({}), verifyCaptcha: null,
+    submit: async (c: IntakeCall) => (calls.push(c), { status: o.status ?? "accepted", reason: o.reason ?? null }),
+    signal: async (hash: string, kind: string) => {
+      if (o.signal === "throws") throw new Error("no function");
+      signals.push([hash, kind]);
+      return { status: o.signal ?? "ok" };
+    },
+    formInfo: async () => ({}), verifyCaptcha: null,
     sha256: async (s: string) => sha(s), hmac: null, allowedOrigin: () => false, ipHeaders: [], now: () => 0, wait: async () => {}, log: (m: string) => logs.push(m),
   } as unknown as IntakeDeps;
-  return handleIntake(req, d).then((res) => ({ res, calls, logs }));
+  return handleIntake(req, d).then((res) => ({ res, calls, logs, signals }));
 }
 
 describe("Thumbtack's webhook (#5582)", () => {
@@ -55,6 +62,35 @@ describe("Thumbtack's webhook (#5582)", () => {
       const { res, calls } = await run({ event: { eventType }, data: { messageID: "9", text: "1423 Oak St, 818-555-0162" } });
       expect([res.status, calls.length]).toEqual([200, 0]);
     }
+  });
+  it("#5588 whatever comes by a right key marks its link: a message, a review, an event not known, an empty body; a lead is marked by the base", async () => {
+    const kinds: [unknown, string][] = [
+      [{ event: { eventType: "MessageCreatedV4" }, data: { text: "x" } }, "message"], [{ event: { eventType: "ReviewCreatedV4" }, data: {} }, "review"],
+      [{ event: { eventType: "NegotiationUpdatedV4" }, data: {} }, "other"], [{ event: { eventType: "WebhookTest" } }, "other"],
+      [{ event: { eventType: "NegotiationCreatedV4" } }, "other"], [{}, "other"],
+    ];
+    for (const [body, kind] of kinds) {
+      const { res, calls, signals } = await run(body);
+      expect([res.status, calls.length, signals]).toEqual([200, 0, [[sha(KEY), kind]]]);
+    }
+    for (const raw of ["", " \n"]) expect((await run(null, { raw })).res.status).toBe(200);
+    expect((await run(lead())).signals).toEqual([]);
+  });
+  it("#5588 a wrong key is 401 for every kind; not JSON and too long are refused, the link is marked", async () => {
+    for (const raw of ["", "{}", "not json", JSON.stringify({ event: { eventType: "MessageCreatedV4" }, data: {} }), "x".repeat(MAX_HOOK_BODY + 1)])
+      expect((await run(null, { raw, signal: "unknown" })).res.status).toBe(401);
+    for (const raw of ["not json", "[1]", "x".repeat(MAX_HOOK_BODY + 1)]) {
+      const { res, signals } = await run(null, { raw });
+      expect([res.status, signals]).toEqual([400, [[sha(KEY), "other"]]]);
+    }
+  });
+  it("#5588 the day's limit and a base that does not answer (or has no such function yet) — 503 and when to come again; a request held or refused by hand — 200", async () => {
+    const flood = await run(lead(), { status: "rejected", reason: "flood" });
+    expect([flood.res.status, flood.res.headers["Retry-After"]]).toEqual([503, String(RETRY_FLOOD_S)]);
+    const none = await run({ event: { eventType: "MessageCreatedV4" }, data: {} }, { signal: "throws" });
+    expect([none.res.status, none.res.headers["Retry-After"]]).toEqual([503, String(RETRY_BUSY_S)]);
+    for (const o of [{ status: "held", reason: "daily_limit" }, { status: "rejected" }, { status: "merged" }]) expect((await run(lead(), o)).res.status).toBe(200);
+    expect([...flood.logs, ...none.logs].join()).not.toMatch(/gxk_|Maria|0134/);
   });
   it("the log never has a word of the client's", async () => {
     const all = (await run(lead())).logs.concat((await run({ event: { eventType: "MessageCreatedV4" }, data: { text: "1423 Oak St" } })).logs).join("\n");
@@ -95,7 +131,8 @@ describe("Thumbtack's webhook (#5582)", () => {
   });
   it("another service's event is not Thumbtack's; broken parts do not throw", () => {
     expect(thumbtack({ name: "Ann", phone: "1" })).toBeNull();
-    expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" } })).toBeNull();
+    expect(thumbtack({ event: { eventType: "new_lead" }, data: {}, email: "a@b.co" })).toBeNull();
+    expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" } })).toEqual({ kind: "other", signal: "other", type: "unknown event" });
     expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" }, data: { request: [], customer: null } })).toMatchObject({ kind: "lead", eventId: "" });
   });
   it("the key from the header: Bearer, Basic, else nothing", () => {
