@@ -101,6 +101,19 @@ exports.run = async (h) => {
     await onPoint(tid(`plan-ruler-end-${end}`), q, `the end ${end}`);
   }
 
+  // an end under a finger: the loupe beside it, whole on the screen, its sight on the point; gone at the lift
+  const endB = async () => { const z = await tid("plan-ruler-end-b").boundingBox(); return [z.x + z.width / 2, z.y + z.height / 2]; };
+  const b0 = await endB(), S = await p.getByTestId("draw-surface").boundingBox();
+  await finger(b0, [b0[0] - 30, b0[1]], async () => {
+    await tid("draw-loupe").waitFor({ timeout: 5000 });
+    const b = await tid("draw-loupe").boundingBox(), r = b.width / 2, x = b.x + r, y = b.y + r;
+    h.expect(Math.hypot(x - b0[0] + 30, y - b0[1]) > r + 20 && b.x >= S.x - 1 && b.x + b.width <= S.x + S.width + 1 && b.y >= S.y - 1, `the loupe is beside the finger, whole on the screen: ${[x, y, r]} of ${b0}`);
+    await h.shot("3-end-loupe");
+  });
+  await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && Math.abs((await endB())[0] - b0[0] + 30) < 3, "let go: the loupe is gone, the end is there");
+  await finger(await endB(), b0);
+  await waitFor(async () => Math.abs((await endB())[0] - b0[0]) < 3, "and back");
+
   // «9 м»
   await tid("quick-length-unit").click();
   const metres = p.getByRole("menuitem", { name: "м", exact: true });

@@ -7,7 +7,7 @@
  * - С20: the photo's lower edge stands clear of the row over the toolbar; the ruler gone under it is not drawn, back in the free part it is.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, sheetGone } = require("../gutters.cjs");
+const { enableGutters, photoPlate, sheetGone } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 const { aimKit } = require("../aim.cjs");
 const { roofPng } = require("../roofPng.cjs");
@@ -39,6 +39,11 @@ exports.run = async (h) => {
   h.expect(low[1] <= btn.y, `С16 the whole photo is over the button (${Math.round(low[1])} / ${Math.round(btn.y)})`);
   const at = await eye();
   await h.shot("first");
+  // off the photo nothing is put
+  await bring(-20, 260);
+  await press("Поставить точку");
+  await said(/Прицел не на фото/);
+  h.expect(!(await tid("draw-aim-a").count()), "С17 off the photo no point is put");
   await bring(60, 440);
   h.expect(far(await eye(), at) < 1, "С16 the sight stands still, the photo is moved");
   await press("Поставить точку");
@@ -65,6 +70,13 @@ exports.run = async (h) => {
   await bring(180, 440);
   await press("Поставить точку");
   await win();
+  // «Отмена» of the length: the first point stays, the second is put again
+  await tid("quick-length-cancel").click();
+  await said(/второй конец — под прицел/);
+  await settle(p);
+  h.expect(far(await dot("a"), await where(60, 440)) < 3, "«Отмена» of the length leaves the first point");
+  await press("Поставить точку");
+  await win();
   h.expect((await p.locator('[data-testid="plan-ruler-sight"]:visible').count()) === 2, "the length is asked: a thin sight on each end");
   await h.shot("length");
   await enter("51");
@@ -79,14 +91,12 @@ exports.run = async (h) => {
   h.expect(foot[1] <= acts.y + 1, `С20 the photo's lower edge is over the row (${Math.round(foot[1])} / ${Math.round(acts.y)})`);
   h.expect((await ruler()) === 1 && !!(await label(/Линейка 51′/)), "the ruler is seen, with its length");
   await h.shot("ruler-clear");
-  await bring(120, 60);
-  const rulerY = (await where(120, 440))[1];
-  if (rulerY > acts.y) {
-    await waitFor(async () => (await ruler()) === 0 && !(await label(/Линейка/)), "С20 gone under the row it is not drawn");
-    await h.shot("ruler-under");
-    await bring(120, 300);
-    await waitFor(async () => (await ruler()) === 1 && !!(await label(/Линейка 51′/)), "С20 back in the free part it is there");
-  }
+  await bring(120, 4);
+  h.expect((await where(120, 440))[1] > acts.y, "the ruler is under the row now");
+  await waitFor(async () => (await ruler()) === 0 && !(await label(/Линейка/)), "С20 gone under the row it is not drawn");
+  await h.shot("ruler-under");
+  await bring(120, 300);
+  await waitFor(async () => (await ruler()) === 1 && !!(await label(/Линейка 51′/)), "С20 back in the free part it is there");
 
   // С18
   const pickMap = async () => { await choose(() => tid("draw-plan-start").getByRole("button").click(), map); await crop(); await tid("plan-ruler-check").waitFor({ timeout: 10000 }); await stands(); };
@@ -112,20 +122,51 @@ exports.run = async (h) => {
   await tid("plan-ruler-check-b").click();
   await settle(p);
   await bring(85, BAR[2]);
-  await press("Точка здесь");
+  await press("Поставить точку");
   await tid("plan-ruler-check").waitFor({ timeout: 4000 });
   await stands();
   h.expect(await near("b", 85), "С18 the end is where the person put it");
   await tid("plan-ruler-check-b").click();
   await settle(p);
   await bring(BAR[1], BAR[2]);
-  await press("Точка здесь");
+  await press("Поставить точку");
+  await tid("plan-ruler-check-yes").click();
+  await tid("bar-number").waitFor({ timeout: 5000 });
+  await tid("bar-number-cancel").getByRole("button").click();
+  await tid("plan-ruler-check").waitFor({ timeout: 5000 });
+  await stands();
+  h.expect((await near("a", BAR[0])) && (await near("b", BAR[1])), "С18 «Отмена» of the number: the same ends again");
   await tid("plan-ruler-check-yes").click();
   await tid("bar-number").waitFor({ timeout: 5000 });
   await tid("bar-number-unit-m").click();
   await tid("bar-number-field").locator("input").fill("9");
   await tid("bar-number-apply").getByRole("button").click();
   await waitFor(async () => Math.abs(((await row())?.underlay?.scale?.lengthIn ?? 0) - 9 / 0.0254) < 1, "«Да»: the number is asked, 9 metres are 9 metres");
+
+  // another photo while the ends are looked at, or one is put right: nothing of the first one's bar is left on it (code review of PR 3: a false scale)
+  for (const fix of [false, true]) {
+    await open();
+    await pickMap();
+    if (fix) { await tid("plan-ruler-check-b").click(); await settle(p); }
+    const was = (await row()).underlay.photoId;
+    await choose(() => photoPlate(p, "Заменить"));
+    await crop();
+    await waitFor(async () => (await row())?.underlay?.photoId !== was, "the other photo");
+    await said(/первый конец — под прицел/);
+    await settle(p);
+    h.expect(!(await tid("plan-ruler-check").count()) && !(await tid("draw-aim-a").count()) && !(await tid("draw-point-back").count()) && (await row()).underlay.scale === null, `С18 the bar went with its photo${fix ? ", an end in hand too" : ""}`);
+  }
+
+  // a long ruler down the photo: its lower half under the row — still seen; the pencil alone has no row
+  await bring(20, 60);
+  await press("Поставить точку");
+  await bring(20, 500);
+  await press("Поставить точку");
+  await enter("80");
+  await sheetGone(p);
+  await stands();
+  await bring(120, 180);
+  h.expect((await where(20, 280))[1] > (await where(20, 60))[1] && (await ruler()) === 1, "С20 a part of it is in sight: it is drawn");
 
   // С19
   await open();

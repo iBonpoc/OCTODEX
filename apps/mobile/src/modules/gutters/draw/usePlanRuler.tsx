@@ -6,7 +6,7 @@
  * points put by the program: both ends are shown large first (draw/RulerCheck.tsx), then the window opens on it, the number and «Готово» are the person's.
  */
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { size as sizes, space } from "@octo/design-tokens";
+import { motion, size as sizes, space } from "@octo/design-tokens";
 import { localUndo } from "@/data/undo";
 import { useStore } from "@/data/store";
 import { useI18n, type DictKey } from "@/i18n";
@@ -49,6 +49,10 @@ export interface RulerCanvas {
   touched: MutableRefObject<boolean>;
   /** what lies over the canvas: the line looked at is brought into what is left */
   clear: { t: number; b: number } | undefined;
+  /** a phone on its side: the question about a bar's ends stands in the right half, the bar is looked at in the left one */
+  half: boolean;
+  /** a finger is on the photo now: nothing opens under it */
+  busy: () => boolean;
 }
 
 /** the ruler's length in the unit it was entered in, the unit in the app's language: «9 м» as on the map */
@@ -77,6 +81,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [first, setFirst] = useState<P | null>(null);
   /** the ends of a found bar were looked at: «Да» — its number is asked */
   const [sure, setSure] = useState(false);
+  /** …the ends as they were when looked at */
+  const whole = useRef<{ a: P; b: P } | null>(null);
   /** the end of the found bar being put right by the aim */
   const [held, setHeld] = useState<0 | 1 | null>(null);
   /** the units of this window only: a map's bar says «9 m», the drawing's own lengths stay in feet */
@@ -99,7 +105,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const { zoom, refit } = usePeek({
     side: (asked || check) && side,
     pause: held !== null,
-    band: check ? (free ? { x: side0, y: free.t + pad, w: canvas.size.w - 2 * side0, h: canvas.size.h - free.t - free.b - 2 * pad } : null) : bottom ? { x: side0, y: bottom + pad + top, w: canvas.size.w - 2 * side0, h: canvas.size.h - kb - bottom - 2 * pad - top - low } : null,
+    // (under the bar there is room for the other unit's tick and its number)
+    band: check ? (free ? { x: side0, y: free.t + pad, w: (canvas.half ? canvas.size.w / 2 : canvas.size.w) - 2 * side0, h: canvas.size.h - free.t - (canvas.half ? 0 : free.b) - 2 * pad - sizes.hitMin } : null) : bottom ? { x: side0, y: bottom + pad + top, w: canvas.size.w - 2 * side0, h: canvas.size.h - kb - bottom - 2 * pad - top - low } : null,
     view: canvas.view, setView: canvas.setView, size: canvas.size, turn: canvas.turn, touched: canvas.touched, near: found,
   });
   /** the picture and what is traced on it grew `k` times about `at`: the view with them — nothing moves on the screen */
@@ -191,7 +198,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFound(false); setSure(false); setHeld(null); setFrom(null); setFirst(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
   // another picture: its points are not this one's
   const pic = waits ? plan?.photoId : undefined;
-  useEffect(() => { setFirst(null); }, [pic]);
+  // (nor is anything found on it: its bar's ends on another photo would give that one a false scale — code review of PR 3)
+  useEffect(() => close(), [pic]); // eslint-disable-line react-hooks/exhaustive-deps
   // the photo is on the canvas and waits: its scale bar, if it has one. The person began first (`hush`) — the search stops, the
   // window does not come, now or later
   const { uri } = loupe;
@@ -202,8 +210,9 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     if (!pic || !seen || !uri || settled.has(pic)) return;
     let on = true;
     const wanted = () => on && !settled.has(pic);
-    void photoBar(uri, wanted).then((bar) => {
+    const show = (bar: Awaited<ReturnType<typeof photoBar>>) => {
       const u = live.current.plan;
+      if (live.current.canvas.busy()) return void (on && setTimeout(() => show(bar), motion.durBase));
       if (!wanted() || !bar || !canShow.current || u?.photoId !== pic) return;
       const a = photoPoint(u, bar.a), b = photoPoint(u, bar.b);
       if (!a || !b || tooClose(u, { a, b })) return;
@@ -213,12 +222,14 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
       if (ft && m && bar.from) setFrom({ ft, m, end: b, mPerFt: bar.from.mPerFt });
-    });
+    };
+    void photoBar(uri, wanted).then(show);
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a photo
   }, [pic, seen, uri]);
   /** «Поставить точку»: the point of the plan under the aim, `px` — inches in a pixel. «close» — too near the other one: a finger's width of a line measures nothing */
-  const put = (p: P, px: number): "first" | "line" | "close" => {
+  const put = (p: P, px: number): "first" | "line" | "close" | "off" => {
+    if (!onPhoto(p)) return "off";
     const other = check ? (held === 0 ? check.b : check.a) : first;
     if (other && Math.hypot(p[0] - other[0], p[1] - other[1]) < sizes.hitMin * px) return "close";
     if (check) {
@@ -233,6 +244,20 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     drew(first, p);
     return "line";
   };
+  const onPhoto = (p: P) => {
+    const c = ([[0, 0], [1, 0], [1, 1], [0, 1]] as const).map(([x, y]) => photoPoint(live.current.plan, [x, y]));
+    const side = c.map((a, i) => { const b = c[(i + 1) % 4]; return a && b ? (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) : 0; });
+    return side.every((x) => x >= 0) || side.every((x) => x <= 0);
+  };
+  /** «Отмена» of the window: the bar's ends are looked at again as they were; of two points put by hand the first stays; a correction is over */
+  const cancel = () => {
+    if (!waits || !line) return close();
+    if (found) { setSure(false); if (whole.current) { setLine(whole.current); setSide(whole.current); } return; }
+    const a = line.a;
+    close();
+    setFirst(a);
+  };
+  const yes = () => { whole.current = line; setSure(true); };
   /** one step back: an end stays where it was; the first point is taken off — told where it stood */
   const back = (): P | null => {
     if (held !== null) { setHeld(null); return null; }
@@ -241,19 +266,19 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   };
   const run = asked && { ...RULER, a: asked.a, b: asked.b };
   const window: ReactNode = (
-    <InputWindow visible={!!run} onClose={close} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
+    <InputWindow visible={!!run} onClose={cancel} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run && found ? (
-        <BarNumber last={last} other={other} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onClose={close} />
+        <BarNumber last={last} other={other} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onDone={close} onCancel={cancel} onAgain={close} />
       ) : run ? (
         <QuickLength
           run={run}
           fmt={unitNow}
           onUnit={setUnit}
           start={waits ? (known ?? undefined) : has?.lengthIn}
-          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt, stop }}
+          ask={{ title: t("mod.gutters.plan.ruler.ask"), note: t("mod.gutters.plan.ruler.top"), need: t("mod.gutters.plan.ruler.need"), focusN, blank: waits && known === null, doubt, stop, again: close }}
           onLength={enter}
           onDone={close}
-          onCancel={close}
+          onCancel={cancel}
         />
       ) : null}
     </InputWindow>
@@ -270,11 +295,9 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     /** the program found a scale bar: its ends are to be looked at */
     check,
     held,
-    put, back, hold: setHeld, yes: () => setSure(true), self: close,
+    put, back, hold: setHeld, yes, self: close,
     /** the first point is taken up again */
     lift: () => setFirst(null),
-    /** how wide the photo is on the plan, inches */
-    photoW: () => { const u = live.current.plan, p = photoPoint(u, [0, 0.5]), q = photoPoint(u, [1, 0.5]); return p && q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0; },
     /** the length is asked: the steps are over, their line goes */
     asking: !!run,
     /** the first point stands, the second is asked for */
@@ -282,7 +305,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     /** the person went for something else on the canvas (its menu): the scale bar is not offered over it, nor after */
     hush,
     /** the ruler on the canvas pressed */
-    press: () => { if (canSave && has) { setLine(null); setSide({ a: has.a, b: has.b }); setFix(true); } },
+    press: () => { if (canSave && has) { setLine(null); setFound(false); setSide({ a: has.a, b: has.b }); setFix(true); } },
     /** what the canvas shows: the ruler, or the line whose length is asked */
     shown: waits ? asked && { ...asked, lengthIn: null } : fix && asked ? { ...asked, lengthIn: has!.lengthIn } : has,
     open: !!run,

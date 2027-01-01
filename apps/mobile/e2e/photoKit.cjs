@@ -99,6 +99,7 @@ exports.photoKit = (h, SHOT = ROOF) => {
   };
   /** the ruler's two points: each brought under the aim, the button puts it */
   const rule = async (a, b) => {
+    if (await tid("draw-point-back").count()) { await tid("draw-point-back").click(); await settle(p); } // «Отмена» of the length left the first point
     for (const q of [a, b]) { await bring(...q); await tid("draw-point").first().click(); await settle(p); }
   };
   const waits = async () => (await p.locator('[data-testid="draw-ruler-aim"]:visible').count()) > 0;

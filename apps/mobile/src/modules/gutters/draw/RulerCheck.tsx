@@ -14,17 +14,17 @@ import { RowView } from "@/ui/surfaces";
 import { PhotoSpot, type LoupeOf } from "../canvas/Loupe";
 import type { P } from "../geometry";
 
-/** this much of the photo's width is seen in one place: the end of the bar and its number beside it */
-const SEEN = 1 / 6;
+/** this much of the bar is seen in one place: its end and the number beside it, however small the bar is on the photo */
+const SEEN = 1 / 2;
 
-export function RulerCheck({ a, b, photoW, of, onEnd, onSelf, onYes }: { a: P; b: P; /** the photo's width, inches of the plan */ photoW: number; of: LoupeOf; onEnd: (i: 0 | 1) => void; onSelf: () => void; onYes: () => void }) {
+export function RulerCheck({ a, b, half, of, onEnd, onSelf, onYes }: { a: P; b: P; /** a phone on its side: lower, in the right half */ half: boolean; of: LoupeOf; onEnd: (i: 0 | 1) => void; onSelf: () => void; onYes: () => void }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const r = useNestedRadius(radius.card);
   const [w, setW] = useState(0);
-  const h = component.mediaH;
+  const h = half ? component.statTile.h : component.mediaH, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   return (
-    <View testID="plan-ruler-check" style={{ alignSelf: "center", width: "100%", maxWidth: component.modalW, padding: space[3], gap: space[3], borderRadius: r, backgroundColor: c.surf, borderWidth: component.hairline, borderColor: c.bd }}>
+    <View testID="plan-ruler-check" style={{ alignSelf: half ? "flex-end" : "center", width: half ? "50%" : "100%", maxWidth: component.modalW, padding: space[3], gap: space[3], borderRadius: r, backgroundColor: c.surf, borderWidth: component.hairline, borderColor: c.bd }}>
       <View style={{ gap: space[1] }}>
         <T v="body" w="semibold">{t("mod.gutters.plan.check.title")}</T>
         <T v="caption" tone="mut">{t("mod.gutters.plan.check.how")}</T>
@@ -33,7 +33,7 @@ export function RulerCheck({ a, b, photoW, of, onEnd, onSelf, onYes }: { a: P; b
         {([a, b] as const).map((p, i) => (
           <Press key={i} testID={`plan-ruler-check-${i ? "b" : "a"}`} accessibilityRole="button" accessibilityLabel={t(i ? "mod.gutters.plan.check.fixB" : "mod.gutters.plan.check.fixA")} onPress={() => onEnd(i as 0 | 1)} containerStyle={{ flex: 1 }}>
             <View onLayout={i ? undefined : (e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: radius.inner, overflow: "hidden", backgroundColor: c.page }}>
-              {w && photoW > 0 ? <PhotoSpot {...of} opacity={1} lines={[]} at={p} k={w / (photoW * SEEN)} w={w} h={h} /> : null}
+              {w && L > 0 ? <PhotoSpot {...of} opacity={1} lines={[]} at={p} k={w / (L * SEEN)} w={w} h={h} /> : null}
               <View style={{ position: "absolute", left: space[2], bottom: space[2], paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.badge, backgroundColor: c.ov }}>
                 <T v="caption" w="semibold">{t(i ? "mod.gutters.plan.check.b" : "mod.gutters.plan.check.a")}</T>
               </View>

@@ -4,7 +4,7 @@
  *   waits for the unit and the number, no scale till then; 9 metres are 9 metres, not 9 feet;
  * - feet and metres on one line (Google Maps on a phone): «Метры» puts the point on the metres' own tick, «Футы» — back; a point moved by hand stays;
  * - a strip of light and dark pieces (Apple Maps): the last number is asked, at the right end;
- * - an end moves as always; «Отмена»: the points by hand, the window does not come again by itself — not after leaving the measurement and coming back either;
+ * - an end moves as always; «Отмена»: the ends again; «Вручную»: the points by hand, the window does not come again by itself — not after leaving the measurement and coming back either;
  * - a person who began first (a point put, «⋯» opened) is not interrupted, neither now nor after «Отмена»; another photo put meanwhile — only its own bar;
  * - a photo with no bar, and one that cannot be read: the ordinary two points, not a word of an error.
  * The picture is drawn (roofPng), no real screenshot. The search is held by the test (`hold`) where its end matters. By testID; waits on what it checks (CHECKS §9).
@@ -192,12 +192,14 @@ exports.run = async (h) => {
   await barGone();
   await waitFor(async () => Math.abs(((await row())?.underlay?.scale?.lengthIn ?? 0) - 15000 / 25.4) < 0.1, "15 metres");
 
-  // [«Отмена»: by hand, and not again by itself — here, or after leaving and coming back]
+  // [«Отмена»: the ends again, as they were; «Вручную»: not again by itself — here, or after leaving and coming back]
   await open();
   await pickMap();
   await barWin();
   await tid("bar-number-cancel").getByRole("button").click();
   await barGone();
+  await tid("plan-ruler-check-self").waitFor({ timeout: 5000 });
+  await tid("plan-ruler-check-self").click();
   await tid("draw-hint").waitFor({ timeout: 5000 });
   h.expect((await hint()) === HINT && (await p.getByTestId("draw-ruler").count()) === 0 && (await row()).underlay.scale === null, "the points by hand: " + (await hint()));
   const own = new URL(p.url()), here = own.searchParams.get("m");
@@ -233,7 +235,9 @@ exports.run = async (h) => {
   await winGone();
   await release();
   await notCome("a line was begun by hand before the search ended: nothing comes after «Отмена»");
-  h.expect((await hint()) === HINT, "the step is as it was");
+  h.expect((await hint()) === "Теперь второй конец — под прицел", "«Отмена» leaves the first point: " + (await hint()));
+  await tid("draw-point-back").click();
+  await waitFor(async () => (await hint()) === HINT, "the step is as it was");
 
   await open();
   await choose(() => tid("draw-plan-start").getByRole("button").click(), map(BAR));
@@ -264,6 +268,7 @@ exports.run = async (h) => {
   await waitFor(() => onBar(BAR2), "the points are on the bar of the photo that lies there");
   await tid("bar-number-cancel").getByRole("button").click();
   await barGone();
+  await tid("plan-ruler-check-self").click();
   await notCome("the photo before it says nothing");
 
   // [none on the photo; a photo that cannot be read]
