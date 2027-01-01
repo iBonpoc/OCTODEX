@@ -184,6 +184,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
       expect(norm(c.accText)).toBe(norm(v("acc-text", t)));
       expect(norm(c.accEdge)).toBe(norm(v("acc-edge", t)));
+      expect(norm(c.focus)).toBe(norm(v("focus", t)));
       // DS §12.12 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
       for (const k of ["surf3", "hl", "tint", "tint2", "off", "dash", "tab"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));

@@ -27,7 +27,7 @@ import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { useFontScale } from "./fontScale";
 import { useInRow } from "./inRow";
-import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import { fieldFrame, floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
@@ -884,7 +884,7 @@ export function TextField({
   big?: boolean;
   /** ON by default (#5481, founder 26.12: «должно быть так везде»); `false` — only a field inside a row that names it (DS §11 п.5).
    *  #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
-   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `ink` 2; the field 44 phone / 40 wide */
+   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `focus` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
@@ -999,11 +999,11 @@ export function TextField({
     const id = setTimeout(() => setExampleOn(true), still ? 0 : motion.durFast);
     return () => clearTimeout(id);
   }, [focused, still]);
-  const focusFrame = isFloat && focused && !toned;
-  const fw = focusFrame ? component.floatField.focusW : 1;
+  const frame = fieldFrame(c, focused, toned);
+  const fw = frame.width;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = toned ? toned : focusFrame ? c.ink : c.bdField;
+  const frameColor = frame.color;
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
@@ -1014,8 +1014,10 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : toned ? toned : c.bdField,
-        borderTopColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        borderColor: isFloat ? "transparent" : frame.color,
+        borderTopColor: isFloat ? "transparent" : frame.color,
+        // a field without a floating label (the search, a bare number) widens its focus frame outwards: nothing moves
+        ...(!isFloat && fw > component.hairline ? { boxShadow: `0 0 0 ${fw - component.hairline}px ${frame.color}` } : null),
         backgroundColor: c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -1082,8 +1084,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus || isFloat ? () => {
-          if (isFloat) setFocused(true);
+        onFocus={() => {
+          setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -1095,8 +1097,8 @@ export function TextField({
           setTimeout(() => {
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
-        } : undefined}
-        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
+        }}
+        onBlur={() => { setFocused(false); field?.blur(value); onBlurText?.(); }}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)

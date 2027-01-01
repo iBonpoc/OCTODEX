@@ -66,6 +66,7 @@ export function ServiceCategoryRow({
           value={(value as string) ?? NONE}
           onChange={() => {}}
           onOpen={press}
+          expanded={open}
           opens="list"
           disabled={fixed}
         />

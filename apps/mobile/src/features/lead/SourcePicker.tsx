@@ -38,6 +38,7 @@ export function SourceField({ value, onChange, label, field, testID }: { value: 
         // the label says what is chosen; «· необязательно» leaves no room for «Выберите источник» (RU) — one word
         onChange={onChange}
         onOpen={() => setOpen(true)}
+        expanded={open}
         opens="list"
       />
       <SourceSheet visible={open} value={value} onClose={() => setOpen(false)} onPick={(id) => { onChange(id); field?.clear(); setOpen(false); }} />
