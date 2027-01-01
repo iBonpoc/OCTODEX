@@ -364,6 +364,8 @@ export const component = {
   toastRing: 2,
   /** widest "‹ Parent" back button in a header */
   backMax: 220,
+  /** DS §8.14 «шаг с картинкой» (#5582): a picture of another site is drawn at most this wide — a phone's own width */
+  guidePictureMax: 390,
   /** widest crumb in the header trail ("Today › Clients › …"); longer names end with "…" */
   crumbMax: 160,
   /** dimmed element: disabled control, day outside the shown month */
