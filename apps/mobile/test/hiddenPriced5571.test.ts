@@ -15,13 +15,14 @@ import { portalFromEstimate } from "../src/cloud/portal";
 import { HIDDEN_CHOICE, rejectedOf } from "../src/data/outboxRejected";
 import { diffEstimates } from "../src/data/estimateConflict";
 import { makeSeed } from "../src/data/seed";
-import type { Estimate, EstimateDoc } from "../src/data/types";
+import type { Estimate, EstimateDoc, EstimateTemplate } from "../src/data/types";
 import { withRestWords } from "../src/features/clientLayout";
-import { clientDoc, DEFAULT_SETTINGS, estimateTitle, normalizeDoc, optionResult, optionTotals, titleToSave } from "../src/features/estimateDoc";
+import { clientDoc, DEFAULT_SETTINGS, estimateTitle, normalizeDoc, optionResult, optionTotals, sendIssues, titleToSave } from "../src/features/estimateDoc";
 import { estimateHtml } from "../src/features/estimatePdf";
 import { applyPatch, setHidden } from "../src/features/estimateRows";
 import { compareOptions, includedNames } from "../src/features/estimate/compareOptions";
-import { fromTemplate, toTemplateDoc } from "../src/features/estimateTemplate";
+import { copyTemplate, editedTemplate, fromTemplate, splitCosts, templateForEdit, toTemplateDoc, validTemplateDoc } from "../src/features/estimateTemplate";
+import { docWithoutPrices } from "../src/cloud/repo";
 import { tFor, type DocLang } from "../src/i18n/translate";
 
 const line = (id: string, over: Partial<CustomLine> = {}): CustomLine => ({ id, name: id, group: "material", quantity: "1", unit: "ea", unitPriceCents: 1000, ...over });
@@ -104,10 +105,46 @@ describe("unit:hiddenPriced5571 — the document kept", () => {
     const side = (doc: EstimateDoc) => ({ title: "T", doc }) as Parameters<typeof diffEstimates>[0];
     expect(diffEstimates(side(docOf([line("a")])), side(docOf([line("a", { bundled: true })]))).lines.length + diffEstimates(side(docOf([line("a")])), side(docOf([line("a", { bundled: true })]))).other.length).toBeGreaterThan(0);
   });
-  it("a template does not know the mark yet (PR 4): the line goes in open, the server takes it", () => {
-    const tpl = toTemplateDoc(docOf(hide(LINES)), true);
-    expect(JSON.stringify(tpl)).not.toContain("bundled");
-    expect(fromTemplate(tpl, [], {}, true).doc.options[0]!.lines.map((l) => l.unitPriceCents)).toEqual(LINES.map((l) => l.unitPriceCents));
+  const tplOf = (lines: CustomLine[]): EstimateDoc => ({ ...docOf(lines), settings: DEFAULT_SETTINGS });
+  it("a template keeps the mark: hidden with a price — `bundled`, at $0 — as before; saved, opened in its editor, copied, and the estimate made from it", () => {
+    const from = tplOf([...hide(LINES), line("z", { unitPriceCents: 0, clientVisible: false }), line("ch", { optional: true })]);
+    const marks = (d: EstimateDoc) => d.options[0]!.lines.map((l) => [l.name, l.unitPriceCents, !!l.bundled, l.clientVisible === false, !!l.optional]);
+    const tpl = { id: "t", name: "T", doc: splitCosts(toTemplateDoc(from, true)).doc } as EstimateTemplate;
+    expect(marks(tpl.doc)).toEqual(marks(from));
+    expect(tpl.doc.options[0]!.lines.some((l) => l.bundled)).toBe(true);
+    expect(validTemplateDoc(tpl.doc)).toBe(true);
+    const made = fromTemplate(tpl.doc, [], {}, true);
+    expect([marks(made.doc), made.unhidden]).toEqual([marks(from), []]);
+    expect(marks(editedTemplate(tpl, templateForEdit(tpl, true), true)!.doc)).toEqual(marks(from));
+    expect(marks(copyTemplate(tpl, "T2", true)!.doc)).toEqual(marks(from));
+    // and the client of that estimate reads no name
+    expect(JSON.stringify(clientDoc(made.doc))).not.toContain("SECRET");
+  });
+  it("a template's line takes the price of today and stays hidden; no price any more — hidden at $0; one that is both hidden and «на выбор» is only hidden", () => {
+    const item = (priceCents: number) => [{ id: "c", kind: "material", name: "N", unit: "ea", priceCents }] as never;
+    const tpl = toTemplateDoc(docOf([line("a", { bundled: true, catalogItemId: "c" })]), true), first = (c: number) => fromTemplate(tpl, item(c), {}, true).doc.options[0]!.lines[0]!;
+    expect(first(777)).toMatchObject({ unitPriceCents: 777, bundled: true });
+    expect(first(0)).toMatchObject({ unitPriceCents: 0, clientVisible: false });
+    expect(first(0)).not.toHaveProperty("bundled");
+    expect(sendIssues(docOf([first(0)])).noPrice, "its sum is not lost in silence").toHaveLength(1);
+    expect(sendIssues(docOf([fromTemplate(tpl, [{ id: "c", kind: "service", name: "N", unit: "ea", priceCents: 0, costCents: 500 }] as never, {}, true).doc.options[0]!.lines[0]!])).noPrice, "an expense now — $0 is meant").toHaveLength(0);
+    const both = toTemplateDoc(docOf([line("a", { bundled: true, optional: true })]), true).options[0]!.lines[0]!;
+    expect(both.bundled).toBe(true);
+    expect(both).not.toHaveProperty("optional");
+  });
+  it("the phone refuses what the server would (T835); a template without the mark is read as it was", () => {
+    const ok = (more: object) => validTemplateDoc(tplOf([line("a", more as never)]));
+    expect([ok({}), ok({ optional: true }), ok({ bundled: true }), ok({ unitPriceCents: 0, clientVisible: false })]).toEqual([true, true, true, true]);
+    expect([{ bundled: false }, { bundled: null }, { bundled: "true" }, { bundled: true, unitPriceCents: 0 }, { bundled: true, optional: true }, { bundled: true, clientVisible: false }].map(ok)).toEqual(Array(6).fill(false));
+    const old = docOf(LINES);
+    expect(fromTemplate(old, [], {}, true).doc.options[0]!.lines.map(({ id: _i, selected: _s, ...l }) => l)).toEqual(LINES.map(({ id: _i, selected: _s, unitCostCents: _c, ...l }) => l));
+  });
+  it("a technician who is not given the prices: the line stays hidden, its price is to be checked and holds the sending — never a silent $0", () => {
+    const { doc, hidden } = docWithoutPrices({ ...docOf([]), options: [{ id: "o", name: "A", lines: [{ id: "a", name: "SECRET", group: "labor", quantity: "1", unit: "ea", bundled: true }] }] });
+    const made = fromTemplate(doc as EstimateDoc, [], {}, false, false, hidden), l = made.doc.options[0]!.lines[0]!;
+    expect(l.clientVisible).toBe(false);
+    expect(made.checkPrice).toEqual([l.id]);
+    expect(sendIssues(made.doc).noPrice.map((x) => x.lineId)).toEqual([l.id]);
   });
 });
 

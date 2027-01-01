@@ -32344,11 +32344,6 @@ reset role; select tst.co_as('933', '13'); set role authenticated;
 select tst.ok(not exists (select 1 from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician of another company: nothing');
 reset role; reset request.jwt.claim.sub;
 
--- a template does not take the key yet (PR 4): refused, not kept in silence
-select tst.ok(app.valid_estimate_template_doc(d) and not app.valid_estimate_template_doc(jsonb_set(d, '{options,0,lines,0,bundled}', 'true')), 'T833 a template refuses the mark')
-  from (select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o', 'name', 'A', 'lines', '[{"id": "l", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100}]'::jsonb)),
-                 'settings', '{"discount": null, "tax": {"enabled": false, "rateBps": 0, "groups": {"service": true, "labor": true, "material": true}}, "deposit": {"kind": "none"}}'::jsonb) as d) x;
-
 -- rule 18: client_doc_lines has the names — nobody calls it, nor the two that read it
 select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is not for %s', f, r))
   from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.client_doc_lines(jsonb, boolean)', 'app.client_option(jsonb)', 'app.client_doc(jsonb, boolean)', 'app.client_doc(jsonb)', 'app.version_lines_mismatch(uuid)']) f;
@@ -32401,5 +32396,35 @@ select tst.ok(not has_function_privilege(r, 'app.change_order_client_lines(jsonb
 select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute') and has_function_privilege('authenticated', 'public.tech_change_orders(uuid)', 'execute'), 'T834 the rights of tech_change_orders stand');
 rollback;
 \echo 'T834 a change order: a line kept from the client — the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T835 (#5571 PR 4, migration 20261226700000): an estimate template keeps a line hidden from the client
+-- with its price (`bundled`): only true, only with a price, never «на выбор»; the office writes it, renames the template, a technician without prices reads the mark. Test prices.
+begin;
+select tst.co_fix('835', false, 0);
+create function tst.t835_doc(p_line jsonb) returns jsonb language sql immutable as $$
+  select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o1', 'name', 'Good',
+           'lines', jsonb_build_array('{"id": "l1", "name": "Shingles", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 12000}'::jsonb || p_line))),
+         'settings', '{"discount":null,"tax":{"enabled":false,"rateBps":0,"groups":{"service":true,"labor":true,"material":true}},"deposit":{"kind":"none"}}'::jsonb)
+$$;
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true, "optional": false, "clientVisible": true}')),
+              'T835 a priced line hidden from the client is kept (red before the migration)');
+select tst.ok(coalesce(string_agg(x::text, '; '), '') = '', 'T835 refused: ' || coalesce(string_agg(x::text, '; '), ''))
+  from jsonb_array_elements('[{"bundled": false}, {"bundled": null}, {"bundled": "true"}, {"bundled": 1}, {"bundled": "material"}, {"bundled": true, "unitPriceCents": 0},
+                              {"bundled": true, "optional": true}, {"bundled": true, "clientVisible": false}, {"bundled": true, "rest": true}]'::jsonb) x where app.valid_estimate_template_doc(tst.t835_doc(x));
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{}')) and app.valid_estimate_template_doc(tst.t835_doc('{"optional": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"unitPriceCents": 0, "clientVisible": false}')),
+              'T835 a template without the key — as before');
+
+select tst.co_as('835', '12'); set role authenticated;
+insert into public.estimate_templates (id, company_id, name, doc) values (tst.co_id('835', '61'), tst.co_id('835', '01'), 'T835', tst.t835_doc('{"bundled": true}'));
+update public.estimate_templates set name = 'T835 renamed' where id = tst.co_id('835', '61');
+select tst.ok((select name = 'T835 renamed' and doc #> '{options,0,lines,0,bundled}' = 'true' and doc #>> '{options,0,lines,0,unitPriceCents}' = '12000' from public.estimate_templates where id = tst.co_id('835', '61')), 'T835 the office saves and renames it');
+select tst.fails(format('update public.estimate_templates set doc = tst.t835_doc(%L) where id = %L', '{"bundled": true, "optional": true}', tst.co_id('835', '61')), 'T835 hidden and «на выбор» — refused');
+reset role;
+select tst.co_as('835', '13'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(doc #> '{doc,options,0,lines,0,bundled}' = 'true' and doc::text not like '%unitPriceCents%') from public.tech_estimate_templates(tst.co_id('835', '01'))), 'T835 a technician: the mark, no price');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege('anon', 'app.valid_estimate_template_doc(jsonb)', 'execute') and has_function_privilege('authenticated', 'app.valid_estimate_template_doc(jsonb)', 'execute'), 'T835 the rights stand');
+rollback;
+\echo 'T835 a template keeps a line hidden from the client with its price ok'
 
 \echo 'ALL TESTS PASSED'

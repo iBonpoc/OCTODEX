@@ -5,6 +5,7 @@
  * - a new price typed in leaves it hidden; «На выбор клиента» and hidden — one takes the other off, «Вернуть» brings both back;
  * - «Как увидит клиент»: «Other labor», «Other services» with the sum, no name, the same total;
  * - sent: the page /p/ — the same, and in Spanish for a client who reads it; the estimate's name is not made of hidden lines; the office still reads the names.
+ * - saved as a template: the marks are kept; the estimate made from it — hidden still, the same total, no name for the client.
  * Every name that must not go out has «SECRET» in it.
  */
 const KEY = "octo.db.v5";
@@ -127,6 +128,24 @@ exports.run = async (h) => {
   await line.editorMenu(h, "est-menu-client");
   await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 8000 });
   await page("in Spanish", await flat(tid("est-client-view")), ["Otra mano de obra", "Otros servicios", "$460.00"]);
+
+  // saved as a template, and an estimate made from it: hidden still, the client reads no name (PR 4)
+  await h.go(`/estimate/${est.id}`);
+  await require("../estimateMenu.cjs").estAct(p, "template");
+  await tid("est-tpl-save-sheet").waitFor({ timeout: 8000 });
+  await tid("est-tpl-save-name").locator("input").fill("Tpl 5591");
+  await tid("est-tpl-save").getByRole("button").click();
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).db.estimateTemplates?.some((x) => x.name === "Tpl 5591"), KEY, { timeout: 8000 });
+  const tpl = (await h.db()).estimateTemplates.find((x) => x.name === "Tpl 5591");
+  h.expect(tpl.doc.options[0].lines.filter((l) => l.bundled === true).map((l) => l.name).join() === "SECRET screws,SECRET crew", "the template keeps both marks");
+  await h.go(`/estimate/new?customerId=c2&propertyId=p2&template=${tpl.id}`);
+  await tid("est-totals").waitFor({ timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid^="est-hidden-"]')].filter((x) => x.offsetParent && !x.dataset.testid.startsWith("est-hidden-frame")).length === 2, null, { timeout: 5000 });
+  h.expect(/\$460\.00/.test(await total()), "from the template: the same total");
+  await h.shot("from-template");
+  await line.editorMenu(h, "est-menu-client");
+  await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 8000 });
+  await page("from the template", await flat(tid("est-client-view")), ["Otra mano de obra", "$300.00", "Otros servicios", "$60.00", "$460.00"]);
 
   function eyeOf(id) {
     return tid(`est-eye-${id}`).getByRole("button");
