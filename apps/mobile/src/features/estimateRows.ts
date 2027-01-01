@@ -4,7 +4,7 @@
  */
 import { catalogMarkupFor, computeCustomOption, isBundled, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { forgotPrice, lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
+import { forgotPrice, lineOpen, ownMark, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -77,7 +77,8 @@ export function duplicateLine(lines: CustomLine[], id: string, newId: () => stri
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return null;
   const { source: _source, bundled: _b, ...rest } = lines[i]!;
-  const copy: CustomLine = { ...rest, id: newId(), ...(unpricedLine(lines[i]!) ? { source: noPriceMark() } : {}) };
+  const mark = ownMark(lines[i]!);
+  const copy: CustomLine = { ...rest, id: newId(), ...(mark ? { source: mark } : {}) };
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
