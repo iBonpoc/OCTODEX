@@ -236,4 +236,30 @@ describe("unit:rejectedEstimateCopyStore — #2478", () => {
     expect(valueOf(r).db.estimates.find((x) => x.id === out.estimateId)).toMatchObject({ status: "draft", title: "Typed offline (test)", customerId: b!.id, propertyId: place.id, leadId: lead.id });
     expect((valueOf(r).rejectedOps as { id: string }[]).some((x) => x.id === card.id)).toBe(false);
   }, 40_000);
+  it("#5618 С1, С2: two saves in the queue refused one after the other — one card; refused again with other edits after a restart — both stay", async () => {
+    const seed = company();
+    const e = seed.estimates.find((x) => x.doc && x.status === "draft") ?? signedDoc(seed);
+    const at = (q: string, savedAt: string) => ({ ...e.doc!, savedAt, options: e.doc!.options.map((o, i) => (i ? o : { ...o, lines: o.lines.map((l, j) => (j ? l : { ...l, quantity: q })) })) });
+    const item = (id: string, q: string, savedAt: string) => ({ id, at: new Date(0).toISOString(), tries: 4, owner: OWNER, op: { k: "estimate.save", id: e.id, versionId: `v-${id}`, base: { versionId: "v0", rowVersion: 1 }, customerId: e.customerId, propertyId: e.propertyId, title: "T", doc: at(q, savedAt), costs: {}, totalCents: 1, depositCents: 0, marginPct: null } });
+    const kept = (r: Root<P>) => (valueOf(r).rejectedOps as { estimateEdit?: { doc: EstimateDoc } }[]).flatMap((x) => (x.estimateEdit ? [String(x.estimateEdit.doc.options[0]!.lines[0]!.quantity)] : []));
+    const refuseAll = async (r: Root<P>, n: number) => {
+      for (let k = 0, no = 0; k < 20 && no < n; k++) {
+        for (const x of server.sends.splice(0)) { x.d.reject(Object.assign(new Error("no"), { message: "no", status: 400, code: "22023", hint: "property_deleted" })); no += 1; }
+        await settle();
+        server.loads.splice(0).forEach((d) => d.resolve(seed));
+        await tick();
+      }
+    };
+    storage.set("octo.outbox.v1", JSON.stringify([item("ob-1", "71", "2026-12-26T10:00:01.000Z"), item("ob-2", "72", "2026-12-26T10:00:02.000Z")]));
+    let r = await signedIn(seed);
+    await refuseAll(r, 2);
+    expect(kept(r)).toEqual(["72"]);
+    r.unmount();
+    root = null;
+    storage.set("octo.outbox.v1", JSON.stringify([item("ob-3", "73", "2026-12-26T11:00:00.000Z")]));
+    r = await signedIn(seed);
+    await refuseAll(r, 1);
+    expect(kept(r)).toEqual(["72", "73"]);
+    expect(JSON.parse(storage.get("octo.cloud.v1.rejected")!)).toHaveLength(2);
+  }, 40_000);
 });

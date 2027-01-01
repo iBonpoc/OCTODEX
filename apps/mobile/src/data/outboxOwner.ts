@@ -52,6 +52,9 @@ export type OwnedItem = OutboxItem & {
   tried?: true;
   /** #5571: put in the queue by a build that marks `tried`. Without it (an older build's save) no `tried` says nothing: it may have gone */
   marksTried?: true;
+  /** #5618: an estimate's save — the cards of the saves before it that the server refused while this one waited: it was made over them, it holds
+   *  what they hold (outboxRejected.madeOver) */
+  over?: string[];
 };
 /** list of the store → record id (lower case) → changed («keep») or removed («gone») */
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };

@@ -171,7 +171,9 @@ const windowOf = (older: OwnedItem, newer: OwnedItem): Pick<OwnedItem, "at" | "n
 
 /** #5001: the folded item holds the records of both (recordOverlay); one of them unknown — unknown */
 function withTouched(item: OwnedItem, older: OwnedItem, newer: OwnedItem): OwnedItem {
-  const { touched: _t, ...rest } = item;
+  const { touched: _t, ...rest0 } = item;
+  // #5618: made over the waiting one — over what that one was made over too
+  const rest = older.over ? { ...rest0, over: [...new Set([...older.over, ...(newer.over ?? [])])] } : rest0;
   const touched = mergeTouched(older.touched, newer.touched);
   return touched ? { ...rest, touched } : rest;
 }

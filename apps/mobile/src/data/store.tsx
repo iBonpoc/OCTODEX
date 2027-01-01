@@ -122,7 +122,7 @@ import { copyOfRejectedEstimate, copyPlaceOf } from "./rejectedEstimateCopy";
 import { resaveClientOp } from "./rejectedClientEdit";
 import { withLaterEdits } from "./rejectedForm";
 import { cardsWaiting, hasCard, heldBack, holdsShorter, isRefused, refusedItem, withoutCards, withWaiting, heldOnDevice, type RefusedGroup } from "./refusedHandover";
-import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, trashRefusals, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
+import { autoKey, autoRefused, copyMoves, parseRejected, dropGroupPriceOps, dropSettingsOps, dropSupplierTaxOps, dropTemplateOps, groupPriceRejected, itemCostRejected, supplierTaxRejected, templateRejected, freshRejected, rejectedAfterErase, isOrderSaveRefused, keepRejected, laterOfRecord, madeOver, withLaterOfRecord, orderCardOf, orderOpsGone, orderRejected, rejectReasonOf, moduleRejected, withModuleCounts, withoutModuleCards, tariffRejected, withTariffCount, withoutTariffCard, REJECTED_KEY, rejectedMine, rejectedOf, trashRefusals, rejectedOthers, settingsRejected, type RejectedOp, type RejectReason } from "./outboxRejected";
 import type { DictKey } from "@/i18n";
 import { onAppActive, onAppLeave } from "./appActive";
 import { demoQueuePhotoIds, photoIdOf, queuedPhotoIds } from "./photoQueue";
@@ -1590,6 +1590,8 @@ export function StoreProvider({
     const before = rejectedRef.current;
     const next = [...add(before)];
     rejectedRef.current = next;
+    // #5505, #5618: the card this one took the place of does not come back from the queue; what was saved over the refused save is known by its card
+    outboxRef.current = madeOver(withoutCards(outboxRef.current, (c) => before.some((x) => x.id === c.id) && !next.some((x) => x.id === c.id)), item, next.filter((x) => !before.some((b) => b.id === x.id)).map((x) => x.id), whoRef.current);
     // by id and time: an old card may come back as another object (freshRejected takes an expired form off it)
     const cards = next.filter((x) => !before.some((b) => b.id === x.id && b.at === x.at));
     deadOps.current.add(item.id); // its «Отменить» does nothing now, whatever shape it has in the queue
@@ -1955,12 +1957,9 @@ export function StoreProvider({
             }
             outboxRef.current = outboxRef.current.filter((x) => !later.some((g) => g.id === x.id));
             const rej = no && withLaterOfRecord(no, later);
-            const had = rejectedRef.current;
             const each = trashRefusals(item, msg, Date.now(), w, e);
             if (each.length) refused(item, (prev) => each.reduce<RejectedOp[]>((list, c) => keepRejected(list, c, Date.now()), prev));
             else if (rej) refused(item, (prev) => keepRejected(prev, rej, Date.now()), later);
-            // #5505: the card this one took the place of does not come back from the queue
-            outboxRef.current = withoutCards(outboxRef.current, (c) => had.some((x) => x.id === c.id) && !rejectedRef.current.some((x) => x.id === c.id));
             setOutbox(outboxRef.current);
             continue;
           }

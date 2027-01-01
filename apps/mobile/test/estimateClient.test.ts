@@ -125,9 +125,9 @@ describe("unit:estimateClient — a refused change of the client", () => {
     expect(withSentClient(d({ ...at("V"), clientUnsent: at("A") }), op("1", "A", "V")).estimates[0]!.clientUnsent).toBeUndefined();
     expect(withFirstClient(d({ ...at("G"), clientUnsent: at("A") }), op("2", "V", "G")).estimates[0]).toMatchObject({ ...at("V"), clientUnsent: at("A") });
   });
-  it("the card: one per estimate, the client's own words, «Сделать копию» goes to the client there now", () => {
+  it("the card: one per refused save (#5618), the client's own words, «Сделать копию» goes to the client there now", () => {
     const card = rejectedOf(save("1", "A", "V"), "x", 0, me, "estimate_client_changed")!;
-    expect(card).toMatchObject({ id: "est-u-e", href: "/estimate/e", labelKey: "est.rej.editsNotSaved", reason: "estimate_client_changed", estimateEdit: at("V") });
+    expect(card).toMatchObject({ id: "est-u-e~1", href: "/estimate/e", labelKey: "est.rej.editsNotSaved", reason: "estimate_client_changed", estimateEdit: at("V") });
     expect(copyMoves(card)).toBe(true);
     expect(canChooseSignedMeanwhile(card, true)).toBe(true);
     expect([rejectedHint(card, "director"), rejectedHint(card, "director", false), rejectedHint(card, "tech", false)]).toEqual(["est.rej.clientChanged.why", "est.rej.notSaved.whyPlace", "est.rej.notSaved.whyOffice"]);
