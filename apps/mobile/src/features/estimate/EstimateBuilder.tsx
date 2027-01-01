@@ -2284,7 +2284,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
       // bottom bar — the header keeps only «⋯» (one place for one action)
       help={home ? help : undefined}
-      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
+      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
       footer={barShown && stepRow ? stepRow : undefined}
     >
       <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />

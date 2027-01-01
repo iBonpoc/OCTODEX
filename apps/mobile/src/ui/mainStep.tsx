@@ -157,6 +157,13 @@ export function MainStep({
     shadowOffset: { width: 0, height: c.shadow.offsetY },
     elevation: component.shadowSm.elevation,
   };
+  // no step and no total: a quiet line, not a raised plate — that would read as a button that is off
+  if (wholeBar && !main && !above)
+    return (
+      <View testID={`${base}-bar`} style={{ paddingVertical: space[1] }}>
+        {button}
+      </View>
+    );
   if (wholeBar) {
     // #3348: the hint (why it is early / what will happen) — a caption line OVER the button; the main one 44 across the bar; a second
     // one (or the editor's `aside`) stands on its left in one row, 2 : 3 (DS §8.9 «вторая слева, главная справа»), the hint over the row
