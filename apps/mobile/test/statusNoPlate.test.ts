@@ -36,7 +36,7 @@ describe("#4589: statuses without a plate", () => {
     expect(src("ui/groupedList.tsx")).toMatch(/testID="row-extra-status"/);
   });
   it("the estimate editor's state line starts with its status icon", () => {
-    expect(src("app/estimate/new.tsx")).toMatch(/kind: "editor", stateStatus:/);
+    expect(src("features/estimate/EstimateBuilder.tsx")).toMatch(/kind: "editor", stateStatus:/);
     expect(src("ui/templates/screenHeader.tsx")).toMatch(/statusGlyph\(stateStatus\.status, stateStatus\.draft\)/);
   });
   it("the brighter tones (#4694, SPEC 18.12 «Status colours»): the dark green and orange are the bright ones, the light warn is orange-brown", () => {

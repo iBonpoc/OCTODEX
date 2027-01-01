@@ -2,7 +2,7 @@
  * #5571 (PR 10–11; the founder 31.12.2026: «у нас сохранение автоматически все»): a DRAFT of an estimate saves itself — two seconds after the
  * last change, when the screen is left and when the app goes away. What stands in the way, in the order it is asked; the edits are on the phone
  * all the while (features/estimateDraft.ts). An estimate the client has got never saves itself: a save makes it a draft again, and his page is
- * empty until it is sent. Pure: test/estimateAutosave.test.ts; the screen — app/estimate/new.tsx.
+ * empty until it is sent. Pure: test/estimateAutosave.test.ts; the screen — features/estimate/EstimateBuilder.tsx.
  */
 import { cardRecordId, savedAtOf, type RejectedOp } from "@/data/outboxRejected";
 import type { EstimateStatus } from "@/data/types";

@@ -18,10 +18,11 @@ import { clientLink } from "@/features/sendEstimate";
 import { canServe } from "@/features/clients";
 import { estimateNotes } from "@/modules/registry";
 import { Sheet, useToast } from "@/ui/overlays";
-import { estimateView, isEstimateEditable, sentOnceAt } from "@/features/estimateStatus";
+import { estimateView, sentOnceAt } from "@/features/estimateStatus";
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf } from "@/features/estimateSign";
 import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
 import { optionNameOf, chooseOf, SendCheck } from "@/features/estimate/send/SendCheck";
+import { canEditEstimate } from "@/features/estimate/estimateScreen";
 import { SendSheet } from "@/features/estimate/send/SendSheet";
 import { SaveTemplateSheet } from "@/features/estimate/card/SaveTemplateSheet";
 
@@ -106,7 +107,7 @@ export function useEstimateActions(e: Estimate, o: { openSend?: boolean; /** wha
   // #1412: one main button (the next step) and «⋯» with the rest in Б4's order (Изменить, PDF, the rest; the dangerous last; «…» where a
   // sheet asks for more) — no row of pills under the card
   // a client-signed estimate changes only through «don't sign — change it» (with a reason)
-  const canEdit = !hidden && universal && isEstimateEditable(e.status) && e.status !== "awaiting_countersign";
+  const canEdit = canEditEstimate(e, { role: store.role, me: db.me });
   // sending (and its «Copy link») is the office side's: a tech with the link could sign as the client (spec 35 §4д п.10)
   const canSend = universal && (e.status === "draft" || e.status === "sent") && maySend;
   // E2b: only an unsigned link can be revoked (the signed client keeps their copy); director and office

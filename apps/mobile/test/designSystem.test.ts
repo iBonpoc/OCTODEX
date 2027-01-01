@@ -429,7 +429,8 @@ describe("design system: tokens only", () => {
 
   it("lists of objects are cards (no Divider-separated rows of ItemCard/ListRow inside one Card in screens)", () => {
     const hits: string[] = [];
-    for (const f of code.filter((x) => x.includes(`${join("src", "app")}`))) {
+    // (the estimate's editor is a screen too: its route only opens it, #5571)
+    for (const f of code.filter((x) => x.includes(`${join("src", "app")}`) || x.endsWith("EstimateBuilder.tsx"))) {
       const s = readFileSync(f, "utf8");
       // <Card> … .map( … <Divider /> … <ListRow   (allowed only with ds-allow, e.g. menus inside sheets)
       const re = /<Card>\s*\{[^{}]*\.map\([\s\S]{0,300}?<Divider \/>[\s\S]{0,200}?<ListRow/g;
