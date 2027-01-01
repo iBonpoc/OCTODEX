@@ -1937,8 +1937,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const changedSaid = behind && (dirty || heldBack) && existing ? changedTitle(db, existing, conflictFmt, true) : undefined;
   const savedAs = savedOnPhone({ dirty: !!existing && dirty, keptAside, writeFailed: drafts.writeFailed });
   const holds = existing && dirty && !keptAside && !signed ? clientHolds(existing, companyToday()) : undefined;
-  const waitsToGo = store.queue.some((q) => q.saveOf === estimateId);
-  const word = saveWord({ unsaved, held: !!holdUp, waits: waitsToGo, online: store.link === "ok", here: savedHere || unsaved, full: drafts.writeFailed });
+  const itsSaves = store.queue.filter((q) => q.saveOf === estimateId);
+  // (set aside after a failure — not on its way: it is on the phone)
+  const word = saveWord({ unsaved, held: !!holdUp, waits: itsSaves.length > 0, online: store.link === "ok" && !itsSaves.some((q) => q.parked), here: savedHere || unsaved, full: drafts.writeFailed });
   const savedWord = auto && word !== "last" ? (word === "none" ? undefined : word === "phone" && changedAfterSend ? t("uns5381.onPhone") /* beside «Изменена после отправки» the longer words would be cut to «сохранено…» */ : t(`as5571.${word}`)) : savedAs === "phone" ? t("uns5381.onPhone") : savedAs === "saved" && savedIso
     ? t("px3.est.saved", { time: dayKeyIn(savedIso) === todayKey() ? time(savedIso) : dw(savedIso, true) })
     : undefined;
