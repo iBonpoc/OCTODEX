@@ -3,7 +3,7 @@
  * is made by the server and a held request becomes a lead there — not queued offline (like «Команда», 13 §3.13).
  * Only the owner / admin read and change the ways in; the office reads the journal and decides held requests (T112).
  */
-import { endpointFromRow, eventFromRow, signalFromRow, type IntakeEndpoint, type IntakeEvent, type IntakeSignal } from "@/features/intakeSettings";
+import { endpointFromRow, eventFromRow, oldLinkState, signalFromRow, type IntakeEndpoint, type IntakeEvent, type IntakeSignal, type OldLink } from "@/features/intakeSettings";
 import { supabase } from "./client";
 
 const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
@@ -32,16 +32,20 @@ export async function listEvents(companyId: string): Promise<IntakeEvent[]> {
 }
 /** #5588 «the link works»: when something last came by each webhook, newest first; the office reads it too */
 export async function listSignals(companyId: string): Promise<IntakeSignal[]> {
-  const { data, error } = await supabase.from("intake_signals").select("endpoint_id, kind, at").eq("company_id", companyId).order("at", { ascending: false }).limit(50);
+  const { data, error } = await supabase.from("intake_signals").select("endpoint_id, kind, at, by_old_link").eq("company_id", companyId).order("at", { ascending: false }).limit(50);
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => signalFromRow(r as Record<string, unknown>));
 }
-/** the webhook's old link still works: until when at most; null — only the present one does (owner / admin) */
-export async function oldLinkUntil(endpointId: string): Promise<string | null> {
+/** the webhook's link before the present one: none, works or expired (owner / admin) */
+export async function oldLink(endpointId: string): Promise<OldLink> {
   const { data, error } = await supabase.from("intake_endpoints").select("prev_valid_until").eq("id", endpointId).maybeSingle();
   if (error) throw new Error(error.message);
-  const until = (data as { prev_valid_until?: string | null } | null)?.prev_valid_until ?? null;
-  return until && Date.parse(until) > Date.now() ? until : null;
+  return oldLinkState((data as { prev_valid_until?: string | null } | null)?.prev_valid_until, Date.now());
+}
+/** the old link still works: until when at most; null — it does not. Whether it ended or never was — `oldLink` */
+export async function oldLinkUntil(endpointId: string): Promise<string | null> {
+  const o = await oldLink(endpointId);
+  return o.state === "works" ? (o.until ?? null) : null;
 }
 export const createEndpoint = (companyId: string, kind: "form" | "webhook", sourceId: string) =>
   call<{ id: string; token: string }>("intake_endpoint_create", { p_company_id: companyId, p_kind: kind, p_source_id: sourceId });

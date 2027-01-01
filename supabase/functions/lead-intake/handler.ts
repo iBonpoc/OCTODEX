@@ -51,6 +51,8 @@ export interface Checks {
   net?: string;
   captcha: "ok" | "fail" | "none";
   consent: "true" | "false";
+  /** a webhook's body nothing could be made of (#5588): why; its payload is empty */
+  unread?: "unknown_event" | "too_big" | "not_json";
   consent_version?: string;
 }
 export interface Payload {
@@ -282,8 +284,8 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
     const body = parseBody(raw);
     const tt = body && thumbtack(body);
     const empty = raw?.trim() === "" || (!!body && !Object.keys(body).length);
-    // nothing to make a lead of (#5588): a message, a review, a test, an empty body. The key is checked and its link marked all the same
-    if (!body || empty || tt?.kind === "other") {
+    // a message, a review, an empty body: nothing to make a lead of. The key is checked and its link marked all the same (#5588)
+    if (empty || tt?.kind === "other") {
       try {
         const r = await d.signal(tokenHash, tt?.kind === "other" ? tt.signal : "other");
         if (r?.status !== "ok") return json(401, { ok: false, code: "unauthorized" });
@@ -291,20 +293,38 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
         d.log?.("intake: webhook signal failed");
         return busy(RETRY_BUSY_S);
       }
-      if (!body && !empty) return json(400, { ok: false, code: "bad_request" }); // too long or not JSON
       d.log?.(`intake: webhook ${tt?.kind === "other" ? tt.type : "empty"} taken, not kept`);
       return json(200, { ok: true });
     }
-    const payload = cleanPayload(tt ? tt.fields : body, "webhook");
+    const flat = body && tt?.kind !== "unknown" ? cleanPayload(tt ? tt.fields : body, "webhook") : ({} as Payload);
+    // not read: too long, not JSON, an event or fields we do not know. A paid lead may be there — a line in the company's journal without a word of
+    // it, and 4XX: 2XX would say «received» and hide it at the sender's too, 5XX would bring the same body again (Thumbtack retries only 5XX)
+    if (!body || !Object.keys(flat).length) {
+      const unread = raw === null ? "too_big" : !body ? "not_json" : "unknown_event";
+      const hash = await d.sha256(raw ?? `too big ${req.header("content-length") ?? ""} ${d.now()}`);
+      try {
+        const r = await d.submit({
+          kind: "webhook", tokenHash, eventKey: `u:${hash}`, payloadHash: hash, ipHash: null, payload: {},
+          checks: { bot: "false", captcha: "none", consent: "false", unread },
+        });
+        if (r?.status === "unknown") return json(401, { ok: false, code: "unauthorized" });
+      } catch {
+        d.log?.("intake: webhook submit failed");
+        return busy(RETRY_BUSY_S);
+      }
+      d.log?.(`intake: webhook not read: ${unread}${tt?.kind === "unknown" ? ` ${tt.type}` : ""}`);
+      return body ? json(422, { ok: false, code: "invalid" }) : json(400, { ok: false, code: "bad_request" });
+    }
+    const payload = flat;
     const payloadHash = await d.sha256(canonical(payload));
-    const given = field(tt ? tt.eventId && `tt:${tt.eventId}` : body.event_id, 198); // + «e:» = the database's 200
+    const given = field(tt?.kind === "lead" ? tt.eventId && `tt:${tt.eventId}` : body.event_id, 198); // + «e:» = the database's 200
     try {
       const r = await d.submit({
         kind: "webhook", tokenHash, eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
         ipHash: null, payload, checks: { bot: "false", captcha: "none", consent: "false" },
       });
       const s = r?.status;
-      if (tt && s !== "unknown") d.log?.(`intake: thumbtack lead ${s ?? "none"} ${tt.shape}`); // what came, never a value
+      if (tt?.kind === "lead" && s !== "unknown") d.log?.(`intake: thumbtack lead ${s ?? "none"} ${tt.shape}`); // what came, never a value
       if (s === "unknown") return json(401, { ok: false, code: "unauthorized" });
       if (s === "invalid") return json(422, { ok: false, code: "invalid" });
       if (s === "rejected" && r?.reason === "flood") {

@@ -34,8 +34,20 @@ export interface IntakeEvent {
 /** #5588: when something last came by a webhook's link, by kind (public.intake_signals). No row — nothing has come yet */
 export interface IntakeSignal {
   endpointId: string;
-  kind: "lead" | "message" | "review" | "other";
+  /** unknown — something came and could not be read (a line in the journal has the reason): not «works» */
+  kind: "lead" | "message" | "review" | "other" | "unknown";
   at: string;
+  /** it came by the link before the present one (the new one is not used yet) */
+  byOldLink?: boolean;
+}
+/** the webhook's link before the present one: none — there is no such; works — until `until` at most, while nothing came by the new one;
+ *  expired — it ended (the term, or the webhook was switched off) and nothing has come by the new one: no link is known to work */
+export interface OldLink {
+  state: "none" | "works" | "expired";
+  until?: string;
+}
+export function oldLinkState(until: string | null | undefined, now: number): OldLink {
+  return until ? { state: Date.parse(until) > now ? "works" : "expired", until } : { state: "none" };
 }
 
 /** the page a homeowner opens; works from the app's own site (the same one the client estimate page /p/ uses) */
@@ -96,8 +108,8 @@ export function eventFromRow(r: Record<string, unknown>): IntakeEvent {
 }
 /** a kind this build does not know (a newer server) is still «something came» */
 export function signalFromRow(r: Record<string, unknown>): IntakeSignal {
-  const kind = (["lead", "message", "review"] as const).find((k) => k === r.kind) ?? "other";
-  return { endpointId: String(r.endpoint_id), kind, at: String(r.at) };
+  const kind = (["lead", "message", "review", "unknown"] as const).find((k) => k === r.kind) ?? "other";
+  return { endpointId: String(r.endpoint_id), kind, at: String(r.at), ...(r.by_old_link === true ? { byOldLink: true } : {}) };
 }
 export function endpointFromRow(r: Record<string, unknown>): IntakeEndpoint {
   return {
