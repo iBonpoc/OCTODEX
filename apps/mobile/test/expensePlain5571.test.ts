@@ -6,9 +6,10 @@ import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem, EstimateDoc } from "../src/data/types";
 import { clientDoc, DEFAULT_SETTINGS, forgotPrice, linesFromCatalog, noPriceMark, optionResult, optionTotals, sendIssues, issueCount } from "../src/features/estimateDoc";
-import { clearLine, duplicateLine, noPrice, replaceLine, setHidden } from "../src/features/estimateRows";
+import { applyPatch, clearLine, duplicateLine, noPrice, replaceLine, setHidden } from "../src/features/estimateRows";
 import { fromTemplate, toTemplateDoc } from "../src/features/estimateTemplate";
 import { resyncLines } from "../src/modules/gutters/estimate";
+import { itemMoney, putTakenBack, takeFromCatalog } from "../src/features/estimate/fromCatalogNow";
 import { docProblems, lineProblems } from "../src/features/estimate/lineProblems";
 import { finished, parseCents, parseSpent, typedEvent } from "../src/ui/numberInput";
 
@@ -68,6 +69,26 @@ describe("unit:#5571 «Нет цены» — only where the price was forgotten"
     expect(noPrice({ ...replaceLine(l!, linesFromCatalog(ads, [ads])[0]!), clientVisible: undefined }, [ads])).toBe(false);
     expect(noPrice(clearLine(l!))).toBe(false);
     expect(toTemplateDoc({ ...tpl, options: [{ ...tpl.options[0]!, lines: [l!] }] }, true).options[0]!.lines[0]).not.toHaveProperty("forgot");
+  });
+  it("a template's $0 line with a known cost: an expense whose item was deleted — nothing to check in it", () => {
+    const tpl = { settings: DEFAULT_SETTINGS, options: [{ id: "o", name: "", lines: [line({ id: "ads", catalogItemId: "deleted" }), line({ id: "free", catalogItemId: "deleted" })] }] } as unknown as EstimateDoc;
+    const made = fromTemplate(tpl, [], { ads: 5000, free: 0 }, true).doc.options[0]!.lines;
+    expect(made.map((l) => noPrice(l, []))).toEqual([false, true]);
+  });
+  it("a price typed: no longer forgotten — $0 again is the person's, a copy of the priced line carries nothing", () => {
+    const l = line({ forgot: true });
+    const paid = applyPatch(l, { unitPriceCents: 900 }).line;
+    expect(duplicateLine([paid], "l")!.lines[1]!).not.toHaveProperty("forgot");
+    expect(noPrice(applyPatch(paid, { unitPriceCents: 0 }).line)).toBe(false);
+    // another field — still forgotten
+    expect(noPrice(applyPatch(l, { name: "New" }).line)).toBe(true);
+    // the price came from the price list: the same, «Вернуть» brings the mark back
+    const was = item({ priceCents: 0 }), now = item({ priceCents: 900 });
+    const doc = { settings: DEFAULT_SETTINGS, options: [{ id: "o", name: "", lines: [{ ...l, catalogItemId: "c" }] }] } as unknown as EstimateDoc;
+    const took = takeFromCatalog(doc, { visited: [itemMoney(was)], catalog: [now], module: () => undefined })!;
+    expect(took.doc.options[0]!.lines[0]).toMatchObject({ unitPriceCents: 900 });
+    expect(took.doc.options[0]!.lines[0]).not.toHaveProperty("forgot");
+    expect(putTakenBack(took.doc, took.lines)).toEqual(doc);
   });
   describe("a line of the drawing at $0 whose item has a cost and no price", () => {
     const ads = item({ costCents: 5000 }), blind = item({}); // the technician's list has no costs

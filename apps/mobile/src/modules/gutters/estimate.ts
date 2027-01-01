@@ -309,7 +309,9 @@ export function markCosted(l: ModuleLine, on: boolean) {
   l.source = on ? { ...src, listed: true } : src;
 }
 
-/** #5571: the expense the person put in the line's place is remembered by every count (it names its item: on another one it says nothing) */
+/** #5571: carries the mark «the person put this expense here» (`source.expense`) over to the source a count writes anew — the mark only. It does not keep the
+ *  expense in the line: that is the count's own rule — a price other than the one the module wrote stays with its item. Where the module had written $0
+ *  too, the count takes its own item back, and the mark, which names the expense's item, then says nothing */
 export const putExpense = (l: Pick<ModuleLine, "source">) => (l.source?.expense ? { expense: l.source.expense } : {});
 
 /** the item's price is the line's: its cost and link too — or none, when the item is gone from the list (review M8a №8) */

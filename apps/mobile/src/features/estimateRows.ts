@@ -170,6 +170,8 @@ export function applyPatch(l: CustomLine, patch: Partial<CustomLine>): { line: C
     const { listed: _c, ...source } = next.source;
     next.source = source;
   }
+  // #5571: the price is no longer forgotten: $0 typed after it is meant
+  if (next.unitPriceCents !== 0) delete next.forgot;
   if (isHidden(next) && next.unitPriceCents !== 0) {
     const { clientVisible: _v, ...rest } = next;
     return { line: rest, unhidden: true };
