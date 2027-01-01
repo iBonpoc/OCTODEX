@@ -115,7 +115,7 @@ describe("5. the review of #5516", () => {
     const module = { module: "m", key: "k", noPrice: true } as unknown as CustomLine["source"];
     const lines = [replaceLine(line("x", { source: noPriceMark() }), free!), replaceLine(line("y", { source: module }), free!)];
     expect(sendIssues(doc(lines)).noPrice).toEqual([]);
-    expect(lines[1]!.source).toEqual({ module: "m", key: "k" });
+    expect(lines[1]!.source).toEqual({ module: "m", key: "k", expense: ads.id }); // #5571: and which item it is now
     expect(replaceLine(line("y", { source: module }), linesFromCatalog(item("x", {}), [])[0]!).source).toEqual(module);
   });
   it("«Заменить» an add-on on an expense: no longer the client's choice, its cost is in the profit; on a priced thing — still an add-on", () => {

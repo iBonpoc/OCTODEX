@@ -10,6 +10,7 @@ import { finePointer } from "@/ui/pointer";
 import { swipeOn } from "@/ui/swipeRowLogic";
 import { LineRow, type RowApi } from "@/features/estimate/LineRow";
 import type { RowView as RowLook } from "@/features/estimate/rowView";
+import { noPriceMark } from "@/features/estimateDoc";
 import { rowFigures } from "@/features/estimateRows";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { Segmented } from "@/ui/controls";
@@ -106,8 +107,8 @@ function LineSample() {
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },
     { id: "ds-l2", name: t("ds.rows.lineB"), group: "service", quantity: "2", unit: "hr", unitPriceCents: 0, unitCostCents: 14000, clientVisible: false },
-    // #4403, #5146: a line with neither a price nor a cost — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
-    { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0 },
+    // #4403, #5146, #5571: a line whose price was forgotten, with no cost either — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
+    { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0, source: noPriceMark() },
   ]);
   const api: RowApi = {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),

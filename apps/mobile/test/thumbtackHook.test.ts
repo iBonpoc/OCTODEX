@@ -63,11 +63,10 @@ describe("Thumbtack's webhook (#5582)", () => {
       expect([res.status, calls.length]).toEqual([200, 0]);
     }
   });
-  it("#5588 whatever comes by a right key marks its link: a message, a review, an event not known, an empty body; a lead is marked by the base", async () => {
+  it("#5588 a message, a review, another known event, an empty body mark the link, no lead and no line; a lead is marked by the base", async () => {
     const kinds: [unknown, string][] = [
       [{ event: { eventType: "MessageCreatedV4" }, data: { text: "x" } }, "message"], [{ event: { eventType: "ReviewCreatedV4" }, data: {} }, "review"],
-      [{ event: { eventType: "NegotiationUpdatedV4" }, data: {} }, "other"], [{ event: { eventType: "WebhookTest" } }, "other"],
-      [{ event: { eventType: "NegotiationCreatedV4" } }, "other"], [{}, "other"],
+      [{ event: { eventType: "IncentiveUsedV4" }, data: {} }, "other"], [{}, "other"],
     ];
     for (const [body, kind] of kinds) {
       const { res, calls, signals } = await run(body);
@@ -76,13 +75,29 @@ describe("Thumbtack's webhook (#5582)", () => {
     for (const raw of ["", " \n"]) expect((await run(null, { raw })).res.status).toBe(200);
     expect((await run(lead())).signals).toEqual([]);
   });
-  it("#5588 a wrong key is 401 for every kind; not JSON and too long are refused, the link is marked", async () => {
-    for (const raw of ["", "{}", "not json", JSON.stringify({ event: { eventType: "MessageCreatedV4" }, data: {} }), "x".repeat(MAX_HOOK_BODY + 1)])
-      expect((await run(null, { raw, signal: "unknown" })).res.status).toBe(401);
-    for (const raw of ["not json", "[1]", "x".repeat(MAX_HOOK_BODY + 1)]) {
-      const { res, signals } = await run(null, { raw });
-      expect([res.status, signals]).toEqual([400, [[sha(KEY), "other"]]]);
+  it("#5588 what is not read is never taken in silence: a line for the journal without a word of it, 4XX, the event's name in the log", async () => {
+    const data = { customer: { phone: "747-555-0134" } };
+    const bodies: [unknown, string][] = [
+      [{ event: { eventType: "LeadCreatedV5" }, data }, "LeadCreatedV5"], [{ event: { eventType: "NegotiationCreated" }, data }, "NegotiationCreated"],
+      [{ event: { eventType: "NegotiationCreatedV4" } }, "NegotiationCreatedV4"], [{ event: { eventType: "NegotiationUpdatedV4" }, data }, "NegotiationUpdatedV4"],
+      [{ event: { eventType: "Maria 747-555-0134" }, data }, "?"], [{ lead: { phone: "747-555-0134" } }, "unknown_event"],
+    ];
+    for (const [body, name] of bodies) {
+      const { res, calls, logs } = await run(body, { status: "invalid" });
+      expect([name, res.status, calls.length]).toEqual([name, 422, 1]);
+      expect(calls[0]).toMatchObject({ payload: {}, eventKey: `u:${sha(JSON.stringify(body))}`, checks: { unread: "unknown_event" } });
+      expect(logs.join()).toContain(name);
+      expect(logs.join()).not.toMatch(/0134|Maria/);
     }
+    for (const [raw, unread] of [["not json 747-555-0134", "not_json"], ["[1]", "not_json"], ["x".repeat(MAX_HOOK_BODY + 1), "too_big"]] as const) {
+      const { res, calls, signals, logs } = await run(null, { raw, status: "invalid" });
+      expect([res.status, calls.length, calls[0]?.checks.unread, calls[0]?.payload, signals]).toEqual([400, 1, unread, {}, []]);
+      expect(logs.join()).not.toMatch(/0134/);
+    }
+  });
+  it("#5588 a wrong key is 401 for every kind", async () => {
+    for (const raw of ["", "{}", "not json", JSON.stringify({ event: { eventType: "MessageCreatedV4" }, data: {} }), JSON.stringify({ event: { eventType: "New" } }), "x".repeat(MAX_HOOK_BODY + 1)])
+      expect((await run(null, { raw, signal: "unknown", status: "unknown" })).res.status).toBe(401);
   });
   it("#5588 the day's limit and a base that does not answer (or has no such function yet) — 503 and when to come again; a request held or refused by hand — 200", async () => {
     const flood = await run(lead(), { status: "rejected", reason: "flood" });
@@ -132,7 +147,7 @@ describe("Thumbtack's webhook (#5582)", () => {
   it("another service's event is not Thumbtack's; broken parts do not throw", () => {
     expect(thumbtack({ name: "Ann", phone: "1" })).toBeNull();
     expect(thumbtack({ event: { eventType: "new_lead" }, data: {}, email: "a@b.co" })).toBeNull();
-    expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" } })).toEqual({ kind: "other", signal: "other", type: "unknown event" });
+    expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" } })).toEqual({ kind: "unknown", type: "NegotiationCreatedV4" });
     expect(thumbtack({ event: { eventType: "NegotiationCreatedV4" }, data: { request: [], customer: null } })).toMatchObject({ kind: "lead", eventId: "" });
   });
   it("the key from the header: Bearer, Basic, else nothing", () => {

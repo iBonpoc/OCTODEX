@@ -40,6 +40,20 @@ exports.addCatalog = async (h, search, item, qty) => {
   }
 };
 
+/** #5571: a line of an item of the price list that HAS a price — at $0 its price is forgotten («Нет цены»); one typed by hand at $0 is as the
+ *  person wants it. The name, the price and the cost are typed over (no cost given — none), the row folded. Returns the line's id */
+exports.addFromList = async (h, name, price, cost = "", qty) => {
+  await exports.addCatalog(h, "railing bracket", "Railing bracket", qty);
+  const open = vis(h, '[data-testid^="est-collapse-"]').first();
+  await open.waitFor({ timeout: 4000 });
+  const id = (await open.getAttribute("data-testid")).replace("est-collapse-", "");
+  await vis(h, `[data-testid="est-name-${id}"] textarea`).first().fill(name);
+  await vis(h, `[data-testid="est-price-${id}"] input`).first().fill(String(price));
+  await vis(h, `[data-testid="est-cost-${id}"] input`).first().fill(String(cost));
+  await exports.fold(h);
+  return id;
+};
+
 /** #4590: «Выбрать несколько» turns marking on (then a tap marks — `check`); «Добавить · N» in the footer adds the marked ones */
 exports.pickMany = async (h) => {
   await h.page.getByTestId("est-catalog-picker-many").locator("visible=true").first().getByRole("button").click();

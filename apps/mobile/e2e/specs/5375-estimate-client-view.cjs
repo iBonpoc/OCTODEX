@@ -31,10 +31,7 @@ exports.run = async (h) => {
   await tid(`est-act-hide-${b}`).click();
   await tid(`sort-frame-l:${b}`).waitFor({ timeout: 3000 });
   await line.fold(h);
-  await require("../estimateLine.cjs").press(h, "new");
-  const c = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${c}"] textarea`).first().fill("Trim (тестовые)");
-  await line.fold(h);
+  const c = await line.addFromList(h, "Trim (тестовые)", 0);
   await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");
   const before = await stored();
 
@@ -48,7 +45,7 @@ exports.run = async (h) => {
   h.expect(/Как увидит клиент/.test(text), "the header, in the app's language");
   // c2 of the demo reads English: the page is in it
   h.expect(/Total/.test(text) && /Signature/i.test(text) && !/Итого|Подпись/.test(text), "the page in the client's language");
-  h.expect((await view.getByTestId(`est-client-line-${c}-noprice`).count()) === 1 && !/\$0\.00/.test(text), `a hand-made line with no price says «No price», never $0.00 (${(await view.getByTestId(`est-client-line-${c}`).innerText()).replace(/\n/g, " | ")})`);
+  h.expect((await view.getByTestId(`est-client-line-${c}-noprice`).count()) === 1 && !/\$0\.00/.test(text), `a line whose price was forgotten says «No price», never $0.00 (${(await view.getByTestId(`est-client-line-${c}`).innerText()).replace(/\n/g, " | ")})`);
   // the page as the client's: nothing for the office, no button that does not answer
   h.expect((await view.getByTestId("portal-preview-note").count()) === 0 && (await view.getByTestId("sign-next").count()) === 0 && (await view.getByTestId("portal-pdf").count()) === 0, "no office note, no «turn on the consent», no dead PDF");
   h.expect(/на языке клиента — английский/.test(text), "«на языке клиента»");

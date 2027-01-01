@@ -4,6 +4,7 @@ import { Platform, View, type GestureResponderEvent } from "react-native";
 import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { component, motion, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
+import type { CatalogItem } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { Button, IconButton, StatusChip, TextField } from "@/ui/controls";
@@ -101,6 +102,8 @@ export interface LineRowProps {
   /** #3854: a line that takes work away (a change order's «Убрать из работ»): its sum in the open row with a minus, as the
    *  folded row's `total` (the price is typed as it is; the estimate never passes it) */
   minus?: boolean;
+  /** the price list as it is now: «Нет цены» of a line whose item has a price (#5571) */
+  priceList?: readonly CatalogItem[];
   /** the open row's place in the catalog (not for the tech): in it already, or the choice to save it and what the engine says */
   catalog?: { linked: boolean };
   /** «Добавить в каталог» is in the «⋯» (not the tech's; not for a line that is in the catalog already) */
@@ -235,7 +238,7 @@ function LineRowView(p: LineRowProps) {
   const hidden = isHidden(l);
   const spend = hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen });
   // #4403: the problems of the line — a chip with the word on the folded row too (no figure of the cost, DS §8.3)
-  const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen });
+  const probs = lineProblems(l, { costsVisible: p.costsVisible, clientScreen: p.clientScreen, catalog: p.priceList });
   const waits = lineOpen(l); // #5314: not chosen — no sum, no «× $0.00», whatever stands in the price
   const noPriceNow = probs.includes("noPrice") || waits;
   const noCostNow = probs.includes("noCost");
@@ -250,7 +253,7 @@ function LineRowView(p: LineRowProps) {
   const onward = walked && p.moreProblems && p.api.nextProblem ? () => p.api.nextProblem?.(l.id) : undefined;
   const fromPrice = walked && noCostNow ? () => p.form.focus(rowFieldId(l.id, "cost")) : onward;
   // #5146: what stands at the bottom of the line — folded and open: the profit, or what it waits for
-  const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
+  const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
   // the right side of a folded row: the line's sum ($0 for a hidden line — the client pays nothing for it); the hidden
@@ -347,7 +350,7 @@ function LineRowView(p: LineRowProps) {
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
-    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, spend ? t("est2.row.spend", { spend: docMoney(spend) }) : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen }, t)?.facts ?? [])].filter(Boolean).join(", ");
+    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, spend ? t("est2.row.spend", { spend: docMoney(spend) }) : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
@@ -464,7 +467,7 @@ function LineRowView(p: LineRowProps) {
           />
         </View>
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={noPriceNow} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
+          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID={`est-unit-own-${l.id}`} /> : null}
@@ -476,7 +479,7 @@ function LineRowView(p: LineRowProps) {
         </View>
         {p.costsVisible && !p.clientScreen ? (
           <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-            <NumberField kind="money" label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
+            <NumberField kind="money" spent label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
           </View>
         ) : null}
       </RowView>

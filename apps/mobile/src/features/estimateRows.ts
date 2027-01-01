@@ -4,7 +4,7 @@
  */
 import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
+import { forgotPrice, lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -33,10 +33,11 @@ export function rowProblems(l: Pick<CustomLine, "name" | "quantity" | "unitPrice
   return out;
 }
 
-/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516) */
-function withoutNoPrice(s: CustomLine["source"]): CustomLine["source"] {
-  const { noPrice: _n, ...rest } = s as NonNullable<CustomLine["source"]> & { detached?: unknown };
-  return rest.detached ? undefined : (rest as CustomLine["source"]);
+/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516); a module's line says
+ *  which item the person put in its place (#5571) */
+function asExpense(s: NonNullable<CustomLine["source"]>, itemId: string | undefined): CustomLine["source"] {
+  const { noPrice: _n, ...rest } = s as typeof s & { detached?: unknown };
+  return rest.detached ? undefined : ({ ...rest, ...(itemId ? { expense: itemId } : {}) } as CustomLine["source"]);
 }
 
 /** «Заменить»: a new thing of the catalog in the place of the line. Stays: id, quantity, section, the module's mark (else the
@@ -45,7 +46,7 @@ export function replaceLine(old: CustomLine, from: CustomLine): CustomLine {
   const { clientVisible: _hidden, ...rest } = from;
   const keep: Partial<CustomLine> = { id: old.id, quantity: old.quantity };
   if (old.sectionId !== undefined) keep.sectionId = old.sectionId;
-  if (old.source !== undefined) keep.source = _hidden === false ? withoutNoPrice(old.source) : old.source;
+  if (old.source !== undefined) keep.source = _hidden === false ? asExpense(old.source, from.catalogItemId) : old.source;
   // a hidden line is shown again when the new one has a price (the founder's #1100); an expense of the catalog comes hidden (#5516)
   const hidden = (old.clientVisible === false || _hidden === false) && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
   // the client chooses what he sees: an expense is not his choice — it counts at once
@@ -99,8 +100,9 @@ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPri
   return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
 }
 
-/** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
-export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible"> & { source?: unknown }): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l); // #5314: one that waits for a choice says «Не выбрано»
+/** «Нет цены» (DS §8.3, spec §11.2.2; #5571): a $0 line the client sees whose price was forgotten (`forgotPrice`) — a soft warning; «Сохранить» is
+ *  not blocked. A line typed by hand or an expense at $0 is as the person made it; #5314: one that waits for a choice says «Не выбрано» */
+export const noPrice = (l: CustomLine, catalog?: readonly CatalogItem[]): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l) && forgotPrice(l, catalog);
 
 /**
  * «расход $280.00» of a line with a cost and no price, hidden or not (DS §8.3, spec §11.2.3; founder 26.12): what the line costs
@@ -168,6 +170,8 @@ export function applyPatch(l: CustomLine, patch: Partial<CustomLine>): { line: C
     const { listed: _c, ...source } = next.source;
     next.source = source;
   }
+  // #5571: the price is no longer forgotten: $0 typed after it is meant
+  if (next.unitPriceCents !== 0) delete next.forgot;
   if (isHidden(next) && next.unitPriceCents !== 0) {
     const { clientVisible: _v, ...rest } = next;
     return { line: rest, unhidden: true };

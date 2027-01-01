@@ -10,8 +10,8 @@ describe("unit:estimateRowView — the folded row (DS §8.3, #1307 а)", () => {
   it("«Подробно» says the price first: «$12.00 × 86 LF»", () => {
     expect(rowPriceTimes(line(), money)).toBe("$12.00 × 86 LF");
   });
-  it("«Нет цены»: a line the client sees, priced $0; a hidden $0 line is not «no price»", () => {
-    expect(noPrice(line({ unitPriceCents: 0 }))).toBe(true);
+  it("«Нет цены»: a line the client sees at $0 whose price was forgotten (#5571); a hidden $0 line is not «no price»", () => {
+    expect(noPrice(line({ unitPriceCents: 0, source: { module: "gutters", key: "k", noPrice: true } }))).toBe(true);
     expect(noPrice(line({ unitPriceCents: 0, clientVisible: false }))).toBe(false);
     expect(noPrice(line())).toBe(false);
   });

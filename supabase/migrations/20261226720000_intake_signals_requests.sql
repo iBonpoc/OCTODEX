@@ -1,13 +1,13 @@
 -- #5588, #5582: a service's webhook (Thumbtack) — nothing of it is lost, and the company sees that the link works.
--- * public.intake_signals — when something last came by a webhook's link, a row per kind (lead, message, review, other), nothing of what came. Owner,
---   admin, office. Written at most once in 5 seconds per kind: many messages at one moment do not wait for one row.
+-- * public.intake_signals — when something last came by a webhook's link, a row per kind (lead, message, review, other; unknown — nothing could be
+--   made of it), nothing of what came, and whether it came by the old link. Owner, admin, office. Written at most once in 5 seconds per kind: many messages at one moment do not wait for one row.
 -- * «A new link» of a webhook may keep the old one working until the first request by the new one, 30 days at most:
 --   intake_endpoint_rotate(id, p_stop_old => false), intake_endpoints.prev_valid_until. The one-argument function (today's app) stops it at once, as
 --   before. Keys changed before this migration stay dead: their prev_valid_until is null.
 -- * public.lead_provider_requests — the service's request → its lead, many to one, each with its own price. The second request of a person with an open
 --   lead adds its price to lead_costs (the one place the lead's cost is read from).
 -- * app.intake_lead / app.intake_make_lead: a numbered request without a phone and an email is taken («needs_review»); the same number with other fields
---   is written in the journal, not refused; a webhook's event over the limit says «flood», and is looked at afresh when it comes again.
+--   is written in the journal, not refused (an empty phone and price are filled in); what could not be read at all leaves a line there too; a webhook's event over the limit says «flood», and is looked at afresh when it comes again.
 -- Rule 16: tables, one column, functions are added; every signature stays, so the function of today and the app of today work on.
 
 -- ---- 1. Two tables and a column -------------------------------------------------------------------------------------------------
@@ -21,8 +21,9 @@ grant select (id, company_id, kind, public_token, token_hint, source_id, service
 create table public.intake_signals (
   endpoint_id uuid not null,
   company_id  uuid not null references public.companies (id),
-  kind        text not null check (kind in ('lead', 'message', 'review', 'other')),
+  kind        text not null check (kind in ('lead', 'message', 'review', 'other', 'unknown')),
   at          timestamptz not null default now(),
+  by_old_link boolean not null default false,              -- it came by the link before the present one (intake_endpoint_rotate)
   primary key (endpoint_id, kind),
   foreign key (company_id, endpoint_id) references public.intake_endpoints (company_id, id)
 );
@@ -82,18 +83,20 @@ create function app.intake_signal(p_token_hash text, p_kind text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
   v_id uuid := app.intake_hook_endpoint(p_token_hash);
-  v_kind text := case when p_kind in ('lead', 'message', 'review') then p_kind else 'other' end;
+  v_kind text := case when p_kind in ('lead', 'message', 'review', 'unknown') then p_kind else 'other' end;
+  v_old boolean;
 begin
   if v_id is null then return false; end if;
+  select e.token_hash <> p_token_hash into v_old from public.intake_endpoints e where e.id = v_id;
   update public.intake_endpoints set prev_token_hash = null, prev_valid_until = null
    where id = v_id and token_hash = p_token_hash and prev_valid_until is not null;
-  insert into public.intake_signals as s (endpoint_id, company_id, kind)
-  select e.id, e.company_id, v_kind from public.intake_endpoints e
+  insert into public.intake_signals as s (endpoint_id, company_id, kind, by_old_link)
+  select e.id, e.company_id, v_kind, v_old from public.intake_endpoints e
    where e.id = v_id
      -- marked a moment ago (and by this link, not by one before it): the row is not touched, nobody waits for it
-     and not exists (select 1 from public.intake_signals x where x.endpoint_id = v_id and x.kind = v_kind
+     and not exists (select 1 from public.intake_signals x where x.endpoint_id = v_id and x.kind = v_kind and x.by_old_link = v_old
                        and x.at > now() - interval '5 seconds' and x.at > coalesce(e.rotated_at, '-infinity'))
-  on conflict (endpoint_id, kind) do update set at = greatest(s.at, excluded.at);
+  on conflict (endpoint_id, kind) do update set at = excluded.at, by_old_link = excluded.by_old_link where excluded.at >= s.at;
   return true;
 end;
 $$;
@@ -109,6 +112,35 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 revoke all on function app.intake_add_request(uuid, uuid, text, text, bigint, uuid) from public, anon, authenticated;
 
+-- the same request again with what it lacked (#5588): an empty phone and an empty price are filled in, what is there is not touched. The price joins the
+-- lead's spending once, and only while that is the sum of its requests (the office typed another one — its word stays)
+create function app.intake_fill_request(p_company uuid, p_lead uuid, p_provider text, p_ref text, p_phone text, p_cost bigint)
+returns void language plpgsql security definer set search_path = '' as $$
+declare l public.leads; v_sum bigint; v_person uuid;
+begin
+  if p_cost is not null then
+    select coalesce(sum(r.cost_cents), 0) into v_sum from public.lead_provider_requests r where r.company_id = p_company and r.lead_id = p_lead;
+    update public.lead_provider_requests set cost_cents = p_cost
+     where company_id = p_company and provider = p_provider and provider_ref = p_ref and cost_cents is null;
+    if found and p_cost > 0 and coalesce((select k.cost_cents from public.lead_costs k where k.lead_id = p_lead), 0) = v_sum then
+      insert into public.lead_costs as k (lead_id, company_id, cost_cents, origin) values (p_lead, p_company, p_cost, 'provider')
+      on conflict (lead_id) do update set cost_cents = k.cost_cents + excluded.cost_cents;
+    end if;
+  end if;
+  if p_phone is null then return; end if;
+  update public.leads set phone = p_phone where id = p_lead and company_id = p_company and coalesce(btrim(phone), '') = '' returning * into l;
+  if l.id is null or l.customer_id is not null then return; end if;  -- a client's own people are not touched
+  select c.id into v_person from public.contacts c where c.company_id = p_company and c.lead_id = p_lead and c.customer_id is null and c.is_primary and c.deleted_at is null;
+  if v_person is null then
+    perform app.add_lead_main_person(l);
+  elsif not exists (select 1 from public.contact_phones p where p.contact_id = v_person and p.deleted_at is null) then
+    update public.contacts set phone = p_phone where id = v_person;
+    insert into public.contact_phones (company_id, contact_id, number, label, is_primary, position) values (p_company, v_person, p_phone, 'mobile', true, 0);
+  end if;
+end;
+$$;
+revoke all on function app.intake_fill_request(uuid, uuid, text, text, text, bigint) from public, anon, authenticated;
+
 -- ---- 3. The pipeline (the body of 20261117880000) ---------------------------------------------------------------------------------
 create or replace function app.intake_lead(p_kind text, p_token_hash text, p_event_key text, p_payload_hash text,
                                            p_ip_hash text, p_payload jsonb, p_checks jsonb default '{}')
@@ -123,6 +155,7 @@ declare
   v_bot text := coalesce(p_checks ->> 'bot', '');
   v_net text := p_checks ->> 'net';
   v_key text := p_event_key;
+  v_unread text := p_checks ->> 'unread';
   v_reuse boolean := false; v_by_hand boolean := false;
 begin
   select e.* into ep from public.intake_endpoints e join public.companies c on c.id = e.company_id
@@ -150,6 +183,16 @@ begin
   -- #5588: a webhook's event that was not taken (the day's limit, nothing to make a lead of) and comes again is looked at afresh
   if p_kind = 'webhook' then
     delete from public.intake_events where endpoint_id = ep.id and event_key = v_key and (status = 'invalid' or reason = 'flood');
+  end if;
+  -- #5588: a right key and a body nothing could be made of (an event or a shape the function does not know, too long, not JSON): a line in the
+  -- journal without a word of it — a paid lead may have been there. 100 lines a day at most, and they do not count for the limit of leads
+  if p_kind = 'webhook' and v_unread in ('unknown_event', 'too_big', 'not_json') then
+    if (select count(*) from public.intake_events x where x.endpoint_id = ep.id and x.reason in ('unknown_event', 'too_big', 'not_json')
+         and x.received_at > now() - interval '1 day') < 100 then
+      insert into public.intake_events (company_id, endpoint_id, event_key, payload_hash, status, reason)
+      values (ep.company_id, ep.id, v_key, p_payload_hash, 'invalid', v_unread) on conflict (endpoint_id, event_key) do nothing;
+    end if;
+    return jsonb_build_object('status', 'invalid', 'reason', v_unread);
   end if;
   select * into v_old from public.intake_events where endpoint_id = ep.id and event_key = v_key;
   if v_old.id is not null and v_old.payload_hash <> p_payload_hash then
@@ -179,7 +222,7 @@ begin
     v_status := 'invalid'; v_reason := 'not_object';
   elsif octet_length(p_payload::text) > 16384 then
     v_status := 'invalid'; v_reason := 'too_big';
-  elsif (select count(*) from public.intake_events x where x.endpoint_id = ep.id and (p_kind = 'form' or x.reason is distinct from 'flood')
+  elsif (select count(*) from public.intake_events x where x.endpoint_id = ep.id and (p_kind = 'form' or coalesce(x.reason, '') not in ('flood', 'unknown_event', 'too_big', 'not_json'))
           and x.received_at > now() - interval '1 day') >= 10 * ep.daily_limit then
     v_status := 'rejected'; v_reason := 'flood';            -- past ten days' worth in a day: not even kept; a webhook is asked to send it later
   elsif v_by_hand then
@@ -281,6 +324,7 @@ begin
        where l.company_id = p_ep.company_id and l.provider = v_provider and l.provider_ref = v_ref and l.deleted_at is null;
     end if;
     if v_open is not null then
+      perform app.intake_fill_request(p_ep.company_id, v_open, v_provider, v_ref, v_phone, v_cost);
       return jsonb_build_object('status', 'merged', 'lead_id', v_open, 'reason', 'provider_ref');
     end if;
   end if;
@@ -291,11 +335,19 @@ begin
   if v_open is not null then
     -- #5588: the second request is paid for too: its number and price stay, the lead's spending grows by it (also past the day's events)
     if v_ref is not null then
+      -- more than 10 requests of one person in a day: a person looks before their prices count (taken by hand — no limit)
+      if (select count(*) from public.lead_provider_requests r where r.company_id = p_ep.company_id and r.lead_id = v_open and r.received_at > now() - interval '1 day') >= 10
+         and not exists (select 1 from public.intake_events e where e.id = p_event and e.status = 'held') then
+        return jsonb_build_object('status', 'held', 'reason', 'lead_limit');
+      end if;
       perform app.intake_add_request(p_ep.company_id, v_open, v_provider, v_ref, v_cost, p_event);
       if v_cost > 0 then
         insert into public.lead_costs as k (lead_id, company_id, cost_cents, origin) values (v_open, p_ep.company_id, v_cost, 'provider')
         on conflict (lead_id) do update set cost_cents = k.cost_cents + excluded.cost_cents;
       end if;
+    end if;
+    if v_parse = 'needs_review' and p_ep.kind = 'webhook' then  -- its price was not read: to be checked on the lead
+      update public.leads set parse_status = 'needs_review' where id = v_open and parse_status is distinct from 'needs_review';
     end if;
     v_ask := jsonb_strip_nulls(jsonb_build_object(
       'address', v_street, 'city', app.intake_text(p_payload, 'city', 80), 'state', upper(app.intake_text(p_payload, 'state', 2)),
@@ -366,7 +418,7 @@ $$;
 revoke all on function app.intake_make_lead(public.intake_endpoints, uuid, jsonb, boolean) from public, anon, authenticated;
 
 -- ---- 5. The doors of the Edge Function (service_role only) ------------------------------------------------------------------------
--- a webhook's request marks its link in the same transaction: a right key and nothing to make a lead of is «other»
+-- a webhook's request marks its link in the same transaction: a right key and nothing to make a lead of is «unknown»
 create or replace function public.intake_submit(p_kind text, p_token_hash text, p_event_key text, p_payload_hash text,
                                                p_ip_hash text, p_payload jsonb, p_checks jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -374,7 +426,7 @@ declare v_res jsonb;
 begin
   v_res := app.intake_lead(p_kind, p_token_hash, p_event_key, p_payload_hash, p_ip_hash, p_payload, coalesce(p_checks, '{}'::jsonb));
   if p_kind = 'webhook' and v_res ->> 'status' <> 'unknown' then
-    perform app.intake_signal(p_token_hash, case when v_res ->> 'status' = 'invalid' then 'other' else 'lead' end);
+    perform app.intake_signal(p_token_hash, case when v_res ->> 'status' = 'invalid' then 'unknown' else 'lead' end);
   end if;
   return v_res;
 end;
@@ -396,19 +448,18 @@ grant execute on function public.intake_signal(text, text) to service_role;
 -- A form: as before, whatever is asked (its old link's requests are held for a person, 30 days).
 create function public.intake_endpoint_rotate(p_endpoint_id uuid, p_stop_old boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare ep public.intake_endpoints; v_token text; v_pending boolean;
+declare ep public.intake_endpoints; v_token text;
 begin
   select * into ep from public.intake_endpoints where id = p_endpoint_id and deleted_at is null for update;
   if ep.id is null or not app.has_role(ep.company_id, array['owner', 'admin']) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   v_token := app.intake_new_token(ep.kind);
-  v_pending := coalesce(ep.prev_token_hash is not null and ep.prev_valid_until > now(), false);
   if ep.kind = 'form' then
     ep.prev_token_hash := ep.token_hash; ep.prev_rotated_at := now();
   elsif coalesce(p_stop_old, true) then
     ep.prev_token_hash := null; ep.prev_valid_until := null;
-  elsif not v_pending then
+  elsif ep.prev_valid_until is null then  -- a term there, running or over: nothing has come by the present link, it is not the one to keep
     ep.prev_token_hash := ep.token_hash; ep.prev_valid_until := now() + interval '30 days';
   end if;
   update public.intake_endpoints
@@ -429,3 +480,44 @@ returns jsonb language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.intake_endpoint_rotate(uuid) from public, anon, authenticated;
 grant execute on function public.intake_endpoint_rotate(uuid) to authenticated;
+
+-- the switches of a way in (the body of 20261108210000)
+create or replace function public.intake_endpoint_set(p_endpoint_id uuid, p_enabled boolean default null, p_source_id uuid default null,
+  p_service_category_id uuid default null, p_clear_category boolean default false, p_captcha_required boolean default null,
+  p_sms_consent_enabled boolean default null, p_daily_limit int default null, p_delete boolean default false)
+returns void language plpgsql security definer set search_path = '' as $$
+declare ep public.intake_endpoints;
+begin
+  select * into ep from public.intake_endpoints where id = p_endpoint_id and deleted_at is null for update;
+  if ep.id is null or not app.has_role(ep.company_id, array['owner', 'admin']) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  update public.intake_endpoints
+     set source_id = coalesce(p_source_id, source_id),
+         service_category_id = case when p_clear_category then null else coalesce(p_service_category_id, service_category_id) end,
+         captcha_required = coalesce(p_captcha_required, captcha_required),
+         sms_consent_enabled = coalesce(p_sms_consent_enabled, sms_consent_enabled),
+         daily_limit = coalesce(p_daily_limit, daily_limit),
+         deleted_at = case when p_delete then now() else deleted_at end,
+         enabled = case when p_delete then false else coalesce(p_enabled, enabled) end,
+         -- switched off: the link kept beside the present one ends for good, not only until it is on again
+         prev_valid_until = case when (p_delete or not coalesce(p_enabled, true)) and prev_valid_until > now() then now() else prev_valid_until end
+   where id = ep.id;
+end;
+$$;
+revoke all on function public.intake_endpoint_set(uuid, boolean, uuid, uuid, boolean, boolean, boolean, int, boolean) from public, anon, authenticated;
+grant execute on function public.intake_endpoint_set(uuid, boolean, uuid, uuid, boolean, boolean, boolean, int, boolean) to authenticated;
+
+-- ---- 7. Keeping (the body of 20261108210000) -------------------------------------------------------------------------------------
+create or replace function app.purge_intake_events()
+returns void language sql security definer set search_path = '' as $$
+  update public.intake_events set payload = null
+   where payload is not null
+     and ((status in ('held', 'rejected', 'invalid') and received_at < now() - interval '30 days')
+       or (status in ('accepted', 'merged') and received_at < now() - interval '90 days'));
+  -- a request nothing came of has no fields left and is no one's record after that: the line goes too (#5588)
+  delete from public.intake_events where (status = 'invalid' or (status = 'rejected' and reason = 'flood')) and not sms_consent and received_at < now() - interval '30 days';
+  -- the consent record keeps its IP hash (who agreed, from where)
+  update public.intake_events set ip_hash = null where ip_hash is not null and not sms_consent and received_at < now() - interval '30 days';
+$$;
+revoke all on function app.purge_intake_events() from public, anon, authenticated;
