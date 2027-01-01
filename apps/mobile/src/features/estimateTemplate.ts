@@ -191,6 +191,8 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
         checkPrice.push(id);
       } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id) || np) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
       if (np) line.source = mark;
+      // #5571: «проверьте цену» is this screen's word; the line keeps its own («Нет цены» after the save too)
+      else if (checkPrice.includes(id) && !line.unitPriceCents && !markedHidden(l)) line.forgot = true;
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
       return line;

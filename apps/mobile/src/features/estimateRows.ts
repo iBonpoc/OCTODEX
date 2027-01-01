@@ -33,10 +33,11 @@ export function rowProblems(l: Pick<CustomLine, "name" | "quantity" | "unitPrice
   return out;
 }
 
-/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516) */
-function withoutNoPrice(s: CustomLine["source"]): CustomLine["source"] {
-  const { noPrice: _n, ...rest } = s as NonNullable<CustomLine["source"]> & { detached?: unknown };
-  return rest.detached ? undefined : (rest as CustomLine["source"]);
+/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516); a module's line says
+ *  which item the person put in its place (#5571) */
+function asExpense(s: NonNullable<CustomLine["source"]>, itemId: string | undefined): CustomLine["source"] {
+  const { noPrice: _n, ...rest } = s as typeof s & { detached?: unknown };
+  return rest.detached ? undefined : ({ ...rest, ...(itemId ? { expense: itemId } : {}) } as CustomLine["source"]);
 }
 
 /** «Заменить»: a new thing of the catalog in the place of the line. Stays: id, quantity, section, the module's mark (else the
@@ -45,7 +46,7 @@ export function replaceLine(old: CustomLine, from: CustomLine): CustomLine {
   const { clientVisible: _hidden, ...rest } = from;
   const keep: Partial<CustomLine> = { id: old.id, quantity: old.quantity };
   if (old.sectionId !== undefined) keep.sectionId = old.sectionId;
-  if (old.source !== undefined) keep.source = _hidden === false ? withoutNoPrice(old.source) : old.source;
+  if (old.source !== undefined) keep.source = _hidden === false ? asExpense(old.source, from.catalogItemId) : old.source;
   // a hidden line is shown again when the new one has a price (the founder's #1100); an expense of the catalog comes hidden (#5516)
   const hidden = (old.clientVisible === false || _hidden === false) && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
   // the client chooses what he sees: an expense is not his choice — it counts at once

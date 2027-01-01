@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import type { CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem, EstimateDoc } from "../src/data/types";
 import { clientDoc, DEFAULT_SETTINGS, forgotPrice, linesFromCatalog, noPriceMark, optionResult, optionTotals, sendIssues, issueCount } from "../src/features/estimateDoc";
-import { duplicateLine, noPrice, setHidden } from "../src/features/estimateRows";
+import { clearLine, duplicateLine, noPrice, replaceLine, setHidden } from "../src/features/estimateRows";
+import { fromTemplate, toTemplateDoc } from "../src/features/estimateTemplate";
+import { resyncLines } from "../src/modules/gutters/estimate";
 import { docProblems, lineProblems } from "../src/features/estimate/lineProblems";
-import { parseCents, parseSpent } from "../src/ui/numberInput";
+import { finished, parseCents, parseSpent, typedEvent } from "../src/ui/numberInput";
 
 const line = (x: Partial<CustomLine> = {}): CustomLine => ({ id: "l", group: "service", name: "Wages", quantity: "1", unit: "ea", unitPriceCents: 0, ...x });
 const item = (x: Partial<CatalogItem>): CatalogItem => ({ id: "c", kind: "service", name: "Ads", unit: "ea", priceCents: 0, ...x }) as CatalogItem;
@@ -33,7 +35,7 @@ describe("unit:#5571 «Нет цены» — only where the price was forgotten"
     const l = line({ catalogItemId: "c" });
     expect(lineProblems(l, { costsVisible: false, catalog: [item({ priceCents: 5000 })] })).toEqual(["noPrice"]);
     expect(lineProblems(l, { costsVisible: false, catalog: [item({ kind: "material", costCents: 1000, markupBps: 1500 })] })).toEqual(["noPrice"]);
-    // hidden by the person — his word; the item is gone or the list is not here — nothing to say
+    // hidden by the person — his word; deleted from the list since, or the list is not here — the line stays as it was
     expect(noPrice({ ...l, clientVisible: false }, [item({ priceCents: 5000 })])).toBe(false);
     expect(noPrice(l, [])).toBe(false);
     expect(noPrice(l)).toBe(false);
@@ -43,6 +45,48 @@ describe("unit:#5571 «Нет цены» — only where the price was forgotten"
     expect(noPrice(line({ source: src(), unitPriceCents: 100 }))).toBe(false);
     expect(forgotPrice(line({ source: src({ open: ["color"] }) }))).toBe(true);
     expect(noPrice(line({ source: src({ open: ["color"] }) }))).toBe(false); // «Не выбрано» says it
+  });
+  it("an item found with no price: no cost either — its price is forgotten, a sample too; a cost — an expense", () => {
+    const l = line({ catalogItemId: "c" });
+    for (const it of [item({}), item({ costCents: 0 }), item({ kind: "material" }), item({ placeholder: true })]) expect(noPrice(l, [it])).toBe(true);
+    for (const it of [item({ costCents: 5000 }), item({ costCents: 5000, placeholder: true })]) expect(noPrice(l, [it])).toBe(false);
+  });
+  it("a template's line to be checked («Нет в каталоге, проверьте цену»): forgotten after the save too, and the send is as before", () => {
+    const tpl = { settings: DEFAULT_SETTINGS, options: [{ id: "o", name: "", lines: [line({ id: "gone", catalogItemId: "deleted" }), line({ id: "typed" }), line({ id: "hid", catalogItemId: "deleted", clientVisible: false }), line({ id: "paid", catalogItemId: "deleted", unitPriceCents: 900 })] }] } as unknown as EstimateDoc;
+    const say = (module: boolean) => {
+      const doc = JSON.parse(JSON.stringify(fromTemplate(tpl, [], {}, true, module).doc)) as EstimateDoc; // as saved and read again
+      expect(issueCount(sendIssues(doc))).toBe(0);
+      expect(JSON.stringify(clientDoc(doc))).not.toMatch(/forgot/);
+      return docProblems(doc, { costsVisible: false, catalog: [] }).noPrice.map((x) => doc.options[0]!.lines.findIndex((l) => l.id === x.lineId));
+    };
+    expect(say(false)).toEqual([0]); // the company's own template: a $0 line is meant
+    expect(say(true)).toEqual([0, 1]); // a module's starter: the price list lacked it
+    const [l] = fromTemplate(tpl, [], {}, true).doc.options[0]!.lines;
+    expect(noPrice(duplicateLine([l!], l!.id)!.lines[1]!)).toBe(true);
+    // an expense put in its place, or the line begun anew — the person's own
+    const ads = item({ costCents: 5000 });
+    expect(noPrice({ ...replaceLine(l!, linesFromCatalog(ads, [ads])[0]!), clientVisible: undefined }, [ads])).toBe(false);
+    expect(noPrice(clearLine(l!))).toBe(false);
+    expect(toTemplateDoc({ ...tpl, options: [{ ...tpl.options[0]!, lines: [l!] }] }, true).options[0]!.lines[0]).not.toHaveProperty("forgot");
+  });
+  describe("a line of the drawing at $0 whose item has a cost and no price", () => {
+    const ads = item({ costCents: 5000 }), blind = item({}); // the technician's list has no costs
+    const drawn = line({ id: "d", name: "Gutter", catalogItemId: "c", source: src({ priceCents: 0, name: "Gutter", qty: "1", section: "gutter", unit: "ea" }) });
+    it("written by the module: forgotten — for the owner and the technician", () => {
+      for (const list of [[ads], [blind], undefined]) expect(noPrice(drawn, list)).toBe(true);
+    });
+    it("an expense the person put in its place, shown: none — for both; another item of the module's in the line again — forgotten", () => {
+      const was = { ...drawn, catalogItemId: "gutter", unitPriceCents: 1200, source: src({ priceCents: 1200, name: "Gutter", qty: "1", section: "gutter", unit: "ea" }) };
+      const put = replaceLine(was, linesFromCatalog(ads, [ads])[0]!);
+      expect(put.clientVisible).toBe(false);
+      const shown = (setHidden([put], "d", "show") as CustomLine[])[0]!;
+      for (const list of [[ads], [blind], undefined]) expect(noPrice(shown, list)).toBe(false);
+      expect(noPrice({ ...shown, catalogItemId: "gutter" }, [ads])).toBe(true);
+      // «Обновить смету»: the person's line stays his
+      const [after] = resyncLines([shown as never], [was as never], undefined as never, [ads]);
+      expect(after).toMatchObject({ unitPriceCents: 0, catalogItemId: "c" });
+      expect(noPrice(after as CustomLine, [blind])).toBe(false);
+    });
   });
   it("a copy of a forgotten line is a forgotten one, of an expense — an expense", () => {
     expect(noPrice(duplicateLine([line({ source: noPriceMark() })], "l")!.lines[1]!)).toBe(true);
@@ -80,6 +124,14 @@ describe("unit:#5571 «Ваш расход» takes a minus", () => {
     expect(parseSpent("$−")).toEqual({ state: "partial" });
     for (const s of ["--800", "8-00", "800-", "-abc"]) expect(parseSpent(s)).toEqual({ state: "bad" });
     expect(parseSpent("")).toEqual({ state: "empty" });
+  });
+  it("left with no number in it («-», «$-», «-.»): an error, never a quiet old cost", () => {
+    for (const s of ["-", "−", "$-", "-.", "-,"]) {
+      expect(finished(s, parseSpent)).toEqual({ state: "bad" });
+      expect(typedEvent(s, parseSpent)).not.toBe("right");
+    }
+    for (const s of ["-8.", "-800"]) expect(typedEvent(s, parseSpent)).toBe("right");
+    expect(finished("-8.", parseSpent)).toEqual({ state: "ok", value: 800 });
   });
   it("the client's price is as it was: a minus is an error", () => {
     for (const s of ["-800", "−800"]) expect(parseCents(s)).toEqual({ state: "bad" });

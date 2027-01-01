@@ -44,6 +44,14 @@ exports.run = async (h) => {
   await p.keyboard.press("Tab");
   await p.waitForFunction((x) => [...document.querySelectorAll(`[data-testid="est-cost-${x}"] input`)].some((e) => e.value === "800.00"), id, { timeout: 4000 });
   h.expect(!/Нет цены/.test(await flat(`est-line-${id}`)), "С1: open — no «Нет цены»");
+  // all of it replaced with a minus alone and left: an error in the field, never «-» over the quiet old cost
+  await input("cost").selectText();
+  await p.keyboard.type("-");
+  await p.keyboard.press("Tab");
+  await says(`est-line-${id}`, /Введите сумму/, "С1: a minus alone is no number");
+  await input("cost").fill("-800");
+  await p.keyboard.press("Tab");
+  await says("est-tot-profit", /Прибыль \$600\.00/, "С1: $800 again");
   await h.shot("expense-open");
 
   // С2: the client's price takes no minus

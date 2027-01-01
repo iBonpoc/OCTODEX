@@ -12,7 +12,7 @@ import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { gutterData } from "./data";
 import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
+import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
@@ -33,7 +33,7 @@ type Ours = ModuleLine & { source: LineSource };
 function asPriced(l: Ours, b: Ours): ModuleLine {
   const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
   const { noPrice, testPrice, variant, open, listed, priceCents } = b.source;
-  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}) } };
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
   delete out.unitCostCents;
   delete out.catalogItemId;
   return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };

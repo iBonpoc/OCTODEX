@@ -309,6 +309,9 @@ export function markCosted(l: ModuleLine, on: boolean) {
   l.source = on ? { ...src, listed: true } : src;
 }
 
+/** #5571: the expense the person put in the line's place is remembered by every count (it names its item: on another one it says nothing) */
+export const putExpense = (l: Pick<ModuleLine, "source">) => (l.source?.expense ? { expense: l.source.expense } : {});
+
 /** the item's price is the line's: its cost and link too — or none, when the item is gone from the list (review M8a №8) */
 function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]) {
   const ours = costOfList(l, n, catalog, history);
@@ -634,7 +637,7 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     const { gone: _g, keepName: _k, els: _e, only: _o, own: _w, by: _b, ...src } = n.source;
     const by = els.length && (g.sig.p !== null || g.sig.n !== null) ? { by: { ...(g.sig.p !== null ? { p: g.sig.p } : {}), ...(g.sig.n !== null ? { n: g.sig.n } : {}) } } : {};
     const keep = !!base && g.sig.n === null && !els.length && (onMerged(base) || !!base.source.keepName);
-    const source: LineSource = { ...src, qty, ...(keep ? { name: base!.name, keepName: true as const } : {}), ...(els.length ? { els, ...(mixed ? {} : { only: true as const }), ...(g.owner && rowOwn(g.owner) ? { own: true as const } : {}) } : {}), ...by };
+    const source: LineSource = { ...src, qty, ...(keep ? { name: base!.name, keepName: true as const } : {}), ...(els.length ? { els, ...(mixed ? {} : { only: true as const }), ...(g.owner && rowOwn(g.owner) ? { own: true as const } : {}) } : {}), ...by, ...(base ? putExpense(base) : {}) };
     const quantity = hq.get(compOf(g.key, els, mixed || !els.length))?.q ?? qty;
     if (!base) return { ...n, quantity, source };
     const line: Ours = { ...base, id: id ?? base.id, quantity, name: g.sig.n ?? (keep ? base.name : n.name), unitPriceCents: g.sig.p ?? n.unitPriceCents, source };
@@ -855,7 +858,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       name: ch.name || keep ? l.name : n.name,
       unitPriceCents: ch.price ? l.unitPriceCents : n.unitPriceCents,
       // what the module computed now: the base for the next update
-      source: (keep ? { ...src, name: l.name, keepName: true } : src) as LineSource,
+      source: { ...src, ...(keep ? { name: l.name, keepName: true } : {}), ...putExpense(l) } as LineSource,
     };
     // #4495: the module's description follows the measurement; one a person wrote stays. A description that is what the module
     // counts now is the module's, whatever the source says (crm review #4495 №2: an older app updated the line and left its source
