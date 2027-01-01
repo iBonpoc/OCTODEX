@@ -43,10 +43,10 @@ describe("Banner: put away by a decision, the compact line (§15.3, #4028)", () 
     expect(dismissible("ok")).toBe(false);
     expect(dismissible("bad")).toBe(false);
   });
-  it("the props' type: «Так задумано» on warn compiles, on bad does not; warn still has no «✕»", () => {
-    const warn: BannerProps = { tone: "warn", title: "x", compact: true, dismiss: { label: "Так задумано", onPress: () => {} } };
+  it("the props' type: «Оставить так» on warn compiles, on bad does not; warn still has no «✕»", () => {
+    const warn: BannerProps = { tone: "warn", title: "x", compact: true, dismiss: { label: "Оставить так", onPress: () => {} } };
     // @ts-expect-error — a bad banner is fixed, not put away
-    const bad: BannerProps = { tone: "bad", title: "x", dismiss: { label: "Так задумано", onPress: () => {} } };
+    const bad: BannerProps = { tone: "bad", title: "x", dismiss: { label: "Оставить так", onPress: () => {} } };
     expect([warn.tone, bad.tone]).toEqual(["warn", "bad"]);
   });
 });

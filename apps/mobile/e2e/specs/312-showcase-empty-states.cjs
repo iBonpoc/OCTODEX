@@ -97,6 +97,15 @@ exports.run = async (h) => {
     const a = el("showcase-banner-pair-action"), d = el("showcase-banner-pair-dismiss");
     return !!row && !!btn && btn.width > row.width - 30 && !!a && !!d && d.y >= a.y + a.height;
   }, null, { timeout: 5000 });
+  // #5562: the button under the words has equal sides — with or without «✕» in the row above
+  for (const id of ["showcase-banner-word-beside", "showcase-banner-pair"]) {
+    const row = await vis(id).boundingBox();
+    const first = await vis(id === "showcase-banner-pair" ? `${id}-dismiss` : `${id}-action`).boundingBox();
+    const last = await vis(`${id}-action`).boundingBox();
+    const left = Math.min(first.x, last.x) - row.x;
+    const right = row.x + row.width - Math.max(first.x + first.width, last.x + last.width);
+    h.expect(Math.abs(left - right) <= 1, `${id}: the sides of the button under are equal (${left} / ${right})`);
+  }
   await h.shot("banners-big");
   await vis("showcase-state-page-home").getByRole("button").click();
   await p.waitForURL((u) => /\/today/.test(u.pathname), { timeout: 8000 });

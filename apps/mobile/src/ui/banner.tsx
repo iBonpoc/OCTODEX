@@ -28,7 +28,7 @@ import {
  * Two kinds (#5562, founder 31.12): the full one — the words under the text across the whole card, two are equal halves, the
  * decision left, both on a plate; the row ~56 (`compact`) — one button at the right 8 from the frame, a decision there is a «✕»
  * (its words are the «✕»'s name). A bigger text — the button goes under the words. No «⋯», no «›».
- * `dismiss` (#4028): a warn put away by a decision («Так задумано») that the caller remembers on the object.
+ * `dismiss` (#4028): a warn put away by a decision («Оставить так») that the caller remembers on the object.
  * The order of urgency across banners (Н-62) is not here yet: a screen shows the one it needs.
  */
 type Act = { label: string; onPress: () => void };
@@ -59,7 +59,7 @@ export type BannerProps = BannerBase &
         tone: "warn";
         onClose?: never;
         closeLabel?: never;
-        /** «Так задумано»: the caller remembers it on the object */ dismiss?: Act;
+        /** «Оставить так»: the caller remembers it on the object */ dismiss?: Act;
       }
     | {
         tone: Exclude<BannerTone, "info" | "warn">;
@@ -136,7 +136,7 @@ export function Banner({
   const close = cross ? (
     <View
       testID={testID ? `${testID}-${cross.id}` : undefined}
-      style={compact ? { marginVertical: -space[1] } : { marginVertical: -space[3], marginRight: -space[2] }}
+      style={compact ? { marginVertical: -space[1], ...(under ? { marginRight: -space[2] } : null) } : { marginVertical: -space[3], marginRight: -space[2] }}
     >
       <IconButton icon="close" bare label={cross.label} onPress={cross.onPress} />
     </View>
@@ -153,7 +153,8 @@ export function Banner({
       ? {
           paddingVertical: space[2],
           paddingLeft: space[3],
-          paddingRight: cross ? space[1] : space[2],
+          // the button under the words has equal sides 12/12 (the «✕» keeps its 4 by its own margin)
+          paddingRight: under ? space[3] : cross ? space[1] : space[2],
           // with a button the row is as high as it (8 from the frame)
           ...(place.beside ? null : { minHeight: component.banner.row }),
         }
