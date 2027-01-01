@@ -32251,4 +32251,107 @@ select tst.ok(tst.got831(tst.tok831('b'), 'm:1') = tst.f831('a2')::text, 'T831 a
 rollback;
 \echo 'T831 the photo of the house on the client''s page: whose, when, which file, how often ok'
 
+-- ---------------------------------------------------------------- T833 (#5571 PR 2, migration 20261226660000): a line with a price whose name the client does not see
+-- (`bundled`): he reads «Other materials / labor / services» with the sum; the total, the tax, the discount and the deposit are the same to a cent. Neither the name nor the
+-- words of its section go by the link, before the signature or after. Every name here that must not go out has «SECRET» in it. Test prices.
+\set client_lines_json `cat :client_lines`
+begin;
+-- the shared examples: the same as the engine's clientLines (packages/estimating-engine/test/clientLines.test.ts), a draft and a locked version
+create function tst.t833_option(p jsonb, p_signed boolean) returns jsonb language sql immutable as $$
+  select app.client_doc(jsonb_build_object('options', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', 'o', 'name', 'A', 'sections', p -> 'sections')) || jsonb_build_object('lines', p -> 'lines'))), p_signed) #> '{options,0}'
+$$;
+select tst.ok(tst.t833_option(c, g) -> 'lines' = c -> 'client' and tst.t833_option(c, g) -> 'sections' is not distinct from c -> 'clientSections' and tst.t833_option(c, g)::text not like '%SECRET%',
+              format('T833 %s (locked %s): %s', c ->> 'name', g, tst.t833_option(c, g)))
+  from jsonb_array_elements((:'client_lines_json')::jsonb -> 'cases') c cross join (values (false), (true)) x(g);
+select tst.ok(jsonb_array_length((:'client_lines_json')::jsonb -> 'cases') >= 9, 'T833 (the shared examples are there)');
+-- marked both ways with a price: a locked version still counts it (an older mark alone goes whole from a locked one, T199)
+select tst.ok(tst.t833_option('{"lines": [{"id": "a", "name": "SECRET", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "clientVisible": false, "bundled": true}]}', g) #>> '{lines,0,unitPriceCents}' = '500',
+              'T833 hidden and bundled, $5: in the sum, locked ' || g) from (values (false), (true)) x(g);
+
+-- an estimate from the draft to the signature
+select tst.co_fix('833', false, 0), tst.co_fix('933', false, 0);
+create function tst.t833_doc(p_optional boolean) returns jsonb language sql immutable as $$
+  select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', tst.co_id('833', '63'), 'name', 'Only',
+      'sections', '[{"id": "s1", "title": "Gutters"}, {"id": "s2", "title": "SECRET wages"}]'::jsonb,
+      'lines', jsonb_build_array(
+        jsonb_build_object('id', tst.co_id('833', '71'), 'name', 'Gutter', 'group', 'material', 'quantity', '40', 'unit', 'ft', 'unitPriceCents', 1250, 'sectionId', 's1'),
+        jsonb_build_object('id', tst.co_id('833', '72'), 'name', 'SECRET screws', 'description', 'SECRET box', 'group', 'material', 'quantity', '3', 'unit', 'box', 'unitPriceCents', 1167, 'sectionId', 's1', 'bundled', true),
+        jsonb_build_object('id', tst.co_id('833', '73'), 'name', 'SECRET glue', 'group', 'material', 'quantity', '0.3333', 'unit', 'ea', 'unitPriceCents', 1005, 'sectionId', 's1', 'bundled', true)
+          || case when p_optional then '{"optional": true, "selected": true}'::jsonb else '{}'::jsonb end,
+        jsonb_build_object('id', tst.co_id('833', '74'), 'name', 'SECRET helper', 'group', 'labor', 'quantity', '2.5', 'unit', 'h', 'unitPriceCents', 3333, 'sectionId', 's2', 'bundled', true,
+                           'source', '{"module": "gutters", "key": "SECRET"}'::jsonb)))),
+    'settings', '{"discount": {"kind": "pct", "value": 0.075}, "tax": {"enabled": true, "rateBps": 888, "ratePpm": 88750, "groups": {"service": false, "labor": false, "material": true}}, "deposit": {"kind": "pct", "bps": 1000}}'::jsonb)
+$$;
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (tst.co_id('833', '61'), tst.co_id('833', '01'), tst.co_id('833', '21'), tst.co_id('833', '22'), 'T833', tst.co_id('833', '12'));
+select tst.co_as('833', '12'); set role authenticated;
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, calc_inputs)
+values (tst.co_id('833', '62'), tst.co_id('833', '01'), tst.co_id('833', '61'), 1, true, 888, 88750, '{"kind": "pct", "bps": 1000}', tst.t833_doc(true));
+insert into public.estimate_options (id, company_id, version_id, name, discount_mode, discount_value) values (tst.co_id('833', '63'), tst.co_id('833', '01'), tst.co_id('833', '62'), 'Only', 'pct', 750);
+insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable, is_optional)
+select tst.co_id('833', x), tst.co_id('833', '01'), tst.co_id('833', '63'), g, n, q, p, g = 'material', o
+  from (values ('71', 'material', 'Gutter', 40, 1250, false), ('72', 'material', 'SECRET screws', 3, 1167, false), ('73', 'material', 'SECRET glue', 0.3333, 1005, true), ('74', 'labor', 'SECRET helper', 2.5, 3333, false)) v(x, g, n, q, p, o);
+update public.estimates set current_version_id = tst.co_id('833', '62') where id = tst.co_id('833', '61');
+-- the client could tick a line he cannot read: not sent
+select tst.fails_like(format('select public.send_estimate(%L)', tst.co_id('833', '61')), '%(bundled and optional)%', 'T833 bundled and optional at once: not sent');
+select tst.ok((select locked_at is null from public.estimate_versions where id = tst.co_id('833', '62')), 'T833 …the version stays open');
+update public.estimate_line_items set is_optional = false where id = tst.co_id('833', '73');
+update public.estimate_versions set calc_inputs = tst.t833_doc(false) where id = tst.co_id('833', '62');
+-- the document and the lines are compared one by one still
+update public.estimate_line_items set unit_price_cents = 1168 where id = tst.co_id('833', '72');
+select tst.fails_like(format('select public.send_estimate(%L)', tst.co_id('833', '61')), '%do not match%', 'T833 a bundled line with another price: not sent');
+update public.estimate_line_items set unit_price_cents = 1167 where id = tst.co_id('833', '72');
+select public.send_estimate(tst.co_id('833', '61')) as t833_token \gset
+reset role; reset request.jwt.claim.sub;
+create function tst.t833_page(p_token text, p_what text) returns void language plpgsql as $$
+declare r jsonb; o jsonb;
+begin
+  set local role anon;
+  r := public.portal_estimate(p_token);
+  reset role;
+  o := r #> '{doc,options,0}';
+  perform tst.ok(r ->> 'number' is not null and r::text not like '%SECRET%', format('T833 %s: no name, no section of a bundled line anywhere in the page: %s', p_what, r));
+  perform tst.ok(o -> 'sections' = '[{"id": "s1", "title": "Gutters"}, {"id": "s2"}]'::jsonb, format('T833 %s: the sections: %s', p_what, o -> 'sections'));
+  perform tst.ok((select jsonb_agg(l - 'id' order by n) from jsonb_array_elements(o -> 'lines') with ordinality x(l, n)) = '[
+      {"name": "Gutter", "group": "material", "quantity": "40", "unit": "ft", "unitPriceCents": 1250, "sectionId": "s1"},
+      {"name": "Other materials", "rest": true, "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 3836, "sectionId": "s1"},
+      {"name": "Other labor", "rest": true, "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 8333}]'::jsonb, format('T833 %s: the lines: %s', p_what, o -> 'lines'));
+  -- what the page adds up is what the server signs
+  perform tst.ok((select sum(app.doc_line_amount(l ->> 'quantity', l -> 'unitPriceCents')) from jsonb_array_elements(o -> 'lines') l)
+                 = (select t.subtotal from app.estimate_option_totals(tst.co_id('833', '62'), tst.co_id('833', '63'), '{}') t), format('T833 %s: the page adds up to the server''s subtotal', p_what));
+end $$;
+select tst.t833_page(:'t833_token', 'sent');
+set role anon;
+select public.portal_accept(:'t833_token', tst.co_id('833', '63'), '{}', 'T833 Client', 'M1 1 L2 2', true);
+reset role;
+select tst.t833_page(:'t833_token', 'signed');
+-- 50000 + 3501 + 335 + 8333; 7.5 %; 8.875 % of the materials less their part of the discount; 10 %
+select tst.ok((select (selection ->> 'subtotal', selection ->> 'discount', selection ->> 'tax', selection ->> 'total', selection ->> 'deposit') = ('62169', '4663', '4420', '61926', '6193')
+                 from public.estimate_approvals where estimate_id = tst.co_id('833', '61') and party = 'customer'),
+              'T833 signed for the whole sum: ' || (select selection::text from public.estimate_approvals where estimate_id = tst.co_id('833', '61') and party = 'customer'));
+
+-- the company's side: the office reads the names, a technician without prices — the names and the mark
+select tst.co_as('833', '12'); set role authenticated;
+select tst.ok((select calc_inputs = tst.t833_doc(false) || jsonb_build_object('terms', calc_inputs -> 'terms') from public.estimate_versions where id = tst.co_id('833', '62')), 'T833 the office keeps the document as it wrote it');
+reset role;
+set local session_replication_role = replica;
+update public.memberships set can_sign_contracts = false where user_id = tst.co_id('833', '13');
+set local session_replication_role = origin;
+select tst.co_as('833', '13'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(doc #> '{calc_inputs,options,0,lines,1}' = jsonb_build_object('id', tst.co_id('833', '72'), 'name', 'SECRET screws', 'description', 'SECRET box', 'group', 'material', 'quantity', '3', 'unit', 'box', 'sectionId', 's1', 'bundled', true)
+                 and not doc #> '{calc_inputs,options,0,lines,0}' ? 'bundled' and doc::text not like '%unitPriceCents%') from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician: the line, its mark, no price');
+reset role; select tst.co_as('933', '13'); set role authenticated;
+select tst.ok(not exists (select 1 from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician of another company: nothing');
+reset role; reset request.jwt.claim.sub;
+
+-- a template does not take the key yet (PR 4): refused, not kept in silence
+select tst.ok(app.valid_estimate_template_doc(d) and not app.valid_estimate_template_doc(jsonb_set(d, '{options,0,lines,0,bundled}', 'true')), 'T833 a template refuses the mark')
+  from (select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o', 'name', 'A', 'lines', '[{"id": "l", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100}]'::jsonb)),
+                 'settings', '{"discount": null, "tax": {"enabled": false, "rateBps": 0, "groups": {"service": true, "labor": true, "material": true}}, "deposit": {"kind": "none"}}'::jsonb) as d) x;
+
+-- rule 18: client_doc_lines has the names — nobody calls it, nor the two that read it
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.client_doc_lines(jsonb, boolean)', 'app.client_option(jsonb)', 'app.client_doc(jsonb, boolean)', 'app.client_doc(jsonb)', 'app.version_lines_mismatch(uuid)']) f;
+rollback;
+\echo 'T833 a line with a price the client does not see by name: the sum, never the name ok'
+
 \echo 'ALL TESTS PASSED'

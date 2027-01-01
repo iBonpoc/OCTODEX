@@ -1,0 +1,136 @@
+{
+ "about": "#5571: an option's lines as the client reads them — the engine (test/clientLines.test.ts, clientLines) and the server (app.client_option, core_rls T833) on the same examples. Test prices.",
+ "cases": [
+  {"name": "no bundled line, no sections: as it is",
+   "lines": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "b", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 30000, "optional": true, "selected": false}
+   ],
+   "client": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "b", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 30000, "optional": true, "selected": false}
+   ]},
+  {"name": "one sum per group, after the lines the client sees, in the order they come",
+   "lines": [
+     {"id": "h1", "name": "SECRET wages", "group": "labor", "quantity": "2.5", "unit": "ea", "unitPriceCents": 3333, "bundled": true, "description": "SECRET why"},
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "h2", "name": "SECRET screws", "group": "material", "quantity": "3", "unit": "box", "unitPriceCents": 1167, "bundled": true},
+     {"id": "h3", "name": "SECRET glue", "group": "material", "quantity": "0.3333", "unit": "ea", "unitPriceCents": 1005, "bundled": true},
+     {"id": "h4", "name": "SECRET permit", "group": "service", "quantity": "1", "unit": "ea", "unitPriceCents": -2500, "bundled": true}
+   ],
+   "client": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "rest-1", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 8333},
+     {"id": "rest-2", "rest": true, "name": "Other materials", "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 3836},
+     {"id": "rest-3", "rest": true, "name": "Other services", "group": "service", "quantity": "1", "unit": "", "unitPriceCents": -2500}
+   ]},
+  {"name": "each amount is rounded before the sum: three times half of 33 ¢ is 51 ¢, not 50",
+   "lines": [
+     {"id": "h1", "name": "SECRET 1", "group": "material", "quantity": "0.5", "unit": "ea", "unitPriceCents": 33, "bundled": true},
+     {"id": "h2", "name": "SECRET 2", "group": "material", "quantity": "0.5", "unit": "ea", "unitPriceCents": 33, "bundled": true},
+     {"id": "h3", "name": "SECRET 3", "group": "material", "quantity": "0.5", "unit": "ea", "unitPriceCents": 33, "bundled": true}
+   ],
+   "client": [
+     {"id": "rest-1", "rest": true, "name": "Other materials", "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 51}
+   ]},
+  {"name": "a sum of 0, a $0 line, a quantity of 0: no line, and no name",
+   "lines": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "h1", "name": "SECRET up", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "bundled": true},
+     {"id": "h2", "name": "SECRET down", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": -500, "bundled": true},
+     {"id": "h3", "name": "SECRET free", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "bundled": true},
+     {"id": "h4", "name": "SECRET out", "group": "labor", "quantity": "0.00", "unit": "ea", "unitPriceCents": 700, "bundled": true},
+     {"id": "h5", "name": "SECRET ad", "group": "service", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "bundled": true, "clientVisible": false}
+   ],
+   "client": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250}
+   ]},
+  {"name": "a broken mark hides the name; false and null do not",
+   "lines": [
+     {"id": "h1", "name": "SECRET text", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "bundled": "yes"},
+     {"id": "h2", "name": "SECRET one", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "bundled": 1},
+     {"id": "h3", "name": "SECRET word", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "bundled": "false"},
+     {"id": "c", "name": "Seen", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "bundled": false},
+     {"id": "d", "name": "Seen too", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "bundled": null}
+   ],
+   "client": [
+     {"id": "c", "name": "Seen", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100},
+     {"id": "d", "name": "Seen too", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 100},
+     {"id": "rest-1", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 300}
+   ]},
+  {"name": "sections: a sum stands by the lines the client sees; the words of a section of bundled lines only do not go, its sum stands in none",
+   "sections": [
+     {"id": "s1", "title": "Gutters"},
+     {"id": "s1a", "title": "Front", "parentId": "s1"},
+     {"id": "s1b", "title": "SECRET helpers", "parentId": "s1"},
+     {"id": "s2", "title": "SECRET wages", "kind": "labor"},
+     {"id": "s3", "title": "SECRET empty"},
+     {"id": "s4", "kind": "material"}
+   ],
+   "lines": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 1000, "sectionId": "s1a"},
+     {"id": "h1", "name": "SECRET hook", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 200, "sectionId": "s1a", "bundled": true},
+     {"id": "h2", "name": "SECRET top", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 300, "sectionId": "s1", "bundled": true},
+     {"id": "h3", "name": "SECRET help", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 400, "sectionId": "s1b", "bundled": true},
+     {"id": "h4", "name": "SECRET pay", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "sectionId": "s2", "bundled": true},
+     {"id": "h5", "name": "SECRET lost", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 600, "sectionId": "gone", "bundled": true},
+     {"id": "b", "name": "Bags", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 50, "sectionId": "s4"}
+   ],
+   "client": [
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 1000, "sectionId": "s1a"},
+     {"id": "b", "name": "Bags", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 50, "sectionId": "s4"},
+     {"id": "rest-1", "rest": true, "name": "Other materials", "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 200, "sectionId": "s1a"},
+     {"id": "rest-2", "rest": true, "name": "Other materials", "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 300, "sectionId": "s1"},
+     {"id": "rest-3", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 1500}
+   ],
+   "clientSections": [
+     {"id": "s1", "title": "Gutters"},
+     {"id": "s1a", "title": "Front", "parentId": "s1"},
+     {"id": "s1b", "parentId": "s1"},
+     {"id": "s2"},
+     {"id": "s3"},
+     {"id": "s4", "kind": "material"}
+   ]},
+  {"name": "a blank row and a hidden $0 line open no section",
+   "sections": [
+     {"id": "s1", "title": "SECRET blank"},
+     {"id": "s2", "title": "SECRET spend"}
+   ],
+   "lines": [
+     {"id": "e", "name": "", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "sectionId": "s1"},
+     {"id": "x", "name": "SECRET ads", "group": "service", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "sectionId": "s2", "clientVisible": false},
+     {"id": "h", "name": "SECRET pay", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "sectionId": "s1", "bundled": true},
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250}
+   ],
+   "client": [
+     {"id": "e", "name": "", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 0, "sectionId": "s1"},
+     {"id": "a", "name": "Gutter", "group": "material", "quantity": "40", "unit": "ea", "unitPriceCents": 1250},
+     {"id": "rest-1", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 500}
+   ],
+   "clientSections": [
+     {"id": "s1"},
+     {"id": "s2"}
+   ]},
+  {"name": "every line bundled",
+   "sections": [
+     {"id": "s1", "title": "SECRET"}
+   ],
+   "lines": [
+     {"id": "h", "name": "SECRET pay", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "sectionId": "s1", "bundled": true}
+   ],
+   "client": [
+     {"id": "rest-1", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 500}
+   ],
+   "clientSections": [
+     {"id": "s1"}
+   ]},
+  {"name": "bundled and optional (never sent): counts only when chosen, never by name",
+   "lines": [
+     {"id": "h1", "name": "SECRET on", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "bundled": true, "optional": true, "selected": true},
+     {"id": "h2", "name": "SECRET off", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 900, "bundled": true, "optional": true, "selected": false}
+   ],
+   "client": [
+     {"id": "rest-1", "rest": true, "name": "Other labor", "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 500}
+   ]}
+ ]
+}
