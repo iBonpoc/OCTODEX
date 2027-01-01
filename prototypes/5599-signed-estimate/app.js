@@ -301,7 +301,8 @@ const signedPlate = (card, line) => {
   const now = w ? sentLine : last?.st === "declined" ? line(`${I("close")}<span>Клиент отказался ${last.on}${last.why ? `: ${E(last.why)}` : ""}</span>`, "chip bad") : "";
   const mine_ = c ? line(`${w ? "Новые правки" : "Правки"} не отправлены: <span class="nb">${pm(c.cents)}</span>`) : "";
   const due_ = `<div id="due">К получению <b>${$$(due(t))}</b> · <span class="nb">оплачено ${S.paid ? $$(S.paid.cents) : "$0"}</span></div>`;
-  return card(title + due_ + now + mine_ + (w || c ? line(keeps, "cap") : ""), w ? pair(btn("coedit", "Внести изменения"), btn("sheet:coremind", "Напомнить")) : btn("coedit", "Внести изменения"));
+  const fin = S.invs.find((i) => i.kind === "fin"), bill_ = fin ? line(`Счёт ${fin.no} выставлен · <span class="nb">${$$(fin.cents)}</span>`) : "";
+  return card(title + due_ + bill_ + now + mine_ + (w || c ? line(keeps, "cap") : ""), w ? pair(btn("coedit", "Внести изменения"), btn("sheet:coremind", "Напомнить")) : btn("coedit", "Внести изменения"));
 };
 // one plate for every status: the colour and the sign stay in the header, here is the matter and what to press
 const strip = () => {
@@ -323,17 +324,19 @@ const mainBtn = () => {
   if (S.st === "sent") return dirty() ? ["Отправить изменения", "send", none || !dirty()] : expired() ? ["Отправить снова", "extend:15"] : ["Напомнить", "sheet:remind"];
   if (S.st === "countersign") return ["Подписать договор", "sheet:countersign"];
   if (S.st === "declined") return ["Изменить", "revise"];
-  if (waiting()) return ["Клиент согласился", "coagree"];
+  if (waiting()) return yes();
   return S.job ? ["Открыть работу", "openjob"] : ["Запланировать", "sheet:job"];
 };
 // a technician with the right to sign: the client on the spot (a sent one), or the company's side of a client-signed one
 const techSigns = () => S.canSign && ((S.st === "sent" && !expired() && !dirty() && ready()) || S.st === "countersign");
+// a company that takes a signature only: no spoken «yes»
+const yes = () => (S.signOnly ? ["Подписать сейчас", "cosignnow"] : ["Клиент согласился", "coagree"]);
 const coBar = () => {
   const c = edits(), w = waiting(), again = w && !changes(w.to, data()).changed, low = c.changed && c.now < billed();
   const f = (a, v, x = "") => `<div class="${x}"><span class="cap">${a}</span><span class="b">${v}</span></div>`;
   return `<div class="bar co" id="bar"><div class="c1"><button type="button" class="add" data-a="sheet:add" aria-label="Добавить">${I("plus", "m")}</button><div class="dif">${f("Было", $$(c.was))}${f("Стало", $$(c.now))}${f("Разница", c.cents ? pm(c.cents) : "$0.00", "r")}</div></div>${low
     ? `<div class="low" role="alert">${I("alert")}<span>Счета выставлены на ${$$(billed())}: итог не может быть меньше</span></div><button type="button" class="big sec2" data-a="openbill">Открыть счёт</button>`
-    : `<div class="c2"><button type="button" class="big sec2" data-a="coagree"${c.changed ? "" : " disabled"}>Клиент согласился</button><button type="button" class="big pri" data-a="cosend"${c.changed && !again ? "" : " disabled"}>Отправить на согласие</button></div>`}</div>`;
+    : `<div class="c2"><button type="button" class="big sec2" data-a="${yes()[1]}"${c.changed ? "" : " disabled"}>${yes()[0]}</button><button type="button" class="big pri" data-a="cosend"${c.changed && !again ? "" : " disabled"}>Отправить на согласие</button></div>`}</div>`;
 };
 const bar = (t) => {
   if (tech()) return `<div class="bar" id="bar"><div class="sm"><span class="cap">${S.st === "draft" ? "Отправит офис" : "Смету меняет офис"}</span></div>${techSigns() ? `<button type="button" class="big pri" data-a="signat">Подписать</button>` : ""}</div>`;
@@ -525,7 +528,7 @@ const sheets = () => {
   switch (k) {
     case "own": return ["Как считается прибыль", `<p><b>Выручка</b> — сколько платит клиент после скидки, без налога.</p><p><b>Материалы</b>, <b>Работа и зарплата</b>, <b>Другие расходы</b> — то, что вы вписали в «Ваш расход».</p><p>Остаток — ваша <b>прибыль</b>. В скобках её доля от выручки.</p><p><b>Расход отдельной строкой</b>: обычная позиция, где вписан «Ваш расход», а цены нет. Он сразу вычитается из прибыли, в «Итого» его нет. Чтобы клиент не видел строку, скройте её.</p><p><b>Скрытая позиция</b> остаётся в «Итого», прибыль не меняется. Клиент не видит названия: все скрытые в группе идут одной строкой «Other».</p><p>Если где-то расход не вписан, прибыль показана как «до»: на самом деле она меньше. Если зарплата записана расходом в группе «Работа», отдельный расход у работ не нужен.</p><p>Этот блок видите только вы.</p>`];
     case "more": if (S.st === "signed") { const c = S.edit && edits().changed; return ["Смета EST-0005", lst(
-      c && row("colook", "eye", "Как увидит клиент"), c && edits().now >= billed() && row("cosignnow", "signature", "Подписать изменение сейчас"),
+      c && row("colook", "eye", "Как увидит клиент"), c && !S.signOnly && edits().now >= billed() && row("cosignnow", "signature", "Подписать изменение сейчас"),
       row("doc", "doc", "Подписанный документ"), !S.edit && waiting() && S.visits && row("openjob", "hammer", "Открыть работу"), !S.edit && row("copy", "link", "Копировать ссылку"), row("brief", "layers", "Позиции подробно", "", false, false, !S.brief), row("pdf", "receipt", "PDF"), row("sheet:tpl", "template", "Сохранить как шаблон"), row("sheet:help", "help", "Помощь"), !S.edit && row("trash", "trash", "Удалить", "Клиент подписал", false, true))]; }
     { const block = why(); return ["Смета EST-0005", lst(
       row("doc", "eye", "Как видит клиент"), (S.st === "draft" || (out && !expired())) && clean && row("signnow", "signature", "Подписать сейчас"), out && clean && !expired() && row("copy", "link", "Копировать ссылку"),
@@ -596,7 +599,7 @@ const coNow = () => (S.st !== "signed" ? "" : S.edit ? "edit" : waiting() ? "sen
 const switches = () => {
   if (Q.has("bare") || S.scr !== "est") return "";
   const seg = (label, a, opts, v) => `<div class="pg"><span>${label}</span><div class="chips" role="group" aria-label="${label}">${opts.map(([k, w]) => `<button type="button" aria-pressed="${v === k}" data-a="${a}:${k}">${w}</button>`).join("")}</div></div>`;
-  return `<div class="sw"><button type="button" class="btn" data-a="panel" aria-expanded="${!!S.panel}">Состояния</button></div>${S.panel ? `<div class="panel">${seg("Подписанная смета", "co", [["signed", "Подписана"], ["edit", "Вношу изменения"], ["sent", "На согласии"], ["agreed", "Клиент согласился"], ["declined", "Клиент отказался"], ["billed", "Счёт выставлен"]], coNow())}<button type="button" class="btn" data-a="cpage"${waiting() ? "" : " disabled"}>Экран клиента${waiting() ? "" : ": когда отправлено на согласие"}</button>${seg("Кто смотрит", "role", [["owner", "Владелец"], ["tech", "Мастер"]], S.role)}${seg("Пример", "demo", [["plain", "Обычная"], ["money", "Скидка и налог"], ["vars", "Три варианта"], ["secs", "Два раздела"]], S.demo || "plain")}<button type="button" class="btn" data-a="reset">Начать прототип заново</button></div>` : ""}`;
+  return `<div class="sw"><button type="button" class="btn" data-a="panel" aria-expanded="${!!S.panel}">Состояния</button></div>${S.panel ? `<div class="panel">${seg("Подписанная смета", "co", [["signed", "Подписана"], ["edit", "Вношу изменения"], ["sent", "На согласии"], ["agreed", "Клиент согласился"], ["declined", "Клиент отказался"], ["billed", "Счёт выставлен"]], coNow())}<button type="button" class="btn" data-a="cpage"${waiting() ? "" : " disabled"}>Экран клиента${waiting() ? "" : ": когда отправлено на согласие"}</button>${seg("Кто смотрит", "role", [["owner", "Владелец"], ["tech", "Мастер"]], S.role)}${seg("Согласие клиента", "signonly", [["off", "Можно устно"], ["on", "Только подпись"]], S.signOnly ? "on" : "off")}${seg("Пример", "demo", [["plain", "Обычная"], ["money", "Скидка и налог"], ["vars", "Три варианта"], ["secs", "Два раздела"]], S.demo || "plain")}<button type="button" class="btn" data-a="reset">Начать прототип заново</button></div>` : ""}`;
 };
 const draw = () => {
   setWho(S.client);
@@ -692,6 +695,7 @@ const act = {
     if (k === "agreed") agreeCo(co, "verbal");
     if (k === "declined") { Object.assign(co, { st: "declined", on: "12/31", why: "Хочу оставить flashing" }); S.edData = co.to; }
   },
+  signonly: (k) => { S.signOnly = k === "on"; },
   coedit: () => { hush(); S.sheet = null; enter(); return top(); },
   coback0: () => { const u = snap(), w = waiting(); show(withOwn(w ? w.to : S.agreed, data())); say("Правки отменены", u); },
   cosend: () => { const g = gap(); if (g && (g[1] !== "price" || g[0].src)) { S.open = g[0].id; S.fold = {}; say(g[2]); return focus(`.ln.open [data-f="${g[1]}"]`); } prune(); hush(); S.msg = null; S.sheet = "cosend"; },
@@ -702,7 +706,7 @@ const act = {
     const u = snap(), co = S.edit ? putCo({ st: "sent" }) : waiting(); bill = agreeCo(co, "verbal"); draw(); scrollTo(0, 0); say(`Изменение заказа №${co.no} согласовано. Новая сумма ${$$(c.now)}${bill}`, u); return true;
   },
   cosee: (id) => { S.coSee = id; S.coSign = false; S.back2 = S.sheet; S.sheet = null; S.scr = "codoc"; return top(); },
-  cosignnow: () => { const g = gap(); if (g && (g[1] !== "price" || g[0].src)) { S.sheet = null; S.open = g[0].id; return focus(`.ln.open [data-f="${g[1]}"]`); } prune(); S.coSee = null; S.coSign = true; S.consent = false; S.sname = null; S.back2 = null; S.sheet = null; S.scr = "codoc"; draw(); $("#sign").scrollIntoView({ block: "start" }); return true; },
+  cosignnow: () => { const g = S.edit && gap(); if (g && (g[1] !== "price" || g[0].src)) { S.sheet = null; S.open = g[0].id; return focus(`.ln.open [data-f="${g[1]}"]`); } prune(); S.coSee = S.edit ? null : waiting()?.id ?? null; S.coSign = true; S.consent = false; S.sname = null; S.back2 = null; S.sheet = null; S.scr = "codoc"; draw(); $("#sign").scrollIntoView({ block: "start" }); return true; },
   cpage: () => { const w = waiting(); if (!w) return; exitEdit(); S.coSee = w.id; S.coSign = false; S.consent = false; S.sname = null; S.back2 = null; S.scr = "cpage"; return top(); },
   cosigned: () => {
     const name = $("#sname").value.trim(); if (!drawn || name.length < 2 || !S.consent) return true;
