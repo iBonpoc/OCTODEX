@@ -176,6 +176,7 @@ exports.run = async (h) => {
   await seen(`tt-pick-${A2}`).click();
   await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
   await seen("tt-link").waitFor({ timeout: 10000 });
+  await seen("tt-replace").waitFor({ timeout: 5000 }); // its webhook may be there already: the link is replaced, no second one
   // …one way in: no list
   await clean();
   server.endpoints = [await way()];
@@ -200,11 +201,14 @@ exports.run = async (h) => {
   await clean();
   server.endpoints = await pair({}, { rotated_at: iso((await now()) - 31 * DAY) });
   server.prev[A2] = iso((await now()) - DAY);
-  server.signals = [await mark(A1, 60_000), await mark(A2, 32 * DAY)];
+  // the last lead of all came by the one that is over
+  server.signals = [await mark(A1, 3 * DAY), await mark(A2, 2 * DAY)];
+  server.events = [{ id: "ev1", endpoint_id: A1, received_at: server.signals[0].at, status: "accepted", lead_id: "1e582000-0000-4000-8000-000000000001", name: "Maria Lopez" }, { id: "ev2", endpoint_id: A2, received_at: server.signals[1].at, status: "accepted", lead_id: "1e582000-0000-4000-8000-000000000002", name: "Ann Lee" }];
   await open();
   await seen("tt-working").waitFor({ timeout: 30000 });
   await seen(`tt-broken-${A2}`).waitFor({ timeout: 5000 });
   h.expect((await count(`tt-broken-${A1}`)) === 0 && /…c3d4: прежняя больше не работает/.test(await words("tt-broken")), "the one that is over");
+  await h.expectText(/Maria Lopez/, "the last lead of the link that works");
   await h.shot("beside-dead");
   await seen(`tt-fix-${A2}`).click();
   await seen("tt-note-dead").waitFor({ timeout: 5000 });

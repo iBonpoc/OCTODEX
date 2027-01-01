@@ -144,16 +144,23 @@ export interface Connection {
   latest?: IntakeSignal;
 }
 
+/** the ways in leads can come by now: switched on, the link before not over. None such — all of them: the state is about what is broken */
+export const liveWays = (ways: readonly Way[]): readonly Way[] => {
+  const live = ways.filter((w) => w.enabled && w.old !== "expired");
+  return live.length ? live : ways;
+};
+
 /** `ways` — the company's ways in made by this screen (the office cannot read them and is told nothing of the state) */
 export function connectionOf(x: { ways: readonly Way[]; signals: readonly IntakeSignal[]; stale: boolean; /** a lead has come by these ways in (the journal) */ led?: boolean }): Connection {
-  const on = x.ways.filter((w) => w.enabled);
+  let on = x.ways.filter((w) => w.enabled);
   if (x.ways.length && !on.length) return { health: "disabled", wayId: x.ways[0]!.id, latest: latestSignal(x.signals, x.ways.map((w) => w.id)) };
-  const ids = on.map((w) => w.id);
-  const latest = latestSignal(x.signals, ids);
-  const current = x.signals.filter((s) => ids.includes(s.endpointId) && afterRotation(s, on));
-  const understood = current.filter((s) => s.kind !== "unknown");
+  const understoodBy = (ws: readonly Way[]) => x.signals.filter((s) => s.kind !== "unknown" && ws.some((w) => w.id === s.endpointId) && afterRotation(s, ws));
   const dead = on.find((w) => w.old === "expired");
-  if (dead && !understood.some((s) => on.find((w) => w.id === s.endpointId)?.old !== "expired")) return { health: "dead", wayId: dead.id, latest };
+  if (dead && !understoodBy(on.filter((w) => w.old !== "expired")).length) return { health: "dead", wayId: dead.id, latest: latestSignal(x.signals, on.map((w) => w.id)) };
+  // another one works: the state is about it, however late the last lead by the one that is over came (that one is said apart, `brokenWays`)
+  on = [...liveWays(on)];
+  const latest = latestSignal(x.signals, on.map((w) => w.id));
+  const understood = understoodBy(on);
   const of = on.find((w) => w.id === latest?.endpointId);
   if (latest?.kind === "unknown" && (latest.byOldLink || afterRotation(latest, on))) return { health: "unreadable", wayId: latest.endpointId, latest };
   // the link before is over: a mark of it is of the past

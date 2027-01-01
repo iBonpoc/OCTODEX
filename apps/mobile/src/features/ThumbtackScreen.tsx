@@ -16,7 +16,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "@/features/intakeSettings";
 import {
-  brokenWays, cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkDay, linkEnd, linkFits, linkSpent, mayMakeLink, needsLink, newLinkAsk, phaseOf, POLL_MS, refusalKey,
+  brokenWays, cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkDay, linkEnd, linkFits, linkSpent, liveWays, mayMakeLink, needsLink, newLinkAsk, phaseOf, POLL_MS, refusalKey,
   spareWay, staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
 } from "@/features/thumbtack";
 import { copyChecked } from "@/features/copyChecked";
@@ -104,7 +104,8 @@ export function ThumbtackScreen() {
   // once it is put right the screen is about all of them again
   const fixing = brokenWays(allWays, signals).find((w) => w.id === fixId);
   const ways = fixing ? [fixing] : allWays;
-  const ids = ways.map((w) => w.id);
+  // what came by a link that is over says nothing of the one that works
+  const ids = liveWays(ways).map((w) => w.id);
   const lastLead = lastLeadEvent(data?.events ?? [], ids);
   const leadAt = lastLead?.at ?? latestSignal(signals, ids, "lead")?.at;
   const days = staleDays(leadAt, now);
@@ -276,7 +277,8 @@ export function ThumbtackScreen() {
   const stepsShown = !disabled && (pasting || health === "unreadable" || (connected && show !== "none"));
   const withLink = !!target && stepsShown;
   /** the webhook is there on Thumbtack already: its link is replaced, no second one */
-  const replacing = !adding && (checking || (pasting && !!way && (!!way.rotatedAt || signals.some((s) => s.endpointId === way.id))));
+  const pasteTo = adding ? spare : pasting ? way : undefined;
+  const replacing = checking || (!!pasteTo && (!!pasteTo.rotatedAt || signals.some((s) => s.endpointId === pasteTo.id)));
   const page = replacing ? THUMBTACK_PAGES.hooks : THUMBTACK_PAGES.create;
   const phase = phaseOf(check ? check.openedAt || undefined : target?.openedAt, now);
 
@@ -381,7 +383,7 @@ export function ThumbtackScreen() {
     </Card>
   );
 
-  const heads = mine.filter((e) => ids.includes(e.id));
+  const heads = mine.filter((e) => ways.some((w) => w.id === e.id));
   const on = heads.filter((e) => e.enabled);
   /** the links «Новая ссылка» may replace: a switched-off one is put right by «Исправить» */
   const choice = on.length ? on : heads;
@@ -390,7 +392,7 @@ export function ThumbtackScreen() {
     const made = t("tt.madeOn", { date: linkDay(e.rotatedAt ?? e.createdAt ?? new Date(now).toISOString()) });
     return `${made} · ${!lead ? t("tt.leadNever") : t("tt.leadOn", { date: day(lead) === day(new Date(now).toISOString()) ? t("tt.todayWord") : linkDay(lead) })}`;
   };
-  const broken = adding || fixing ? [] : brokenWays(allWays, signals, wayId);
+  const broken = adding || fixing ? [] : brokenWays(allWays, signals, connected ? undefined : wayId);
   const brokenList = broken.length ? (
     <Card>
       <View testID="tt-broken" style={{ gap: space[3] }}>

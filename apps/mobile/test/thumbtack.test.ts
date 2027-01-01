@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/intake", () => ({ INTAKE_URL: "https://x.test/functions/v1/lead-intake" }));
 
 import {
-  brokenWays, connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, needsLink, newLinkAsk, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
+  brokenWays, connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, liveWays, needsLink, newLinkAsk, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
 } from "@/features/thumbtack";
 import { endpointFromRow, type IntakeSignal } from "@/features/intakeSettings";
 
@@ -122,6 +122,18 @@ describe("a way in beside one that works", () => {
       expect(of(came, two(more))).toBe("working");
       expect(brokenWays(two(more), came, "e1").map((w) => w.id)).toEqual(["e2"]);
     }
+  });
+  it("the one that is over had the last lead: the state is still about the one that works, and it is in the list", () => {
+    const later = [sig(5, { kind: "lead" }), sig(8, { kind: "lead", endpointId: "e2" })];
+    for (const more of [{ old: "expired" as const, rotatedAt: at(9) }, { enabled: false }]) {
+      const c = connectionOf({ ways: two(more), signals: later, stale: false });
+      expect([c.health, c.wayId, c.latest?.endpointId]).toEqual(["working", "e1", "e1"]);
+      expect(brokenWays(two(more), later, c.wayId).map((w) => w.id)).toEqual(["e2"]);
+      expect(liveWays(two(more)).map((w) => w.id)).toEqual(["e1"]);
+    }
+    // none works — the one that is over is what the screen is about
+    expect(connectionOf({ ways: [way({ old: "expired", rotatedAt: at(9) })], signals: [sig(5)], stale: false })).toMatchObject({ health: "dead", wayId: "e1" });
+    expect(liveWays([way({ old: "expired" })]).map((w) => w.id)).toEqual(["e1"]);
   });
   it("one that works, one nothing has ever come by, the one the state is about — not in the list", () => {
     expect(brokenWays(two({}), came, "e1")).toEqual([]);
