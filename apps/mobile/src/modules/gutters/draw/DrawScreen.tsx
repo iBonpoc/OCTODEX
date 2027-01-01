@@ -304,6 +304,7 @@ function DrawCanvas() {
   const aimTap = useRef<(h: Hit | null, onLabel: boolean, p: P) => boolean>(() => false);
   const fingerDown = useRef(false);
   const stopGlide = useRef<() => void>(() => {});
+  const hushNow = useRef<() => void>(() => {}); // what was said of the last press is done with: the sheet or a part is moved
   /** the line's end under the aim — when it is out of sight, or (`always`) whenever it is not there */
   const bringPen = useRef<(at: P, always?: boolean) => void>(() => {});
   const endLineRef = useRef<(words?: boolean) => void>(() => {});
@@ -821,6 +822,7 @@ function DrawCanvas() {
       setLifted(null);
     },
     onActivate: (e) => {
+      if (aiming.current || jointNow.current) hushNow.current();
       clearHold(); // moved: before the hold it is drawing as ever; after it the pick-up was made already
       lineSnap.current = null;
       if (rulerHeld.current !== null) rulerHeld.current = Date.now() - downTime.current >= motion.longPressMs;
@@ -1803,6 +1805,7 @@ function DrawCanvas() {
     const now = aimed.current, a = now?.aim;
     if (!now || Date.now() < quietTill.current) return null;
     stopGlide.current();
+    hushNow.current();
     const d = cur.current.drawing, led = penNow(d, penRef.current);
     if (cur.current.tool === "ds") {
       if (!a?.run || a.there) return null;
@@ -2140,6 +2143,7 @@ function DrawCanvas() {
     saidTimer.current = setTimeout(() => setSaid(null), ms);
   };
   const hush = () => { if (saidTimer.current) clearTimeout(saidTimer.current); setSaid(null); };
+  hushNow.current = hush;
   /** «Нажмите ещё раз — виды», once for a company on this phone: as a tool is put on over a drawing (null — not known yet) */
   const [tipDue, setTipDue] = useState(false);
   const companyId = company?.id ?? "demo";

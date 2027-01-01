@@ -34,7 +34,7 @@ export function AimRow({ word, widest, off, onPoint, onEnd, width, tight, room }
   return (
     <View testID="draw-aim-row" pointerEvents="box-none" style={{ height: size.hitMin, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space[2], ...(width ? { width, alignSelf: "center" } : { alignSelf: tight ? undefined : "stretch" }) }}>
       {onEnd ? <Button testID="draw-line-end" variant="over" size="bar" label={fits ? long : t("mod.gutters.trace.endShort")} accessibilityLabel={long} onPress={onEnd} /> : null}
-      <Button grow={!tight} testID="draw-point" variant="primary" size="bar" oneLine label={word} disabled={off} onPress={onPoint} />
+      <Button grow={!tight} testID="draw-point" variant="primary" size="bar" oneLine label={word} idle={off} onPress={onPoint} />
     </View>
   );
 }
