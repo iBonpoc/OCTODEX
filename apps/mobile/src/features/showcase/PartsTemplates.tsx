@@ -20,7 +20,7 @@ import { PullRefreshBox } from "@/ui/pullRefreshBox";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Empty, FieldGroup } from "@/ui/surfaces";
-import { CalendarScreen, EditorScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
+import { CalendarScreen, EditorScreen, GuideScreen, ListScreen, ModulePage, ObjectScreen, OverviewScreen } from "@/ui/templates";
 import { ViewScreen } from "@/ui/templates/ViewScreen";
 
 /** demo people and sums (not UI words); a list row — whole dollars (rule 31, #3029) */
@@ -210,6 +210,10 @@ export function PartsTemplates() {
       </EditorScreen>
 
       <Heading title={t("ds.tpl.view")} hint={t("ds.tpl.viewHint")} />
+      {/* #5582: «Настройка по шагам» — the steps of another site and one button at the bottom */}
+      <GuideScreen preview testID="tpl-guide" title={t("tt.title")} back={said(t("common.back"))} action={{ label: t("tt.go"), onPress: said(t("tt.copied")), testID: "tpl-guide-go" }}>
+        <T tone="mut">{t("tt.introNew")}</T>
+      </GuideScreen>
       <ViewScreen preview testID="tpl-view" title={t("est.client.on")} sub={t("est.client.viewSub", { lang: t("est.sheet.lang.en") })} onClose={said(t("common.close"))}>
         <T v="body" tone="mut">
           {t("ds.tpl.viewText")}
