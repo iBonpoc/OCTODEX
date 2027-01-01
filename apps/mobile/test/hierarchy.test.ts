@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import { activeSection, navContext } from "../src/nav/hierarchy";
@@ -200,3 +202,11 @@ describe("«‹» always says where it goes (#5562): every screen with a «back�
     expect(navContext("/credit-note/none", {}, db, "director").up?.href).toBe("/invoice");
   });
 });
+
+describe("the company form's «‹» goes where its word says (#5562)", () => {
+  it("by history; with none — home", () => {
+    const src = readFileSync(join(__dirname, "../src/app/auth/company.tsx"), "utf8");
+    expect(src).toContain('back={() => (router.canGoBack() ? router.back() : router.replace("/"))}');
+  });
+});
+
