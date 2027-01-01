@@ -22,7 +22,7 @@ import { deletedOf } from "@/modules/gutters/deletedLines";
 import { answersToDefaults, type MaterialAnswers } from "@/modules/gutters/draw/materialAnswers";
 import { countOfDrawing } from "@/modules/gutters/drawingCount";
 import { linesFromParts, resyncAll, waitedForChoice, type DrawingCount, type ModuleLine } from "@/modules/gutters/estimate";
-import { docWithLines, estimateAction, staleMeasurements } from "@/modules/gutters/estimateLink";
+import { detachDoc, docWithLines, estimateAction, staleMeasurements } from "@/modules/gutters/estimateLink";
 import { toElements } from "@/modules/gutters/canvas/model";
 import { toStored } from "@/modules/gutters/canvas/undecided";
 import { chosenEstimate } from "@/modules/gutters/purchase";
@@ -32,6 +32,7 @@ import { handChanges } from "@/modules/gutters/estimate";
 import { toMeasurement, type Drawing } from "@/modules/gutters/geometry";
 import gutters from "@/modules/gutters/module";
 import { choicesFor } from "@/modules/gutters/settings";
+import { keepPrices } from "@/modules/gutters/recount";
 import { MODULE_DEMO_KEY, moduleDef, registerModule } from "@/modules/registry";
 
 vi.stubGlobal("localStorage", { getItem: (k: string) => (k === MODULE_DEMO_KEY ? "on" : null), setItem: () => undefined, removeItem: () => undefined });
@@ -141,13 +142,26 @@ describe("#5314 the third review's finds — each red before the count was made 
     const gutters = (doc: EstimateDoc) => linesOf(doc).filter(isGutter);
     const plan = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "a", ft: 40, a }, { id: "b", ft: 30, a: b }] });
     // one line of two gutters, hidden; each answered its own way
-    const two = update(hide(update(undefined, plan(NO_COLOR, NO_COLOR))), plan(WHITE, BROWN));
+    const two = update(hide(update(undefined, plan(NO_SIZE, NO_SIZE))), plan(WHITE, BROWN));
     expect(gutters(two).map((l) => [l.unitPriceCents, l.clientVisible])).toEqual([[0, false], [0, false]]);
     expect([sendIssues(two).open, sendIssues(two).noPrice.filter((x) => gutters(two).some((l) => l.id === x.lineId))]).toEqual([[], []]);
     expect(update(two, plan(WHITE, BROWN))).toEqual(two);
     // the hidden one answered into the part of a seen one: two lines, the seen one alone is billed
-    const one = gutters(update(hide(update(undefined, plan(NO_COLOR, WHITE))), plan(WHITE, WHITE)));
+    const one = gutters(update(hide(update(undefined, plan(NO_SIZE, WHITE))), plan(WHITE, WHITE)));
     expect(one.map((l) => [String(l.quantity), l.unitPriceCents > 0, l.clientVisible]).sort()).toEqual([["30", true, undefined], ["40", false, false]]);
+    // «Удалить замер», a copy: the mark goes along — quiet while hidden, «нет цены» once shown
+    const own = gutters(two)[0]!, free = detachDoc(two, M).options[0]!.lines.find((l) => l.id === own.id)!;
+    const copy = duplicateLine(linesOf(two), own.id, () => "copy")!.lines.find((l) => l.id === "copy")!;
+    for (const l of [free, copy]) {
+      const says = (x: Line) => sendIssues({ ...two, options: [{ ...two.options[0]!, lines: [x] }] }).noPrice.length;
+      expect([says(l), says({ ...l, clientVisible: undefined })]).toEqual([0, 1]);
+    }
+    // the recount by itself: a seen line repainted in the same count is billed once, the hidden part stays
+    const three = (a: RunA, b: RunA, c: RunA): Plan => ({ runs: [{ id: "a", ft: 40, a }, { id: "b", ft: 10, a: b }, { id: "c", ft: 30, a: c }] });
+    const was = hide(update(undefined, three(NO_SIZE, NO_SIZE, WHITE)));
+    const only = (doc: EstimateDoc): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.filter(isGutter) })) });
+    const now = keepPrices(only(was), only(update(was, three(WHITE, { ...BROWN, size: "6" }, BROWN))));
+    expect(gutters(now).map((l) => [String(l.quantity), l.unitPriceCents > 0]).sort()).toEqual([["10", false], ["30", true], ["40", false]]);
   });
   it("№3: what a person deleted stays deleted — one by one or at once; and a deleted line takes no feet of another", () => {
     const p = (ft: number, b: RunA, c: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }, { id: "r3", ft: 30, a: c }] });

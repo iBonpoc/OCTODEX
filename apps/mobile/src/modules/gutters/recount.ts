@@ -7,6 +7,7 @@
 import { lineTotal } from "@octo/estimating-engine";
 import type { CostHistoryEntry, DB, Estimate, EstimateDoc } from "@/data/types";
 import { mainOption, optionTotals, summarize, unsummed } from "@/features/estimateDoc";
+import { hiddenAtZero } from "@/features/estimateRows";
 import { isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
@@ -33,9 +34,9 @@ type Ours = ModuleLine & { source: LineSource };
 
 /** the line of now with the price, the cost and the item it had — the whole of it, never a half (a new price beside an old cost makes the profit lie) */
 function asPriced(l: Ours, b: Ours): ModuleLine {
-  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
-  const { noPrice, testPrice, variant, open, listed, priceCents } = b.source;
-  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
+  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, free: _f, ...src } = l.source;
+  const { noPrice, testPrice, variant, open, listed, free, priceCents } = b.source;
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(free ? { free } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
   delete out.unitCostCents;
   delete out.catalogItemId;
   return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
@@ -75,7 +76,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   }
   for (const id of new Set(came.map((l) => l.source.measurementId))) {
     const of = (l: Ours) => l.source.measurementId === id && !off(l);
-    const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l));
+    const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l) && !hiddenAtZero(l)); // (#5571: one hidden at $0 is meant so, it has no price to wait for)
     if (!lost.length || !none.length) continue;
     lost.forEach((l) => back.add(l));
     none.forEach((l) => drop.add(l));

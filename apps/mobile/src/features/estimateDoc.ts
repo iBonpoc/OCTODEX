@@ -424,6 +424,12 @@ export const unsummed = (e: Pick<Estimate, "status" | "doc">): boolean =>
 /** #5314: «нет цены» of a line that is no module's (let go of its measurement, made from a template, a copy of a line that waits): the core's
  *  own mark — the line is never sent at $0, a price typed into it opens it */
 export const noPriceMark = (): CustomLine["source"] => ({ detached: true, noPrice: true }) as unknown as CustomLine["source"];
+/** the mark a line of a module at $0 keeps when it is the module's no more (let go of its measurement, a copy): «нет цены»; of a line hidden at $0 while the
+ *  list had a price (`free`, #5571) — one that speaks only when the client sees the line; none — nothing to keep */
+export const ownMark = (l: CustomLine): CustomLine["source"] | undefined => {
+  if (l.unitPriceCents === 0 && l.source?.free) return { ...(noPriceMark() as object), free: true } as unknown as CustomLine["source"];
+  return unpricedLine(l) ? noPriceMark() : undefined;
+};
 /** a line nobody has priced, by its mark: not chosen yet, or «нет цены» */
 export const unpricedLine = (l: CustomLine): boolean => lineMarks(l).some((m) => m === "open" || m === "noPrice");
 
@@ -444,7 +450,7 @@ export const otherQty = (l: CustomLine): string | undefined => {
 export function lineMarks(l: CustomLine): LineMark[] {
   const s = l.source;
   // #5314: a line let go of its measurement with no price (`detachDoc`) — no module's any more, still never sent as $0
-  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 ? ["noPrice"] : [];
+  if (!isSource(s)) return (s as { detached?: unknown } | undefined)?.detached === true && l.unitPriceCents === 0 && !((s as unknown as { free?: unknown }).free && l.clientVisible === false) ? ["noPrice"] : [];
   const out: LineMark[] = ["module"];
   if (s.gone) out.push("gone");
   // #5314: not chosen says why there is no price — never both

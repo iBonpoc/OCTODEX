@@ -14,7 +14,7 @@ import { priceMoved, type ItemMoney } from "@/features/estimate/fromCatalogNow";
 import { pagesProblem } from "@/features/docPages";
 import type { DB, Estimate, EstimateDoc, Lead } from "@/data/types";
 import { trashedEstimateIds } from "@/features/trash";
-import { estimateTitle, exemptDoc, namesHidden, newDoc, noPriceMark, titleToSave, uid } from "@/features/estimateDoc";
+import { estimateTitle, exemptDoc, namesHidden, newDoc, noPriceMark, ownMark, titleToSave, uid } from "@/features/estimateDoc";
 import { companyTax } from "@/features/estimateTax";
 import { SECTIONS_MAX, SECTION_TITLE_MAX } from "@octo/estimating-engine";
 import { moduleActive, type ModuleEstimateStore } from "../registry";
@@ -807,7 +807,8 @@ export function detachDoc(doc: EstimateDoc, measurementId: string, catalog: read
       const { source, ...rest0 } = l as typeof l & { source?: Partial<LineSource> };
       const rest = isServiceOf(REMOVAL, l) ? { ...rest0, name: withoutStorey(rest0.name) } : rest0;
       // #5314: a line nobody has priced stays «нет цены» (the core's own mark, no module): the client never gets it as $0
-      return (l.unitPriceCents === 0 && (source?.noPrice || source?.open?.length) ? { ...rest, source: noPriceMark() } : rest) as typeof l;
+      const mark = source?.free ? ownMark(l) : l.unitPriceCents === 0 && (source?.noPrice || source?.open?.length) ? noPriceMark() : undefined;
+      return (mark ? { ...rest, source: mark } : rest) as typeof l;
     }) };
   });
   return changed ? { ...doc, options } : doc;
