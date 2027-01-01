@@ -203,6 +203,10 @@ describe("unit:gutterPhotoLayout5555", () => {
     expect(clientLength({ ...r, b: [r.a[0] + 313, r.a[1]] })).toBe("27′");
     expect(clientLength({ ...r, b: [r.a[0] + 312, r.a[1]] })).toBe("26′");
     expect(clientLength({ ...r, b: [r.a[0] + 7, r.a[1]] })).toBe("1′");
+    // the page gives the feet that add up to its total; more walls under a foot than there are feet — no «0′»
+    expect(clientLength({ ...r, b: [r.a[0] + 313, r.a[1]] }, "ftin", 26)).toBe("26′");
+    expect(clientLength({ ...r, b: [r.a[0] + 7, r.a[1]] }, "ftin", 0)).toBe("<1′");
+    expect(clientLength({ ...hand, lengthIn: 317.5 }, "ftin", 26)).toBe("26′ 5 1/2″");
     expect(clientLength({ ...hand, lengthIn: 317.5 })).toBe("26′ 5 1/2″");
     expect(clientLength({ ...hand, lengthIn: 120 }, "m")).toBe("3.048 m");
     // a page with no room at all

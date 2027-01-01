@@ -1,6 +1,6 @@
 /**
  * e2e 3562 — lengths read off a photo go to the client as what they are (#3557, crm-review 25.12). Every view.
- * - a lead → the drawing from a photo → the estimate: its sheet has «≈» at every wall and one line in the CLIENT's language (en);
+ * - a lead → the drawing from a photo → the estimate: its page says it in one line in the CLIENT's language (en), under the lengths (#5555: no «≈» at each wall);
  * - «Отправить»: one line «Длины по фото, примерно» with «Проверить длины» — the ways to send stand under it, nothing is held;
  * - sent: the client's page `/p/` shows the same sheet; the wall measured afterwards does not change what is sent;
  * - «Проверить длины» opens the drawing.
@@ -14,7 +14,8 @@ const NOTE = "Lengths measured from a photo, approximate";
 exports.run = async (h) => {
   const { p, tid, db, runs, waitFor, pickShot, stands, trace, enter } = photoKit(h, exports.shot);
   const estimate = async (id) => ((await db())?.estimates ?? []).find((e) => e.id === id);
-  const words = async (id, mid) => (((await estimate(id))?.doc?.pages ?? []).find((pg) => pg.id === `gutters:${mid}`)?.items ?? []).filter((x) => x.t === "x").map((x) => x.s);
+  const words = async (id, mid) => (((await estimate(id))?.doc?.pages ?? []).find((pg) => pg.id === `gutters:${mid}`)?.photo?.notes ?? []);
+  const lengths = async (id, mid) => JSON.stringify(((await estimate(id))?.doc?.pages ?? []).find((pg) => pg.id === `gutters:${mid}`)?.photo ?? null);
 
   await h.go("/today");
   const lead = freeLead(await db());
@@ -37,9 +38,9 @@ exports.run = async (h) => {
   const mid = new URL(p.url()).searchParams.get("m");
   await openView(p);
   const eid = await autoEstimateOf(p, mid);
-  await waitFor(async () => (await words(eid, mid)).includes(NOTE), "the estimate's sheet says it in the client's language");
-  const sheet = (await words(eid, mid)).join("|");
-  h.expect((sheet.match(/≈/g) || []).length === 2 && sheet.split(NOTE).length === 2, "«≈» at both walls, the line once: " + sheet);
+  await waitFor(async () => (await words(eid, mid)).includes(NOTE + "."), "the estimate's sheet says it in the client's language");
+  const sheet = await lengths(eid, mid);
+  h.expect(sheet.split(NOTE).length === 2, "the line once: " + sheet);
 
   // every line with a price: the check of prices is not what is looked at here
   await h.go("/today");
@@ -69,8 +70,8 @@ exports.run = async (h) => {
   const body = tid(`doc-page-gutters:${mid}-toggle-body`);
   await body.waitFor({ timeout: 5000 });
   const seen = await body.evaluate((e) => e.textContent || "");
-  h.expect(seen.includes(NOTE) && (seen.match(/≈/g) || []).length === 2, "the client reads it: " + seen);
+  h.expect(seen.split(NOTE).length === 2, "the client reads it: " + seen);
   await page.scrollIntoViewIfNeeded();
   await h.shot("2-client");
-  h.expect((await words(eid, mid)).join("|") === sheet, "a wall measured later does not change what is sent");
+  h.expect((await lengths(eid, mid)) === sheet, "a wall measured later does not change what is sent");
 };

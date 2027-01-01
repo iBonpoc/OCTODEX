@@ -32,7 +32,7 @@ const oldLines = (): ModuleLine[] =>
   [...pricesNowOf({ moduleData: data() as never, catalog: list(1234) }, M).values()].map((l, i) => ({ ...l, id: `l${i}`, source: { ...l.source, engineVersion: GUTTER_PARTS_VERSION } }));
 const est = (lines: readonly (ModuleLine | CustomLine)[], status: Estimate["status"] = "draft"): Estimate =>
   ({ id: "e1", status, customerId: "c1", doc: { options: [{ id: "o1", name: "O", lines: lines as CustomLine[] }], settings: { discount: null, tax: DEFAULT_TAX, deposit: { kind: "none" } } } as EstimateDoc }) as unknown as Estimate;
-const dbOf = (e: Estimate, cents: number, status: "ready" | "draft" = "ready") => ({ estimates: [e], moduleData: data(status), catalog: list(cents) }) as never;
+const dbOf = (e: Estimate, cents: number, status: "ready" | "draft" = "ready") => ({ customers: [], properties: [], leads: [{ id: "l1", customerId: e.customerId, propertyId: e.propertyId }], estimates: [e], moduleData: data(status), catalog: list(cents) }) as never;
 
 describe("«Обновить цены» on a draft from a drawing (#537)", () => {
   it("С1: the price list changed: the draft says how many lines, «Обновить цены» puts the new prices, quantities stay", () => {

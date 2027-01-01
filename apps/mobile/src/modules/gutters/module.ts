@@ -8,7 +8,8 @@
 import { moduleHref, type ModuleDef, type ModuleNote, type PlaceAddress, type PlaceCtx } from "../registry";
 import { autoApart, autoItemName, autoItemNames } from "./autoNames";
 import { openNote, openOfEstimate, openOfJob } from "./openChoices";
-import { behindEstimate, asGutterData, clientStartFor, type GutterData, guttersOps, latestFor, linkLead, loadGutters, type MeasureOf, measurementsFor, newMeasureHref, rebuildOp, replayGutters, viewHref } from "./data";
+import { estimatePages, pageChoice, pageCopies, pageCut, pageNotes, pagePhotoFits } from "./view/clientPage";
+import { addPageCopy, behindEstimate, asGutterData, clientStartFor, type GutterData, guttersOps, latestFor, linkLead, loadGutters, type MeasureOf, measurementsFor, newMeasureHref, rebuildOp, replayGutters, viewHref } from "./data";
 import type { Estimate } from "@/data/types";
 import type { MeasurementRow } from "./canvas/model";
 import { drawingPick } from "./measurements";
@@ -279,8 +280,16 @@ const gutters: ModuleDef = {
     // #3557: the lengths go to the client «≈» — said at the send, with the way to check them; what is sent already stays as it went
     const about = e.status === "draft" ? measurementsOfEstimate(db.moduleData?.gutters, e).find((x) => drawingOf(rowsIn(db.moduleData?.gutters), x.id).runs.some((r) => r.byPhoto)) : undefined;
     if (about) notes.push({ id: "by-photo", soft: true as const, labelKey: "mod.gutters.plan.ruler.about" as const, hintKey: "mod.gutters.pdf.byPhoto" as const, action: { id: "by-photo-check", labelKey: "mod.gutters.plan.check" as const, icon: "ruler" as const, href: `${draw}?m=${encodeURIComponent(about.id)}` } });
+    // #5555: what the client's page with the drawing will not say, by the line — while the drawing and the rules are as estimated (else the words above come first)
+    // …and whatever they are: a drawing of another house than the estimate's
+    notes.push(...pageNotes(db, e, !m && !eng));
     return notes;
   },
+  estimatePages: (db, e, on) => estimatePages(db, e, on),
+  pagePhotoFits: (db, e, f) => pagePhotoFits(db, e, f),
+  drawingPage: (db, e) => { const c = pageChoice(db, e); return c && { ...c, cut: pageCut(db, e) }; },
+  pageCopies: (db, e) => pageCopies(db, e),
+  keepPageCopy: (store, c, uri) => { addPageCopy(store, { id: c.file, measurementId: c.owner, uri, at: new Date().toISOString() }); },
   // #5461: a draft an older parts rule (or other settings) counted is counted again by itself
   recountDraft: (store, skip, known) => (require("./recount") as typeof import("./recount")).recountDraft(store as never, skip, known),
   // #5517: the number of downspouts changed in the estimate — the elbows, outlets and fasteners that go with it

@@ -37,6 +37,7 @@ import { BootRoot, useBootDone } from "@/features/boot";
 import { ErrorReporter } from "@/features/ErrorReporter";
 import { MyLanguageSync } from "@/features/myLanguageSync";
 import { RecountDrafts } from "@/features/RecountDrafts";
+import { PageCopies } from "@/features/PageCopies";
 
 function Shell() {
   const { c, name } = useTheme();
@@ -52,6 +53,7 @@ function Shell() {
           <MyLanguageSync />
           {/* #5461: drafts an older rule or other settings counted are counted again — a toast when the total changed */}
           <RecountDrafts />
+          <PageCopies />
           {/* #1555: the app's own error reports (spec 78) — nothing on screen */}
           <ErrorReporter />
           <SlashToSearch />
