@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { clientLines, computeCustomOption, type CustomLine, type CustomOption, type CustomSettings, type EstimateSection } from "../src/custom.js";
+import { clientLines, computeCustomOption, sectionSubtotals, type CustomLine, type CustomOption, type CustomSettings, type EstimateSection } from "../src/custom.js";
 
 type Case = { name: string; sections?: EstimateSection[]; lines: CustomLine[]; client: CustomLine[]; clientSections?: EstimateSection[] };
 const { cases } = JSON.parse(readFileSync(new URL("./fixtures/clientLines.json", import.meta.url), "utf8")) as { cases: Case[] };
@@ -32,6 +32,10 @@ describe("unit:clientLines — the engine = the server (T833)", () => {
         const { lineTotals: _a, lineCosts: _b, ...was } = computeCustomOption(o, s);
         const { lineTotals: _c, lineCosts: _d, ...now } = computeCustomOption({ ...o, ...clientLines(o) }, s);
         expect(now).toEqual(was);
+        // a top section whose words the client reads has the subtotal the company sees
+        const mine = sectionSubtotals(o, s).bySection;
+        const his = sectionSubtotals({ ...o, ...clientLines(o) }, s).bySection;
+        for (const x of c.clientSections ?? []) if (!x.parentId && (x.title || x.kind)) expect([x.id, his[x.id]]).toEqual([x.id, mine[x.id]]);
       }
     });
   }

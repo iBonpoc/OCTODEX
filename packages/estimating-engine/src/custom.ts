@@ -423,7 +423,8 @@ const notForClient = (l: CustomLine): boolean =>
 /**
  * #5571: an option as the client reads it — the same as the server's app.client_option (test/fixtures/clientLines.json, core_rls T833). The bundled lines of
  * one section and group are one line at the end: quantity 1, the sum of their rounded amounts — the group keeps the tax, every total is the same to a cent; a
- * sum of 0 — no line. A section where the client sees no line of its own keeps its place without its words, and its bundled lines stand in no section.
+ * sum of 0 — no line. A section where the client sees no line of its own keeps its place without its words; its bundled lines stand in the section above it
+ * when the client sees that one (its subtotal stays the company's), else in no section.
  * The costs and marks of the lines left are not touched here (the app's clientDoc takes them off).
  */
 export function clientLines(o: Pick<CustomOption, "lines" | "sections">): Pick<CustomOption, "lines" | "sections"> {
@@ -441,7 +442,7 @@ export function clientLines(o: Pick<CustomOption, "lines" | "sections">): Pick<C
   for (const l of all) {
     // an optional one is never sent; until then it counts as in the option's total — only when chosen
     if (!isBundled(l) || (l.optional && !l.selected)) continue;
-    const sectionId = l.sectionId !== undefined && seen.has(l.sectionId) ? l.sectionId : undefined;
+    const sectionId = [l.sectionId, secs.find((x) => x.id === l.sectionId)?.parentId].find((id) => id !== undefined && seen.has(id));
     const key = JSON.stringify([sectionId ?? null, l.group]);
     const sum = sums.get(key) ?? { group: l.group, ...(sectionId ? { sectionId } : {}), cents: 0 };
     sum.cents += lineTotal({ name: "", quantity: jobLineQty(l.quantity), unitPriceCents: l.unitPriceCents });

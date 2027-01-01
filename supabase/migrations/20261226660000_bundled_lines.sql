@@ -3,7 +3,8 @@
 -- * app.client_doc_lines — the body of app.client_doc (20261113020000) as it was, a line also says `bundled`. Inside the database only: it has the names.
 -- * app.client_option, app.client_doc — what the client reads: the bundled lines of one section and group are one line {"rest": true, quantity 1, the sum of
 --   the rounded amounts}: the group keeps the tax, the sum is the same to a cent; a sum of 0 — no line. A section where the client sees no line of its own
---   keeps its place without its words («Wages» says what is hidden; the page never drew it), and its bundled lines stand in no section.
+--   keeps its place without its words («Wages» says what is hidden; the page never drew it); its bundled lines stand in the section above it when the client
+--   sees that one (its subtotal is the company's to a cent), else in no section.
 -- * app.version_lines_mismatch (20261112210000) — the send check compares the lines themselves (client_doc_lines), and refuses one that is bundled and
 --   optional at once (side «bundled and optional», the same hint estimate_lines_mismatch).
 -- * app.estimate_doc_no_prices (20261226230000) — a technician without prices sees the mark.
@@ -87,9 +88,9 @@ returns jsonb language sql immutable set search_path = '' as $$
      where not line.bundled and x.id is not null and (btrim(line.v ->> 'name') <> '' or line.v -> 'unitPriceCents' <> '0'::jsonb)
   ), rest as (
     -- an optional one never goes out (version_lines_mismatch): here it counts as the option's total does, only when chosen
-    select case when line.sid in (select seen.id from seen) then line.sid end as sid, line.v ->> 'group' as grp, min(line.n) as n,
+    select case when line.sid in (select seen.id from seen) then line.sid when sec.parent in (select seen.id from seen) then sec.parent end as sid, line.v ->> 'group' as grp, min(line.n) as n,
            sum(app.doc_line_amount(line.v ->> 'quantity', line.v -> 'unitPriceCents')) as cents
-      from line
+      from line left join sec on sec.id = line.sid
      where line.bundled and (coalesce(line.v -> 'optional', 'null'::jsonb) in ('false'::jsonb, 'null'::jsonb) or line.v -> 'selected' = 'true'::jsonb)
      group by 1, 2
   ), said as (

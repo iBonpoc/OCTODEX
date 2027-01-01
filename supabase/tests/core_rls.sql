@@ -32264,7 +32264,7 @@ $$;
 select tst.ok(tst.t833_option(c, g) -> 'lines' = c -> 'client' and tst.t833_option(c, g) -> 'sections' is not distinct from c -> 'clientSections' and tst.t833_option(c, g)::text not like '%SECRET%',
               format('T833 %s (locked %s): %s', c ->> 'name', g, tst.t833_option(c, g)))
   from jsonb_array_elements((:'client_lines_json')::jsonb -> 'cases') c cross join (values (false), (true)) x(g);
-select tst.ok(jsonb_array_length((:'client_lines_json')::jsonb -> 'cases') >= 9, 'T833 (the shared examples are there)');
+select tst.ok(jsonb_array_length((:'client_lines_json')::jsonb -> 'cases') >= 11, 'T833 (the shared examples are there)');
 -- marked both ways with a price: a locked version still counts it (an older mark alone goes whole from a locked one, T199)
 select tst.ok(tst.t833_option('{"lines": [{"id": "a", "name": "SECRET", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "clientVisible": false, "bundled": true}]}', g) #>> '{lines,0,unitPriceCents}' = '500',
               'T833 hidden and bundled, $5: in the sum, locked ' || g) from (values (false), (true)) x(g);
@@ -32273,11 +32273,11 @@ select tst.ok(tst.t833_option('{"lines": [{"id": "a", "name": "SECRET", "group":
 select tst.co_fix('833', false, 0), tst.co_fix('933', false, 0);
 create function tst.t833_doc(p_optional boolean) returns jsonb language sql immutable as $$
   select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', tst.co_id('833', '63'), 'name', 'Only',
-      'sections', '[{"id": "s1", "title": "Gutters"}, {"id": "s2", "title": "SECRET wages"}]'::jsonb,
+      'sections', '[{"id": "s1", "title": "Gutters"}, {"id": "s1b", "title": "SECRET crew", "parentId": "s1"}, {"id": "s2", "title": "SECRET wages"}]'::jsonb,
       'lines', jsonb_build_array(
         jsonb_build_object('id', tst.co_id('833', '71'), 'name', 'Gutter', 'group', 'material', 'quantity', '40', 'unit', 'ft', 'unitPriceCents', 1250, 'sectionId', 's1'),
         jsonb_build_object('id', tst.co_id('833', '72'), 'name', 'SECRET screws', 'description', 'SECRET box', 'group', 'material', 'quantity', '3', 'unit', 'box', 'unitPriceCents', 1167, 'sectionId', 's1', 'bundled', true),
-        jsonb_build_object('id', tst.co_id('833', '73'), 'name', 'SECRET glue', 'group', 'material', 'quantity', '0.3333', 'unit', 'ea', 'unitPriceCents', 1005, 'sectionId', 's1', 'bundled', true)
+        jsonb_build_object('id', tst.co_id('833', '73'), 'name', 'SECRET glue', 'group', 'material', 'quantity', '0.3333', 'unit', 'ea', 'unitPriceCents', 1005, 'sectionId', 's1b', 'bundled', true)
           || case when p_optional then '{"optional": true, "selected": true}'::jsonb else '{}'::jsonb end,
         jsonb_build_object('id', tst.co_id('833', '74'), 'name', 'SECRET helper', 'group', 'labor', 'quantity', '2.5', 'unit', 'h', 'unitPriceCents', 3333, 'sectionId', 's2', 'bundled', true,
                            'source', '{"module": "gutters", "key": "SECRET"}'::jsonb)))),
@@ -32311,12 +32311,12 @@ begin
   reset role;
   o := r #> '{doc,options,0}';
   perform tst.ok(r ->> 'number' is not null and r::text not like '%SECRET%', format('T833 %s: no name, no section of a bundled line anywhere in the page: %s', p_what, r));
-  perform tst.ok(o -> 'sections' = '[{"id": "s1", "title": "Gutters"}, {"id": "s2"}]'::jsonb, format('T833 %s: the sections: %s', p_what, o -> 'sections'));
+  perform tst.ok(o -> 'sections' = '[{"id": "s1", "title": "Gutters"}, {"id": "s1b", "parentId": "s1"}, {"id": "s2"}]'::jsonb, format('T833 %s: the sections: %s', p_what, o -> 'sections'));
   perform tst.ok((select jsonb_agg(l - 'id' order by n) from jsonb_array_elements(o -> 'lines') with ordinality x(l, n)) = '[
       {"name": "Gutter", "group": "material", "quantity": "40", "unit": "ft", "unitPriceCents": 1250, "sectionId": "s1"},
       {"name": "Other materials", "rest": true, "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 3836, "sectionId": "s1"},
       {"name": "Other labor", "rest": true, "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 8333}]'::jsonb, format('T833 %s: the lines: %s', p_what, o -> 'lines'));
-  -- what the page adds up is what the server signs
+  -- the subsection's sum is in the section above it, taxed and discounted with it: 50000 + 3501 + 335; what the page adds up is what the server signs
   perform tst.ok((select sum(app.doc_line_amount(l ->> 'quantity', l -> 'unitPriceCents')) from jsonb_array_elements(o -> 'lines') l)
                  = (select t.subtotal from app.estimate_option_totals(tst.co_id('833', '62'), tst.co_id('833', '63'), '{}') t), format('T833 %s: the page adds up to the server''s subtotal', p_what));
 end $$;
