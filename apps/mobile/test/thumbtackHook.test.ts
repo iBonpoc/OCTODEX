@@ -1,7 +1,7 @@
 /** #5582: Thumbtack's own webhook → a lead. The event — the shape of Thumbtack's schema (NegotiationCreatedV4, MessageSentV4), invented people. */
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MAX_BODY, MAX_HOOK_BODY, handleIntake, hookKey, type IntakeCall, type IntakeDeps, type Req } from "../../../supabase/functions/lead-intake/handler";
+import { MAX_BODY, MAX_HOOK_BODY, handleIntake, hookKey, pathKey, type IntakeCall, type IntakeDeps, type Req } from "../../../supabase/functions/lead-intake/handler";
 import { priceCents, thumbtack } from "../../../supabase/functions/lead-intake/thumbtack";
 
 const KEY = `gxk_${"b".repeat(64)}`;
@@ -22,11 +22,11 @@ const lead = (over: Record<string, unknown> = {}, ask: Record<string, unknown> =
     leadPrice: "$45.50", ...over,
   },
 });
-function run(body: unknown, o: { auth?: string; status?: string; origin?: string } = {}) {
+function run(body: unknown, o: { auth?: string; status?: string; origin?: string; at?: string; method?: string } = {}) {
   const calls: IntakeCall[] = [];
   const logs: string[] = [];
   const h: Record<string, string> = { authorization: o.auth ?? basic(`gorix:${KEY}`), ...(o.origin ? { origin: o.origin } : {}) };
-  const req: Req = { method: "POST", url: "https://x.supabase.co/functions/v1/lead-intake", header: (n) => h[n.toLowerCase()] ?? null, text: async () => JSON.stringify(body) };
+  const req: Req = { method: o.method ?? "POST", url: `https://x.supabase.co/functions/v1/lead-intake${o.at ?? ""}`, header: (n) => h[n.toLowerCase()] ?? null, text: async () => JSON.stringify(body) };
   const d = {
     submit: async (c: IntakeCall) => (calls.push(c), { status: o.status ?? "accepted" }), formInfo: async () => ({}), verifyCaptcha: null,
     sha256: async (s: string) => sha(s), hmac: null, allowedOrigin: () => false, ipHeaders: [], now: () => 0, wait: async () => {}, log: (m: string) => logs.push(m),
@@ -101,5 +101,28 @@ describe("Thumbtack's webhook (#5582)", () => {
   it("the key from the header: Bearer, Basic, else nothing", () => {
     expect([`Bearer ${KEY}`, basic(`any:${KEY}`), basic(KEY)].map(hookKey)).toEqual([KEY, KEY, KEY]);
     expect(["", "Basic ???", "Digest x", "Basic"].map(hookKey)).toEqual(["", "", "", ""]);
+  });
+  it("one link: the key at the end of the address, no header — the same lead; the header, when it is there, is the one asked", async () => {
+    const { res, calls, logs } = await run(lead(), { auth: "", at: `/${KEY}` });
+    expect(res.status).toBe(200);
+    expect(calls[0]).toMatchObject({ kind: "webhook", tokenHash: sha(KEY), eventKey: "e:tt:5343987659230309812" });
+    expect(logs.join("\n")).not.toContain("gxk_");
+    const other = `gxk_${"c".repeat(64)}`;
+    expect((await run(lead(), { auth: basic(`gorix:${other}`), at: `/${KEY}` })).calls[0].tokenHash).toBe(sha(other));
+  });
+  it("one link: a wrong, cut or unknown key — 401, never the page's answer; a browser and a GET get nothing by it", async () => {
+    expect((await run(lead(), { auth: "", at: `/${KEY}`, status: "unknown" })).res.status).toBe(401);
+    for (const at of [`/${KEY.slice(0, -1)}`, `/${KEY}0`, "/gxk_"]) {
+      const { res, calls } = await run(lead(), { auth: "", at });
+      expect([at, res.status, calls.length]).toEqual([at, 401, 0]);
+    }
+    expect((await run(lead(), { auth: "", at: `/${KEY}`, origin: "https://gorix.expo.app" })).res.status).toBe(403);
+    expect((await run(lead(), { auth: "", at: `/${KEY}`, method: "GET" })).res.status).toBe(403);
+    expect((await run(lead(), { auth: "", at: `?k=${KEY}` })).res.status).toBe(403);
+  });
+  it("the key from the address", () => {
+    const u = "https://x.supabase.co/functions/v1/lead-intake";
+    expect([`${u}/${KEY}`, `${u}/${KEY}/`, `${u}/${KEY}?a=1`, `https://x.supabase.co/lead-intake/${KEY}`].map(pathKey)).toEqual([KEY, KEY, KEY, KEY]);
+    expect([u, `${u}/`, `${u}/abc`, `${u}?t=gxk_1`, `${u}/a/${KEY}`, `https://x.supabase.co/other/${KEY}`].map(pathKey)).toEqual(["", "", "", "", "", ""]);
   });
 });
