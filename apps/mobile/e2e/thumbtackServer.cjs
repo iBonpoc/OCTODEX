@@ -10,8 +10,25 @@ exports.UID = UID;
 exports.CO = CO;
 exports.SRC = SRC;
 exports.TOKEN = TOKEN;
+/**
+ * Playwright stamps every step of the page's clock with Date.now() and counts from the stamps when a page is opened again; the clock itself was
+ * installed by the real Date (run.cjs installClock). A step stamped by the specs' moved Date threw the next page hours away, by the real hour of the run.
+ */
+const realStamps = (clock) => {
+  for (const k of ["fastForward", "runFor"]) {
+    const step = clock[k].bind(clock);
+    clock[k] = async (...a) => {
+      const moved = global.Date;
+      const base = Object.getPrototypeOf(moved);
+      if (base === Function.prototype) return step(...a);
+      global.Date = base;
+      try { return await step(...a); } finally { global.Date = moved; }
+    };
+  }
+};
 exports.cloud = async (h) => {
   const p = h.page;
+  realStamps(p.clock);
   const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "" };
   const hint = (token) => token.slice(-4);
   const now = () => p.evaluate(() => Date.now());
