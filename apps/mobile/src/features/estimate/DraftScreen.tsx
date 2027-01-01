@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
-import { router, useLocalSearchParams, useRoute } from "expo-router";
+import { router, useLocalSearchParams, useRoute, type Href } from "expo-router";
 import { space } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
 import { canServe } from "@/features/clients";
@@ -14,7 +14,6 @@ import { clientWaitsForChange, draftWentOut, sentOnceAt } from "@/features/estim
 import { hasRelatedRows } from "@/features/relatedRows";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
-import { useHelp } from "@/features/help/useHelp";
 import { useTrash } from "@/features/useTrash";
 import { DrawingPagePick } from "@/features/estimate/DrawingPagePick";
 import { EstimateBuilderScreen, type DraftHome } from "@/features/estimate/EstimateBuilder";
@@ -44,7 +43,9 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   const routeKey = useRoute().key;
   useEffect(() => draftOpen(e.id), [e.id]);
   useEffect(() => () => holdsEdits(routeKey, false), [routeKey]);
-  const help = useHelp("estimate");
+  // what runs after a save reads the estimate as it is then
+  const actNow = useRef(act);
+  actNow.current = act;
   const [signing, setSigning] = useState(false);
   const [facts, setFacts] = useState(false);
   const [pickDir, setPickDir] = useState(false);
@@ -85,9 +86,14 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       ...actions.filter((x) => x.key === "revoke").map(({ key, label, icon, destructive, undoable, testID }) => ({ key, label, icon, destructive, undoable, testID })),
       ...trash.items,
     ],
-    onMore: (k, saved) => {
+    onMore: (k, saved, tried) => {
       if (k === "mailClient") return void (mail && Linking.openURL(mail).catch(() => undefined));
-      saved(() => (k === "sign" ? setSigning(true) : k === "trash" ? trash.run() : act(k as EstAction)));
+      // thrown away whatever stands in the way of a save (no line left, a wrong number)
+      if (k === "trash") {
+        tried();
+        return trash.run();
+      }
+      saved(() => (k === "sign" ? setSigning(true) : actNow.current(k as EstAction)));
     },
     reason: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : t("proto.est.reason.notSeen"),
     above: (saved) => (
@@ -99,7 +105,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
         ) : null}
         {/* #5314: what stops the send says so over the totals, with its button (the editor's own line) */}
         {notes.filter((n) => n.hold && !n.hold.stops).map((n) => (
-          <Banner key={`${n.module}-${n.id}`} tone="info" testID={`module-${n.module}-${n.id}`} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={{ label: t(n.labelKey), onPress: () => saved(() => router.push(n.hold!.href as never)) }} />
+          <Banner key={`${n.module}-${n.id}`} tone="info" testID={`module-${n.module}-${n.id}`} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={{ label: t(n.labelKey), onPress: () => saved(() => router.push(n.hold!.href as Href)) }} />
         ))}
         {notes.filter((n) => !n.hold).map((n) => (
           <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} first={saved} />
@@ -110,7 +116,6 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
     openHere,
     onHeld: (held) => holdsEdits(routeKey, held),
     free: typed,
-    help,
   };
   return (
     <>

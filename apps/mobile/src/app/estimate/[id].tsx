@@ -20,8 +20,8 @@ export default function EstimateScreen() {
   const { db, role, mode } = useStore();
   const { t } = useI18n();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const e = db.estimates.find((x) => x.id === id);
-  const kind = e ? estimateScreen(e, { role, me: db.me }) : "view";
+  const live = db.estimates.find((x) => x.id === id);
+  const kind = live ? estimateScreen(live, { role, me: db.me }) : "view";
   // sent or signed (here or on another phone): the screen becomes the view once nothing typed waits on it and no window is open — never under the hands
   const [stays, setStays] = useState(false);
   const free = useRef<() => boolean>(() => true);
@@ -39,6 +39,10 @@ export default function EstimateScreen() {
       stop();
     };
   }, [kind, stays]);
+  // deleted on another phone while something typed here is not saved: the editor stays and asks (a copy, or let it go)
+  const last = useRef(live);
+  if (live) last.current = live;
+  const e = live ?? (stays ? last.current : undefined);
   if (!e)
     return (
       <Screen title={t("est.detail")} back={back}>
@@ -46,7 +50,7 @@ export default function EstimateScreen() {
       </Screen>
     );
   // not the tech's (#868): no access, as the server would answer
-  if (!canSeeEstimate(db, { role, mode, me: db.me }, e.id))
+  if (live && !canSeeEstimate(db, { role, mode, me: db.me }, e.id))
     return (
       <Screen title={t("est.detail")} back={back}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />

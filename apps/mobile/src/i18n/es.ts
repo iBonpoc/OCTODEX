@@ -7859,7 +7859,7 @@ export const es: Dict = {
   "helpscr.homeCrews": "Aquí se ve quién va adónde hoy. Toque una visita para abrirla: si aún no tiene técnico, ahí se elige quién va. Los otros días están en «Calendario».",
   "helpscr.visitsRest": "Aquí están sus siguientes visitas de hoy, en orden. Toque una para ver la dirección y qué hacer allí.",
   "helpscr.to.triage": "Abrir la cola",
-  "helpscr.estimate": "Un presupuesto es su oferta al cliente: qué hará y por cuánto. Revise las líneas y toque «Enviar al cliente»: abre el enlace y firma. Si no responde, toque «Recordar».",
+  "helpscr.estimate": "Un presupuesto es su oferta al cliente: qué hará y por cuánto. Revise las líneas y toque «Enviar»: abre el enlace y firma. Si no responde, toque «Recordar».",
   "helpscr.job": "Aquí está todo sobre un trabajo: visitas, dinero, fotos y notas, en las pestañas de arriba. El botón principal muestra el siguiente paso. Con «＋» puede añadir algo al trabajo.",
   "helpscr.visit": "Esta es una visita al cliente: cuándo, adónde, quién va y qué hacer. Toque el botón principal según avanza: «Voy en camino», «Llegué», «Empezar» y al final termine la visita. El dueño, el administrador o la oficina pueden moverla o cancelarla en «⋯».",
   "helpscr.moneyEstimates": "Aquí están todos los presupuestos: para quién, por cuánto y qué respondió el cliente. Toque uno para abrirlo. Con los botones de arriba se pasa a las facturas.",

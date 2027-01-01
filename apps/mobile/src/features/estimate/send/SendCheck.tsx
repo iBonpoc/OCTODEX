@@ -1,6 +1,7 @@
 /** C5: what holds a send, a signature or the PDF of an estimate — by kind, with the ways out. Moved out of features/EstimateCard.tsx as it was (#5571, spec 93 §3). */
 import { View } from "react-native";
 import { router } from "expo-router";
+import { useEstimateGo } from "@/features/estimate/here";
 import { space } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -37,6 +38,7 @@ export const chooseOf = (notes: readonly ModuleNote[], close?: () => void) => {
 };
 export function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, onLeave, onForce, notes = [], forceLabel = "ue.check.force", titles = ["ue.check.review", "ue.check.blocked"] }: { id: "send-check" | "sign-check" | "pdf-check"; issues: SendIssues; canForce: boolean; /** #5314: «Выбрать материалы» */ onChoose?: () => void; optionName: (id: string) => string; onEdit?: () => void; /** #5555: a note's own way out is another screen: the sheet the check is in closes first */ onLeave?: () => void; onForce: () => void; notes?: readonly ModuleNote[]; forceLabel?: DictKey; titles?: [DictKey, DictKey] }) {
   const { t } = useI18n();
+  const go = useEstimateGo();
   // #5314: only a choice is missing — the choice is the way out, not a price typed into the estimate
   const pick = issues.open.length > 0 && onChoose;
   const onlyOpen = !!pick && issueCount(issues) === issues.open.length;
@@ -65,7 +67,7 @@ export function SendCheck({ id, issues, canForce, onChoose, optionName, onEdit, 
           </T>
           {n.inCheck && n.action && onEdit ? (
             <View testID={`${id}-${n.action.id}`} style={{ flexDirection: "row" }}>
-              <Button label={t(n.action.labelKey)} icon={n.action.icon} variant="secondary" size="sm" onPress={() => { onLeave?.(); router.push(n.action!.href as never); }} />
+              <Button label={t(n.action.labelKey)} icon={n.action.icon} variant="secondary" size="sm" onPress={() => { onLeave?.(); go(n.action!.href); }} />
             </View>
           ) : null}
         </View>

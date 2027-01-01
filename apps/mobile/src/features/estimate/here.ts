@@ -17,7 +17,7 @@ export function hereOf(href: string, id: string): HereAt | null {
 }
 
 /** the draft's own screen around: its estimate and how a place in it opens */
-export const EstimateHere = createContext<{ id: string; open: (at: HereAt) => void } | null>(null);
+export const EstimateHere = createContext<{ id: string; open: (at: HereAt) => void; /** a window over the whole screen: it closes before another screen opens, which would stand under it */ leave?: () => void } | null>(null);
 
 /** go to an address; the editor of the estimate whose screen this is — in place */
 export function useEstimateGo(): (href: string) => void {
@@ -25,6 +25,9 @@ export function useEstimateGo(): (href: string) => void {
   return (href) => {
     const at = here && hereOf(href, here.id);
     if (here && at) here.open(at);
-    else router.push(href as Href);
+    else {
+      here?.leave?.();
+      router.push(href as Href);
+    }
   };
 }

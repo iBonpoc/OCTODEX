@@ -23,7 +23,7 @@ import { estimateView, sentOnceAt } from "@/features/estimateStatus";
 import { canCountersign, canManageLinkAs, canSeeClientLinkOf } from "@/features/estimateSign";
 import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
 import { optionNameOf, chooseOf, SendCheck } from "@/features/estimate/send/SendCheck";
-import { canEditEstimate } from "@/features/estimate/estimateScreen";
+import { canEditEstimate, estimateEditHref } from "@/features/estimate/estimateScreen";
 import { SendSheet } from "@/features/estimate/send/SendSheet";
 import { SaveTemplateSheet } from "@/features/estimate/card/SaveTemplateSheet";
 
@@ -36,7 +36,7 @@ export type EstAction = "edit" | "client" | "template" | "pdf" | "revoke";
 export function useEstimateActions(e: Estimate, o: { openSend?: boolean } = {}) {
   const { openSend } = o;
   const go = useEstimateGo();
-  const onEdit = () => go(`/estimate/new?id=${e.id}`);
+  const onEdit = () => go(estimateEditHref(e));
   useWatchEstimate(e.id);
   const store = useStore();
   const { db } = store;

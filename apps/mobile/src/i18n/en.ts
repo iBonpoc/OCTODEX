@@ -7859,7 +7859,7 @@ export const en: Dict = {
   "helpscr.homeCrews": "This shows who goes where today. Tap a visit to open it: if it has no tech yet, that is where you pick who goes. Other days are in the “Calendar”.",
   "helpscr.visitsRest": "Your later visits for today are here, in order. Tap a visit to see the address and what to do there.",
   "helpscr.to.triage": "Open the queue",
-  "helpscr.estimate": "An estimate is your offer to the client: what you will do and for how much. Check the lines and tap “Send to client”: they open the link and sign. If they stay silent, tap “Remind”.",
+  "helpscr.estimate": "An estimate is your offer to the client: what you will do and for how much. Check the lines and tap “Send”: they open the link and sign. If they stay silent, tap “Remind”.",
   "helpscr.job": "Everything about one job is here: visits, money, photos and notes, in the tabs on top. The main button shows the next step. Use “＋” to add something to the job.",
   "helpscr.visit": "This is one trip to a client: when, where, who goes and what to do. Tap the main button as you go: “On my way”, “Arrived”, “Start”, then finish the visit. The owner, admin or office can move or cancel it in the “⋯” menu.",
   "helpscr.moneyEstimates": "All the company’s estimates are here: for whom, how much and what the client answered. Tap one to open it. The buttons on top take you to invoices.",
