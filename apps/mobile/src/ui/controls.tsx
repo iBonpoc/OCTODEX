@@ -275,7 +275,10 @@ export function IconButton({
   accessibilityActions,
   onAccessibilityAction,
   badge,
+  dim,
 }: {
+  /** pale (`dimOpacity`) but pressable: the press says why it cannot be done (as a menu item's and a swipe button's `dim`) */
+  dim?: boolean;
   /** #4792: a round count on the corner (the photos of a measurement): `ink` with its number in `bg` by default (a `tone` — that status's fill and `on`);
    *  none at 0, «99+» past 99; testID `<testID>-badge`. The count is read in the label by the screen. Default colour — `ink` with the number in `bg` */
   badge?: { n: number; tone?: StatusName };
@@ -321,7 +324,9 @@ export function IconButton({
         accessibilityLabel={label}
         style={{ width: sizes.hitMin, minHeight: sizes.hitMin, alignItems: "center", justifyContent: "center" }}
       >
-        <Icon name={icon} s={component.valueIcon} color={tone === "bad" ? c.status.bad.text : c.ink} />
+        <View style={dim ? { opacity: component.dimOpacity } : undefined}>
+          <Icon name={icon} s={component.valueIcon} color={tone === "bad" ? c.status.bad.text : c.ink} />
+        </View>
       </Press>
     );
   // yellow is the main action only (tone «acc»); a switched-on button (a pinned note) is «Заливка», like every chosen thing (DS §9,

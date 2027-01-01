@@ -40,7 +40,7 @@ import { NotesTerms } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
 import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
-import { applyPatch, cameHidden, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, hiddenAs, restoreDeleted, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
+import { applyPatch, cameHidden, catalogOffer, clearLine, settleOpenRow, dropLine, duplicateLine, isBlank, isHidden, leaveDecision, nextSeries, replaceLine, hiddenAs, restoreDeleted, shownAgain, withHidden, type DeleteSeries, restoreLine, rowProblems, setHidden } from "@/features/estimateRows";
 import { FieldError, focusedInput, useRequiredForm, useScreenScroll } from "@/ui/requiredForm";
 import { MainStep } from "@/ui/mainStep";
 import { CreateButton, MoreButton } from "@/ui/templates/parts";
@@ -548,8 +548,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const patchLine = (id: string, patch: Partial<CustomLine>) => {
     const was = option.lines.find((l) => l.id === id);
     setOption((o) => ({ ...o, lines: o.lines.map((l) => (l.id === id ? applyPatch(l, patch) : l)) }));
-    // #5571: «На выбор клиента» of a hidden line shows it — said, and taken back by the toast
-    if (was && patch.optional && isHidden(was)) toast.show(t("est.row.shownToast"), hideBack(was));
+    // a hidden line is shown by «На выбор клиента» (taken back by the toast) and by a price typed into it (no «Вернуть»: what has a price is not hidden) — said
+    if (was && shownAgain(was, applyPatch(was, patch))) toast.show(t("est.row.shownToast"), patch.optional ? hideBack(was) : undefined);
     if (unhiddenIds.includes(id)) setUnhiddenIds((ids) => ids.filter((x) => x !== id));
   };
   // «Отменить» of an action takes back THAT action only (a row edited since stays as edited)
@@ -779,7 +779,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const sayHidden = (made: CustomLine[]) => {
     const h = cameHidden(made);
     if (!h) return;
-    const show = localUndo(() => setOption((o) => ({ ...o, lines: h.ids.reduce((ls, id) => setHidden(ls, id, "show"), o.lines) })));
+    const show = localUndo(() => setOption((o) => ({ ...o, lines: o.lines.map((l) => (h.ids.includes(l.id) ? withHidden(l, false) : l)) })));
     toast.show(h.name === null ? t("est5516.hiddenN", { n: h.ids.length }) : t("est5516.hidden", { name: h.name }), show, { act: t("est5516.show") });
   };
   const openCatalog = () => {
@@ -822,6 +822,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       setWantCatalog((ids) => ids.filter((x) => x !== target));
       // it became an expense hidden from the client: the same plate says so and keeps «Вернуть» of the replacement (rule 5); to show it — the row's own «Показать»
       const h = isHidden(old) ? null : cameHidden([replaceLine(old, made[0]!)]);
+      // a hidden line took a thing with a price: the client sees it — said on the row, the plate keeps «Вернуть» of the replacement
+      if (shownAgain(old, replaceLine(old, made[0]!))) setUnhiddenIds((ids) => [...ids.filter((x) => x !== target), target]);
       toast.show(h ? t("est5516.hidden", { name: h.name ?? "" }) : t("est.row.replaced"), localUndo(() => setOption((o) => ({ ...o, lines: restoreLine(o.lines, old) }))));
       return;
     }
@@ -871,7 +873,12 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       if (signed) return;
       const was = option.lines.find((x) => x.id === id);
       if (!was) return;
-      setOption((o) => ({ ...o, lines: setHidden(o.lines, id, a) }));
+      if (setHidden(option.lines, id, a) === "needZero") return void toast.show(t("est.row.hideNeedZero"), undefined, { tone: "bad" });
+      setOption((o) => {
+        const next = setHidden(o.lines, id, a);
+        return next === "needZero" ? o : { ...o, lines: next };
+      });
+      if (a === "hide") setUnhiddenIds((ids) => ids.filter((x) => x !== id));
       // a full swipe runs it with no second press (#5146): the way back is in the toast (rule 5); #5571: what is hidden the client cannot choose — said in
       // the same toast, one «Вернуть» for both
       toast.show(t(a === "show" ? "est.row.shownToast" : was.optional ? "est.row.hiddenChoiceToast" : "est.row.hiddenToast"), hideBack(was));
@@ -879,6 +886,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     }
     const d = duplicateLine(option.lines, id);
     if (!d) return;
+    if (shownAgain(option.lines.find((x) => x.id === id)!, d.lines.find((x) => x.id === d.copyId)!)) setUnhiddenIds((ids) => [...ids, d.copyId]);
     setOption((o) => ({ ...o, lines: duplicateLine(o.lines, id, () => d.copyId)?.lines ?? o.lines }));
     toast.show(t("est.row.duplicated"), localUndo(() => setOption((o) => ({ ...o, lines: dropLine(o.lines, d.copyId) }))));
   };
@@ -1018,7 +1026,11 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     });
     if (!got) return;
     setDoc((d) => putTaken(d, got.lines));
-    toast.show(t("est5569.taken"), localUndo(() => setDoc((d) => putTakenBack(d, got.lines))));
+    if (got.unhidden.length) setUnhiddenIds((ids) => [...ids, ...got.unhidden]);
+    toast.show(t("est5569.taken"), localUndo(() => {
+      setDoc((d) => putTakenBack(d, got.lines));
+      if (got.unhidden.length) setUnhiddenIds((ids) => ids.filter((x) => !got.unhidden.includes(x)));
+    }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, listHere]);
   /** «›» in «Кол-во» of a line that came from a template: the next one opens with the cursor in its «Кол-во» */

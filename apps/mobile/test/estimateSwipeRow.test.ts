@@ -83,11 +83,12 @@ describe("where an estimate row can be swiped (#5146)", () => {
     draw();
     expect(!!swipeable).toBe(swipe);
   });
-  it("a full swipe right: «Скрыть» and «Показать» (#5571: a priced line too), nothing else", () => {
-    expect(fullSwipeRuns("hide")).toBe(true);
-    expect(fullSwipeRuns("show")).toBe(true);
-    expect(fullSwipeRuns("delete")).toBe(false);
-    expect(fullSwipeRuns("replace")).toBe(false);
+  it("a full swipe right: «Скрыть» only of a $0 line, «Показать» always, nothing else", () => {
+    expect(fullSwipeRuns("hide", { unitPriceCents: 0 })).toBe(true);
+    expect(fullSwipeRuns("hide", { unitPriceCents: 100 })).toBe(false);
+    expect(fullSwipeRuns("show", { unitPriceCents: 100 })).toBe(true);
+    expect(fullSwipeRuns("delete", { unitPriceCents: 0 })).toBe(false);
+    expect(fullSwipeRuns("replace", { unitPriceCents: 0 })).toBe(false);
   });
 });
 

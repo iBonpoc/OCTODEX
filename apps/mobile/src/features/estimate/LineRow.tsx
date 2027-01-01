@@ -21,7 +21,7 @@ import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
 import { bottomFacts } from "./lineProfitWords";
-import { fullSwipeRuns, hiddenAtZero, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
+import { canHide, fullSwipeRuns, hiddenAtZero, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
@@ -108,7 +108,7 @@ export interface LineRowProps {
   catalog?: { linked: boolean };
   /** «Добавить в каталог» is in the «⋯» (not the tech's; not for a line that is in the catalog already) */
   catalogAdd?: boolean;
-  /** the estimate came from a template with this line both hidden and «на выбор клиента»: it was shown again */
+  /** a hidden line got a price not typed here (a template, the price list, a copy): the client sees it again */
   unhiddenMark?: boolean;
   /** «Кратко» / «Подробно» — how a folded row looks (the device's choice) */
   view?: RowLook;
@@ -222,10 +222,10 @@ function LineRowView(p: LineRowProps) {
   // more items (7 rows — «Удалить» out of the list's 6½, #2448) and «Переместить» opens the sheet that has both (#2450)
   const shifts: ("up" | "down")[] = acts.menu.includes("move") && p.api.shift ? ["up", "down"] : [];
   const items: MenuItem<RowAction>[] = [
-    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, testID: `est-act-${k}-${l.id}` })),
+    ...acts.menu.map((k) => ({ key: k, ...META[k], destructive: k === "delete", undoable: true, dim: k === "hide" && !canHide(l), testID: `est-act-${k}-${l.id}` })),
   ];
   const pick = (a: RowAction) => p.api.action(l.id, a);
-  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], ...(k === "replace" ? { label: t("est.row.replaceShort") } : {}), tone: k === "delete" ? "bad" : undefined, full: fullSwipeRuns(k), testID: `est-swipe-${k}-${l.id}` });
+  const swipeBtn = (k: RowAct): SwipeBtn => ({ key: k, ...META[k], ...(k === "replace" ? { label: t("est.row.replaceShort") } : {}), tone: k === "delete" ? "bad" : undefined, dim: k === "hide" && !canHide(l), full: fullSwipeRuns(k, l), testID: `est-swipe-${k}-${l.id}` });
   const f = (id: "name" | "qty" | "price" | "cost") => p.form.field(rowFieldId(l.id, id));
 
   // the line's actions for the screen reader — the folded row and the open line's head take the same
@@ -401,7 +401,7 @@ function LineRowView(p: LineRowProps) {
           {/* #5571 (founder 31.12): the eye — hide or show in one press; on the left, so the sum and the trash stay where they stood folded */}
           {acts.swipeRight.map((k) => (
             <View key={k} testID={`est-eye-${l.id}`} style={{ marginLeft: space[2], width: size.hitMin, alignItems: "center" }}>
-              <IconButton bare icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} onPress={() => p.api.action(l.id, k)} />
+              <IconButton bare icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} dim={k === "hide" && !canHide(l)} onPress={() => p.api.action(l.id, k)} />
             </View>
           ))}
           <View testID={`est-collapse-${l.id}`} style={{ flex: 1 }}>
@@ -507,7 +507,7 @@ function LineRowView(p: LineRowProps) {
       <View testID={`est-optional-toggle-${l.id}`}>
         <ToggleRow variant="row" label={t("ue.addon")} value={!!l.optional} onChange={(on) => p.api.change(l.id, { optional: on })} />
       </View>
-      {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the eye, the swipe and «⋯» (#5571: a priced one too) */}
+      {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the eye, the swipe and «⋯» (a priced one is not: they are pale, a press says why) */}
       {p.catalog?.linked ? (
         <>
           <Divider />

@@ -1082,6 +1082,7 @@ export const en: Dict = {
   "est.row.hide": "Hide from the client",
   "est.row.show": "Visible to the client",
   "est.row.hidden": "Hidden from client",
+  "est.row.hideNeedZero": "A line can be hidden when its price is $0",
   "est.row.hiddenToast": "Line hidden from the client",
   "est.row.hiddenChoiceToast": "Hidden from the client. “Client’s choice” is off: the line is in the total",
   "est.row.shownToast": "Line shown to the client",

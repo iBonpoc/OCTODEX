@@ -116,11 +116,12 @@ describe("an ordinary line of the price list", () => {
     expect(all(r.doc)[1]).toBe(all(doc)[1]);
     expect(takeFromCatalog(doc, { visited: [], catalog, module: () => undefined })).toBeNull();
   });
-  it("an expense hidden from the client takes a price — still hidden (#5571), its sum in the total; «Вернуть» — as it was", () => {
+  it("an expense hidden from the client takes a price — shown again (a hidden line has none); «Вернуть» hides it back", () => {
     const ads = item("ads", { costCents: 500 }), l = of(ads);
     expect(l.clientVisible).toBe(false);
     const doc = docOf([l]), r = go(doc, ads, { ...ads, priceCents: 900 })!;
-    expect(all(r.doc)[0]).toMatchObject({ unitPriceCents: 900, unitCostCents: 500, bundled: true });
+    expect(all(r.doc)[0]).toMatchObject({ unitPriceCents: 900, unitCostCents: 500 });
+    expect([all(r.doc)[0]!.bundled, r.unhidden]).toEqual([undefined, [l.id]]);
     expect(all(r.doc)[0]!.clientVisible).toBeUndefined();
     expect(putTakenBack(r.doc, r.lines)).toEqual(doc);
   });
@@ -210,13 +211,14 @@ describe("a line of a measurement (Gutters)", () => {
     const later = { ...second.doc, options: second.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.catalogItemId === labor.catalogItemId ? { ...l, source: { ...(l.source as object), gone: true } } : l) as CustomLine) })) };
     expect(putTakenBack(later, first.lines)).toEqual(later);
   });
-  it("hidden with no price, the list has one now — hidden still (#5571); «Вернуть» — as it was; still no price — as it was", () => {
+  it("hidden with no price, the list has one now — shown again and said, as an ordinary line; «Вернуть» hides it back; still no price — hidden", () => {
     const l = { ...labor, unitPriceCents: 0, clientVisible: false, source: { ...(labor.source as object), priceCents: 0 } } as CustomLine;
     const r = take([l], labor.catalogItemId!, { costCents: 7, priceCents: 5000 })!, now = all(r.doc)[0]!;
-    expect([now.unitPriceCents, now.unitCostCents, "clientVisible" in now, now.bundled]).toEqual([5000, 7, false, true]);
+    expect([now.unitPriceCents, now.unitCostCents, "clientVisible" in now, "bundled" in now]).toEqual([5000, 7, false, false]);
+    expect(r.unhidden).toEqual([l.id]);
     expect(putTakenBack(r.doc, r.lines)).toEqual(docOf([l]));
     const none = take([l], labor.catalogItemId!, { costCents: 7, priceCents: 0 })!;
-    expect([all(none.doc)[0]!.clientVisible, all(none.doc)[0]!.bundled]).toEqual([false, undefined]);
+    expect([all(none.doc)[0]!.clientVisible, all(none.doc)[0]!.bundled, none.unhidden]).toEqual([false, undefined, []]);
   });
   it("the price typed by hand stays and the cost comes; $0 too", () => {
     for (const costCents of [1, 0]) {

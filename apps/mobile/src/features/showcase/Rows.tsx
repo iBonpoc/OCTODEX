@@ -114,7 +114,7 @@ function LineSample() {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),
     close: () => setOpen(null),
     change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? applyPatch(l, patch) : l))),
-    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : a === "hide" || a === "show" ? setLines((ls) => setHidden(ls, id, a)) : undefined),
+    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : a === "hide" || a === "show" ? setLines((ls) => { const next = setHidden(ls, id, a); return next === "needZero" ? ls : next; }) : undefined),
     bad: () => {},
     openInCatalog: () => {},
   };
