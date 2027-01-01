@@ -2,7 +2,7 @@
  * A picture of a roof on the canvas of Gutters and what is drawn over it (#3557): the steps the specs 3560–3562 share.
  * `photoKit(h, shot)` — finders by testID, waits on a condition, a stroke between two points of the PICTURE (its own pixels, 240×520), the length window.
  */
-const { sheetGone, canvasAt, pickAttr } = require("./gutters.cjs");
+const { sheetGone, canvasAt, pickAttr, photoPlate } = require("./gutters.cjs");
 const { settle } = require("./settle.cjs");
 const { roofPng } = require("./roofPng.cjs");
 const KEY = "octo.db.v5";
@@ -55,8 +55,8 @@ exports.photoKit = (h, SHOT = ROOF) => {
     await crop(pull);
     await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the picture is on the canvas at once");
   };
-  /** «Другое фото» of «⋯», the crop as it is */
-  const otherPhoto = async () => { await choose(() => menu("Другое фото")); await crop(); };
+  /** «⋯ → Фото под чертежом → Заменить» (#5523), the crop as it is */
+  const otherPhoto = async () => { await choose(() => photoPlate(p, "Заменить")); await crop(); };
   /** a point of the picture (its own pixels, 240×520) on the screen */
   const where = (x, y) => p.getByTestId("draw-plan").locator("img").first().evaluate((i, q) => {
     const el = i.parentElement.parentElement, box = el.parentElement.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(el).transform);

@@ -6,7 +6,7 @@
  * the picked part.
  */
 const { settle } = require("../settle.cjs");
-const { enableGutters, pastDoubleTap, canvasAt, editing } = require("../gutters.cjs");
+const { enableGutters, pastDoubleTap, canvasAt, editing, binOn } = require("../gutters.cjs");
 const { planDataUri } = require("../planPng.cjs");
 const KEY = "octo.db.v5", M = "e2e5537", RED = { dark: "rgb(214, 91, 85)", light: "rgb(181, 67, 62)" };
 
@@ -70,7 +70,7 @@ exports.run = async (h) => {
     await tid("draw-delete").getByRole("button").click();
     await p.waitForFunction((x) => !document.querySelector(`[data-testid="draw-svg"] [id="bar-cap:${x}-w0:0"]`), M, { timeout: 4000 });
     h.expect(!!(await el(`${M}-w0`)), "🗑 took the End Cap, not the gutter");
-    h.expect(!!(await middle("ring-end")) && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "the bare end stays picked, 🗑 is off");
+    h.expect(!!(await middle("ring-end")) && !(await binOn(p)), "the bare end stays picked, 🗑 is off");
     await h.shot("end-bare");
   }
 

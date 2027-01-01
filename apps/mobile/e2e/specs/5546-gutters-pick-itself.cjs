@@ -87,10 +87,14 @@ exports.run = async (h) => {
 
   // the picked gutter goes, another one does not
   await load();
+  // the whole drawing opens clear of the figures under the client's name (#5523)…
+  const sum = await tid("draw-summary").boundingBox(), top = await on("w1", 0);
+  h.expect(top[1] > sum.y + sum.height, `opened: the top gutter is under the figures, not behind them (${Math.round(top[1])} > ${Math.round(sum.y + sum.height)})`);
+  // …so it is moved down here: up, and then the gutter up too, its end would go behind them by the hand
   const v0 = await on("w1", 0.6);
-  await drag(v0, 0, -40);
+  await drag(v0, 0, 40);
   const v1 = await on("w1", 0.6);
-  h.expect((await kept()).runs.length === 2 && v0[1] - v1[1] > 20, `over a gutter nobody picked: the drawing goes, no line (${v0} → ${v1})`);
+  h.expect((await kept()).runs.length === 2 && v1[1] - v0[1] > 20, `over a gutter nobody picked: the drawing goes, no line (${v0} → ${v1})`);
   await until("runs.length === 2 && runs.every((r) => r.geom.a[1] === r.geom.b[1] && [0, 300].includes(r.geom.a[1]))", "…and nothing on it moved");
   await tap(await on("w1", 0.6));
   await drag(await on("w1", 0.6), 0, -30);

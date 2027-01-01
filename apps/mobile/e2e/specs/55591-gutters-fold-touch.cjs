@@ -40,7 +40,7 @@ exports.run = async (h0, env) => {
     await h.seed(KEY, st);
     await h.go(`/module/gutters/draw?m=${M}`);
     await tid("draw-surface").waitFor({ timeout: 8000 });
-    await tid("draw-north").waitFor({ timeout: 8000 });
+    await tid("draw-summary").waitFor({ timeout: 8000 });
     await settle(p);
     await p.touchscreen.tap(...(await mid("draw-tool-line")));
     await p.waitForFunction(() => !!document.querySelector('[data-testid="draw-tool-line"] [aria-pressed="true"]'), null, { timeout: 4000 });
@@ -58,7 +58,7 @@ exports.run = async (h0, env) => {
     // every click of the page that lands on something with a testID
     await p.evaluate(() => { globalThis.__hits = []; document.addEventListener("click", (e) => { const ids = []; for (let x = e.target; x; x = x.parentElement) if (x.dataset?.testid) ids.push(x.dataset.testid); globalThis.__hits.push(ids.join(" < ")); }, true); });
     const url = p.url();
-    for (const row of ["draw-tool-line", "draw-story"]) for (const target of ["draw-done", "draw-back", "draw-north", "draw-3d-toggle", "draw-summary", "draw-checks"]) {
+    for (const row of ["draw-tool-line", "draw-story"]) for (const target of ["draw-done", "draw-back", "draw-who", "draw-summary", "draw-checks"]) {
       const at = await mid(target);
       await pastDoubleTap(p);
       await p.touchscreen.tap(...(await mid(row)));

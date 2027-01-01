@@ -84,13 +84,13 @@ exports.run = async (h) => {
     await item.click();
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
-  await who("Клиент…");
+  await who("Сменить клиента…");
   await tid("link-sheet").waitFor({ timeout: 5000 });
   await tid(`link-lead-${lead.id}`).getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return m?.leadId === lead.id && !m.propertyId; }, "relinked: the lead, no address");
   await waitFor(async () => (await tid("draw-lead").count()) === 1, "the canvas shows the lead");
   // «Клиент…» → «Отвязать (в черновики)» → a draft again
-  await who("Клиент…");
+  await who("Сменить клиента…");
   await tid("link-unlink").getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return !!m && !m.leadId && !m.propertyId; }, "unlinked: a draft");
   await waitFor(async () => (await tid("draw-to-lead").count()) === 1, "«Привязать» again");

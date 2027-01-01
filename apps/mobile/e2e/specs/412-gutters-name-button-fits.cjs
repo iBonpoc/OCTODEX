@@ -32,11 +32,9 @@ exports.run = async (h) => {
     return el ? { text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1, sw: el.scrollWidth, cw: el.clientWidth } : null;
   });
   h.expect(!!fit, "the name button has its word");
-  // #4095 (spec 33 П45): the computer (1280) has room for the founder's whole words; the phone and 820 — «Привязать»
-  const want = h.layout.width >= 1280 ? "Привязать к лиду или клиенту" : "Привязать";
-  h.expect(fit.text === want, `the name button says «${want}» (${fit.text})`);
+  // #5523: the same words on every width, in two small lines
+  h.expect(/^Привязать\s+к клиенту$/.test((await tid("draw-to-lead").getByRole("button").innerText()).trim()), `the name button says «Привязать к клиенту» (${await tid("draw-to-lead").getByRole("button").innerText()})`);
   h.expect(!fit.cut, `the word is whole, not cut with «…» (${fit.text} ${fit.sw}/${fit.cw})`);
-  // #4792: «Привязать» is 40 high on every width (it was 36 from 820)
   const toLead = await tid("draw-to-lead").first().boundingBox();
   h.expect(Math.round(toLead.height) >= 40, `«Привязать» is ≥ 40 high on every width (${Math.round(toLead.height)})`);
   // #1752 (founder 16.11: «фотоаппарат не в единой системе», «Готово другого размера»): the header's buttons are one height
@@ -47,12 +45,12 @@ exports.run = async (h) => {
     return el ? Math.round(el.getBoundingClientRect().height) : 0;
   });
   await tid("draw-done").waitFor({ timeout: 6000 });
-  const heights = { who: await plate("draw-who"), done: await plate("draw-done"), ...((await tid("draw-photos-open").count()) ? { photos: await plate("draw-photos-open") } : {}) };
+  const heights = { who: await plate("draw-who"), done: await plate("draw-done") };
   // #4750 (rule 3, founder 18.12 #4669: the main button is visible ≥ 44): the others are one height, «Готово» is the main one, 44
   const { done, ...others } = heights;
   const vals = Object.values(others);
   h.expect(vals.every((x) => x === vals[0]) && vals[0] >= 36 && done >= 44, `the header's buttons are one height, each on its plate; the main one ≥ 44 (${JSON.stringify(heights)})`);
-  if (h.layout.width <= 390) h.expect("photos" in heights, "the phone has the camera in the header");
+  h.expect((await p.getByTestId("draw-photos-btn").count()) === 0, "no camera in the header: the photos are in «⋯» (#5523)");
   await h.shot("header");
 
   await tid("draw-to-lead").getByRole("button").click();
