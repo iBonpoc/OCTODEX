@@ -7,7 +7,7 @@
 import type { Op } from "@/cloud/ops";
 import { sameClient } from "@/features/clients";
 import type { DB, Estimate, EstimateClientAt, EstimateClientOpened, ID } from "./types";
-import type { OwnedItem, Owner } from "./outboxOwner";
+import { sameRun, type OwnedItem, type Owner } from "./outboxOwner";
 
 type SaveOp = Extract<Op, { k: "estimate.save" }>;
 export const samePair = (a: EstimateClientAt, b: EstimateClientAt) => a.customerId === b.customerId && a.propertyId === b.propertyId;
@@ -62,7 +62,8 @@ export function unsentClient(prev: Pick<Estimate, "customerId" | "propertyId" | 
 const STALE_ROW = -1;
 export const isStaleVersion = (e: Pick<Estimate, "serverVersion"> | undefined): boolean => e?.serverVersion?.rowVersion === STALE_ROW;
 
-/** the later saves that go on from the client this one chose (counted for him), and the one that goes back to the first client, if any */
+/** the later saves that go on from the client this one chose (counted for him), and the one that goes back to the first client, if any. One sent
+ *  again from a card was typed before this one and does not hold it (#5618, sameRun): never of its chain */
 export function clientChain(items: readonly OwnedItem[], who: Owner | null, item: OwnedItem, db: Pick<DB, "customers"> = { customers: [] }): { later: OwnedItem[]; back?: OwnedItem } {
   const op = item.op;
   const later: OwnedItem[] = [];
@@ -70,7 +71,7 @@ export function clientChain(items: readonly OwnedItem[], who: Owner | null, item
   const first = op.clientFrom;
   let at = op.customerId;
   for (const o of items.slice(items.findIndex((x) => x.id === item.id) + 1)) {
-    if (o.op.k !== "estimate.save" || o.op.id !== op.id || !isMine(o, who)) continue;
+    if (o.op.k !== "estimate.save" || o.op.id !== op.id || !isMine(o, who) || !sameRun(o, item)) continue;
     if (!sameClient(db, at, (o.op.clientFrom ?? o.op).customerId)) break; // made with the client the server has: not of this change
     // back: from another client, or to the first address too (an edit after a change of the address alone goes on from it)
     if (sameClient(db, first.customerId, o.op.customerId) && (o.op.propertyId === first.propertyId || !sameClient(db, first.customerId, at))) return { later, back: o };

@@ -83,6 +83,20 @@ describe("unit:estimateClient — what a save says", () => {
 
 describe("unit:estimateClient — a refused change of the client", () => {
   const run = (...items: OwnedItem[]) => dropClientSave(items, me, items[0]!, db);
+  it("#5618: a save sent again from a card does not hold what was typed here: never the card of it, never «gone back», never thrown away with it", () => {
+    const again = (...x: Parameters<typeof save>): OwnedItem => ({ ...save(...x), resent: "card" });
+    for (const re of [again("2", "V", "V"), again("2", "V", "A"), again("2", "A", "A")]) {
+      const typed = save("1", "A", "V");
+      const r = run(typed, re);
+      expect([ids(r.gone), r.card.id, r.back, ids(r.items)]).toEqual([["1"], "1", undefined, ["2"]]);
+      expect(dependentsOf([typed, re], me, "1", db)).toEqual([]);
+      // the other way round: the one sent again is refused, what was typed after it stays
+      const back = run(again("1", "A", "V"), { ...re, resent: undefined });
+      expect([ids(back.gone), back.back, ids(back.items)]).toEqual([["1"], undefined, ["2"]]);
+    }
+    // the changes of one card go together
+    expect(ids(run(again("1", "A", "V"), again("2", "V", "V")).gone)).toEqual(["1", "2"]);
+  });
   it("the saves that go on from the chosen client leave with it, the card is the last of them", () => {
     const r = run(save("1", "A", "V"), save("2", "V", "V"), save("other", "A", "A", "e2"), save("3", "V", "G"), save("4", "G", "G"));
     expect(ids(r.gone)).toEqual(["1", "2", "3", "4"]);
