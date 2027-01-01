@@ -289,7 +289,7 @@ function ArcCard<K extends string>({ i, pos, geo, size, color, chosen, onPress, 
           borderRadius: radius.card,
           backgroundColor: color.hex ?? c.surf2,
           borderWidth: chosen ? component.selectedBorder : component.hairline,
-          borderColor: chosen ? c.ink : c.bdField,
+          borderColor: chosen ? c.focus : c.bdField,
         }}
       >
         <View testID={color.hex ? "arc-swatch" : "arc-swatch-empty"} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
