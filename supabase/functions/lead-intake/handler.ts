@@ -8,7 +8,7 @@
  * - POST {t, …fields}     → a request from the page /f/<token> (only from the app's own origins). The answer is ALWAYS the
  *   same {ok: true} after a minimum time, whatever the database decided (spec §3а п.1, п.9: a homeowner learns nothing about
  *   the company's leads).
- * - POST with `Authorization: Bearer gxk_…` → a webhook (Zapier / Make): no CORS, the key only in the header.
+ * - POST with `Authorization: Bearer gxk_…` → a webhook (Zapier / Make): no CORS, the key in the header or as the last part of the address (pathKey).
  *   Thumbtack's own webhook too (thumbtack.ts, #5582): the same key as the password of Basic Auth, the event in Thumbtack's shape.
  * The database finds the company by the hash of the token (sha256); the body never names a company. The IP is taken from
  * one trusted header and kept only as an HMAC with the function's secret. Nothing of the request is logged.
@@ -215,6 +215,13 @@ export function hookKey(auth: string): string {
   }
 }
 
+/** …or as the last part of the address, «…/lead-intake/gxk_…» (#5582): a service where the person pastes one link and sets up nothing else. Whoever has the
+ *  link can only add a request, as with the key; «Новый ключ» stops it. Never logged by the function */
+export function pathKey(url: string): string {
+  const last = /\/lead-intake\/([^/]+)\/?$/.exec(new URL(url).pathname)?.[1] ?? "";
+  return last.startsWith("gxk_") ? last : "";
+}
+
 async function readBody(req: Req, max = MAX_BODY): Promise<Record<string, unknown> | null> {
   const len = Number(req.header("content-length") ?? "0");
   if (len > max) return null;
@@ -231,7 +238,7 @@ async function readBody(req: Req, max = MAX_BODY): Promise<Record<string, unknow
 export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   const origin = req.header("origin");
   const auth = req.header("authorization") ?? "";
-  const key = hookKey(auth);
+  const key = hookKey(auth) || pathKey(req.url);
   const isHook = HOOK_KEY.test(key);
   const pageCors = origin && d.allowedOrigin(origin) ? cors(origin) : null;
 
@@ -257,7 +264,7 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
   }
   if (req.method !== "POST") return json(405, { ok: false, code: "method" });
 
-  // ---- a webhook: the key in the header, no browser ---------------------------------------------------------
+  // ---- a webhook: the key in the header or in the address, no browser ---------------------------------------------------------
   if (isHook) {
     if (origin) return json(403, { ok: false, code: "origin" }); // a browser never carries a webhook key
     const body = await readBody(req, MAX_HOOK_BODY);
