@@ -16,7 +16,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "@/features/intakeSettings";
 import {
-  cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkFits, linkSpent, mayMakeLink, needsLink, phaseOf, POLL_MS, refusalKey,
+  brokenWays, cameSince, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkDay, linkEnd, linkFits, linkSpent, mayMakeLink, needsLink, newLinkAsk, phaseOf, POLL_MS, refusalKey,
   spareWay, staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type SavedLink, type Way,
 } from "@/features/thumbtack";
 import { copyChecked } from "@/features/copyChecked";
@@ -30,6 +30,7 @@ import { ListGroup } from "@/ui/groupedList";
 import { GuideNote, GuidePicture, GuideStep, LinkRow, strong, WaitNote, type GuideMark } from "@/ui/guideStep";
 import { ActionRow } from "@/ui/multiValueField";
 import { useToast } from "@/ui/overlays";
+import { PickerSheet } from "@/ui/pickerSheet";
 import { Icon, T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { Card, Empty } from "@/ui/surfaces";
@@ -40,7 +41,7 @@ interface Loaded {
   signals: IntakeSignal[];
   events: IntakeEvent[];
   /** the link before each Thumbtack way in (owner / admin) */
-  old: Record<string, OldLink["state"]>;
+  old: Record<string, OldLink>;
 }
 
 export function ThumbtackScreen() {
@@ -69,6 +70,11 @@ export function ThumbtackScreen() {
   const [arrived, setArrived] = useState<IntakeSignal | null>(null);
   /** the server did not make a link: why, and the same step again — only by a press */
   const [refused, setRefused] = useState<{ why: ReturnType<typeof refusalKey>; again: () => void } | null>(null);
+  /** a way in that brings nothing while another one works: «Исправить» opens its own state */
+  const [fixId, setFixId] = useState<string | null>(null);
+  /** «Новая ссылка» with several ways in: which one; the question comes when the list is gone */
+  const [picking, setPicking] = useState(false);
+  const picked = useRef<string | null>(null);
   const latch = useRef(false);
 
   const load = useCallback(async () => {
@@ -76,7 +82,7 @@ export function ThumbtackScreen() {
     if (!cloud || !companyId || !director) return;
     try {
       const [signals, events, endpoints] = await Promise.all([listSignals(companyId), listEvents(companyId), listEndpoints(companyId)]);
-      const old = Object.fromEntries(await Promise.all(endpoints.filter(isPageWay).map(async (e) => [e.id, (await oldLink(e.id)).state] as const)));
+      const old = Object.fromEntries(await Promise.all(endpoints.filter(isPageWay).map(async (e) => [e.id, await oldLink(e.id)] as const)));
       setData({ signals, events, endpoints, old });
       setFailed(false);
     } catch {
@@ -93,9 +99,12 @@ export function ThumbtackScreen() {
   }, [load]);
 
   const mine = (data?.endpoints ?? []).filter((e) => isPageWay(e));
-  const ids = mine.map((e) => e.id);
   const signals = data?.signals ?? [];
-  const ways: Way[] = mine.map((e) => ({ id: e.id, rotatedAt: e.rotatedAt, old: data?.old[e.id] ?? "none", enabled: e.enabled }));
+  const allWays: Way[] = mine.map((e) => ({ id: e.id, rotatedAt: e.rotatedAt, old: data?.old[e.id]?.state ?? "none", enabled: e.enabled }));
+  // once it is put right the screen is about all of them again
+  const fixing = brokenWays(allWays, signals).find((w) => w.id === fixId);
+  const ways = fixing ? [fixing] : allWays;
+  const ids = ways.map((w) => w.id);
   const lastLead = lastLeadEvent(data?.events ?? [], ids);
   const leadAt = lastLead?.at ?? latestSignal(signals, ids, "lead")?.at;
   const days = staleDays(leadAt, now);
@@ -113,7 +122,7 @@ export function ThumbtackScreen() {
 
   // the first request by the saved link has come: the link leaves the phone
   const keptCame = kept ? latestSignal(signals, [kept.endpointId]) : undefined;
-  const spent = !!kept && linkSpent(kept, signals, ways);
+  const spent = !!kept && linkSpent(kept, signals, allWays);
   useEffect(() => {
     if (!spent || !keptCame || !kept) return;
     // long after it was opened — no «just came»: the screen simply says how the connection is
@@ -170,7 +179,8 @@ export function ThumbtackScreen() {
       const baseline = latestSignal(signals, [id])?.at;
       const r = await rotateEndpoint(id, { keepOld });
       setSaved({ endpointId: r.id, token: r.token, baseline });
-      setShow((was) => (was === "add" ? was : "none"));
+      // a link of a profile nothing has come by: the others work, so its link is shown as «one more profile»
+      setShow((was) => (was === "add" || (connected && !baseline) ? "add" : "none"));
       setCheck(null);
       setArrived(null);
       setNoCopy("no");
@@ -182,13 +192,14 @@ export function ThumbtackScreen() {
     }
   };
   const askNewLink = async (id: string, keepOld: boolean) => {
+    const q = newLinkAsk(data?.old[id]?.state ?? "none", keepOld);
     const yes = await ask({
-      title: t("tt.newAsk"),
-      text: t(keepOld ? "tt.lostAskText" : "tt.newAskText"),
+      title: t("tt.newAsk", { tail: linkEnd(mine.find((e) => e.id === id)) }),
+      text: t(q.text),
       testID: "tt-new-ask",
       actions: [
         { key: "no", label: t("common.cancel"), tone: "cancel" },
-        { key: "yes", label: t("tt.make"), tone: keepOld ? "primary" : "danger" },
+        { key: "yes", label: t("tt.make"), tone: q.danger ? "danger" : "primary" },
       ],
     });
     if (yes !== "yes") return;
@@ -341,7 +352,7 @@ export function ThumbtackScreen() {
 
   /** the state in words above the steps; the way out is the button at the bottom */
   const note = health === "renew" || health === "dead" || health === "viaOld" ? (
-    <GuideNote testID={`tt-note-${health}`} tone={health === "dead" ? "bad" : health === "viaOld" ? "warn" : "info"} text={t(`tt.${health}`)} />
+    <GuideNote testID={`tt-note-${health}`} tone={health === "dead" ? "bad" : health === "viaOld" ? "warn" : "info"} text={t(`tt.${health}`, { date: linkDay(data.old[wayId ?? ""]?.until ?? new Date(now).toISOString()) })} />
   ) : health === "unreadable" ? (
     <GuideNote testID="tt-note-unreadable" tone="warn" title={t("tt.unreadableTitle")} text={t("tt.unreadable")} />
   ) : null;
@@ -370,8 +381,31 @@ export function ThumbtackScreen() {
     </Card>
   );
 
+  const heads = mine.filter((e) => ids.includes(e.id));
+  const on = heads.filter((e) => e.enabled);
+  /** the links «Новая ссылка» may replace: a switched-off one is put right by «Исправить» */
+  const choice = on.length ? on : heads;
+  const aboutWay = (e: IntakeEndpoint) => {
+    const lead = lastLeadEvent(data.events, [e.id])?.at ?? latestSignal(signals, [e.id], "lead")?.at;
+    const made = t("tt.madeOn", { date: linkDay(e.rotatedAt ?? e.createdAt ?? new Date(now).toISOString()) });
+    return `${made} · ${!lead ? t("tt.leadNever") : t("tt.leadOn", { date: day(lead) === day(new Date(now).toISOString()) ? t("tt.todayWord") : linkDay(lead) })}`;
+  };
+  const broken = adding || fixing ? [] : brokenWays(allWays, signals, wayId);
+  const brokenList = broken.length ? (
+    <Card>
+      <View testID="tt-broken" style={{ gap: space[3] }}>
+        {broken.map((w) => (
+          <StatusNote key={w.id} testID={`tt-broken-${w.id}`} tone={w.enabled ? "bad" : "warn"} v="body"
+            action={{ label: t("tt.fix"), testID: `tt-fix-${w.id}`, onPress: () => { setFixId(w.id); setShow("none"); setCheck(null); setArrived(null); setNoCopy("no"); } }}>
+            {t(w.enabled ? "tt.brokenDead" : "tt.brokenOff", { tail: linkEnd(mine.find((e) => e.id === w.id)) })}
+          </StatusNote>
+        ))}
+      </View>
+    </Card>
+  ) : null;
+
   const newRow = way ? (
-    <View testID="tt-new"><ActionRow inGroup icon="refresh" tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => void askNewLink(way.id, false)} /></View>
+    <View testID="tt-new"><ActionRow inGroup icon="refresh" tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => (choice.length > 1 ? setPicking(true) : void askNewLink(way.id, false))} /></View>
   ) : null;
 
   /* ---- the panel at the bottom: a line about what is going on, and the screen's one button ---- */
@@ -400,6 +434,14 @@ export function ThumbtackScreen() {
   return (
     <GuideScreen testID="tt" title={t("tt.title")} help={help} back={back} action={dock}>
       {dialog}
+      <PickerSheet testID="tt-pick" visible={picking} search={false} title={t("tt.which")} value={null}
+        items={choice.map((e) => ({ key: e.id, label: `…${e.tokenHint}`, subtitle: aboutWay(e) }))}
+        onSelect={(id) => void (picked.current = id)} onClose={() => setPicking(false)}
+        onExited={() => {
+          const id = picked.current;
+          picked.current = null;
+          if (id) void askNewLink(id, false);
+        }} />
       <View style={{ gap: space[3] }}>
         <T tone="mut">{t(health === "off" && !latest && !replacing ? "tt.introNew" : "tt.introOn")}</T>
         {!store.online || failed ? (
@@ -410,6 +452,14 @@ export function ThumbtackScreen() {
           </Card>
         ) : null}
         {refused ? <GuideNote testID="tt-refused" tone="bad" text={t(refused.why)} /> : null}
+        {fixing ? (
+          <Card>
+            <View testID="tt-fixing" style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
+              <T v="heading" style={{ flex: 1 }}>{t("tt.fixTitle", { tail: linkEnd(way) })}</T>
+              <Button testID="tt-fix-cancel" label={t("common.cancel")} variant="secondary" onPress={() => { setFixId(null); setRefused(null); }} />
+            </View>
+          </Card>
+        ) : null}
         {note}
         {replacing ? <GuideNote testID="tt-replace" tone="info" text={t("tt.replace")} /> : null}
         {lost && way ? (
@@ -449,11 +499,13 @@ export function ThumbtackScreen() {
               </View>
             </Card>
             {stateCard}
+            {brokenList}
             <T v="caption" tone="mut">{t("tt.onlyNew")}</T>
           </>
         ) : connected ? (
           <>
             {checking ? why : stateCard}
+            {checking ? null : brokenList}
             <ListGroup testID="tt-menu" inset={space[4]}>
               <View testID="tt-show"><ActionRow inGroup icon="eye" label={show === "steps" ? t("tt.hideSteps") : t("tt.showSteps")} onPress={() => setShow(show === "steps" ? "none" : "steps")} /></View>
               <View testID="tt-add"><ActionRow inGroup icon="plus" label={t("tt.add")} onPress={addProfile} /></View>
@@ -461,6 +513,7 @@ export function ThumbtackScreen() {
             </ListGroup>
           </>
         ) : phase === "fail" && pasting ? why : null}
+        {connected || adding ? null : brokenList}
         {stepsShown ? steps : null}
       </View>
     </GuideScreen>

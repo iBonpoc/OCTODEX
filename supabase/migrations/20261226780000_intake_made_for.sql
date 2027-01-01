@@ -4,6 +4,8 @@
 -- * It is given once, when the way in is made: intake_endpoint_create(company, kind, source, made_for). intake_endpoint_set and intake_endpoint_rotate do not touch it.
 -- * The three-argument function (the app of today) stays and makes a way in without a mark. The new argument has no default: two functions never fit one call.
 -- Rule 16: a column and a function are added, no row is changed.
+set local lock_timeout = '5s';
+
 alter table public.intake_endpoints
   add column made_for text check (made_for in ('thumbtack')),
   add constraint intake_endpoints_made_for_webhook check (made_for is null or kind = 'webhook');

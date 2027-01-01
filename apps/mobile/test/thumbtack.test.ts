@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/intake", () => ({ INTAKE_URL: "https://x.test/functions/v1/lead-intake" }));
 
 import {
-  connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, needsLink, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
+  brokenWays, connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, needsLink, newLinkAsk, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
 } from "@/features/thumbtack";
 import { endpointFromRow, type IntakeSignal } from "@/features/intakeSettings";
 
@@ -112,6 +112,29 @@ describe("opening the screen never changes a key", () => {
     expect(linkFits(saved, { id: "e1", tokenHint: "zzzz" })).toBe(false);
     expect(linkFits(saved, { id: "e2", tokenHint: "abcd" })).toBe(false);
   });
+});
+
+describe("a way in beside one that works", () => {
+  const two = (more: Partial<Way>) => [way(), way({ id: "e2", ...more })];
+  const came = [sig(8), sig(5, { endpointId: "e2" })];
+  it("its link over or switched off: seen, though the other one works", () => {
+    for (const more of [{ old: "expired" as const, rotatedAt: at(6) }, { enabled: false }]) {
+      expect(of(came, two(more))).toBe("working");
+      expect(brokenWays(two(more), came, "e1").map((w) => w.id)).toEqual(["e2"]);
+    }
+  });
+  it("one that works, one nothing has ever come by, the one the state is about — not in the list", () => {
+    expect(brokenWays(two({}), came, "e1")).toEqual([]);
+    expect(brokenWays(two({ old: "works" }), came, "e1")).toEqual([]);
+    expect(brokenWays(two({ enabled: false }), [sig(8)], "e1")).toEqual([]);
+    expect(brokenWays(two({ enabled: false }), came, "e2")).toEqual([]);
+  });
+});
+it("the question before a new link: with a link before it kept or over, the present one stops at once", () => {
+  expect(newLinkAsk("none", true)).toEqual({ text: "tt.lostAskText", danger: false });
+  expect(newLinkAsk("works", true)).toEqual({ text: "tt.lastAskText", danger: true });
+  expect(newLinkAsk("expired", true)).toEqual({ text: "tt.lastAskText", danger: true });
+  expect(newLinkAsk("none", false)).toEqual({ text: "tt.newAskText", danger: true });
 });
 
 describe("the link kept on the phone", () => {

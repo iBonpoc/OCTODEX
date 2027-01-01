@@ -147,6 +147,8 @@ exports.run = async (h) => {
   server.events[0].received_at = server.signals[0].at;
   await open();
   await seen("tt-new").click();
+  await seen(`tt-pick-${server.endpoints[0].id}`).click(); // two ways in by now: which one
+  await seen("tt-new-ask").waitFor({ timeout: 5000 });
   await h.expectText(/Прежняя ссылка перестанет работать сейчас/, "asked first");
   h.expect(server.rotated.length === 0, "nothing before the yes");
   await h.shot("new-ask");

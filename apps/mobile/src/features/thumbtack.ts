@@ -4,6 +4,7 @@
  * by that link (public.intake_signals, #5588) — never by a press.
  */
 import { INTAKE_URL } from "@/cloud/intake";
+import { getZone, zonedFormat } from "./zone";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "./intakeSettings";
 
 /** Thumbtack's pages, in one place. `hooks` — where an existing webhook is changed: its address is not known yet, so the same page */
@@ -44,6 +45,20 @@ export const spareWay = <E extends Pick<IntakeEndpoint, "id" | "kind" | "madeFor
   const spare = ways.filter((e) => isPageWay(e) && e.enabled && !signals.some((s) => s.endpointId === e.id));
   return spare.find((e) => e.id === savedId) ?? spare[0];
 };
+
+/** the last characters of a link, as the server keeps them; the word joiner keeps «…a1b2» on one line */
+export const linkEnd = (e: Pick<IntakeEndpoint, "tokenHint"> | undefined) => (e?.tokenHint ? `\u2060${e.tokenHint}` : "");
+
+/** «12/31»: the day of a link in a short line, on the company's calendar */
+const LINK_DAY: Intl.DateTimeFormatOptions = { month: "numeric", day: "numeric" };
+export const linkDay = (iso: string) => zonedFormat(getZone(), LINK_DAY).format(new Date(iso));
+
+/**
+ * What the question before «a new link» says. `keepOld` — the link before works until the new one does, but the server keeps one such link only
+ * (intake_endpoint_rotate): when one is kept already, working or over, the present link stops at once.
+ */
+export const newLinkAsk = (old: OldLink["state"], keepOld: boolean) =>
+  !keepOld ? ({ text: "tt.newAskText", danger: true } as const) : old === "none" ? ({ text: "tt.lostAskText", danger: false } as const) : ({ text: "tt.lastAskText", danger: true } as const);
 
 /** the link kept on the phone is the present link of this way in (the server keeps its last characters) */
 export const linkFits = (saved: SavedLink | null, e: Pick<IntakeEndpoint, "id" | "tokenHint">): saved is SavedLink =>
@@ -153,5 +168,12 @@ export function connectionOf(x: { ways: readonly Way[]; signals: readonly Intake
   if (!x.led && !understood.some((s) => s.kind === "lead" || s.kind === "other")) return { health: "noLead", wayId: latest?.endpointId, latest };
   return { health: x.stale ? "stale" : "working", wayId: latest?.endpointId, latest };
 }
+/**
+ * The ways in that used to bring something and bring nothing now — switched off, or the link before is over and nothing came by the new one — and are
+ * not the one the state is about (`aboutId`): a way in that works does not hide them.
+ */
+export const brokenWays = (ways: readonly Way[], signals: readonly IntakeSignal[], aboutId?: string): Way[] =>
+  ways.filter((w) => w.id !== aboutId && (!w.enabled || w.old === "expired") && signals.some((s) => s.endpointId === w.id));
+
 /** the states where the new link is to be pasted */
 export const needsLink = (h: Health) => h === "off" || h === "dead" || h === "viaOld" || h === "renew";

@@ -6,6 +6,7 @@
  * The server is put in by the browser (e2e/thumbtackServer.cjs). The keys here are invented.
  */
 const { cloud, SRC } = require("../thumbtackServer.cjs");
+const { settle } = require("../settle.cjs");
 const DAY = 86_400_000;
 exports.allowConsole = [/^console: Failed to load resource: the server responded with a status of 400/];
 
@@ -116,6 +117,126 @@ exports.run = async (h) => {
   await seen("tt-working").waitFor({ timeout: 10000 });
   h.expect((await count("tt-made")) === 0 && server.made.length === 0, "the second profile is connected");
   server.rotated = [];
+
+  // ---- several ways in, and what a new link stops ----
+  const A1 = "ee582000-0000-4000-8000-0000000000a1";
+  const A2 = "ee582000-0000-4000-8000-0000000000a2";
+  const pair = async (one = {}, two = {}) => [await way({ id: A1, token_hint: "a1b2", ...one }), await way({ id: A2, token_hint: "c3d4", ...two })];
+  const clean = async () => {
+    Object.assign(server, { made: [], rotated: [], set: [], prev: {}, signals: [], events: [], refuse: "" });
+    await forget();
+  };
+  const short = (ms) => new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", timeZone: "America/Los_Angeles" }).format(new Date(ms));
+  /** the words of a part, «…» and the link's end together (linkEnd) */
+  const words = async (id) => (await seen(id).innerText()).replace(/\u2060/g, "");
+  /** a window that has come in */
+  const shotIn = async (name) => (await p.clock.runFor(600), await settle(p), await h.shot(name));
+  const mark = async (id, ago, more = {}) => ({ endpoint_id: id, kind: "lead", at: iso((await now()) - ago), by_old_link: false, ...more });
+
+  // the link before is kept or over: a new one stops the present one at once, and the question says so
+  for (const left of [20 * DAY, -DAY]) {
+    await clean();
+    server.endpoints = [await way({ rotated_at: iso((await now()) - 3600_000) })];
+    server.prev[A1] = iso((await now()) + left);
+    server.signals = [await mark(A1, 2 * DAY)];
+    await open();
+    await seen("tt-make-new").click();
+    await seen("tt-new-ask").waitFor({ timeout: 5000 });
+    const said = await words("tt-new-ask");
+    h.expect(/она перестанет работать сейчас/.test(said) && !/будет работать, пока/.test(said), `what stops is said (${said})`);
+    h.expect(/…abcd/.test(said), `which link (${said})`);
+    await shotIn(left > 0 ? "ask-middle" : "ask-middle-over");
+    untouched("before the yes");
+  }
+  // two ways in: «Новая ссылка» asks which one
+  await clean();
+  server.endpoints = await pair({}, { created_at: iso((await now()) - 10 * DAY) });
+  server.signals = [await mark(A1, 60_000), await mark(A2, 3 * DAY)];
+  server.events = [{ id: "ev1", endpoint_id: A1, received_at: server.signals[0].at, status: "accepted", lead_id: null, name: "Maria" }];
+  await open();
+  await seen("tt-new").click();
+  await seen("tt-pick").waitFor({ timeout: 5000 });
+  const list = await words("tt-pick");
+  h.expect(list.includes("…a1b2") && /последний лид сегодня/.test(list) && list.includes("…c3d4") && list.includes(`создана ${short((await now()) - 10 * DAY)}`) && list.includes(`последний лид ${short((await now()) - 3 * DAY)}`), `each link by its end, its day and its last lead (${list})`);
+  await shotIn("which");
+  await seen(`tt-pick-${A2}`).click();
+  await seen("tt-new-ask").waitFor({ timeout: 5000 });
+  h.expect(/…c3d4/.test(await words("tt-new-ask")), "the question names the link");
+  untouched("before the yes");
+  await shotIn("which-ask");
+  await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
+  await seen("tt-link").waitFor({ timeout: 10000 });
+  h.expect(server.rotated.length === 1 && server.rotated[0].p_endpoint_id === A2, `the chosen one (${JSON.stringify(server.rotated)})`);
+  // …one nothing has come by yet: its new link is shown though the other one works
+  await clean();
+  server.endpoints = await pair();
+  server.signals = [await mark(A1, 60_000)];
+  await open();
+  await seen("tt-new").click();
+  await seen(`tt-pick-${A2}`).click();
+  await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
+  await seen("tt-link").waitFor({ timeout: 10000 });
+  // …one way in: no list
+  await clean();
+  server.endpoints = [await way()];
+  server.signals = [await mark(A1, 60_000)];
+  await open();
+  await seen("tt-new").click();
+  await seen("tt-new-ask").waitFor({ timeout: 5000 });
+  h.expect((await count("tt-pick")) === 0 && /…abcd/.test(await words("tt-new-ask")), "one link: the question at once");
+  // the link before still works: until which day
+  for (const state of ["renew", "viaOld"]) {
+    await clean();
+    server.endpoints = [await way({ rotated_at: iso((await now()) - 3600_000) })];
+    server.prev[A1] = iso((await now()) + 29 * DAY);
+    server.signals = [await mark(A1, state === "renew" ? 2 * DAY : 60_000, { by_old_link: state === "viaOld" })];
+    await open();
+    await seen(`tt-note-${state}`).waitFor({ timeout: 30000 });
+    const note = await words(`tt-note-${state}`);
+    h.expect(note.includes(`Прежняя работает до ${short((await now()) + 29 * DAY)}`), `${state}: the day (${note})`);
+    await h.shot(`until-${state}`);
+  }
+  // one works, the other one brings nothing any longer: said under «Работает», «Исправить» opens it
+  await clean();
+  server.endpoints = await pair({}, { rotated_at: iso((await now()) - 31 * DAY) });
+  server.prev[A2] = iso((await now()) - DAY);
+  server.signals = [await mark(A1, 60_000), await mark(A2, 32 * DAY)];
+  await open();
+  await seen("tt-working").waitFor({ timeout: 30000 });
+  await seen(`tt-broken-${A2}`).waitFor({ timeout: 5000 });
+  h.expect((await count(`tt-broken-${A1}`)) === 0 && /…c3d4: прежняя больше не работает/.test(await words("tt-broken")), "the one that is over");
+  await h.shot("beside-dead");
+  await seen(`tt-fix-${A2}`).click();
+  await seen("tt-note-dead").waitFor({ timeout: 5000 });
+  await seen("tt-fixing").waitFor({ timeout: 5000 });
+  h.expect((await count("tt-working")) === 0 && (await count("tt-broken")) === 0, "the screen is about that one");
+  await h.shot("fix-dead");
+  await seen("tt-fix-cancel").click();
+  await seen("tt-working").waitFor({ timeout: 5000 });
+  await seen(`tt-fix-${A2}`).click();
+  await seen("tt-make-new").click();
+  await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
+  await seen("tt-link").waitFor({ timeout: 10000 });
+  h.expect(server.rotated.length === 1 && server.rotated[0].p_endpoint_id === A2, "the working one is not touched");
+  // …the first lead by it: both work
+  server.prev = {};
+  server.signals = [await mark(A1, 60_000), await mark(A2, -1000)];
+  await p.clock.runFor(5000);
+  await seen("tt-working").waitFor({ timeout: 10000 });
+  h.expect((await count("tt-fixing")) === 0 && (await count("tt-broken")) === 0, "put right");
+  // …switched off
+  await clean();
+  server.endpoints = await pair({}, { enabled: false });
+  server.signals = [await mark(A1, 60_000), await mark(A2, DAY)];
+  await open();
+  await seen(`tt-broken-${A2}`).waitFor({ timeout: 30000 });
+  h.expect(/…c3d4 выключена/.test(await words("tt-broken")), "the one that is off");
+  await h.shot("beside-off");
+  await seen(`tt-fix-${A2}`).click();
+  await seen("tt-enable").click();
+  await seen("tt-working").waitFor({ timeout: 10000 });
+  h.expect(server.set.length === 1 && server.set[0].p_endpoint_id === A2 && server.set[0].p_enabled === true && (await count("tt-broken")) === 0, "switched on again");
+  await clean();
 
   // the server refuses: named, asked once, again by a press
   server.endpoints = [];
