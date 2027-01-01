@@ -59,15 +59,19 @@ exports.run = async (h) => {
   await sheet.getByRole("button", { name: "Назад" }).click();
   await sheet.getByTestId("refund-form").waitFor({ timeout: 3000 });
   // #5562 (rule 5): a double tap on «Дальше» never reaches the money — «Вернуть» comes up under the finger and takes a press a moment later
-  await next.waitFor({ timeout: 3000 });
-  const box = await next.boundingBox();
-  await p.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2, { clickCount: 2, delay: 40 });
-  await sheet.getByTestId("refund-confirm").waitFor({ timeout: 3000 });
-  await p.waitForTimeout(900);
-  h.expect((await sheet.getByTestId("refund-confirm").count()) === 1, "a double tap stops at the confirmation");
-  h.expect((await h.db()).payments.find((x) => x.id === pay.id).amountCents === pay.amountCents, "a double tap gives no money back");
-  await sheet.getByRole("button", { name: "Назад" }).click();
-  await sheet.getByTestId("refund-form").waitFor({ timeout: 3000 });
+  // (on the phone: from 820 the window is centred and moves between the steps)
+  if (h.layout.width < 800) {
+    await next.waitFor({ timeout: 3000 });
+    const box = await next.boundingBox();
+    await p.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2, { clickCount: 2, delay: 40 });
+    await sheet.getByTestId("refund-confirm").waitFor({ timeout: 3000 });
+    // wait until «Вернуть» takes a press (a trial click waits for it), then look: the second tap did nothing
+    await sheet.getByRole("button", { name: /^Вернуть \$10(\.00)?$/ }).click({ trial: true });
+    h.expect((await sheet.getByTestId("refund-confirm").count()) === 1, "a double tap stops at the confirmation");
+    h.expect((await h.db()).payments.find((x) => x.id === pay.id).amountCents === pay.amountCents, "a double tap gives no money back");
+    await sheet.getByRole("button", { name: "Назад" }).click();
+    await sheet.getByTestId("refund-form").waitFor({ timeout: 3000 });
+  }
   await next.click();
   await sheet.getByRole("button", { name: /^Вернуть \$10(\.00)?$/ }).click();
 
