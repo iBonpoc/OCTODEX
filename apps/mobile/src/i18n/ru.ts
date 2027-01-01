@@ -5266,6 +5266,7 @@ export const ru = {
   "mod.gutters.draw.dsShort.hint": "{run}: downspout {have} из {need}",
   "mod.gutters.draw.dsShort.action": "Добавить",
   "mod.gutters.draw.dsShort.actionMany": "Добавить",
+  "mod.gutters.draw.dsShort.dismiss": "Так задумано",
   "mod.gutters.draw.dsShort.run": "Gutter {len}",
   "mod.gutters.draw.dsShort.runStory": "Gutter {len}, этаж {n}",
   "mod.gutters.draw.layersTitle": "Что показывать на чертеже",

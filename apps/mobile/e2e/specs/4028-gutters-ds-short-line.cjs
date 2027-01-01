@@ -1,6 +1,6 @@
 /**
  * e2e 4028 — #4028 / #4035 (founder 09.12: «предупреждение… сверху, но не на 2 строчки»; «нельзя закрыть… может быть, там старый даунспот»):
- * a downspout taken off — at that moment only the toast «Удалено · Вернуть», no warning; after it the warning as ONE row ~56 at the top (#5562: «Добавить» at the right, «✕» without a plate = «Оставить так», no «⋯»);
+ * a downspout taken off — at that moment only the toast «Удалено · Вернуть», no warning; after it the warning as ONE row ~56 at the top (#5562: «Добавить» at the right, «✕» without a plate = «Так задумано», no «⋯»);
  * «Оставить так» — the warning goes, the decision is kept on the gutter (`checkOk`), «Вернуть» brings the warning back. Every view.
  * Finds things by testID / stored elements; waits on what it checks (no pauses).
  */
@@ -62,8 +62,8 @@ exports.run = async (h) => {
   h.expect(/Не хватает downspout/.test(await warn.innerText()), "it says «Не хватает downspout»");
   await h.shot("warning");
 
-  // «✕» is the decision «Оставить так» — the words are its name for the screen reader (#5562)
-  await tid("draw-ds-short-dismiss").getByRole("button", { name: "Оставить так" }).click();
+  // «✕» is the decision «Так задумано» — the words are its name for the screen reader (#5562)
+  await tid("draw-ds-short-dismiss").getByRole("button", { name: "Так задумано" }).click();
   await warn.first().waitFor({ state: "detached", timeout: 5000 });
   await until((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => !e.deletedAt && e.kind === "run" && (e.attrs?.checkOk || []).some((x) => x.startsWith("ds_short:"))), KEY, "«Оставить так» kept on the gutter");
   h.expect((await els()).filter((e) => e.kind === "downspout").length === 0, "no downspout was put");

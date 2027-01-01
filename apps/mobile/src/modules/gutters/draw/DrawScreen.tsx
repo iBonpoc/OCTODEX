@@ -2792,7 +2792,7 @@ function DrawCanvas() {
             tone="warn"
             compact
             testID="draw-ds-short"
-            // #4035, #5562: one row — the title (two lines where it does not fit), «Добавить» and the «✕» = «Оставить так»; which gutter and how many are said (`hint`), not shown
+            // #4035, #5562: one row — the title (two lines where it does not fit), «Добавить» and the «✕» = «Так задумано»; which gutter and how many are said (`hint`), not shown
             title={short.length > 1 ? t("mod.gutters.draw.dsShort.titleMany", { n: short.length }) : t("mod.gutters.draw.dsShort.title")}
             // «водостоков 0 из 1», not «стоит 0» (read as a price); the story only when there is more than one, in full (design-reviewer #1570)
             hint={t("mod.gutters.draw.dsShort.hint", {
@@ -2803,7 +2803,7 @@ function DrawCanvas() {
               have: short[0]!.have,
             })}
             action={{ label: short.length > 1 ? t("mod.gutters.draw.dsShort.actionMany") : t("mod.gutters.draw.dsShort.action"), onPress: refill }}
-            dismiss={{ label: t("mod.gutters.check.ok"), onPress: keepShort }}
+            dismiss={{ label: t("mod.gutters.draw.dsShort.dismiss"), onPress: keepShort }}
           />
           </View>
         ) : null}

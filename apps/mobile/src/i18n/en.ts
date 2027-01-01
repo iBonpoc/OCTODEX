@@ -5266,6 +5266,7 @@ export const en: Dict = {
   "mod.gutters.draw.dsShort.hint": "{run}: downspouts {have} of {need}",
   "mod.gutters.draw.dsShort.action": "Add",
   "mod.gutters.draw.dsShort.actionMany": "Add",
+  "mod.gutters.draw.dsShort.dismiss": "Intended",
   "mod.gutters.draw.dsShort.run": "Gutter {len}",
   "mod.gutters.draw.dsShort.runStory": "Gutter {len}, story {n}",
   "mod.gutters.draw.layersTitle": "What to show on the drawing",
