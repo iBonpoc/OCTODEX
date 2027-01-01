@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n";
 import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button, TextField } from "./controls";
+import { ButtonPair } from "./pairs";
 import { activeFilterCount, chosenFilters, chosenLabel, filterLabel, SEARCH_FROM, searchAfter, sheetOptions, searchState, laneFilters, type FilterGroup, type FilterItem, type SearchState } from "./filterBarRules";
 import { fillStyle } from "./fill";
 import { SelectedCheck } from "./selectedCheck";
@@ -249,10 +250,13 @@ export function FilterBar<K extends string>({
           ))}
         </View>
       ))}
-      {/* #5562 (DS Б1): «Готово» across the window; «Сбросить» over it */}
-      <View style={{ gap: space[2], marginTop: space[3] }}>
-        {active > 0 && onReset ? <Button label={t("fix.filters.reset")} variant="ghost" onPress={onReset} /> : null}
-        <Button testID="filter-done" label={t("fix.filters.done")} variant="secondary" full onPress={closeSheet} />
+      {/* #5562 (DS Б1): the window's pair at its foot — «Сбросить» left of «Готово», 44; nothing chosen — «Готово» across */}
+      <View style={{ marginTop: space[3] }}>
+        <ButtonPair
+          fill
+          main={{ testID: "filter-done", label: t("fix.filters.done"), variant: "secondary", size: "bar", onPress: closeSheet }}
+          second={active > 0 && onReset ? { testID: "filter-reset", label: t("fix.filters.reset"), size: "bar", onPress: onReset } : null}
+        />
       </View>
     </Sheet>
   );
