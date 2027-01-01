@@ -259,7 +259,7 @@ export function RefundSheet({
           ) : null}
           <SheetFooter>
             <ButtonPair
-              main={{ label: busy ? t("mny.refund.busy") : t("mny.refund.do", { amount: money(amount) }), variant: "danger", disabled: busy || !online, onPress: confirm }}
+              main={{ label: busy ? t("mny.refund.busy") : t("mny.refund.do", { amount: money(amount) }), variant: "danger", armLate: true, disabled: busy || !online, onPress: confirm }}
               second={{ label: t("mny.refund.back"), variant: "secondary", disabled: busy, onPress: () => setStep("form") }}
             />
           </SheetFooter>

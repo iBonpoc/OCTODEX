@@ -321,7 +321,7 @@ export function CreditNoteSheet({
           <SheetFooter>
             <ButtonPair
               ids={{ main: "cn-do" }}
-              main={{ label: busy ? t("mny.refund.busy") : doLabel, variant: way === "refund" ? "danger" : "primary", disabled: busy || !online, onPress: confirm }}
+              main={{ label: busy ? t("mny.refund.busy") : doLabel, variant: way === "refund" ? "danger" : "primary", armLate: true, disabled: busy || !online, onPress: confirm }}
               second={{ label: t("mny.refund.back"), variant: "secondary", disabled: busy, onPress: () => setStep("form") }}
             />
           </SheetFooter>

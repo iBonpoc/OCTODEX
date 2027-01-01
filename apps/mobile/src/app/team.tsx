@@ -267,10 +267,18 @@ function InviteSheet({ member, onClose, onLink, origin }: { member: Member | nul
         ) : null}
         {sure ? <T v="body">{t("team.revokeSure")}</T> : null}
         <SheetFooter>
-          <ButtonPair
-            main={{ label: t("team.resend"), icon: "refresh", disabled: busy, onPress: resend }}
-            second={sure ? { label: t("team.revokeYes"), icon: "close", variant: "secondary", disabled: busy, onPress: revoke } : { label: t("team.revoke"), icon: "close", variant: "ghost", disabled: busy, onPress: () => setSure(true) }}
-          />
+          {/* the question has its own pair: the way back on the left, the answer on the right (DS §7.3, rule 5) */}
+          {sure ? (
+            <ButtonPair
+              main={{ label: t("team.revokeYes"), icon: "close", variant: "danger", armLate: true, disabled: busy, onPress: revoke }}
+              second={{ label: t("common.cancel"), variant: "secondary", disabled: busy, onPress: () => setSure(false) }}
+            />
+          ) : (
+            <ButtonPair
+              main={{ label: t("team.resend"), icon: "refresh", disabled: busy, onPress: resend }}
+              second={{ label: t("team.revoke"), icon: "close", variant: "ghost", disabled: busy, onPress: () => setSure(true) }}
+            />
+          )}
         </SheetFooter>
       </View>
     </Sheet>

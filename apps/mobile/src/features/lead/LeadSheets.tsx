@@ -64,8 +64,9 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
       {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
       <SheetFooter>
         <ButtonPair
-          main={{ label: t("lead.call.yes"), onPress: () => done("answered") }}
-          second={{ label: t("lead.call.no"), variant: "secondary", onPress: () => done("no_answer") }}
+          // the window comes up under the finger that pressed «Перезвонить»: a double tap records nothing (#5562)
+          main={{ label: t("lead.call.yes"), armLate: true, onPress: () => done("answered") }}
+          second={{ label: t("lead.call.no"), variant: "secondary", armLate: true, onPress: () => done("no_answer") }}
         />
       </SheetFooter>
     </Sheet>

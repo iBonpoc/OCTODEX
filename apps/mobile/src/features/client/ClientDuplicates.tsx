@@ -104,14 +104,13 @@ function MergeSheet({ here, other, onClose, visible, onExited }: { here: Custome
           <T v="body">{t("clientDup.confirm", { name: drop.name })}</T>
           {/* #3647, DS §7.3/§7.4: a confirm pair of a sheet — `ButtonPair`: «Отмена» on the left, the danger on the right (column — on top) */}
           <SheetFooter>
-            <ButtonPair main={{ label: t("clientDup.confirmYes"), variant: "danger", onPress: merge }} second={{ label: t("common.cancel"), variant: "secondary", onPress: () => setAsking(false) }} />
+            <ButtonPair main={{ label: t("clientDup.confirmYes"), variant: "danger", armLate: true, onPress: merge }} second={{ label: t("common.cancel"), variant: "secondary", onPress: () => setAsking(false) }} />
           </SheetFooter>
         </>
       ) : (
         <>
           {/* #3780 пачка 5 (DS §7.3): the decision is ONE pair — «Не дубль» (second) on the left, «Слить» (main) on the right; who may
               not merge reads why. «Открыть …» is a way to look, not a decision: a row above the pair. ✕ of the sheet closes. */}
-          {/* a third way is a row above the pair, never a third button (DS §7.3) */}
           <ActionRow
             label={t("clientDup.open", { name: other.name })}
             icon="user"

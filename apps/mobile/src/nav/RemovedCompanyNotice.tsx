@@ -68,7 +68,7 @@ export function RemovedCompanyNotice() {
             />
           ) : (
             <ButtonPair
-              main={{ testID: "removed-drop-yes", label: t("rm.yes"), icon: "trash", variant: "secondary", onPress: drop }}
+              main={{ testID: "removed-drop-yes", label: t("rm.yes"), icon: "trash", variant: "danger", armLate: true, onPress: drop }}
               second={{ testID: "removed-drop-no", label: t("rm.no"), variant: "ghost", onPress: () => setSure(false) }}
             />
           )}
