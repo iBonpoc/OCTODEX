@@ -2315,11 +2315,13 @@ function DrawCanvas() {
   const actsNow = useRef(acts);
   actsNow.current = acts;
   /** 820 / 1280: room beside the toolbar for the round buttons; none — they stand over it and the drawing is kept clear of them. Counted for ALL of them, whichever
-   *  are seen now: «Весь рисунок» coming and going must not change what «the whole» is (it would call itself back) */
-  const [turnW, setTurnW] = useState(0);
-  const floatW = turnW > 0 ? turnW + 2 * (component.button.phone + space[2]) : 0;
-  const beside = wide && place === "bottom" && floatW > 0 && lay.current.tbW > 0 && (win.width - panelSide - lay.current.tbW) / 2 >= floatW + space[3] + space[2];
-  const turnH = wide && place === "bottom" && floatW > 0 && !beside ? component.button.md + space[2] : 0;
+   *  are seen now: «Весь рисунок» coming and going must not change what «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the
+   *  words stand beside the toolbar too: over the drawing they would lie on the house and take its presses */
+  const sideRoom = wide && place === "bottom" && lay.current.tbW > 0 ? (win.width - panelSide - lay.current.tbW) / 2 - space[3] - space[2] : 0;
+  const others = 2 * (component.button.phone + space[2]);
+  const turnWords = device === "desktop" && sideRoom >= textWidth(t("mod.gutters.draw.turn90"), font.size.button, 0) + component.button.glyph + space[2] + 2 * space[4] + others;
+  const beside = turnWords || sideRoom >= component.button.phone + others;
+  const turnH = wide && place === "bottom" && lay.current.tbW > 0 && !beside ? component.button.phone + space[2] : 0;
   const covers = useMemo((): Insets => {
     const L = lay.current;
     const H = size.h;
@@ -2680,7 +2682,7 @@ function DrawCanvas() {
   const isTurned = (normAngle(turnRad) || 0) !== 0;
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
-  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH + space[2];
+  const floatB = beside ? ins.bottom + space[3] + space[2] : side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : barH - (acts && wide ? sizes.hitMin : 0) /* (they share the line with the bin, at its other end) */ + space[2];
   // the toast stands over the toolbar, its row and the round buttons over them (#5523: the figures are under the client's name, nothing has to step aside)
   const toastB = barH + (floats && !beside && !side && floatSize.h ? floatSize.h + space[2] : 0);
   useEffect(() => {
@@ -3012,6 +3014,7 @@ function DrawCanvas() {
           <ActionRow
             width={twin ? lay.current.tbW : undefined}
             tight={row}
+            start={twin && !beside}
             // 820 / 1280: the length is in the column beside — one place to edit it
             onLength={canSave && !wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
             onDelete={doDelete}
@@ -3051,7 +3054,7 @@ function DrawCanvas() {
             <View testID="draw-north"><IconButton icon="compass" iconTurn={live.r} label={t("mod.gutters.draw.northUp")} accessibilityValue={{ text: t("mod.gutters.draw.turnTop", { side: t(`mod.gutters.draw.side.${sideUp(turnRad)}`) }) }} onPress={turnNorth} /></View>
           ) : null}
           {wide ? (
-            <View testID="draw-turn" onLayout={(e) => setTurnW(Math.round(e.nativeEvent.layout.width))}>{device === "desktop" ? <Button variant="over" icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} /> : <IconButton icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} />}</View>
+            <View testID="draw-turn">{turnWords ? <Button variant="over" icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} /> : <IconButton icon="refresh" label={t("mod.gutters.draw.turn90")} onPress={turnNext} />}</View>
           ) : null}
           {away ? <View testID="draw-fit"><IconButton icon="expand" label={t("mod.gutters.draw.fit")} onPress={() => { if (size.w) setView(fit(drawing, size, turnRad)); }} /></View> : null}
         </View>

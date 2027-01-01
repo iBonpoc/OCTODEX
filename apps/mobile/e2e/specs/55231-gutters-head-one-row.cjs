@@ -68,6 +68,11 @@ exports.run = async (h) => {
 
   // the turn and the compass
   h.expect((await tid("draw-turn").count()) === (wide ? 1 : 0), "the turn by 90° — on a wide screen only");
+  {
+    const fl = (await tid("draw-float").count()) ? await box(tid("draw-float")) : null;
+    const hit = fl && await p.evaluate((f) => [...document.querySelectorAll('[data-testid="draw-svg"] [id^="run-"]')].map((e) => e.getBoundingClientRect()).some((r) => r.width + r.height > 0 && r.left < f.x + f.width && r.right > f.x && r.top < f.y + f.height && r.bottom > f.y), fl);
+    h.expect(!hit, "no round button lies on the drawing");
+  }
   if (wide) {
     await tid("draw-turn").getByRole("button").click();
     await tid("draw-north").getByRole("button").click();
