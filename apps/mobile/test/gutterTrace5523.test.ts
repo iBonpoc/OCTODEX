@@ -5,7 +5,7 @@ import { takeBackDs } from "../src/modules/gutters/canvas/dsUndo";
 import { autoDownspouts, commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { moveJoint } from "../src/modules/gutters/canvas/edit";
 import { runLengthIn } from "../src/modules/gutters/geometry";
-import { aimLen, aimTarget, aimWord, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
+import { aimLen, aimTarget, aimWord, carryPen, handOn, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
 
 const attrs = (story = 1) => ({ story }) as DrawnRun["attrs"];
 const run = (id: string, a: P, b: P, story = 1): DrawnRun => ({ id, a, b, attrs: attrs(story) });
@@ -154,6 +154,23 @@ describe("the third review of #5619: downspouts are money", () => {
     const next = autoDownspouts(made, o, undefined, true, lineOf(made, "a"));
     expect(next.downspouts.filter((x) => x.runId === "a").map((x) => x.id)).toEqual(["hand"]);
     expect(next.downspouts.filter((x) => x.runId === "z")).toHaveLength(1);
+  });
+  it("one seen on the line does not go from under the eyes when the hand puts another: only the hidden one gives way", () => {
+    const line = lineOf(L, "a"), by = { ...L.downspouts[0]!, id: "hand", atIn: 120, auto: undefined };
+    const re = (x: Drawing) => autoDownspouts(x, o, undefined, true, line);
+    const made = { ...L, downspouts: [...L.downspouts, by] } as Drawing;
+    expect(handOn(L, made, line, re).downspouts.map((x) => x.id)).toEqual([L.downspouts[0]!.id, "hand"]);
+    expect(handOn(EMPTY, made, line, re).downspouts.map((x) => x.id)).toEqual(["hand"]);
+  });
+  it("the photo's scale changed: the line goes on, the downspout of before is still that one, the new one is still to be said", () => {
+    const far = commitAuto({ ...L, runs: [...L.runs, run("b", [240, 0], [240, -480])] }, L, false, o);
+    expect(far.downspouts).toHaveLength(2);
+    const big = (d: Drawing): Drawing => ({ runs: d.runs.map((r) => ({ ...r, a: [r.a[0] * 1.02, r.a[1] * 1.02] as P, b: [r.b[0] * 1.02, r.b[1] * 1.02] as P })), downspouts: d.downspouts.map((x) => ({ ...x, id: o.newId() })) });
+    const was = big(L), now = big(far), p = carryPen(pen([240, -480], { id: "b", end: 1 }, 1, L), now, (d) => (d === L ? was : undefined))!;
+    expect(p.at).toEqual([240 * 1.02, -480 * 1.02]);
+    expect(notYet(now, p).downspouts).toHaveLength(1);
+    expect(ledStep(p.base, now, "b")?.kind).toBe("put");
+    expect(carryPen(pen([5, 5]), now, () => was)).toBeNull(); // a point alone has no place any more
   });
   it("whose step it is: the led line's or another's", () => {
     const d = { ...L, runs: [...L.runs, run("z", [0, 900], [240, 900])] }, next = { ...d, downspouts: [...d.downspouts, { ...d.downspouts[0]!, id: "new", runId: "z" }] };

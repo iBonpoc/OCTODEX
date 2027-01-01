@@ -318,6 +318,24 @@ exports.run = async (h) => {
   if (await tid("draw-line-end").count()) await tid("draw-line-end").click();
   h.expect((await agree("…and the line over")) === 1, "one downspout after «Закончить линию»");
 
+  // one that is seen stays when the hand puts another on the line led
+  await fresh();
+  await led();
+  await tid("draw-line-end").click();
+  await settle(p);
+  await move(-40, -40);
+  await move(40, 40);
+  await press("Продолжить линию");
+  await move(-60, 0);
+  await press("Поставить точку");
+  h.expect((await seen()) === 1, "an old line led on: its downspout is seen");
+  await move(70, 0);
+  await tid("draw-tool-ds").getByRole("button").click();
+  await settle(p);
+  await press("Поставить downspout");
+  await settle(p);
+  h.expect((await seen()) === 2, "the hand's beside the old one: both are there, as after the line is over");
+
   // each side of a finished corner taken by the bin and brought back: no pipe more
   for (const which of [0, 1]) {
     await fresh();
@@ -333,6 +351,25 @@ exports.run = async (h) => {
     await pressUndo(p, "Удалено");
     h.expect((await agree(`side ${which + 1} taken and brought back`)) === 1, "one downspout, as before");
   }
+
+  // the line's end taken by the bin: what came with the line is said in the same words
+  await fresh();
+  await press("Поставить точку");
+  await move(-120, 0);
+  await typed("40");
+  await tid("draw-line-end").click();
+  await settle(p);
+  await move(-40, -40);
+  await move(40, 40);
+  await press("Продолжить линию");
+  await move(3, -90);
+  await typed("30");
+  await move(-150, 0);
+  await press("Поставить точку");
+  const tail = await boxOf((await ids()).pop());
+  await p.mouse.click(tail.x + tail.width * 0.35, /* (its downspout is by the free end) */ tail.y + tail.height / 2);
+  await tid("draw-delete").getByRole("button").click();
+  await tid("toast").filter({ hasText: /Удалено · Downspout стало 2/ }).first().waitFor({ timeout: 4000 }).catch(() => { throw new Error("the bin took the line's end: its second downspout came in silence"); });
 
   // another line made longer while this one is led: its second downspout is said at once (a phone: its row has «Длина»)
   if (phone) {
@@ -414,5 +451,6 @@ exports.run = async (h) => {
     await p.mouse.click(b3.x, b3.y + b3.height / 2);
     await tid("draw-go-on").waitFor({ timeout: 4000 });
     await check("a free end picked");
+    h.expect(/End Cap/.test(await tid("draw-delete").innerText()), `a part is named in English in any language (${lang})`);
   }
 };

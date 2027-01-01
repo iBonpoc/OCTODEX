@@ -4403,6 +4403,7 @@ export const ru = {
   "mod.gutters.trace.goOn": "Продолжить точками",
   "mod.gutters.trace.goOnShort": "Продолжить",
   "mod.gutters.trace.overlap": "Линия ляжет на gutter. Укоротить его — карандашом",
+  "mod.gutters.trace.capShort": "End Cap",
   "mod.gutters.trace.addCornerShort": "Угол",
   "mod.gutters.trace.taken": "Здесь уже gutter",
   "mod.gutters.trace.addCorner": "Добавить угол",

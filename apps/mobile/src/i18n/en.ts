@@ -4403,6 +4403,7 @@ export const en: Dict = {
   "mod.gutters.trace.goOn": "Continue by points",
   "mod.gutters.trace.goOnShort": "Continue",
   "mod.gutters.trace.overlap": "The line would lie on a gutter. To shorten it, take the pencil",
+  "mod.gutters.trace.capShort": "End Cap",
   "mod.gutters.trace.addCornerShort": "Corner",
   "mod.gutters.trace.taken": "A gutter is here",
   "mod.gutters.trace.addCorner": "Add a corner",

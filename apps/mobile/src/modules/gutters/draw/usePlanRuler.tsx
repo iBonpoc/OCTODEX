@@ -38,6 +38,8 @@ export interface RulerCanvas {
   at: MutableRefObject<Underlay | undefined>;
   /** downspouts by themselves for the chains `prev` has not; null — the company's setting is off */
   withDs: ((d: Drawing, prev: Drawing) => Drawing) | null;
+  /** the photo has another scale and nothing is drawn by it: what only waits on the sheet (the first point of a line) has lost its place */
+  lost: () => void;
   /** the downspouts kept with the measurement (another phone may have put them) */
   storedDs: () => DrawnDownspout[];
   view: PlanView | null;
@@ -123,7 +125,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     }
     const n = rescale(d, was, plan);
     const k = planPer(plan) / (planPer(was) || 1);
-    if (n === d) return;
+    if (n === d) return void (Math.abs(k - 1) > 1e-9 && cv.lost());
     const on = new Set(n.runs.filter((r) => r.ph?.p === plan.photoId).map((r) => r.id));
     const mine = d.downspouts.filter((s) => s.auto && on.has(s.runId));
     const theirs = cv.storedDs().filter((s) => s.auto && on.has(s.runId));
@@ -145,6 +147,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     cv.at.current = r.underlay;
     const n = moved(d, was, r.underlay);
     if (n !== d) cv.put(n, mapHistory(hist, (x) => moved(x, was, r.underlay)));
+    else cv.lost();
     if (r.underlay.own) refit(); // the lines stood first and stay: the picture changed its size under them — all of it is shown
     else zoomBy(r.k, r.at);
     return true;

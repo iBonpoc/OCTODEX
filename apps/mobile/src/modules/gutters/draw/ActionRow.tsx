@@ -25,7 +25,7 @@ export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, wi
       {more ? <Button grow={!tight} testID={onCorner ? "draw-add-corner" : "draw-go-on"} variant="over" size={size1} label={t(onCorner ? (all ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.addCornerShort") : "mod.gutters.trace.goOnShort")} accessibilityLabel={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOn")} onPress={more} /> : null}
       </View>
       <View testID="draw-delete">
-        {deleteWord ? <Button variant="over" size={size1} icon="trash" label={both ? deleteWord : t("mod.gutters.pr.p.end_cap")} accessibilityLabel={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={onDelete} />}
+        {deleteWord ? <Button variant="over" size={size1} icon="trash" label={both ? deleteWord : t("mod.gutters.trace.capShort")} accessibilityLabel={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={onDelete} />}
       </View>
     </View>
   );

@@ -262,6 +262,37 @@ export function penBook() {
 /** the gutters whose downspouts are counted together with this one's (a corner taken apart parts them) */
 export const lineOf = (d: Drawing, runId: string): ReadonlySet<string> => new Set(chains(liveRuns(d)).find((c) => c.includes(runId)) ?? [runId]);
 
+/**
+ * A downspout put by hand on the line led (`next`; `base` — the drawing its additions are told against): the automatic one NOT SEEN on the sheet
+ * gives way to it, as the count asks (`recount`); one that is seen stays where it is — nothing goes from under the eyes in silence.
+ */
+export function handOn(base: Drawing, next: Drawing, line: ReadonlySet<string>, recount: (d: Drawing) => Drawing): Drawing {
+  const had = new Set(base.downspouts.map((x) => x.id)), own = (x: DrawnDownspout) => !!x.auto && line.has(x.runId);
+  const made = recount(next), want = made.downspouts.filter(own).length, seen = next.downspouts.filter((x) => own(x) && had.has(x.id)).length;
+  const hidden = made.downspouts.filter((x) => own(x) && !had.has(x.id)).slice(0, Math.max(0, want - seen));
+  return { ...made, downspouts: [...next.downspouts.filter((x) => !own(x) || had.has(x.id)), ...hidden] };
+}
+
+/**
+ * The line led when the photo got another scale (`to` — what a drawing of before is now): it goes on from its gutter's end; a point alone has no
+ * place any more. The automatic downspouts are put afresh then, under new names — the ones that were there before the line keep being those.
+ */
+export function carryPen(pen: Pen | null, now: Drawing, to: (d: Drawing) => Drawing | undefined): Pen | null {
+  if (!pen?.from) return null;
+  const base = to(pen.base) ?? now, line = lineOf(now, pen.from.id), left = now.downspouts.filter((x) => x.auto && line.has(x.runId));
+  const take = (fit: (x: DrawnDownspout) => boolean) => { const i = left.findIndex(fit); return i < 0 ? undefined : left.splice(i, 1)[0]!; };
+  const autos = base.downspouts.filter((x) => x.auto && line.has(x.runId)).sort((a, b) => a.atIn - b.atIn), same = new Map<string, DrawnDownspout>();
+  // the same one, else one on the same gutter, else any of this line
+  const fits: ((x: DrawnDownspout, y: DrawnDownspout) => boolean)[] = [(x, y) => y.id === x.id, (x, y) => y.runId === x.runId, () => true];
+  for (const fit of fits) {
+    for (const x of autos) {
+      const y = same.has(x.id) ? undefined : take((z) => fit(x, z));
+      if (y) same.set(x.id, y);
+    }
+  }
+  return penNow(now, { ...pen, base: { ...base, downspouts: base.downspouts.map((x) => { const y = same.get(x.id); return y ? { ...x, id: y.id } : x; }) } });
+}
+
 /** all the program did in this step it did on these gutters */
 export function onLine({ was, next }: DsStep, line: ReadonlySet<string>): boolean {
   const had = new Set(was.downspouts.map((x) => x.id)), has = new Set(next.downspouts.map((x) => x.id));

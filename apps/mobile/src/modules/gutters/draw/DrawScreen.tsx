@@ -137,7 +137,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
-import { aimWord, endsFree, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
+import { aimWord, endsFree, carryPen, handOn, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -668,8 +668,12 @@ function DrawCanvas() {
   useEffect(() => onAppLeave(flush), [flush]);
 
   /** one finished edit: history, the drawing, the save */
+  /** the last edit brought more downspouts: a toast of the edit itself, which takes the place of theirs, says them too (`alsoDs`) */
+  const putSaid = useRef(false);
+  const alsoDs = (text: string) => (putSaid.current ? `${text} · ${t("mod.gutters.draw.dsAutoCount", { n: cur.current.drawing.downspouts.length })}` : text);
   const commit = useCallback(
     (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[], /** a line led by the aim: what the program did with its downspouts is said once, when it is over (`sayLed`) */ quiet = false) => {
+      putSaid.current = false;
       const made = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
       const auto = commitAuto(made, prev, placed, autoNow());
@@ -680,9 +684,12 @@ function DrawCanvas() {
       // (the line led by the aim has them from its first side, as one by the pencil — the sheet does not draw them yet: `seen`, #5523)
       const was = penRef.current?.from ? penRef.current : null, open = !!was && !!penNow(next, was);
       // the edit took the line's end away: over with it, what came with the line is said now
-      const rest = was && !open && aiming.current ? penLine(prev, was).runs.find((id) => next.runs.some((x) => x.id === id)) : undefined;
-      const step = quiet ? null : (rest && ledStep(was!.base, next, rest)) || dsStep(prev, made, next);
-      const mute = !!step && open && aiming.current && onLine(step, lineOf(next, was!.from!.id)); // (another line's — said at once)
+      const rest = was && !open ? penLine(prev, was).runs.filter((id) => next.runs.some((x) => x.id === id)).map((id) => ledStep(was.base, next, id)).find((x) => x) : undefined;
+      const now = quiet ? null : rest || dsStep(prev, made, next);
+      const own = !!now && open && onLine(now, lineOf(next, was!.from!.id)); // (another line's — said at once)
+      const mute = own && aiming.current;
+      const step = own && !mute ? ledStep(was!.base, next, was!.from!.id) ?? now : now; // with the pencil in hand: with what the aim has put before it
+      putSaid.current = !mute && step?.kind === "put";
       if (step && !mute) announceDs.current(next.downspouts.length, step);
       // a downspout put by the program must not stand unseen: the layer of downspouts is switched on (#1246 review)
       if (next.downspouts.length > prev.downspouts.length && !cur.current.layers.ds) setLayers((x) => ({ ...x, ds: true }));
@@ -700,7 +707,7 @@ function DrawCanvas() {
       // measurement now — a reload, an update or a killed app opens this one, not a new empty one
       cur.current = { ...cur.current, drawing: shown };
       if (was && !open) { penRef.current = null; setPenKept(null); } // an edit by hand took the line's end: it is over
-      else if (was && step && !mute && !aiming.current) { penRef.current = { ...was, base: shown }; setPenKept(penRef.current); } // said already, with the pencil in hand: not once more at the end
+      else if (was && own && !mute) { penRef.current = { ...was, base: shown }; setPenKept(penRef.current); } // said already, with the pencil in hand: not once more at the end
       book.put(shown, penRef.current);
       nameIt();
       flush();
@@ -1295,11 +1302,28 @@ function DrawCanvas() {
     view, size: { ...size, top: ins.top }, turn: turnRad, uri: planUri, underlay: planU, opacity: planDim,
     lines: [...drawing.runs.map((r) => ({ a: r.a, b: r.b, color: c.drawing.story[storyOf(r.attrs.story) - 1]!, w: dt.runW })), ...(ghost ? [{ ...ghost, color: c.drawing.story[story - 1]!, w: dt.runW }] : [])],
   };
+  /** the photo got another scale: the line led, and the one of every step of «Назад», goes on in the drawing as it is now (#5523) */
+  const carryPens = (pairs: [Drawing, Drawing][], led: Pen | null) => {
+    const to = new Map(pairs), kept = pairs.map(([x, y], i) => [y, i ? (book.has(x) ? carryPen(book.at(x), y, (b) => to.get(b)) : undefined) : carryPen(led, y, (b) => to.get(b))] as const);
+    for (const [y, x] of kept) if (x !== undefined) book.put(y, x);
+    penRef.current = kept[0]![1] ?? null;
+    setPenKept(penRef.current);
+  };
   const planRuler = usePlanRuler({
     measurementId: m?.id, plan: planKept, seen: planPhoto.seen, canSave, fmt: ch.lenFormat, loupe: loupeOf,
     canvas: {
       now: () => ({ drawing: cur.current.drawing, hist: histRef.current }),
-      put: (d, h) => { if (winRef.current) saveWin(); setHist(h); cur.current = { ...cur.current, drawing: setDrawing(d) }; /* another scale: the led line goes on from its gutter's end, a point alone has no place any more */ const led = penRef.current; if (led) keepPen(led.from ? penNow(cur.current.drawing, { ...led, base: cur.current.drawing }) : null); nameIt(); flush(); },
+      put: (d, h) => {
+        if (winRef.current) saveWin();
+        const was = histRef.current, from = cur.current.drawing, led = penRef.current;
+        setHist(h);
+        const now = setDrawing(d);
+        cur.current = { ...cur.current, drawing: now };
+        carryPens([[from, now], ...was.past.map((x, i): [Drawing, Drawing] => [x, h.past[i] ?? x]), ...was.future.map((x, i): [Drawing, Drawing] => [x, h.future[i] ?? x])], led);
+        nameIt();
+        flush();
+      },
+      lost: () => { const h = histRef.current; if (!penRef.current?.from) carryPens([cur.current.drawing, ...h.past, ...h.future].map((x): [Drawing, Drawing] => [x, x]), penRef.current); },
       at: planAt,
       withDs: autoDs && canSave ? (d, prev) => followHouse(cur.current.drawing, commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() })) : null,
       storedDs: () => (m ? drawingOf(gutterData(storeRef.current.db), m.id).downspouts : []),
@@ -1718,7 +1742,7 @@ function DrawCanvas() {
     const next = splitCorner(before, f, tolIn());
     if (next === before) return;
     commit(next, before);
-    toast.show(t("mod.gutters.draw.cornerSplit.done"), localUndo(() => commit(before, cur.current.drawing, true))); // put back as it was: no recount (#1264)
+    toast.show(alsoDs(t("mod.gutters.draw.cornerSplit.done")), localUndo(() => commit(before, cur.current.drawing, true))); // put back as it was: no recount (#1264)
   };
   /** «Отсоединить Gutter N» of a joint of three (#4096, spec 33 П35): that gutter's end leaves the joint and is set back along it; the
    *  window closes (an action, as «Разъединить»: what it changed before stays, DS §7.3), the toast «Вернуть» 5 s puts it back (rule 5) */
@@ -1730,7 +1754,7 @@ function DrawCanvas() {
     const next = detachFromJoint(before, id, end, tolIn());
     if (next === before) return;
     commit(next, before);
-    toast.show(t("mod.gutters.draw.jointDetached", { n: before.runs.findIndex((r) => r.id === id) + 1 }), localUndo(() => commit(before, cur.current.drawing, true)));
+    toast.show(alsoDs(t("mod.gutters.draw.jointDetached", { n: before.runs.findIndex((r) => r.id === id) + 1 })), localUndo(() => commit(before, cur.current.drawing, true)));
   };
   /** «Удалить End Cap» / «Поставить End Cap» of the end cap's window (#3443, spec 72 §4.4): an action, as the corner's «Разъединить» —
    *  what the window changed before it stays (DS §7.3), the window closes, the toast «Вернуть» 5 s puts the cap back as it was (rule 5) */
@@ -1784,7 +1808,7 @@ function DrawCanvas() {
       const before = cur.current.drawing, next = splitCorner(before, { runs: jointEnds(before, joint) }, tolIn());
       setPickedJoint(null);
       commit(next, before);
-      toast.show(t("mod.gutters.draw.cornerSplit.done"), localUndo(() => commit(before, cur.current.drawing, true)));
+      toast.show(alsoDs(t("mod.gutters.draw.cornerSplit.done")), localUndo(() => commit(before, cur.current.drawing, true)));
       return;
     }
     // a picked corner: 🗑 takes the joint apart (crm-review #3066 №2) — the gutters stay, each with its own end cap; «Вернуть» on the toast
@@ -1812,7 +1836,7 @@ function DrawCanvas() {
     // what the program put instead of it goes as it comes back: a pipe more than before would be counted
     const had = new Set(before.downspouts.map((x) => x.id)), instead = new Set(cur.current.drawing.downspouts.filter((x) => x.auto && !had.has(x.id)).map((x) => x.id));
     // «Отменить» puts back what was deleted and keeps what was drawn since
-    toast.show(t("mod.gutters.draw.deleted"), localUndo(() => { const now = cur.current.drawing; commit(restoreRemoved({ ...now, downspouts: now.downspouts.filter((x) => !instead.has(x.id)) }, before, gone), now, true); })); // put back as it was: no recount (#1264)
+    toast.show(alsoDs(t("mod.gutters.draw.deleted")), localUndo(() => { const now = cur.current.drawing; commit(restoreRemoved({ ...now, downspouts: now.downspouts.filter((x) => !(x.auto && instead.has(x.id))) }, before, gone), now, true); })); // put back as it was: no recount (#1264)
   };
   /* ---------- tracing with the aim (#5523; spec 91 С8–С15) ---------- */
   const keepPen = (x: Pen | null) => {
@@ -1849,7 +1873,7 @@ function DrawCanvas() {
       if (next === d) return null;
       // on the line still led its automatic one is not seen: it gives way to the hand's at once (the same count as ever, for this line alone)
       const o = autoNow(), line = led?.from ? lineOf(next, led.from.id) : null;
-      commit(o && line?.has(a.run.id) && next.runs.some((x) => line.has(x.id) && x.attrs.dsAuto) ? autoDownspouts(next, o, undefined, true, line) : next, d, false, undefined, true);
+      commit(o && led && line?.has(a.run.id) && next.runs.some((x) => line.has(x.id) && x.attrs.dsAuto) ? handOn(led.base, next, line, (x) => autoDownspouts(x, o, undefined, true, line)) : next, d, false, undefined, true);
       haptics.medium();
       setFresh(id);
       if (led) setTool("line"); // the line is still led: on with it
