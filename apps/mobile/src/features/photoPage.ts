@@ -31,7 +31,7 @@ export type PhotoSign = { t: "line"; ink: PhotoInk; look: PhotoLook; opt?: true 
  *  broken between two of them, and no dot is left at its end; `b` — the row says a total */
 export const FACT_SEP = " · ";
 export interface PhotoRow { sign?: PhotoSign; title: string; note?: string; value?: string; more?: string; sub?: string; b?: true }
-/** a table; on the paper two stand side by side, a `wide` one takes the whole width */
+/** a table; on the paper two stand side by side, a `wide` one takes the whole width, its rows go two in a line: the picture gets the room they leave */
 export interface PhotoPart { title?: string; rows: PhotoRow[]; wide?: true }
 /** one layout of the drawing; `parts` — what had no place on it: another width, other words */
 export interface PhotoSheet { w: number; h: number; items: PhotoShape[]; parts?: PhotoPart[] }
@@ -153,7 +153,7 @@ const factsHtml = (s: string, a = "", b = "") => { const f = s.split(FACT_SEP); 
 const rowHtml = (r: PhotoRow) =>
   `<div class="row${r.b ? " b" : ""}">${r.sign ? `<div class="g">${signSvg(r.sign)}</div>` : ""}<div class="w"><div>${esc(r.title)}</div>${r.note ? factsHtml(r.note, "(", ")") : ""}${r.sub ? factsHtml(r.sub) : ""}</div>` +
   (r.value || r.more ? `<div class="v">${r.value ? `<div>${esc(r.value)}</div>` : ""}${r.more ? `<div class="q">${esc(r.more)}</div>` : ""}</div>` : "") + `</div>`;
-const partHtml = (p: PhotoPart) => (p.rows.length ? `<div class="p${p.wide ? " wide" : ""}">${p.title ? `<h3>${esc(p.title)}</h3>` : ""}${p.rows.map(rowHtml).join("")}</div>` : "");
+const partHtml = (p: PhotoPart) => (p.rows.length ? `<div class="p${p.wide ? " wide" : ""}">${p.title ? `<h3>${esc(p.title)}</h3>` : ""}${p.wide && p.rows.length > 1 ? `<div class="two">${p.rows.map(rowHtml).join("")}</div>` : p.rows.map(rowHtml).join("")}</div>` : "");
 
 /**
  * The page on paper, its styles — `photoCss` in the document's stylesheet. `src` — the photo cut to the drawing's frame; none (it has not come, the file is gone) — the same
@@ -188,7 +188,9 @@ const rowH = (r: PhotoRow, w: number) => {
 /** the room left for the picture on one sheet of paper with these tables and sentences */
 export function photoRoom(pg: Pick<PhotoPage, "parts" | "only" | "notes">): number {
   const half = (F.paper.w - D.colGapMm * PT_MM) / 2, q = F.paper.fs * D.lineHeight;
-  const of = (p: PhotoPart) => (p.rows.length ? (p.title ? (D.blockPadMm + D.cellPadMm) * PT_MM + q : 0) + p.rows.reduce((h, r) => h + rowH(r, p.wide ? F.paper.w : half), 0) : 0);
+  const inTwo = (p: PhotoPart) => !!p.wide && p.rows.length > 1;
+  const rowsH = (p: PhotoPart) => { const hs = p.rows.map((r) => rowH(r, p.wide && !inTwo(p) ? F.paper.w : half)); return hs.reduce((h, x, i) => h + (!inTwo(p) ? x : i % 2 ? 0 : Math.max(x, hs[i + 1] ?? 0)), 0); };
+  const of = (p: PhotoPart) => (p.rows.length ? (p.title ? (D.blockPadMm + D.cellPadMm) * PT_MM + q : 0) + rowsH(p) : 0);
   let h = D.fontPt.title * 1.2 + q + 2 * D.headingGapMm * PT_MM + (pg.only || pg.notes.length ? D.blockPadMm * PT_MM : 0), beside = 0;
   for (const s of [pg.only ?? [], pg.notes].flat()) h += wraps(s, F.paper.w, D.fontPt.body) * D.fontPt.body * D.lineHeight;
   for (const p of pg.parts) {
@@ -213,6 +215,7 @@ export const photoCss = (small: number): string => `
 .photo .ps { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; margin-top: ${mm(D.headingGapMm)}; }
 .photo .p { min-width: 0; }
 .photo .p.wide { grid-column: 1 / -1; }
+.photo .two { display: grid; grid-template-columns: 1fr 1fr; column-gap: ${mm(D.colGapMm)}; }
 .photo h3 { margin: ${mm(D.blockPadMm)} 0 0; padding-bottom: ${mm(D.cellPadMm)}; font-size: ${small}pt; font-weight: 400; color: ${D.mut}; border-bottom: ${D.rulePt}pt solid ${D.line}; }
 .photo .row { display: flex; column-gap: ${mm(D.cellPadHMm)}; padding: ${mm(D.cellPadHeadMm)} 0; border-bottom: ${D.rulePt}pt solid ${D.line}; break-inside: avoid; page-break-inside: avoid; }
 .photo .row .w { flex: 1; min-width: 0; overflow-wrap: anywhere; }

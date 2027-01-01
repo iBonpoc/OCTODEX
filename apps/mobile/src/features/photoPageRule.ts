@@ -75,7 +75,7 @@ export const brokenText = (s: string): boolean => /[\uD800-\uDFFF\u0000]/u.test(
 const broken = (v: unknown): boolean => (typeof v === "string" ? brokenText(v) : typeof v === "object" && v !== null && Object.entries(v).some(([k, x]) => brokenText(k) || broken(x)));
 
 /** two JSON values are one (a key of `undefined` is no key: it is not sent) */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
   if (!isObj(a) || !isObj(b)) return a === b;
   const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);

@@ -720,6 +720,10 @@ export interface EstimateDoc {
   /** «страницы-вложения» a module adds (a drawing of shapes, a table of words) — after the lines on /p/ and in the PDF;
    *  drawn only through features/docPages (clientPages), the server passes them through app.doc_pages (spec 33 П24.7) */
   pages?: DocAttachPage[];
+  /** #5555: how the client is shown the drawing — chosen by hand; none — over the photo of the house when it fits, else on white. Never sent to the client, with the next one */
+  drawingPage?: "none" | "scheme" | "photo";
+  /** whose picture that photo is: a map asks to be named under it */
+  drawingSource?: "google" | "own";
 }
 
 /** #5384: the head of a document as it was when the client signed it — kept by the server in the signature's record (`signed_copy`), never
