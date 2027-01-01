@@ -113,6 +113,17 @@ async function waitPastCompanyMidnight() {
       localStorage.setItem("octo.devMode.v1", JSON.stringify(o.devMode));
       localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "triage", "money", "jobs", "team", "catalog", "plan", "visits"]));
     }, { lang: "ru", role: "director", theme: layout.theme, moduleDemo: spec.moduleDemo || (/gutter/i.test(file) ? "example-off" : "off"), devMode: true, ...(spec.init || {}) });
+    // #5523: an empty canvas opens with the aim — in the specs written before it (they draw with a finger from the first moment) the pencil is pressed as soon as that canvas
+    // is there. A spec about the aim says `exports.aim = true` (55233, 55234)
+    if (!spec.aim) await ctx.addInitScript(() => {
+      const seen = new WeakSet();
+      const look = () => document.querySelectorAll('[data-testid="draw-tool-aim"] [aria-pressed="true"]').forEach((b) => {
+        if (seen.has(b) || !b.getClientRects().length) return;
+        seen.add(b);
+        b.closest('[data-testid="draw-toolbar"]')?.querySelector('[data-testid="draw-tool-line"] [role="button"]')?.click();
+      });
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+    });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));

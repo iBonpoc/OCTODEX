@@ -14,6 +14,7 @@ const base = { tool: "line" as const, pen: null, story: 1 as const, px: 1, photo
 describe("aimTarget: what holds the aim", () => {
   it("nothing drawn: the sheet's own point, a whole inch", () => expect(aimTarget(EMPTY, [10.4, 20.6], base)).toEqual({ p: [10, 21], kind: "free" }));
   it("blank sheet: a side is straight and of whole feet", () => expect(aimTarget(EMPTY, [123, 2], { ...base, pen: pen([0, 0]) })).toMatchObject({ p: [120, 0], kind: "ang" }));
+  it("the last point still under the aim: nothing holds it, the sheet is not taken a foot away", () => expect(aimTarget(EMPTY, [3, 2], { ...base, pen: pen([0, 0]) })).toEqual({ p: [3, 2], kind: "free" }));
   it("over a photo the first side is the house's own: no angle, no whole feet", () => expect(aimTarget(EMPTY, [123, 2], { ...base, photo: true, pen: pen([0, 0]) })).toEqual({ p: [123, 2], kind: "free" }));
   const one = D(run("a", [0, 0], [240, 0]));
   const led = pen([240, 0], { id: "a", end: 1 });

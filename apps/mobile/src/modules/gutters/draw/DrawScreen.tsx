@@ -310,6 +310,7 @@ function DrawCanvas() {
   /** the straight joint «Добавить угол» put in a gutter, picked: the next pull takes it */
   const [pickedJoint, setPickedJoint] = useState<P | null>(null);
   const jointNow = useRef<P | null>(null);
+  const jointHeld = useRef(false); // …and in the hand now
   const [story, setStoryN] = useState<Story>(1);
   const [selected, setSelected] = useState<string | null>(null);
   /** spec 72 §4 (#3300): a downspout just set down — its window shows the height only until «Ещё свойства ›» */
@@ -790,6 +791,7 @@ function DrawCanvas() {
       if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; } // a new touch — a pinch, a line from this end, a label — comes instead of the window a tap was about to open
       setTouching(true);
       fingerDown.current = true;
+      jointHeld.current = false;
       stopGlide.current();
       downAt.current = pt(e);
       handAt.current = e.pointerType === PointerType.MOUSE ? null : pt(e);
@@ -836,6 +838,7 @@ function DrawCanvas() {
       const j = jointNow.current;
       if (j && Math.hypot(p0[0] - j[0], p0[1] - j[1]) <= tolIn()) {
         dragRef.current = { kind: "joint", at: j, before: d, from: p0, held: [], tol: snapIn() };
+        jointHeld.current = true;
         takeTick({ kind: "joint", id: jointEnds(d, j)[0]!.id, at: j });
         return;
       }
@@ -1051,10 +1054,10 @@ function DrawCanvas() {
           dsSaid.current = false;
           commit(next, g.before, false, [plan(...pt(e))]);
           if (next !== g.before) haptics.medium(); // set down (DS §15.6) — only when something moved
-          if (g.kind === "joint" && jointNow.current) {
+          if (g.kind === "joint" && jointHeld.current) {
             // pulled aside it is a corner now: that corner is the picked one
             const two = jointEnds(g.before, g.at).map((x) => x.id), f = findCorners(next).find((k) => k.runs.every((x) => two.includes(x.id)));
-            setPickedJoint(null);
+            if (next !== g.before) setPickedJoint(null);
             if (f) setPickedCorner(f.id);
           }
           // «Желоб»: drawn on / pulled out straight from the end → its length window, as growing a gutter always did (founder 09.11)
@@ -2558,15 +2561,16 @@ function DrawCanvas() {
   // (its height is known, so what is measured is told without it in the very same layout: «Весь рисунок» never flashes as it comes)
   const actsNow = useRef(acts);
   actsNow.current = acts;
-  /** 820 / 1280: the round buttons stand on the line of the row of the picked one, over the toolbar: at the right edge of the canvas where there is room past the
-   *  row's end (the bin is there), else at the row's left end. Counted for ALL of them, whichever are seen now: «Весь рисунок» coming and going must not change what
-   *  «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the words stand past the row too. The drawing is kept clear of that line */
+  /** 820 / 1280: the round buttons stand at the right edge of the canvas: on the line of the row over the toolbar where there is room past the row's end, else over that row (#5523:
+   *  the row of the aim is as wide as the toolbar). Counted for ALL of them, whichever are seen now, and the same with the row and without it: «Весь рисунок» coming and going must
+   *  not change what «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the words stand past the row too. The drawing is kept clear of that line */
   const sideRoom = wide && place === "bottom" && lay.current.tbW > 0 ? (win.width - panelSide - lay.current.tbW) / 2 - space[3] - space[2] : 0;
   const others = 2 * (component.button.phone + space[2]);
   const turnWords = device === "desktop" && sideRoom >= textWidth(t("mod.gutters.draw.turn90"), font.size.button, 0) + component.button.glyph + space[2] + 2 * space[4] + others;
   const beside = turnWords || sideRoom >= component.button.phone + others;
+  const overRow = wide && place === "bottom" && !beside ? sizes.hitMin + space[2] : 0;
   // (a phone: the compass stands over the toolbar while the view is turned — the turned drawing is kept clear of it too)
-  const turnH = wide ? (place === "bottom" && lay.current.tbW > 0 ? sizes.hitMin : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
+  const turnH = wide ? (place === "bottom" && lay.current.tbW > 0 ? sizes.hitMin + overRow : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
   const covers = useMemo((): Insets => {
     const L = lay.current;
     const H = size.h;
@@ -3020,19 +3024,16 @@ function DrawCanvas() {
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const isTurned = (normAngle(turnRad) || 0) !== 0;
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
-  /** on the row's line, at the row's left end (820: nothing fits past its right one) */
-  const floatStart = wide && at === "bottom" && !beside && lay.current.tbW > 0;
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
-  const floatL = (win.width - panelSide - lay.current.tbW) / 2;
-  const floatB = side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : wide ? barOnly + (sizes.hitMin - component.button.phone) / 2 : barH + space[2];
+  const floatB = side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : wide ? barOnly + overRow + (sizes.hitMin - component.button.phone) / 2 : barH + space[2];
   // the toast stands over the toolbar, its row and the round buttons over them (#5523: the figures are under the client's name, nothing has to step aside)
-  const toastB = (wide && !side ? barOnly : barH) + (floats && !side && floatSize.h ? floatSize.h + space[2] : 0);
+  const toastB = (wide && !side ? barOnly + overRow : barH) + (floats && !side && floatSize.h ? floatSize.h + space[2] : 0);
   useEffect(() => {
     setFooterInset(toastB);
     return () => setFooterInset(0);
   }, [toastB]);
   /** the words of the canvas keep clear of them */
-  const compassBox = floats && floatSize.w ? { l: floatStart ? floatL : size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: floatStart ? floatL + floatSize.w : size.w - floatR, b: size.h - floatB } : null;
+  const compassBox = floats && floatSize.w ? { l: size.w - floatR - floatSize.w, t: size.h - floatB - floatSize.h, r: size.w - floatR, b: size.h - floatB } : null;
   /** #5546: the point in the hand — over a photo, under a finger, the loupe shows where it will stand */
   const inHand = view && size.w && (lifted || ghost) ? pointInHand(drawing, dragRef.current && "before" in dragRef.current ? dragRef.current.before : drawing, lifted, ghost) : null;
   const handPx = inHand && view ? toScreen(view, inHand) : null;
@@ -3264,7 +3265,7 @@ function DrawCanvas() {
           {/* «Как рисовать» (founder 18.11, #2186): the four steps while the canvas is empty; every touch goes through to the canvas.
               Between the header and the bottom column (#2195 п.5: on its side the card ran over the toolbar); a phone on its side —
               the steps in two columns, so the card fits the low canvas */}
-          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} cols={flat ? 2 : 1} action={flat ? undefined : planStart} />
+          <EmptyHelp lineIcon={lineIcon} dsIcon={dsIcon} device={helpDev} hand cols={flat ? 2 : 1} action={flat ? undefined : planStart} />
         </View>
       ) : null}
       {/* the live length beside the line being drawn (founder 09.11, #689), not at the top of the screen */}
@@ -3416,7 +3417,7 @@ function DrawCanvas() {
           onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width), hh = Math.round(e.nativeEvent.layout.height); setFloatSize((o) => (o.w === w && o.h === hh ? o : { w, h: hh })); }}
           style={{
             position: "absolute", flexDirection: "row", alignItems: "center", gap: space[2],
-            ...(floatStart ? { left: floatL } : { right: floatR + panelSide }),
+            right: floatR + panelSide,
             bottom: floatB,
           }}
         >

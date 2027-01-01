@@ -184,7 +184,8 @@ export function aimTarget(d: Drawing, p: P, o: AimIn): Aim | null {
     const x = held && from ? meet(from, held.u, body.r.a, dir(ang(body.r.a, body.r.b))) : null;
     return plain(held && x && far(x, p) < NEAR_PX * 1.4 * px ? { ...held, p: x, lined: undefined, on: true } : { p: body.q, kind: "on", on: true });
   }
-  if (!o.photo && from && !held?.lined) {
+  // (the last point is still under the aim: no side yet, nothing takes the sheet a foot away from it)
+  if (!o.photo && from && !held?.lined && far(from, p) >= Math.max(STEP_PX * px, FOOT / 2)) {
     const q = held?.p ?? p, L = Math.max(1, Math.round(far(from, q) / FOOT)) * FOOT;
     return plain({ ...(held ?? { kind: "ft" as const }), p: along(from, dir(ang(from, q)), L) });
   }
