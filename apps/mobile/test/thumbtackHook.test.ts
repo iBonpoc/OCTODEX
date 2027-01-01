@@ -75,7 +75,7 @@ describe("Thumbtack's webhook (#5582)", () => {
     for (const raw of ["", " \n"]) expect((await run(null, { raw })).res.status).toBe(200);
     expect((await run(lead())).signals).toEqual([]);
   });
-  it("#5588 what is not read is never taken in silence: a line for the journal without a word of it, 4XX, the event's name in the log", async () => {
+  it("#5588 С3: what is not read is never taken in silence: a line for the journal without a word of it, 4XX, the event's name in the log", async () => {
     const data = { customer: { phone: "747-555-0134" } };
     const bodies: [unknown, string][] = [
       [{ event: { eventType: "LeadCreatedV5" }, data }, "LeadCreatedV5"], [{ event: { eventType: "NegotiationCreated" }, data }, "NegotiationCreated"],
