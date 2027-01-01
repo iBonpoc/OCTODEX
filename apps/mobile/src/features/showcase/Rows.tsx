@@ -1,5 +1,6 @@
 import { HiddenMark } from "@/ui/dashedFrame";
 import { useState } from "react";
+import { useToast } from "@/ui/overlays";
 import { Platform, View } from "react-native";
 import { radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -101,6 +102,7 @@ function FillSample() {
  *  the open row's numbers in one row and «Сумма · прибыль · %», a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
 function LineSample() {
   const { t } = useI18n();
+  const toast = useToast();
   const form = useRequiredForm();
   const [look, setLook] = useState<RowLook>("brief");
   const [open, setOpen] = useState<string | null>(null);
@@ -114,7 +116,13 @@ function LineSample() {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),
     close: () => setOpen(null),
     change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? applyPatch(l, patch) : l))),
-    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : a === "hide" || a === "show" ? setLines((ls) => setHidden(ls, id, a)) : undefined),
+    action: (id, a) => {
+      if (a === "delete") return setLines((ls) => ls.filter((l) => l.id !== id));
+      if (a !== "hide" && a !== "show") return;
+      const next = setHidden(lines, id, a);
+      if (next === "needZero") return void toast.show(t("est.row.hideNeedZero"), undefined, { tone: "bad" });
+      setLines(next);
+    },
     bad: () => {},
     openInCatalog: () => {},
   };

@@ -1,7 +1,7 @@
 /**
  * e2e 302 — «Скрыть от клиента» и «Сохранить в каталог» в строке сметы (РС-4b-2, спека Р1 и Р3, ревью #1231), every view; by testID:
- * - «⋯ → Скрыть от клиента» (#2424: no switch in «Ещё»): of a line with a price too (#5571), «Вернуть» shows it; the folded row carries «Скрыто от клиента» in its
- *   dashed frame; a price typed into the row hidden at $0 leaves it hidden, its sum in the row; «Показать» in the menu;
+ * - «Ещё → Скрыть от клиента»: with a price the switch is pale and a press says why («Скрыть можно позицию с ценой $0»); at $0 it
+ *   hides (#2424: by «⋯ → Скрыть от клиента», no switch) — the folded row carries «Скрыто от клиента» in its dashed frame; a price typed into the hidden row shows it again, with a toast;
  * - «⋯ → Добавить в каталог» (E19, no switch): a service goes to the catalog at once at the line's price, the row gets «Открыть в
  *   каталоге», the item is gone from the menu; «Вернуть» takes it out (and the link goes) — nothing else; a material with no cost is
  *   refused with the reason in a toast, nothing goes;
@@ -26,7 +26,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
 
-  // a row with a price hides too (#5571) — from «⋯» (#2424: no switch in «Ещё»); «Вернуть»
+  // a row with a price cannot be hidden: the pale «Скрыть от клиента» in «⋯» says why when pressed (#2424: no switch in «Ещё»)
   await require("../estimateLine.cjs").press(h, "new");
   await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Courtesy check (тестовые)");
   await vis('[data-testid^="est-price-"]').first().locator("input").fill("25");
@@ -34,9 +34,7 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-hide-${id}"]`)) === 0, "«Ещё» has no switch «Скрыть от клиента» (#2424)");
   await openMenu(id);
   await tid(`est-act-hide-${id}`).click();
-  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
-  await line.undo(h);
-  await p.waitForFunction((x) => !document.querySelector(`[data-testid="sort-frame-l:${x}"]`), id, { timeout: 3000 });
+  await p.getByTestId("toast-text").filter({ hasText: /ценой \$0/ }).first().waitFor({ timeout: 3000 });
 
   // at $0 it hides; folded, the row says «Скрыто от клиента» in a dashed frame
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("0");
@@ -53,15 +51,12 @@ exports.run = async (h) => {
     h.expect(mid > fr.x && mid < fr.x + fr.width, "the frame goes around the line's «≡» too");
   }
 
-  // a price typed into the hidden row: hidden still, the sum in the row (#5571); «Показать» from «⋯»
+  // a price typed into the hidden row shows it again
   await tid(`est-line-${id}`).click();
   await vis(`[data-testid="est-price-${id}"] input`).first().fill("30");
+  // (a plain message waits behind the «Вернуть» toast of «Скрыть», DS §15.2)
+  await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 10000 });
   await line.fold(h);
-  await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
-  h.expect(/\$30\.00/.test(await tid(`est-sum-${id}`).innerText()), "hidden with a price: its sum in the row");
-  await line.menu(h, id);
-  await tid(`est-act-show-${id}`).click();
-  await p.waitForFunction((x) => !document.querySelector(`[data-testid="est-hidden-${x}"]`), id, { timeout: 3000 });
   h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "shown again: no «Скрыто от клиента»");
 
   // «Сохранить в каталог»: a service at the line's price; «Отменить» takes out that item and the link, nothing else

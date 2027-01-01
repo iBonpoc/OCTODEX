@@ -1081,6 +1081,7 @@ export const ru = {
   "est.row.hide": "Скрыть от клиента",
   "est.row.show": "Видно клиенту",
   "est.row.hidden": "Скрыто от клиента",
+  "est.row.hideNeedZero": "Скрыть можно позицию с ценой $0",
   "est.row.hiddenToast": "Позиция скрыта от клиента",
   "est.row.hiddenChoiceToast": "Скрыто от клиента. «На выбор клиента» выключено: позиция входит в «Итого»",
   "est.row.shownToast": "Позиция снова видна клиенту",

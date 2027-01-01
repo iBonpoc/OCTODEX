@@ -1,5 +1,5 @@
 /**
- * unit:hiddenPriced5571 (#5571 PR 3): a line with a price hidden from the client. Its sum stays in the total; he reads «Other materials / labor / services» with the sum, in his
+ * unit:hiddenPriced5571 (#5571 PR 3): a line with a price hidden from the client — nobody hides one any more (founder 01.01.2027), but those hidden 31.12–01.01 stay so. Its sum stays in the total; he reads «Other materials / labor / services» with the sum, in his
  * own language, and its name goes to him nowhere. Every name that must not go out has SECRET in it. Test prices.
  */
 import { readFileSync } from "node:fs";
@@ -36,7 +36,8 @@ const LINES = [
 ];
 const settings = { ...DEFAULT_SETTINGS, discount: { kind: "pct", value: "7.5" }, tax: { enabled: true, rateBps: 888, ratePpm: 88750, groups: { material: true, labor: false, service: false } }, deposit: { kind: "pct", bps: 1000 } } as unknown as EstimateDoc["settings"];
 const docOf = (lines: CustomLine[], over: Partial<CustomOption> = {}): EstimateDoc => ({ options: [{ id: "o", name: "Only", recommended: true, lines, ...over }], settings }) as EstimateDoc;
-const hide = (lines: CustomLine[]) => lines.reduce((ls, l) => (l.name.startsWith("SECRET") ? setHidden(ls, l.id, "hide") : ls), lines);
+/** as they were kept while it was allowed */
+const hide = (lines: CustomLine[]) => lines.map((l) => (l.name.startsWith("SECRET") ? { ...l, bundled: true as const } : l));
 const page = (doc: EstimateDoc, lang: DocLang = "en", status: Estimate["status"] = "sent") => {
   const db = makeSeed(), c = db.customers[0]!;
   db.customers = db.customers.map((x) => (x.id === c.id ? { ...x, people: [{ id: "m", name: "Rosa", role: "main" as const, phones: [], emails: [], language: lang }] } : x));
@@ -86,7 +87,7 @@ describe("unit:hiddenPriced5571 — what the client reads", () => {
     const hid = (over: Partial<CustomLine>) => docOf([line("Gutter"), line("glue", { name: "Sealant", ...over })]);
     expect(titleToSave("Gutter, SECRET glue", hid({ bundled: true }), "Estimate", open)).toBe("Gutter");
     expect(titleToSave("Gutter, SECRET glue", hid({ unitPriceCents: 0, clientVisible: false }), "Estimate", open)).toBe("Gutter");
-    const swapped = { ...open, options: [{ ...open.options[0]!, lines: setHidden([open.options[0]!.lines[0]!, replaceLine(open.options[0]!.lines[1]!, line("new", { name: "Sealant" }))], "glue", "hide") }] };
+    const swapped = { ...open, options: [{ ...open.options[0]!, lines: [open.options[0]!.lines[0]!, { ...replaceLine(open.options[0]!.lines[1]!, line("new", { name: "Sealant" })), bundled: true as const }] }] };
     expect(titleToSave("Gutter, SECRET glue", swapped, "Estimate", open)).toBe("Gutter");
     // renamed and read by the client: the words stay; so do words typed by a person, and a name another line he reads carries
     expect(titleToSave("Gutter, SECRET glue", hid({}), "Estimate", open)).toBe("Gutter, SECRET glue");
@@ -122,10 +123,11 @@ describe("unit:hiddenPriced5571 — a technician without prices", () => {
 });
 
 describe("unit:hiddenPriced5571 — the document kept", () => {
-  it("a draft: a priced line marked hidden the old way stays hidden; the price away — still hidden; «на выбор клиента» — shown as before", () => {
-    const d = normalizeDoc(docOf([line("a", { clientVisible: false }), line("b", { bundled: true, unitPriceCents: 0 }), line("c", { clientVisible: false, optional: true })]));
-    expect(d.doc.options[0]!.lines).toEqual([line("a", { bundled: true }), line("b", { unitPriceCents: 0, clientVisible: false }), line("c", { optional: true })]);
-    expect(d.unhidden).toEqual(["c"]);
+  it("a draft: hidden with its price — stays so, opened and saved any number of times; the price away — hidden at $0; a priced line marked the $0 way is shown", () => {
+    const d = normalizeDoc(docOf([line("a", { clientVisible: false }), line("b", { bundled: true, unitPriceCents: 0 }), line("c", { clientVisible: false, optional: true }), line("d", { bundled: true })]));
+    expect(d.doc.options[0]!.lines).toEqual([line("a"), line("b", { unitPriceCents: 0, clientVisible: false }), line("c", { optional: true }), line("d", { bundled: true })]);
+    expect(d.unhidden).toEqual(["a", "c"]);
+    expect(normalizeDoc(d.doc).doc).toBe(d.doc);
   });
   it("sent and signed without the mark: the client reads what he read, to a word; one marked the old way is shown as it was", () => {
     const old = docOf([...LINES, line("ad", { unitPriceCents: 0, clientVisible: false })]);
@@ -138,7 +140,7 @@ describe("unit:hiddenPriced5571 — the document kept", () => {
     expect(diffEstimates(side(docOf([line("a")])), side(docOf([line("a", { bundled: true })]))).lines.length + diffEstimates(side(docOf([line("a")])), side(docOf([line("a", { bundled: true })]))).other.length).toBeGreaterThan(0);
   });
   const tplOf = (lines: CustomLine[]): EstimateDoc => ({ ...docOf(lines), settings: DEFAULT_SETTINGS });
-  it("a template keeps the mark: hidden with a price — `bundled`, at $0 — as before; saved, opened in its editor, copied, and the estimate made from it", () => {
+  it("a template keeps the mark: hidden with a price — `bundled`, at $0 — as before; saved, opened in its editor, copied; an estimate made from it hides no line with a price — shown, and said on the row", () => {
     const from = tplOf([...hide(LINES), line("z", { unitPriceCents: 0, clientVisible: false }), line("ch", { optional: true })]);
     const marks = (d: EstimateDoc) => d.options[0]!.lines.map((l) => [l.name, l.unitPriceCents, !!l.bundled, l.clientVisible === false, !!l.optional]);
     const tpl = { id: "t", name: "T", doc: splitCosts(toTemplateDoc(from, true)).doc } as EstimateTemplate;
@@ -146,20 +148,19 @@ describe("unit:hiddenPriced5571 — the document kept", () => {
     expect(tpl.doc.options[0]!.lines.some((l) => l.bundled)).toBe(true);
     expect(validTemplateDoc(tpl.doc)).toBe(true);
     const made = fromTemplate(tpl.doc, [], {}, true);
-    expect([marks(made.doc), made.unhidden]).toEqual([marks(from), []]);
+    expect(marks(made.doc)).toEqual(marks(from).map(([n, p, , z, o]) => [n, p, false, z, o]));
+    expect(made.unhidden).toEqual(made.doc.options[0]!.lines.filter((l) => l.name.startsWith("SECRET")).map((l) => l.id));
     expect(marks(editedTemplate(tpl, templateForEdit(tpl, true), true)!.doc)).toEqual(marks(from));
     expect(marks(copyTemplate(tpl, "T2", true)!.doc)).toEqual(marks(from));
-    // and the client of that estimate reads no name
-    expect(JSON.stringify(clientDoc(made.doc))).not.toContain("SECRET");
   });
-  it("a template's line takes the price of today and stays hidden; no price any more — hidden at $0; one that is both hidden and «на выбор» is only hidden", () => {
+  it("a template's line hidden with a price: the price of today, and seen; no price any more — «Нет цены», an expense of ours — hidden at $0; one that is both hidden and «на выбор» is only hidden", () => {
     const item = (priceCents: number) => [{ id: "c", kind: "material", name: "N", unit: "ea", priceCents }] as never;
     const tpl = toTemplateDoc(docOf([line("a", { bundled: true, catalogItemId: "c" })]), true), first = (c: number) => fromTemplate(tpl, item(c), {}, true).doc.options[0]!.lines[0]!;
-    expect(first(777)).toMatchObject({ unitPriceCents: 777, bundled: true });
-    expect(first(0)).toMatchObject({ unitPriceCents: 0, clientVisible: false });
-    expect(first(0)).not.toHaveProperty("bundled");
+    expect([first(777), first(0)].map((l) => [l.unitPriceCents, l.bundled, l.clientVisible])).toEqual([[777, undefined, undefined], [0, undefined, undefined]]);
     expect(sendIssues(docOf([first(0)])).noPrice, "its sum is not lost in silence").toHaveLength(1);
-    expect(sendIssues(docOf([fromTemplate(tpl, [{ id: "c", kind: "service", name: "N", unit: "ea", priceCents: 0, costCents: 500 }] as never, {}, true).doc.options[0]!.lines[0]!])).noPrice, "an expense now — $0 is meant").toHaveLength(0);
+    const ours = fromTemplate(tpl, [{ id: "c", kind: "service", name: "N", unit: "ea", priceCents: 0, costCents: 500 }] as never, {}, true);
+    expect(ours.doc.options[0]!.lines[0]).toMatchObject({ unitPriceCents: 0, clientVisible: false });
+    expect([sendIssues(ours.doc).noPrice, ours.unhidden], "an expense now — $0 is meant").toEqual([[], []]);
     const both = toTemplateDoc(docOf([line("a", { bundled: true, optional: true })]), true).options[0]!.lines[0]!;
     expect(both.bundled).toBe(true);
     expect(both).not.toHaveProperty("optional");
@@ -171,10 +172,10 @@ describe("unit:hiddenPriced5571 — the document kept", () => {
     const old = docOf(LINES);
     expect(fromTemplate(old, [], {}, true).doc.options[0]!.lines.map(({ id: _i, selected: _s, ...l }) => l)).toEqual(LINES.map(({ id: _i, selected: _s, unitCostCents: _c, ...l }) => l));
   });
-  it("a technician who is not given the prices: the line stays hidden, its price is to be checked and holds the sending — never a silent $0", () => {
+  it("a technician who is not given the prices: the line is shown, its price is to be checked and holds the sending — never a silent $0", () => {
     const { doc, hidden } = docWithoutPrices({ ...docOf([]), options: [{ id: "o", name: "A", lines: [{ id: "a", name: "SECRET", group: "labor", quantity: "1", unit: "ea", bundled: true }] }] });
     const made = fromTemplate(doc as EstimateDoc, [], {}, false, false, hidden), l = made.doc.options[0]!.lines[0]!;
-    expect(l.clientVisible).toBe(false);
+    expect([l.clientVisible, l.bundled, made.unhidden]).toEqual([undefined, undefined, [l.id]]);
     expect(made.checkPrice).toEqual([l.id]);
     expect(sendIssues(made.doc).noPrice.map((x) => x.lineId)).toEqual([l.id]);
   });
@@ -183,7 +184,8 @@ describe("unit:hiddenPriced5571 — the document kept", () => {
 describe("unit:hiddenPriced5571 — a line both hidden and «на выбор клиента»", () => {
   it("the editor makes none; the server's refusal of one is said in its own words", () => {
     expect(applyPatch(line("a", { bundled: true }), { optional: true })).not.toHaveProperty("bundled");
-    expect(setHidden([line("a", { optional: true, selected: true })], "a", "hide")[0]).toEqual(line("a", { bundled: true }));
+    expect(setHidden([line("a", { optional: true, selected: true, unitPriceCents: 0 })], "a", "hide")[0]).toEqual(line("a", { unitPriceCents: 0, clientVisible: false }));
+    expect(setHidden([line("a", { optional: true, selected: true })], "a", "hide")).toBe("needZero");
     // the very words of the server
     expect(readFileSync(new URL("../../../supabase/migrations/20261226660000_bundled_lines.sql", import.meta.url), "utf8")).toContain(`'${HIDDEN_CHOICE}'`);
     const me = { userId: "u", companyId: "c" }, refused = (k: string, side: string) =>

@@ -1082,6 +1082,7 @@ export const es: Dict = {
   "est.row.hide": "Ocultar al cliente",
   "est.row.show": "Visible para el cliente",
   "est.row.hidden": "Oculto al cliente",
+  "est.row.hideNeedZero": "Una línea se puede ocultar con precio $0",
   "est.row.hiddenToast": "Partida oculta para el cliente",
   "est.row.hiddenChoiceToast": "Oculta al cliente. «A elección del cliente» se desactivó: la partida entra en el total",
   "est.row.shownToast": "La partida vuelve a ser visible para el cliente",

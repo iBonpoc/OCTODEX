@@ -7,7 +7,7 @@
  * - the job's invoice PDF prints it at the end (the module's pages, the core asks for them);
  * - the settings: «in the invoice» on by default, «in the estimate» OFF (#4495, founder #4496 «А»: one list — the lines carry the details);
  *   the company that turns it on gets the page; «in the invoice» off — the invoice PDF has no appendix.
- * - #5571: the gutter's line hidden from the client (the eye) — the page and the invoice say «Other materials» with no number, never «Gutter».
+ * - #5571: the gutter's line hidden from the client with its price (31.12–01.01 it could be; such a line stays so) — the page and the invoice say «Other materials» with no number, never «Gutter».
  */
 const { openSetPage, autoEstimateOf, skipLength, openView, enableGutters, freeLead, pickTool } = require("../gutters.cjs");
 const { estAct } = require("../estimateMenu.cjs");
@@ -95,9 +95,14 @@ exports.run = async (h) => {
   const gutter = (await db()).estimates.find((e) => e.id === eid).doc.options[0].lines.find((l) => /part=gutter(\||$)/.test(l.source?.key ?? ""));
   const named = (rows) => rows.some((r) => r.length === 3 && r[0] === "Gutter");
   h.expect(named((await pageOf()).rows), "the gutter is on the list before");
+  const kept = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  Object.assign(kept.db.estimates.find((e) => e.id === eid).doc.options[0].lines.find((l) => l.id === gutter.id), { bundled: true });
+  await h.seed("octo.db.v5", kept);
   await h.go(`/estimate/new?id=${eid}&line=${gutter.id}`);
   await line.ready(h);
-  await tid(`est-eye-${gutter.id}`).getByRole("button").click();
+  await tid(`est-hidden-${gutter.id}`).waitFor({ timeout: 5000 });
+  // saved with another edit: hidden still
+  await p.locator('[data-testid="ue-title"]').locator("input, textarea").locator("visible=true").first().fill("Gutters, kept");
   await line.editorMenu(h, "est-menu-client");
   const list = tid("est-client-view").getByTestId(`doc-page-gutters:materials:${mid}`);
   await list.getByTestId(`doc-page-gutters:materials:${mid}-toggle`).click();

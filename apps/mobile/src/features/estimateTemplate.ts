@@ -171,6 +171,16 @@ export interface FromTemplate {
  */
 export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = [], tax: TaxSettings = DEFAULT_TAX): FromTemplate {
   const checkPrice: string[] = [];
+  /** kept in the template hidden with a price (31.12–01.01): a new estimate hides no line with a price — shown, and said on the row */
+  const shown: string[] = [];
+  const seen = (l: CustomLine, was: CustomLine): CustomLine => {
+    if (!isBundled(was)) return l;
+    const { bundled: _b, ...rest } = l;
+    // no price now and it is not a forgotten one: an expense of ours, hidden at $0
+    if (!rest.unitPriceCents && !rest.source) return { ...rest, clientVisible: false };
+    shown.push(l.id);
+    return rest;
+  };
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
     id: uid(),
@@ -191,7 +201,7 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
           // the catalog's cost is today's; none there — the one the template keeps (#5516)
           const cost = catalogUnitCost(it) ?? costs[l.id];
           if (costsVisible && cost !== undefined) line.unitCostCents = cost;
-          return line;
+          return seen(line, l);
         }
         checkPrice.push(id);
       } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id) || np) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
@@ -201,14 +211,14 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
       else if (checkPrice.includes(id) && !line.unitPriceCents && !markedHidden(l) && !(costs[l.id]! > 0)) line.forgot = true;
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
-      return line;
+      return seen(line, l);
     }),
   }));
   // normalizeDoc on every entrance of a document (Р3 п.2)
   // the tax never comes from a template (founder 12.11; spec 39 §11.9 п.3, DS §8.7): it is the company's setting (`tax`, #5154), off
   // while it is not given — the client's total is then the sum of the lines
   const made = normalizeDoc({ options, settings: { ...tpl.settings, tax: { ...tax, groups: { ...tax.groups } } }, ...(tpl.note ? { note: tpl.note } : {}) });
-  return { doc: made.doc, checkPrice, unhidden: made.unhidden };
+  return { doc: made.doc, checkPrice, unhidden: [...shown, ...made.unhidden] };
 }
 
 /** what «Добавить из шаблона…» brought into an estimate: «Вернуть» takes out only these (DS §8.13, §15.2) */
