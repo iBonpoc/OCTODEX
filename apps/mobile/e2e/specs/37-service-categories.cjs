@@ -90,7 +90,7 @@ exports.run = async (h) => {
   await p.getByTestId("lead-new-estimate").locator("visible=true").first().click();
   await require("../estimateLine.cjs").addCustom(h, "Wash the driveway", "350");
   // DS: the builder's one step «Готово» saves (`ue-save`)
-  await p.getByTestId("ue-save").locator("visible=true").first().click();
+  await require("../estimateLine.cjs").save(h);
   await p.waitForFunction((lid) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.leadId === lid && e.doc), lead.id, { timeout: 8000 });
   db = await h.db();
   const est = db.estimates.find((e) => e.leadId === lead.id);

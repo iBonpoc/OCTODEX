@@ -41,7 +41,7 @@ exports.run = async (h) => {
   // С1: a draft in the red saves itself: «Готово» asks nothing — the send says it (С4)
   await start();
   await addLine(1000, 1200);
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL(savedScreen, { timeout: 8000 });
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "a draft: no window at «Готово»");
   const id = new URL(p.url()).pathname.split("/").pop();
@@ -55,17 +55,17 @@ exports.run = async (h) => {
   await h.shot("send");
 
   // С5: the same loss again (only the name changed) — «Готово» saves at once
-  await h.go(`/estimate/new?id=${id}`);
+  await line.open(h, id);
   await tid("ue-save").waitFor({ timeout: 8000 });
   await vis('[data-testid="ue-title"] input').first().fill("Gutters (renamed)");
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL(savedScreen, { timeout: 8000 });
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "the same loss: no window again");
 
   // С6: in profit — no window, saved at once
   await start();
   await addLine(1000, 600);
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL(savedScreen, { timeout: 8000 });
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "in profit: no window");
 
@@ -76,13 +76,13 @@ exports.run = async (h) => {
     Object.assign(raw.db.estimates.find((e) => e.id === id), { status: "sent", sentAt: new Date().toISOString() });
     await h.seed(DB_KEY, raw);
   }
-  await h.go(`/estimate/new?id=${id}`);
+  await line.open(h, id);
   await line.ready(h);
   const a = (await vis('[data-testid^="est-line-"]').first().getAttribute("data-testid")).replace("est-line-", "");
   await tid(`est-line-${a}`).click();
   await vis(`[data-testid="est-cost-${a}"] input`).first().fill("1300");
   await line.fold(h);
-  await tid("ue-save").click();
+  await line.save(h);
   const askBox = tid("est-loss-ask");
   await askBox.waitFor({ timeout: 3000 });
   // the text comes with the window's entering — wait for the sum itself, not the box
@@ -95,7 +95,7 @@ exports.run = async (h) => {
   await tid("est-loss-back").click();
   await p.getByTestId("est-loss-ask").waitFor({ state: "detached", timeout: 3000 });
   h.expect(/\/estimate\/new/.test(p.url()) && (await p.getByTestId(`est-line-${a}`).locator("visible=true").count()) >= 1, "«Назад»: still the editor, the line is there");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("est-loss-go").waitFor({ timeout: 3000 });
   await tid("est-loss-go").click();
   await p.waitForURL(savedScreen, { timeout: 8000 });

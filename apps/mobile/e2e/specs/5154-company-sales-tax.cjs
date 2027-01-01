@@ -105,7 +105,7 @@ exports.run = async (h) => {
   await line.wholeBar(h);
   await h.expectText(/\$217\.75/, "С2: the total $217.75");
   await h.shot("estimate-on");
-  await tid("ue-save").click();
+  await line.save(h);
   const isMine = (e) => e.customerId === "c2" && e.doc?.settings?.tax?.ratePpm === 88750;
   await p.waitForFunction(([k, f]) => (JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates ?? []).some(new Function(`return ${f}`)()), [DB, isMine.toString()], { timeout: 8000 });
   const mine = (await h.db()).estimates.find(isMine);
@@ -140,7 +140,7 @@ exports.run = async (h) => {
   await saved("s?.enabled === false && s.ratePpm === 88750");
   await newEstimate("Untaxed work", 200);
   h.expect((await count("est-tax-row")) === 0, "С4: a new estimate has no tax row");
-  await h.go(`/estimate/new?id=${mine.id}`);
+  await line.open(h, mine.id);
   await tid("est-tax-row").waitFor({ timeout: 8000 });
   h.expect((await totals.sumIs(h, "est-tax-row", "$17.75")) === "$17.75", "С4: the saved estimate keeps its tax $17.75");
   await line.wholeBar(h);
@@ -157,7 +157,7 @@ exports.run = async (h) => {
   // the phone's bigger text (1.25): the field grows with it (`ModeRow`), «10.875» is whole; the input's own text is not grown by
   // fontScale.cjs, so it is grown here
   await useFontScale(p, 1.25);
-  await h.go(`/estimate/new?id=${mine.id}`);
+  await line.open(h, mine.id);
   await tid("est-tax-row").waitFor({ timeout: 8000 });
   const big = tid("est-tax-rate").locator("input");
   await big.fill("10.875");

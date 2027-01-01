@@ -66,7 +66,7 @@ const DEBT: Record<string, number> = {
   "app/company/checklist/[id].tsx": 2,
   "app/company/intake.tsx": 3,
   "app/company/modules.tsx": 2,
-  "app/estimate/new.tsx": 3,
+  "features/estimate/EstimateBuilder.tsx": 3,
   "app/p/[token].tsx": 3,
   "app/purchase-order/[id].tsx": 2,
   "app/settings/profile.tsx": 3,

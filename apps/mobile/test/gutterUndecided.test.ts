@@ -1,4 +1,5 @@
 /** #5314: what the client has not chosen — the mark lives in the drawing, an open value is never priced, ordered or merged as a chosen one */
+import { estimateScreenSource } from "./support/estimateScreen";
 import { computeGutterParts } from "@octo/estimating-engine";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
@@ -427,7 +428,9 @@ describe("#5314 the estimate", () => {
   it("п.1: «Всё равно» of the PDF is the send's own rule", () => {
     const i = sendIssues(est(open.map((l) => (l.source!.open ? { ...l, unitPriceCents: 1200 } : l))).doc!);
     expect([i.noPrice.length, i.open.length, mayForce(i)]).toEqual([0, 1, false]);
-    expect(readFileSync("src/features/EstimateCard.tsx", "utf8")).not.toMatch(/canForce=\{pdfIssues\.noPrice/);
+    const screen = estimateScreenSource();
+    expect(screen).toContain("canForce={mayForce(pdfIssues)}");
+    expect(screen).not.toMatch(/canForce=\{pdfIssues\.noPrice/);
   });
   it("п.9, п.10: «Как у gutter» alone chooses nothing; a part of the answers says what is left", () => {
     const d = drawing(ALL_LATER);

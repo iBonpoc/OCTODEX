@@ -29,7 +29,7 @@ exports.run = async (h) => {
   doc.options = [{ ...doc.options[0], sections: undefined, lines: [L("nocost", "2", 4850), { ...L("none", "24", 0), catalogItemId: "i5169" }, L("full", "1", 13000, 10000), L("three", "3", 13000, 10000), L("loss", "2", 8000, 9500)] }];
   raw.db.estimates.push({ ...base, id: "e-5169", number: "EST-5169", title: "5169", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
-  await h.go("/estimate/new?id=e-5169");
+  await line.open(h, "e-5169");
   await tid("est-line-full").waitFor({ timeout: 8000 });
 
   /* folded: the figures, the loss, what is missing */
@@ -109,7 +109,7 @@ exports.run = async (h) => {
   his.db.estimates.find((e) => e.id === "e-5169").createdBy = his.db.me;
   await h.seed("octo.db.v5", his);
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/new?id=e-5169");
+  await line.open(h, "e-5169");
   await tid("est-line-full").waitFor({ timeout: 8000 });
   h.expect((await count('[data-testid^="est-profit-"], [data-testid^="est-nocost-"]')) === 0, "the technician: no profit, no missing cost");
   h.expect(!/прибыль|наценка|маржа|себестоимост/i.test(await vis('[data-testid^="est-line-"]').allInnerTexts().then((x) => x.join(" "))), "the technician: no such words in the lines"); // i18n-old: ok — these words must be gone
@@ -126,7 +126,7 @@ exports.run = async (h) => {
   raw.db.estimates.push({ ...base, id: "e-5169l", number: "EST-5170", title: "5170", status: "draft", approval: undefined, countersign: undefined, doc: long });
   await h.seed("octo.db.v5", raw);
   if (h.layout.width < 820) await p.setViewportSize({ width: 375, height: 844 });
-  await h.go("/estimate/new?id=e-5169l");
+  await line.open(h, "e-5169l");
   await tid("est-line-b1").waitFor({ timeout: 8000 });
   const cut = (sel) => p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).flatMap((e) => [e, ...e.querySelectorAll("*")]).filter((x) => x.scrollHeight > x.clientHeight + 2 && getComputedStyle(x).webkitLineClamp !== "none" || (x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis")).map((x) => x.textContent), sel);
   const lost = await cut('[data-testid^="est-title-"], [data-testid^="est-times-"], [data-testid^="est-var-total-"]');

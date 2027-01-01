@@ -102,7 +102,7 @@ exports.run = async (h) => {
   // the editor is open, the price list changes on another phone: nothing under his hands, «Готово» meets no other version
   const priced = ours(await est(eid)).filter((l) => l.group === "material" && l.catalogItemId && l.id !== hand && l.unitCostCents);
   const [mine, other] = priced;
-  await h.go(`/estimate/new?id=${eid}`);
+  await line.open(h, eid);
   await tid(`est-line-${mine.id}`).waitFor({ timeout: 8000 });
   const far = await state();
   for (const it of far.db.catalog) if (priced.some((l) => l.catalogItemId === it.id)) { it.costCents = (it.costCents || 0) + 500; it.priceCents = (it.priceCents || 0) + 500; }

@@ -75,7 +75,7 @@ exports.run = async (h) => {
   // a signed estimate: the page as it was signed
   const signed = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.approval && e.doc)?.id);
   if (signed) {
-    await h.go(`/estimate/new?id=${signed}`);
+    await line.open(h, signed);
     await line.editorMenu(h, "est-menu-client");
     await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 5000 });
     h.expect((await tid("est-client-view").getByTestId("portal-sign").count()) === 0, "signed: no signature block to fill");

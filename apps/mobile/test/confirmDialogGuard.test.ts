@@ -21,7 +21,7 @@ describe("design system: ConfirmDialog (DS Б3, #2381)", () => {
     expect(src).not.toMatch(/<Pressable[^>]*onPress/);
   });
   it("the estimate editor asks with useConfirm; a refused save keeps the edits and says so", () => {
-    const src = read("src", "app", "estimate", "new.tsx");
+    const src = read("src", "features", "estimate", "EstimateBuilder.tsx");
     expect(src).toMatch(/const \[dialog, ask\] = useConfirm\(\)/);
     expect(src).toMatch(/if \(!done\) \{[\s\S]{0,200}k1\.refused/);
   });

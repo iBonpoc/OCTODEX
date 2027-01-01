@@ -42,7 +42,7 @@ exports.run = async (h) => {
   db.db.estimates.find((x) => x.id === "e4").doc.settings.tax = { enabled: true, rateBps: 950, groups: { service: false, labor: false, material: true } };
   await h.seed("octo.db.v5", db);
   await h.seed("octo.lang.v1", "es");
-  await h.go("/estimate/new?id=e4");
+  await line.open(h, "e4");
   await shown("est-bar-total-sum").first().waitFor({ timeout: 8000 });
   await settle(p);
   const [caption, sum, add] = [await box("est-bar-total-caption"), await box("est-bar-total-sum"), await box("est-add")];

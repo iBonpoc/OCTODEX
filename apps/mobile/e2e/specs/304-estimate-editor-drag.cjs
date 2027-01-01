@@ -186,7 +186,7 @@ exports.run = async (h) => {
   // three lines of the measurement in its section (#4839): carried inside it
   for (let i = 0; i < 3; i++) o0.lines[i] = { ...o0.lines[i], sectionId: "MOD", source: { module: "gutters", key: `run${i}` } };
   await h.seed("octo.db.v5", raw2);
-  await h.go(`/estimate/new?id=${est.id}`);
+  await line.open(h, est.id);
   await require("../estimateLine.cjs").ready(h);
   const modLine = o0.lines[0].id;
   await p.getByTestId(`sort-handle-l:${modLine}`).first().waitFor({ timeout: 5000 }); // the module's line has its handle (#4839: it is carried inside its section)

@@ -88,13 +88,13 @@ describe("#869 the fields use the shared reading (source guard)", () => {
     }
   });
   it("#3325: the estimate's discount and deposit in % — a ceiling and the words under the row, no quiet cut; the $ fields say it too", () => {
-    const s = src("app/estimate/new.tsx");
+    const s = src("features/estimate/EstimateBuilder.tsx");
     expect(s).not.toMatch(/Math\.min\(b, 10000\)/);
     expect(s.match(/<PctField unit [^>]*maxBps=\{10000\}[^>]*onTyped=/g)?.length).toBe(2);
     expect(s.match(/<MoneyField unit [^>]*onTyped=/g)?.length).toBe(2);
   });
   it("#5051: the estimate stops «Отправить», «Готово» and «Сохранить шаблон» before anything else they do", () => {
-    const s = src("app/estimate/new.tsx");
+    const s = src("features/estimate/EstimateBuilder.tsx");
     expect(s).toMatch(/const save = async \([^)]*\) => \{\n(\s*\/\/[^\n]*\n)*\s*if \(stopTyped\(send \? "send" : "save"\)\) return;/);
     expect(s).toMatch(/const saveTemplate = \(\) => \{\n\s*if \(!tplEdit \|\| stopTyped\("save"\)\) return;/);
   });

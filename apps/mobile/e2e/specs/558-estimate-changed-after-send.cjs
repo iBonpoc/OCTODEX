@@ -10,11 +10,11 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const est = async () => ((await h.db()).estimates || []).find((e) => e.id === "e6");
 
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
   h.expect((await est()).status === "sent", "EST-0006 is sent");
   await tid("ue-title").locator("input, textarea").first().fill("Carpet, railing, bulb, haul-away · 558");
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(() => !/\/estimate\/new/.test(location.pathname), null, { timeout: 8000 });
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).find((e) => e.id === "e6")?.status === "draft", null, { timeout: 8000 });
   const after = await est();
@@ -40,7 +40,7 @@ exports.run = async (h) => {
   }
   await h.shot("changed-after-send");
 
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   await tid("est-bar-send").waitFor({ timeout: 8000 });
   h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", `the editor: «Отправить снова» (${(await tid("est-bar-send").innerText()).trim()})`);
 };

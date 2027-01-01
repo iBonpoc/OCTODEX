@@ -46,7 +46,7 @@ exports.run = async (h) => {
   };
 
   // 030: the estimate editor, the names wrap, the sums keep their width
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   for (const [id, name] of Object.entries(NAMES)) {
     await whole(`est-title-${id}`, name, `030 line name ${id}`);
     await whole(`est-sum-${id}`, undefined, `030 line sum ${id}`);

@@ -114,7 +114,7 @@ exports.run = async (h, { BASE }) => {
   const qty = () => p.locator(`[data-testid="est-qty-${LINE}"] input`).locator("visible=true").first();
   const has = (v) => p.waitForFunction(([i, x]) => [...document.querySelectorAll(`[data-testid="est-qty-${i}"] input`)].some((el) => el.offsetParent && el.value === x), [LINE, String(v)], { timeout: 15_000 });
   const openLine = async (v) => {
-    await h.go(`/estimate/new?id=${EST}`);
+    await line.open(h, EST);
     await tid(`est-line-${LINE}`).click({ timeout: 15_000 });
     await has(v);
     await settle(p);
@@ -139,7 +139,7 @@ exports.run = async (h, { BASE }) => {
   const overCard = async () => {
     await h.go(`/estimate/${EST}`);
     await tid("estimate-head-status").waitFor({ timeout: 15_000 });
-    await h.go(`/estimate/new?id=${EST}`);
+    await line.open(h, EST);
     await tid(`est-line-${LINE}`).waitFor({ timeout: 15_000 });
     await settle(p);
   };
@@ -210,7 +210,7 @@ exports.run = async (h, { BASE }) => {
   await rest();
   h.expect(saves.length === asked && qtyOf(e()) === "90", "С5 never over the other device's version");
   await tid("k1-changed").waitFor({ timeout: 5000 });
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("conflict-take").waitFor({ timeout: 8000 });
   await settle(p);
   await h.shot("choice");
@@ -225,7 +225,7 @@ exports.run = async (h, { BASE }) => {
   await has(88);
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length, null, { timeout: 8000 });
   h.expect((await drafts()) === 1 && qtyOf(e()) === "95", "С6 refused: the edits are on the screen and on the phone, theirs on the server");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("conflict-take").click({ timeout: 8000 });
   await until(() => qtyOf(e()) === "88", "С6 «Взять»: on the server");
 
@@ -260,7 +260,7 @@ exports.run = async (h, { BASE }) => {
   await rest();
   await has(87);
   h.expect((await drafts()) === 1 && qtyOf(e()) === "96", "С10 the value typed back is an edit: on the screen and on the phone");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("conflict-take").click({ timeout: 8000 });
   await until(() => qtyOf(e()) === "87", "С10 «Взять»: on the server");
 
@@ -278,7 +278,7 @@ exports.run = async (h, { BASE }) => {
   // «Готово» right after it: nothing is sent, the screen stays, said why
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").length === 1, null, { timeout: 15_000 });
   asked = saves.length;
-  await tid("ue-save").click();
+  await line.save(h);
   await p.getByTestId("toast").getByText("Правки сметы не сохранены").first().waitFor({ timeout: 8000 });
   await tid("ue-refused").waitFor({ timeout: 5000 });
   h.expect(saves.length === asked && (await cards()) === 1 && new URL(p.url()).pathname === "/estimate/new", "С11 «Готово» at once: nothing sent, the card and the screen stay");
@@ -326,7 +326,7 @@ exports.run = async (h, { BASE }) => {
   h.expect((await has77()) && (await cards()) === 3, "С15 other edits refused: the card with the 77 is still there");
   deny = null;
   await qty().fill("85");
-  await tid("ue-save").click();
+  await line.save(h);
   await until(() => qtyOf(e()) === "85", "С14 put right, «Готово»: sent, the card is not asked to go first");
   h.expect((await has77()) && (await cards()) === 2, "С15 only its own card went");
 
@@ -387,7 +387,7 @@ exports.run = async (h, { BASE }) => {
   await qty().fill("84");
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem("octo.cloud.v1.rejected") || "[]").filter((r) => r.reason === "estimate_changed_meanwhile").length, null, { timeout: 15_000 });
   h.expect((await drafts()) === 1, "С12 written on the phone: the card goes");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("conflict-take").click({ timeout: 8000 });
   await until(() => qtyOf(e()) === "84", "С12 «Взять»: on the server");
 

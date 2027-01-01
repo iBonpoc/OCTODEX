@@ -58,7 +58,7 @@ exports.run = async (h) => {
   await p.getByTestId("est-send-office").first().waitFor({ state: "visible", timeout: 15000 });
   h.expect((await p.getByTestId("send").count()) === 0, "the tech: ?send=1 opens no send sheet");
   h.expect((await p.getByTestId("est-send").count()) === 0, "the tech: no «Отправить» button");
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   await p.getByTestId("ue-save").first().waitFor({ state: "visible", timeout: 15000 });
   h.expect((await p.getByTestId("ue-save-send").count()) === 0, "the tech: the builder has no «Отправить»");
   // #5294: the office's estimate, even one he may read, does not open in the editor — its prices are hidden from him

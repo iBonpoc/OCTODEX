@@ -80,7 +80,7 @@ exports.run = async (h, { seed, admin }) => {
   await h.shot("card");
 
   // С6: the editor is open with nothing edited, another phone gives the estimate to another client
-  await h.go(`/estimate/new?id=${est.chosen.id}`);
+  await require("../../estimateLine.cjs").open(h, est.chosen.id);
   const client = p.getByTestId("est-client-card").locator("visible=true").first();
   await client.filter({ hasText: `Nightly 5245 mine ${run}` }).waitFor({ timeout: 20000 });
   psql(`update public.estimates set customer_id = '${who.theirs.customerId}', property_id = '${who.theirs.propertyId}' where id = '${est.chosen.id}';`);

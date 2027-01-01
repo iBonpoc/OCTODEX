@@ -74,7 +74,7 @@ exports.run = async (h) => {
   h.expect(e0.doc.options[0].lines.filter((l) => ofM(l, mid)).every((l) => l.sectionId === sec.id), "its lines in it");
   // #4374: a new estimate from a measurement is titled «Gutters — address (or name)», not by its first lines' names
   h.expect(/^Gutters — \S/.test(e0.title || ""), `the estimate's title: «Gutters — …» (${e0.title})`);
-  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  await require("../estimateLine.cjs").open(h, eid);
   await p.locator('[data-testid^="ue-line-mark-module-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.shot("estimate");
 
@@ -89,7 +89,7 @@ exports.run = async (h) => {
   await tid(`est-collapse-${g.id}`).getByRole("button").click();
   await waitFor(async () => (await tid("ue-line-source-hint").count()) === 0, "the row closed");
   await require("../estimateLine.cjs").wholeBar(h); // #4403: a banner over the lines makes the page longer — «Итого» may be folded
-  await tid("ue-save").click(); // DS: the bar's MainStep «Готово» — the testID is on the button itself
+  await require("../estimateLine.cjs").save(h); // DS: the bar's MainStep «Готово» — the testID is on the button itself
   await waitFor(async () => (await lineOf(eid, g.id))?.unitPriceCents === 9900, "the hand price is saved");
 
   // the review: nothing changed → «Открыть смету»; «Править чертёж», another run → «Готово» → a DRAFT follows the drawing by itself

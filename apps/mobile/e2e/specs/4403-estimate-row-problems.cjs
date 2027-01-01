@@ -96,7 +96,7 @@ exports.run = async (h) => {
   const eid = "e-4415";
   raw.db.estimates.push({ ...base, id: eid, number: "EST-4415", title: "4415", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
-  await h.go(`/estimate/new?id=${eid}`);
+  await require("../estimateLine.cjs").open(h, eid);
   await tid("est-line-l-4415").waitFor({ timeout: 8000 });
   const rowText = await tid("est-line-l-4415").innerText();
   const said = (rowText.match(/Нет цены/g) ?? []).length;
