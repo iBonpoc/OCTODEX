@@ -5,7 +5,7 @@
  * The drawing has no «line»: it is gutters whose ends meet. The line being led is its last end — `Pen`: a first point that is no gutter yet (`from` null), or the free
  * end of a gutter. It lives on the screen only; each side is a gutter in the drawing from its second point on.
  */
-import { projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
+import { isOpenEnd, projectOnRun, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
 import { addRun, extendRun, lineRefused, MIN_RUN_IN, SAME_POINT_IN } from "./edit";
 import { storyOf, type Story } from "./scene";
 import { runWork } from "./partKind";
@@ -36,6 +36,8 @@ export interface Aim {
   kind: AimKind;
   /** the angle of the corner at the last point, when a step of it holds the side */
   deg?: number;
+  /** whole feet, in inches: the plan's points are whole inches, and aslant those make 4′ 11″ of 5′ — the gutter is as long as it says */
+  len?: number;
   /** the point is square to the line's beginning: the place of that beginning */
   lined?: P;
   /** the point lies on another gutter */
@@ -69,8 +71,11 @@ function nearOn(r: DrawnRun, p: P): { q: P; d: number } {
 /** the gutters' ends of the storey at a point */
 const endsAt = (d: Pick<Drawing, "runs">, p: P, story: Story): RunEndAt[] =>
   d.runs.flatMap((r) => (storyOf(r.attrs.story) === story ? ([0, 1] as const).filter((e) => far(endOf(r, e), p) <= SAME_POINT_IN).map((end) => ({ id: r.id, end })) : []));
-/** an end nothing is joined to: a line may be led on from it, or to it */
+/** an end nothing stands at: a line may be led on from it, or to it. (Two ends of a corner taken apart are at one point: led on from there, it would be a joint of three) */
 const isFree = (d: Pick<Drawing, "runs">, r: DrawnRun, e: 0 | 1): boolean => endsAt(d, endOf(r, e), storyOf(r.attrs.story)).length === 1;
+/** …and what it is joined to: a corner taken apart joins nothing */
+const joinedAt = (d: Pick<Drawing, "runs">, r: DrawnRun, e: 0 | 1): RunEndAt[] =>
+  isOpenEnd(r, e) ? [] : endsAt(d, endOf(r, e), storyOf(r.attrs.story)).filter((x) => x.id !== r.id && !isOpenEnd(d.runs.find((o) => o.id === x.id)!, x.end));
 
 export const endsFree = (d: Pick<Drawing, "runs">, e: RunEndAt): boolean => { const r = d.runs.find((x) => x.id === e.id); return !!r && isFree(d, r, e.end); };
 
@@ -93,7 +98,7 @@ export function penLine(d: Pick<Drawing, "runs">, pen: Pen): { points: P[]; runs
     runs.push(r.id);
     points.push(p);
     first = { id: r.id, end: other };
-    const next = endsAt(d, p, pen.story).filter((x) => x.id !== r.id);
+    const next = joinedAt(d, r, other);
     here = next.length === 1 ? { id: next[0]!.id, end: next[0]!.end } : null;
   }
   return { points, runs, first };
@@ -141,11 +146,17 @@ export function aimTarget(d: Drawing, p: P, o: AimIn): Aim | null {
       if (isFree(d, r, end) && !(o.rest && far(q, o.rest) <= SAME_POINT_IN)) take(q, ENDS_PX, { kind: pen ? "join" : "cont", run: { id: r.id, end } });
     }
   }
+  /** a mark holds the point, not the angle: the corner is said when it is a step all the same */
+  const cornered = (a: Aim): Aim => {
+    if (!pen || n < 2 || far(a.p, pen.at) < 1) return a;
+    const turn = Math.abs(Math.atan2(Math.sin(ang(pen.at, a.p) - ang(line!.points[1]!, pen.at)), Math.cos(ang(pen.at, a.p) - ang(line!.points[1]!, pen.at)))) / rad, step = Math.round(turn / 45) * 45;
+    return Math.abs(turn - step) < 1 ? { ...a, deg: 180 - step } : a;
+  };
   const ended = nearest();
-  if (ended) return ended;
+  if (ended) return cornered(ended);
   for (const r of d.runs) for (const q of [r.a, r.b]) if (!pen || far(q, pen.at) > SAME_POINT_IN) take(q, NEAR_PX, { kind: "vert" });
   const vert = nearest();
-  if (vert) return vert;
+  if (vert) return cornered(vert);
 
   const from = pen?.at ?? null;
   let held: (Aim & { u: P }) | null = null;
@@ -187,7 +198,10 @@ export function aimTarget(d: Drawing, p: P, o: AimIn): Aim | null {
   // (the last point is still under the aim: no side yet, nothing takes the sheet a foot away from it)
   if (!o.photo && from && !held?.lined && far(from, p) >= Math.max(STEP_PX * px, FOOT / 2)) {
     const q = held?.p ?? p, L = Math.max(1, Math.round(far(from, q) / FOOT)) * FOOT;
-    return plain({ ...(held ?? { kind: "ft" as const }), p: along(from, dir(ang(from, q)), L) });
+    const a = plain({ ...(held ?? { kind: "ft" as const }), p: along(from, dir(ang(from, q)), L) });
+    // a foot aslant is less than a foot between whole inches: outwards then, or it is no gutter
+    const at = far(from, a.p) < MIN_RUN_IN ? (a.p.map((x, i) => x + Math.sign(x - from[i]!)) as P) : a.p;
+    return { ...a, p: at, len: L };
   }
   return plain(held ?? { p, kind: "free" });
 }
@@ -202,6 +216,9 @@ export function aimWord(a: Pick<Aim, "kind" | "there"> | null, o: { tool: "line"
 
 /** the two points are one place under the aim: «сначала сдвиньте» */
 export const tooNear = (pen: Pen, a: Aim, px: number): boolean => a.kind !== "close" && (far(pen.at, a.p) < STEP_PX * px || far(pen.at, a.p) < MIN_RUN_IN);
+
+/** how long the side under the aim is */
+export const aimLen = (pen: Pen, a: Aim): number => a.len ?? Math.round(far(pen.at, a.p));
 
 /**
  * The side from the line's last point to the aim. Straight on from a gutter's end it is the same gutter, longer (founder 09.11: «45 ft and 10 ft — must be one, 55 ft») — but only
@@ -218,13 +235,15 @@ export function leadTo(d: Drawing, pen: Pen, a: Aim, newRun: { id: string; attrs
       if (why) return { why };
       const grown = extendRun(d, pen.at, a.p, attrs);
       // (its end exactly on the aim: another line's end is met, not passed by an inch)
-      if (grown) return { d: { ...grown, runs: grown.runs.map((x) => (x.id === r.id ? { ...x, [pen.from!.end ? "b" : "a"]: a.p } : x)) }, from: pen.from };
+      if (grown) return { d: { ...grown, runs: grown.runs.map((x) => (x.id === r.id ? { ...x, [pen.from!.end ? "b" : "a"]: a.p, ...(r.lengthIn !== undefined || a.len !== undefined ? { lengthIn: runLengthIn(r) + aimLen(pen, a) } : {}) } : x)) }, from: pen.from };
     }
   }
   const why = lineRefused(d, pen.at, a.p, pen.story, 1);
   if (why) return { why };
   const next = addRun(d, newRun.id, pen.at, a.p, attrs);
-  return next === d ? { why: "short" } : { d: next, from: { id: newRun.id, end: 1 } };
+  if (next === d) return { why: "short" };
+  const said = a.len !== undefined && a.len !== Math.round(far(pen.at, a.p));
+  return { d: said ? { ...next, runs: next.runs.map((x) => (x.id === newRun.id ? { ...x, lengthIn: a.len } : x)) } : next, from: { id: newRun.id, end: 1 } };
 }
 
 /** which line each drawing of the history was led with: «Назад» brings back not the drawing only, but where its line goes on from */
@@ -237,11 +256,13 @@ export function penBook() {
   };
 }
 
-/** the line's downspouts are the program's, though they come only when it is over: said on its gutters from the first one — the app closed in the middle of a line, the drawing
- *  opens with «Не хватает downspout · Поставить», not as one whose downspouts nobody puts (canvas/autoDs.ts `autoManaged`) */
-export function promiseDs(d: Drawing, runIds: readonly string[]): Drawing {
-  const of = new Set(runIds);
-  return d.runs.some((r) => of.has(r.id) && !r.attrs.dsAuto) ? { ...d, runs: d.runs.map((r) => (of.has(r.id) && !r.attrs.dsAuto ? { ...r, attrs: { ...r.attrs, dsAuto: true as const } } : r)) } : d;
+/**
+ * The automatic downspouts of a line not over yet: not on the screen, but in every write (`more` — the ones of the writes before, so that they keep their ids). The phone rings, the tab
+ * is closed, Android's «back»: whatever way the canvas is left, the estimate is never made of a line nobody finished (CRM review of #5619)
+ */
+export function withWaiting(d: Drawing, more: readonly DrawnDownspout[]): Drawing {
+  const runs = new Set(d.runs.map((r) => r.id)), has = new Set(d.downspouts.map((x) => x.id)), add = more.filter((x) => runs.has(x.runId) && !has.has(x.id));
+  return add.length ? { ...d, downspouts: [...d.downspouts, ...add] } : d;
 }
 
 /** «Добавить угол»: the gutter in two halves with a joint between them to be pulled; what it is made of, its downspouts and its ends stay where they are */

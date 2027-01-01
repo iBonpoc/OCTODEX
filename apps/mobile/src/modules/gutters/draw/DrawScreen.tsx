@@ -70,7 +70,7 @@ import { CornerSheet } from "./CornerSheet";
 import { EndSheet } from "./EndSheet";
 import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
-import { autoManaged, commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
+import { commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
 import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
@@ -137,7 +137,7 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
-import { aimWord, endsFree, leadTo, penBook, penLine, penNow, promiseDs, splitMiddle, tooNear, type Pen } from "../canvas/trace";
+import { aimWord, endsFree, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, withWaiting, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
 import { estimateRules } from "../estimateVersion";
@@ -171,6 +171,8 @@ const afterTap = (f: () => void) => setTimeout(f, motion.durFast);
 const SNAP_PX = sizes.hitMin / 4;
 /** a tap this soon after a two-finger gesture began or ended is not a tap */
 const MULTI_TAP_MS = motion.durSlow * 2;
+/** with the aim on: this far a finger has moved the sheet, it did not tap (half of what a stroke needs) */
+const NUDGE_PX = DRAW_SLOP_PX / 2;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
@@ -616,6 +618,17 @@ function DrawCanvas() {
     return registerDirtySheet({ ask: () => flushRef.current() });
   }, [unsavedNow]);
   const flushRef = useRef<() => void>(() => {});
+  /** the company's rule of automatic downspouts, for this drawing now; none — the person puts them */
+  const autoNow = () => (cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
+  /** the automatic downspouts of the line led by the aim: written with it, seen when it is over (`withWaiting`) */
+  const waitingDs = useRef<DrawnDownspout[]>([]);
+  const written = useRef((d: Drawing): Drawing => {
+    const led = penNow(d, penRef.current), o = autoNow();
+    if (!led?.from || !o) return d;
+    const had = new Set(d.downspouts.map((x) => x.id)), w = commitAuto(withWaiting(d, waitingDs.current), led.base, false, o);
+    waitingDs.current = w.downspouts.filter((x) => x.auto && !had.has(x.id));
+    return w;
+  });
   /** the address gets the measurement's id at its first edit (a reload opens it again) — only while this screen is shown */
   const nameIt = () => {
     const mm = cur.current.m;
@@ -627,7 +640,7 @@ function DrawCanvas() {
     const { drawing: d, m: mm, canSave: ok } = cur.current;
     if (!mm || !ok) return;
     if (shown.current) setUnsent(true);
-    void saver.flush(mm, toElements(d, mm.id)).then((r) => {
+    void saver.flush(mm, toElements(written.current(d), mm.id)).then((r) => {
       if (shown.current) setUnsent(unsentAfter(r)); // #1912: a failed write stays «unsent» until it lands
       if (r === "saved") {
         if (!shown.current) return;
@@ -660,13 +673,16 @@ function DrawCanvas() {
   /** one finished edit: history, the drawing, the save */
   const commit = useCallback(
     (made0: Drawing, prev = cur.current.drawing, placed = false, finger?: P[], /** a line led by the aim is over with this edit: the drawing before its first point */ led?: Drawing) => {
-      const made = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
+      const made1 = anchor(made0, prev, planAt.current, !!finger, finger); // #3557: a gutter over the picture is remembered where it stands on it
       // every chain a change touched has its downspout(s) by itself (spec 33-gutters-ds-auto, #1246): one step of «Назад» with the change
       // (a line led by the aim gets them once, when it is over — not at each of its points, #5523; an edit by the pencil meanwhile — as ever)
-      const open = penRef.current?.from ? penNow(made, penRef.current) : null, waits = !!open && aiming.current;
-      const since = led ?? (penRef.current?.from && !open ? penRef.current.base : prev);
-      const auto = waits && !placed && cur.current.canSave && cur.current.autoDs && autoManaged(open.base) ? promiseDs(made, penLine(made, open).runs) : commitAuto(made, since, placed || waits, cur.current.canSave && cur.current.autoDs ? { ...cur.current.autoDs, attrs: dsFor(cur.current.ch, cur.current.newDef), ch: cur.current.ch, newId: () => Crypto.randomUUID() } : null);
-      const next = placed ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
+      const open = penRef.current?.from ? penNow(made1, penRef.current) : null, waits = !!open && aiming.current;
+      // an edit that takes the line's end away ends the line: its downspouts come with it, whatever the edit was
+      const ends = led ?? (penRef.current?.from && !open ? penRef.current.base : undefined), since = ends ?? prev;
+      const made = ends ? withWaiting(made1, waitingDs.current) : made1;
+      if (ends) waitingDs.current = [];
+      const auto = commitAuto(made, since, (placed && !ends) || waits, autoNow());
+      const next = placed && !ends ? auto : followHouse(prev, auto); // #5550: a new gutter of a house «Весь дом» is a part of the house
       if (next === prev) return;
       // the program took automatic downspouts off (the chain wants fewer now: shorter, joined, split) or put more on a line that was there: said,
       // with «Вернуть» — the edit stays, what the program did does not (#1246, #5149; canvas/dsUndo.ts)
@@ -739,6 +755,7 @@ function DrawCanvas() {
   const lineSnap = useRef<string | null>(null);
   // where the finger touched down: the pan activates only after it has moved a little
   const downAt = useRef<[number, number]>([0, 0]);
+  const downAbs = useRef<[number, number]>([0, 0]); // …on the screen, and whether that touch has moved the sheet
   // when it touched down: held still before moving = a long press (founder 08.11: from an end cap — a new line)
   const downTime = useRef(0);
   /** the «joint of three ends» toast was shown in this drag (#1282) */
@@ -795,6 +812,7 @@ function DrawCanvas() {
       jointHeld.current = false;
       stopGlide.current();
       downAt.current = pt(e);
+      downAbs.current = [e.absoluteX, e.absoluteY];
       handAt.current = e.pointerType === PointerType.MOUSE ? null : pt(e);
       downTime.current = Date.now();
       threeShown.current = false;
@@ -830,7 +848,8 @@ function DrawCanvas() {
       const { drawing: d, tool: tl } = cur.current;
       // nothing here is the finger's to move: the drawing goes under it (#5521)
       const goUnder = () => {
-        panAt.current = [e.absoluteX, e.absoluteY];
+        // with the aim on the sheet is under the finger from where it touched: what a pull needs to be told from a tap is not lost (CRM review of #5619)
+        panAt.current = aiming.current ? downAbs.current : [e.absoluteX, e.absoluteY];
         panned.current = true;
         touched.current = mine.current = true;
       };
@@ -1058,8 +1077,10 @@ function DrawCanvas() {
           if (next !== g.before) haptics.medium(); // set down (DS §15.6) — only when something moved
           if (g.kind === "joint" && jointHeld.current) {
             // pulled aside it is a corner now: that corner is the picked one
-            const two = jointEnds(g.before, g.at).map((x) => x.id), f = findCorners(next).find((k) => k.runs.every((x) => two.includes(x.id)));
-            if (next !== g.before) setPickedJoint(null);
+            const two = jointEnds(g.before, g.at), f = findCorners(next).find((k) => k.runs.every((x) => two.some((y) => y.id === x.id)));
+            // slid along the wall it is in one line still: picked where it is now, the next pull takes it
+            const r0 = next.runs.find((x) => x.id === two[0]?.id);
+            setPickedJoint(f || !r0 ? null : two[0]!.end ? r0.b : r0.a);
             if (f) setPickedCorner(f.id);
           }
           // «Желоб»: drawn on / pulled out straight from the end → its length window, as growing a gutter always did (founder 09.11)
@@ -1102,6 +1123,7 @@ function DrawCanvas() {
     onActivate: (e) => {
       if (ruler.current.waits) return;
       if (panned.current) { panned.current = false; return; } // the lift of the finger that moved the drawing
+      if (liftTap.current && jointHeld.current) return; // …or pulled the joint: it, or the corner it is now, is the picked one
       dropSheetTimer(); // a tap after a downspout was put: its sheet does not open over what the tap does
       if (Date.now() - canvas.multiAt.current < MULTI_TAP_MS) { lastTap.current = null; return; } // the fingers of a pinch / two-finger pan lifting are not a tap (a pinch that ended over a length label opened its sheet)
       if (!holdIsTap(hold.current)) return; // a touch that picked something up (a hold) is not a tap: the release does not flip a cap or open a menu (#1272)
@@ -1122,6 +1144,17 @@ function DrawCanvas() {
         setHint(on ? "view" : null);
         if (v.act.do === "fit" && cur.current.size.w) { haptics.light(); setView(fit(d, cur.current.size, normAngle(live.r.value) || 0)); }
         return;
+      }
+      if (aiming.current) {
+        // the corner brought right under the aim: a short slow way of the finger moves the sheet by as much; only a touch that stood is «bring this place here»
+        const d = [e.absoluteX - downAbs.current[0], e.absoluteY - downAbs.current[1]] as const, way = Math.hypot(d[0], d[1]);
+        if (way >= NUDGE_PX || (way >= NUDGE_PX / 3 && Date.now() - downTime.current >= motion.doubleTapMs)) {
+          lastTap.current = null;
+          touched.current = mine.current = true;
+          canvas.mouse.drag(d[0], d[1]);
+          canvas.mouse.dragEnd();
+          return;
+        }
       }
       if (aiming.current && aimTap.current(under([ex, ey]), !!labelAt(), p)) return;
       // the second tap close after the first one is on the same part, whatever has come under the finger meanwhile (its handles, its words: #5546)
@@ -1479,7 +1512,7 @@ function DrawCanvas() {
     const id = quickRun;
     setQuickRun(null);
     if (!id || !cur.current.drawing.runs.some((r) => r.id === id)) return;
-    const u = undo(hist, cur.current.drawing);
+    const u = undo(hist, cur.current.drawing), ledThen = penRef.current;
     const d0 = cur.current.drawing;
     // a new gutter goes; one that grew from its end goes back to its length before (not away — #479 with part 1)
     if (u && (!u.d.runs.some((r) => r.id === id) || quickGrew.current)) {
@@ -1489,10 +1522,11 @@ function DrawCanvas() {
     setSelected(null);
     later.current();
     // #3881 (founder 09.12, А): a stray «Отменить» must not cost the gutter — «Gutter удалён · Вернуть» for 5 s (rule 5) puts it back as it was
+    // (the line led by the aim: with its side back it goes on from that side's end)
     // a length typed and good when the window went (a tap outside, crm-review №1): «Вернуть» brings the gutter back WITH it, nothing typed is lost
     const typed = quickTyped.current;
     quickTyped.current = null;
-    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => commit(typed !== null ? setLength(d0, id, typed) : d0, cur.current.drawing, true)));
+    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => { penRef.current = ledThen; commit(typed !== null ? setLength(d0, id, typed) : d0, cur.current.drawing, true); keepPen(penNow(cur.current.drawing, ledThen)); }));
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;
@@ -1789,6 +1823,7 @@ function DrawCanvas() {
   /** the end of the line just finished: not offered again till the aim has left it; `quietTill` — the second of two quick presses is not a new point */
   const restAt = useRef<P | null>(null);
   const quietTill = useRef(0);
+  const [onTarget, setOnTarget] = useState(false); // (a downspout's gutter is under the aim)
   const [pointed, setPointed] = useState<ReturnType<typeof aimWord>>("point");
   /** a step of «Назад» that changes the line only, not the drawing: the first point, «Закончить», «Продолжить» */
   const penStep = (x: Pen | null) => {
@@ -1832,7 +1867,7 @@ function DrawCanvas() {
     if ("why" in r) {
       if (r.why === "short") return moveFirst(), null;
       haptics.warning();
-      toast.show(t(r.why === "dup" ? "mod.gutters.draw.dupRun" : "mod.gutters.draw.overlapRun"), undefined, { tone: "bad" });
+      toast.show(t(r.why === "dup" ? "mod.gutters.draw.dupRun" : "mod.gutters.trace.overlap"), undefined, { tone: "bad" });
       return null;
     }
     const over = a.kind === "close" || a.kind === "join";
@@ -1879,10 +1914,14 @@ function DrawCanvas() {
   };
   /** «Добавить угол» in the middle of the picked gutter: the joint is picked, the finger pulls it aside */
   const addCorner = (id: string) => {
-    const before = cur.current.drawing, two = splitMiddle(before, id, Crypto.randomUUID());
+    const before = cur.current.drawing, half = Crypto.randomUUID(), two = splitMiddle(before, id, half);
     if (!two) return toast.show(t("mod.gutters.trace.tooShort"), undefined, { tone: "bad" });
     if (winRef.current) saveWin();
+    // the last side of the line led: its end is the second half's now, the line goes on
+    const led = penRef.current;
+    if (led?.from?.id === id && led.from.end === 1) penRef.current = { ...led, from: { id: half, end: 1 } };
     commit(two.d, before, true);
+    keepPen(penRef.current);
     setSelected(null);
     setPickedJoint(two.at);
     setTool("line");
@@ -2177,6 +2216,8 @@ function DrawCanvas() {
   const toolPress = (tl: Exclude<Tool, "view">, by: "aim" | "hand" = way) => {
     if (toolPressed(cur.current.tool, tl) === "unfold" && by === way) return unfold(tl);
     setWay(by);
+    // the aim's button is for what is under the aim: nothing stays picked in its place
+    if (by === "aim") { setSelected(null); setPickedCorner(null); setPickedEnd(null); setSignTap(null); }
     if (by === "aim" && tl === "line" && pen) bringPen.current(pen.at, true);
     setToolFresh(true);
     if (freshTimer.current) clearTimeout(freshTimer.current);
@@ -2359,7 +2400,7 @@ function DrawCanvas() {
   /** written = on the PHONE, not in the app's memory (review of PR 1 №1): the store took the change, its record went to the device and the device did not refuse it */
   const onPhone = async (mm: MeasurementRow, d: Drawing) => {
     const was = storeRef.current.db;
-    const r = await saver.flush(mm, toElements(d, mm.id));
+    const r = await saver.flush(mm, toElements(written.current(d), mm.id));
     if (r === "failed") return r;
     const tick = () => new Promise((ok) => setTimeout(ok, 0));
     // the change is the store's on the next render, its record is scheduled right after it
@@ -2568,13 +2609,14 @@ function DrawCanvas() {
   /** 820 / 1280: the round buttons stand at the right edge of the canvas: on the line of the row over the toolbar where there is room past the row's end, else over that row (#5523:
    *  the row of the aim is as wide as the toolbar). Counted for ALL of them, whichever are seen now, and the same with the row and without it: «Весь рисунок» coming and going must
    *  not change what «the whole» is (it would call itself back). «Повернуть на 90°» is in words only where the words stand past the row too. The drawing is kept clear of that line */
-  const sideRoom = wide && place === "bottom" && lay.current.tbW > 0 ? (win.width - panelSide - lay.current.tbW) / 2 - space[3] - space[2] : 0;
+  const level = place === "bottom" || place === "top"; // the row stands in the middle, over the toolbar or alone
+  const sideRoom = wide && level && lay.current.tbW > 0 ? (win.width - panelSide - lay.current.tbW) / 2 - space[3] - space[2] : 0;
   const others = 2 * (component.button.phone + space[2]);
   const turnWords = device === "desktop" && sideRoom >= textWidth(t("mod.gutters.draw.turn90"), font.size.button, 0) + component.button.glyph + space[2] + 2 * space[4] + others;
   const beside = turnWords || sideRoom >= component.button.phone + others;
-  const overRow = wide && place === "bottom" && !beside ? sizes.hitMin + space[2] : 0;
+  const overRow = wide && level && !beside ? sizes.hitMin + space[2] : 0;
   // (a phone: the compass stands over the toolbar while the view is turned — the turned drawing is kept clear of it too)
-  const turnH = wide ? (place === "bottom" && lay.current.tbW > 0 ? sizes.hitMin + overRow : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
+  const turnH = wide ? (level && lay.current.tbW > 0 ? sizes.hitMin + overRow : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
   const covers = useMemo((): Insets => {
     const L = lay.current;
     const H = size.h;
@@ -2649,7 +2691,7 @@ function DrawCanvas() {
   aimTap.current = (h, onLabel, p) => {
     const d = cur.current.drawing, end = h?.kind === "end" ? h : null;
     const toEnd = !!end && !!penNow(d, penRef.current) && endsFree(d, end);
-    if (cur.current.tool === "ds" ? h?.kind === "ds" : (h && !toEnd) || onLabel) return false;
+    if (cur.current.tool === "ds" ? h?.kind === "ds" : (h && !toEnd) || onLabel) return hushNow.current(), false;
     tapped1.current = null;
     if (cur.current.selected || cur.current.pickedCorner || jointNow.current || signTap) {
       setSelected(null); setPickedCorner(null); setPickedEnd(null); setPickedJoint(null); setSignTap(null);
@@ -2673,6 +2715,7 @@ function DrawCanvas() {
     aimed.current = x;
     const w = aimWord(x.aim, { tool: tool === "ds" ? "ds" : "line", pen: !!pen, any: drawing.runs.length > 0 });
     setPointed((o) => (o === w ? o : w));
+    setOnTarget(!!x.aim);
   };
   // «Прозрачность фото» open: its plate covers neither the photo's bottom nor the ruler (design-review #3557) — the view moves up by what is needed,
   // and back when the plate is closed. A photo seen bigger than the free place: only the ruler is kept in sight
@@ -2759,18 +2802,18 @@ function DrawCanvas() {
   /** what is said under the figures before any hint: what the open row chooses, else the words of the moment */
   const plateWords = !foldRow ? said : fold === "story" ? t(storyShown.say, { n: storyShown.n }) : kindIs(fold!, foldRow.options.find((o) => o.selected)?.word ?? t("mod.gutters.open.sheetTitle"));
   /** the row over a toolbar that stands by itself in the middle (820 / 1280, at the bottom) is as wide as it: one pair of edges */
-  const twin = !row && !grow && at === "bottom" && lay.current.tbW > 0;
+  const twin = !row && !grow && level && lay.current.tbW > 0;
   const tip = { below: at === "top", sayEnd: side && at === "right" };
   const toolCells: ToolCell[] = [
     { id: "view", testID: "draw-tool-view", icon: "eye", label: t("mod.gutters.draw.look"), a11y: t("mod.gutters.draw.lookA11y"), word: lookWord, say: lookWord || !lookSaid ? undefined : t("mod.gutters.draw.look"), selected: tool === "view", onPress: lookPress, ...tip },
     (() => {
       const on = tool === "line" && way === "aim", label = t("mod.gutters.trace.tool");
-      return { id: "aim", testID: "draw-tool-aim", icon: "aim", label, a11y: on ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: tipDue && drawing.runs.length ? undefined : t("mod.gutters.trace.toolSay"), selected: on, opens: on && !closed, disabled: closed, onPress: () => toolPress("line", "aim"), ...tip } satisfies ToolCell;
+      return { id: "aim", testID: "draw-tool-aim", icon: "aim", label, a11y: on ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: undefined /* its button says what it does, and the tip would lie on it */, selected: on, opens: on && !closed, disabled: closed, onPress: () => toolPress("line", "aim"), ...tip } satisfies ToolCell;
     })(),
     ...(["line", "ds"] as const).map((k): ToolCell => {
       const label = t(k === "line" ? "mod.gutters.draw.line" : "mod.gutters.draw.downspout");
       const on = tool === k && (k === "ds" || way === "hand");
-      return { id: k, testID: `draw-tool-${k}`, icon: k === "line" ? "pencil" : dsIcon, label, a11y: on ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: tipDue && drawing.runs.length ? undefined : t(k === "line" ? "mod.gutters.draw.drawing" : "mod.gutters.draw.placing"), selected: on, opens: on && !closed, disabled: closed, onPress: () => (k === "line" ? toolPress(k, "hand") : toolPress(k)), ...tip };
+      return { id: k, testID: `draw-tool-${k}`, icon: k === "line" ? "pencil" : dsIcon, label, a11y: on ? t("mod.gutters.draw.toolAgain", { tool: label }) : undefined, say: (tipDue && drawing.runs.length) || (k === "ds" && way === "aim") ? undefined : t(k === "line" ? "mod.gutters.draw.drawing" : "mod.gutters.draw.placing"), selected: on, opens: on && !closed, disabled: closed, onPress: () => (k === "line" ? toolPress(k, "hand") : toolPress(k)), ...tip };
     }),
     { id: "story", testID: "draw-story", body: t("mod.gutters.draw.storyShort", { n: storyShown.n }), bar: c.drawing.story[storyShown.n - 1], label: t("mod.gutters.draw.storyCell"), a11y: t(storyShown.say, { n: storyShown.n }), opens: true, onPress: () => unfold("story"), ...tip },
     { id: "undo", testID: "draw-undo", icon: "undo", label: t("mod.gutters.draw.undo"), onPress: doUndo, disabled: !canUndo, off: !canUndo, ...tip },
@@ -2940,7 +2983,7 @@ function DrawCanvas() {
   }, [settled]);
   // a mouse draws «мышью», not «пальцем» (#2195 п.3): the pointer of the web page, a phone and a tablet app are fingers
   const aimHint = !aimHere || partRow ? null
-    : tool === "ds" ? (hint === "ds" ? t("mod.gutters.trace.hint.ds") : null)
+    : tool === "ds" ? (hint === "ds" && !onTarget ? t("mod.gutters.trace.hint.ds") : null)
     : drawing.runs.length ? null
     : t(`mod.gutters.trace.hint.${pen ? "next" : "first"}${planShown ? "Photo" : ""}`);
   const hintText = aimHint ? aimHint : aimHere && hint === "ds" ? null : planRuler.waits ? t(planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && (!planShown || hint === "move" || hint === "aim" || hint === "hold" || hint === "view") ? t(`mod.gutters.draw.hint.${hint === "view" && closed ? "viewClosed" : hint}`)
@@ -3378,8 +3421,8 @@ function DrawCanvas() {
             tight={row}
             word={t(`mod.gutters.trace.${pointed}`)}
             widest={t("mod.gutters.trace.point")}
-            room={twin ? lay.current.tbW : row ? undefined : win.width - ins.left - ins.right - 2 * space[3]}
-            off={pointed === "there" || (pointed === "ds" && !aimed.current?.aim)}
+            room={twin ? lay.current.tbW : win.width - panelSide - ins.left - ins.right - 2 * space[3] - (row ? lay.current.tbW + space[2] : 0)}
+            off={pointed === "there" || (pointed === "ds" && !onTarget)}
             onPoint={() => void putPoint()}
             onEnd={tool === "line" && pen?.from ? () => endLine() : undefined}
           />
@@ -3391,7 +3434,9 @@ function DrawCanvas() {
             // 820 / 1280: the length is in the column beside — one place to edit it
             onLength={canSave && !wide && sel && "a" in sel && !capPicked ? () => setLenEdit(sel.id) : undefined}
             onCorner={canSave && sel && "a" in sel && !capPicked ? () => addCorner(sel.id) : undefined}
-            onGoOn={canSave && endPicked ? () => goOn(endPicked.id, endPicked.end) : undefined}
+            phone={!wide}
+            room={twin ? lay.current.tbW : win.width - panelSide - ins.left - ins.right - 2 * space[3] - (row ? lay.current.tbW + space[2] : 0)}
+            onGoOn={canSave && endPicked && endsFree(drawing, endPicked) ? () => goOn(endPicked.id, endPicked.end) : undefined}
             onDelete={doDelete}
             deleteWord={pickedC || joint ? t("mod.gutters.draw.cornerSplitShort") : capPicked ? t("mod.gutters.draw.capDelete") : undefined}
           />

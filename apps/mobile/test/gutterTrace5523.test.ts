@@ -1,9 +1,10 @@
 /** #5523: tracing with the aim — what it is held by, the line it leads, «Назад», «Добавить угол» (spec 91, С8–С15) */
 import { describe, expect, it } from "vitest";
 import type { Drawing, DrawnRun, P } from "../src/modules/gutters/geometry";
-import { commitAuto, shortChains } from "../src/modules/gutters/canvas/autoDs";
+import { commitAuto } from "../src/modules/gutters/canvas/autoDs";
 import { moveJoint } from "../src/modules/gutters/canvas/edit";
-import { aimTarget, aimWord, leadTo, penBook, penLine, penNow, promiseDs, splitMiddle, tooNear, type Pen } from "../src/modules/gutters/canvas/trace";
+import { runLengthIn } from "../src/modules/gutters/geometry";
+import { aimLen, aimTarget, aimWord, leadTo, penBook, penLine, penNow, splitMiddle, tooNear, withWaiting, type Pen } from "../src/modules/gutters/canvas/trace";
 
 const attrs = (story = 1) => ({ story }) as DrawnRun["attrs"];
 const run = (id: string, a: P, b: P, story = 1): DrawnRun => ({ id, a, b, attrs: attrs(story) });
@@ -36,10 +37,10 @@ describe("aimTarget: what holds the aim", () => {
   it("just finished: that end is not offered till the aim has left it", () => expect(aimTarget(one, [245, 5], { ...base, rest: [240, 0] })?.kind).toBe("vert"));
   it("a line led: another line's end joins, its own beginning closes — from the third point", () => {
     const two = D(run("a", [0, 0], [240, 0]), run("z", [600, 0], [600, 300]));
-    expect(aimTarget(two, [606, 4], { ...base, pen: led })).toEqual({ p: [600, 0], kind: "join", run: { id: "z", end: 0 } });
+    expect(aimTarget(two, [606, 4], { ...base, pen: led })).toEqual({ p: [600, 0], kind: "join", run: { id: "z", end: 0 }, deg: 180 });
     expect(aimTarget(one, [4, 4], { ...base, pen: led })?.kind).not.toBe("close");
     const bent = D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -240]));
-    expect(aimTarget(bent, [6, -6], { ...base, pen: pen([240, -240], { id: "b", end: 1 }) })).toEqual({ p: [0, 0], kind: "close" });
+    expect(aimTarget(bent, [6, -6], { ...base, pen: pen([240, -240], { id: "b", end: 1 }) })).toEqual({ p: [0, 0], kind: "close", deg: 45 });
   });
   it("square to the line's beginning: the crossing holds it", () => {
     const bent = D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -243]));
@@ -118,16 +119,45 @@ describe("the line led", () => {
 });
 
 describe("the downspouts of a line not over", () => {
-  const o = { spacingIn: 600, edgeIn: 36, attrs: { size: "2x3", shape: "rect", tailShoe: false } as never, ch: undefined, newId: () => "ds" };
-  it("closed in the middle of a line: the drawing says what is lacking; the line over — the downspout comes, once", () => {
-    const d = D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -240]));
-    expect(shortChains(d, 600)).toEqual([]); // nobody's: nothing is ever said
-    const led = promiseDs(d, ["a", "b"]);
-    expect(shortChains(led, 600)).toHaveLength(1);
-    expect(promiseDs(led, ["a", "b"])).toBe(led);
-    const over = commitAuto(led, EMPTY, false, o);
-    expect(over.downspouts).toHaveLength(1);
-    expect(commitAuto(over, EMPTY, false, o).downspouts).toHaveLength(1);
+  let n = 0;
+  const o = { spacingIn: 600, edgeIn: 36, attrs: { size: "2x3", shape: "rect", tailShoe: false } as never, ch: undefined, newId: () => `ds${++n}` };
+  it("are in every write with the same ids, and the line over brings those very ones", () => {
+    const one = D(run("a", [0, 0], [240, 0])), two = D(...one.runs, run("b", [240, 0], [240, -240]));
+    const w1 = commitAuto(withWaiting(one, []), EMPTY, false, o);
+    expect(w1.downspouts).toHaveLength(1);
+    const w2 = commitAuto(withWaiting(two, w1.downspouts), EMPTY, false, o);
+    expect(w2.downspouts.map((x) => x.id)).toEqual(w1.downspouts.map((x) => x.id));
+    expect(commitAuto(withWaiting(two, w2.downspouts), EMPTY, false, o).downspouts.map((x) => x.id)).toEqual(["ds1"]);
+  });
+  it("a gutter taken back takes its own away; one on the drawing already is not put twice", () => {
+    const d = D(run("a", [0, 0], [240, 0])), x = { id: "s", runId: "gone", atIn: 1 } as never, y = { id: "t", runId: "a", atIn: 1 } as never;
+    expect(withWaiting(d, [x])).toBe(d);
+    expect(withWaiting({ ...d, downspouts: [y] }, [y]).downspouts).toHaveLength(1);
+  });
+});
+
+describe("the reviews of #5619", () => {
+  const n = { id: "n", attrs: attrs() };
+  it("whole feet aslant are whole: 1–60 ft at 45°, as said and as kept", () => {
+    for (let ft = 1; ft <= 60; ft++) {
+      const k = (ft * 12) / Math.SQRT2, led = pen([0, 0]), a = aimTarget(EMPTY, [k, k], { ...base, px: 0.2, pen: led })!, r = leadTo(EMPTY, led, a, n);
+      expect(aimLen(led, a), `${ft} ft said`).toBe(ft * 12);
+      expect("d" in r && runLengthIn(r.d.runs[0]!), `${ft} ft kept`).toBe(ft * 12);
+    }
+  });
+  const split = D({ ...run("a", [0, 0], [240, 0]), attrs: { ...attrs(), openEnds: { b: true } } }, { ...run("b", [240, 0], [240, -240]), attrs: { ...attrs(), openEnds: { a: true } } });
+  it("a corner taken apart: its two ends are not led on from, and a line does not run through it", () => {
+    expect(aimTarget(split, [240, 0], base)?.kind).toBe("vert");
+    expect(penLine(split, pen([240, -240], { id: "b", end: 1 })).runs).toEqual(["b"]);
+  });
+  it("straight on over a corner of another storey: the same gutter, longer", () => {
+    const d = D(run("up", [0, 0], [240, 0], 2), run("x", [240, 0], [240, 120]), run("y", [240, 0], [400, 0]));
+    const r = leadTo(d, pen([240, 0], { id: "up", end: 1 }, 2), { p: [360, 0], kind: "ang", deg: 180 }, n);
+    expect("d" in r && r.d.runs.filter((q) => q.attrs.story === 2)).toMatchObject([{ id: "up", b: [360, 0] }]);
+  });
+  it("the closing side says its corner too", () => {
+    const d = D(run("a", [0, 0], [240, 0]), run("b", [240, 0], [240, -240]), run("c", [240, -240], [0, -240]));
+    expect(aimTarget(d, [5, -4], { ...base, pen: pen([0, -240], { id: "c", end: 1 }) })).toEqual({ p: [0, 0], kind: "close", deg: 90 });
   });
 });
 

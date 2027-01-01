@@ -16,6 +16,7 @@ exports.askNew = true;
 exports.run = async (h) => {
   const { p, tid, runs, els, len, waitFor, newCanvas, pickShot, where, stands, trace, win, winGone, enter } = photoKit(h);
   const { sight, move, word, len: said, press, said: hint, mid } = aimKit(h);
+  await p.emulateMedia({ reducedMotion: "no-preference" }); // the sheet goes to a magnet by itself: with its motion here, without it in 55233
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });

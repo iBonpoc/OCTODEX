@@ -16,7 +16,7 @@ import type { Live } from "../canvas/CanvasView";
 import { SightMark } from "../canvas/SightMark";
 import { toInner, toOuter } from "../canvas/outerTurn";
 import { toPlan, toScreen, type Story, type View as PlanView } from "../canvas/scene";
-import { aimTarget, penLine, type Aim, type Pen } from "../canvas/trace";
+import { aimLen, aimTarget, penLine, type Aim, type Pen } from "../canvas/trace";
 import type { Drawing, P } from "../geometry";
 
 type Pt = [number, number];
@@ -92,7 +92,7 @@ export function AimLayer({ live, size, at, drawing, tool, pen, story, photo, res
   ];
   const sq = (p: Pt, q: Pt, r: Pt) => { const m = unit(p, q), n = unit(p, r), x = go(p, m, space[3]), z = go(p, n, space[3]); return path(x, go(x, n, space[3]), z); };
   const word = f && a && pen && line && Math.hypot(at[0] - f[0], at[1] - f[1]) > dt.sightOut
-    ? `${fmt(Math.hypot(a.p[0] - pen.at[0], a.p[1] - pen.at[1]))}${a.deg !== undefined && a.deg !== 180 ? ` · ${a.deg}°` : ""}`
+    ? `${fmt(aimLen(pen, a))}${a.deg !== undefined && a.deg !== 180 ? ` · ${a.deg}°` : ""}`
     : null;
   // on the other side of the aim than the line comes from
   const under = !f || f[1] <= at[1] + space[2];

@@ -9,18 +9,21 @@ import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/controls";
 import { textWidth } from "../canvas/labels";
 
-export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, width, tight }: { onLength?: () => void; /** «Добавить угол» in the middle of the picked gutter */ onCorner?: () => void; /** the picked free end: on from it with the aim */ onGoOn?: () => void; onDelete: () => void; /** what the bin does, when it is not «Удалить» */ deleteWord?: string; /** as wide as the toolbar under it; none — the row's own place */ width?: number; /** beside the toolbar (at a side, a phone on its side): as wide as its words, not across the screen */ tight?: boolean }) {
+export function ActionRow({ onLength, onCorner, onGoOn, onDelete, deleteWord, width, tight, phone, room }: { /** the width the row may take, px: two words that do not stand in it — the bin is its picture, its word read aloud */ room?: number; /** 40 high, lying on its side too (rule 3) */ phone?: boolean; onLength?: () => void; /** «Добавить угол» in the middle of the picked gutter */ onCorner?: () => void; /** the picked free end: on from it with the aim */ onGoOn?: () => void; onDelete: () => void; /** what the bin does, when it is not «Удалить» */ deleteWord?: string; /** as wide as the toolbar under it; none — the row's own place */ width?: number; /** beside the toolbar (at a side, a phone on its side): as wide as its words, not across the screen */ tight?: boolean }) {
   const { t } = useI18n();
+  const size1 = phone ? ("phone" as const) : undefined;
+  const wide = (x: string, pic = 0) => textWidth(x, font.size.button, 0) + 2 * space[4] + pic;
+  const both = !deleteWord || !onGoOn || !room || wide(t("mod.gutters.trace.goOnShort")) + space[2] + wide(deleteWord, size.iconMd + space[2]) <= room;
   const more = onCorner ?? onGoOn; // (a gutter is picked, or its free end: one of the two)
   return (
     <View testID="draw-actions" pointerEvents="box-none" style={{ height: size.hitMin, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: space[2], ...(width ? { width, alignSelf: "center" } : { alignSelf: tight ? undefined : "stretch" }) }}>
       {/* what is done to it, and apart from that — the bin (a row, not a column of buttons: DS §7.5) */}
       <View pointerEvents="box-none" style={{ flexGrow: tight ? 0 : 1, flexShrink: 1, flexDirection: "row", gap: space[2] }}>
-      {onLength ? <Button grow={!tight} testID="draw-length" variant="over" label={t("mod.gutters.draw.length")} onPress={onLength} /> : null}
-      {more ? <Button grow={!tight} testID={onCorner ? "draw-add-corner" : "draw-go-on"} variant="over" label={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOn")} onPress={more} /> : null}
+      {onLength ? <Button grow={!tight} testID="draw-length" variant="over" size={size1} label={t("mod.gutters.draw.length")} onPress={onLength} /> : null}
+      {more ? <Button grow={!tight} testID={onCorner ? "draw-add-corner" : "draw-go-on"} variant="over" size={size1} label={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOnShort")} accessibilityLabel={t(onCorner ? "mod.gutters.trace.addCorner" : "mod.gutters.trace.goOn")} onPress={more} /> : null}
       </View>
       <View testID="draw-delete">
-        {deleteWord ? <Button variant="over" icon="trash" label={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={t("mod.gutters.draw.delete")} onPress={onDelete} />}
+        {deleteWord && both ? <Button variant="over" size={size1} icon="trash" label={deleteWord} onPress={onDelete} /> : <IconButton icon="trash" label={deleteWord ?? t("mod.gutters.draw.delete")} onPress={onDelete} />}
       </View>
     </View>
   );

@@ -1234,10 +1234,9 @@ export function extendRun(d: Drawing, a: P, b: P, attrs: DrawnRun["attrs"]): Dra
   const add = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (add < MIN_RUN_IN) return null;
   const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1;
-  const at = d.runs.filter((r) => near(r.a, a) || near(r.b, a));
+  const at = d.runs.filter((r) => (Number(r.attrs.story) || 1) === (Number(attrs.story) || 1) && (near(r.a, a) || near(r.b, a))); // (a corner of another storey under it is not of it)
   if (at.length !== 1) return null; // a corner or a join there already
   const r = at[0]!;
-  if ((Number(r.attrs.story) || 1) !== (Number(attrs.story) || 1)) return null;
   const end: 0 | 1 = near(r.b, a) ? 1 : 0;
   const from = end ? r.a : r.b;
   const ux = a[0] - from[0], uy = a[1] - from[1];
