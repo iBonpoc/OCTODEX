@@ -1981,7 +1981,8 @@ function DrawCanvas() {
     if (freshTimer.current) clearTimeout(freshTimer.current);
     freshTimer.current = setTimeout(() => setToolFresh(false), motion.doubleTapMs + motion.durFast);
     pick(tl);
-    if (tipDue && drawing.runs.length) {
+    // «Водосток» says where to tap, and there is one line of words: the tip waits for a tool that says nothing
+    if (tipDue && drawing.runs.length && tl !== "ds") {
       tipDone();
       sayFor(t("mod.gutters.draw.foldTip"), motion.toastInfoMs);
     }
@@ -2157,8 +2158,9 @@ function DrawCanvas() {
     // the change is the store's on the next render, its record is scheduled right after it
     for (let i = 0; r === "saved" && storeRef.current.db === was && i < 50; i++) await tick();
     await tick();
-    await settleAllWriters();
-    await tick();
+    if (await settleAllWriters()) return r;
+    // something was refused: the store says on a render to come whether it is its own record (a filter's or a cache's is not the drawing)
+    for (const till = Date.now() + motion.durSlow * 2; !storeRef.current.notSavedOnDevice && Date.now() < till; ) await tick();
     return storeRef.current.notSavedOnDevice ? ("failed" as const) : r;
   };
   const save = async (my: number) => {

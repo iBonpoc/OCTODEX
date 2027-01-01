@@ -169,10 +169,11 @@ export function flushAllWriters(): void {
   for (const w of [...live]) w.flush();
 }
 
-/** #5523: every pending write now, settled once each has landed or was refused — whether the device took them the store says (`notSavedOnDevice`) */
-export async function settleAllWriters(): Promise<void> {
+/** #5523: every pending write now, settled once each has landed or was refused: true — the device holds all of them; false — it refused one
+ *  (whether that one is the store's own record says `notSavedOnDevice`, a render later) */
+export async function settleAllWriters(): Promise<boolean> {
   flushAllWriters();
-  await Promise.all([...live].map((w) => w.idle()));
+  return (await Promise.all([...live].map((w) => w.idle()))).every(Boolean);
 }
 
 /** #1633: the pending writes of the keys `drop` names are dropped in every mounted writer (the sign-out wipe) */
