@@ -47,6 +47,7 @@ import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { MainStep } from "@/ui/mainStep";
 import { useDevice } from "@/theme/ThemeProvider";
 import { hasRelatedRows } from "@/features/relatedRows";
+import { ProtoRelated } from "@/features/protoRelated";
 import { estimateSum } from "./estimate/sumText";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, openIds, totalShown } from "./estimate/noPrice";
@@ -682,7 +683,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
 
   return (
     <>
-      <ObjectScreen<never>
+      <ObjectScreen<"sheet" | "files" | "log">
+        protoRelated={<ProtoRelated of={{ type: "estimate", id: e.id }} kinds={["lead", "job"]} />}
         testID="estimate-screen"
         help={help}
         back={back}
@@ -716,10 +718,10 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
         summary={summary}
-        sections={[]}
-        section={undefined as never}
+        sections={[{ key: "sheet", label: "Смета" }, { key: "files", label: "Файлы" }, { key: "log", label: "История" }]}
+        section="sheet"
         onSection={() => {}}
-        sectionsLabel=""
+        sectionsLabel="Разделы сметы"
         more={moreList}
         onMore={onMore}
       >

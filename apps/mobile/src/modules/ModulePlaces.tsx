@@ -15,6 +15,7 @@ import { T } from "@/ui/primitives";
 import { ListRow } from "@/ui/surfaces";
 import { useDayWord } from "@/features/useDayWord";
 import { pickLine, pickTitle, placeActions, type ModuleAction, type ModulePlace, type PlaceCtx } from "./registry";
+import { ProtoRow } from "@/features/protoRelated";
 import { leadPlaces, seenEstimates } from "./leadPlaces";
 import { placeTrade } from "./placeTrade";
 
@@ -71,7 +72,7 @@ export function useModulePress(actions: readonly (ModuleAction & { module: strin
   return { press, ui };
 }
 
-export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home">; ctx: Omit<PlaceCtx, "role"> }) {
+export function ModulePlaces({ place, ctx, proto }: { proto?: "row" | "rest"; place: Exclude<ModulePlace, "home">; ctx: Omit<PlaceCtx, "role"> }) {
   const { db, role } = useStore();
   const { t } = useI18n();
   // #3405: a lead's or a visit's direction — a module of another direction adds nothing here
@@ -80,12 +81,17 @@ export function ModulePlaces({ place, ctx }: { place: Exclude<ModulePlace, "home
   const places = ctx.places ?? (place === "lead" ? leadPlaces(db, role, ctx) : undefined);
   const actions = placeActions(place, db.company, { ...ctx, ...(leadIds ? { leadIds } : {}), ...(places?.length ? { places } : {}), estimates: seenEstimates(db, role), role, trade: placeTrade(db, ctx) }, undefined, db.moduleData);
   const { press, ui } = useModulePress(actions);
-  if (!actions.length) return null;
+  if (proto === "row") {
+    const links = actions.filter((a) => a.opens);
+    return links.length ? <><ProtoRow items={links.map((a) => ({ key: a.id, label: t(a.labelKey), icon: a.icon, onPress: () => press(a) }))} />{ui}</> : null;
+  }
+  const shown = proto === "rest" ? actions.filter((a) => !a.opens) : actions;
+  if (!shown.length) return null;
   return (
     <View style={{ gap: space[2] }}>
       {/* DS §7.5 (#3064, #3065 п.11): a module's places are rows «›» of one group, as «Компания → Модули», not a row of buttons */}
       <ListGroup testID={`module-place-${place}`}>
-        {actions.map((a) => (
+        {shown.map((a) => (
           <View key={`${a.module}-${a.id}`} testID={`module-${a.module}-${a.id}`}>
             <GroupRow title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
           </View>

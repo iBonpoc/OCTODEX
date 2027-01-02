@@ -475,7 +475,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
         <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: "phone" } : { kind: k, zip: m === "zip" })} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
-        <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
+        <ModulePlaces place="lead" proto="rest" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
         {waits ? null : <LeadDups l={l} />}
         {/* the list's panel at 1280 has no head, so no «⌄»: the same panel stands in its body — every person, the address, «Сведения» */}
         {frame ? fold : null}
@@ -586,6 +586,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   return (
     <>
       <ObjectScreen<LeadSectionKey>
+        protoRelated={<ModulePlaces place="lead" proto="row" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />}
         testID="lead-screen"
         help={help}
         back={back}
@@ -609,7 +610,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // column right of the rule (390: «Смета отпра…»)
         statusLine
         // #5105 (lead1): the source, its price and who works it — one line under the name; the request — one card over the sections
-        subtitle={[src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
+        subtitle={(addr ? addr + "\n" : "") + [src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
         edit={{ a11y: t("common.edit"), icon: "pencil", testID: "lead-edit", onPress: () => open_({ kind: "request" }) }}
         // the step's card (820/1280), then the request — both over the sections, in the left column (not `summary`: at 1280 that
         // takes the right column with the person's row, and the number is cut)

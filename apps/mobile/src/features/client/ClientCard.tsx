@@ -9,6 +9,7 @@
  * «＋» makes from the client (estimate, job, task, property, note); «⋯» holds the rare: «Изменить», status, tags, people.
  * Built on `ObjectScreen` (src/ui/templates) — nothing of its own. Business rules are only called.
  */
+import { ProtoRelated } from "@/features/protoRelated";
 import { isClientSigned, draftWentOut } from "@/features/estimateStatus";
 import { useMemo, useRef, useState } from "react";
 import { Linking, View } from "react-native";
@@ -408,6 +409,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       {trash.sheet}
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
+        protoRelated={measureAct?.opens ? <ProtoRelated modules={[measureAct]} /> : null}
         testID="client-screen"
         help={help}
         back={back}

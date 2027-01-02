@@ -96,6 +96,8 @@ export interface ObjectScreenProps<S extends string> {
   onCreate?: (key: string) => void;
   /** #5124 (founder 23.12): «Изменить» as the pencil of the top bar — «＋» · ✎ · «⋯»; it stays when the header folds */
   edit?: IconAction;
+  /** proto #5151: the row of related records */
+  protoRelated?: ReactNode;
   back: () => void;
   /** the showcase frame instead of the Screen */
   preview?: boolean;
@@ -209,6 +211,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their
           right edges are one line on 820 (a form's 560 stayed only for the quick actions row above) */}
+      {p.protoRelated}
       {objectContactShown({ aside, place }) ? p.contact ?? null : null}
       {/* the summary (part 4) before the «now» card: the visit's step pair at the top, over its work card (#4015 PR 7б) */}
       {p.summary ? (aside ? null : p.summary) : null}

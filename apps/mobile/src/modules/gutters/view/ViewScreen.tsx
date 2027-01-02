@@ -40,6 +40,9 @@ import { gutterData, KEY, measurementOf, undoAll } from "../data";
 import type { GuardedUndo } from "@/data/undo";
 import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimateOfMeasurement, estimateTarget, leadToAsk, countsIn, otherEstimates } from "../estimateLink";
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
+import { CardBar } from "@/ui/actionBar";
+import { ProtoRow } from "@/features/protoRelated";
+import { useHideTabBar } from "@/nav/tabBarHide";
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
 import { estimateView } from "@/features/estimateStatus";
@@ -116,6 +119,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   const cols = device !== "phone" && !panel;
   /** its own screen (#2995): the head, the step and the actions are the object frame's, not the body's */
   const obj = !!route;
+  useHideTabBar(obj);
   /** a block of this section: the panel and the old card show every block, the object screen only its section's */
   const on = (k: MSection) => !obj || section === k;
   const { t, tn, money, day, lang } = useI18n();
@@ -633,7 +637,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {obj && section === "estimates" && !estimates.length ? (
           <View testID="view-estimates-none"><Empty icon="invoice" title={t("mod.gutters.view.estNone")} hint={estNoneWhy} /></View>
         ) : null}
-        {on("estimates") && drawing.runs.length ? (
+        {!obj && drawing.runs.length ? (
           <View testID="view-docs">
           <Card style={{ gap: space[1] }}>
             <T v="heading" w="semibold">{clientEst ? t("mod.gutters.card.attached", { n: clientEst.number ?? "" }) : t("mod.gutters.card.docs")}</T>
@@ -679,9 +683,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
 
         {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
             whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
-        {drawing.runs.length ? (
+        {on("overview") && drawing.runs.length ? (
           <View style={{ gap: space[1] }}>
-            <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
+            <Collapsible testID="view-drawing-fold" title="Схема" open={drawingOpen} onToggle={setDrawingOpen}>
               {/* the sheet is built for the width it gets (measured once open) */}
               <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
                 {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
@@ -776,7 +780,19 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : t("mod.gutters.view.empty");
   const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
   const topBanner = priceTop;
-  const now = topBanner ? <>{nowCard}{topBanner}</> : nowCard;
+  void nowCard;
+  const now = topBanner;
+  // proto #5151: the step at the bottom, as on the other cards; no call / text (founder 29.11)
+  const protoBar = <CardBar testID="view-bar" hint={{ text: reason, tone: "info" }} hintLines={2} side={[]} main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined} />;
+  const protoRelated = (
+    <ProtoRow
+      items={[
+        ...(m.leadId ? [{ key: "lead", label: "Лид", icon: "inbox" as const, onPress: () => router.push(`/lead/${m.leadId}` as Href) }] : []),
+        ...(drawing.runs.length ? [{ key: "drawing", label: t("mod.gutters.card.docDrawing"), icon: "ruler" as const, onPress: () => pdf("client") }] : []),
+        ...(drawing.runs.length && money$ ? [{ key: "order", label: "Материалы", icon: "box" as const, onPress: () => order() }] : []),
+      ]}
+    />
+  );
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
     { key: "photos" as const, label: t("mod.gutters.sec.photos") },
@@ -784,7 +800,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     { key: "history" as const, label: t("mod.gutters.sec.history") },
   ];
   return (
-    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} extra={extra} sections={sections} section={section} onSection={setSection}>
+    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} protoBar={protoBar} protoRelated={protoRelated} extra={extra} sections={sections} section={section} onSection={setSection}>
       {content}
     </MeasurementObject>
   );

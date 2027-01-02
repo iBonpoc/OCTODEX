@@ -24,7 +24,9 @@ import { otherEstimates } from "../estimateLink";
 import { measurementState } from "../measurements";
 import { useMeasurementActions } from "./CardHead";
 
-export function MeasurementObject<S extends string>({ m, drawn, back, onGone, onEdit, onCrewDocs, now, extra, sections, section, onSection, children }: {
+export function MeasurementObject<S extends string>({ m, drawn, back, onGone, onEdit, onCrewDocs, now, extra, sections, section, onSection, children, protoBar, protoRelated }: {
+  protoBar?: ReactNode;
+  protoRelated?: ReactNode;
   m: MeasurementRow;
   drawn: boolean;
   back: () => void;
@@ -70,7 +72,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   // founder 29.11 (#3182): «Позвонить · SMS · Маршрут» and «Лид» are the client's, not the measurement's — no row of actions on its card;
   // the lead / the client opens from «⋯»
   const more = [
-    { key: "edit", label: t("mod.gutters.view.edit"), testID: "view-more-edit" },
     ...(parent ? [{ key: "parent", label: parent.label, testID: "view-open-who" }] : []),
     ...(extra ? [{ key: "extra", label: extra.label, testID: extra.testID }] : []),
     ...acts.whoItems,
@@ -83,12 +84,16 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
     <>
       <ObjectScreen<S>
         testID="view"
+        cardBar={protoBar}
+        protoRelated={protoRelated}
+        edit={{ icon: "pencil", a11y: t("mod.gutters.view.edit"), onPress: onEdit, testID: "view-edit" }}
         back={back}
         // #4925 (founder #5014; DS Б7): the measurement's «?» in four parts, a tech's without the prices
         help={viewHelp(t, store.role)}
         header={{
           testID: "view-head",
           title,
+          record: m.updatedAt ? `Замер ${new Date(m.updatedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}` : "Замер 01.01",
           ...(status ? { status } : {}),
           ...(where ? { address: { text: where, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}) } } : {}),
           ...(client || lead ? { avatar: initialsOf(title) } : {}),

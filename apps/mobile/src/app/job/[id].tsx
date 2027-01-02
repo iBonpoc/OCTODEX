@@ -1,3 +1,4 @@
+import { ProtoRelated } from "@/features/protoRelated";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { estimateSum } from "@/features/estimate/sumText";
 import { joinAddress } from "@/features/addressLine";
@@ -554,7 +555,9 @@ export default function JobScreen() {
   ) : null;
   // under the name: the tail of the job's name, then «2 выезда · Alex Petrov» (the status stands in the kind line over the name)
   const line = jobShortLine(headRest, visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew);
-  const fact = (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) ? line.replace(/(\n|$)/, " · Подробнее$1") : line;
+  const addrLine = db.properties.find((x) => x.id === j.propertyId);
+  const fact0 = (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) ? line?.replace(/(\n|$)/, " · Подробнее$1") : line;
+  const fact = [addrLine ? `${addrLine.address}, ${addrLine.city.split(",")[0]}` : "", fact0].filter(Boolean).join("\n");
   const words: RowWords = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
@@ -911,6 +914,7 @@ export default function JobScreen() {
       {shotSheet}
       {enRoute.sheet}
       <ObjectScreen<JobSectionKey>
+        protoRelated={<ProtoRelated of={{ type: "job", id: j.id }} kinds={["lead", "estimate"]} modules={modules.filter((a) => a.opens)} />}
         testID="job-screen"
         help={help}
         back={back}
