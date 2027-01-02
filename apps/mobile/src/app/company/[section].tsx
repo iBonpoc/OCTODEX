@@ -435,7 +435,7 @@ export default function CompanySection() {
           ) : null}
           <View style={{ flex: 1 }} testID={listSection ? "co-next" : "co-save"}>
             {listSection ? (
-              <Button label={steps[idx + 1] ? t("co.next") : t("co.finish")} icon="chevronRight" variant={editing ? "secondary" : "primary"} full onPress={goNext} />
+              <Button label={steps[idx + 1] ? t("co.next") : t("co.finish")} variant={editing ? "secondary" : "primary"} full onPress={goNext} />
             ) : (
               <Button label={isWizard ? (steps[idx + 1] ? t("co.saveNext") : t("co.finish")) : t("ue.save")} icon="check" full disabled={!draft.name.trim()} onPress={() => form.submit(wrongNumbers(), save)} />
             )}

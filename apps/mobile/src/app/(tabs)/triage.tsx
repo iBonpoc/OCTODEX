@@ -70,13 +70,13 @@ export default function Triage() {
       case "lead":
         return <Button label={t("inbox.reply")} icon="reply" onPress={() => setReply(it.refId)} />;
       case "leadIdle":
-        return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(`/lead/${it.refId}`)} />;
+        return <Button label={t("lead.open")} onPress={() => router.push(`/lead/${it.refId}`)} />;
       case "leadOrphan":
         return <Button label={t("fr7.handOver")} icon="user" onPress={() => router.push(attentionHref(it))} />;
       case "taskOrphan":
       // #3867: a credit note waits — open it, where «Вернуть или зачесть» is
       case "creditNote":
-        return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(attentionHref(it))} />;
+        return <Button label={t("lead.open")} onPress={() => router.push(attentionHref(it))} />;
       // #2048: the job done with money not invoiced — open the job, where its «Выставить остаток» is
       case "jobNotInvoiced":
         return <Button label={t("att.notInvoicedOpen")} icon="invoice" onPress={() => router.push(attentionHref(it))} />;
@@ -127,7 +127,7 @@ export default function Triage() {
           <>
             <ButtonPair
               equal
-              main={{ label: t("lead.open"), icon: "chevronRight", onPress: () => router.push(attentionHref(it) as Href) }}
+              main={{ label: t("lead.open"), onPress: () => router.push(attentionHref(it) as Href) }}
               second={{ label: t("chk2b.reviewed"), icon: "check", variant: "secondary", onPress: () => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId)) }}
             />
           </>
@@ -146,7 +146,7 @@ export default function Triage() {
         const remind = remindHref(db, role, it);
         const href = remind ?? attentionHref(it);
         if (!remind && !canOpen(role, href)) return null;
-        return <Button testID={remind ? "triage-remind" : "triage-open"} label={t(remind ? "triage.remind" : "lead.open")} icon={remind ? "bell" : "chevronRight"} onPress={() => router.push(href as Href)} />;
+        return <Button testID={remind ? "triage-remind" : "triage-open"} label={t(remind ? "triage.remind" : "lead.open")} icon={remind ? "bell" : undefined} onPress={() => router.push(href as Href)} />;
       }
     }
   };

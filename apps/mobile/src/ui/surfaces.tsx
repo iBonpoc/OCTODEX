@@ -325,7 +325,8 @@ export function ListRow({
   /** a chosen row of a list of choices: read out as selected (a mark is `right`) */
   selected?: boolean;
   /** the «›» of a row that opens something; a row that CHOOSES shows its own mark instead (default: shown with `onPress`) */
-  chevron?: boolean;
+  /** «down» — the row picks a value in place of leading on (#5151) */
+  chevron?: boolean | "down";
   /** the row's least height (`rowMax` 52; a choice row — `rowOption` 48) */
   minHeight?: number;
   /** how many lines the title and the subtitle may take (default 1; long addresses — 2; 0 — no limit, the text wraps whole) */
@@ -346,7 +347,7 @@ export function ListRow({
         ) : null}
       </View>
       {right}
-      {onPress && chevron ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
+      {onPress && chevron ? <Icon name={chevron === "down" ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /> : null}
     </RowView>
   );
   return onPress ? (

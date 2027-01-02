@@ -100,7 +100,7 @@ export function RelatedBlock({
             <Button testID={`related-${l.kind}`} label={shown} icon={ICON[l.kind]} size="sm" variant="ghost" accessibilityLabel={`${t("job3.rel.title")}: ${label}`} onPress={go} />
           </Fragment>
         ))}
-        {action ? <Button testID={action.testID} label={`${action.label} ›`} icon="plus" size="sm" variant="ghost" onPress={action.onPress} /> : null}
+        {action ? <Button testID={action.testID} label={action.label} icon="plus" size="sm" variant="ghost" onPress={action.onPress} /> : null}
       </RowView>
     </ScrollView>
   );

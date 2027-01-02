@@ -272,7 +272,7 @@ export default function ImportClients() {
           <SectionTitle title={t("client.import.columns")} />
           <ListGroup>
             {IMPORT_FIELDS.map((f) => (
-              <ListRow key={f} title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} onPress={() => setPick(f)} />
+              <ListRow key={f} title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} chevron="down" onPress={() => setPick(f)} />
             ))}
           </ListGroup>
           {!hasName ? <StatusChip status="warn" label={t("client.import.needName")} /> : null}
@@ -372,11 +372,12 @@ export default function ImportClients() {
 
       <Sheet visible={pick !== null} onClose={() => setPick(null)} title={pick ? t(FIELD_LABEL[pick]) : ""}>
         <SheetScroll style={{ maxHeight: component.sheetListMax }} keyboardShouldPersistTaps="handled">
-          <ListRow title={t("client.import.notInFile")} onPress={() => { if (pick) setMapping((m) => ({ ...m, [pick]: undefined })); setPick(null); }} />
+          <ListRow chevron={false} title={t("client.import.notInFile")} onPress={() => { if (pick) setMapping((m) => ({ ...m, [pick]: undefined })); setPick(null); }} />
           {header.map((h, i) => (
             <View key={i}>
               <Divider />
               <ListRow
+                chevron={false}
                 title={h || t("client.import.column", { n: i + 1 })}
                 subtitle={sample(i)}
                 right={pick && mapping[pick] === i ? <StatusChip status="ok" label={t("client.import.chosen")} /> : undefined}

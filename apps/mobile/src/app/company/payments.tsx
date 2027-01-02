@@ -97,7 +97,7 @@ export default function CompanyPayments() {
           </View>
           {next ? (
             <View testID="opay-action">
-              <Button label={t(next === "connect" ? "opay.connect" : "opay.continue")} icon="chevronRight" disabled={busy} onPress={start} />
+              <Button label={t(next === "connect" ? "opay.connect" : "opay.continue")} disabled={busy} onPress={start} />
             </View>
           ) : null}
           {!owner ? <StatusChip status="info" label={t("opay.readOnly")} soft /> : null}

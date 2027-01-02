@@ -28,7 +28,7 @@ export default function MessageThreadScreen() {
       {(() => {
         const write = canWrite ? { label: t("w6.msg.write"), icon: "sms" as const, variant: "primary" as const, onPress: () => setWriting({ owner: th.owner, person: th.person }) } : null;
         const open = th.owner
-          ? { label: t(th.owner.type === "customer" ? "w6.msg.openClient" : "w6.msg.openLead"), icon: "chevronRight" as const, variant: "secondary" as const, onPress: () => router.push(ownerHref(th.owner!) as never) }
+          ? { label: t(th.owner.type === "customer" ? "w6.msg.openClient" : "w6.msg.openLead"), variant: "secondary" as const, onPress: () => router.push(ownerHref(th.owner!) as never) }
           : null;
         const one = write ?? open;
         return one ? <ButtonPair main={one} second={write ? open : null} /> : null;

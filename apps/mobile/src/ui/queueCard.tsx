@@ -7,15 +7,15 @@
  */
 import { useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
-import { component, rhythm, space, type StatusName } from "@octo/design-tokens";
+import { component, rhythm, size, space, type StatusName } from "@octo/design-tokens";
 import { Button } from "./controls";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useFontScale } from "./fontScale";
 import { GroupHead, type GroupHelp } from "./groupedList";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
-import { Press, T } from "./primitives";
+import { Icon, Press, T } from "./primitives";
 import { StatusPill } from "./statusPill";
-import { Card } from "./surfaces";
+import { Card, RowView } from "./surfaces";
 
 export interface QueueItem {
   id: string;
@@ -95,6 +95,7 @@ export function QueueCard({ title, all, more, help, items, of, grid = false, tes
   grid?: boolean;
   testID: string;
 }) {
+  const { c } = useTheme();
   const phone = useDevice().device === "phone";
   const [room, setRoom] = useState(0);
   if (!items.length) return null;
@@ -137,9 +138,12 @@ export function QueueCard({ title, all, more, help, items, of, grid = false, tes
                   <View style={{ width: w / 2 }}>
                     <Card record onPress={all.onPress} accessibilityLabel={all.label} containerStyle={{ flex: 1 }} style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
                       <View testID={`${testID}-more`}>
-                        <T v="body" w="semibold">
-                          {more} ›
-                        </T>
+                        <RowView gap={space[1]}>
+                          <T v="body" w="semibold">
+                            {more}
+                          </T>
+                          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+                        </RowView>
                       </View>
                     </Card>
                   </View>

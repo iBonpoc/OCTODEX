@@ -324,6 +324,9 @@ export function ListCard(p: ListCardProps) {
       {p.selected ? <SelectedCheck /> : null}
       {/* DS §6.1а (#4045): what lies in the record rounds by its radius − its padding (14 − 12 → the floor 4) */}
       <NestRadius r={compact ? NEST_OUTERS.listCardCompact.r : NEST_OUTERS.listCard.r} pad={compact ? NEST_OUTERS.listCardCompact.pad : NEST_OUTERS.listCard.pad}>
+      {/* «›» at the right, by the middle of the whole card — it opens the next screen (#5151); a card with its call icon has none */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], flexGrow: 1 }}>
+      <View style={{ flex: 1, minWidth: 0, alignSelf: "stretch", gap: compact ? space[2] : space[3] }}>
       {/* header */}
       <View style={{ flexDirection: "row", gap: space[3], alignItems: "flex-start" }}>
         <Lead lead={p.lead} small={compact} />
@@ -428,6 +431,9 @@ export function ListCard(p: ListCardProps) {
       ) : null}
       </View>
       ) : null}
+      </View>
+      {p.onPress && !(compact && p.quickContact) ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
+      </View>
       </NestRadius>
     </Press>
   );

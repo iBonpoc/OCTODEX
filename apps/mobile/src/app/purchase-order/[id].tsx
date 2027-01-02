@@ -296,7 +296,6 @@ export default function PurchaseOrderScreen() {
       : noCostItem
         ? {
             label: t("po.noCost.set"),
-            icon: "chevronRight" as const,
             onPress: () => {
               costAsked.current = true;
               router.push(`/catalog/${noCostItem.id}`);
