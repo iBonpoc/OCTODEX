@@ -1,0 +1,45 @@
+# #5151, «испытание токенами»: change every token in one place and see on the screen what follows (scripts/one-look/).
+# Once a week and by hand, not nightly (the lead, 02.01). The tables are the run's artifact; nothing is committed.
+name: Token trial
+on:
+  schedule:
+    - cron: '23 11 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: token-trial
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OL_OUT: ${{ github.workspace }}/one-look-out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash ../../scripts/playwrightInstall.sh
+        working-directory: apps/mobile
+      # the list of windows and how to open them lives on the screenshot audit's branch
+      - name: The list of windows
+        run: |
+          if git fetch --depth=1 origin shots/all-screens:refs/remotes/origin/shots/all-screens; then echo "OL_WINDOWS=--windows" >> "$GITHUB_ENV"
+          else echo "::warning::no branch shots/all-screens: the windows are not walked"; fi
+      - name: Every token with its own mark — routes, windows, the specs of sheets
+        run: node scripts/one-look/trial.cjs $OL_WINDOWS $(ls apps/mobile/e2e/specs | grep -E 'sheet|menu|dialog|toast|select|picker|confirm|showcase')
+      - name: The real distances on the screens (the same build)
+        run: node scripts/one-look/trial.cjs --gaps --no-build $OL_WINDOWS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: token-trial
+          path: |
+            one-look-out/report.md
+            one-look-out/gaps.md
+            one-look-out/sweep.json
+            one-look-out/windows.json

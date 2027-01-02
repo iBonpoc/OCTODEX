@@ -1,7 +1,6 @@
 /**
  * #5151 (founder 01.01.2027: «пусть проверка ловит также и новые нарушения, и нужно сделать как-то, чтобы мы и старые находили тоже»):
- * the ways a screen leaves the one look that the older guards do not see — arrows, own numbers and sums of tokens, own spacing and
- * heights, icon sizes, own text, animations, colours in a string (`scripts/one-look/scan.cjs`, docs/audit/one-look/token-trial.md).
+ * the ways a screen leaves the one look that the older guards do not see — arrows, own numbers and sums of tokens, own heights, icon sizes, own text, animations, colours in a string (`scripts/one-look/scan.cjs`, docs/audit/one-look/token-trial.md).
  * What stood on 02.01.2027 is listed by name in `oneLook.debt.json` and only shrinks; a new line is red. An exception needs the
  * founder's «да»: `// ds-allow: why (#N)` (rule 29, dsExceptions.test.ts). After a fix: `GEN=1 npx vitest run test/oneLook.test.ts`
  * rewrites the list (it never adds).
@@ -32,7 +31,6 @@ describe("#5151 one look: each matcher reds on its example", () => {
     ["arrow", ['<Icon name="chevronDown" />', "<T>Настроить ›</T>", "const a = `${label} ›`;"]],
     ["number", ["<View style={{ height: big ? 44 : 40 }} />", "<Row gap={6} />", "<View hitSlop={8} />", "const H = 44; const a = <View style={{ height: H }} />;", "const height = 44; const s = { height };"]],
     ["math", ["<View style={{ paddingTop: space[4] + space[1] }} />"]],
-    ["spacing", ["<View style={{ marginTop: space[3] }} />"]],
     ["height", ["<View style={{ minHeight: size.controlLg }} />"]],
     ["icon", ['<Icon name="ok" s={space[5]} />']],
     ["text", ['<T w="bold">a</T>', "<T style={{ fontSize: font.size.title }}>a</T>"]],
@@ -55,8 +53,8 @@ describe("#5151 one look: each matcher reds on its example", () => {
     ]) expect(kindsIn(`const a = ${e};`), e).toEqual([]);
     expect(kindsIn("const SPRING = motion.spring; x.value = withSpring(1, SPRING); save({ resize: { width: 1600 } });")).toEqual([]);
     expect(kindsIn("x.value = withTiming(1, { duration: motion.durFast }); y.value = withSpring(0, motion.spring);")).toEqual([]);
-    expect(kindsIn("const a = <View style={{ marginTop: space[3] }} />; // ds-allow: sample (#1)")).toEqual([]);
-    expect(kindsIn("const a = <View style={{ marginTop: space[3] }} />;", "ui/x.tsx"), "a part of src/ui gives the spacing").toEqual([]);
+    expect(kindsIn("const a = <View style={{ minHeight: size.controlLg }} />; // ds-allow: sample (#1)")).toEqual([]);
+    expect(kindsIn("const a = <View style={{ minHeight: size.controlLg }} />;", "ui/x.tsx"), "a part of src/ui gives the height").toEqual([]);
   });
 });
 

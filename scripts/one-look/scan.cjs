@@ -2,6 +2,7 @@
  * #5151: the ways a screen leaves the one look that the older guards of the view do not see (designSystem.test.ts looks for a
  * `key: 12` and a colour next to its key; radiusRoles — corners). Reads the code with the TypeScript API.
  *   node scripts/one-look/scan.cjs          — counts by kind
+ * Own spacing (`space[…]` on a screen) is not a kind until the founder decides the roles of spacing (#5151, question 136).
  * The guard is apps/mobile/test/oneLook.test.ts. A line with `ds-allow` is skipped (dsExceptions.test.ts asks it for a «да»).
  */
 const fs = require("node:fs");
@@ -16,7 +17,6 @@ const KINDS = {
   arrow: "стрелка или «›» написана на месте",
   number: "число в размере или отступе (в условии, расчёте, свойстве)",
   math: "свой размер, посчитанный из токенов",
-  spacing: "свой отступ на экране: ступень `space`, а не ритм `rhythm` и не часть из src/ui",
   height: "своя высота или ширина на экране",
   icon: "размер значка не из размеров значков",
   text: "своя надпись: кегль, интерлиньяж, насыщенность поверх роли текста",
@@ -90,8 +90,7 @@ function scan(source, rel) {
     if (literals(v) || named(v)) return add("number", node, text);
     if (isMath(v)) return add("math", node, text);
     if (!screen) return;
-    if (SPACING.test(name) && /\bspace(Half)?\b/.test(v.getText())) add("spacing", node, text);
-    else if (BOX.test(name) && /\b(space|spaceHalf|size|component)\b/.test(v.getText())) add("height", node, text);
+    if (BOX.test(name) && /\b(space|spaceHalf|size|component)\b/.test(v.getText())) add("height", node, text);
   };
   const tagOf = (attr) => attr.parent.parent.tagName?.getText();
   const visit = (node) => {
