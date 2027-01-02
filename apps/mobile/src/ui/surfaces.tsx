@@ -758,18 +758,24 @@ export function Screen({
   const up = nav.up;
   /** a ☰ root (Leads, Jobs, Catalog…, docs/specs/13а §3): a root like a tab — ☰, not the screen's own «back» */
   const menuRoot = !up && !!nav.section;
-  const hasUp = !!(up || (back && !menuRoot));
   // DS §12.13 «Шапка» (#2841): a parent's title longer than BACK_MAX is said by its kind word, never cut with «…»
   // «‹» goes where you came from (DS §12.13 п.1, #4015 PR 3): the screen under this one in the app's stack; none (a link, a
   // notification, a reload) — one level up (hierarchy.ts), as before. The screen says its title for the one that comes back to it.
   const routeKey = useRoute().key;
   useEffect(() => rememberScreen(routeKey, { title, path: pathname }), [routeKey, title, pathname]);
   const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
+  const { wide, device } = useDevice();
+  // redesign #2348: the three money lists are the «Деньги» tab — no «‹ Ещё» on them
+  const moneyTab = ["finance", "estimates", "invoice", "invoice/index", "payments", "payments/index"].includes(routeName) && params.from !== "more";
+  // a section of «Ещё» opened over a card (the «?» «Открыть „Работы“», a link of its text): «‹» goes back to the card, not to «Ещё»
+  const sectionFrom = menuRoot && !wide ? shownScreen(prevKey(navigation.getState?.(), routeKey)) : undefined;
+  const returns = !moneyTab && !!sectionFrom && sectionFrom.path.split("?")[0] !== "/more";
+  const hasUp = !!(up || (back && !menuRoot) || returns);
   // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
   // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
   // #5562: the word is said for every screen with a «back», also one the hierarchy has no parent for
   const backKey = hasUp && !clientPage(pathname) ? prevKey(navigation.getState?.(), routeKey) : null;
-  const prev = up ? backKey : null;
+  const prev = up || returns ? backKey : null;
   const came = backKey ? historyLabel(shownScreen(backKey)) : null;
   const upLabel = came
     ? "label" in came
@@ -787,7 +793,6 @@ export function Screen({
     if (onLeave) onLeave(proceed);
     else proceed();
   };
-  const { wide, device } = useDevice();
   /** the pinned bar stands only where the phone has no tab bar (docs: NO_TAB_BAR — a form, a full-screen flow), else the two would meet */
   const barAway = useTabBarHidden();
   const footerOn = !!footer && (footerShown(wide, routeName, barAway) || (wide && !!footerWide));
@@ -795,9 +800,7 @@ export function Screen({
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);
   /** phone, a section opened from «Ещё» (Jobs, Money, Catalog…; Leads with from=more): «‹ Ещё» — no ☰ any more (variant Б) */
-  // redesign #2348: the three money lists are the «Деньги» tab — no «‹ Ещё» on them
-  const moneyTab = ["finance", "estimates", "invoice", "invoice/index", "payments", "payments/index"].includes(routeName) && params.from !== "more";
-  const backMore = !wide && menuRoot && !moneyTab && (!isTabScreen(routeName) || params.from === "more");
+  const backMore = !wide && menuRoot && !returns && !moneyTab && (!isTabScreen(routeName) || params.from === "more");
   const toMore = () => go("/more");
   /** a tab screen with a header «back» swipes back from the left edge too, by the same handler (nav/backSwipe.ts) */
   const swipeBack = tabBackSwipe({ tabScreen: isTabScreen(routeName), wide, os: Platform.OS, back: hasUp || backMore, keyboard: kb > 0 });

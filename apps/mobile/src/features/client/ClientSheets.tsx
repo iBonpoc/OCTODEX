@@ -8,7 +8,7 @@ import * as Crypto from "expo-crypto";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
-import { clientStatusChip, statusOf, tagLabel } from "@/features/clients";
+import { clientStatusChip, tagLabel } from "@/features/clients";
 import { markPrimaryFirst, primaryFirst } from "@/features/clientForm";
 import type { Customer, CustomerStatus, Person, PersonRole, PhoneLabel } from "@/data/types";
 import { useI18n, type DictKey, type DocLang } from "@/i18n";
@@ -310,13 +310,13 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
-  const cur = statusOf(customer);
   const st = preset;
   const [reason, setReason] = useState(customer.statusReason ?? "");
   useEffect(() => {
     if (visible) setReason(customer.statusReason ?? "");
   }, [visible, customer]);
-  const dirty = st !== cur || (st === "do_not_service" && reason !== (customer.statusReason ?? ""));
+  // #5671 follow-up (rule 5): the status is chosen at the chip, not typed here — only a written reason is lost by closing
+  const dirty = st === "do_not_service" && reason.trim() !== (customer.statusReason ?? "").trim();
   const ok = st !== "do_not_service" || reason.trim().length >= 2;
   const save = () => {
     if (!ok) return;
