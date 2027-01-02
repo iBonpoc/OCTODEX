@@ -1,8 +1,9 @@
 -- #5651 (docs/specs/97-connections.md §6.1): a request is the unit of spending. A person who wrote from two services is one lead, and each price is its own
 -- channel's: it used to be added to the lead, so the second service's price lay on the first one's source.
 -- * lead_provider_requests.source_id — the channel of the request; .sent_cents — the price the service named, when the office typed another one both are shown.
--- * Every lead has a request: one made by hand or by the site — provider 'manual', its number is the lead's id; a webhook's without a service's number — the
---   event's id. The day, the price and the channel of a request are never written over by the same number coming again: only its lead changes.
+-- * Every lead has a request: one made by hand or by the site — provider 'manual', its number is 'lead:' and the lead's id; a webhook's without a service's
+--   number — 'event:' and the event's id (a person chooses the id of his lead: without the words the two could be one number).
+--   The day, the price and the channel of a request are never written over by the same number coming again: only its lead changes.
 -- * lead_costs.cost_cents = the sum of the prices of the lead's requests, kept by the server (t80_request_cost). The functions write requests only. What a
 --   phone writes there (an upsert, today's and older builds) is spread over the requests (t80_lead_cost_typed).
 -- * The leads that were there get their requests, the ones in the Trash too; a lead whose sum is not its price stops the migration.
@@ -35,13 +36,14 @@ create function app.lead_first_request(p_company uuid, p_lead uuid)
 returns uuid language sql stable security definer set search_path = '' as $$
   select r.id from public.lead_provider_requests r join public.leads l on l.company_id = r.company_id and l.id = r.lead_id
    where r.company_id = p_company and r.lead_id = p_lead
-   order by (r.provider = l.provider and r.provider_ref = l.provider_ref) is true desc, r.provider_ref = l.id::text desc,
+   order by (r.provider = l.provider and r.provider_ref = l.provider_ref) is true desc, (r.provider = 'manual' and r.provider_ref = 'lead:' || l.id) desc,
             (r.intake_event_id = l.intake_event_id) is true desc, r.received_at = l.received_at desc, r.received_at, r.id
    limit 1;
 $$;
 revoke all on function app.lead_first_request(uuid, uuid) from public, anon, authenticated;
 
--- the lead's price is now p_want → its requests: the difference is the last one's, and what it cannot give is taken from the ones before. One statement:
+-- the lead's price is now p_want → its requests. More: it is the price of the last one that has none (so the service's own price, told later, is not added to it),
+-- else the last one's. Less: from the last one, and what it cannot give — from the ones before. One statement:
 -- the trigger below then sees the whole sum at once. With refunds (the next PR): «what it cannot give» is below its refund, and a sum below all of them is refused
 create function app.lead_cost_spread(p_company uuid, p_lead uuid, p_want bigint)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -51,15 +53,15 @@ begin
   if v_diff = 0 then return; end if;
   if v_first is null then                                     -- its requests went to another lead with their numbers, or it never had one
     insert into public.lead_provider_requests (company_id, lead_id, provider, provider_ref, source_id, cost_cents, received_at)
-    select l.company_id, l.id, 'manual', l.id::text, l.source_id, p_want, l.received_at from public.leads l where l.company_id = p_company and l.id = p_lead;
+    select l.company_id, l.id, 'manual', 'lead:' || l.id, l.source_id, p_want, l.received_at from public.leads l where l.company_id = p_company and l.id = p_lead;
     return;
   end if;
   update public.lead_provider_requests r set cost_cents = x.now
-    from (select q.id, case when v_diff > 0 then case when q.n = 1 then q.cost + v_diff else q.cost end
+    from (select q.id, case when v_diff > 0 then case when q.up = 1 then q.cost + v_diff else q.cost end
                             else q.cost - least(q.cost, greatest(0, -v_diff - q.before)) end as now
-            from (select c.id, c.cost, row_number() over w as n, coalesce(sum(c.cost) over (w rows between unbounded preceding and 1 preceding), 0)::bigint as before
-                    from (select id, coalesce(cost_cents, 0) as cost, received_at from public.lead_provider_requests where company_id = p_company and lead_id = p_lead) c
-                  window w as (order by c.received_at desc, c.id = v_first, c.id desc)) q) x
+            from (select c.id, c.cost, row_number() over (order by c.empty desc, c.received_at desc, c.id = v_first, c.id desc) as up,
+                         coalesce(sum(c.cost) over (order by c.received_at desc, c.id = v_first, c.id desc rows between unbounded preceding and 1 preceding), 0)::bigint as before
+                    from (select id, coalesce(cost_cents, 0) as cost, cost_cents is null as empty, received_at from public.lead_provider_requests where company_id = p_company and lead_id = p_lead) c) q) x
    where r.id = x.id and coalesce(r.cost_cents, 0) <> x.now;
 end;
 $$;
@@ -69,10 +71,11 @@ revoke all on function app.lead_cost_spread(uuid, uuid, bigint) from public, ano
 -- The price of a lead stays what it was. One exception: a request that was this lead's is another lead's now (this one was in the Trash when the service sent it
 -- again): that payment is counted there and not a second time here — as it is from now on whenever a number moves
 do $$
-declare rec record; v_first uuid; v_n int; v_moved int; v_bad text;
+declare rec record; v_first uuid; v_n int; v_moved int;
 begin
   create temp table request_cost_move on commit drop as
-    select l.company_id, l.id as lead_id, case when k.deleted_at is null then coalesce(k.cost_cents, 0) else 0 end as was, null::bigint as away
+    select l.company_id, l.id as lead_id, case when k.deleted_at is null then coalesce(k.cost_cents, 0) else 0 end as was,
+           (select coalesce(sum(q.cost_cents), 0)::bigint from public.lead_provider_requests q where q.company_id = l.company_id and q.lead_id = l.id) as own, null::bigint as away
       from public.leads l left join public.lead_costs k on k.lead_id = l.id;
   create unique index on request_cost_move (lead_id);
 
@@ -97,8 +100,9 @@ begin
      and not exists (select 1 from public.lead_provider_requests q where q.company_id = l.company_id and q.provider = l.provider and q.provider_ref = l.provider_ref)
    order by l.company_id, l.provider, l.provider_ref, l.deleted_at is not null, l.received_at desc, l.id desc;
 
-  -- the requests that were a lead's and are another's now: of its own number, or of an event of its journal
-  update request_cost_move m set away = x.away
+  -- the requests that were a lead's and are another's now: of its own number, or of an event of its journal. What the lead's own requests cost is never taken: the
+  -- office may have put the sum right already, or the price was told only when the request was the other lead's
+  update request_cost_move m set away = least(x.away, m.was - least(m.was, m.own))
     from (select lead_id, sum(cost_cents) as away
             from (select l.id as lead_id, q.id, coalesce(q.cost_cents, 0) as cost_cents from public.leads l
                     join public.lead_provider_requests q on q.company_id = l.company_id and q.provider = l.provider and q.provider_ref = l.provider_ref and q.lead_id <> l.id
@@ -113,19 +117,23 @@ begin
   -- the leads made by hand and by the site, and a webhook's without a number (by its event: the next one of the same channel is another payment)
   insert into public.lead_provider_requests (company_id, lead_id, provider, provider_ref, source_id, intake_event_id, received_at)
   select l.company_id, l.id, case when p.kind = 'webhook' then coalesce(l.provider, 'manual') else 'manual' end,
-         case when p.kind = 'webhook' then e.id::text else l.id::text end, l.source_id, e.id, l.received_at
+         case when p.kind = 'webhook' then 'event:' || e.id else 'lead:' || l.id end, l.source_id, e.id, l.received_at
     from public.leads l
     left join public.intake_events e on e.company_id = l.company_id and e.id = l.intake_event_id
     left join public.intake_endpoints p on p.company_id = e.company_id and p.id = e.endpoint_id
    where l.provider is null or coalesce(l.provider_ref, '') = '';
 
-  -- the price of a lead and its requests: more — the rest is the first one's, less — from the last one back
+  -- the price of a lead and its requests: more — the rest is the price of one that has none (the first one, when it is so), else the first one's; less — from the last one back
   for rec in
     select m.company_id, m.lead_id, greatest(0, m.was - coalesce(m.away, 0)) as want, s.total from request_cost_move m
       cross join lateral (select coalesce(sum(q.cost_cents), 0)::bigint as total from public.lead_provider_requests q where q.company_id = m.company_id and q.lead_id = m.lead_id) s
      where greatest(0, m.was - coalesce(m.away, 0)) <> s.total
   loop
     v_first := app.lead_first_request(rec.company_id, rec.lead_id);
+    if rec.want > rec.total then
+      v_first := (select q.id from public.lead_provider_requests q where q.company_id = rec.company_id and q.lead_id = rec.lead_id
+                   order by q.cost_cents is null desc, q.id = v_first desc, q.received_at desc, q.id desc limit 1);
+    end if;
     if rec.want > rec.total and v_first is not null then
       update public.lead_provider_requests set cost_cents = coalesce(cost_cents, 0) + rec.want - rec.total where id = v_first;
     else
@@ -140,14 +148,17 @@ begin
   get diagnostics v_moved = row_count;
 
   -- lead by lead: the requests = the price there is now = the price there was, less what is counted at another lead
-  select count(*), string_agg(format('%s (was %s, elsewhere %s, requests %s, is %s)', lead_id, was, away, total, cost), '; ') filter (where n <= 20) into v_n, v_bad
-    from (select m.lead_id, m.was, m.away, s.total, coalesce(k.cost_cents, 0) as cost, row_number() over (order by m.lead_id) as n
-            from request_cost_move m
-            left join public.lead_costs k on k.lead_id = m.lead_id
-            cross join lateral (select coalesce(sum(q.cost_cents), 0)::bigint as total, count(*) as requests from public.lead_provider_requests q where q.company_id = m.company_id and q.lead_id = m.lead_id) s
-           where s.total <> coalesce(k.cost_cents, 0) or s.total <> greatest(0, m.was - coalesce(m.away, 0)) or (s.requests = 0 and m.away is null)) b;
-  if v_n > 0 then raise exception 'request cost: % leads do not add up: %', v_n, v_bad; end if;
-  raise notice 'request cost: % leads add up; the price of % is counted at another lead or was taken away', (select count(*) from request_cost_move), v_moved;
+  -- The answer of this file is printed in a public log: how many, never which and how much
+  select count(*) into v_n
+    from request_cost_move m
+    left join public.lead_costs k on k.lead_id = m.lead_id
+    cross join lateral (select coalesce(sum(q.cost_cents), 0)::bigint as total, count(*) as requests from public.lead_provider_requests q where q.company_id = m.company_id and q.lead_id = m.lead_id) s
+   where s.total <> coalesce(k.cost_cents, 0) or s.total <> greatest(0, m.was - coalesce(m.away, 0)) or (s.requests = 0 and m.away is null);
+  if v_n > 0 then
+    raise exception 'request cost: % leads do not add up, nothing is changed', v_n using hint = 'the leads whose price is not the sum of their requests: select l.id, k.cost_cents, sum(r.cost_cents) '
+      'from public.leads l left join public.lead_costs k on k.lead_id = l.id left join public.lead_provider_requests r on r.lead_id = l.id group by 1, 2 having coalesce(k.cost_cents, 0) <> coalesce(sum(r.cost_cents), 0)';
+  end if;
+  raise notice 'request cost: % leads add up, % of them counted at another lead or taken away', (select count(*) from request_cost_move), v_moved;
 end $$;
 
 -- ---- 4. Kept from now on -----------------------------------------------------------------------------------------------------------------
@@ -220,7 +231,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' then
     insert into public.lead_provider_requests (company_id, lead_id, provider, provider_ref, source_id, received_at)
-    values (new.company_id, new.id, 'manual', new.id::text, new.source_id, new.received_at)
+    values (new.company_id, new.id, 'manual', 'lead:' || new.id, new.source_id, new.received_at)
     on conflict (company_id, provider, provider_ref) do nothing;
   else
     update public.lead_provider_requests set source_id = new.source_id
@@ -248,12 +259,13 @@ begin
   if r.id is not null and r.lead_id = p_lead then return; end if;      -- what it lacked: app.intake_fill_request
   -- the person was written down by hand from the same channel before the service's request came: that is this very payment
   select * into m from public.lead_provider_requests
-   where company_id = p_company and lead_id = p_lead and provider = 'manual' and provider_ref = p_lead::text and source_id = coalesce(r.source_id, v_source);
+   where company_id = p_company and lead_id = p_lead and provider = 'manual' and provider_ref = 'lead:' || p_lead and source_id = coalesce(r.source_id, v_source);
   if r.id is not null then
-    -- the number came again, its lead is in the Trash: only the lead changes, the day and the price never; both sums are counted again. An empty price is filled once
+    -- the number came again, its lead is in the Trash: only the lead changes, the day and the price never; both sums are counted again. An empty price is filled once.
+    -- The office's own price is the stronger one: whoever holds the link cannot put another in its place; sent_cents keeps what the service said
     if m.id is not null then delete from public.lead_provider_requests where id = m.id; end if;
     update public.lead_provider_requests
-       set lead_id = p_lead, cost_cents = coalesce(cost_cents, m.cost_cents, p_cost), sent_cents = coalesce(sent_cents, p_cost) where id = r.id;
+       set lead_id = p_lead, cost_cents = coalesce(m.cost_cents, cost_cents, p_cost), sent_cents = coalesce(sent_cents, p_cost) where id = r.id;
   elsif m.id is not null then
     -- the number is given to it, no second price: an empty one is filled, the office's own stays and sent_cents keeps what the service said
     update public.lead_provider_requests
@@ -335,7 +347,7 @@ begin
   end if;
 
   v_by := coalesce(v_provider, 'manual');
-  v_num := coalesce(v_ref, p_event::text);
+  v_num := coalesce(v_ref, 'event:' || p_event);
 
   -- the service's request already came (a replay with another event key): its lead, nothing new — the price was counted then. It may be
   -- the second request of a person's open lead (#5588): the lead's own number is another one
@@ -363,7 +375,7 @@ begin
     if v_ref is not null or (p_ep.kind = 'webhook' and v_cost > 0)
        or not exists (select 1 from public.lead_provider_requests r where r.company_id = p_ep.company_id and r.lead_id = v_open and r.source_id = p_ep.source_id) then
       -- more than 10 requests of one person in a day: a person looks before their prices count (taken by hand — no limit)
-      if (select count(*) from public.lead_provider_requests r where r.company_id = p_ep.company_id and r.lead_id = v_open and r.provider_ref <> v_open::text
+      if (select count(*) from public.lead_provider_requests r where r.company_id = p_ep.company_id and r.lead_id = v_open and r.provider_ref <> 'lead:' || v_open
             and r.received_at > now() - interval '1 day') < 10
          or exists (select 1 from public.intake_events e where e.id = p_event and e.status = 'held') then
         perform app.intake_add_request(p_ep.company_id, v_open, v_by, v_num, case when p_ep.kind = 'webhook' then v_cost end, p_event);
@@ -429,7 +441,7 @@ begin
           v_parse, p_event, case when v_cost is not null then 'provider' end)
   returning id into v_lead;
   -- #5651: every lead has its first request, with a price or without one; public.lead_costs follows it by itself. A site's — by the lead's own number
-  if p_ep.kind = 'form' then v_by := 'manual'; v_num := v_lead::text; end if;
+  if p_ep.kind = 'form' then v_by := 'manual'; v_num := 'lead:' || v_lead; end if;
   perform app.intake_add_request(p_ep.company_id, v_lead, v_by, v_num, v_cost, p_event);
   -- the person agreed to texts in the form (the box is shown only when the company turned it on)
   if p_consent then
@@ -440,3 +452,247 @@ begin
 end;
 $$;
 revoke all on function app.intake_make_lead(public.intake_endpoints, uuid, jsonb, boolean) from public, anon, authenticated;
+
+-- ---- 7. «manual» is our own word --------------------------------------------------------------------------------------------------------------
+-- a service that calls itself so gave no name and no number: the same key with other fields is refused, as any request without a number
+create function app.intake_own_word(p_payload jsonb)
+returns jsonb language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(p_payload) = 'object' and lower(app.intake_text(p_payload, 'provider', 30)) = 'manual' then p_payload - 'provider' - 'provider_ref' else p_payload end;
+$$;
+revoke all on function app.intake_own_word(jsonb) from public, anon, authenticated;
+
+-- the pipeline (the body of 20261226720000 and the first line)
+create or replace function app.intake_lead(p_kind text, p_token_hash text, p_event_key text, p_payload_hash text,
+                                           p_ip_hash text, p_payload jsonb, p_checks jsonb default '{}')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  ep public.intake_endpoints;
+  v_old public.intake_events;
+  v_id uuid;
+  v_status text; v_reason text; v_res jsonb; v_lead uuid;
+  v_consent boolean;
+  v_old_link boolean := false;
+  v_bot text := coalesce(p_checks ->> 'bot', '');
+  v_net text := p_checks ->> 'net';
+  v_key text := p_event_key;
+  v_unread text := p_checks ->> 'unread';
+  v_reuse boolean := false; v_by_hand boolean := false;
+begin
+  p_payload := app.intake_own_word(p_payload);                -- #5651
+  select e.* into ep from public.intake_endpoints e join public.companies c on c.id = e.company_id
+   where e.token_hash = p_token_hash and e.kind = p_kind and e.enabled and e.deleted_at is null and c.closed_at is null;
+  if ep.id is null and p_kind = 'form' then
+    -- a form link changed ≤ 30 days ago: its requests are held for a person to look at, never dropped silently.
+    select e.* into ep from public.intake_endpoints e join public.companies c on c.id = e.company_id
+     where e.prev_token_hash = p_token_hash and e.kind = p_kind and e.prev_rotated_at > now() - interval '30 days' and e.enabled
+       and e.deleted_at is null and c.closed_at is null;
+    v_old_link := ep.id is not null;
+  elsif ep.id is null and p_kind = 'webhook' then
+    -- the link before «a new link», while nothing has come by the new one (app.intake_hook_endpoint): a lead like any other
+    select e.* into ep from public.intake_endpoints e where e.id = app.intake_hook_endpoint(p_token_hash);
+  end if;
+  if ep.id is null then
+    return jsonb_build_object('status', 'unknown');
+  end if;
+  if v_net is not null and v_net !~ '^[0-9a-f]{64}$' then v_net := null; end if;
+  if p_event_key is null or p_payload_hash is null or p_payload_hash !~ '^[0-9a-f]{64}$' or char_length(p_event_key) not between 1 and 200 then
+    return jsonb_build_object('status', 'invalid', 'reason', 'bad_key');
+  end if;
+  -- one request of a company at a time: the limits count what the previous one wrote
+  perform pg_advisory_xact_lock(hashtextextended('intake:' || ep.company_id::text, 0));
+
+  -- #5588: a webhook's event that was not taken (the day's limit, nothing to make a lead of) and comes again is looked at afresh
+  if p_kind = 'webhook' then
+    delete from public.intake_events where endpoint_id = ep.id and event_key = v_key and (status = 'invalid' or reason = 'flood');
+  end if;
+  -- #5588: a right key and a body nothing could be made of (an event or a shape the function does not know, too long, not JSON): a line in the
+  -- journal without a word of it — a paid lead may have been there. 100 lines a day at most, and they do not count for the limit of leads
+  if p_kind = 'webhook' and v_unread in ('unknown_event', 'too_big', 'not_json') then
+    if (select count(*) from public.intake_events x where x.endpoint_id = ep.id and x.reason in ('unknown_event', 'too_big', 'not_json')
+         and x.received_at > now() - interval '1 day') < 100 then
+      insert into public.intake_events (company_id, endpoint_id, event_key, payload_hash, status, reason)
+      values (ep.company_id, ep.id, v_key, p_payload_hash, 'invalid', v_unread) on conflict (endpoint_id, event_key) do nothing;
+    end if;
+    return jsonb_build_object('status', 'invalid', 'reason', v_unread);
+  end if;
+  select * into v_old from public.intake_events where endpoint_id = ep.id and event_key = v_key;
+  if v_old.id is not null and v_old.payload_hash <> p_payload_hash then
+    -- the same key with other fields. A service's numbered request (#5588): it goes on under a key of its own — one line in the journal, the
+    -- lead is found by its number below. Without the service's number it may be another person's lead: refused, as before
+    if p_kind <> 'webhook' or app.intake_text(p_payload, 'provider', 30) is null or app.intake_text(p_payload, 'provider_ref', 120) is null then
+      return jsonb_build_object('status', 'invalid', 'reason', 'key_reuse');
+    end if;
+    v_reuse := true; v_by_hand := v_old.reason is not distinct from 'by_hand';
+    v_key := 'reuse:' || app.sha256_hex(p_event_key || '|' || p_payload_hash);
+    delete from public.intake_events where endpoint_id = ep.id and event_key = v_key and (status = 'invalid' or reason = 'flood');
+    select * into v_old from public.intake_events where endpoint_id = ep.id and event_key = v_key;
+  end if;
+  if v_old.id is not null then
+    return jsonb_build_object('status', v_old.status, 'event_id', v_old.id, 'repeat', true);
+  end if;
+
+  -- #3691: on the public form the consent box is always there (decision 11.11, CTIA) — the person's own tick counts whatever the
+  -- endpoint's old setting; a webhook (no box of ours) still needs the company's setting
+  v_consent := (p_kind = 'form' or ep.sms_consent_enabled) and coalesce(p_checks ->> 'consent', '') = 'true';
+  -- refused at once only by the trap field (a person never sees it); «true» is the trap of the first function (#421)
+  if v_bot in ('trap', 'true') then
+    v_status := 'rejected'; v_reason := 'bot';
+  elsif ep.captcha_required and coalesce(p_checks ->> 'captcha', 'none') = 'fail' then
+    v_status := 'rejected'; v_reason := 'captcha';           -- a widget answered and the check failed: a bot
+  elsif jsonb_typeof(coalesce(p_payload, '{}'::jsonb)) <> 'object' then
+    v_status := 'invalid'; v_reason := 'not_object';
+  elsif octet_length(p_payload::text) > 16384 then
+    v_status := 'invalid'; v_reason := 'too_big';
+  elsif (select count(*) from public.intake_events x where x.endpoint_id = ep.id and (p_kind = 'form' or coalesce(x.reason, '') not in ('flood', 'unknown_event', 'too_big', 'not_json'))
+          and x.received_at > now() - interval '1 day') >= 10 * ep.daily_limit then
+    v_status := 'rejected'; v_reason := 'flood';            -- past ten days' worth in a day: not even kept; a webhook is asked to send it later
+  elsif v_by_hand then
+    v_status := 'held'; v_reason := 'key_reuse';            -- a person refused this request once: a person looks at what it is now
+  elsif v_old_link then
+    v_status := 'held'; v_reason := 'old_link';
+  elsif v_bot = 'time' then
+    v_status := 'held'; v_reason := 'too_fast';             -- only the fill time says «bot»: a person may be wrongly judged
+  elsif p_kind = 'form' and (p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}$') then
+    v_status := 'held'; v_reason := 'no_ip';                -- no trusted IP header: the limits cannot count it — a person decides
+  elsif v_net is not null and (select count(*) from public.intake_events x where x.company_id = ep.company_id
+          and x.net_hash = v_net and x.received_at > now() - interval '1 hour') >= 20 then
+    v_status := 'held'; v_reason := 'net_limit';            -- one IPv6 /48 (a whole site) — a higher bar than one address
+  elsif p_ip_hash is not null and (select count(*) from public.intake_events x where x.company_id = ep.company_id
+          and x.ip_hash = p_ip_hash and x.received_at > now() - interval '1 hour') >= 5 then
+    v_status := 'held'; v_reason := 'ip_limit';
+  elsif (select count(*) from public.intake_events x where x.endpoint_id = ep.id and x.status in ('accepted', 'merged', 'held')
+          and x.received_at > now() - interval '1 day') >= ep.daily_limit then
+    v_status := 'held'; v_reason := 'daily_limit';
+  elsif ep.captcha_required and coalesce(p_checks ->> 'captcha', 'none') <> 'ok' then
+    -- last: a sharper reason (too fast, no IP, one address, the day's limit) tells the person more than «no captcha»
+    v_status := 'held'; v_reason := 'no_captcha';           -- no captcha answer (the page has no widget yet, В3): a person decides
+  end if;
+
+  insert into public.intake_events (company_id, endpoint_id, event_key, payload_hash, ip_hash, net_hash, status, reason, payload,
+                                    sms_consent, consent_text_version)
+  values (ep.company_id, ep.id, v_key, p_payload_hash, p_ip_hash, v_net, coalesce(v_status, 'accepted'), v_reason,
+          case when v_status in ('rejected', 'invalid') then null else p_payload end,
+          v_consent, case when v_consent then left(p_checks ->> 'consent_version', 40) end)
+  on conflict (endpoint_id, event_key) do nothing
+  returning id into v_id;
+  if v_id is null then  -- a parallel copy won (the lock is per company; this is belt and braces)
+    select * into v_old from public.intake_events where endpoint_id = ep.id and event_key = v_key;
+    return jsonb_build_object('status', v_old.status, 'event_id', v_old.id, 'repeat', true);
+  end if;
+  if v_status is not null then
+    return jsonb_build_object('status', v_status, 'event_id', v_id, 'reason', v_reason);
+  end if;
+
+  v_res := app.intake_make_lead(ep, v_id, p_payload, v_consent);
+  v_lead := (v_res ->> 'lead_id')::uuid;
+  update public.intake_events
+     set status = v_res ->> 'status', reason = case when v_reuse and v_res ->> 'status' = 'merged' then 'key_reuse' else v_res ->> 'reason' end, lead_id = v_lead,
+         payload = case when v_res ->> 'status' = 'invalid' then null else payload end
+   where id = v_id;
+  return jsonb_build_object('status', v_res ->> 'status', 'event_id', v_id);
+end;
+$$;
+revoke all on function app.intake_lead(text, text, text, text, text, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function app.intake_lead(text, text, text, text, text, jsonb, jsonb) to service_role;
+
+-- the door (the body of 20261226800000 and the first line): what the request says is kept by the same name and number
+create or replace function public.intake_submit(p_kind text, p_token_hash text, p_event_key text, p_payload_hash text,
+                                               p_ip_hash text, p_payload jsonb, p_checks jsonb default '{}')
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_res jsonb; v_event public.intake_events;
+begin
+  p_payload := app.intake_own_word(p_payload);                -- #5651
+  v_res := app.intake_lead(p_kind, p_token_hash, p_event_key, p_payload_hash, p_ip_hash, p_payload, coalesce(p_checks, '{}'::jsonb) - 'details');
+  if p_kind = 'webhook' and v_res ->> 'status' <> 'unknown' then
+    perform app.intake_signal(p_token_hash, case when v_res ->> 'status' = 'invalid' then 'unknown' else 'lead' end);
+  end if;
+  if p_kind = 'webhook' and p_checks ? 'details' and v_res ->> 'status' in ('accepted', 'merged', 'held') and not coalesce((v_res ->> 'repeat')::boolean, false) then
+    begin
+      select * into v_event from public.intake_events where id = (v_res ->> 'event_id')::uuid;
+      perform app.intake_save_details(v_event, lower(app.intake_text(p_payload, 'provider', 30)), app.intake_text(p_payload, 'provider_ref', 120), p_checks -> 'details');
+      v_res := v_res || '{"details": true}'::jsonb;
+    exception when others then
+      raise warning 'intake: the details of a request: %', sqlstate;
+      if v_event.lead_id is not null then update public.leads set parse_status = 'needs_review' where id = v_event.lead_id; end if;
+    end;
+  end if;
+  return v_res;
+end;
+$$;
+revoke all on function public.intake_submit(text, text, text, text, text, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.intake_submit(text, text, text, text, text, jsonb, jsonb) to service_role;
+
+-- ---- 8. Whose request a lead began with is not a person's to write ------------------------------------------------------------------------------
+-- the body of 20261220160000. app.is_staff is the salesmen too: by the number or the event of a lead one could choose which request is the first
+create or replace function app.tg_lead_member_guard()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  -- a server function or the service role pass (their own checks); a separate «if», so the service role never plans
+  -- app.is_staff, which it may not execute (CHECKS §9 №47)
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  -- #4568: «whose turn» times of a lead are the server's — t61_lead_inbound and t90_lead_first_response move them (definers,
+  -- forward only, never into the future). No person writes them, the office included: a direct update would raise or drop
+  -- «Ответить» and the tab's count (the app never sends them: leadCols, lead.update — it only reads them)
+  if (tg_op = 'INSERT' and (new.last_inbound_at is not null or new.last_outbound_at is not null))
+     or (tg_op = 'UPDATE' and (new.last_inbound_at is distinct from old.last_inbound_at
+                               or new.last_outbound_at is distinct from old.last_outbound_at)) then
+    raise exception 'the lead''s reply times are written by the server' using errcode = '42501';
+  end if;
+  if app.is_staff(new.company_id) then
+    -- #5651: the service, its number and the event of a lead are the intake's (the app never sends them: leadCols)
+    if (tg_op = 'INSERT' and (new.provider is not null or new.provider_ref is not null or new.intake_event_id is not null))
+       or (tg_op = 'UPDATE' and (new.provider is distinct from old.provider or new.provider_ref is distinct from old.provider_ref
+                                 or new.intake_event_id is distinct from old.intake_event_id)) then
+      raise exception 'the service''s number of a lead is written by the server' using errcode = '42501';
+    end if;
+    return new;   -- the office
+  end if;
+
+  if tg_op = 'INSERT' then
+    -- a lead he brings is a plain new lead: the receipt time is the server's, nothing of the intake, the marketplace,
+    -- the price, a result or a link the office makes (the app sends none of these: lead.add, leadCols)
+    new.received_at := now();
+    if new.status <> 'new' or new.won_via is not null or new.archived_at is not null
+       or new.provider is not null or new.provider_ref is not null or new.parse_status is not null
+       or new.intake_event_id is not null or new.inbound_message_id is not null or new.utm is not null
+       or new.duplicate_of_lead_id is not null or new.referred_by_customer_id is not null
+       or new.cost_origin is not null or new.cost_refunded_cents <> 0 or new.phone_is_relay
+       or new.first_response_at is not null or new.first_response_kind is not null then
+      raise exception 'only the office makes a lead like this' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  if new.assigned_to is distinct from old.assigned_to and new.assigned_to is distinct from auth.uid() then
+    raise exception 'a lead is given to someone else by the office' using errcode = '42501';
+  end if;
+  if new.company_id is distinct from old.company_id or new.created_by is distinct from old.created_by
+     or new.created_at is distinct from old.created_at or new.created_at_device is distinct from old.created_at_device
+     or new.source_id is distinct from old.source_id or new.source_ref is distinct from old.source_ref
+     or new.cost_cents is distinct from old.cost_cents or new.cost_origin is distinct from old.cost_origin
+     or new.cost_refunded_cents is distinct from old.cost_refunded_cents or new.currency is distinct from old.currency
+     or new.customer_id is distinct from old.customer_id or new.property_id is distinct from old.property_id
+     or new.referred_by_customer_id is distinct from old.referred_by_customer_id
+     or new.number is distinct from old.number or new.received_at is distinct from old.received_at
+     or new.won_via is distinct from old.won_via or new.archived_at is distinct from old.archived_at
+     or new.duplicate_of_lead_id is distinct from old.duplicate_of_lead_id
+     or new.inbound_message_id is distinct from old.inbound_message_id
+     or new.referred_from_visit_id is distinct from old.referred_from_visit_id or new.utm is distinct from old.utm
+     or new.provider is distinct from old.provider or new.provider_ref is distinct from old.provider_ref
+     or new.parse_status is distinct from old.parse_status or new.intake_event_id is distinct from old.intake_event_id
+     or new.phone_is_relay is distinct from old.phone_is_relay
+     -- the first reply is set once (the app: «is first_response_at null»), never moved
+     or (old.first_response_at is not null and (new.first_response_at is distinct from old.first_response_at
+                                                or new.first_response_kind is distinct from old.first_response_kind)) then
+    raise exception 'only the office changes this of a lead' using errcode = '42501';
+  end if;
+  -- making a client and archiving are the office's (his buttons: close, reopen, snooze)
+  if new.status in ('won', 'archived') and new.status is distinct from old.status then
+    raise exception 'only the office makes a lead won or archived' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.tg_lead_member_guard() from public, anon, authenticated;
