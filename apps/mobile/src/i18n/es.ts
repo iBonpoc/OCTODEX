@@ -1994,6 +1994,7 @@ export const es: Dict = {
   "tl.sms": "SMS al cliente",
   "tl.email": "Email al cliente",
   "tl.marketplace": "Respondido en {source}",
+  "tl.marketplaceIn": "El cliente escribió en {source}",
   "tl.reply": "Marcado como respondido",
   "tl.closed": "Cerrado — {status}{reason}",
   "tl.status": "Estado: {status}",

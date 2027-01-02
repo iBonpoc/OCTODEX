@@ -113,7 +113,7 @@ function LeadsList() {
   const label = (c: Chip) => {
     // «Все N» (DS §12.13 «Шапка», ревью design/crm #2841): the title has no number — the first chip says how many, as «Клиенты»
     const n = c === "archive" ? 0 : pass[c]().length;
-    return n ? `${t(CHIP_LABEL[c])} ${n}` : t(CHIP_LABEL[c]);
+    return { label: t(CHIP_LABEL[c]), count: n };
   };
   const list = pass[chip]().sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
   // «Нужно действие»: our turn (the client waits, a step is overdue, no step, time to remind); the rest — «В работе»
@@ -241,7 +241,7 @@ function LeadsList() {
         create={{ a11y: t("quick.lead"), items: [{ key: "new", label: t("quick.lead"), icon: "leads", testID: "leads-create-new" }] }}
         onCreate={newLead}
         search={{ placeholder: t("lead.search"), value: q, onChange: setQ }}
-        chips={{ items: chips.map((c) => ({ key: c, label: label(c) })), value: chip, onChange: setKept }}
+        chips={{ items: chips.map((c) => ({ key: c, ...label(c) })), value: chip, onChange: setKept }}
         groups={groups}
         aside={openL ? <LeadAside key={openL.id} id={openL.id} outside={panel.outside} onOpen={panel.full} onClose={panel.close} /> : undefined}
         row={row}

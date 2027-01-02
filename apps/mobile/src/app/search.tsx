@@ -106,7 +106,7 @@ export default function Search() {
       chips={
         found.length > 1
           ? {
-              items: [{ key: "all", label: `${t("proto.search.all")} ${total}` }, ...found.map((g) => ({ key: g, label: `${t(GROUP[g].label)} ${res[g].length}` }))],
+              items: [{ key: "all", label: t("proto.search.all"), count: total }, ...found.map((g) => ({ key: g, label: t(GROUP[g].label), count: res[g].length }))],
               value: current,
               onChange: (k) => setScope(k as Scope),
             }
