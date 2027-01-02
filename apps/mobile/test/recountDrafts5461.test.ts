@@ -28,6 +28,7 @@ import { fromElements } from "../src/modules/gutters/canvas/model";
 import { engineChangedFor, ofMeasurement, rulesMark, stalePriceCount } from "../src/modules/gutters/estimateLink";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { gutterData } from "../src/modules/gutters/data";
+import { colourMarks } from "../src/modules/gutters/deletedLines";
 import { toMeasurement } from "../src/modules/gutters/geometry";
 import { drawnNow } from "../src/modules/gutters/canvas/readDrawing";
 import { laborRows, materialRows, missingItems } from "../src/modules/gutters/prices";
@@ -547,6 +548,38 @@ describe("nothing of the client's sum changes in silence (К1 third review)", ()
   });
 });
 
+describe("#5624: another colour of the gutters, counted by itself", () => {
+  const run = (id: string, y: number, ft: number, color: string) => ({ id, measurementId: "m1", kind: "run", geom: { a: [0, y], b: [ft * 12, y] }, attrs: { story: 1, color } });
+  const draw = (h: ReturnType<typeof make>, runs: object[]) => h.change((d) => ({ ...d, moduleData: { gutters: { ...(d.moduleData!.gutters as object), elements: toElements(fromElements(runs as never) as never, "m1") } } }) as DB);
+  const gutter = (h: ReturnType<typeof make>) => h.lines().filter((l) => l.source!.section === "gutter").map((l) => [/color=([^|]*)/.exec(l.source!.key)![1], String(l.quantity), l.unitPriceCents]).sort();
+  it("beside a new part with no price: no gutter is billed twice, none is lost, a typed price stays; the caps of before wait for the price; again — nothing", () => {
+    const W = run("r1", 0, 30, "white"), W2 = run("r2", 300, 20, "white"), B = run("r1", 0, 30, "brown"), B2 = run("r2", 300, 20, "brown");
+    for (const price of [1234, 1500]) for (const [was, now, end] of [
+      [[W], [B], [["brown", "30", price]]],
+      [[W, W2], [B, W2], [["brown", "30", price], ["white", "20", price]]],
+      [[W, B2], [B, B2], [["brown", "50", price]]],
+    ] as const) {
+      const h = make([row("m1")], [40]);
+      draw(h, [...was]);
+      h.age("17");
+      recountDraft(h.store, none);
+      // an older rule: the end caps under another name, all at the price; the caps of now have none
+      h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((s) => ({ ...s, rules: undefined, keys: (s as { keys?: string[] }).keys?.map((k) => k.replace("part=end_cap|", "part=end_cap_old|")) })) as never, lines: (o.lines as ModuleLine[]).map((l) => ({ ...l, ...(l.source!.section === "gutter" ? { unitPriceCents: price } : {}), source: { ...l.source!, engineVersion: "17", key: l.source!.key.replace("part=end_cap|", "part=end_cap_old|") } }) as CustomLine) })) } as EstimateDoc; return { ...e, doc, ...summarize(doc) }; });
+      h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((x) => ({ ...x, cw: colourMarks(o.lines, "m1") })) as never })) } }));
+      h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.part === "end_cap" ? { ...c, priceCents: 0, costCents: undefined, placeholder: true } : c)) }));
+      draw(h, [...now]);
+      const total = h.est().totalCents, ids = h.lines().filter((l) => l.source!.section === "gutter").map((l) => l.id);
+      recountDraft(h.store, none);
+      const what = JSON.stringify([price, now.map((r) => r.attrs.color)]);
+      expect(gutter(h), what).toEqual(end);
+      expect(h.est().totalCents, what).toBe(total);
+      expect(h.lines().some((l) => l.source!.section === "gutter" && ids.includes(l.id)), what).toBe(true);
+      const n = h.saves.length;
+      expect(recountDraft(h.store, none), what).toEqual([]);
+      expect(h.saves, what).toHaveLength(n);
+    }
+  });
+});
 describe("#5590: an expense the person put in the place of a line of the drawing", () => {
   it("by itself — a new rule, a price that came, the cost of another item: the expense stays, no word of new prices; its quantity is the drawing's", () => {
     for (const how of ["rule", "price"] as const) {

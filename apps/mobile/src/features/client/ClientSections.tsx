@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { CardHistory } from "@/features/card/CardHistory";
 import { leadWordsShort } from "@/features/lead/leadWords";
 import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
@@ -24,7 +25,7 @@ import { peopleOf } from "@/data/people";
 import { visitPropertyId } from "@/data/selectors";
 import type { Customer, DB, Estimate, Invoice, Job, Person, Property, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
-import { canSeeClientMoney, canServe, clientHistory, clientMoneyOf, clientOverdueOf, statusOf, type HistoryItem } from "@/features/clients";
+import { canSeeClientMoney, canServe, clientHistory, clientMoneyOf, clientOverdueOf, statusOf } from "@/features/clients";
 import { clientRecords } from "@/features/clientRows";
 import { dayOffsetOf, isoDayKey, todayKey } from "@/features/calendar";
 import { remindersOf } from "@/features/invoiceRemind";
@@ -33,7 +34,6 @@ import { VoidInvoiceCards } from "@/features/invoice/VoidInvoice";
 import { estView } from "@/features/boards";
 import { jobStatusView } from "@/features/jobs";
 import { leadStatusView, sourceName } from "@/features/leads";
-import { NotesBlock } from "@/features/NotesBlock";
 import { AdvancesBlock } from "@/features/payments/AdvancesBlock";
 import { placeNotesOf } from "@/features/client/placeNotes";
 import { ClientDupCards } from "@/features/client/ClientDuplicates";
@@ -748,77 +748,50 @@ function PlaceCard({ p, n, f, onRoute, onCall, onSms }: { p: Property; n: number
 /* ============================== Журнал ============================== */
 
 /**
- * The log (#2350 «не больше одного ряда чипов»): no filter strip under the sections — the notes first («видно команде» / «только мне»
- * inside NotesBlock), the open tasks, the feed by day (calls, SMS, mail, documents), the photos and files as one row.
+ * «История» (#5639): the note's field, the photos and files as one row, the open tasks, then the one feed of every card (CardHistory).
  */
 export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
   const store = useStore();
-  const { t, money, day } = useI18n();
+  const { t, day } = useI18n();
   const toast = useToast();
-  const ago = useAgo();
   const { db, r, office } = f;
   const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
-  const feed = clientHistory(db, c.id, f.role).filter((h) => h.icon !== "note");
-  // the feed by day: «Сегодня», «18 нояб.»
-  const days: [string, HistoryItem[]][] = [];
-  for (const h of feed) {
-    const k = ago(h.at) === t("common.today") ? t("common.today") : day(h.at);
-    const last = days[days.length - 1];
-    if (last && last[0] === k) last[1].push(h);
-    else days.push([k, [h]]);
-  }
   const openT = r.tasks.filter((x) => !x.doneAt);
   const doneN = r.tasks.length - openT.length;
   const newTask = () => setTaskEdit({ subjectType: "customer", subjectId: c.id, title: "", assigneeId: db.me });
   // #3076: the same count as the screen «Фото и файлы» (a visit's photo kept also as a file row is one photo)
   const files = clientMediaOf(db, f.visits, c.id, new Set(r.jobs.map((j) => j.id))).total;
+  const above = (
+    <GroupedList>
+      {/* #3076 (crm-reviewer): over the feed — a long history never hides it */}
+      {/* #3085: always there — the way to «＋» even before the first photo; the number only when there is one */}
+      <ListGroup separate>
+        <GroupRow lead={{ icon: "image" }} title={t("c3076.title")} value={files ? String(files) : undefined} chevron onPress={() => router.push(`/client/files/${c.id}`)} testID="client-files-row" />
+      </ListGroup>
+      <ListGroup
+        separate
+        title={t("client.row.tasks")}
+        all={office ? { label: t("task.new"), onPress: newTask, testID: "client-task-new" } : undefined}
+        testID="client-tasks-open"
+      >
+        {openT.map((x) => (
+          <GroupRow
+            key={x.id}
+            testID={`client-task-${x.id}`}
+            lead={{ icon: "check" }}
+            title={x.title}
+            subtitle={[x.dueAt ? day(x.dueAt) : null, memberName(db, x.assigneeId, t)].filter(Boolean).join(" · ")}
+            actions={[{ icon: "check", a11y: `${t("client.taskDone")}: ${x.title}`, testID: `client-task-done-btn-${x.id}`, onPress: () => toast.show(t("client.taskDoneToast"), store.saveTask({ ...x, doneAt: new Date().toISOString() }).undo) }]}
+            onPress={() => setTaskEdit(x)}
+          />
+        ))}
+        {doneN ? <GroupRow compact key="done" testID="client-tasks-done" lead={{ icon: "history" }} title={t("client.doneTasks", { n: doneN })} onPress={() => router.push("/tasks")} /> : null}
+      </ListGroup>
+    </GroupedList>
+  );
   return (
     <View style={{ gap: space[4] }} testID="client-log">
-      <View testID="client-notes">
-        <NotesBlock subjectType="customer" subjectId={c.id} extraSubjects={r.leadIds.map((id) => ({ type: "lead" as const, id }))} />
-      </View>
-      <GroupedList testID="client-feed">
-        {/* #3076 (crm-reviewer): over the feed — a long history never hides it */}
-        {/* #3085: always there — the way to «＋» even before the first photo; the number only when there is one */}
-        <ListGroup separate>
-          <GroupRow lead={{ icon: "image" }} title={t("c3076.title")} value={files ? String(files) : undefined} chevron onPress={() => router.push(`/client/files/${c.id}`)} testID="client-files-row" />
-        </ListGroup>
-        <ListGroup
-          separate
-          title={t("client.row.tasks")}
-          all={office ? { label: t("task.new"), onPress: newTask, testID: "client-task-new" } : undefined}
-          testID="client-tasks-open"
-        >
-          {openT.map((x) => (
-            <GroupRow
-              key={x.id}
-              testID={`client-task-${x.id}`}
-              lead={{ icon: "check" }}
-              title={x.title}
-              subtitle={[x.dueAt ? day(x.dueAt) : null, memberName(db, x.assigneeId, t)].filter(Boolean).join(" · ")}
-              actions={[{ icon: "check", a11y: `${t("client.taskDone")}: ${x.title}`, testID: `client-task-done-btn-${x.id}`, onPress: () => toast.show(t("client.taskDoneToast"), store.saveTask({ ...x, doneAt: new Date().toISOString() }).undo) }]}
-              onPress={() => setTaskEdit(x)}
-            />
-          ))}
-          {doneN ? <GroupRow compact key="done" testID="client-tasks-done" lead={{ icon: "history" }} title={t("client.doneTasks", { n: doneN })} onPress={() => router.push("/tasks")} /> : null}
-        </ListGroup>
-        {days.map(([k, hs]) => (
-          <ListGroup separate key={k} title={k}>
-            {hs.map((h) => (
-              <GroupRow
-                key={h.id}
-                compact={!h.detail && !h.by}
-                lead={{ icon: h.icon }}
-                title={t(h.title)}
-                // #4503: «Клиент добавлен · <кто>» — a member who left reads «бывший сотрудник» (memberName)
-                subtitle={[h.detail, memberName(db, h.by, t)].filter(Boolean).join(" · ") || undefined}
-                value={h.cents !== undefined ? money(h.cents) : undefined}
-                onPress={h.href ? () => router.push(h.href as never) : undefined}
-              />
-            ))}
-          </ListGroup>
-        ))}
-      </GroupedList>
+      <CardHistory subjectType="customer" subjectId={c.id} testID="client-feed" above={above} />
       <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
     </View>
   );

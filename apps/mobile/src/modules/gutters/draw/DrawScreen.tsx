@@ -12,6 +12,7 @@
 import { canvasUnsaved, unsentAfter } from "./unsent";
 import { holdsBack } from "./holdsBack";
 import { registerDirtySheet, settleDirtySheets } from "@/ui/dirtySheets";
+import { sheetTakesBack } from "@/ui/sheetBackHold";
 import { sizeText } from "../sizeText";
 import { useCallback, useEffect, useMemo, useRef, useState, useDeferredValue } from "react";
 import { Dimensions, Platform, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
@@ -2503,7 +2504,9 @@ function DrawCanvas() {
   const focused = useIsFocused();
   focusNow.current = focused;
   const linkedNow = !!(m && (inStore?.leadId ?? m.leadId ?? inStore?.propertyId ?? m.propertyId));
-  const lift = usePreventRemove(holdsBack() && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ repeat }) => void leaveBy(repeat));
+  const lift = usePreventRemove(holdsBack() && !exiting && focused && money$ && linkedNow && drawing.runs.length > 0, ({ data, repeat }) => {
+    if (!sheetTakesBack(data.action)) void leaveBy(repeat); // #5674: a sheet with typed input asks first
+  });
   // one pass per way out (#5478): the router goes back a moment later (its queue), so `exiting` stays set till the screen has left — cleared
   // at once it held the screen again before the router came, and «‹» went round for ever: the write, the estimate, the same «back», held again
   useEffect(() => { if (!focused) setExiting(null); }, [focused]);

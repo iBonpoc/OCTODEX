@@ -31,7 +31,7 @@ import { peopleOf } from "@/data/people";
 import { cleanPhone, telHref } from "@/features/contactLinks";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
-import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit, type JobHistoryFilter, type JobPhotoTarget } from "@/features/jobHistory";
+import { enRouteSms, jobHistory, jobPhotoTarget, nextOpenVisit, type JobPhotoTarget } from "@/features/jobHistory";
 import { usePhotoPick } from "@/features/usePhotoPick";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
@@ -55,14 +55,15 @@ import { useToast, useToastShown } from "@/ui/overlays";
 import { useWorkOrder } from "@/features/useWorkOrder";
 import { CreditNoteChoice } from "@/features/payments/CreditNoteChoice";
 import { useConfirm } from "@/ui/confirmDialog";
-import { Button, TextField } from "@/ui/controls";
+import { Button } from "@/ui/controls";
 import { ActionRow } from "@/ui/multiValueField";
 import { T } from "@/ui/primitives";
 import { Card, Empty, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
 import { fabItems } from "@/nav/sections";
-import { FilterBar } from "@/ui/filterBar";
+import { CardHistory } from "@/features/card/CardHistory";
+import { useFeedCount } from "@/features/card/useCardFeed";
 import { Banner } from "@/ui/banner";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
@@ -164,8 +165,6 @@ export default function JobScreen() {
   // the one-press guard of the rest lets go once the job's invoices changed — billed, or taken back by «Вернуть»
   const billed = db.invoices.filter((i) => i.jobId === id).length;
   useEffect(() => setRestSent(false), [billed]);
-  const [filter, setFilter] = useState<JobHistoryFilter>("all");
-  const [noteText, setNoteText] = useState("");
   const [focusNote, setFocusNote] = useState(false);
   const [restSent, setRestSent] = useState(false);
   // «⌄»: the contacts sheet (#5105); «＋ Добавить» closes it and opens the client's own form in its place (one sheet at a time)
@@ -207,6 +206,8 @@ export default function JobScreen() {
   // #5509: the add-on modules' actions of «＋»; a job of several measurements — a choice before going (a hook too — above the early returns)
   const modules = j ? placeActions("job", store.db.company, { role: store.role, jobId: j.id, propertyId: j.propertyId, ...(j.customerId ? { customerId: j.customerId } : {}), ...(j.estimateId ? { estimateId: j.estimateId, estimate: db.estimates.find((e) => e.id === j.estimateId) } : {}) }, undefined, store.db.moduleData) : [];
   const modulePress = useModulePress(modules);
+  // #5639: how many lines «История» has (a hook too)
+  const historyCount = useFeedCount("job", id, j ? jobHistory(db, j.id, store.role).length : 0);
   if (!j)
     return (
       <Screen title={t("jobs.title")} back={back}>
@@ -271,12 +272,6 @@ export default function JobScreen() {
   };
   // «Маршрут»: the platform's own maps (#2353) through the one shared rule
   const route = () => Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
-  const addNote = () => {
-    const body = noteText.trim();
-    if (!body) return;
-    toast.show(store.online ? t("notes.added") : t("offline.queued"), store.addNote({ subjectType: "job", subjectId: j.id, body, visibility: "team" }));
-    setNoteText("");
-  };
 
   // S10: «Да, выполнена» / «Завершить работу» — the office, no open visit (the server checks the same in complete_job)
   const awaiting = jobAwaitingClose(db, j);
@@ -830,53 +825,12 @@ export default function JobScreen() {
     />
   );
 
-  const items = filterJobHistory(jobHistory(db, j.id, store.role), filter);
-  const historySection = (
-    <>
-      {/* the note composer on top, the job's history under it (one list, 17-job §7.1); the lane filters it (spec 56 §3.1) */}
-      <TextField
-        type="note"
-        autoFocus={focusNote}
-        value={noteText}
-        onChangeText={setNoteText}
-        label={t("notes.new")} placeholder={t("notes.placeholder")}
-        action={{ icon: "send", label: t("notes.add"), onPress: addNote }}
-      />
-      <View testID="job-history-filter">
-        <FilterBar<JobHistoryFilter>
-          value={filter}
-          onChange={setFilter}
-          items={[
-            { key: "all", label: t("job3.f.all") },
-            { key: "action", label: t("job3.f.action") },
-            { key: "note", label: t("job3.f.note") },
-            { key: "call", label: t("job3.f.call") },
-          ]}
-        />
-      </View>
-      {items.length ? (
-        <ListGroup separate testID="job-history">
-          {items.map((e) => (
-            <GroupRow
-              key={e.id}
-              lead={{ icon: e.icon }}
-              title={t(e.title)}
-              subtitle={[day(e.at), e.reason ? t(e.reason) : undefined, e.detail].filter(Boolean).join(" · ")}
-              value={e.cents !== undefined ? moneyWhole(e.cents) : undefined}
-              onPress={e.href ? () => router.push(e.href as never) : undefined}
-            />
-          ))}
-        </ListGroup>
-      ) : (
-        <Empty icon="history" title={t("job3.h.empty")} />
-      )}
-    </>
-  );
+  const historySection = <CardHistory subjectType="job" subjectId={j.id} focusNote={focusNote} testID="job-history" />;
 
   /* ---------- the strip: what the role sees; the counts as before (job.jpg «Выезды 2», «Счета 1» — now on «Деньги») ---------- */
   // without the sums «Деньги» is what there is to take, the invoices and the orders: none of them — no tab
   const keys = jobSectionKeys({ sums: showMoney, invoices: !foreign && (invoices.length > 0 || payCents > 0), orders: ordersShown });
-  const counts: Partial<Record<JobSectionKey, number>> = { visits: visits.length, files: photos.length, history: jobHistory(db, j.id, store.role).length };
+  const counts: Partial<Record<JobSectionKey, number>> = { visits: visits.length, files: photos.length, history: historyCount };
   const asked = jobSectionOf(tab);
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;

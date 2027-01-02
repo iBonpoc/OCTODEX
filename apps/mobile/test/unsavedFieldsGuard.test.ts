@@ -21,7 +21,6 @@ const SCREENS: Record<string, string> = {
   "app/auth/sign-in.tsx": "before sign-in: an email and a password, nothing of the company's",
   "app/auth/trade.tsx": "the first run's root: no «назад»",
   "app/settings/delete-account.tsx": "the word typed to confirm a deletion",
-  "app/job/[id].tsx": "#5671 not taken: the note composer (a message being written, not a form) — asked of the lead",
   "app/f/[token].tsx": "#5671 not taken: the client's public form — the question would be in the app's language, not the client's (rule 7)",
 };
 
