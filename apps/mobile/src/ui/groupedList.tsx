@@ -87,7 +87,7 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
     <ChevronColumn.Provider value={rows.some(opensInPlace)}>
     <View style={{ gap: rhythm.headGap }} testID={testID}>
       {title || all || count != null ? <GroupHead title={title ?? ""} count={count} countTestID={testID ? `${testID}-count` : undefined} all={all} help={help} helpTestID={testID ? `${testID}-help` : undefined} /> : null}
-      {note ? <T v="body">{note}</T> : null}
+      {note ? <T v="caption" tone="mut">{note}</T> : null}
       {flush ? (
         <Flush.Provider value>
           <View>
