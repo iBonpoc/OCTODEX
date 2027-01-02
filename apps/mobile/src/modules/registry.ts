@@ -388,6 +388,8 @@ export interface ModuleDef {
   recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
   /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
   recountAsks?: (db: import("@/data/types").DB) => string[];
+  /** #5482: the item's cost is for certain a supplier's list price, without the tax: picking a supplier never asks whether the tax is in it */
+  costIsNet?: (it: import("@/data/types").CatalogItem) => boolean;
   /**
    * #5569: the line's item of the price list changed while the estimate is open (`was` — the item before): the module's line with the cost and the price of
    * now; what was typed by hand stays. null — nothing to take. Pure.
@@ -662,6 +664,9 @@ export function linkedQtyOf(db: import("@/data/types").DB, e: Pick<import("@/dat
   const module = (lines.find((l) => l.id === lineId)?.source as { module?: unknown } | undefined)?.module;
   return activeModules(db.company, now).find((d) => d.key === module)?.linkedQty?.(db, lines, lineId, was) ?? null;
 }
+
+/** #5482: a module says the item's cost is a supplier's list price, without the tax (`ModuleDef.costIsNet`) */
+export const costIsNet = (it: import("@/data/types").CatalogItem): boolean => allModules().some((d) => !!d.costIsNet?.(it));
 
 /** #5569: a module's line beside its changed item: the module's answer; undefined — not a module's line (the core's rule). Every module, usable or not:
  *  whose the line is does not change with a trial */
