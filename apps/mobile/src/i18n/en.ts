@@ -5376,6 +5376,7 @@ export const en: Dict = {
   "mod.gutters.plan.check.move": "Move the photo: end of the scale under the sight",
   "mod.gutters.plan.bar.title": "What number is on the map’s scale bar?",
   "mod.gutters.plan.bar.how": "See what stands after the number: ft or m. The points must be at the ends of the bar.",
+  "mod.gutters.plan.bar.match": "Check it against the number on the map’s scale bar. The points must be at the ends of the bar.",
   "mod.gutters.plan.bar.last": "Enter the last number, at the right end of the bar, and see what stands after it: ft or m. The points must be at the ends of the bar.",
   "mod.gutters.plan.bar.unit": "Unit on the scale bar",
   "mod.gutters.plan.bar.ft": "Feet",

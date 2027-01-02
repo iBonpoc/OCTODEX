@@ -44,6 +44,8 @@ exports.run = async (h) => {
   await open(BAR, [{ text: "20 ft", x: 31, y: 483 }]);
   h.expect((await number().inputValue()) === "20" && (await unit()) === "ft" && !(await done().isDisabled()), `read: ${await number().inputValue()} ${await unit()}`);
   h.expect(await p.evaluate(() => document.activeElement?.tagName !== "INPUT"), "nothing to write: no keyboard");
+  const how = () => tid("bar-number-how").innerText();
+  h.expect((await how()).startsWith("Сверьте с числом у шкалы на карте."), "asked to check it: " + (await how()));
   h.expect((await row()).underlay.scale === null, "no scale without «Готово»");
   const edge = async () => (await where(31, 490))[0] - (await p.getByTestId("draw-surface").boundingBox()).x;
   await waitFor(async () => (await edge()) >= 8, `the number before the bar is seen whole: ${await edge()} px from the side`);
@@ -80,6 +82,7 @@ exports.run = async (h) => {
   // [a digit not seen]
   await open(BAR, [{ text: "0 ft", x: 39, y: 483 }]);
   h.expect((await number().inputValue()) === "" && (await unit()) === null && (await done().isDisabled()), "not sure: the empty window of before");
+  h.expect((await how()).startsWith("Посмотрите, что стоит после числа"), "nothing read: what to look at, as before");
   await waitFor(() => inSight(39, 490), "the number to be written off the map is in sight");
   await h.shot("3-empty");
 };

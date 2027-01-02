@@ -32,7 +32,7 @@ export function BarNumber({ last, read, first, other, doubt, stop, focusN, onUni
   const wrong = !!unit && !!text.trim() && len === null;
   const [sure, setSure] = useState(""); // the unit put right by the button of the note: this number is not asked about again
   // both read, and they agree: nothing to ask about the unit
-  const asRead = read.length > 1 && read.some((r) => r.unit === unit && text === String(r.n));
+  const stands = read.some((r) => r.unit === unit && text === String(r.n)), asRead = read.length > 1 && stands;
   const swap = unit && len && !asRead && sure !== `${unit} ${text}` ? other(unit === "ft" ? len / 12 : len * 0.0254, unit) : null;
   const doubts = unit && len ? [swap?.text, doubt(len, UNIT[unit])].filter((x) => !!x) as string[] : [];
   const next = doubts.find((x) => !asked.includes(x));
@@ -62,7 +62,7 @@ export function BarNumber({ last, read, first, other, doubt, stop, focusN, onUni
     <View testID="bar-number" style={{ gap: space[3], flexShrink: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[3] }} showsVerticalScrollIndicator={false}>
         <T v="heading" w="semibold">{t("mod.gutters.plan.bar.title")}</T>
-        {wrongUnit ? null : <View testID="bar-number-how"><T v="body">{t(last ? "mod.gutters.plan.bar.last" : "mod.gutters.plan.bar.how")}</T></View>}
+        {wrongUnit ? null : <View testID="bar-number-how"><T v="body">{t(stands ? "mod.gutters.plan.bar.match" : last ? "mod.gutters.plan.bar.last" : "mod.gutters.plan.bar.how")}</T></View>}
         <Segmented<BarUnit | ""> full equal radio label={t("mod.gutters.plan.bar.unit")} testID="bar-number-unit" value={unit ?? ""} onChange={(u) => { if (u) pick(u); }} items={[{ key: "ft", label: t("mod.gutters.plan.bar.ft") }, { key: "m", label: t("mod.gutters.plan.bar.m") }]} />
         <View testID="bar-number-field">
           <TextField type="number" float value={text} label={t("mod.gutters.plan.bar.number")} placeholder={t("mod.gutters.plan.bar.number")} onChangeText={setText} onSubmit={apply} focusNow={focus} invalid={wrong} selectOnFocus />

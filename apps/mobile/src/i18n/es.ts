@@ -5376,6 +5376,7 @@ export const es: Dict = {
   "mod.gutters.plan.check.move": "Mueva la foto: el extremo de la escala bajo la mira",
   "mod.gutters.plan.bar.title": "¿Qué número tiene la escala del mapa?",
   "mod.gutters.plan.bar.how": "Mire qué aparece después del número: ft o m. Los puntos deben estar en los extremos de la escala.",
+  "mod.gutters.plan.bar.match": "Compárelo con el número de la escala del mapa. Los puntos deben estar en los extremos de la escala.",
   "mod.gutters.plan.bar.last": "Escriba el último número, en el extremo derecho de la escala, y mire qué aparece después: ft o m. Los puntos deben estar en los extremos de la escala.",
   "mod.gutters.plan.bar.unit": "Unidad de la escala",
   "mod.gutters.plan.bar.ft": "Pies",
