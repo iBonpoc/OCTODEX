@@ -1,0 +1,1332 @@
+{
+ "steps": [
+  {
+   "n": 1,
+   "file": "01-tab-gutters-before.png",
+   "kind": "до",
+   "label": "нижняя вкладка «Gutters»",
+   "from": {
+    "url": "/today",
+    "window": "экран",
+    "title": "· Главная"
+   }
+  },
+  {
+   "n": 2,
+   "file": "02-tab-gutters-after.png",
+   "kind": "после",
+   "label": "нижняя вкладка «Gutters»",
+   "from": {
+    "url": "/today",
+    "window": "экран",
+    "title": "· Главная"
+   },
+   "to": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 3,
+   "file": "03-list-card-before.png",
+   "kind": "до",
+   "label": "карточка замера в списке",
+   "from": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters"
+   }
+  },
+  {
+   "n": 4,
+   "file": "04-list-card-after.png",
+   "kind": "после",
+   "label": "карточка замера в списке",
+   "from": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 5,
+   "file": "05-list-card-after-scroll1.png",
+   "label": "карточка замера в списке",
+   "from": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 6,
+   "file": "06-help-before.png",
+   "kind": "до",
+   "label": "«?» у имени",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 7,
+   "file": "07-help-after.png",
+   "kind": "после",
+   "label": "«?» у имени",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 8,
+   "file": "08-address-before.png",
+   "kind": "до",
+   "label": "адрес под именем",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 9,
+   "file": "09-address-after.png",
+   "kind": "после",
+   "label": "адрес под именем",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [
+     "https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103"
+    ],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 10,
+   "file": "10-route-before.png",
+   "kind": "до",
+   "label": "кнопка маршрута справа от адреса",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 11,
+   "file": "11-route-after.png",
+   "kind": "после",
+   "label": "кнопка маршрута справа от адреса",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [
+     "https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103"
+    ],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 12,
+   "file": "12-open-estimate-before.png",
+   "kind": "до",
+   "label": "«Открыть смету» (Сейчас)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 13,
+   "file": "13-open-estimate-after.png",
+   "kind": "после",
+   "label": "«Открыть смету» (Сейчас)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/estimate/new?id=<id>",
+    "window": "экран",
+    "title": "Смета EST-0007",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 14,
+   "file": "14-open-estimate-close-before.png",
+   "kind": "до",
+   "label": "«×» в открывшейся смете",
+   "from": {
+    "url": "/estimate/new?id=<id>",
+    "window": "экран",
+    "title": "Смета EST-0007"
+   }
+  },
+  {
+   "n": 15,
+   "file": "15-open-estimate-close-after.png",
+   "kind": "после",
+   "label": "«×» в открывшейся смете",
+   "from": {
+    "url": "/estimate/new?id=<id>",
+    "window": "экран",
+    "title": "Смета EST-0007"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 16,
+   "file": "16-pencil-before.png",
+   "kind": "до",
+   "label": "карандаш «Править чертёж»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 17,
+   "file": "17-pencil-after.png",
+   "kind": "после",
+   "label": "карандаш «Править чертёж»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/draw?m=gm-demo-1",
+    "window": "экран",
+    "title": "",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 18,
+   "file": "18-back-before.png",
+   "kind": "до",
+   "label": "«‹» назад",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 19,
+   "file": "19-back-after.png",
+   "kind": "после",
+   "label": "«‹» назад",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 20,
+   "file": "20-parent-before.png",
+   "kind": "до",
+   "label": "слово «Gutters» в шапке",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 21,
+   "file": "21-parent-after.png",
+   "kind": "после",
+   "label": "слово «Gutters» в шапке",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/list",
+    "window": "экран",
+    "title": "· Gutters",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 22,
+   "file": "22-more-before.png",
+   "kind": "до",
+   "label": "«⋯»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 23,
+   "file": "23-more-after.png",
+   "kind": "после",
+   "label": "«⋯»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 24,
+   "file": "24-more-edit-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Править чертёж»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 25,
+   "file": "25-more-edit-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Править чертёж»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/draw?m=gm-demo-1",
+    "window": "экран",
+    "title": "",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 26,
+   "file": "26-more-client-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Открыть клиента»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 27,
+   "file": "27-more-client-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Открыть клиента»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/client/c1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 28,
+   "file": "28-more-relink-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Привязать к другому»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 29,
+   "file": "29-more-relink-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Привязать к другому»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Привязать замер",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 30,
+   "file": "30-more-unlink-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Отвязать (в черновики)»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 31,
+   "file": "31-more-unlink-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Отвязать (в черновики)»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Черновик",
+    "external": [],
+    "chooser": false,
+    "toast": "Замер отвязан — он в черновиках · Вернуть"
+   }
+  },
+  {
+   "n": 32,
+   "file": "32-more-crew-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Документы бригады»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 33,
+   "file": "33-more-crew-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Документы бригады»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Документы бригады",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 34,
+   "file": "34-crew-doc-before.png",
+   "kind": "до",
+   "label": "строка документа бригады",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Документы бригады"
+   }
+  },
+  {
+   "n": 35,
+   "file": "35-crew-doc-after.png",
+   "kind": "после",
+   "label": "строка документа бригады",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Документы бригады"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Раскрой для бригады Sarah Mitchell · Печать / PDF · Увеличить",
+    "inside": "Раскрой для бригады Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 36,
+   "file": "36-more-copy-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Дублировать»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 37,
+   "file": "37-more-copy-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Дублировать»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=<id>",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": "Копия создана · Вернуть"
+   }
+  },
+  {
+   "n": 38,
+   "file": "38-more-delete-before.png",
+   "kind": "до",
+   "label": "«⋯» → «Удалить замер»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   }
+  },
+  {
+   "n": 39,
+   "file": "39-more-delete-after.png",
+   "kind": "после",
+   "label": "«⋯» → «Удалить замер»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "меню",
+    "title": "Править чертёж · Открыть клиента · Привязать к другому · Отвязать (в черновики) · Документы бригады · Дублировать · Удалить замер"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Удалить замер?",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 40,
+   "file": "40-tab-overview-before.png",
+   "kind": "до",
+   "label": "вкладка «Обзор»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 41,
+   "file": "41-tab-overview-after.png",
+   "kind": "после",
+   "label": "вкладка «Обзор»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 42,
+   "file": "42-tab-overview-after-scroll1.png",
+   "label": "вкладка «Обзор»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 43,
+   "file": "43-overview-checks-before.png",
+   "kind": "до",
+   "label": "«Показать» (Проверка чертежа)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 44,
+   "file": "44-overview-checks-after.png",
+   "kind": "после",
+   "label": "«Показать» (Проверка чертежа)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/draw?m=gm-demo-1&checks=1",
+    "window": "окно",
+    "title": "Проверка чертежа",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 45,
+   "file": "45-overview-fold-before.png",
+   "kind": "до",
+   "label": "«Чертёж ⌄» (развернуть)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 46,
+   "file": "46-overview-fold-after.png",
+   "kind": "после",
+   "label": "«Чертёж ⌄» (развернуть)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 47,
+   "file": "47-overview-fold-after-scroll1.png",
+   "label": "«Чертёж ⌄» (развернуть)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 48,
+   "file": "48-overview-fold-after-scroll2.png",
+   "label": "«Чертёж ⌄» (развернуть)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 49,
+   "file": "49-overview-house-before.png",
+   "kind": "до",
+   "label": "строка «Gutter · 5″» (Что на доме)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 50,
+   "file": "50-overview-house-after.png",
+   "kind": "после",
+   "label": "строка «Gutter · 5″» (Что на доме)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 51,
+   "file": "51-overview-house-after-scroll1.png",
+   "label": "строка «Gutter · 5″» (Что на доме)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 52,
+   "file": "52-tab-photos-before.png",
+   "kind": "до",
+   "label": "вкладка «Фото»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 53,
+   "file": "53-tab-photos-after.png",
+   "kind": "после",
+   "label": "вкладка «Фото»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 54,
+   "file": "54-photo-open-before.png",
+   "kind": "до",
+   "label": "снимок объекта",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 55,
+   "file": "55-photo-open-after.png",
+   "kind": "после",
+   "label": "снимок объекта",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "окно",
+    "title": "Фото объекта",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 56,
+   "file": "56-photo-add-before.png",
+   "kind": "до",
+   "label": "плитка «+ Фото»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 57,
+   "file": "57-photo-add-after.png",
+   "kind": "после",
+   "label": "плитка «+ Фото»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": true,
+    "toast": ""
+   }
+  },
+  {
+   "n": 58,
+   "file": "58-tab-history-before.png",
+   "kind": "до",
+   "label": "вкладка «История»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 59,
+   "file": "59-tab-history-after.png",
+   "kind": "после",
+   "label": "вкладка «История»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 60,
+   "file": "60-tab-estimates-before.png",
+   "kind": "до",
+   "label": "вкладка «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 61,
+   "file": "61-tab-estimates-after.png",
+   "kind": "после",
+   "label": "вкладка «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 62,
+   "file": "62-tab-estimates-after-scroll1.png",
+   "label": "вкладка «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 63,
+   "file": "63-att-estimate-before.png",
+   "kind": "до",
+   "label": "строка «Смета EST-0007»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 64,
+   "file": "64-att-estimate-after.png",
+   "kind": "после",
+   "label": "строка «Смета EST-0007»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 65,
+   "file": "65-att-estimate-after-scroll1.png",
+   "label": "строка «Смета EST-0007»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 66,
+   "file": "66-att-estimate-after-scroll2.png",
+   "label": "строка «Смета EST-0007»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 67,
+   "file": "67-est-fold-before.png",
+   "kind": "до",
+   "label": "«⌄» у названия сметы",
+   "from": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103"
+   }
+  },
+  {
+   "n": 68,
+   "file": "68-est-fold-after.png",
+   "kind": "после",
+   "label": "«⌄» у названия сметы",
+   "from": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103"
+   },
+   "to": {
+    "url": "/estimate/<id>",
+    "window": "окно",
+    "title": "Сведения",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 69,
+   "file": "69-est-fold-drawing-before.png",
+   "kind": "до",
+   "label": "«Сведения» → «Чертёж»",
+   "from": {
+    "url": "/estimate/<id>",
+    "window": "окно",
+    "title": "Сведения"
+   }
+  },
+  {
+   "n": 70,
+   "file": "70-est-fold-drawing-after.png",
+   "kind": "после",
+   "label": "«Сведения» → «Чертёж»",
+   "from": {
+    "url": "/estimate/<id>",
+    "window": "окно",
+    "title": "Сведения"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 71,
+   "file": "71-att-drawing-before.png",
+   "kind": "до",
+   "label": "строка «Чертёж» (значок карандаша)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 72,
+   "file": "72-att-drawing-after.png",
+   "kind": "после",
+   "label": "строка «Чертёж» (значок карандаша)",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Увеличить",
+    "inside": "Gutter drawing Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 73,
+   "file": "73-doc-zoom-before.png",
+   "kind": "до",
+   "label": "«Увеличить» в просмотре чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Увеличить",
+    "inside": "Gutter drawing Sarah Mitchell"
+   }
+  },
+  {
+   "n": 74,
+   "file": "74-doc-zoom-after.png",
+   "kind": "после",
+   "label": "«Увеличить» в просмотре чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Увеличить",
+    "inside": "Gutter drawing Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 75,
+   "file": "75-doc-print-before.png",
+   "kind": "до",
+   "label": "«Печать» в просмотре чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell"
+   }
+  },
+  {
+   "n": 76,
+   "file": "76-doc-print-after.png",
+   "kind": "после",
+   "label": "«Печать» в просмотре чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": "",
+    "prints": 1
+   }
+  },
+  {
+   "n": 77,
+   "file": "77-doc-close-before.png",
+   "kind": "до",
+   "label": "«×» просмотра чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell"
+   }
+  },
+  {
+   "n": 78,
+   "file": "78-doc-close-after.png",
+   "kind": "после",
+   "label": "«×» просмотра чертежа",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Gutter drawing Sarah Mitchell · Печать / PDF · Весь лист",
+    "inside": "Gutter drawing Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 79,
+   "file": "79-att-order-before.png",
+   "kind": "до",
+   "label": "строка «Заказ материалов»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 80,
+   "file": "80-att-order-after.png",
+   "kind": "после",
+   "label": "строка «Заказ материалов»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "просмотр документа",
+    "title": "Material order Sarah Mitchell · Печать / PDF · Увеличить",
+    "inside": "Material order Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 81,
+   "file": "81-est-fold-tab-before.png",
+   "kind": "до",
+   "label": "«Чертёж ⌄» на вкладке «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 82,
+   "file": "82-est-fold-tab-after.png",
+   "kind": "после",
+   "label": "«Чертёж ⌄» на вкладке «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  },
+  {
+   "n": 83,
+   "file": "83-est-fold-tab-after-scroll1.png",
+   "label": "«Чертёж ⌄» на вкладке «Сметы»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   },
+   "kind": "прокрутка"
+  },
+  {
+   "n": 84,
+   "file": "84-est-list-card-before.png",
+   "kind": "до",
+   "label": "карточка в «Сметы по замеру»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   }
+  },
+  {
+   "n": 85,
+   "file": "85-est-list-card-after.png",
+   "kind": "после",
+   "label": "карточка в «Сметы по замеру»",
+   "from": {
+    "url": "/module/gutters/view?m=gm-demo-1",
+    "window": "экран",
+    "title": "· Sarah Mitchell"
+   },
+   "to": {
+    "url": "/estimate/<id>",
+    "window": "экран",
+    "title": "· Gutters — 1420 Oak Grove Ave, Pasadena, CA 91103",
+    "external": [],
+    "chooser": false,
+    "toast": ""
+   }
+  }
+ ],
+ "errors": []
+}
