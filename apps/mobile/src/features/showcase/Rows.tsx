@@ -99,12 +99,12 @@ function FillSample() {
 }
 
 /** the estimate line live (DS §8.3, #1307 «а»): «Кратко / Подробно», the trash, a tap opens it in place (one open),
- *  the open row's numbers in one row and «Сумма · прибыль · %», a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
+ *  the open line in its yellow frame (OpenFrame), a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
 function LineSample() {
   const { t } = useI18n();
   const toast = useToast();
   const form = useRequiredForm();
-  const [look, setLook] = useState<RowLook>("brief");
+  const [look, setLook] = useState<RowLook>("full");
   const [open, setOpen] = useState<string | null>(null);
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },

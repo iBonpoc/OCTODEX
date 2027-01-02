@@ -34,3 +34,6 @@ export function keepPlace(owner: string, path: string, patch: Partial<Place>) {
   const key = `${owner}${path}`;
   places.set(key, { q: "", y: 0, ...places.get(key), ...patch });
 }
+
+/** the page tells where it is scrolled to: a list a tab has just taken off is hidden, and the browser says «0» for it — that is not the person's place */
+export const isPlace = (y: number, front: boolean): boolean => front || y > 0;

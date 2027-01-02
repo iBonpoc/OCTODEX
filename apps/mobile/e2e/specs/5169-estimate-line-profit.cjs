@@ -142,9 +142,9 @@ exports.run = async (h) => {
     const [a, b] = [r("est-kind-b1-button"), r("est-cost-b1")];
     return a && b && Math.abs(a.bottom - b.bottom) <= 2;
   }, null, { timeout: 3000 });
-  // #5481: the label stands on the field's frame — «Себестоимость», whole even at 375
+  // #5481: the label stands on the field's frame — «Ваш расход, $», whole even at 375
   const label = tid("est-cost-b1-label");
   const got = await label.evaluate((x) => ({ t: x.textContent, need: x.scrollWidth, have: x.clientWidth, field: x.parentElement.getBoundingClientRect().width }));
-  h.expect(got.t === "Себестоимость" && got.need <= got.have + 1, `«Себестоимость» is whole (${JSON.stringify(got)})`);
+  h.expect(got.t === "Ваш расход, $" && got.need <= got.have + 1, `«Ваш расход, $» is whole (${JSON.stringify(got)})`);
   await h.shot("long-open");
 };

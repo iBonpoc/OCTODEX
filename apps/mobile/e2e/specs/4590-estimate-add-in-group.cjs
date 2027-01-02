@@ -5,7 +5,7 @@
  * С3 «Каталог» of that row adds the picked thing into the same section — one tap on the thing (no «Добавить»).
  * С4 «＋ Добавить» adds into the group worked in last — not to «Без раздела» at the very bottom — and the menu says where.
  * С5 an empty estimate with a section made: still only its four buttons (no «＋» row under the section — one way, one id).
- * С6 (PR-2) Enter in a line's price: a new line opens right after it, in its section; left blank, it goes by itself.
+ * С6 (PR-2; #5571) Enter in a line's price goes to its quantity, Enter in the quantity: a new line opens right after it, in its section; left blank, it goes by itself.
  * С7 (PR-2) «Выбрать несколько» in the catalog sheet, then several things marked; «Добавить · 2» puts both into the section, the first one's row opens.
  */
 exports.run = async (h) => {
@@ -91,16 +91,21 @@ exports.run = async (h) => {
   await h.shot("4590-add-button");
   await at("fold", line.fold(h));
 
-  // С6: Enter in «Ridge cap»'s price — the next line right after it, in «Крыша»; a blank one goes on its own
+  // С6: Enter in «Ridge cap»'s price — its quantity; Enter there — the next line right after it, in «Крыша»; a blank one goes on its own
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().scrollIntoViewIfNeeded();
   await p.locator(`[data-testid="sort-row-l:${a}"]`).locator("visible=true").first().click({ position: { x: 40, y: 20 } });
   const price = p.locator(`[data-testid^="est-price-${a}"] input`).first();
   await price.waitFor({ timeout: 5000 });
   await price.press("Enter");
+  await at("price-to-qty", p.waitForFunction((id) => !!document.activeElement?.closest(`[data-testid="est-qty-${id}"]`), a, { timeout: 5000 }));
+  h.expect((await openId()) === a, "С6 Enter in the price: the same line, the cursor in its quantity");
+  await p.keyboard.type("2"); // the quantity is selected: typed over
+  h.expect((await p.locator(`[data-testid="est-qty-${a}"] input`).first().inputValue()) === "2", "С6 the quantity is typed over at once");
+  await p.keyboard.press("Enter");
   await at("wait-next", p.waitForFunction((id) => { const e = document.querySelector('[data-testid^="est-name-"]'); return !!e && e.getAttribute("data-testid") !== `est-name-${id}`; }, a, { timeout: 5000 }));
   const e1 = await openId();
   const k6 = await keys();
-  h.expect(k6.indexOf(`l:${e1}`) === k6.indexOf(`l:${a}`) + 1 && (await groupOf(e1)) === sid, `С6 Enter in the price: the new line right after «Ridge cap», in «Крыша»: ${k6.join(" ")}`);
+  h.expect(k6.indexOf(`l:${e1}`) === k6.indexOf(`l:${a}`) + 1 && (await groupOf(e1)) === sid, `С6 Enter in the quantity: the new line right after «Ridge cap», in «Крыша»: ${k6.join(" ")}`);
   await at("fold", line.fold(h));
   await at("wait-blank-gone", p.waitForFunction((id) => !document.querySelector(`[data-testid="sort-row-l:${id}"]`), e1, { timeout: 5000 }));
 
