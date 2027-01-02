@@ -73,6 +73,7 @@ export function ClientDocument(p: {
     setOpen(null);
   };
   const empty = t("est.nt.empty");
+  const sheetTitle = t(open === "title" ? "proto.est.titleLabel" : open === "terms" ? "est.nt.terms" : "est.nt.notes");
   return (
     <View testID="est-notes-terms">
       <TitledCard list inset={component.listRow.inset} title={t("lk5571.doc")} testID="est-document">
@@ -89,7 +90,7 @@ export function ClientDocument(p: {
       <Sheet
         visible={open !== null}
         onClose={done}
-        title={t(open === "title" ? "proto.est.titleLabel" : open === "terms" ? "est.nt.terms" : "est.nt.notes")}
+        title={sheetTitle}
         footer={
           <View testID="est-nt-done">
             <Button label={t("ue.save")} full onPress={done} />
