@@ -24,7 +24,7 @@ export function SupplierTaxAsk({ ask, supplier, unit, visible, onClose, onExited
         <T v="body">{t("sup.taxAsk.q", { cost: money(ask.costCents), pct })}</T>
         <View>
           <View testID="sup-tax-ask-with">
-            <ListRow
+            <ListRow chevron={false}
               title={t("sup.taxAsk.with")}
               subtitle={
                 ask.priceWithTax === ask.priceNow
@@ -37,7 +37,7 @@ export function SupplierTaxAsk({ ask, supplier, unit, visible, onClose, onExited
           </View>
           <Divider />
           <View testID="sup-tax-ask-without">
-            <ListRow
+            <ListRow chevron={false}
               title={t("sup.taxAsk.without")}
               subtitle={t("sup.taxAsk.withoutHint", { cost: money(ask.costCents), gross: money(ask.grossCents), from: per(ask.priceNow), price: per(ask.priceWithoutTax) })}
               onPress={() => onAnswer("withoutTax")}

@@ -296,7 +296,6 @@ export default function PurchaseOrderScreen() {
       : noCostItem
         ? {
             label: t("po.noCost.set"),
-            icon: "chevronRight" as const,
             onPress: () => {
               costAsked.current = true;
               router.push(`/catalog/${noCostItem.id}`);
@@ -474,7 +473,7 @@ export default function PurchaseOrderScreen() {
         {plainDraft ? <View testID="po-number-later"><T v="caption" tone="mut">{t("stock90.numberLater")}</T></View> : null}
         {edit ? (
           <View testID="po-supplier">
-            <ListRow title={supName ?? t("po.noSupplier")} subtitle={t("po.supplier")} onPress={() => setPickSup(true)} />
+            <ListRow chevron="down" title={supName ?? t("po.noSupplier")} subtitle={t("po.supplier")} onPress={() => setPickSup(true)} />
           </View>
         ) : (
           <T v="body">{[supName, sup?.phone ?? o.supplierPhone].filter(Boolean).join(" · ") || t("po.noSupplier")}</T>

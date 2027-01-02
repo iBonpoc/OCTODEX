@@ -292,6 +292,7 @@ export function ChecklistEditor({ v, title }: { v: Visit; title?: string }) {
           ) : null}
           {templates.map(({ template, added }) => (
             <ListRow
+              chevron={false}
               key={template.id}
               title={template.name}
               subtitle={added ? t("chk3.added") : t("check.preview", { n: template.items.length })}

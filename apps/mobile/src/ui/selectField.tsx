@@ -193,7 +193,7 @@ export function SelectField<K extends string>({
               </T>
             </View>
           ) : null}
-          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          <Icon name={anchor || picker || expanded ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} />
         </Press>
       </View>
       {shownError ? (

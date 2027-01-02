@@ -112,7 +112,7 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
                   people.map((a, i) => (
                     <View key={`${a.owner.id}-${a.person.id}`}>
                       {i > 0 ? <Divider /> : null}
-                      <ListRow title={a.label} onPress={() => { setTo({ owner: a.owner, person: a.person }); setChannel(firstPhone(a.person) ? "sms" : "email"); }} />
+                      <ListRow chevron={false} title={a.label} onPress={() => { setTo({ owner: a.owner, person: a.person }); setChannel(firstPhone(a.person) ? "sms" : "email"); }} />
                     </View>
                   ))
                 )}

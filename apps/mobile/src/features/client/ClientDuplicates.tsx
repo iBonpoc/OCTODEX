@@ -32,7 +32,7 @@ export function ClientDupCards({ c }: { c: Customer }) {
     <>
       <CardGrid>
         {dups.map((d) => (
-          <ListCard
+          <ListCard sheet
             key={d.customer.id}
             density="compact"
             testID={`client-dup-${d.customer.id}`}

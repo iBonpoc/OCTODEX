@@ -4,6 +4,7 @@ import { useStore } from "@/data/store";
 import { useHelp } from "@/features/help/useHelp";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { ListCard } from "@/ui/listCard";
 import { CardList, Empty, RowView, Screen } from "@/ui/surfaces";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -24,17 +25,14 @@ export default function MessageThreadScreen() {
   const canWrite = !!th.owner && (!!messageSubject(db, role, th.owner) || messageJobChoices(db, role, th.owner).length > 1);
   return (
     <Screen help={help} title={th.title || t("w6.msg.thread")} subtitle={th.owner && ownerName(db, th.owner) !== th.title ? ownerName(db, th.owner) : undefined}>
-      <RowView style={{ flexWrap: "wrap" }}>
-        {canWrite ? <Button label={t("w6.msg.write")} icon="sms" variant="primary" onPress={() => setWriting({ owner: th.owner, person: th.person })} /> : null}
-        {th.owner ? (
-          <Button
-            label={t(th.owner.type === "customer" ? "w6.msg.openClient" : "w6.msg.openLead")}
-            icon="chevronRight"
-            variant="secondary"
-            onPress={() => router.push(ownerHref(th.owner!) as never)}
-          />
-        ) : null}
-      </RowView>
+      {(() => {
+        const write = canWrite ? { label: t("w6.msg.write"), icon: "sms" as const, variant: "primary" as const, onPress: () => setWriting({ owner: th.owner, person: th.person }) } : null;
+        const open = th.owner
+          ? { label: t(th.owner.type === "customer" ? "w6.msg.openClient" : "w6.msg.openLead"), variant: "secondary" as const, onPress: () => router.push(ownerHref(th.owner!) as never) }
+          : null;
+        const one = write ?? open;
+        return one ? <ButtonPair main={one} second={write ? open : null} /> : null;
+      })()}
       {th.items.length === 0 ? (
         <Empty icon="sms" title={t("w6.msg.empty")} />
       ) : (

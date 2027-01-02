@@ -1,7 +1,7 @@
 /**
  * e2e 436 — a secondary button is seen (#1728, DS §7.3 «Вторичная»), every view, by testID.
- * DS (#2350, DS §12.12, controls.tsx Button): a secondary button has NO frame — it is told by its own cell (`surf2`) and its yellow
- * words (`accText`); WCAG 1.4.11 is met by the words: on the «Связано» chip (Button secondary sm) the words are ≥ 4.5:1 to the
+ * DS (#2350, DS §12.12, controls.tsx Button): a secondary button has NO frame — it is told by its own cell (`surf2`) and its
+ * `ink` words (#5151; were yellow); WCAG 1.4.11 is met by the words: on the «Связано» chip (Button secondary sm) the words are ≥ 4.5:1 to the
  * chip's cell in both themes, and the cell is not the page colour (the chip is not a bare word on the screen).
  */
 const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };

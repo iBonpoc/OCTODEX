@@ -152,7 +152,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
   const words = (
     <RowView gap={space[2]} style={{ flex: 1, minWidth: 0 }}>
       {/* (the marks keep their size: only the title gives way) */}
-      {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
+      {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} /></View> : null}
       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
       {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too). #5381: one word beside a sum has
           nowhere to wrap — with the phone's bigger text «Материалы» ran over «$152.84»; it shrinks to its room, then breaks */}

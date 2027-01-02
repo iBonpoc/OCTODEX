@@ -74,6 +74,7 @@ export function AdvanceSheet({
         {targets.fits.map((i) => (
           <View key={i.id} testID={`advance-inv-${i.id}`}>
             <ListRow
+              chevron={false}
               title={name(i)}
               subtitle={t("mny.adv.room", { number: i.number ?? "", amount: money(invoiceRoom(db, i)) })}
               right={i.id === pick ? <Icon name="check" /> : undefined}

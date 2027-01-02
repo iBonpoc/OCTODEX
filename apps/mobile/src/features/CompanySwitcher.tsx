@@ -87,10 +87,12 @@ export function CompanyWaiting() {
         <T v="body" tone="mut">
           {t("people.switch.waitBody", { name })}
         </T>
-        <View testID="company-waiting-retry">
-          <Button label={t("load.failed.retry")} variant="secondary" full waits onPress={refresh} />
-        </View>
-        {auth.memberships.length >= 2 ? <Button testID="company-waiting-switch" label={t("people.switch.title")} variant="secondary" full onPress={openCompanies} /> : null}
+        <ButtonPair
+          equal
+          ids={{ main: "company-waiting-retry" }}
+          main={{ label: t("load.failed.retry"), variant: "secondary", waits: true, onPress: refresh }}
+          second={auth.memberships.length >= 2 ? { testID: "company-waiting-switch", label: t("people.switch.title"), variant: "secondary", onPress: openCompanies } : null}
+        />
       </Card>
     </View>
   );

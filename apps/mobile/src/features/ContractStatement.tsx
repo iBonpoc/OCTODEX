@@ -177,7 +177,7 @@ export function ContractStatement({
     <View style={{ gap: space[2] }}>
       {split ? (
         // #5105: «Счета» with «＋ Счёт на этап» at the right; the sums, the button that bills the rest, then the invoices
-        <SectionTitle title={t("client.invoices")} right={billable ? <Button testID={progressButton.testID} label={progressButton.label} icon="plus" size="sm" variant="ghost" tone="acc" onPress={progressButton.onPress} /> : undefined} />
+        <SectionTitle title={t("client.invoices")} right={billable ? <Button testID={progressButton.testID} label={progressButton.label} icon="plus" size="sm" variant="ghost" onPress={progressButton.onPress} /> : undefined} />
       ) : (
         <SectionTitle title={t("inv.statement")} />
       )}
@@ -252,7 +252,7 @@ export function ContractStatement({
             testID="statement-bill-balance"
             label={t("inv.billBalance", { amount: money(st.toInvoice) })}
             icon="invoice"
-            tone="acc"
+           
             inGroup
             onPress={() => {
               if (balanceSent) return;

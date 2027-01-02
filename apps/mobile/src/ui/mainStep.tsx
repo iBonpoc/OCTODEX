@@ -220,7 +220,7 @@ export function MainStep({
             style={{ flexDirection: "row", alignItems: "center", gap: space[3], flexShrink: 0, alignSelf: stacked ? "stretch" : undefined }}
           >
             {/* #2935: an `outline` aside is the second step beside the main one («Готово» by «Отправить») — `outline` (a `secondary` is the bar's own `surf2`); else a quiet `ghost` («Отменить») */}
-            {aside ? <Button testID={aside.testID} label={aside.label} onPress={aside.onPress} disabled={aside.disabled} variant={aside.outline ? "outline" : "ghost"} /> : null}
+            {aside ? <Button testID={aside.testID} label={aside.label} onPress={aside.onPress} disabled={aside.disabled} variant={aside.outline ? "outline" : "ghost"} size="bar" /> : null}
             {button}
           </View>
         </View>

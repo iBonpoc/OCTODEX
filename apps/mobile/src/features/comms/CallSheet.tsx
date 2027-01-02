@@ -91,7 +91,7 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
                   places.map((p, i) => (
                     <View key={`${p.subjectType}-${p.subjectId}`}>
                       {i > 0 ? <Divider /> : null}
-                      <ListRow title={p.label} subtitle={kind(p.subjectType)} onPress={() => setPlace((x) => ({ subjectType: p.subjectType, subjectId: p.subjectId, ...(atClient.length ? { contactId: x.contactId } : {}) }))} />
+                      <ListRow chevron={false} title={p.label} subtitle={kind(p.subjectType)} onPress={() => setPlace((x) => ({ subjectType: p.subjectType, subjectId: p.subjectId, ...(atClient.length ? { contactId: x.contactId } : {}) }))} />
                     </View>
                   ))
                 )}

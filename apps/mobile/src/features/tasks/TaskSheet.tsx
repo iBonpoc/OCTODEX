@@ -145,7 +145,7 @@ function TaskSheetBody({ value, onClose, visible, onExited }: { value: TaskDraft
                   places.map((p, i) => (
                     <View key={`${p.kind}-${p.subjectId}`}>
                       {i > 0 ? <Divider /> : null}
-                      <ListRow title={p.label} subtitle={t(SUBJECT_KIND[p.kind])} onPress={() => { setSubject({ subjectType: p.kind, subjectId: p.subjectId }); form.field("subject").clear(); }} />
+                      <ListRow chevron={false} title={p.label} subtitle={t(SUBJECT_KIND[p.kind])} onPress={() => { setSubject({ subjectType: p.kind, subjectId: p.subjectId }); form.field("subject").clear(); }} />
                     </View>
                   ))
                 )}

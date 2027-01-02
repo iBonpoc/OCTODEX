@@ -25,6 +25,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { guessMapping, IMPORT_FIELDS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, parseCsv, planImport, rowsOf, type ImportField, type ImportMapping, type ImportRow, type SkipReason } from "@/features/client/csvImport";
 import { Button, ProgressBar, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
@@ -271,7 +272,7 @@ export default function ImportClients() {
           <SectionTitle title={t("client.import.columns")} />
           <ListGroup>
             {IMPORT_FIELDS.map((f) => (
-              <ListRow key={f} title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} onPress={() => setPick(f)} />
+              <ListRow key={f} title={t(FIELD_LABEL[f])} subtitle={colLabel(mapping[f])} chevron="down" onPress={() => setPick(f)} />
             ))}
           </ListGroup>
           {!hasName ? <StatusChip status="warn" label={t("client.import.needName")} /> : null}
@@ -358,8 +359,10 @@ export default function ImportClients() {
                       ) : null}
                     </CardList>
                   ) : null}
-                  <Button label={t("client.import.report")} icon="note" variant="secondary" full onPress={() => void saveText(`import-report-${(fileName ?? "clients").replace(/\.csv$/i, "")}.csv`, reportCsv(run.answers, run.rows))} />
-                  <Button label={t("client.import.toClients")} icon="users" full onPress={() => router.replace("/clients")} />
+                  <ButtonPair
+                    second={{ label: t("client.import.report"), icon: "note", onPress: () => void saveText(`import-report-${(fileName ?? "clients").replace(/\.csv$/i, "")}.csv`, reportCsv(run.answers, run.rows)) }}
+                    main={{ label: t("client.import.toClients"), icon: "users", onPress: () => router.replace("/clients") }}
+                  />
                 </>
               ) : null}
             </View>
@@ -369,11 +372,12 @@ export default function ImportClients() {
 
       <Sheet visible={pick !== null} onClose={() => setPick(null)} title={pick ? t(FIELD_LABEL[pick]) : ""}>
         <SheetScroll style={{ maxHeight: component.sheetListMax }} keyboardShouldPersistTaps="handled">
-          <ListRow title={t("client.import.notInFile")} onPress={() => { if (pick) setMapping((m) => ({ ...m, [pick]: undefined })); setPick(null); }} />
+          <ListRow chevron={false} title={t("client.import.notInFile")} onPress={() => { if (pick) setMapping((m) => ({ ...m, [pick]: undefined })); setPick(null); }} />
           {header.map((h, i) => (
             <View key={i}>
               <Divider />
               <ListRow
+                chevron={false}
                 title={h || t("client.import.column", { n: i + 1 })}
                 subtitle={sample(i)}
                 right={pick && mapping[pick] === i ? <StatusChip status="ok" label={t("client.import.chosen")} /> : undefined}

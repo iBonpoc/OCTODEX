@@ -7,6 +7,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { useVersionLabel } from "@/features/version";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Card, Divider, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
 import { StatusNote } from "@/ui/statusNote";
@@ -37,13 +38,9 @@ export default function Help() {
             {SUPPORT_PLACEHOLDER ? (
               <StatusNote tone="warn">{t("support.placeholder")}</StatusNote>
             ) : null}
-            <Button label={t("support.write")} icon="mail" full onPress={() => open(mailto(SUPPORT_EMAIL, t("support.writeSubject")))} />
-            <Button
-              label={t("support.report")}
-              icon="alert"
-              variant="secondary"
-              full
-              onPress={() => open(mailto(SUPPORT_EMAIL, t("support.reportSubject"), t("support.reportBody", { version, platform: Platform.OS })))}
+            <ButtonPair
+              second={{ label: t("support.report"), icon: "alert", onPress: () => open(mailto(SUPPORT_EMAIL, t("support.reportSubject"), t("support.reportBody", { version, platform: Platform.OS }))) }}
+              main={{ label: t("support.write"), icon: "mail", onPress: () => open(mailto(SUPPORT_EMAIL, t("support.writeSubject"))) }}
             />
           </View>
         </Card>

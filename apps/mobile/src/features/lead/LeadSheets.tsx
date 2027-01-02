@@ -105,10 +105,13 @@ export function NextStepSheet({
           ))}
         </View>
       </Labeled>
-      <RowView style={{ flexWrap: "wrap" }}>
-        <Button label={t("lead.next.close")} icon="close" variant="ghost" size="sm" onPress={() => { onClose(); onCloseLead(); }} />
-        <Button label={t("lead.next.skip")} variant="ghost" size="sm" onPress={onClose} />
-      </RowView>
+      <SheetFooter>
+        <ButtonPair
+          equal
+          main={{ label: t("lead.next.close"), icon: "close", variant: "ghost", onPress: () => { onClose(); onCloseLead(); } }}
+          second={{ label: t("lead.next.skip"), variant: "ghost", onPress: onClose }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -236,7 +239,7 @@ export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | 
       <ListGroup testID="lead-missing">
         {missing.map((m) => (
           <View key={m} testID={`lead-missing-${m}`}>
-            <ActionRow label={t(MISSING_KEYS[m])} icon="plus" tone="acc" inGroup onPress={() => onAdd(sheetOf(m), m)} />
+            <ActionRow label={t(MISSING_KEYS[m])} icon="plus" inGroup onPress={() => onAdd(sheetOf(m), m)} />
           </View>
         ))}
       </ListGroup>
