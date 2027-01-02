@@ -64,13 +64,12 @@ describe("unit:gutterExtensionColor — the extension is the downspout's colour 
     expect(l!.source!.noPrice).toBeUndefined();
     expect(l!.source!.variant).toEqual({ attr: "color", value: "brown" });
   });
-  it("С2, #5701: one price for every colour — the item without colour, else its own colour's, else another's", () => {
+  it("С2: a white item never prices a brown extension (the colour tells them apart when it is there); its own colour's item wins", () => {
     const white = extItem({ id: "w", name: "Extension White", attributes: { part: "extension", shape: "rect", size: "2x3", color: "white" } });
-    expect(findPriced([white], ext(drawing([ds()]))!)).toEqual({ it: white, variant: { attr: "color", value: "brown" } });
+    expect(findPriced([white], ext(drawing([ds()]))!)).toEqual({});
     expect(findPriced([white, extItem()], ext(drawing([ds()]))!).it?.id).toBe("ext");
     const brown = extItem({ id: "b", attributes: { part: "extension", shape: "rect", size: "2x3", color: "brown" } });
-    expect(findPriced([white, brown], ext(drawing([ds()]))!)).toEqual({ it: brown });
-    expect(findPriced([white, extItem(), brown], ext(drawing([ds()]))!).it?.id).toBe("ext");
+    expect(findPriced([white, extItem(), brown], ext(drawing([ds()]))!)).toEqual({ it: brown });
   });
   it("С2: an item a person marked «mill» is never a coloured extension's; a «painted» one is", () => {
     const mill = extItem({ attributes: { part: "extension", shape: "rect", size: "2x3", finish: "mill" } });

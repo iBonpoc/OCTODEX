@@ -115,6 +115,28 @@ export function colourVariantPart(p: Pick<PartQty, "key" | "kind" | "attrs">): b
   return PART_WORDS.has(part);
 }
 
+/**
+ * #2262 (review №1 of the second reviewer): a company that already prices a part without a finish per colour (an older build made
+ * «Sealant White» in its price group) and has a plain «Sealant» item outside that group (made while `sealantByColor` was off — spec
+ * §4 №9: outside groups) keeps the old way for that part until its transition: a new colour gets its own item in the group (one
+ * price for the product), never the plain item's other price. Only when no coloured item of the group is left (merged or none), or
+ * an item without colour is in the group already, is that part one item for every colour.
+ */
+function perColourStays(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
+  const want = matchAttrs(p);
+  if (!FINISHLESS_PARTS.has(want.part ?? "")) return false;
+  const unit = p.unit.trim().toLowerCase();
+  const g = priceGroupKey({ unit: p.unit, attributes: want });
+  const ofGroup = catalog.filter((it) => live(it) && !mergedInto(it) && it.unit.trim().toLowerCase() === unit && it.attributes?.part === want.part);
+  if (!ofGroup.some((it) => !!it.attributes?.color?.trim() && priceGroupKey(it) === g)) return false;
+  return !ofGroup.some((it) => !it.attributes?.color?.trim() && it.attributes?.priceGroup === g);
+}
+
+/** a coloured part priced by one item for every colour in this catalog (`colourVariantPart`, less the case of `perColourStays`) */
+function oneForAll(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
+  return colourVariantPart(p) && !perColourStays(catalog, p);
+}
+
 /** #2227: the part as its one item for every colour sees it: no colour, «painted» when it had a colour and no finish */
 export function colourlessPart<P extends Pick<PartQty, "key" | "kind" | "attrs" | "unit">>(p: P): P {
   const { color, ...attrs } = p.attrs;
@@ -123,28 +145,16 @@ export function colourlessPart<P extends Pick<PartQty, "key" | "kind" | "attrs" 
   return { ...p, attrs: color?.trim() && !attrs.finish && !finishless ? { ...attrs, finish: "painted" } : attrs };
 }
 
-/** a list of before: the same part in another colour that has a price (the closest, as ever; of the same — the same one on every phone) */
-function otherColour(pool: readonly CatalogItem[], w: Readonly<Record<string, string>>): CatalogItem | undefined {
-  const { color: _c, ...plain } = w;
-  const colour = (it: CatalogItem) => it.attributes?.color?.trim() ?? "";
-  const coloured = pool.filter((it) => colour(it) && hasPrice(it)).sort((a, b) => (colour(a) < colour(b) ? -1 : colour(a) > colour(b) ? 1 : a.id < b.id ? -1 : 1));
-  if (!coloured.length) return undefined;
-  const bare = coloured.map((it): CatalogItem => { const { color: _x, ...attributes } = it.attributes!; return { ...it, attributes }; });
-  const hit = plainFirst(w, catalogMatch(bare, plain));
-  return hit && coloured.find((it) => it.id === hit.id);
-}
-/** the company's price, $0 as well (its choice); a sample is none */
-const hasPrice = (it: CatalogItem | undefined) => !!it && !it.placeholder;
 /**
  * #2227: the item of a part and the variant of its line (spec §11.3.4, редакция 5 — review #2249 №1, №3). Step by step, the
  * part's own properties first, then the old fallbacks of `findItem` (a round elbow's other degree, a fastener without metal):
- *   #5701 (the founder 01.01: «цвет у гаттерса это спецификация только… у него цена одинаковая»): in each step ONE price for every colour — the item WITHOUT a
- *   colour (a coloured part without a finish takes only a «painted» one — never «mill» or a company's plain item), its colour the line's variant; a list of
- *   before, with an item for each colour: the part's own colour, else any other that has a price. One that has a price before one that has none.
- *   `matchAttrs` / `matchKey` are not changed.
+ *   in each step the item of the SAME colour (the old way, before the company's transition), then the item WITHOUT a colour
+ *   (a coloured part without a finish takes only a «painted» one — never «mill» or a company's plain item), its colour the
+ *   line's variant. A placeholder of the same colour gives way to a priced item without colour (an old build made it while the
+ *   colourless one has the company's price). Never another colour's item. `matchAttrs` / `matchKey` are not changed.
  */
 export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): { it?: CatalogItem; variant?: { attr: string; value: string } } {
-  if (!colourVariantPart(p)) {
+  if (!oneForAll(catalog, p)) {
     const it = findItem(catalog, p);
     return it ? { it } : {};
   }
@@ -169,16 +179,16 @@ export function findPriced(catalog: readonly CatalogItem[], p: Pick<PartQty, "ke
     const own = plainFirst(w, catalogMatch(pool, w));
     const { color: _c, ...plain } = w;
     const one = plainFirst(w, catalogMatch(pool.filter((it) => !it.attributes?.color?.trim()), plain).filter(painted).sort(inGroupFirst));
-    if (one && (hasPrice(one) || !hasPrice(own))) {
-      const other = hasPrice(one) ? undefined : otherColour(pool, w);
-      return { it: other ?? one, variant: { attr: VARIANT_ATTR, value } };
-    }
-    if (hasPrice(own)) return { it: own };
-    const other = otherColour(pool, w);
-    if (other) return { it: other, variant: { attr: VARIANT_ATTR, value } };
-    if (own) return { it: own };
+    if (own && !(own.placeholder && one && !one.placeholder)) return { it: own };
+    if (one) return { it: one, variant: { attr: VARIANT_ATTR, value } };
   }
   return {};
+}
+/** #5314: a part whose colour is not chosen has no price only because the company prices each colour apart (one of them has the price) */
+export function pricedByColour(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "kind" | "attrs" | "unit">): boolean {
+  if (p.attrs.color !== OPEN_COLOR) return false;
+  const colours = new Set(catalog.map((it) => it.attributes?.color?.trim()).filter((c): c is string => !!c));
+  return [...colours].some((color) => (findPriced(catalog, { ...p, attrs: { ...p.attrs, color } }).it?.priceCents ?? 0) > 0);
 }
 /**
  * #495 (б): a downspout part (and its fittings) of a drawing made before the kind was asked (no `dsStyle` — the demo, an old drawing) is
@@ -440,10 +450,10 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
     // a part priced only by another degree's item (§2.7) still gets its own: the price list shows it missing until there is one
     if (findPriced(catalog, part).it && !priceFromOtherDegree(catalog, part)) continue;
     // #5314: a part not chosen yet is no item of the price list; its colour alone open — the one item for every colour is, one per colour is not
-    if (openInPart(part).length || (part.attrs.color === OPEN_COLOR && !colourVariantPart(part))) continue;
+    if (openInPart(part).length || (part.attrs.color === OPEN_COLOR && !oneForAll(catalog, part))) continue;
     // #2227 (§11.3.4.1, §11.8): a coloured part gets ONE item for every colour — its properties less the colour, «painted» when
     // it has a colour and no finish; its id from that key, so every colour and every build make the same id (no duplicates)
-    const plain = colourVariantPart(part) ? colourlessPart(part) : undefined;
+    const plain = oneForAll(catalog, part) ? colourlessPart(part) : undefined;
     const id = stableItemId(companyId, plain ? matchKey(plain) : key);
     if (ids.has(id) || out.has(id)) continue;
     const founder = part.kind === "labor" ? undefined : founderCostCents(asPlainDs(matchAttrs(part)), part.unit);

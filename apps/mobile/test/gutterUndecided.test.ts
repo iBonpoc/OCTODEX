@@ -398,12 +398,11 @@ describe("#5314 the estimate", () => {
     const m = { id: "m-5", label: null, status: "ready", propertyId: seeded.propertyId, leadId: null };
     const db5 = (cat: typeof catalog, ls: ModuleLine[]) => ({ ...db, catalog: cat, estimates: [est(ls)], moduleData: { gutters: { measurements: [m], elements: toElements(d, "m-5"), revisions: [] } } }) as never;
     const gutterOf = (cat: typeof catalog, ls: ModuleLine[]) => repricedDoc(db5(cat, ls), est(ls))!.options[0]!.lines.find((l) => isGutter(l as never)) as ModuleLine;
-    // #5701: an item a colour is a price for every colour: an open one waits for nothing
-    const a = mk(white).find((l) => isGutter(l as never))!;
-    expect([a.unitPriceCents, a.source!.open, lineOpen(a)]).toEqual([mk(catalog).find((l) => isGutter(l as never))!.unitPriceCents, undefined, false]);
-    // a line an older build left waiting for it: priced now
-    const old = mk(white).map((l) => (isGutter(l as never) ? { ...l, unitPriceCents: 0, source: { ...l.source!, priceCents: 0, noPrice: true as const, open: ["color"] } } : l));
-    const b = gutterOf(catalog, old);
+    // one price for every colour yesterday, a price for each today: no price until it is chosen, and the line says so
+    const a = gutterOf(white, mk(catalog));
+    expect([a.unitPriceCents, a.source!.open, lineOpen(a)]).toEqual([0, ["color"], true]);
+    // the other way: priced now — waits for nothing
+    const b = gutterOf(catalog, mk(white));
     expect([b.unitPriceCents > 0, b.source!.open, lineOpen(b)]).toEqual([true, undefined, false]);
   });
   it("п.7: a size the picked profile is not made in is asked again — in the window, and in the drawing when it was chosen before", () => {
