@@ -4,7 +4,16 @@
  * with a value it goes onto the frame's top line, smaller, and the frame is cut under it (an «outlined» field). Pure rules (DS §11 п.5),
  * unit-tested in test/floatLabelRule.test.ts.
  */
-import { component } from "@octo/design-tokens";
+import { component, type ThemeColors } from "@octo/design-tokens";
+
+/**
+ * The frame of a field (#5562, founder 31.12, question 73): with the cursor in it (or opened by a press) — the theme colour `focus`,
+ * `focusW` wide; an error or an attention frame (`toned`) wins and stays as it is.
+ */
+export function fieldFrame(c: ThemeColors, here: boolean, toned?: string): { color: string; width: number } {
+  if (toned) return { color: toned, width: component.hairline };
+  return here ? { color: c.focus, width: component.floatField.focusW } : { color: c.bdField, width: component.hairline };
+}
 
 export type FloatState = { focused: boolean; hasValue: boolean; hasAffix?: boolean };
 

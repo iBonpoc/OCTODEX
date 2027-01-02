@@ -17,6 +17,9 @@ export interface IntakeEndpoint {
   captcha: boolean;
   dailyLimit: number;
   rotatedAt?: string;
+  createdAt?: string;
+  /** whose screen made it; none — a form, a key for Zapier. Given by the server when it is made, never changed (#5582) */
+  madeFor?: "thumbtack";
 }
 export interface IntakeEvent {
   id: string;
@@ -29,6 +32,25 @@ export interface IntakeEvent {
   phone?: string;
   email?: string;
   message?: string;
+}
+
+/** #5588: when something last came by a webhook's link, by kind (public.intake_signals). No row — nothing has come yet */
+export interface IntakeSignal {
+  endpointId: string;
+  /** unknown — something came and could not be read (a line in the journal has the reason): not «works» */
+  kind: "lead" | "message" | "review" | "other" | "unknown";
+  at: string;
+  /** it came by the link before the present one (the new one is not used yet) */
+  byOldLink?: boolean;
+}
+/** the webhook's link before the present one: none — there is no such; works — until `until` at most, while nothing came by the new one;
+ *  expired — it ended (the term, or the webhook was switched off) and nothing has come by the new one: no link is known to work */
+export interface OldLink {
+  state: "none" | "works" | "expired";
+  until?: string;
+}
+export function oldLinkState(until: string | null | undefined, now: number): OldLink {
+  return until ? { state: Date.parse(until) > now ? "works" : "expired", until } : { state: "none" };
 }
 
 /** the page a homeowner opens; works from the app's own site (the same one the client estimate page /p/ uses) */
@@ -87,6 +109,11 @@ export function eventFromRow(r: Record<string, unknown>): IntakeEvent {
     name: s(r.name), phone: s(r.phone), email: s(r.email), message: s(r.message),
   };
 }
+/** a kind this build does not know (a newer server) is still «something came» */
+export function signalFromRow(r: Record<string, unknown>): IntakeSignal {
+  const kind = (["lead", "message", "review", "unknown"] as const).find((k) => k === r.kind) ?? "other";
+  return { endpointId: String(r.endpoint_id), kind, at: String(r.at), ...(r.by_old_link === true ? { byOldLink: true } : {}) };
+}
 export function endpointFromRow(r: Record<string, unknown>): IntakeEndpoint {
   return {
     id: String(r.id), kind: r.kind === "webhook" ? "webhook" : "form",
@@ -94,6 +121,8 @@ export function endpointFromRow(r: Record<string, unknown>): IntakeEndpoint {
     tokenHint: String(r.token_hint ?? ""), sourceId: String(r.source_id), enabled: r.enabled === true,
     smsConsent: r.sms_consent_enabled === true, captcha: r.captcha_required === true,
     dailyLimit: Number(r.daily_limit ?? 100), rotatedAt: typeof r.rotated_at === "string" ? r.rotated_at : undefined,
+    createdAt: typeof r.created_at === "string" ? r.created_at : undefined,
+    madeFor: r.made_for === "thumbtack" ? "thumbtack" : undefined,
   };
 }
 

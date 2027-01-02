@@ -2,8 +2,7 @@
  * The Object template of DS §12.11 (#2350, src/ui/templates/ObjectScreen) in a spec, by testID (CHECKS §9 №2/№26):
  * - the sections' line: `<screen>-sections-<key>` (ViewTabs) — `objSection(p, "job-screen", "invoices")`;
  * - «⋯» of the header: `<screen>-more` (MenuButton; its items in `menu-items`, each by its own testID) —
- *   `objMore(p, screen, itemId)` presses the item (a red item asks first in the template's sheet — `tpl-confirm-yes`, pressed
- *   too unless `{ confirm: false }`), `objMoreHas(p, screen, itemId)` — the item is in the menu, `objMoreText(p, screen, itemId)` its words;
+ *   `objMore(p, screen, itemId)` presses the item (a red one asks by its own window or gives «Вернуть»), `objMoreHas(p, screen, itemId)` — the item is in the menu, `objMoreText(p, screen, itemId)` its words;
  * - the main step under the header: MainStep, its testID on the button itself.
  */
 const { pressEscUntilClosed } = require("./sheet.cjs");
@@ -26,20 +25,12 @@ async function openMore(p, screen) {
 
 const menuGone = (p) => p.getByTestId("menu-items").locator("visible=true").first().waitFor({ state: "hidden", timeout: 3000 });
 
-async function objMore(p, screen, itemId, { confirm = true } = {}) {
+// the item runs at once: a red one opens its own question or gives «Вернуть» (test/dangerMenu.test.ts)
+async function objMore(p, screen, itemId) {
   await openMore(p, screen);
   await vis(p, itemId).click();
   // the item runs once the menu is gone (menuPick)
   await menuGone(p);
-  if (!confirm) return;
-  // a red item asks first (MoreButton → ConfirmSheet); a dimmed one (it says why not) does not
-  const yes = p.getByTestId("tpl-confirm-yes").locator("visible=true");
-  try {
-    await yes.first().waitFor({ timeout: 800 });
-  } catch {
-    return; // nothing asked: the item ran at once
-  }
-  await yes.first().click();
 }
 
 async function objMoreHas(p, screen, itemId) {

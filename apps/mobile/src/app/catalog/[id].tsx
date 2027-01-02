@@ -32,7 +32,7 @@ import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
 import { LineProfit } from "@/features/estimate/LineProfit";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { BARCODE_MAX, normalizeBarcode, normalizeProductUrl } from "@/features/catalogCard";
-import { catalogUnitCost } from "@/features/estimateDoc";
+import { catalogUnitCost, noPriceMark } from "@/features/estimateDoc";
 import { FieldRow } from "@/ui/pairs";
 import { Collapsible } from "@/ui/collapsible";
 import { canEditCatalog, seeCosts } from "@/features/access";
@@ -168,7 +168,7 @@ export default function CatalogItemScreen() {
   // what a unit leaves: the same line as at the bottom of an estimate's position (engine `lineFigures`)
   const profit = (
     <LineProfit
-      line={{ id: "catalog", name: it.name, group: it.kind === "kit" ? "material" : it.kind, quantity: "1", unit: it.unit, unitPriceCents: price, unitCostCents: catalogUnitCost(shown) }}
+      line={{ id: "catalog", name: it.name, group: it.kind === "kit" ? "material" : it.kind, quantity: "1", unit: it.unit, unitPriceCents: price, unitCostCents: catalogUnitCost(shown), ...(price ? {} : { source: noPriceMark() }) }}
       costsVisible={!noCosts}
       open
     />
@@ -276,6 +276,7 @@ export default function CatalogItemScreen() {
                 items={sup ? [{ key: sup.id, label: sup.active ? sup.name : t("sup.inArchive", { name: sup.name }) }] : []}
                 onChange={() => {}}
                 onOpen={() => setPickSup(true)}
+                expanded={pickSup}
                 opens="list"
                 placeholder={t("sup.pick")}
               />
@@ -397,7 +398,7 @@ export default function CatalogItemScreen() {
               <Banner
                 tone="warn"
                 title={t("cmk.card.unset", { pct: markupPct(coBps) })}
-                action={{ label: t("cmk.card.toSettings"), icon: "chevronRight", onPress: () => router.push("/company/documents") }}
+                action={{ label: t("cmk.card.toSettings"), onPress: () => router.push("/company/documents") }}
               />
             </View>
           ) : null}

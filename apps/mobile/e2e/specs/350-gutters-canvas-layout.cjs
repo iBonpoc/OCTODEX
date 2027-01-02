@@ -8,7 +8,7 @@
  *   the header (#4129, B′; was a small mark in the header row).
  * Finds things by testID; waits on what it checks (no pauses).
  */
-const { savedOnce, skipLength, closeDsMenu, enableGutters, pickTool } = require("../gutters.cjs");
+const { savedOnce, skipLength, closeDsMenu, enableGutters, pickTool, binOn } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -16,6 +16,7 @@ exports.run = async (h) => {
   const wide = h.layout.width > 390;
   const tid = (id) => p.getByTestId(id).locator("visible=true");
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -44,7 +45,7 @@ exports.run = async (h) => {
   const bar = tid("draw-toolbar");
   const words = (await bar.innerText()).replace(/\s+/g, " ").trim();
   h.expect(!/Gutter|Downspout|Назад|Вперёд|Удалить|Этаж/.test(words), `the toolbar has no words (${JSON.stringify(words)})`);
-  for (const id of ["draw-tool-line", "draw-tool-ds", "draw-undo", "draw-redo", "draw-delete"]) {
+  for (const id of ["draw-tool-line", "draw-tool-ds", "draw-undo", "draw-redo"]) {
     const name = await tid(id).getByRole("button").getAttribute("aria-label");
     h.expect(!!name && name.length > 1, `${id}: has its name for the screen reader (${name})`);
   }
@@ -53,14 +54,7 @@ exports.run = async (h) => {
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // the empty canvas: nothing picked
   await tid("draw-next").waitFor({ timeout: 5000 });
   h.expect(/^gutter \d+′/.test((await tid("draw-summary").innerText()).trim()), "no downspout: the plate says the length and «＋» with the downspout icon (variant Г)");
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "nothing picked: the bin is dimmed");
-  // a long press on the dimmed bin still says what it is (it is not locked out of the screen reader's and the finger's help)
-  const binBox = await tid("draw-delete").boundingBox();
-  await p.mouse.move(binBox.x + binBox.width / 2, binBox.y + binBox.height / 2);
-  await p.mouse.down();
-  await p.getByText("Удалить", { exact: true }).locator("visible=true").first().waitFor({ timeout: 4000 });
-  await p.mouse.up();
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) === "true", "the long press did not wake the bin");
+  h.expect(!(await binOn(p)), "nothing picked: no bin");
   h.expect((await tid("draw-sel-bar").count()) === 0, "no row of «what is picked»");
   await h.shot("next");
 
@@ -70,7 +64,7 @@ exports.run = async (h) => {
   h.expect(/Gutter/.test(await tid("draw-selected").innerText()), "picked: the chip says «Gutter № N · …»");
   // #4750: one plate — «Дальше» is not a second line any more (variant Г)
   h.expect((await tid("draw-summary-next").count()) === 0, "no second line under the picked one");
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "picked: the bin is active");
+  h.expect((await binOn(p)), "picked: the bin is active");
 
   // a downspout: the chip is the totals — gutters · downspouts · pipes (whole 10-ft sticks)
   await p.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.8); // nothing picked

@@ -61,6 +61,10 @@ cp "$ROOT"/../packages/estimating-engine/test/fixtures/catalogPrice.json "$WORK"
 cp "$ROOT"/../apps/mobile/test/fixtures/signTotals.json "$WORK"/
 # РС-6: the sections the client reads — the engine and the phone = app.client_sections (apps/mobile/test/clientSections.test.ts, T199)
 cp "$ROOT"/../apps/mobile/test/fixtures/clientSections.json "$WORK"/
+# #5571: the lines as the client reads them — the engine's clientLines = app.client_option (packages/estimating-engine/test/clientLines.test.ts, T833)
+cp "$ROOT"/../packages/estimating-engine/test/fixtures/clientLines.json "$WORK"/
+# #5571: the lines of a change order as the client reads them — the app's coClientLines = app.change_order_client_lines (apps/mobile/test/changeOrderBundled5571.test.ts, T834)
+cp "$ROOT"/../apps/mobile/test/fixtures/coClientLines.json "$WORK"/
 [[ ${#RUN_AS[@]} -gt 0 ]] && chown -R "$RUN_USER" "$WORK"
 
 cleanup() {
@@ -99,6 +103,6 @@ if [[ -n "${CATALOG_OUT:-}" ]]; then
 fi
 echo "== tests core_rls.sql"
 VERB=(); [[ "${VERBOSE:-}" == "1" ]] && VERB=(-v verbose=1)
-"${PSQL[@]}" "${VERB[@]}" -v match_keys="$WORK/matchKeys.json" -v doc_pages="$WORK/docPages.json" -v sign_totals="$WORK/signTotals.json" -v client_sections="$WORK/clientSections.json" -v catalog_price="$WORK/catalogPrice.json" -f "$WORK/core_rls.sql"
+"${PSQL[@]}" "${VERB[@]}" -v match_keys="$WORK/matchKeys.json" -v doc_pages="$WORK/docPages.json" -v sign_totals="$WORK/signTotals.json" -v client_sections="$WORK/clientSections.json" -v catalog_price="$WORK/catalogPrice.json" -v client_lines="$WORK/clientLines.json" -v co_client_lines="$WORK/coClientLines.json" -f "$WORK/core_rls.sql"
 echo "== tests lead_link_races.sh (two sessions, #4841)"
 bash "$HERE/lead_link_races.sh" "${PSQL[@]}"

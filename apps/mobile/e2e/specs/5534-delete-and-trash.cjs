@@ -99,7 +99,7 @@ exports.run = async (h) => {
   await menuShot("lead-screen", "lead-act-delete", "menu-pale", false);
   const said = await objMoreText(p, "lead-screen", "lead-act-delete");
   h.expect(/Удалить[\s\S]*Есть смета/.test(said), `the pale item names the reason (${said})`);
-  await objMore(p, "lead-screen", "lead-act-delete", { confirm: false });
+  await objMore(p, "lead-screen", "lead-act-delete");
   await h.sheet().waitFor({ timeout: 5000 });
   h.expect(/Удалить нельзя[\s\S]*Есть смета — лид можно только закрыть/.test(await h.sheet().innerText()), "С2 why, and what can be done");
   await still('[data-testid="sheet-panel"]');
@@ -119,13 +119,13 @@ exports.run = async (h) => {
   // С1 — 2) its draft estimate: at once, last in «⋯», the screen closes, «Вернуть» brings it back; then for good
   const removeEst = async () => {
     await h.go(`/estimate/${E}`);
-    await objMore(p, "estimate-screen", "est-act-delete", { confirm: false });
+    await objMore(p, "estimate-screen", "est-act-delete");
     await inTrash(E);
   };
   await h.go(`/estimate/${E}`);
   await menuShot("estimate-screen", "est-act-delete", "menu-estimate");
   await removeEst();
-  h.expect((await count("tpl-confirm-yes")) === 0, "no question before a step that has «Вернуть»");
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "no question before a step that has «Вернуть»");
   await h.expectText(/Смета в Корзине/, "the toast");
   await still('[data-testid="toast-undo"]');
   await h.shot("toast");
@@ -137,13 +137,13 @@ exports.run = async (h) => {
   // 3) the lead now: nothing on it — deleted
   await h.go(`/lead/${L}`);
   await menuShot("lead-screen", "lead-act-delete", "menu-lead");
-  await objMore(p, "lead-screen", "lead-act-delete", { confirm: false });
+  await objMore(p, "lead-screen", "lead-act-delete");
   await inTrash(L);
 
   // С3 — 4) «Корзина» from «⋯» of the leads: both; the estimate waits for its lead
   await h.go("/leads");
   h.expect((await count(`lead-row-${L}`)) === 0, "not in the list any more");
-  await objMore(p, "leads", "leads-more-trash", { confirm: false });
+  await objMore(p, "leads", "leads-more-trash");
   await tid(`trash-row-${E}`).waitFor({ timeout: 8000 });
   const row = await tid(`trash-row-${E}`).innerText();
   h.expect(/Смета · Wrong estimate/.test(row) && /сегодня · ещё 30 дн\./.test(row), `what, when, how long (${row})`);
@@ -179,27 +179,27 @@ exports.run = async (h) => {
   h.expect(Math.abs(save.y - done.y) < 2 && done.x + done.width <= save.x + 1, `one row, the main one on the right (${JSON.stringify([save, done])})`);
   await h.shot("task-sheet");
   await menuShot("task", "task-act-delete", "menu-task");
-  await objMore(p, "task", "task-act-delete", { confirm: false });
+  await objMore(p, "task", "task-act-delete");
   await inTrash(T);
   await sheetGone(p);
 
   // 6) a client with nothing on him; one with documents says why
   await h.go(`/client/${C}`);
   await menuShot("client-screen", "client-act-delete", "menu-client");
-  await objMore(p, "client-screen", "client-act-delete", { confirm: false });
+  await objMore(p, "client-screen", "client-act-delete");
   await inTrash(C);
   // С7, К1 review №2: the press on the pale word says why and gives the way — «В архив», or the invoice of a client who owes
   const calm = { id: K };
   const debtor = d.customers.find((c) => d.invoices.some((i) => i.customerId === c.id && i.paidCents < i.totalCents));
   h.expect(!!debtor, "the demo has a client who owes");
   await h.go(`/client/${debtor.id}`);
-  await objMore(p, "client-screen", "client-act-delete", { confirm: false });
+  await objMore(p, "client-screen", "client-act-delete");
   await still('[data-testid="sheet-panel"]');
   h.expect(/Открыть счёт/.test(await tid("why-not-go").innerText()), "a debt: to the invoice");
   await pressEscUntilClosed(p);
   await h.go(`/client/${calm.id}`);
   h.expect(/Удалить[\s\S]*Есть история/.test(await objMoreText(p, "client-screen", "client-act-delete")), "a client with documents — the reason");
-  await objMore(p, "client-screen", "client-act-delete", { confirm: false });
+  await objMore(p, "client-screen", "client-act-delete");
   await still('[data-testid="sheet-panel"]');
   const why = await h.sheet().innerText();
   h.expect(/Удалить нельзя[\s\S]*Есть [\s\S]*сметы[\s\S]*только в архив[\s\S]*В архив/.test(why), `what he has and what can be done (${why})`);
@@ -209,20 +209,20 @@ exports.run = async (h) => {
   await saved((db, x) => db.customers.find((c) => c.id === x)?.status === "archived", calm.id);
   // …and «Корзина» is in «⋯» of the clients too
   await h.go("/clients");
-  await objMore(p, "clients", "clients-more-trash", { confirm: false });
+  await objMore(p, "clients", "clients-more-trash");
   await tid("trash").waitFor({ timeout: 8000 });
 
   // 7) an expense with an unsaved edit: gone without «Сохранить изменения?»
   await h.go(`/expense/${X}`);
   await tid("expense-screen").waitFor({ timeout: 8000 });
   await tid("expense-screen").locator("input").first().fill("99");
-  await objMore(p, "expense-screen", "expense-act-delete", { confirm: false });
+  await objMore(p, "expense-screen", "expense-act-delete");
   await inTrash(X);
 
   // 8) a catalog item — «⋯», no button at the bottom
   await h.go(`/catalog/${item.id}`);
   await tid("catalog-save").waitFor({ timeout: 8000 });
-  await objMore(p, "catalog-item", "catalog-act-delete", { confirm: false });
+  await objMore(p, "catalog-item", "catalog-act-delete");
   await inTrash(item.id);
 
   // 9) from the settings; the chips by kind; the search

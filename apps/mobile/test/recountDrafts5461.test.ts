@@ -273,16 +273,16 @@ describe("a cost typed by hand stays (К1 review №2)", () => {
     const h = make([row("m1")], [40]);
     const l = h.lines().find((x) => x.unitCostCents !== undefined)!;
     expect(l.source!.listed).toBe(true);
-    const { line } = applyPatch(l as CustomLine, { unitCostCents: 55 });
+    const line = applyPatch(l as CustomLine, { unitCostCents: 55 });
     expect((line as ModuleLine).source!.listed).toBeUndefined();
     expect(line.unitCostCents).toBe(55);
-    expect((applyPatch(l as CustomLine, { quantity: "3" }).line as ModuleLine).source!.listed).toBe(true);
+    expect((applyPatch(l as CustomLine, { quantity: "3" }) as ModuleLine).source!.listed).toBe(true);
   });
   it("a new rule, a new price and the button: the typed cost stays, the others follow the list", () => {
     for (const how of ["rule", "price", "both", "button"] as const) {
       const h = make([row("m1")], [40]);
       const [a, b] = h.lines().filter((l) => l.group === "material" && !l.source!.key.includes("ds_strap_made"));
-      set(h, (l) => (l.id === a!.id ? applyPatch(l as CustomLine, { unitCostCents: 55 }).line : (l as CustomLine)));
+      set(h, (l) => (l.id === a!.id ? applyPatch(l as CustomLine, { unitCostCents: 55 }) : (l as CustomLine)));
       if (how !== "price") h.age();
       if (how !== "rule") dearer(h);
       if (how === "button") estimateFromDrawing(h.store, row("m1"), (h.store.db.moduleData!.gutters as { elements: never[] }).elements);
@@ -321,6 +321,16 @@ describe("a cost typed by hand stays (К1 review №2)", () => {
         recountDraft(h.store, none, read(rows ? [was(a.catalogItemId!)] : []));
         expect([now().unitPriceCents, now().unitCostCents], JSON.stringify([how, cost, rows])).toEqual([2000, want]);
       }
+  });
+  it("#5569: a hand price and no cost — the cost of the list comes, the price stays; one that has a cost stays as it was saved", () => {
+    for (const [cost, want] of [[undefined, 2000], [1234, 1234]] as const) {
+      const { h, a, now } = legacy(cost);
+      set(h, (l) => (l.id === a.id ? ({ ...l, unitPriceCents: 9999 } as CustomLine) : (l as CustomLine)));
+      dearer(h);
+      recountDraft(h.store, none, read([was(a.catalogItemId!)]));
+      expect([now().unitPriceCents, now().unitCostCents]).toEqual([9999, want]);
+      expect(recountDraft(h.store, none, read([was(a.catalogItemId!)]))).toEqual([]);
+    }
   });
   it("the history is not read: that line keeps the price AND the cost, the others are counted; read the next time — both move (К1 second review В)", () => {
     for (const how of ["price", "rule"] as const) {

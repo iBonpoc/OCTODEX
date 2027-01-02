@@ -1,6 +1,6 @@
 /** One row of filters (founder 07.11): empty chips hidden — but «Все» and the chosen one always stay. */
 import { describe, expect, it } from "vitest";
-import { filterLabel, visibleFilters } from "../src/ui/filterBarRules";
+import { filterLabel, laneFilters, visibleFilters } from "../src/ui/filterBarRules";
 
 const items = [
   { key: "all", label: "Все", count: 7 },
@@ -26,8 +26,8 @@ describe("visibleFilters", () => {
   it("a filter without a count is always shown", () => {
     expect(visibleFilters([{ key: "all", label: "Все", count: 0 }, { key: "mine", label: "Мои" }], "all")).toHaveLength(2);
   });
-  it("label: «Должны · 2», no count — just the word", () => {
-    expect(filterLabel(items[1]!)).toBe("Должны · 2");
+  it("label: «Должны 2» without «·» (#5562), no count — just the word", () => {
+    expect(filterLabel(items[1]!)).toBe("Должны 2");
     expect(filterLabel({ key: "mine", label: "Мои" })).toBe("Мои");
   });
 });
@@ -87,5 +87,17 @@ describe("one at a time and a long group (spec 31, «План» — director 07.
     expect(sheetOptions({ options: people(12), searchable: true }, " IVAN ").map((o) => o.label)).toEqual(["Ivan Sokolov"]);
     expect(sheetOptions({ options: people(12, 7), searchable: true }, "ivan").map((o) => o.key)).toEqual(["m3", "m7"]);
     expect(sheetOptions({ options: people(12), searchable: true }, "")).toHaveLength(12);
+  });
+});
+
+describe("laneFilters (#5562): no row of one button", () => {
+  const two = [{ key: "open", label: "Открытые", count: 2 }, { key: "done", label: "Готовые", count: 0 }];
+  it("one button to choose from — no row", () => {
+    expect(laneFilters(two, "open")).toEqual([]);
+    expect(laneFilters([{ key: "all", label: "Все", count: 0 }, { key: "owes", label: "Должны", count: 0 }], "all")).toEqual([]);
+  });
+  it("two or more — the visible ones", () => {
+    expect(laneFilters(two, "done").map((x) => x.key)).toEqual(["open", "done"]);
+    expect(laneFilters(items, "all").map((x) => x.key)).toEqual(["all", "owes", "archived"]);
   });
 });

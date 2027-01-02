@@ -8,7 +8,7 @@
  * - С5: a second measurement of the lead gets an estimate of its own (#5509): before it, its card says «Без сметы» and names no other estimate.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { skipLength, savedOnce, enableGutters, freeLead } = require("../gutters.cjs");
+const { skipLength, savedOnce, enableGutters, freeLead, pickTool } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
@@ -27,6 +27,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);

@@ -38,6 +38,7 @@ import { memberName } from "@/features/team";
 import { cancelNotice } from "@/features/cancelNotify";
 import { NO_UNDO } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 export type VisitFormValue = { start: string; durationMin: number; techId: ID | null; assigneeIds: ID[]; note: string; allDay?: boolean };
 
@@ -276,7 +277,9 @@ export function VisitFormSheet({
         <VisitFormHead propertyId={init.propertyId} jobId={init.jobId} exceptId={init.exceptId} />
         {note}
         <VisitFormFields f={f} noteLabel={withNote} />
-        <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
+        <SheetFooter>
+          <Button label={saveLabel} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
+        </SheetFooter>
       </Sheet>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); onClose(); }} />
     </>

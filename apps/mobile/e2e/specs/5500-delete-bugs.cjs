@@ -40,14 +40,15 @@ exports.run = async (h) => {
   await tid("lead-header-status").click();
   await tid("lead-header-status-close").click();
   await h.sheet().waitFor({ timeout: 5000 });
-  h.expect((await count("tpl-confirm-yes")) === 0 && !(await h.sheet().innerText()).includes("Это нельзя отменить"), "close a lead: one question, its own");
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 1 && !(await h.sheet().innerText()).includes("Это нельзя отменить"), "close a lead: one question, its own");
   await h.shot("lead-close");
   await pressEscUntilClosed(p);
 
   // 2) «Аннулировать…»: the reason sheet at once, no «Аннулировать…?»
   await h.go(`/invoice/${inv.id}`);
   await invAct(p, "void");
-  h.expect((await count("tpl-confirm-yes")) === 0, "void: no template question before the reason");
+  await h.sheet().getByTestId("invoice-void-reason").waitFor({ timeout: 5000 });
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 1, "void: one window, the reason at once");
   await h.sheet().getByTestId("invoice-void-reason").locator("input, textarea").fill("Wrong amount");
   await h.sheet().getByTestId("invoice-void-confirm").getByRole("button").click();
   await saved((db, id) => (db.voidInvoices ?? []).some((i) => i.id === id), inv.id);
@@ -60,8 +61,8 @@ exports.run = async (h) => {
   await tid("money-tile-void").click();
   await tid(`invoice-row-${inv.id}`).waitFor({ timeout: 5000 });
   const group = await tid("invoice-list-group-void").innerText();
-  h.expect(/Аннулированные · 1/.test(group) && /Аннулирован\b|Аннулирован/.test(group) && /Wrong amount/.test(group), `the group: the count, the word, the reason (${group})`);
-  h.expect(!/Аннулированные · \$/.test(group), "no sum for the voided");
+  h.expect(/Аннулированные\s+1(?!\d)/.test(group) && /Аннулирован\b|Аннулирован/.test(group) && /Wrong amount/.test(group), `the group: the count, the word, the reason (${group})`);
+  h.expect(!/Аннулированные[\s·]*\$/.test(group), "no sum for the voided");
   await h.shot("voided-list");
   await tid("money-tile-void").click();
   // pressed again — back to the debts
@@ -96,7 +97,7 @@ exports.run = async (h) => {
   // 6) a done job: «Отменить работу…» pale, the press says why
   await h.go(`/job/${doneJob.id}`);
   h.expect(await objMoreHas(p, "job-screen", "job-act-cancel"), "a done job keeps «Отменить работу…»");
-  await objMore(p, "job-screen", "job-act-cancel", { confirm: false });
+  await objMore(p, "job-screen", "job-act-cancel");
   await p.getByText("Выполненную работу отменить нельзя").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect((await count("job-cancel-confirm")) === 0, "no sheet for a done job");
   await h.shot("job-done-why");
@@ -104,9 +105,9 @@ exports.run = async (h) => {
   // 7) a job cancelled: «⋯» opens its sheet at once; then the search finds it with «Отменена»
   const openJob = seed.jobs.find((j) => j.id === "j6");
   await h.go(`/job/${openJob.id}`);
-  await objMore(p, "job-screen", "job-act-cancel", { confirm: false });
+  await objMore(p, "job-screen", "job-act-cancel");
   await h.sheet().getByTestId("job-cancel-reason").waitFor({ timeout: 5000 });
-  h.expect((await count("tpl-confirm-yes")) === 0, "cancel a job: one question, its own");
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 1, "cancel a job: one question, its own");
   await h.sheet().getByTestId("job-cancel-reason").locator("input, textarea").fill("Client changed his mind");
   await h.sheet().getByTestId("job-cancel-confirm").getByRole("button").click();
   await saved((db, id) => (db.cancelledJobs ?? []).some((j) => j.id === id), openJob.id);

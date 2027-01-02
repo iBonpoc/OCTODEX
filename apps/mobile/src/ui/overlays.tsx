@@ -38,6 +38,8 @@ import { IconButton } from "./controls";
 import { UnsavedAsk } from "./unsavedAsk";
 import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
+import { chosenRow } from "./fill";
+import { FooterArea, FooterSlotCtx, useFooterSlot } from "./sheetFooter";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -85,9 +87,6 @@ export interface MenuItem<K extends string> {
   ownAsk?: boolean;
   /** #5432: a destructive item whose press gives «Вернуть» in its toast — nothing is asked before it (rule 5) */
   undoable?: boolean;
-  /** #5432: a destructive item that is for good and has no question of its own — the template asks «…? Это нельзя отменить».
-   *  Every destructive item says one of `ownAsk` · `undoable` · `final` (test/dangerMenu.test.ts); nothing said — asked */
-  final?: boolean;
   /** pale (`dimOpacity`) but pressable: the press explains why it cannot be done */
   dim?: boolean;
   /** #5432 (DS Б4): the second line under the word — why it cannot be done now («Клиент подписал»); never pale, the word and the icon are */
@@ -118,6 +117,8 @@ export function Menu<K extends string>({
   fit,
   a11yLabel,
   header,
+  foot,
+  whole,
 }: {
   visible: boolean;
   anchor: { x: number; y: number; w: number; h: number } | null;
@@ -134,6 +135,10 @@ export function Menu<K extends string>({
   a11yLabel?: string;
   /** a row over the items instead of the `title` text: the status menu's current status as its icon and word (DS А10) */
   header?: ReactNode;
+  /** #5523: a quiet line under the items — what goes by itself («Чертёж сохраняется сам»), not a press */
+  foot?: string;
+  /** #5523: a menu of commands shown whole while the window has room — its last row, the dangerous one, is never half hidden */
+  whole?: boolean;
 }) {
   const { c } = useTheme();
   const { wide } = useDevice();
@@ -143,6 +148,7 @@ export function Menu<K extends string>({
   // the check's column only in a menu of a value (an item says `selected`, true or false): a command menu («⋯», the status) has
   // none — its words stand on one line with its header (#3539 review)
   const checks = items.some((it) => it.selected !== undefined);
+  const icons = items.some((it) => it.icon);
   // a row with a person (`lead`) is as high as a row of the sheet's list: 48 (`rowOption`), the avatar 32 (#3539 review)
   const rowH = items.some((it) => it.lead) ? component.rowOption : size.hitMin;
   // an item picked runs only once the menu's Modal is gone (#743: on iOS a sheet opened while it closes never shows,
@@ -219,7 +225,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH, maxRows: component.menuMaxRows, room, pad: space[2], titleH: title || header ? size.hitMin : 0, extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: whole ? items.length : component.menuMaxRows, room, pad: space[2], titleH: (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0), extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -232,7 +238,7 @@ export function Menu<K extends string>({
     scrolled.current = true;
     listRef.current?.scrollTo({ y: menuScrollTo({ rowY: row.y, rowH: row.h, viewH: listH, contentH }), animated: false });
   };
-  const estH = Math.min(listH + (title || header ? size.hitMin : 0) + space[2] * 2, room);
+  const estH = Math.min(listH + (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0) + space[2] * 2, room);
   const gap = fit ? component.select.menuGap : space[1];
   const top = below + estH > winH - e.b ? Math.max(e.t, Math.min(at.y - estH - gap, winH - e.b - estH)) : below;
   const rightAligned = fit && fitPlace.right !== undefined;
@@ -288,10 +294,17 @@ export function Menu<K extends string>({
               accessibilityLabel={it.note ? `${it.label}. ${it.note}` : it.label}
               accessibilityHint={it.hint}
               {...(Platform.OS === "web" && it.hint ? ({ "aria-describedby": menuHintId(it.key) } as object) : null)}
-              style={{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }}
+              // a menu of values (#5562): the chosen one — the frame and the check at the right; a menu of commands — plain rows
+              style={[{ minHeight: rowH, paddingHorizontal: space[4], flexDirection: "row", alignItems: "center", gap: space[2] }, checks ? { ...chosenRow(c, !!it.selected, radius.tab), marginHorizontal: space[1], paddingHorizontal: space[4] - space[1] - component.selectedBorder } : null]}
             >
-              {checks ? <View style={{ width: size.iconMd }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
               {it.lead ?? null}
+              {/* the icon stands left of its word (#5523, the founder's decision for menus); a row without one keeps its place, so that the words stand on one line.
+                  A dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
+              {it.icon ? (
+                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
+                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
+                </View>
+              ) : icons && !it.lead ? <View style={{ width: size.iconMd }} /> : null}
               <View style={fit ? { flexShrink: 1 } : { flex: 1 }}>
                 <T v="body" w={fit && it.selected ? "semibold" : undefined} tone={it.destructive ? "bad" : "ink"} style={it.dim ? { opacity: component.dimOpacity } : undefined} numberOfLines={fit ? 1 : undefined}>
                   {it.label}
@@ -304,12 +317,6 @@ export function Menu<K extends string>({
                   </View>
                 ) : null}
               </View>
-              {/* a dangerous item: the red word and its red icon (DS §9в.1, rule 2 — the icon and the word) */}
-              {it.icon ? (
-                <View style={it.dim ? { opacity: component.dimOpacity } : undefined}>
-                  <Icon name={it.icon} color={it.destructive ? c.status.bad.text : undefined} />
-                </View>
-              ) : null}
               {it.next ? (
                 <View testID={it.testID ? `${it.testID}-next` : undefined} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                   <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
@@ -321,10 +328,17 @@ export function Menu<K extends string>({
                   <T v="caption">{it.hint}</T>
                 </View>
               ) : null}
+            {checks ? <View style={{ width: size.iconMd, marginLeft: "auto" }}>{it.selected ? <Icon name="check" color={c.ink} /> : null}</View> : null}
             </Press>
             </Fragment>
           ))}
           </ScrollView>
+          {foot ? (
+            <View testID="menu-foot" style={{ flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: space[4], paddingVertical: space[2] }}>
+              <Icon name="check" s={size.iconSm} color={c.mut} />
+              <T v="micro" w="regular" tone="mut" style={{ flex: 1 }}>{foot}</T>
+            </View>
+          ) : null}
         </Glass>
       </Animated.View>
     </Modal>
@@ -474,6 +488,7 @@ export function Sheet({
   const seen = useRef({ title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow });
   if (visible) seen.current = { title: titleNow, children: childrenNow, footer: footerNow, height: heightNow, onBack: onBackNow, help: helpNow, more: moreNow };
   const { title: ownTitle, children, footer: ownFooterSeen, height, onBack: ownBack, help, more } = seen.current;
+  const footerSlot = useFooterSlot();
   const { c, highContrast } = useTheme();
   const { wide } = useDevice();
   const insets = useSafeAreaInsets();
@@ -1056,7 +1071,7 @@ export function Sheet({
                 >
                   {/* the content stays mounted under the help page (its fields, its choices are kept) */}
                   <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}>{children}</SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
+                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}><FooterSlotCtx.Provider value={footerSlot}>{children}</FooterSlotCtx.Provider></SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                   </Animated.View>
                   {helpPage.on && help ? (
                     <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
@@ -1082,10 +1097,10 @@ export function Sheet({
                 />
               </View>
             ) : null}
-            {footer && !ask ? (
-              <View testID="sheet-footer" style={{ paddingTop: space[2] }}>
-                <SheetCloseCtx.Provider value={closeByOwnButton}>{footer}</SheetCloseCtx.Provider>
-              </View>
+            {!ask && !helpPage.on ? (
+              <SheetCloseCtx.Provider value={closeByOwnButton}>
+                <FooterArea slot={footerSlot} own={footer} />
+              </SheetCloseCtx.Provider>
             ) : null}
           </Glass>
           </SheetGround>
@@ -1243,9 +1258,10 @@ interface ToastItem {
  * keyboard on «Вернуть»; with VoiceOver a toast with «Вернуть» has none); the plate is swiped away to either side, Esc on the web.
  * Nothing is written when it leaves — the action was done when it was made, so replacing or swiping loses no data.
  * `grow` — the id of the toast on screen, which then stays and takes the new text and «Вернуть» with 5 fresh seconds (a series of
- * deletions is one toast «Удалено позиций: N»). `act` — the button's own word («Показать»), else «Вернуть». `show` returns the toast's id; `showing(id)` — is it the toast on screen.
+ * deletions is one toast «Удалено позиций: N»). `act` — the button's own word («Показать»), else «Вернуть». `show` returns the toast's id; `showing(id)` — is it the toast on screen;
+ * `hide(id)` — its «Вернуть» is no longer true (something was done on top of it): it leaves, others stay.
  */
-type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => number; showing: (id: number) => boolean };
+type ToastApi = { show: (text: string, undo?: GuardedUndo, opts?: { grow?: number; tone?: "bad"; act?: string }) => number; showing: (id: number) => boolean; hide: (id: number) => void };
 const ToastCtx = createContext<ToastApi | null>(null);
 /** a toast is on the screen now (#3895): a full-screen canvas gives its bottom row's place to it — nothing else changes */
 const ToastShownCtx = createContext(false);
@@ -1340,6 +1356,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [put],
   );
   const done = useCallback((id: number, o?: { undone?: boolean; at?: number; refusal?: number | null }) => put(toastLeave(current.current, { id, now: Date.now(), ...o })), [put]);
+  const hide = useCallback((id: number) => done(id), [done]);
   const act = useCallback((id: number, undo: () => boolean | void) => {
     acting.current = id;
     try {
@@ -1391,7 +1408,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [on, done]);
   return (
-    <ToastCtx.Provider value={{ show, showing }}>
+    <ToastCtx.Provider value={{ show, showing, hide }}>
       <ToastShownCtx.Provider value={on}>
         {children}
         <ToastView item={slot.cur} refusal={slot.refusal} onDone={done} onLate={late} onAct={act} onHold={hold} onLetGo={letGo} onFocus={focus} />

@@ -115,7 +115,7 @@ exports.run = async (h) => {
   // DS §8.7а (#2454): the tax is set right in its row
   await require("../estimateTotals.cjs").setTax(h, "9.5");
   // DS: the builder's one step «Готово» saves the draft (`ue-save`)
-  await p.getByTestId("ue-save").locator("visible=true").first().click();
+  await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.estimates.some((e) => e.customerId === "c2" && e.doc && e.status === "draft" && e.doc.settings?.tax?.enabled), null, { timeout: 8000 });
   const est = (await h.db()).estimates.filter((e) => e.customerId === "c2" && e.doc).at(-1);
   h.expect(est && est.status === "draft" && est.doc.settings.tax.enabled === true, "a draft with tax");

@@ -66,10 +66,10 @@ exports.run = async (h) => {
   await count(1, "one open task left");
   h.expect((await p.getByTestId(`task-${task.id}`).locator("visible=true").count()) === 0, "a done task hides by default");
   // «⋯ → Показать выполненные»: the group «Выполнено» holds it
-  await objMore(p, "tasks", "tasks-more-done", { confirm: false });
+  await objMore(p, "tasks", "tasks-more-done");
   await p.getByTestId("tasks-group-done").locator("visible=true").first().waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("tasks-group-done").locator("visible=true").first().getByTestId(`task-${task.id}`).count()) === 1, "«Показать выполненные»: in «Выполнено»");
-  await objMore(p, "tasks", "tasks-more-done", { confirm: false });
+  await objMore(p, "tasks", "tasks-more-done");
   await pressUndo(p, "Задача выполнена"); await p.waitForTimeout(500);
   db = await h.db();
   h.expect(!db.tasks.find((x) => x.id === task.id).doneAt, "«Отменить» took it back");

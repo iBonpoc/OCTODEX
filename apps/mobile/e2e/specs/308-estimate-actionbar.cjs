@@ -163,7 +163,7 @@ exports.run = async (h) => {
   big.status = "sent";
   big.sentAt = new Date().toISOString();
   await h.seed("octo.db.v5", raw);
-  await h.go(`/estimate/new?id=${big.id}`);
+  await line.open(h, big.id);
   await tid("est-bar-send").waitFor({ timeout: 8000 });
   h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", `a sent one: «Отправить снова» (${(await tid("est-bar-send").innerText()).trim()})`);
   h.expect((await tid("est-bar-send").getAttribute("aria-label")) === "Отправить снова", "a sent one: VoiceOver reads «Отправить снова»");

@@ -10,12 +10,12 @@ import { joinAddress } from "@/features/addressLine";
 import { dueUnknown } from "@/features/invoiceStatus";
 import { findJob } from "@/data/jobs";
 import type { DueNotSure } from "@/features/payments/creditNote";
-import { coNameOf, coShownLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
+import { coNameOf, coClientLines, coSignedVia, coTextOf, coUnitOf } from "@/data/changeOrders";
 import { lineTitleInline } from "./estimate/lineCard";
 import { billedAgainCents, contractInvoices, creditText, finalLess, isContractKind, jobCreditCents, backRows, noteBack } from "@/features/contractKind";
 import { changeOrderJobTotal, creditThen, creditThenKey, payRows, payWayText, showsPay, type JobTotalView } from "@/features/changeOrder/jobTotal";
 import { contractParts, hasChangeOrderParts, invoiceChanges, showsContractParts } from "@/features/changeOrder/contractParts";
-import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents } from "@octo/estimating-engine";
+import { contractStatement, dec, fmtUsd, invoiceOwes, roundCents, sumCents, type LineGroup } from "@octo/estimating-engine";
 import { print as P, type PrintStyleName } from "@octo/design-tokens";
 import type { ChangeOrderPortalData, ChangeOrderSignedCopy } from "@/cloud/changeOrderPortal";
 import type { PortalData } from "@/cloud/portal";
@@ -483,7 +483,7 @@ interface ChangeOrderPaper {
   /** when the client said yes or no, in words */
   dateLine: string;
   reason?: string;
-  lines: readonly { name: string; description?: string; quantity: string; unit?: string; unitPriceCents: number }[];
+  lines: readonly { name: string; description?: string; quantity: string; unit?: string; unitPriceCents: number; rest?: LineGroup }[];
   amountCents: number;
   taxCents: number;
   estimateNumber?: string;
@@ -522,7 +522,7 @@ export function changeOrderHtml(db: DB, co: ChangeOrder, company: PortalData["co
           : co.status === "declined" && co.declinedAt
             ? t("doc.co.declinedOn", { date: docDay(co.declinedAt) })
             : "",
-      lines: coShownLines(co),
+      lines: coClientLines(co, t),
       estimateNumber: est?.number,
       how: coSignedVia(co) === "on_site" ? t("chg.how.signed") : coSignedVia(co) === "portal" ? t("chg.how.portal") : t("chg.how.verbal", { name: cust?.name ?? "" }),
       who: partiesOf(db, job?.customerId, job?.id, t("doc.billTo"), t, head),
@@ -603,8 +603,9 @@ function changeOrderPaper(co: ChangeOrderPaper, company: PortalData["company"], 
     cells: [
       // the description is a part of what the client read and signed (#5330)
       esc(lineTitleInline(coNameOf(l.name))) + (l.description ? `<div class="s">${esc(coTextOf(l.description).trim()).replace(/\r\n?|\n/g, "<br>")}</div>` : ""),
-      esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" ")),
-      signed(l.unitPriceCents),
+      // #5571: the sum of what is kept from the client — no quantity and no unit price
+      l.rest ? "" : esc([l.quantity.trim(), coUnitOf(l.unit)].filter(Boolean).join(" ")),
+      l.rest ? "" : signed(l.unitPriceCents),
       signed(roundCents(dec(l.quantity.trim()).mul(l.unitPriceCents))),
     ],
   }));

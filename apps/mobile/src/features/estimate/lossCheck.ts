@@ -1,7 +1,7 @@
 /**
  * #1832 (founder 02.12.2026: «Нет, запрещать не надо, но нужно предупреждать. И, может быть, при сохранении диалоговое окно еще
  * показывать»): what «Готово» / «Отправить» warn of before an estimate in the red is saved — never a ban. Pure: test/lossCheck.test.ts;
- * the editor (app/estimate/new.tsx) asks at «Готово» (ConfirmDialog) when the loss is new or deeper, and goes on either way the person
+ * the editor (features/estimate/EstimateBuilder.tsx) asks at «Готово» (ConfirmDialog) when the loss is new or deeper, and goes on either way the person
  * chooses; «Отправить» never asks (DS Б3: the send has no dialog) — the send sheet (EstimateCard SendSheet) says it in a `warn` line.
  *
  * In the red: a line priced below its cost (the same as the row's own «в минус», LineRow `est-loss-*`: a hidden line is not counted —
@@ -12,7 +12,7 @@
 import { activeLines, lineProfit, type CustomLine } from "@octo/estimating-engine";
 import type { EstimateDoc } from "@/data/types";
 import { costComplete, optionTotals } from "@/features/estimateDoc";
-import { isBlank, isHidden } from "@/features/estimateRows";
+import { hiddenAtZero, isBlank } from "@/features/estimateRows";
 
 export interface Loss {
   /** lines below their cost, over all options */
@@ -25,7 +25,7 @@ export interface Loss {
 
 const lineInRed = (l: CustomLine): boolean => {
   // #5146 (founder 26.12): no price — an expense or a price to fill («Нет цены»), not a sale below the cost; the option's total still counts it
-  if (isHidden(l) || isBlank(l) || l.unitCostCents === undefined || l.unitPriceCents === 0) return false;
+  if (hiddenAtZero(l) || isBlank(l) || l.unitCostCents === undefined || l.unitPriceCents === 0) return false;
   try {
     const p = lineProfit(l) as number | null;
     return p !== null && p < 0;

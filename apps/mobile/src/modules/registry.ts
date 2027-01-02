@@ -183,12 +183,22 @@ export interface ModuleNote {
   id: string;
   labelKey: DictKey;
   hintKey: DictKey;
+  /** #5555: what the two texts name — the line of the estimate, its numbers */
+  params?: Record<string, string | number>;
   action?: ModuleAction;
+  /** #5555: its way out stands in the check before the send and the signature too — it leads to the very line, the check's own button only to the estimate */
+  inCheck?: true;
   /** #537: the way out done in place, one press (e.g. «Обновить цены»): no screen to go to. Instead of `action` when both are set */
   run?: ModuleNoteRun;
   /** #3557: said only in «Отправить», one line with its way out over the ways to send — it never holds the send (the rest wait for «Всё равно») */
   soft?: true;
 }
+/** #5555: an estimate as its pages are asked about: with its document, saved or not */
+export type PagesOf = Pick<import("@/data/types").Estimate, "doc" | "customerId" | "propertyId"> & Partial<Pick<import("@/data/types").Estimate, "id" | "status" | "approval">>;
+/** #5555: a copy of a photo cut for the client's page: `file` — the id it has or will have (db.files, kind «drawing»), `from` — the photo's, `owner` — the module's own id of
+ *  what the photo is of; `px` of a photo `of` this size */
+export interface PageCopy { file: string; from: string; owner: string; px: { x: number; y: number; w: number; h: number }; of: { w: number; h: number } }
+
 /** #537: a module's note's button that changes what the module owns right where the note stands; the core says what came of it —
  *  `saidKey` in a toast with «Вернуть» (DS §15.2, rule 5), or `refusedKey` (nothing written) */
 export interface ModuleNoteRun {
@@ -355,6 +365,20 @@ export interface ModuleDef {
    * thing to the lead through the store it is given (moduleOp). The lead form is the core's, unchanged (spec 14).
    */
   leadCreated?: (x: { ref: string; leadId: string }, store: ModuleStore) => import("@/data/undo").GuardedUndo | null | undefined;
+  /**
+   * #5555: the pages the module puts in the client's estimate, as they should be for this document — asked by the store at every save (never of a sent or a signed one: that
+   * is not saved). The same document back — nothing to change. `on`: false — the module may not be used now (switched off, not paid): nothing new is made, only a page that is
+   * no more true goes. Pure; `e.doc` is there.
+   */
+  estimatePages?: (db: import("@/data/types").DB, e: PagesOf, on: boolean) => import("@/data/types").EstimateDoc;
+  /** #5555: there is a drawing the client may be shown, how it is shown now and whether a photo fits it; null — nothing to choose */
+  drawingPage?: (db: import("@/data/types").DB, e: PagesOf) => { choice: import("@/features/estimate/drawingPage").DrawingPage; fits: boolean; /** the photo it would stand on */ cut: PageCopy | null } | null;
+  /** #5555: the cut photos the estimate's pages name — whoever has the document makes those that are not there yet (features/PageCopies.tsx) */
+  pageCopies?: (db: import("@/data/types").DB, e: PagesOf) => PageCopy[];
+  /** the photo of a page is of the house of this estimate: another one is not shown to its client (the server asks the same of `/p/`). Asked of a sent estimate too, the module on or off */
+  pagePhotoFits?: (db: import("@/data/types").DB, e: Pick<import("@/data/types").Estimate, "customerId" | "propertyId">, f: import("@/data/types").FileItem) => boolean;
+  /** …and gives them back made */
+  keepPageCopy?: (store: ModuleStore, copy: PageCopy, uri: string) => void;
   /** its words on an open (draft / sent) estimate; `data` — DB.moduleData[key]. Pure: called on every render */
   estimateNotes?: (e: import("@/data/types").Estimate, db: import("@/data/types").DB, data: unknown) => ModuleNote[];
   /**
@@ -364,6 +388,11 @@ export interface ModuleDef {
   recountDraft?: (store: ModuleEstimateStore & { role: import("@/data/types").Role }, skip: (estimateId: string) => boolean, known?: KnownCosts) => Recounted[];
   /** #5461: the items whose cost history `recountDraft` has to know first (a line of an older build does not say whose its cost is) */
   recountAsks?: (db: import("@/data/types").DB) => string[];
+  /**
+   * #5569: the line's item of the price list changed while the estimate is open (`was` — the item before): the module's line with the cost and the price of
+   * now; what was typed by hand stays. null — nothing to take. Pure.
+   */
+  catalogLine?: (db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine, was: import("@/features/estimate/fromCatalogNow").ItemMoney) => import("@octo/estimating-engine").CustomLine | null;
   /** #5517: the option's lines as they are now, the line changed and its quantity before; null — nothing to ask */
   linkedQty?: (db: import("@/data/types").DB, lines: readonly import("@octo/estimating-engine").CustomLine[], lineId: string, was: string) => LinkedQty | null;
   /**
@@ -570,6 +599,21 @@ export function estimateNotes(db: import("@/data/types").DB, e: import("@/data/t
   return allNotes(db, e, now).filter((n) => !n.soft);
 }
 
+/* ---------- #5555: the client's page with a module's drawing ---------- */
+/** the document with the modules' pages as they should be now; the same object when nothing changes */
+export function withModulePages(db: import("@/data/types").DB, e: PagesOf, now = Date.now()): import("@/data/types").EstimateDoc {
+  let doc = e.doc!;
+  for (const d of allModules()) doc = d.estimatePages?.(db, { ...e, doc }, moduleActive(db.company, d.key, now)) ?? doc;
+  return doc;
+}
+export function drawingPageChoice(db: import("@/data/types").DB, e: PagesOf, now = Date.now()) {
+  for (const d of activeModules(db.company, now)) { const c = d.drawingPage?.(db, e); if (c) return c; }
+  return null;
+}
+export const pagePhotoFits = (db: import("@/data/types").DB, e: Pick<import("@/data/types").Estimate, "customerId" | "propertyId">, f: import("@/data/types").FileItem): boolean => allModules().some((d) => !!d.pagePhotoFits?.(db, e, f));
+export const pageCopiesOf = (db: import("@/data/types").DB, e: PagesOf, now = Date.now()): { copy: PageCopy; keep: (store: ModuleStore, uri: string) => void }[] =>
+  activeModules(db.company, now).flatMap((d) => (d.pageCopies?.(db, e) ?? []).map((copy) => ({ copy, keep: (store: ModuleStore, uri: string) => d.keepPageCopy?.(store, copy, uri) })));
+
 const named = new WeakMap<import("@/data/types").CatalogItem, import("@/data/types").CatalogItem>();
 /** #5457: the price list as it is shown — a module's renamed items under their new names (nothing stored changes until a person saves one).
  *  Every module, usable or not: the words are no truer after its trial. The same list back when nothing is renamed */
@@ -617,6 +661,14 @@ export function linkedQtyOf(db: import("@/data/types").DB, e: Pick<import("@/dat
   if (e && e.status !== "draft") return null;
   const module = (lines.find((l) => l.id === lineId)?.source as { module?: unknown } | undefined)?.module;
   return activeModules(db.company, now).find((d) => d.key === module)?.linkedQty?.(db, lines, lineId, was) ?? null;
+}
+
+/** #5569: a module's line beside its changed item: the module's answer; undefined — not a module's line (the core's rule). Every module, usable or not:
+ *  whose the line is does not change with a trial */
+export function catalogLineOf(db: import("@/data/types").DB, line: import("@octo/estimating-engine").CustomLine, was: import("@/features/estimate/fromCatalogNow").ItemMoney): import("@octo/estimating-engine").CustomLine | null | undefined {
+  const module = (line.source as { module?: unknown } | undefined)?.module;
+  if (module === undefined) return undefined;
+  return allModules().find((d) => d.key === module)?.catalogLine?.(db, line, was) ?? null;
 }
 
 /** #5288: a module made this line's cost up (ModuleDef.madeUpCost). Every module, usable or not: the cost is no truer after its trial */
@@ -752,6 +804,21 @@ export const moduleScreen = (key: string | undefined, screen: string | undefined
   // #2043: only its own screens — «constructor», «toString», «__proto__» are not screens (they came from Object.prototype)
   key && screen && defs.get(key)?.screens && Object.hasOwn(defs.get(key)!.screens!, screen) ? defs.get(key)!.screens![screen] : undefined;
 export const moduleHref = (key: string, screen: string) => `/module/${key}/${screen}`;
+
+/**
+ * #5562: one level up of a module's own screen, so its «‹» always says where it goes (nav/hierarchy.ts). The module's tab is a root
+ * (none); its settings and prices (`places.settings`) sit under the module's page «Компания → Модули»; a section
+ * «settings-…» under the settings; anything else under the tab.
+ */
+export function moduleUp(key: string, screen: string): { href: string; labelKey: DictKey } | undefined {
+  const d = defs.get(key);
+  const tab = d?.places?.tab?.({ role: "director" }, undefined)?.[0];
+  if (!d || tab?.href === moduleHref(key, screen)) return undefined;
+  const settings = d.places?.settings?.({ role: "director" }, undefined) ?? [];
+  if (settings.some((a) => a.href === moduleHref(key, screen))) return { href: `/company/modules/${key}`, labelKey: d.nameKey ?? d.titleKey };
+  const root = screen.startsWith("settings-") ? settings.find((a) => a.href === moduleHref(key, "settings")) : tab;
+  return root?.href && root.labelKey ? { href: root.href, labelKey: root.labelKey } : undefined;
+}
 
 /**
  * The e2e runner's mark (e2e/run.cjs, #3615): `"example-off"` — the demo's modules on, without their examples (a module spec

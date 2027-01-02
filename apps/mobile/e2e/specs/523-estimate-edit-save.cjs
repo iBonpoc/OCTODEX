@@ -175,11 +175,13 @@ exports.run = async (h) => {
     h.expect((await saved()).title === original, "«×» → «Отменить изменения»: nothing saved");
     await open();
   }
-  // saved: a phone by «×» → «Готово», from 820 by the column's «Готово» (the trail leaves without asking — the draft stays)
+  // saved: a phone by «×» → «Сохранить», from 820 by the column's «Готово» (the trail leaves without asking — the draft stays)
   await edit("Правка 523 · сохранено");
   if (phone) {
     await tid("hdr-close").click();
     await dialog("k1-close-ask");
+    // #5600 (founder 31.12: «если сохранить изменения, значит сохранить»): the answer says the question's word
+    h.expect((await tid("k1-close-save").innerText()).trim() === "Сохранить", "«Сохранить изменения?» → «Сохранить»");
     await tid("k1-close-save").getByRole("button").click();
   } else await tid("ue-save").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === id)?.title === "Правка 523 · сохранено", [DB, ID], { timeout: 8000 });
@@ -320,6 +322,9 @@ exports.run = async (h) => {
   // if the way back runs twice); the editor opened in the app (its own history), from the estimate's «Изменить»
   await h.go(`/estimate/${ID}`);
   // «Изменить» — the pencil of the top bar (#5105)
+  // (#5571: «Готово» made it a draft, and a draft saves itself — e2e 5602; here the client has it again)
+  await restore({ title: "Правка 523 · сохранено" });
+  await h.go(`/estimate/${ID}`);
   await tid("est-act-edit").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
   await titleInput().fill("Правка 523 · дважды");

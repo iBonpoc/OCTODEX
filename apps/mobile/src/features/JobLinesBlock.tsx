@@ -23,6 +23,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Divider, Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { whenLate, type GuardedUndo } from "@/data/undo";
 import { canEditJobMoney } from "@/features/billRights";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** who changes the type and tags of a job: the server's app.is_staff (owner, admin, office, sales); its lines and tax — canEditJobMoney (#2075) */
 export const canEditJobLines = (role: Role) => role !== "tech";
@@ -193,10 +194,12 @@ export function JobLinesBlock({ job }: { job: Job }) {
               </View>
             </RowView>
             {taxRow ? <ToggleRow testID="job-line-taxable" label={t("job5.lines.taxable")} value={draft.taxable} onChange={(taxable) => setDraft({ ...draft, taxable })} /> : null}
-            <ButtonPair
-              main={{ label: t("ue.save"), icon: "check", disabled: !ready, onPress: save }}
-              second={!draft.isNew ? { label: t("job5.lines.remove"), icon: "trash", variant: "ghost", onPress: remove } : null}
-            />
+            <SheetFooter>
+              <ButtonPair
+                main={{ label: t("ue.save"), disabled: !ready, onPress: save }}
+                second={!draft.isNew ? { label: t("job5.lines.remove"), icon: "trash", variant: "ghost", onPress: remove } : null}
+              />
+            </SheetFooter>
           </View>
         ) : null}
       </Sheet>

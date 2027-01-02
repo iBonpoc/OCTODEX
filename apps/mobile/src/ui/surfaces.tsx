@@ -16,7 +16,7 @@ import { FieldGroupAnchorCtx, type GroupAnchor } from "./fieldGroupAnchor";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute, type Href } from "expo-router";
 import { isAppPath, navInsets } from "@/nav/shell";
 import { goTo } from "@/nav/go";
-import { historyLabel, prevKey, rememberScreen, shownScreen, type StackLike } from "@/nav/backTarget";
+import { historyLabel, prevKey, rememberScreen, shownScreen, type StackLike, clientPage } from "@/nav/backTarget";
 import { rememberFocus, takeFocus } from "@/nav/focusMemory";
 import { isTabScreen } from "@/nav/roles";
 import { BackSwipe } from "@/nav/BackSwipeView";
@@ -643,6 +643,7 @@ export function Screen({
   testID,
   form,
   head,
+  creating,
 }: {
   title: string;
   /** the screen's «?» (DS Б7, rule 33): its words, or its words and where to set / what is related (`to` — the link in the «?») */
@@ -724,6 +725,9 @@ export function Screen({
    * the Screen works the kind out: a parent (or «‹ Ещё») — an object; else a root. An editor says so (EditorScreen, the estimate).
    */
   head?: HeadSpec;
+  /** #5562: a form that MAKES a record and asks about unsaved input (useLeaveGuard) — it closes by «✕», as the editor's header;
+   *  looking at or editing a saved record stays «‹» */
+  creating?: boolean;
 }) {
   const kb = useKeyboardHeight();
   /** the pinned panel stands on a phone only, and not under the keyboard */
@@ -763,8 +767,10 @@ export function Screen({
   const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
   // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
   // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
-  const prev = up ? prevKey(navigation.getState?.(), routeKey) : null;
-  const came = prev ? historyLabel(shownScreen(prev)) : null;
+  // #5562: the word is said for every screen with a «back», also one the hierarchy has no parent for
+  const backKey = hasUp && !clientPage(pathname) ? prevKey(navigation.getState?.(), routeKey) : null;
+  const prev = up ? backKey : null;
+  const came = backKey ? historyLabel(shownScreen(backKey)) : null;
   const upLabel = came
     ? "label" in came
       ? came.label
@@ -858,7 +864,7 @@ export function Screen({
             ) : null}
             {/* DS §12.11 (HIG, BUILD-SPEC «Назад»): on a phone one «‹ <parent>» top left; the trail «⌂ › … › Parent» only from 820 */}
             {trail.length && wide ? (
-              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : undefined} go={go} parentIsBack={!prev} />
+              <Breadcrumbs trail={trail} current={nav.kind ? t(nav.kind) : nav.ownTitle ? title : undefined} go={go} parentIsBack={!prev} />
             ) : (
               <Press
                 onPress={goUp}
@@ -912,7 +918,7 @@ export function Screen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /* ---- the one header (templates/screenHeader.tsx, design/gorix-ds/GORIX-DS.md §12.12 «Единая шапка»): one row of the same parts on every screen ---- */
-  const kind: HeaderKind = head?.kind ?? (hasUp || backMore ? "object" : "root");
+  const kind: HeaderKind = head?.kind ?? (creating ? "editor" : hasUp || backMore ? "object" : "root");
   /** the row stands pinned over the page and folds as the page goes up; 820/1280 with a parent keep the pinned address bar */
   const overlay = scroll && !pinned;
   /** an editor's header row as it stands: 52, more with a state of two lines (#5381) — the page starts under it */
@@ -946,7 +952,8 @@ export function Screen({
     ) : avatar ? (
       <HeaderAvatar {...avatar} />
     ) : null;
-  const parent = kind === "object" && hasUp && upLabel ? { label: upLabel, onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
+  // #5562: «‹» is never without its word
+  const parent = kind === "object" && hasUp && !clientPage(pathname) ? { label: upLabel ?? t("common.back"), onPress: goUp } : kind !== "editor" && !hasUp && backMore ? { label: t("nav.more"), onPress: toMore } : undefined;
   const objHead = head?.kind === "object" ? head : undefined;
   /* DS §12.2, Б4: icons · «＋» · «⋯», «⋯» always the last (#1474); the «?» stands right after the title it explains (DS Б7), not in
      the row's corner; «Главная»: its own icons (`headerIcons`, with their counts) replace the stock search · bell; the sync stays */
@@ -1184,7 +1191,9 @@ export function Screen({
       if (!sv) return void done?.();
       sv.measureInWindow((_sx, sy) => {
         node.measureInWindow((_x, y) => {
-          sv.scrollTo({ y: scrollTargetY({ offset: offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
+          // #5495: from where the page IS (the browser), not from the last scroll event: a jump made a moment after the page moved
+          // (a finger, the browser holding the view as a card grows above) read the old place and threw the page elsewhere
+          sv.scrollTo({ y: scrollTargetY({ offset: realTop() ?? offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
           // the scroll event of a jump comes a frame later: a caller that focuses a field waits for it (a scroll right after
           // the focus is a drag to «on-drag» keyboard dismiss, and the field loses it)
           if (done) requestAnimationFrame(() => requestAnimationFrame(done));

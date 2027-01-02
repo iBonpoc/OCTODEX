@@ -61,7 +61,7 @@ export const SCREENS: ShowcaseScreen[] = [
 ];
 
 export const SECTIONS: ShowcaseSection[] = [
-  { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost", "WhyNotSheet"] },
+  { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost", "WhyNotSheet", "SheetFooter"] },
   { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
@@ -69,7 +69,7 @@ export const SECTIONS: ShowcaseSection[] = [
   // #3388 (founder «да» 02.12.2026, #3429): the rows of choice windows — a value (ChoiceList) and do-now actions (ActionList)
   { id: "choice-windows", screen: "choice", ds: "§9в", title: "ds.cw.title", tokenGroups: [], components: ["ChoiceRow", "ChoiceList", "ChoiceGroup", "ActionList", "PeopleField", "PeoplePicker", "StatusMenu"] },
   { id: "fields", screen: "fields", ds: "§9", title: "ds.scr.fields", tokenGroups: [], components: ["RequiredMark", "FieldHint", "NumberField", "NumberBar", "TextField", "FieldGroup", "FormMain", "DateField", "FieldRow"] },
-  { id: "buttons", screen: "buttons", ds: "§7", title: "ds.scr.buttons", tokenGroups: [], components: ["Button", "IconButton", "Press", "ActionBar", "CardBar", "ButtonPair", "ButtonRow", "UnsavedAsk", "UnsavedAskSheet", "SummaryPlate", "PlateStat", "Toolbar", "ToolButton"] },
+  { id: "buttons", screen: "buttons", ds: "§7", title: "ds.scr.buttons", tokenGroups: [], components: ["Button", "IconButton", "Press", "ActionBar", "CardBar", "ButtonPair", "ButtonRow", "UnsavedAsk", "UnsavedAskSheet", "SummaryPlate", "PlateStat", "Toolbar", "ToolButton", "FoldScrim"] },
   { id: "notices", screen: "notices", ds: "§15", title: "ds.scr.notices", tokenGroups: [], components: ["ToastProvider", "QueueLine", "SyncBadge", "Banner", "StatusNote", "Empty", "EmptyFilter", "EmptySearch", "NotFound", "PageNotFound", "LoadFailed", "Skeleton", "Arrive"] },
   { id: "rows", screen: "rows", ds: "§8.3", title: "ds.scr.rows", tokenGroups: [], components: ["SelectedCheck", "DashedFrame", "HiddenMark", "NestRadius", "SheetGround"] },
   { id: "haptics", screen: "haptics", ds: "§15.6", title: "ds.scr.haptics", tokenGroups: [], components: [] },
@@ -84,7 +84,9 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
   { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SelectBar", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FoldRow", "FoldFact", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "QueueCard", "ModeRow", "ModeToggle"] },
   // поток Г: the five screen templates (src/ui/templates/*) and their shared parts, in their showcase frame
-  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "PullRefreshBox", "ObjectScreen", "EditorScreen", "CalendarScreen", "ViewScreen", "ModulePage", "CreateButton", "MoreButton", "ConfirmSheet", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
+  { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "PullRefreshBox", "ObjectScreen", "EditorScreen", "CalendarScreen", "ViewScreen", "ModulePage", "GuideScreen", "CreateButton", "MoreButton", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
+  // DS §8.14 (#5582): the step-with-a-picture of a set-up on another site
+  { id: "parts-guide", screen: "parts", ds: "§8.14", title: "ds.sec.guide", tokenGroups: [], components: ["GuideStep", "GuidePicture", "LinkRow", "WaitNote", "GuideNote"] },
   { id: "tokens-print", screen: "base", ds: "§19", title: "ds.sec.print", tokenGroups: ["print", "drawingPrint", "shopSheet"], components: [] },
 ];
 
@@ -121,6 +123,9 @@ export const UNUSED_TOKENS: Record<string, string> = {
 
 /** components that are plumbing, not something a person sees — each with the reason */
 export const UI_NOT_SHOWN: Record<string, string> = {
+  "FooterSlotCtx": "the sheet's slot for its content's buttons; nothing to see — `SheetFooter` is the sample (Окна)",
+  "InSheetFooter": "a context: a main button in a window's bottom is 44 and full width; seen in every window sample",
+  "FooterArea": "drawn by every Sheet at its bottom; seen in the window samples",
   "BorderLabel": "the label on a frame — seen in `SelectField labelOnBorder` (Поля → the pickers)",
   "OneColumn": "a context, not a component: the 360 panel makes every CardGrid inside it one column (#1343) — seen as the client's panel at 1280, e2e 158",
   "Background": "the screen background under everything; seen on every sample",
@@ -140,7 +145,7 @@ export const PART_VARIANTS: readonly { part: string; prop: string; src: string; 
   { part: "SelectField", prop: "bare", src: "ui/selectField.tsx", use: "<SelectField bare", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "hideLabel", src: "ui/controls.tsx", use: "<Stepper hideLabel", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "compact", src: "ui/controls.tsx", use: "compact", shown: "Selectors.tsx" },
-  { part: "ViewTabs", prop: "look", src: "ui/viewTabs.tsx", use: 'look="chips"', shown: "PartsVisual.tsx" },
+  { part: "ViewTabs", prop: "look", src: "ui/viewTabs.tsx", use: 'look="fit"', shown: "PartsVisual.tsx" },
   { part: "ProgressWords", prop: "caption", src: "ui/figures.tsx", use: "<ProgressWords", shown: "PartsVisual.tsx" },
   { part: "TonePill", prop: "tone", src: "ui/figures.tsx", use: "<TonePill", shown: "PartsVisual.tsx" },
   { part: "CountPill", prop: "n", src: "ui/figures.tsx", use: "<CountPill", shown: "PartsVisual.tsx" },

@@ -21,6 +21,7 @@ import { ALL_ORIENTATIONS, Glass } from "./overlays";
 import { useOpenLayer } from "./openLayers";
 import { T } from "./primitives";
 
+import { keptPairLayout } from "./pairLayout";
 import { confirmLayout, type ConfirmAction, type ConfirmAsk } from "./confirmLayout";
 export type { ConfirmAction, ConfirmAsk, ConfirmTone } from "./confirmLayout";
 
@@ -37,6 +38,8 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
   const w = Math.min(width - 2 * space[6], component.alertMaxW);
   const back = ask?.actions.find((a) => a.tone === "cancel");
   const layout = ask ? confirmLayout(ask.actions) : null;
+  // a label wider than its half at 375 (#5597, as `ButtonPair keepRow`): the small side padding, then two lines — never a column, never cut
+  const tight = layout?.how === "row" && keptPairLayout(layout.order, w - 2 * NEST_OUTERS.dialog.pad) === "wrap";
   // the web: react-native-web's Modal closes on an Escape KEYUP — the keyup of the very Esc that asked (Screen's «up» on keydown)
   // closed the question it had just opened when the window mounted between the two (#2774). Esc is the way back only for a
   // press that went down while the question was up.
@@ -81,7 +84,7 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
               <View style={{ flexDirection: layout.how === "row" ? "row" : "column", gap: space[2] }}>
                 {layout.order.map((a) => (
                   <View key={a.key} testID={a.testID} style={layout.how === "row" ? { flex: 1, minWidth: 0 } : undefined}>
-                    <Button label={a.label} full variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} onPress={() => onPick(a.key)} />
+                    <Button label={a.label} full variant={a.tone === "danger" ? "danger" : a.tone === "primary" ? "primary" : a.tone === "cancel" ? "ghost" : "secondary"} size={tight || a.tone === "primary" ? "bar" : undefined} {...(tight ? { grow: true, style: { flexGrow: 1, paddingHorizontal: space[2] } } : null)} onPress={() => onPick(a.key)} />
                   </View>
                 ))}
               </View>

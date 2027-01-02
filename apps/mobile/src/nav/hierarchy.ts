@@ -8,6 +8,7 @@
  * Pure function (no React) — unit-tested in test/hierarchy.test.ts.
  */
 import { findJob } from "@/data/jobs";
+import { moduleUp } from "@/modules/registry";
 import type { DB, Role } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { SETUP_STEPS, stepTitle, type SetupStep } from "@/features/companySetup";
@@ -21,6 +22,8 @@ export interface NavContext {
   /** the tab or ☰ item the screen lives under (lit in the menu) */
   section?: SectionId;
   kind?: DictKey;
+  /** the current crumb is the screen's title (a module's screen has no `kind` of its own) */
+  ownTitle?: boolean;
   /** one level up: where the header back button goes and what it says */
   up?: { href: string; label: Label };
 }
@@ -157,6 +160,24 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       const jid = (db.purchaseOrders ?? []).find((o) => o.id === id)?.jobId;
       return jid ? { section: "clients", kind: "po.order", up: toJob(jid) } : { section: "purchase-orders", kind: "po.order", up: { href: "/purchase-orders", label: K("more.buy.row") } };
     }
+    case "change-order": {
+      // #5562: «Изменение заказа» sits under its job
+      const co = (db.changeOrders ?? []).find((o) => o.id === id);
+      return { section: "clients", kind: "chg.title", up: co ? toJob(co.jobId) : { href: "/jobs", label: K("jobs.title") } };
+    }
+    case "credit-note": {
+      // #5562: a credit is of a job; an unknown one goes to the invoices
+      const cn = (db.creditNotes ?? []).find((o) => o.id === id);
+      return { section: "invoices", kind: "cn.title", up: cn ? toJob(cn.jobId) : invList };
+    }
+    case "module": {
+      // «Новый замер» opened from a card goes back into that card (its «‹» had no history: a link, a reload)
+      if (seg[2] === "new" && params.lead) return { ownTitle: true, up: toLead(one(params.lead)!) };
+      if (seg[2] === "new" && params.customer) return { ownTitle: true, up: toClient(one(params.customer)!) };
+      const up = moduleUp(id, seg[2] ?? "");
+      // (no `kind`: the screen's own title ends the breadcrumbs from 820 — it is seen there after a scroll, #3428)
+      return up ? { ownTitle: true, up: { href: up.href, label: K(up.labelKey) } } : {};
+    }
     case "suppliers":
       // spec 36: a supplier sits under «Поставщики»
       // the list is a view of «Закупки»; the old bare address only opens it (docs/specs/87 §3)
@@ -168,6 +189,8 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       if (id === "checklist") return { section: "company", kind: "chk2.template", up: { href: "/company/checklists", label: K("chk2.title") } };
       // #3247 (spec 71 §4.4): a module's own page sits under «Модули»
       if (id === "modules" && seg[2]) return { section: "company", kind: "mod.page.crumb", up: { href: "/company/modules", label: K("mod.title") } };
+      // «Thumbtack» (#5582): under «Лиды» too
+      if (id === "intake" && seg[2] === "thumbtack") return { section: "company", kind: "tt.title", up: { href: "/company/leads", label: K("co.leads.title") } };
       // «Приём заявок» (#422): under «Лиды» of the company settings
       if (id === "intake") return { section: "company", kind: "intake.set.title", up: { href: "/company/leads", label: K("co.leads.title") } };
       return id

@@ -4,7 +4,7 @@
  * - a skew one (a 45° turn) → «135°».
  * Finds things by id / testID; waits on what it checks.
  */
-const { skipLength, enableGutters } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -16,6 +16,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -45,6 +46,7 @@ exports.run = async (h) => {
   const svg = () => p.getByTestId("draw-svg").first();
   const chips = async () => (await svg().locator('[id^="lbl-corner:"] text').allTextContents()).map((x) => x.trim());
   const stroke2 = async (a, c) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((c[0] - a[0]) * i) / 12, a[1] + ((c[1] - a[1]) * i) / 12);

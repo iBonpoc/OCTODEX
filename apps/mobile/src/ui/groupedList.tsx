@@ -10,6 +10,7 @@
  */
 import { SelectedCheck } from "./selectedCheck";
 import { CheckMark } from "./checkMark";
+import { selectedFrame } from "./fill";
 import { Children, useState, type ReactNode, createContext, isValidElement, useContext } from "react";
 import { StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { component, font, radius, rhythm, size, space, spaceHalf, statusIcon, type StatusName } from "@octo/design-tokens";
@@ -310,7 +311,7 @@ export interface GroupRowProps {
   testID?: string;
   /** DS Б14 «Режим выбора»: the list is picking — a press marks, the buttons and the swipe are away (their place stays) */
   picking?: boolean;
-  /** Б14: marked — `surf2`, a frame `ink` and the `CheckMark` in the corner (§9 «Выделение выбранного») */
+  /** Б14: marked — the «Выбранное» frame and the `CheckMark` in the corner (§9 «Выделение выбранного», #5562) */
   picked?: boolean;
   /** Б14: no action of the bar applies to it: the row is pale, the reason stands in the place of line 3, not pale; the press says it whole */
   why?: string;
@@ -659,7 +660,7 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
   // do (`listRow.inset` 64) — the lead is as wide as the circle's column, not wider
   const circlePad = (size.hitMin - component.avatar.md) / 2;
   const row = (
-    <RowView gap={0} style={{ backgroundColor: down || picked || (selected && !flush) ? c.surf2 : c.surf }}>
+    <RowView gap={0} style={{ backgroundColor: down || (selected && !flush) ? c.surf2 : c.surf }}>
       {check ? (
         <View style={{ paddingLeft: space[4] - circlePad, paddingRight: space[3] - circlePad }}>
           <DoneCircle done={check.done} onChange={check.onToggle} label={check.label} testID={check.testID} />
@@ -690,9 +691,11 @@ export function GroupRow({ title, titleNote, extra, extraStatus, figureRight, va
       <SwipeRow left={picking ? undefined : swipe?.left} right={picking ? undefined : swipe?.right} round={0} testID={testID ? `${testID}-swipe` : undefined}>
         {shown}
       </SwipeRow>
+      {/* #5105, #5562: at the block's edge a chosen row wears the same frame, stepped out so the words are not touched */}
+      {flush && selected ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: -space[2], right: -space[2], bottom: 0, borderRadius: radius.tab, ...selectedFrame(c) }} /> : null}
       {picked ? (
         <>
-          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.inner, borderWidth: component.selectedBorder, borderColor: c.ink }} />
+          <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.inner, ...selectedFrame(c) }} />
           <CheckMark placement="corner" testID={testID ? `${testID}-picked` : undefined} />
         </>
       ) : null}

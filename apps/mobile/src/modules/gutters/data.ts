@@ -533,6 +533,17 @@ export function addPhoto(store: ModuleStore, x: { id: string; measurementId: str
   }));
 }
 
+/** #5555: the copy of the photo of the house cut for the client's page: a file of the measurement of its own kind — in no strip of photos, never an underlay */
+export function addPageCopy(store: ModuleStore, x: { id: string; measurementId: string; uri: string; at: string }) {
+  const f: FileItem = { id: x.id, kind: "drawing", measurementId: x.measurementId, uri: x.uri, at: x.at };
+  return asUndo(store.moduleOp(KEY, {
+    kind: K.pAdd,
+    payload: { f: { id: f.id, kind: f.kind, measurementId: f.measurementId, elementId: null, uri: f.uri ?? null, at: f.at } },
+    apply: (d) => ({ ...d, files: [...(d.files ?? []).filter((y) => y.id !== f.id), f] }),
+    made: [f.id],
+  }));
+}
+
 /** a plain refusal of a photo still on this phone: «Повторить» may help */
 export const retryable = (f: FileItem): boolean => { const uri = liveUri(f.uri); return !!uri && canRetry({ id: f.id, kind: "before", uri, ...(f.upload ? { upload: f.upload } : {}) }); };
 /**
@@ -683,7 +694,7 @@ export const guttersOps: ModuleOpHandler = async (op, { companyId, run }) => {
       const eid = str(f.elementId);
       await run(
         supabase.from("files").upsert(
-          { id, company_id: companyId, kind: "photo", measurement_id: mid, element_id: eid ?? null, taken_at: takenAt(f.at) },
+          { id, company_id: companyId, kind: f.kind === "drawing" ? "drawing" : "photo", measurement_id: mid, element_id: eid ?? null, taken_at: takenAt(f.at) },
           { onConflict: "id", ignoreDuplicates: true },
         ),
       );

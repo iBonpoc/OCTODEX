@@ -9,6 +9,7 @@
  * Also what differs between two versions, for the choice. Pure: test/estimateConflict.test.ts.
  */
 import type { Op } from "@/cloud/ops";
+import { nameHidden } from "@/features/estimateDoc";
 import type { DeviceKind } from "./deviceKind";
 import type { DB, Estimate, EstimateBase, EstimateDoc } from "./types";
 import type { RejectedOp } from "./outboxRejected";
@@ -69,7 +70,7 @@ const plain = (v: unknown): unknown =>
 const same = (a: unknown, b: unknown) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 const num = (q: unknown) => String(Number(q));
 const said = (l: Line): LineSaid => ({ qty: num(l.quantity), unit: l.unit, unitPriceCents: l.unitPriceCents });
-const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: l.clientVisible === false, c: l.catalogItemId, np: !!(l as { source?: { noPrice?: unknown } }).source?.noPrice });
+const words = (l: Line) => ({ n: l.name, d: l.description, g: l.group, u: l.unit, o: l.optional, s: l.optional ? l.selected : undefined, h: nameHidden(l), c: l.catalogItemId, np: !!(l as { source?: { noPrice?: unknown } }).source?.noPrice });
 const title = (s: string) => Array.from(s ?? "").slice(0, 500).join("");
 /** where the line stands: its section's title and its place among the lines (two of one name are told apart by their figures) — said only when
  *  nothing about the line itself differs */
@@ -90,6 +91,15 @@ function pairs(mine: readonly Line[], theirs: readonly Line[]): [Line | undefine
   return [...out, ...left.map((l): [undefined, Line] => [undefined, l])];
 }
 
+/** #5555: the pages of two versions without those the app makes itself from the drawing and the lines (they have a `photo`), and without the older build's page in the same place:
+ *  nobody typed them, the version that stays gets its own anew */
+function typedPages(a: Doc, b: Doc): [unknown, unknown] {
+  const all = [a, b].map((d) => (Array.isArray(d.pages) ? d.pages : [])), made = new Set(all.flat().flatMap((p) => (p?.photo ? [p.id] : [])));
+  return all.map((ps) => ps.filter((p) => !made.has(p?.id))) as [unknown, unknown];
+}
+/** how the client is shown the drawing, when a person chose it; the source alone the app wrote itself */
+const pageChoice = (d: Doc) => (d.drawingPage ? [d.drawingPage, d.drawingSource] : []);
+
 export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
   const lines: LineDiff[] = [];
   const other = new Set<OtherDiff>();
@@ -99,7 +109,7 @@ export function diffEstimates(mine: Side, theirs: Side): EstimateDiff {
   // a tax that is off says nothing, whatever rate stands in it
   if (!same([d1, t1.enabled ? t1 : 0, p1, h1], [d2, t2.enabled ? t2 : 0, p2, h2])) other.add("settings");
   if ((mine.doc.note ?? "") !== (theirs.doc.note ?? "") || (mine.doc.terms ?? null) !== (theirs.doc.terms ?? null)) other.add("words");
-  if (!same(mine.doc.pages ?? [], theirs.doc.pages ?? [])) other.add("pages");
+  if (!same(...typedPages(mine.doc, theirs.doc)) || !same(pageChoice(mine.doc), pageChoice(theirs.doc))) other.add("pages");
   const many = Math.max(mine.doc.options.length, theirs.doc.options.length) > 1;
   if (mine.doc.options.length !== theirs.doc.options.length) other.add("layout");
   for (let i = 0; i < Math.max(mine.doc.options.length, theirs.doc.options.length); i++) {

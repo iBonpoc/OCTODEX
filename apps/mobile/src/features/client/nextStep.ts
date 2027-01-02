@@ -237,7 +237,7 @@ export type ClientNow =
   | { kind: "waiting"; estimate: Estimate }
   | { kind: "unpaid"; invoice: Invoice; owesCents: number }
   | { kind: "draft"; estimate: Estimate }
-  | { kind: "lead"; lead: { id: string; service?: string; receivedAt: string; source?: string } }
+  | { kind: "lead"; lead: { id: string; service?: string; message?: string; serviceItemId?: string; receivedAt: string; source?: string } }
   | null;
 
 export interface ClientNowInput {
@@ -246,7 +246,7 @@ export interface ClientNowInput {
   visits: NowVisit[];
   invoices: Invoice[];
   estimates: Estimate[];
-  leads: { id: string; status: string; service?: string; receivedAt: string; sourceId?: string }[];
+  leads: { id: string; status: string; service?: string; message?: string; serviceItemId?: string; receivedAt: string; sourceId?: string }[];
   /** today's company day for «overdue» (YYYY-MM-DD) */
   today: string;
 }
@@ -303,8 +303,20 @@ export function clientNowOf({ jobs, visits, invoices, estimates, leads, today }:
   const draft = estimates.filter((e) => e.status === "draft").sort(newest)[0];
   if (draft) return { kind: "draft", estimate: draft };
   const lead = leads.filter((l) => l.status === "new" || l.status === "replied" || l.status === "booked").sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
-  if (lead) return { kind: "lead", lead: { id: lead.id, service: lead.service, receivedAt: lead.receivedAt, source: lead.sourceId } };
+  if (lead) return { kind: "lead", lead: { id: lead.id, service: lead.service, message: lead.message || undefined, serviceItemId: lead.serviceItemId, receivedAt: lead.receivedAt, source: lead.sourceId } };
   return null;
+}
+
+/**
+ * #5570 (founder 31.12: «в сметах у меня почему-то 2 сметы, а в обзоре 1»): the estimates of «Обзор» — not answered yet and the drafts, two of them: the newest
+ * that waits for an answer (never pushed out by newer drafts) and the newest of the others, the newest first; `all` — how many the «Сметы» section lists, when that is more than stands here (the answered ones are there too, so the two numbers are one).
+ */
+export function clientOpenEstimates(estimates: Estimate[]): { rows: Estimate[]; all?: number } {
+  const waits = (e: Estimate) => e.status === "sent" || e.status === "awaiting_countersign";
+  const open = estimates.filter((e) => e.status === "draft" || waits(e)).sort(newest);
+  const first = open.find(waits) ?? open[0];
+  const rows = open.filter((e) => e === first || e === open.find((x) => x !== first));
+  return { rows, ...(rows.length && estimates.length > rows.length ? { all: estimates.length } : {}) };
 }
 
 /** what the client is as a whole: the tiles and the plate follow it (client-card.html §6) */

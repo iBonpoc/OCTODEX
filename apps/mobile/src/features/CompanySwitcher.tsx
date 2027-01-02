@@ -26,6 +26,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Icon, Press, T } from "@/ui/primitives";
 import { Card, ListRow } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /* ---------- open from anywhere: a tiny store outside React (the host lives in Shell) ---------- */
 let sheetOpen = false;
@@ -140,10 +141,12 @@ export function CompanySheetHost() {
           <View testID="company-left" style={{ gap: space[3] }}>
             <T v="heading">{t("people.switch.leftTitle", { name: left.from.companyName })}</T>
             <T v="body">{t("people.switch.leftBody", { name: left.from.companyName, n: left.n })}</T>
-            <ButtonPair
-              main={{ testID: "company-left-go", label: t("people.switch.go"), variant: "primary", onPress: () => go(left.to) }}
-              second={{ testID: "company-left-stay", label: t("people.switch.stay"), variant: "secondary", onPress: close }}
-            />
+            <SheetFooter>
+              <ButtonPair
+                main={{ testID: "company-left-go", label: t("people.switch.go"), variant: "primary", onPress: () => go(left.to) }}
+                second={{ testID: "company-left-stay", label: t("people.switch.stay"), variant: "secondary", onPress: close }}
+              />
+            </SheetFooter>
           </View>
         ) : (
           <>

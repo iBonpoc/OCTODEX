@@ -10,7 +10,7 @@
  *     с правками — строка «Вы изменили смету в …», а «Готово» открывает то же окно сравнения: «✕» оставляет правки, «Взять» — их на сервере.
  * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
  * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
- * С7. ДАНО «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
+ * С7. ДАНО отправленная смета, «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
  * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА способов отправки нет, ссылка не делается, а кнопка ведёт в сравнение.
  * С9. ДАНО курсор стоит в поле, правок нет КОГДА пришла версия ТОГДА тихая строка; вышел из поля — версия на месте.
  * С10 (стык с #5517). ДАНО раскрыта строка downspout из замера, 9 шт. КОГДА с другого устройства встала версия с 8 и строку закрывают ТОГДА окна про elbow
@@ -234,7 +234,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     // С6: the estimate is in the editor here
     const qtyBox = () => p.getByRole("textbox").locator("visible=true").and(p.locator('[inputmode="decimal"], [inputmode="numeric"]'));
     const field = (v) => p.waitForFunction((x) => [...document.querySelectorAll("input")].some((i) => i.value === x && i.getBoundingClientRect().width > 0), v, { timeout: 30000 });
-    await h.go(`/estimate/new?id=${EST}`);
+    await require("../estimateLine.cjs").open(h, EST);
     await sum("$1,089.00");
     await p.getByText("Labor 5526").locator("visible=true").first().click();
     await field("121");
@@ -243,15 +243,17 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await field("130");
     await sum("$1,170.00");
     h.expect((await p.getByTestId("k1-unsaved").count()) === 0 && (await p.getByTestId("k1-changed").count()) === 0, "С6 no edits: the new version in place, the line is still open, nothing asked");
-    await qtyBox().and(p.locator('input')).evaluateAll((els) => els.findIndex((x) => x.value === "130")).then((i) => qtyBox().nth(i).fill("77"));
-    await tid("k1-unsaved").waitFor({ timeout: 8000 });
+    // #5571: a draft saves itself 2 s after an edit — so the other device is first while the cursor only stands in the field, then the edit is made
+    const box = (v) => qtyBox().and(p.locator("input")).evaluateAll((els, x) => els.findIndex((e) => e.value === x), v).then((i) => qtyBox().nth(i));
+    await (await box("130")).focus();
     await first(140);
     await tid("k1-changed").waitFor({ timeout: 30000 });
+    await (await box("130")).fill("77");
     await h.expectText(/Вы изменили смету в браузере в \d+:\d\d [AP]M/, "С6 with edits: a quiet line");
     await field("77");
     await settle(p);
     await h.shot("editor-changed");
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
     await settle(p);
     const two = (await h.sheet().innerText()).replace(/\s+/g, " ");
@@ -262,16 +264,15 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
     await field("77");
     h.expect(db.doc.options[0].lines[0].quantity === "140", "С6 closed: nothing saved, the edits are here");
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("conflict-take").click({ timeout: 8000 });
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
     for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "77"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(db.doc.options[0].lines[0].quantity === "77" && db.total === 69300, `С6 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
 
     // С9: the cursor in a field, nothing typed
-    const box = (v) => qtyBox().and(p.locator("input")).evaluateAll((els, x) => els.findIndex((e) => e.value === x), v).then((i) => qtyBox().nth(i));
     const openLine = async (v) => {
-      await h.go(`/estimate/new?id=${EST}`);
+      await require("../estimateLine.cjs").open(h, EST);
       await p.getByText("Labor 5526").locator("visible=true").first().click();
       await field(v);
       await settle(p);
@@ -286,13 +287,15 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await field("141");
     await p.getByTestId("k1-changed").waitFor({ state: "detached", timeout: 8000 });
 
-    // С7: one more version under the question about the loss
+    // С7: one more version under the question about the loss — of a sent one (#5571: a draft is not asked about its loss, it saves itself)
+    Object.assign(db, { status: "sent", sentAt: new Date().toISOString() });
+    await openLine("141");
     await (await box("141")).fill("50");
     await p.locator('[data-testid^="est-cost-"] input').locator("visible=true").first().fill("20");
     await tid("k1-unsaved").waitFor({ timeout: 8000 });
     await first(142);
     await tid("k1-changed").waitFor({ timeout: 30000 });
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("conflict-take").click({ timeout: 8000 });
     await tid("est-loss-go").waitFor({ timeout: 8000 });
     await first(150);
@@ -301,6 +304,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
     await emptied(p);
     await settle(p);
+    Object.assign(db, { status: "draft", sentAt: null });
     h.expect((await refusedCards()) === 1 && db.doc.options[0].lines[0].quantity === "150", `С7 the third version is whole, the edits are on a card (${db.doc.options[0].lines[0].quantity}, ${await refusedCards()})`);
     await h.go("/triage");
     await p.locator('[data-testid^="rejected-choose-"]').locator("visible=true").first().click({ timeout: 30000 });
@@ -309,9 +313,8 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
 
     // С8: «Отправить», the save is refused
     await openLine("150");
-    await (await box("150")).fill("51");
-    await tid("k1-unsaved").waitFor({ timeout: 8000 });
     [bump, links] = [160, 0];
+    await (await box("150")).fill("51");
     await tid("est-bar-send").click();
     await tid("send-changed").waitFor({ timeout: 20000 });
     await settle(p);
@@ -347,7 +350,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
       Object.assign(db, { row: db.row + 1, doc: d, total: nine.total, at: d.savedAt });
     };
     there(9);
-    await h.go(`/estimate/new?id=${EST}`);
+    await require("../estimateLine.cjs").open(h, EST);
     const downspouts = p.locator(`[data-testid="est-qty-${work.id}"] input`).locator("visible=true").first();
     const has = (n) => p.waitForFunction(([i, v]) => [...document.querySelectorAll(`[data-testid="est-qty-${i}"] input`)].some((x) => x.offsetParent && x.value === v), [work.id, String(n)], { timeout: 30000 });
     await tid(`est-line-${work.id}`).click({ timeout: 30000 });

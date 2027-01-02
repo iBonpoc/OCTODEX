@@ -69,27 +69,28 @@ describe("#4097: the steps of the device", () => {
     for (const d of langs) {
       const txt = helpText(tr(d) as never, "touch");
       expect(txt).not.toMatch(/ctrl|⌘|колес|wheel|rueda|мыш|mouse|ratón|тачпад|trackpad/i);
-      expect(txt.split("\n")).toHaveLength(4);
+      expect(txt.split("\n")).toHaveLength(6); // #5523: the aim first; the 6th — the turn by two fingers and the toolbar held (a phone has no button and no grip for them)
+      expect(d["mod.gutters.draw.help.move"]).toBeTruthy();
     }
   });
-  it("С2 the tablet app: the finger's 4 steps and a 5th — its trackpad or mouse (spec 33 П42), its own picture", () => {
+  it("С2 the tablet app: the finger's 5 steps and a 6th — its trackpad or mouse (spec 33 П42), its own picture", () => {
     for (const d of langs) {
       const lines = helpText(tr(d) as never, "tablet").split("\n");
-      expect(lines).toHaveLength(5);
-      expect(lines.slice(0, 4).join("\n")).toBe(helpText(tr(d) as never, "touch"));
-      expect(lines[4]).toMatch(/^5\. /);
+      expect(lines).toHaveLength(6);
+      expect(lines.slice(0, 5)).toEqual(helpText(tr(d) as never, "touch").split("\n").slice(0, 5));
+      expect(lines[5]).toMatch(/^6\. /);
       expect(d["mod.gutters.draw.help.zoomPad"]).toBeTruthy();
-      expect(lines[4]).not.toMatch(/ctrl|⌘/i); // iPadOS: the wheel moves, a trackpad pinch zooms — no Ctrl + wheel there
+      expect(lines[5]).not.toMatch(/ctrl|⌘/i); // iPadOS: the wheel moves, a trackpad pinch zooms — no Ctrl + wheel there
     }
     const all = icons as Record<string, string>;
     const named = stepsFor("tablet").map((s) => s.icon).filter((i) => !i.startsWith("tool:"));
     expect(new Set(named.map((i) => all[i])).size).toBe(named.length); // rule 32: one picture per step
   });
-  it("С3 a computer: the mouse and Ctrl/⌘ + the wheel; no 5th step", () => {
+  it("С3 a computer: the mouse and Ctrl/⌘ + the wheel; no 6th step", () => {
     for (const d of langs) {
       const lines = helpText(tr(d) as never, "mouse").split("\n");
-      expect(lines).toHaveLength(4);
-      expect(lines[3]).toMatch(/Ctrl\/⌘/);
+      expect(lines).toHaveLength(5);
+      expect(lines[4]).toMatch(/Ctrl\/⌘/);
     }
   });
 });

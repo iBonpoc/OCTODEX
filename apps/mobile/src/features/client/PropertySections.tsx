@@ -3,6 +3,7 @@
  * the property, leads, jobs, estimates, invoices, visits, tasks, notes, files, history. One object — one card (rule 12).
  * The contents of the old tabs (docs/specs/04 §7.3, C2b) moved here unchanged.
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { estimateSum } from "@/features/estimate/sumText";
 import { cashOr, NO_MONEY, foreignJob, isForeign } from "@/features/foreignDeal";
 import { visitWhen } from "@/features/schedule";
@@ -87,7 +88,7 @@ export function PropertySection({ p, s }: { p: Property; s: PropertyRow }) {
                 density="compact"
                 testID={`property-lead-${l.id}`}
                 lead={{ kind: "icon", icon: "inbox" }}
-                title={l.service ?? l.name ?? l.number ?? ""}
+                title={leadWordsShort(l, db.catalog) || l.name || l.number || ""}
                 when={[l.number, day(l.receivedAt)].filter(Boolean).join(" · ")}
                 status={{ tone: v.status, label: t(v.label) }}
                 onPress={() => router.push(`/lead/${l.id}`)}

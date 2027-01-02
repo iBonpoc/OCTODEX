@@ -9,7 +9,7 @@
  * - the toolbar dropped at the top → it stands at the top.
  * Finds things by testID / id; waits on what it checks.
  */
-const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK, pickTool } = require("../gutters.cjs");
+const { pickDsKind, openProps, savedOnce, skipLength, sheetGone, openDsMenu, winSave, enableGutters, DS_MARK, pickTool, pastDoubleTap, binOn, takeToolbar } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -23,6 +23,7 @@ exports.run = async (h) => {
     h.expect(!!v, what);
   };
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -43,7 +44,7 @@ exports.run = async (h) => {
   await h.go("/module/gutters/draw");
   await tid("draw-surface").waitFor({ timeout: 8000 });
   h.expect((await tid("draw-more").count()) === 0 && (await tid("draw-redo").count()) === 1, "«Вперёд» on the toolbar, no «Ещё»");
-  h.expect((await tid("draw-delete").count()) === 1 && (await tid("draw-delete").getAttribute("aria-disabled")) === "true", "nothing picked: the bin is there, disabled (#1274)");
+  h.expect(!(await binOn(p)), "nothing picked: no bin (#5523)");
   // the total is on «Просмотр замера» now (#700): nothing under the drawing
   h.expect((await tid("draw-money").count()) === 0 && (await tid("draw-total").count()) === 0, "no total under the drawing");
   const b = await p.getByTestId("draw-surface").boundingBox();
@@ -52,7 +53,7 @@ exports.run = async (h) => {
   await stroke([x0, y0], [x1, y0]);
   await stroke([x1, y0], [x1, y1]);
   await waitFor(async () => (await svg().locator('[id^="c:"]').count()) === 1, "a corner");
-  h.expect((await tid("draw-delete").getAttribute("aria-disabled")) !== "true", "something picked: the bin is active (#687, #1274)");
+  h.expect((await binOn(p)), "something picked: the bin is in the row over the toolbar (#687, #5523)");
   // no cloud when all is saved and sent (#1274, founder 12.11): the data is saved, nothing is drawn for it at the top
   await savedOnce(p);
   h.expect((await tid("draw-offline").count()) === 0, "all saved: no save mark at the top (#4129: no no-network banner)");
@@ -74,7 +75,7 @@ exports.run = async (h) => {
 
   // the corner's chip → the corner sheet; make it inside, the splash guard on → its mark; off → gone
   const chip = svg().locator('[id^="lbl-corner:"]').first();
-  await p.mouse.click(...(await centre(chip)));
+  { const at = await centre(chip); await p.mouse.click(...at); await p.mouse.click(...at); } // (two taps, as on the corner itself: #5521)
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   if (!(await tid("corner-splash").count())) {
     await tid("corner-kind").getByRole("radio", { name: "Inside", exact: true }).click();
@@ -95,7 +96,8 @@ exports.run = async (h) => {
   await pickDsKind(p, "rectRibbed"); // a corrugated one has a fittings word by default (3 × A); a plain one none (#1776)
   if (!wide) await winSave(p); // the window's own «Сохранить» (DS §7.3, #2412 PR3)
   await waitFor(async () => (await svg().locator('[id^="lbl-ds:"]').count()) === 1, "its fittings word");
-  await p.mouse.click(...(await centre(svg().locator('[id^="lbl-ds:"]').first())));
+  await pastDoubleTap(p);
+  { const at = await centre(svg().locator('[id^="lbl-ds:"]').first()); await p.mouse.click(...at); await p.mouse.click(...at); }
   await tid("attr-ds-length").waitFor({ timeout: 5000 }); // the downspout's window (#4158: its size is on «Вид downspout»)
   if (!wide) await closeSheet();
   // «Водосток» on a downspout: one tap picks it, two open it (#1563 — as with any tool), never a second one on top
@@ -132,11 +134,9 @@ exports.run = async (h) => {
   await h.shot("labels");
 
   // the toolbar at the top
-  const g = await tid("draw-grip").boundingBox();
-  await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await p.mouse.down();
+  const g = await takeToolbar(p);
   const vw = p.viewportSize().width;
-  for (let i = 1; i <= 15; i++) await p.mouse.move(g.x + g.width / 2 + (vw / 2 - g.x) * (i / 15), g.y + g.height / 2 - (g.y - 10) * (i / 15));
+  for (let i = 1; i <= 15; i++) await p.mouse.move(g[0] + (vw / 2 - g[0]) * (i / 15), g[1] - (g[1] - 10) * (i / 15));
   // while dragging: the edge it sticks to is outlined
   await tid("draw-drop-top").waitFor({ timeout: 3000 });
   await p.mouse.up();

@@ -27,8 +27,8 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  await line.addCustom(h, "Gutter 6 in", 100);
-  await line.addCustom(h, "Downspout", 10);
+  await line.addFromList(h, "Gutter 6 in", 100);
+  await line.addFromList(h, "Downspout", 10);
 
   // one option: nothing to choose
   await line.saveSend(h);
@@ -39,7 +39,7 @@ exports.run = async (h) => {
   const id = new URL(p.url()).pathname.split("/").pop();
 
   // Good, Better (dearer), Best (a copy of Better)
-  await h.go(`/estimate/new?id=${id}`);
+  await line.open(h, id);
   await require("../estimateLine.cjs").ready(h);
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await closeSend();
 
   // an unsaved edit: Better is deleted — Best is now the second, not the third
-  await h.go(`/estimate/new?id=${id}`);
+  await line.open(h, id);
   await tid("est-variants").waitFor({ timeout: 8000 });
   const [, better] = await varIds();
   await tid(`est-var-more-${better}`).click();

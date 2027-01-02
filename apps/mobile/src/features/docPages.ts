@@ -12,6 +12,8 @@
  * The core does not know who drew the page: the module names it and fills it.
  */
 import { print as P } from "@octo/design-tokens";
+import { photoPageHtml } from "./photoPage";
+import { clientPhoto, photoProblem, brokenText, type DocPhoto } from "./photoPageRule";
 
 /** the same escape as docPdf's `esc` — this file stays a leaf (estimateDoc and ops.ts import it; docPdf imports them) */
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
@@ -53,6 +55,8 @@ export interface DocAttachPage {
   /** a table under the drawing: words only */
   head?: string[];
   rows?: string[][];
+  /** the same drawing over the photo of the house (#5555); who does not know it (an older app) draws `items` */
+  photo?: DocPhoto;
 }
 
 export const PAGE_LIMITS = {
@@ -155,6 +159,8 @@ export function clientPages(raw: unknown): DocAttachPage[] {
         .slice(0, PAGE_LIMITS.rows)
         .filter((r): r is unknown[] => Array.isArray(r))
         .map((r) => r.slice(0, PAGE_LIMITS.cols).map(cell));
+    const photo = clientPhoto(v.photo);
+    if (photo) page.photo = photo;
     out.push(page);
   }
   return out;
@@ -197,7 +203,7 @@ function* texts(v: unknown): Generator<string> {
   else if (isObj(v)) for (const x of Object.values(v)) yield* texts(x);
 }
 
-export type PagesProblem = "pages" | "count" | "shape" | "long" | "id" | "size";
+export type PagesProblem = "pages" | "count" | "shape" | "long" | "id" | "size" | "photo";
 
 /** why the server would refuse these pages, or null (the same as app.doc_pages_problem, the size measured as the server does) */
 export function pagesProblem(raw: unknown): PagesProblem | null {
@@ -215,10 +221,14 @@ export function pagesProblem(raw: unknown): PagesProblem | null {
     )
       return "shape";
   }
+  // (the server cannot even read it: the whole estimate would be refused, not the page)
+  for (const s of texts(raw)) if (brokenText(s)) return "shape";
   for (const s of texts(raw)) if (len(s) > PAGE_LIMITS.str) return "long";
   const ids = raw.map((p) => (p as Record<string, unknown>).id).filter((id): id is string => typeof id === "string");
   if (ids.some((id) => len(id) > PAGE_LIMITS.id)) return "long";
   if (new Set(ids).size !== ids.length) return "id";
+  // the photo's part: exactly what the client will be shown (last, as the server: it is the dearest check)
+  if (raw.some((p) => (p as Record<string, unknown>).photo !== undefined && photoProblem((p as Record<string, unknown>).photo))) return "photo";
   return null;
 }
 
@@ -265,9 +275,12 @@ export function sheetSvg(sheet: { w: number; h: number; items: unknown[] }): str
   return `<svg viewBox="0 0 ${n(w)} ${n(h)}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto">${items.map(primSvg).join("")}</svg>`;
 }
 
-export function pagesHtml(raw: unknown): string {
+/** what the document knows only when it is printed: the photos that have come, by their file's id (`data:` pictures, `pagePhotosFor`), and whose document it is */
+export interface PagesPrint { photos?: ReadonlyMap<string, string>; head?: { company: string; doc: string } }
+export function pagesHtml(raw: unknown, o: PagesPrint = {}): string {
   return clientPages(raw)
     .map((pg) => {
+      if (pg.photo) return photoPageHtml({ ...pg.photo, title: pg.title }, { src: o.photos?.get(pg.photo.file), head: o.head });
       const svg = pg.items.length ? sheetSvg(pg) : "";
       const head = pg.head?.length ? `<thead><tr>${pg.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : "";
       // a row of one word is a group's heading (#4338: the module's own group name): it spans the table

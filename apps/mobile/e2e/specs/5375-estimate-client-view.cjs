@@ -31,10 +31,7 @@ exports.run = async (h) => {
   await tid(`est-act-hide-${b}`).click();
   await tid(`sort-frame-l:${b}`).waitFor({ timeout: 3000 });
   await line.fold(h);
-  await require("../estimateLine.cjs").press(h, "new");
-  const c = (await vis('[data-testid^="est-collapse-"]').first().getAttribute("data-testid")).replace("est-collapse-", "");
-  await vis(`[data-testid="est-name-${c}"] textarea`).first().fill("Trim (тестовые)");
-  await line.fold(h);
+  const c = await line.addFromList(h, "Trim (тестовые)", 0);
   await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");
   const before = await stored();
 
@@ -48,7 +45,7 @@ exports.run = async (h) => {
   h.expect(/Как увидит клиент/.test(text), "the header, in the app's language");
   // c2 of the demo reads English: the page is in it
   h.expect(/Total/.test(text) && /Signature/i.test(text) && !/Итого|Подпись/.test(text), "the page in the client's language");
-  h.expect((await view.getByTestId(`est-client-line-${c}-noprice`).count()) === 1 && !/\$0\.00/.test(text), `a hand-made line with no price says «No price», never $0.00 (${(await view.getByTestId(`est-client-line-${c}`).innerText()).replace(/\n/g, " | ")})`);
+  h.expect((await view.getByTestId(`est-client-line-${c}-noprice`).count()) === 1 && !/\$0\.00/.test(text), `a line whose price was forgotten says «No price», never $0.00 (${(await view.getByTestId(`est-client-line-${c}`).innerText()).replace(/\n/g, " | ")})`);
   // the page as the client's: nothing for the office, no button that does not answer
   h.expect((await view.getByTestId("portal-preview-note").count()) === 0 && (await view.getByTestId("sign-next").count()) === 0 && (await view.getByTestId("portal-pdf").count()) === 0, "no office note, no «turn on the consent», no dead PDF");
   h.expect(/на языке клиента — английский/.test(text), "«на языке клиента»");
@@ -60,7 +57,7 @@ exports.run = async (h) => {
   h.expect(!/\$40|Cost|Себестоимость/.test(await view.innerText()), "the line opened: still no cost");
   await h.shot("view");
   const after = await stored();
-  h.expect(JSON.stringify(after) === JSON.stringify(before), `nothing saved, no link made (${JSON.stringify(after.filter((x) => !before.some((y) => y.id === x.id)))})`);
+  h.expect(before.every((x) => JSON.stringify(after.find((y) => y.id === x.id)) === JSON.stringify(x)) && after.filter((x) => !before.some((y) => y.id === x.id)).every((x) => x.status === "draft" && !x.token), `nothing sent, no link made; the estimate itself is a draft that saved itself (#5571) (${JSON.stringify(after.filter((x) => !before.some((y) => y.id === x.id)))})`);
 
   await tid("est-client-view").getByTestId("sheet-close").click();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
@@ -78,7 +75,7 @@ exports.run = async (h) => {
   // a signed estimate: the page as it was signed
   const signed = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.approval && e.doc)?.id);
   if (signed) {
-    await h.go(`/estimate/new?id=${signed}`);
+    await line.open(h, signed);
     await line.editorMenu(h, "est-menu-client");
     await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 5000 });
     h.expect((await tid("est-client-view").getByTestId("portal-sign").count()) === 0, "signed: no signature block to fill");

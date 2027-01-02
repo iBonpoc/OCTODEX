@@ -22,6 +22,8 @@ import { Card, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { GroupRow } from "@/ui/groupedList";
 import { type GuardedUndo } from "@/data/undo";
 import { RequiredMark } from "@/ui/requiredMark";
+import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 /** the checklist card of a visit at work (or an inspection on site) */
 /** `adding` — the «Свой пункт» field (the visit screen opens it from «⋯»: at work the card is just the ticks, K6) */
@@ -201,12 +203,13 @@ export function MissingSheet({ v, missing, open, onFill, onSkip, step, onShootAf
         <T v="caption" tone="mut">
           {t("chk.sheetHint")}
         </T>
-        <View testID="chk-fill">
-          <Button label={t("chk.fill")} variant="primary" full onPress={onFill} />
-        </View>
-        <View testID="chk-skip">
-          <Button label={t("chk.skip")} variant="secondary" full onPress={onSkip} />
-        </View>
+        <SheetFooter>
+          <ButtonPair
+            ids={{ main: "chk-fill", second: "chk-skip" }}
+            main={{ label: t("chk.fill"), onPress: onFill }}
+            second={{ label: t("chk.skip"), variant: "secondary", onPress: onSkip }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );
@@ -351,9 +354,11 @@ function EditItemSheet({ v, item, onClose, visible, onExited }: { v: Visit; item
             {t("chk3.directorOnly")}
           </T>
         ) : null}
-        <View testID="chk-edit-save">
-          <Button label={t("ue.save")} icon="check" full idle={!dirty} onPress={save} />
-        </View>
+        <SheetFooter>
+          <View testID="chk-edit-save">
+            <Button label={t("ue.save")} full idle={!dirty} onPress={save} />
+          </View>
+        </SheetFooter>
         {canRemoveItem(store.role, store.db.me, v, item) ? (
           <View testID="chk-edit-remove">
             <Button

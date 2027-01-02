@@ -1,6 +1,6 @@
 /**
  * #537: a module's note on an estimate can have its way out done in place (`run`: one press, the core says what came of it with
- * «Вернуть») instead of an address (`action`). The press — `pressNote`; the card (EstimateCard `ModuleNoteCard`) only shows its words.
+ * «Вернуть») instead of an address (`action`). The press — `pressNote`; the card (features/estimate/card/ModuleNoteCard) only shows its words.
  */
 import { describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, Linking: {}, Share: {} }));

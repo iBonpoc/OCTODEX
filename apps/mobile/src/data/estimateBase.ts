@@ -8,22 +8,23 @@
 import type { Op } from "@/cloud/ops";
 import type { DB, Estimate, EstimateBase } from "./types";
 import { isStaleVersion } from "./estimateClient";
-import type { OwnedItem, Owner } from "./outboxOwner";
+import { sameRun, type OwnedItem, type Owner } from "./outboxOwner";
 
 const isMine = (o: OwnedItem, who: Owner | null) => !!who && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId));
 
-const sameBase = (a: EstimateBase | undefined, b: EstimateBase | undefined) =>
+export const sameBase = (a: EstimateBase | undefined, b: EstimateBase | undefined) =>
   a === b || (!!a && !!b && a.versionId === b.versionId && a.rowVersion === b.rowVersion);
 
 /**
  * this person's saves of the estimate still waiting take the new version — only those made from the version the op began
  * from (`from`), or with none (a new estimate never read back). One made from another version keeps it: someone else wrote
- * in between, a conflict (code-reviewer №2). The same array when none changes.
+ * in between, a conflict (code-reviewer №2). `after` — the op that moved it: one sent again from a card was not on the screen, what was typed here
+ * goes against it as against another phone's (#5618). The same array when none changes.
  */
-export function rebaseEstimateSaves(items: readonly OwnedItem[], who: Owner | null, estimateId: string, base: EstimateBase, from?: EstimateBase): OwnedItem[] {
+export function rebaseEstimateSaves(items: readonly OwnedItem[], who: Owner | null, estimateId: string, base: EstimateBase, from?: EstimateBase, after: Pick<OwnedItem, "resent"> = {}): OwnedItem[] {
   let changed = false;
   const next = items.map((o) => {
-    if (o.op.k !== "estimate.save" || o.op.id !== estimateId || !isMine(o, who)) return o;
+    if (o.op.k !== "estimate.save" || o.op.id !== estimateId || !isMine(o, who) || !sameRun(o, after)) return o;
     if (o.op.base && !sameBase(o.op.base, from)) return o;
     if (o.op.base && o.op.base.versionId === base.versionId && o.op.base.rowVersion === base.rowVersion) return o;
     changed = true;

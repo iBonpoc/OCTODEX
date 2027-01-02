@@ -7,6 +7,7 @@ import { Button, StatusChip, TextField } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet } from "@/ui/overlays";
 import { RowView } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * Stripe Checkout imitation (test mode): the client sees a card form, nothing is charged.
@@ -58,21 +59,23 @@ export function SimulatedCheckout({
             <TextField type="zip" value={zip} onChangeText={setZip} placeholder="ZIP" />
           </Labeled>
         </RowView>
-        <Button
-          label={t("pay.payAmount", { amount: money(amountCents) })}
-          icon="check"
-          full
-          disabled={!ok || busy}
-          onPress={async () => {
-            setBusy(true);
-            try {
-              await onPaid();
-              onClose();
-            } finally {
-              setBusy(false);
-            }
-          }}
-        />
+        <SheetFooter>
+          <Button
+            label={t("pay.payAmount", { amount: money(amountCents) })}
+           
+            full
+            disabled={!ok || busy}
+            onPress={async () => {
+              setBusy(true);
+              try {
+                await onPaid();
+                onClose();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </SheetFooter>
       </View>
     </Sheet>
   );

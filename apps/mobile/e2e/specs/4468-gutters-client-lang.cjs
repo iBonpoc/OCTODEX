@@ -84,7 +84,7 @@ exports.run = async (h) => {
   const sample = lines.filter((l) => cat.some((x) => x.id === l.catalogItemId && x.kind === "material" && x.placeholder));
   h.expect(sample.length > 0, "#5146: the drawing has a material the price list has no row for");
   h.expect(sample.every((l) => l.unitCostCents === undefined), `#5146: its line has no made-up cost (${JSON.stringify(sample.map((l) => [l.name, l.unitCostCents]))})`);
-  await h.go(`/estimate/new?id=${encodeURIComponent(e.id)}`);
+  await require("../estimateLine.cjs").open(h, e.id);
   await p.getByText(/[Нн]ет себестоимости/).locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect(true, "#5146: the editor says «Нет себестоимости»");
   await h.shot("no-cost");

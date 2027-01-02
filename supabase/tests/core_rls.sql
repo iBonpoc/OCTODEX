@@ -4136,8 +4136,8 @@ begin
                         'countersign_estimate(uuid,text,uuid,uuid,uuid)', 'create_job(uuid,uuid,uuid,text,text,uuid,uuid)',
                         'decline_countersign(uuid,text)', 'delete_account(text,uuid[])', 'estimate_link(uuid)', 'estimate_links(uuid)', 'publish_estimate_link(uuid)',
                         'forget_push_device(text)', 'import_customers(uuid,jsonb)', 'import_customers_finish(uuid)',
-                        'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)',
-                        'intake_endpoint_rotate(uuid)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
+                        'import_customers_start(uuid,uuid,text,text,integer,uuid)', 'intake_endpoint_create(uuid,text,uuid)', 'intake_endpoint_create(uuid,text,uuid,text)',
+                        'intake_endpoint_rotate(uuid)', 'intake_endpoint_rotate(uuid,boolean)', 'intake_endpoint_set(uuid,boolean,uuid,uuid,boolean,boolean,boolean,integer,boolean)',
                         'intake_event_decide(uuid,boolean)', 'invite_member(uuid,text,text,text,boolean)', 'legal_status()', 'link_lead_to_client(uuid,uuid,uuid,jsonb,boolean)', 'move_lead_client(uuid,uuid,uuid,uuid,jsonb,boolean,uuid)',
                         'mark_not_duplicate(uuid,uuid)', 'merge_customers(uuid,uuid)', 'module_disable(uuid,text)', 'module_enable(uuid,text)',
                         'module_save_settings(uuid,text,jsonb,integer)', 'mark_notifications_read(uuid[])', 'my_closed_companies()', 'notifications_split_at()', 'po_receive(uuid,jsonb,bigint)', 'po_unsend(uuid,bigint)', 'catalog_set_group_price(uuid,bigint,boolean,bigint,integer,integer,bigint,bigint,integer,integer)', 'catalog_set_item_costs(uuid,jsonb,jsonb)', 'catalog_set_markup_from_company(uuid[],boolean,integer,boolean)', 'catalog_set_variant(uuid,text,text,jsonb)',
@@ -30793,7 +30793,8 @@ select tst.ok((select string_agg(tst.keys(x), ' / ') from jsonb_array_elements(:
 select tst.ok((select jsonb_agg(x - 'at') from jsonb_array_elements(:'t809_j'::jsonb -> 'payments') x) =
               '[{"cents": 30000, "method": "check", "refunded": 0, "method_label": null, "refunded_note": 0, "receipt_number": "RCT-8091", "refund_on_way": 0, "demo": false, "refunds": []},
                 {"cents": 50000, "method": "other", "refunded": 0, "method_label": "Binance", "refunded_note": 0, "receipt_number": "RCT-8092", "refund_on_way": 0, "demo": false, "refunds": []}]', 'T809 С1 the money by days, the oldest first');
-select tst.ok(:'t809_page' !~* 'secret|CHECK-7781|REF-7782|R01-T809|VOID-T809|fee|received_by|reference|needs_review|dispute'
+-- without the random ids: «fee» is hex, and a uuid had it now and then (one red run in ten or so)
+select tst.ok(regexp_replace(:'t809_page', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '', 'gi') !~* 'secret|CHECK-7781|REF-7782|R01-T809|VOID-T809|fee|received_by|reference|needs_review|dispute'
               and position(tst.co_id('809', 'd1')::text in :'t809_page') = 0 and position(tst.co_id('809', '12')::text in :'t809_page') = 0, 'T809 С5 nothing of the office on the whole page');
 select tst.ok(:'t809_j'::jsonb -> 'closed_at' = 'null' and :'t809_j'::jsonb -> 'credits' = '[]' and :'t809_j'::jsonb ->> 'credited' = '0' and :'t809_j'::jsonb ->> 'sent_at' is not null
               and (:'t809_page'::jsonb ->> 'company_today')::date = (now() at time zone 'America/Los_Angeles')::date, 'T809 not closed: no day; the company''s day of the page');
@@ -31817,5 +31818,938 @@ reset role;
 select tst.ok((select contract_total_cents = 239331 - 14685 from public.jobs where id = tst.co_id('827', '31')), 'T827 the job: $2,393.31 less $146.85');
 rollback;
 \echo 'T827 the change of a signed drawing: the phone''s sums are the server''s ok'
+
+-- ---------------------------------------------------------------- T829 (#5555 PR 3, migration 20261226580000): a page with the drawing over the photo of the house.
+-- The rule itself — T165's examples («photo: …» in apps/mobile/test/fixtures/docPages.json); here — its bounds, who sees the page, and where the cut copy may lie.
+begin;
+select x -> 'in' as t829_pages from jsonb_array_elements((:'pages_json')::jsonb -> 'cases') x where x ->> 'name' = 'photo: the drawing over the photo goes whole' \gset
+select tst.ok(app.doc_pages_problem(:'t829_pages'::jsonb) is null and app.doc_pages(:'t829_pages'::jsonb) = :'t829_pages'::jsonb, 'T829 a good page passes both rules');
+-- «not proven» lies in the document for the sender, the client's reading has no such word
+select tst.ok(app.doc_pages_problem(q) is null and app.doc_pages(q) = :'t829_pages'::jsonb and app.doc_pages_problem(jsonb_set(q, '{0,photo,unproven}', '1')) = 'photo',
+              'T829 «not proven» is kept for the sender and never shown to the client')
+  from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,unproven}', 'true') as q) x;
+-- 1001 shapes: the first 1000 are read, writing refused
+select tst.ok(jsonb_array_length(app.doc_pages(p) #> '{0,photo,paper,items}') = 1000 and app.doc_pages_problem(p) = 'photo', 'T829 1001 shapes of a layout: refused')
+  from (select jsonb_set(:'t829_pages'::jsonb, '{0,photo,paper,items}', (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) from generate_series(1, 1001))) p) q;
+-- every colour by its name, and no other
+select tst.ok((select bool_and(app.doc_photo_shape(jsonb_build_object('t', 'dot', 'x', 1, 'y', 1, 'r', 1, 'ink', c)) is not null) from unnest(array['story1', 'story2', 'story3', 'story4', 'downspout', 'corner']) c)
+          and (select bool_and(app.doc_photo_shape(jsonb_build_object('t', 'dot', 'x', 1, 'y', 1, 'r', 1, 'ink', c)) is null) from unnest(array['', 'ink', 'story5', '#fff', 'red', 'url(#x)', 'CORNER']) c), 'T829 colours are names of the list');
+-- read by the open page on every view: the largest document there may be stays cheap
+select clock_timestamp() as t829_t0 \gset
+select jsonb_array_length(app.doc_pages(p)) as t829_n from (select jsonb_agg(jsonb_build_object('id', 'p' || k, 'title', 'P', 'w', 10, 'h', 10, 'items', '[]'::jsonb, 'photo',
+          jsonb_set(jsonb_set(:'t829_pages'::jsonb #> '{0,photo}', '{phone,items}', s.v), '{paper,items}', s.v))) p
+        from generate_series(1, 4) k, (select jsonb_agg('{"t": "line", "x1": 1, "y1": 1, "x2": 2, "y2": 3, "sw": 1, "edge": 0.5, "ink": "story1", "look": "core"}'::jsonb) v from generate_series(1, 1000)) s) q \gset
+select tst.ok(:t829_n = 4 and clock_timestamp() - :'t829_t0'::timestamptz < interval '1.5 seconds', format('T829 4 × 2 × 1000 shapes read in %s (limit 1.5 s)', clock_timestamp() - :'t829_t0'::timestamptz));
+-- …and each shape is looked at once: counted, a clock does not say it (the planner may put a call into every place its result is read)
+begin;
+set local track_functions = 'pl';
+select jsonb_array_length(app.doc_pages(jsonb_set(jsonb_set(:'t829_pages'::jsonb, '{0,photo,phone,items}', s.v), '{0,photo,paper,items}', s.v))) as t829_one
+  from (select jsonb_agg('{"t": "dot", "x": 1, "y": 1, "r": 1, "ink": "corner"}'::jsonb) v from generate_series(1, 100)) s \gset
+select tst.ok(:t829_one = 1 and f.calls = 200, format('T829 200 shapes of a page: %s calls of app.doc_photo_shape', f.calls)) from pg_stat_xact_user_functions f where f.schemaname = 'app' and f.funcname = 'doc_photo_shape';
+select tst.ok(exists (select 1 from pg_stat_xact_user_functions where schemaname = 'app' and funcname = 'doc_photo_shape'), 'T829 the calls are counted');
+rollback;
+-- the helpers are nobody's (rule 18)
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T829 %s cannot call %s', r, f))
+  from unnest(array['anon', 'authenticated']) r, unnest(array['app.doc_photo_shape(jsonb)', 'app.doc_photo_parts(jsonb)', 'app.doc_photo_sheet(jsonb)', 'app.doc_photo(jsonb)', 'app.doc_pages(jsonb)', 'app.doc_pages_problem(jsonb)']) f;
+select tst.ok(not exists (select 1 from pg_proc pr, aclexplode(coalesce(pr.proacl, acldefault('f', pr.proowner))) a
+                           where pr.oid in ('app.doc_photo_shape(jsonb)'::regprocedure, 'app.doc_photo_parts(jsonb)'::regprocedure, 'app.doc_photo_sheet(jsonb)'::regprocedure, 'app.doc_photo(jsonb)'::regprocedure)
+                             and a.grantee = 0), 'T829 PUBLIC calls none of them');
+
+-- an estimate with the page: the office writes it, the client reads it by the link, the technician of the job without prices, another company — nothing
+insert into public.customers (id, company_id, display_name) values ('c8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T829 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8290000-0000-4000-8000-000000000001', '829 Photo St', 'Pasadena');
+insert into public.estimates (id, company_id, customer_id, property_id, title) values
+  ('e8290000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8290000-0000-4000-8000-000000000001', 'd8290000-0000-4000-8000-000000000001', 'T829');
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, deposit_rule) values
+  ('e8290000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-000000000001', 1, '{"kind":"none"}');
+update public.estimates set current_version_id = 'e8290000-0000-4000-8000-0000000000a1' where id = 'e8290000-0000-4000-8000-000000000001';
+insert into public.estimate_options (id, company_id, version_id, name) values ('e8290000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-0000000000a1', 'Only');
+insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values
+  ('e8290000-0000-4000-8000-0000000000c1', 'ca000000-0000-0000-0000-000000000000', 'e8290000-0000-4000-8000-0000000000b1', 'labor', 'Work', 1, 40000, false);
+:as_owner_a
+update public.estimate_versions set calc_inputs = $j${"options": [{"id": "e8290000-0000-4000-8000-0000000000b1", "name": "Only", "lines": [
+    {"id": "e8290000-0000-4000-8000-0000000000c1", "name": "Work", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 40000}]}],
+  "settings": {"tax": {"enabled": false, "rateBps": 0, "groups": {}}, "deposit": {"kind": "none"}}}$j$::jsonb || jsonb_build_object('pages', :'t829_pages'::jsonb)
+ where id = 'e8290000-0000-4000-8000-0000000000a1';
+select tst.ok((select calc_inputs -> 'pages' = :'t829_pages'::jsonb from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1'), 'T829 the page saves as it is');
+select tst.fails_like(format($q$update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages,0,photo,%s}', %L::jsonb) where id = 'e8290000-0000-4000-8000-0000000000a1'$q$, k, v), '%doc_pages: photo%', 'T829 refused on writing: ' || k || ' = ' || v)
+  from (values ('file', '"https://evil.test/a.jpg"'), ('src', '"https://evil.test/a.jpg"'), ('paper,items,0,ink', '"#ff0000"'), ('phone,items,0,id', '"r1"'), ('others', '3'), ('diffs', '[]')) x(k, v);
+-- another company: neither reads it nor writes into it
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1'$q$) = 0, 'T829 another company does not see the page');
+select tst.blocked($q$update public.estimate_versions set calc_inputs = '{}' where id = 'e8290000-0000-4000-8000-0000000000a1'$q$, 'T829 another company does not write it');
+-- the technician: what the client sees, by the same rule
+:as_super
+select tst.ok(app.estimate_doc_no_prices(calc_inputs, false) -> 'pages' = :'t829_pages'::jsonb and app.estimate_doc_no_prices(calc_inputs, false)::text not like '%40000%', 'T829 the document without prices keeps the page')
+  from public.estimate_versions where id = 'e8290000-0000-4000-8000-0000000000a1';
+:as_owner_a
+select public.send_estimate('e8290000-0000-4000-8000-000000000001', 'T829pageTokenOfTheOffice0123456789abc') as t829_tok \gset
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.ok(public.portal_estimate(:'t829_tok') #> '{doc,pages}' = :'t829_pages'::jsonb, 'T829 the client by the link gets the page whole: names of colours, words, the id of the file');
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T829 the client by the link reads no files: the picture is PR 4''s to hand out');
+
+-- the cut copy: kind 'drawing' on the measurement (let in by step 2, 20261226600000 — T830)
+:as_super
+insert into public.gutter_measurements (id, company_id, property_id, label, created_by) values
+  ('9e829000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd8290000-0000-4000-8000-000000000001', 'T829', 'a0000000-0000-0000-0000-000000000001');
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = excluded.trial_ends_at;
+:as_owner_a
+insert into public.files (id, company_id, kind, measurement_id) values ('0b9a2c1e-5555-4000-8000-00000000abcd', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 1, 'T829 the office sees the copy');
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'receipt', '9e829000-0000-4000-8000-000000000001')$q$,
+  '%files_measurement_kind_check%', 'T829 a measurement holds a photo or a drawing, nothing else');
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id, customer_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001', 'c8290000-0000-4000-8000-000000000001')$q$,
+  '%files_measurement_kind_check%', 'T829 the copy is the measurement''s alone');
+-- a technician who does not see the measurement does not see the copy; his own measurement — he does, whoever made the copy
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 0, 'T829 a technician without the measurement: no copy');
+insert into public.gutter_measurements (id, company_id, label) values ('9e829000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'T829 of the technician');
+:as_owner_a
+insert into public.files (id, company_id, kind, measurement_id) values ('0b9a2c1e-5555-4000-8000-00000000abce', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000002');
+:as_tech_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abce'$q$) = 1, 'T829 the technician of the measurement sees its copy');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.files where id = '0b9a2c1e-5555-4000-8000-00000000abcd'$q$) = 0, 'T829 another company does not see the copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('cb000000-0000-0000-0000-000000000000', 'drawing', '9e829000-0000-4000-8000-000000000001')$q$, 'T829 another company does not lay one on it');
+:as_super
+rollback;
+\echo 'T829 the drawing over the photo: the rule, its bounds, who sees the page and the copy ok'
+
+-- ---------------------------------------------------------------- T830 (#5555 PR 6, migration 20261226600000): the cut copy of the photo (kind 'drawing') on a measurement — who
+-- reads, adds and removes it, its bytes, its limit, what happens to it with the measurement; the underlay takes photos only
+begin;
+:as_super
+select tst.ok((select bool_and(convalidated) from pg_constraint where conrelid = 'public.files'::regclass and conname = 'files_measurement_kind_check')
+          and not exists (select 1 from pg_constraint where conrelid = 'public.files'::regclass and conname = 'files_measurement_shape_check'),
+          'T830 the wide check is validated, the narrow one is gone');
+insert into auth.users (id, email, raw_user_meta_data) values ('a8300000-0000-4000-8000-000000000001', 'sub830@a.test', '{"full_name":"Sub Eight"}'), ('a8300000-0000-4000-8000-000000000002', 'sales830@a.test', '{"full_name":"Sales Eight"}');
+insert into public.memberships (company_id, user_id, role, status) values
+  ('ca000000-0000-0000-0000-000000000000', 'a8300000-0000-4000-8000-000000000001', 'subcontractor', 'active'), ('ca000000-0000-0000-0000-000000000000', 'a8300000-0000-4000-8000-000000000002', 'sales', 'active');
+\set as_sub830 'reset role; set request.jwt.claim.sub = ''a8300000-0000-4000-8000-000000000001''; set role authenticated;'
+\set as_sales830 'reset role; set request.jwt.claim.sub = ''a8300000-0000-4000-8000-000000000002''; set role authenticated;'
+insert into public.company_modules (company_id, module_key, enabled, trial_ends_at) values
+  ('ca000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days'), ('cb000000-0000-0000-0000-000000000000', 'gutters', true, now() + interval '7 days')
+  on conflict (company_id, module_key) do update set enabled = true, trial_ends_at = excluded.trial_ends_at;
+insert into public.customers (id, company_id, display_name) values ('c8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'T830 client');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  ('d8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'c8300000-0000-4000-8000-000000000001', '830 Photo St', 'Pasadena');
+-- m1 — the office's, on the property of the visit of tech_a (and of the subcontractor); tech2_a is not on it. m2 — another company's
+insert into public.visits (id, company_id, property_id, starts_at, ends_at) values ('f8300000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'd8300000-0000-4000-8000-000000000001', now(), now() + interval '2 hours');
+insert into public.visit_assignees (company_id, visit_id, user_id) values
+  ('ca000000-0000-0000-0000-000000000000', 'f8300000-0000-4000-8000-0000000000a1', 'a0000000-0000-0000-0000-000000000003'), ('ca000000-0000-0000-0000-000000000000', 'f8300000-0000-4000-8000-0000000000a1', 'a8300000-0000-4000-8000-000000000001');
+insert into public.gutter_measurements (id, company_id, property_id, label, created_by) values
+  ('9e830000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'd8300000-0000-4000-8000-000000000001', 'T830', 'a0000000-0000-0000-0000-000000000001');
+insert into public.gutter_measurements (id, company_id, label) values ('9e830000-0000-4000-8000-000000000002', 'cb000000-0000-0000-0000-000000000000', 'T830 B');
+insert into public.gutter_measurement_elements (id, measurement_id, company_id, kind) values
+  ('9f830000-0000-4000-8000-000000000001', '9e830000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'run'),
+  ('9f830000-0000-4000-8000-000000000002', '9e830000-0000-4000-8000-000000000002', 'cb000000-0000-0000-0000-000000000000', 'run');
+
+-- who adds: the office, sales, a technician of the measurement
+:as_office_a
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001'),
+  ('f8300000-0000-4000-8000-000000000005', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001');
+:as_sales830
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+:as_tech_a
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000003', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+select tst.ok((select count(*) = 3 and bool_and(app.can_read_file_object(company_id || '/' || id || '.jpg')) from public.files where id::text like 'f8300000-%' and kind = 'drawing'),
+          'T830 a technician of the measurement sees every copy of it, rows and bytes');
+select tst.ok(app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')
+          and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 he uploads his own copy, not the office''s');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 he does not remove the office''s copy');
+select tst.fails_like($q$update public.files set kind = 'photo' where id = 'f8300000-0000-4000-8000-000000000003'$q$, '%set once%', 'T830 a copy is not turned into a photo');
+update public.files set storage_key = 'ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg', upload_status = 'uploaded' where id = 'f8300000-0000-4000-8000-000000000003';
+select tst.ok(not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a stored copy is never replaced: what was sent to the client stays; a new one is a new file');
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000003';
+select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000003'), 'T830 the author removes his own');
+update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000003';
+
+:as_sales830
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001';
+select tst.ok((select deleted_at is not null from public.files where id = 'f8300000-0000-4000-8000-000000000001'), 'T830 sales remove any copy, as the office does');
+update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000001';
+
+-- a technician who is not on it, a subcontractor on the very visit, another company: nothing
+:as_tech2_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a technician without the measurement: no copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … adds none');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+:as_sub830
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg'), 'T830 a subcontractor on the visit: no copy');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … adds none');
+select tst.blocked($q$insert into public.files (company_id, kind, visit_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', 'f8300000-0000-4000-8000-0000000000a1')$q$, 'T830 … nor one on the visit');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+:as_owner_b
+select tst.ok(tst.cnt($q$select 1 from public.files where id::text like 'f8300000-%'$q$) = 0 and not app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')
+          and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 another company: no copy, no bytes');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('cb000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … lays none on it');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … removes none');
+-- the client's page and anyone with no account: neither the row nor the object
+reset role; reset request.jwt.claim.sub; set role anon;
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T830 anon reads no files');
+select tst.fails_like($q$select app.can_read_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000003.jpg')$q$, '%permission denied%', 'T830 anon asks for no object');
+
+-- what a copy may be: the measurement's alone, of the whole of it; an element names its measurement (also of another company: the key does not look without one)
+:as_office_a
+select tst.fails_like(format($q$insert into public.files (company_id, kind, measurement_id, %s) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001', %L)$q$, k, v), '%files_measurement_kind_check%', 'T830 a copy is not also tied to ' || k)
+  from (values ('customer_id', 'c8300000-0000-4000-8000-000000000001'), ('visit_id', 'f8300000-0000-4000-8000-0000000000a1'), ('element_id', '9f830000-0000-4000-8000-000000000001')) x(k, v);
+select tst.fails_like(format($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', %L, '9e830000-0000-4000-8000-000000000001')$q$, k), '%files_measurement_kind_check%', 'T830 a measurement holds no ' || k)
+  from unnest(array['receipt', 'signature', 'document']) k;
+select tst.fails_like(format($q$insert into public.files (company_id, kind, element_id) values ('ca000000-0000-0000-0000-000000000000', %L, %L)$q$, k, e), '%files_element_measurement_check%', 'T830 a ' || k || ' of an element without its measurement')
+  from unnest(array['photo', 'drawing']) k, unnest(array['9f830000-0000-4000-8000-000000000001', '9f830000-0000-4000-8000-000000000002']) e;
+insert into public.files (id, company_id, kind, measurement_id, element_id) values ('f8300000-0000-4000-8000-000000000006', 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001', '9f830000-0000-4000-8000-000000000001');
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f8300000-0000-4000-8000-000000000006'$q$) = 1, 'T830 a photo of an element is added as before');
+
+-- the underlay: a photo of the measurement — yes; its copy — no
+update public.gutter_measurements set underlay = '{"photoId":"f8300000-0000-4000-8000-000000000005","corners":[[1,1],[9,1],[9,9],[1,9]],"paper":"letter"}'::jsonb where id = '9e830000-0000-4000-8000-000000000001';
+select tst.ok((select underlay ->> 'photoId' = 'f8300000-0000-4000-8000-000000000005' from public.gutter_measurements where id = '9e830000-0000-4000-8000-000000000001'), 'T830 a photo is drawn over as before');
+select tst.fails_like($q$update public.gutter_measurements set underlay = jsonb_set(underlay, '{photoId}', '"f8300000-0000-4000-8000-000000000001"') where id = '9e830000-0000-4000-8000-000000000001'$q$, '%underlay_photo%', 'T830 the copy is not an underlay');
+select tst.ok(not has_function_privilege('authenticated', 'app.tg_measurement_underlay_photo()', 'EXECUTE') and not has_function_privilege('anon', 'app.tg_measurement_underlay_photo()', 'EXECUTE'), 'T830 rule 18: nobody calls it');
+
+-- the end of the trial: read — yes; add, remove, upload — nobody
+:as_super
+update public.company_modules set trial_ends_at = now() - interval '1 minute' where company_id = 'ca000000-0000-0000-0000-000000000000' and module_key = 'gutters';
+:as_office_a
+select tst.ok(tst.cnt($q$select 1 from public.files where id = 'f8300000-0000-4000-8000-000000000001'$q$) = 1 and not app.can_write_file_object('ca000000-0000-0000-0000-000000000000/f8300000-0000-4000-8000-000000000001.jpg'), 'T830 after the trial a copy is read, its bytes are not written');
+select tst.blocked($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, 'T830 … none is added');
+select tst.blocked($q$update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000001'$q$, 'T830 … none is removed');
+:as_super
+update public.company_modules set trial_ends_at = now() + interval '7 days' where company_id = 'ca000000-0000-0000-0000-000000000000' and module_key = 'gutters';
+
+-- 300 files of a measurement, photos and copies together; a removed copy frees its place
+insert into public.files (company_id, kind, measurement_id) select 'ca000000-0000-0000-0000-000000000000', 'photo', '9e830000-0000-4000-8000-000000000001' from generate_series(1, 295);
+select tst.ok(tst.cnt($q$select 1 from public.files where measurement_id = '9e830000-0000-4000-8000-000000000001' and deleted_at is null$q$) = 300, 'T830 300 files, three of them copies');
+:as_office_a
+select tst.fails_like($q$insert into public.files (company_id, kind, measurement_id) values ('ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001')$q$, '%at most 300%', 'T830 the 301st — a copy — is refused');
+update public.files set deleted_at = now() where id = 'f8300000-0000-4000-8000-000000000002';
+insert into public.files (id, company_id, kind, measurement_id) values ('f8300000-0000-4000-8000-000000000007', 'ca000000-0000-0000-0000-000000000000', 'drawing', '9e830000-0000-4000-8000-000000000001');
+select tst.fails_like($q$update public.files set deleted_at = null where id = 'f8300000-0000-4000-8000-000000000002'$q$, '%at most 300%', 'T830 a removed copy frees its place; it does not come back over 300');
+
+-- the measurement removed (deleted_at): its photos and its copies stay as they are — alike, row and object; for good nobody removes a measurement from under its files
+update public.gutter_measurements set deleted_at = now() where id = '9e830000-0000-4000-8000-000000000001';
+select tst.ok((select count(distinct kind) = 2 and bool_and(app.can_read_file_object(company_id || '/' || id || '.jpg')) from public.files where id in ('f8300000-0000-4000-8000-000000000001', 'f8300000-0000-4000-8000-000000000005') and deleted_at is null),
+          'T830 a removed measurement keeps a copy as it keeps a photo');
+:as_super
+select tst.fails_like($q$delete from public.gutter_measurements where id = '9e830000-0000-4000-8000-000000000001'$q$, '%files_measurement_fk%', 'T830 no measurement goes for good and leaves its files behind');
+rollback;
+\echo 'T830 the cut copy of the photo on a measurement: who reads, adds, removes it, its limit, the underlay ok'
+
+-- ---------------------------------------------------------------- T831 (#5555 PR 4, migration 20261226620000): the photo of the house on the client's page. It is given exactly
+-- when portal_estimate shows the page it stands on, and only a stored drawing of the estimate's own company; a stranger, another link, another version — nothing.
+begin;
+select tst.co_fix('831', false, 0), tst.co_fix('931', false, 0);
+create function tst.f831(p text) returns uuid language sql immutable as $$ select ('f8310000-0000-4000-8000-0000000000' || p)::uuid $$;
+create function tst.tok831(p text) returns text language sql immutable as $$ select repeat(p, 44) || '0831' $$;
+create function tst.co831() returns uuid language sql immutable as $$ select tst.co_id('831', '01') $$;
+insert into public.gutter_measurements (id, company_id, property_id, label) values
+  ('9e831000-0000-4000-8000-000000000001', tst.co831(), tst.co_id('831', '22'), 'T831'), ('9e831000-0000-4000-8000-000000000002', tst.co_id('931', '01'), tst.co_id('931', '22'), 'T831 other');
+set local session_replication_role = replica;
+-- a1, a2 — the copies of two versions; b1 — of another estimate; c1 — a photo, not a drawing; c2 — not stored yet; c3 — removed; c4 — of another company; c5 — a drawing of a
+-- job, not of a measurement; c6 — its name is another file's
+insert into public.files (id, company_id, kind, measurement_id, storage_key, upload_status, deleted_at)
+select tst.f831(x), co, k, m, co || '/' || coalesce(key, tst.f831(x)::text) || '.jpg', st, del
+  from (values ('a1', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001'::uuid, null, 'uploaded', null::timestamptz), ('a2', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null),
+               ('b1', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null), ('c1', tst.co831(), 'photo', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', null),
+               ('c2', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploading', null), ('c3', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', null, 'uploaded', now()),
+               ('c4', tst.co_id('931', '01'), 'drawing', '9e831000-0000-4000-8000-000000000002', null, 'uploaded', null), ('c5', tst.co831(), 'drawing', null, null, 'uploaded', null),
+               ('c6', tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000001', tst.f831('c1')::text, 'uploaded', null)) v(x, co, k, m, key, st, del);
+update public.files set job_id = tst.co_id('831', '31') where id = tst.f831('c5');
+set local session_replication_role = origin;
+create function tst.pg831(p_id text, p_file text) returns jsonb language sql immutable as $$
+  select jsonb_build_object('id', p_id, 'title', 'Drawing', 'w', 10, 'h', 10, 'items', '[]'::jsonb, 'photo', jsonb_build_object('file', p_file, 'parts', '[]'::jsonb, 'notes', '[]'::jsonb,
+    'phone', '{"w": 358, "h": 296, "items": [{"t": "line", "x1": 10, "y1": 20, "x2": 300, "y2": 20, "sw": 5, "edge": 0.75, "ink": "story1", "look": "plain"}]}'::jsonb,
+    'paper', '{"w": 504, "h": 417, "items": [{"t": "line", "x1": 10, "y1": 20, "x2": 300, "y2": 20, "sw": 5, "edge": 0.75, "ink": "story1", "look": "plain"}]}'::jsonb)) $$;
+create function tst.v831(p_e text, p_no int, p_pages jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare co uuid := tst.co831(); e uuid := tst.co_id('831', p_e || '0'); v uuid := tst.co_id('831', p_e || p_no); o uuid := tst.co_id('831', p_e || (p_no + 4)); l uuid := tst.co_id('831', p_e || (p_no + 6));
+begin
+  if p_no = 1 then
+    insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (e, co, tst.co_id('831', '21'), tst.co_id('831', '22'), 'T831', tst.co_id('831', '15'));
+    insert into app.estimate_tokens (token, estimate_id, company_id) values (tst.tok831(p_e), e, co);
+  end if;
+  insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, deposit_rule, calc_inputs) values (v, co, e, p_no, false, '{"kind":"none"}',
+    jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', o, 'name', 'Only', 'lines', jsonb_build_array(jsonb_build_object('id', l, 'name', 'Work', 'group', 'labor', 'quantity', '1', 'unit', 'ea', 'unitPriceCents', 40000)))),
+      'settings', '{"deposit": {"kind": "none"}}'::jsonb, 'pages', p_pages));
+  update public.estimates set current_version_id = v, status = 'draft' where id = e;
+  insert into public.estimate_options (id, company_id, version_id, name) values (o, co, v, 'Only');
+  insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable) values (l, co, o, 'labor', 'Work', 1, 40000, false);
+end $$;
+create function tst.send831(p_e text) returns void language plpgsql as $$
+begin
+  perform tst.co_as('831', '11'); set local role authenticated;
+  perform public.send_estimate(tst.co_id('831', p_e || '0'));
+  reset role; reset request.jwt.claim.sub;
+end $$;
+-- the file the function gives for a page, as the Edge Function calls it
+create function tst.got831(p_token text, p_page text) returns text language plpgsql as $$
+declare r jsonb;
+begin
+  set local role service_role;
+  r := public.portal_photo_open(p_token, p_page);
+  reset role;
+  if r ? 'path' and r ->> 'path' <> tst.co831() || '/' || (r ->> 'file') || '.jpg' then raise exception 'T831 a path of its own: %', r; end if;
+  return coalesce(r ->> 'file', r::text);
+end $$;
+-- the two functions side by side: every page the client could name, in the state of now. `p_want` — the file of the page «m:1» the client is shown, null — nothing
+create function tst.same831(p_e text, p_want text, p_what text) returns void language plpgsql as $$
+declare seen jsonb; x text; shown text;
+begin
+  seen := public.portal_estimate(tst.tok831(p_e));
+  foreach x in array array['m:1', 'm:2'] loop
+    select g ->> 'file' into shown from (select q -> 'photo' as g from jsonb_array_elements(coalesce(seen #> '{doc,pages}', '[]'::jsonb)) q where q ->> 'id' = x) z;
+    perform tst.ok(tst.got831(tst.tok831(p_e), x) is not distinct from shown, format('T831 %s: page %s — the page shows %s, the photo is %s', p_what, x, shown, tst.got831(tst.tok831(p_e), x)));
+    if x = 'm:1' then perform tst.ok(shown is not distinct from tst.f831(p_want)::text, format('T831 %s: the page itself shows %s', p_what, shown)); end if;
+  end loop;
+end $$;
+
+-- who may call it: the Edge Function alone
+select tst.ok(not has_function_privilege(r, 'public.portal_photo_open(text, text)', 'execute'), 'T831 not for ' || r) from unnest(array['anon', 'authenticated', 'public']) r;
+select tst.ok(has_function_privilege('service_role', 'public.portal_photo_open(text, text)', 'execute'), 'T831 the Edge Function calls it');
+set role anon;
+select tst.fails_like($q$select public.portal_photo_open('x', 'm:1')$q$, '%permission denied%', 'T831 nobody without an account asks the database');
+select tst.fails_like($q$select 1 from public.files$q$, '%permission denied%', 'T831 …nor reads the rows of files');
+reset role;
+
+select tst.v831('b', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+select tst.v831('c', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('b1')::text)));
+select tst.v831('e', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+-- through its life: before the first send, sent (asking for the photo is not a view), viewed, being changed, sent again, past its day, signed, revoked
+select tst.same831('b', null, 'a link before the first send');
+select tst.send831(x) from unnest(array['b', 'c', 'e']) x;
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') = tst.f831('a1')::text and (select status = 'sent' and viewed_count = 0 from public.estimates where id = tst.co_id('831', 'b0')), 'T831 sent: the photo; asking for it is not a view');
+select tst.same831('b', 'a1', 'sent and viewed');
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') <> tst.got831(tst.tok831('c'), 'm:1'), 'T831 the same page id by another link — the photo of that estimate');
+select tst.ok(tst.got831(tst.tok831('b'), x) is null, 'T831 a page the document has not: ' || x) from unnest(array['m:9', '', tst.f831('a1')::text, '%', tst.co_id('831', 'b1')::text]) x;
+select tst.ok(tst.got831(x, 'm:1') is null, 'T831 no such link: ' || coalesce(x, 'null')) from unnest(array[null, '', tst.tok831('f'), tst.co_id('831', 'b0')::text, upper(tst.tok831('b'))]) x;
+select tst.ok(tst.got831(tst.tok831('b'), null) is null, 'T831 no page named');
+select tst.v831('b', 2, jsonb_build_array(tst.pg831('m:1', tst.f831('a2')::text)));
+select tst.same831('b', null, 'being changed');
+select tst.send831('b');
+select tst.same831('b', 'a2', 'sent again: the photo of the new version, not of the old one');
+set local session_replication_role = replica;
+update public.estimates set expires_at = tst.today() - 3 where id = tst.co_id('831', 'b0');
+set local session_replication_role = origin;
+select tst.same831('b', null, 'past its day');
+set local session_replication_role = replica;
+update public.estimates set expires_at = tst.today() + 3 where id = tst.co_id('831', 'b0');
+set local session_replication_role = origin;
+set role anon;
+select public.portal_accept(tst.tok831('b'), tst.co_id('831', 'b6'), '{}', 'T831 C', 'M1 1 L2 2', true);
+reset role;
+select tst.same831('b', 'a2', 'signed');
+-- every status there is: the same answer as the page's
+create function tst.each831() returns void language plpgsql as $$
+declare st text; was public.estimates;
+begin
+  select * into was from public.estimates where id = tst.co_id('831', 'e0');
+  foreach st in array array['draft', 'sent', 'viewed', 'awaiting_countersign', 'approved', 'declined', 'expired', 'cancelled_by_customer'] loop
+    set local session_replication_role = replica;
+    update public.estimates set status = st, declined_reason = case when st = 'declined' then 'other' end where id = was.id;
+    set local session_replication_role = origin;
+    perform tst.same831('e', case when st in ('draft', 'declined') then null else 'a1' end, 'status ' || st);
+  end loop;
+  set local session_replication_role = replica;
+  update public.estimates set status = 'sent', deleted_at = now() where id = was.id;
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a removed estimate');
+  set local session_replication_role = replica;
+  update public.estimates set deleted_at = null, link_revoked_at = now() where id = was.id;
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a revoked link whose key is still written');
+  set local session_replication_role = replica;
+  update public.estimates set link_revoked_at = null where id = was.id;
+  update public.companies set closed_at = now() where id = tst.co831();
+  set local session_replication_role = origin;
+  perform tst.same831('e', null, 'a closed company');
+  set local session_replication_role = replica;
+  update public.companies set closed_at = null where id = tst.co831();
+  set local session_replication_role = origin;
+end $$;
+select tst.each831();
+select tst.co_as('831', '11'); set role authenticated;
+select public.revoke_estimate_link(tst.co_id('831', 'e0'));
+reset role; reset request.jwt.claim.sub;
+select tst.same831('e', null, 'revoked');
+
+-- the file: what the document names is not believed
+create function tst.name831(p_file text) returns text language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages}', jsonb_build_array(tst.pg831('m:1', p_file))) where id = tst.co_id('831', 'c1');
+  delete from app.rate_hits;
+  set local session_replication_role = origin;
+  return tst.got831(tst.tok831('c'), 'm:1');
+end $$;
+select tst.ok(tst.name831(tst.f831('a1')::text) = tst.f831('a1')::text, 'T831 (the check itself: a good file is given)');
+select tst.ok(tst.name831(tst.f831(x)::text) is null, 'T831 not given: ' || w)
+  from (values ('c1', 'an ordinary photo'), ('c2', 'not stored yet'), ('c3', 'removed'), ('c4', 'of another company'), ('c5', 'a drawing of a job'), ('c6', 'under another file''s name'), ('dd', 'no such file')) v(x, w);
+select tst.ok(tst.name831(x) is null, 'T831 not an id: ' || x) from unnest(array['', '../x', tst.co831() || '/' || tst.f831('a1'), upper(tst.f831('a1')::text)]) x;
+-- the measurement is removed: the client has the document already, its photo stays; the file is removed — no photo
+select tst.name831(tst.f831('b1')::text);
+update public.gutter_measurements set deleted_at = now() where id = '9e831000-0000-4000-8000-000000000001';
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') = tst.f831('b1')::text, 'T831 a copy of a removed measurement is given on');
+set local session_replication_role = replica;
+update public.files set deleted_at = now() where id = tst.f831('b1');
+set local session_replication_role = origin;
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') is null, 'T831 its file is removed — none');
+update public.files set deleted_at = null where id = tst.f831('b1');
+
+-- whose house: the id in the document proves nothing. Another client of the company (91) with his house (92), a second house of our client (93)
+delete from app.rate_hits;
+insert into public.customers (id, company_id, display_name) values (tst.co_id('831', '91'), tst.co831(), 'T831 Second');
+insert into public.properties (id, company_id, customer_id, address_line1, address_city) values
+  (tst.co_id('831', '92'), tst.co831(), tst.co_id('831', '91'), '9 Second St', 'Pasadena'), (tst.co_id('831', '93'), tst.co831(), tst.co_id('831', '21'), '3 Third St', 'Pasadena');
+-- (а) a draft with the photo of the first client's house is given to the second one and sent: the pages go with it, the photo does not
+select tst.v831('d', 1, jsonb_build_array(tst.pg831('m:1', tst.f831('a1')::text)));
+select tst.co_as('831', '11'); set role authenticated;
+update public.estimates set customer_id = tst.co_id('831', '91'), property_id = tst.co_id('831', '92') where id = tst.co_id('831', 'd0');
+select public.send_estimate(tst.co_id('831', 'd0')) as t831_second \gset
+reset role; reset request.jwt.claim.sub;
+select tst.ok(public.portal_estimate(:'t831_second') #>> '{doc,pages,0,photo,file}' = tst.f831('a1')::text and tst.got831(:'t831_second', 'm:1') is null, 'T831 a draft given to another client: not the house of the first one');
+-- …only the client was changed: the house is still the first one's
+set local session_replication_role = replica;
+update public.estimates set property_id = tst.co_id('831', '22') where id = tst.co_id('831', 'd0');
+set local session_replication_role = origin;
+select tst.ok(tst.got831(:'t831_second', 'm:1') is null, 'T831 the estimate''s house is not its client''s: none');
+-- (б) a technician writes into his draft the id of a file he does not see; the office sends it
+insert into public.gutter_measurements (id, company_id, property_id, label) values ('9e831000-0000-4000-8000-000000000003', tst.co831(), tst.co_id('831', '92'), 'T831 second house');
+set local session_replication_role = replica;
+insert into public.files (id, company_id, kind, measurement_id, storage_key, upload_status) values (tst.f831('d1'), tst.co831(), 'drawing', '9e831000-0000-4000-8000-000000000003', tst.co831() || '/' || tst.f831('d1') || '.jpg', 'uploaded');
+set local session_replication_role = origin;
+select tst.v831('f', 1, '[]'::jsonb);
+set local session_replication_role = replica;
+update public.estimates set created_by = tst.co_id('831', '14') where id = tst.co_id('831', 'f0');
+set local session_replication_role = origin;
+select tst.co_as('831', '14'); set role authenticated;
+select tst.ok(not exists (select 1 from public.files where id = tst.f831('d1')), 'T831 (the technician does not see the file)');
+update public.estimate_versions set calc_inputs = jsonb_set(calc_inputs, '{pages}', jsonb_build_array(tst.pg831('m:1', tst.f831('d1')::text))) where id = tst.co_id('831', 'f1');
+reset role; reset request.jwt.claim.sub;
+select tst.send831('f');
+select tst.ok(public.portal_estimate(tst.tok831('f')) #>> '{doc,pages,0,photo,file}' = tst.f831('d1')::text and tst.got831(tst.tok831('f'), 'm:1') is null, 'T831 an id written in by a technician: not another client''s house');
+-- every link of the measurement of this photo: its own house first, else its lead's, else the client of the lead
+insert into public.leads (id, company_id, source_id, contact_name, created_by, customer_id, property_id)
+select tst.co_id('831', x), tst.co831(), (select id from public.lead_sources where company_id = tst.co831() limit 1), 'T831 lead', tst.co_id('831', '11'), tst.co_id('831', c), tst.co_id('831', p)
+  from (values ('a1', '21', '22'), ('a2', '21', '93'), ('a3', '21', null), ('a4', '91', null), ('a5', null, null)) v(x, c, p);
+create function tst.house831(p_prop text, p_lead text) returns boolean language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.gutter_measurements set property_id = tst.co_id('831', p_prop), lead_id = tst.co_id('831', p_lead) where id = '9e831000-0000-4000-8000-000000000003';
+  set local session_replication_role = origin;
+  return tst.got831(tst.tok831('f'), 'm:1') is not null;
+end $$;
+select tst.ok(tst.house831(p, l) = w, format('T831 the measurement at %s, its lead %s: %s', p, l, w))
+  from (values ('22', null, true), ('22', 'a4', true), ('92', null, false), ('93', null, false), ('93', 'a1', false), (null, 'a1', true), (null, 'a2', false), (null, 'a3', true), (null, 'a4', false), (null, 'a5', false), (null, null, false)) v(p, l, w);
+
+-- how often: 60 in 10 minutes for a link; a made-up link writes nothing
+delete from app.rate_hits;
+select tst.got831(tst.tok831('g'), 'm:1');
+select tst.ok(not exists (select 1 from app.rate_hits), 'T831 a made-up link writes no row');
+select count(tst.got831(tst.tok831('c'), 'm:1')) from generate_series(1, 60);
+select tst.ok(tst.got831(tst.tok831('c'), 'm:1') ~ '^\{"wait": \d+\}$', 'T831 the 61st waits');
+select tst.ok((select count(*) = 60 and bool_and(key ~ '^page_photo:[0-9a-f]{64}$') from app.rate_hits), 'T831 a refused try writes no row; the link itself is not kept');
+select tst.ok(tst.got831(tst.tok831('b'), 'm:1') = tst.f831('a2')::text, 'T831 another link does not wait');
+rollback;
+\echo 'T831 the photo of the house on the client''s page: whose, when, which file, how often ok'
+
+-- ---------------------------------------------------------------- T833 (#5571 PR 2, migration 20261226660000): a line with a price whose name the client does not see
+-- (`bundled`): he reads «Other materials / labor / services» with the sum; the total, the tax, the discount and the deposit are the same to a cent. Neither the name nor the
+-- words of its section go by the link, before the signature or after. Every name here that must not go out has «SECRET» in it. Test prices.
+\set client_lines_json `cat :client_lines`
+begin;
+-- the shared examples: the same as the engine's clientLines (packages/estimating-engine/test/clientLines.test.ts), a draft and a locked version
+create function tst.t833_option(p jsonb, p_signed boolean) returns jsonb language sql immutable as $$
+  select app.client_doc(jsonb_build_object('options', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('id', 'o', 'name', 'A', 'sections', p -> 'sections')) || jsonb_build_object('lines', p -> 'lines'))), p_signed) #> '{options,0}'
+$$;
+select tst.ok(tst.t833_option(c, g) -> 'lines' = c -> 'client' and tst.t833_option(c, g) -> 'sections' is not distinct from c -> 'clientSections' and tst.t833_option(c, g)::text not like '%SECRET%',
+              format('T833 %s (locked %s): %s', c ->> 'name', g, tst.t833_option(c, g)))
+  from jsonb_array_elements((:'client_lines_json')::jsonb -> 'cases') c cross join (values (false), (true)) x(g);
+select tst.ok(jsonb_array_length((:'client_lines_json')::jsonb -> 'cases') >= 11, 'T833 (the shared examples are there)');
+-- marked both ways with a price: a locked version still counts it (an older mark alone goes whole from a locked one, T199)
+select tst.ok(tst.t833_option('{"lines": [{"id": "a", "name": "SECRET", "group": "labor", "quantity": "1", "unit": "ea", "unitPriceCents": 500, "clientVisible": false, "bundled": true}]}', g) #>> '{lines,0,unitPriceCents}' = '500',
+              'T833 hidden and bundled, $5: in the sum, locked ' || g) from (values (false), (true)) x(g);
+
+-- an estimate from the draft to the signature
+select tst.co_fix('833', false, 0), tst.co_fix('933', false, 0);
+create function tst.t833_doc(p_optional boolean) returns jsonb language sql immutable as $$
+  select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', tst.co_id('833', '63'), 'name', 'Only',
+      'sections', '[{"id": "s1", "title": "Gutters"}, {"id": "s1b", "title": "SECRET crew", "parentId": "s1"}, {"id": "s2", "title": "SECRET wages"}]'::jsonb,
+      'lines', jsonb_build_array(
+        jsonb_build_object('id', tst.co_id('833', '71'), 'name', 'Gutter', 'group', 'material', 'quantity', '40', 'unit', 'ft', 'unitPriceCents', 1250, 'sectionId', 's1'),
+        jsonb_build_object('id', tst.co_id('833', '72'), 'name', 'SECRET screws', 'description', 'SECRET box', 'group', 'material', 'quantity', '3', 'unit', 'box', 'unitPriceCents', 1167, 'sectionId', 's1', 'bundled', true),
+        jsonb_build_object('id', tst.co_id('833', '73'), 'name', 'SECRET glue', 'group', 'material', 'quantity', '0.3333', 'unit', 'ea', 'unitPriceCents', 1005, 'sectionId', 's1b', 'bundled', true)
+          || case when p_optional then '{"optional": true, "selected": true}'::jsonb else '{}'::jsonb end,
+        jsonb_build_object('id', tst.co_id('833', '74'), 'name', 'SECRET helper', 'group', 'labor', 'quantity', '2.5', 'unit', 'h', 'unitPriceCents', 3333, 'sectionId', 's2', 'bundled', true,
+                           'source', '{"module": "gutters", "key": "SECRET"}'::jsonb)))),
+    'settings', '{"discount": {"kind": "pct", "value": 0.075}, "tax": {"enabled": true, "rateBps": 888, "ratePpm": 88750, "groups": {"service": false, "labor": false, "material": true}}, "deposit": {"kind": "pct", "bps": 1000}}'::jsonb)
+$$;
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (tst.co_id('833', '61'), tst.co_id('833', '01'), tst.co_id('833', '21'), tst.co_id('833', '22'), 'T833', tst.co_id('833', '12'));
+select tst.co_as('833', '12'); set role authenticated;
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, tax_enabled, tax_rate_bps, tax_rate_ppm, deposit_rule, calc_inputs)
+values (tst.co_id('833', '62'), tst.co_id('833', '01'), tst.co_id('833', '61'), 1, true, 888, 88750, '{"kind": "pct", "bps": 1000}', tst.t833_doc(true));
+insert into public.estimate_options (id, company_id, version_id, name, discount_mode, discount_value) values (tst.co_id('833', '63'), tst.co_id('833', '01'), tst.co_id('833', '62'), 'Only', 'pct', 750);
+insert into public.estimate_line_items (id, company_id, option_id, line_group, name, quantity, unit_price_cents, taxable, is_optional)
+select tst.co_id('833', x), tst.co_id('833', '01'), tst.co_id('833', '63'), g, n, q, p, g = 'material', o
+  from (values ('71', 'material', 'Gutter', 40, 1250, false), ('72', 'material', 'SECRET screws', 3, 1167, false), ('73', 'material', 'SECRET glue', 0.3333, 1005, true), ('74', 'labor', 'SECRET helper', 2.5, 3333, false)) v(x, g, n, q, p, o);
+update public.estimates set current_version_id = tst.co_id('833', '62') where id = tst.co_id('833', '61');
+-- the client could tick a line he cannot read: not sent
+select tst.fails_like(format('select public.send_estimate(%L)', tst.co_id('833', '61')), '%(bundled and optional)%', 'T833 bundled and optional at once: not sent');
+select tst.ok((select locked_at is null from public.estimate_versions where id = tst.co_id('833', '62')), 'T833 …the version stays open');
+update public.estimate_line_items set is_optional = false where id = tst.co_id('833', '73');
+update public.estimate_versions set calc_inputs = tst.t833_doc(false) where id = tst.co_id('833', '62');
+-- the document and the lines are compared one by one still
+update public.estimate_line_items set unit_price_cents = 1168 where id = tst.co_id('833', '72');
+select tst.fails_like(format('select public.send_estimate(%L)', tst.co_id('833', '61')), '%do not match%', 'T833 a bundled line with another price: not sent');
+update public.estimate_line_items set unit_price_cents = 1167 where id = tst.co_id('833', '72');
+select public.send_estimate(tst.co_id('833', '61')) as t833_token \gset
+reset role; reset request.jwt.claim.sub;
+create function tst.t833_page(p_token text, p_what text) returns void language plpgsql as $$
+declare r jsonb; o jsonb;
+begin
+  set local role anon;
+  r := public.portal_estimate(p_token);
+  reset role;
+  o := r #> '{doc,options,0}';
+  perform tst.ok(r ->> 'number' is not null and r::text not like '%SECRET%', format('T833 %s: no name, no section of a bundled line anywhere in the page: %s', p_what, r));
+  perform tst.ok(o -> 'sections' = '[{"id": "s1", "title": "Gutters"}, {"id": "s1b", "parentId": "s1"}, {"id": "s2"}]'::jsonb, format('T833 %s: the sections: %s', p_what, o -> 'sections'));
+  perform tst.ok((select jsonb_agg(l - 'id' order by n) from jsonb_array_elements(o -> 'lines') with ordinality x(l, n)) = '[
+      {"name": "Gutter", "group": "material", "quantity": "40", "unit": "ft", "unitPriceCents": 1250, "sectionId": "s1"},
+      {"name": "Other materials", "rest": true, "group": "material", "quantity": "1", "unit": "", "unitPriceCents": 3836, "sectionId": "s1"},
+      {"name": "Other labor", "rest": true, "group": "labor", "quantity": "1", "unit": "", "unitPriceCents": 8333}]'::jsonb, format('T833 %s: the lines: %s', p_what, o -> 'lines'));
+  -- the subsection's sum is in the section above it, taxed and discounted with it: 50000 + 3501 + 335; what the page adds up is what the server signs
+  perform tst.ok((select sum(app.doc_line_amount(l ->> 'quantity', l -> 'unitPriceCents')) from jsonb_array_elements(o -> 'lines') l)
+                 = (select t.subtotal from app.estimate_option_totals(tst.co_id('833', '62'), tst.co_id('833', '63'), '{}') t), format('T833 %s: the page adds up to the server''s subtotal', p_what));
+end $$;
+select tst.t833_page(:'t833_token', 'sent');
+set role anon;
+select public.portal_accept(:'t833_token', tst.co_id('833', '63'), '{}', 'T833 Client', 'M1 1 L2 2', true);
+reset role;
+select tst.t833_page(:'t833_token', 'signed');
+-- 50000 + 3501 + 335 + 8333; 7.5 %; 8.875 % of the materials less their part of the discount; 10 %
+select tst.ok((select (selection ->> 'subtotal', selection ->> 'discount', selection ->> 'tax', selection ->> 'total', selection ->> 'deposit') = ('62169', '4663', '4420', '61926', '6193')
+                 from public.estimate_approvals where estimate_id = tst.co_id('833', '61') and party = 'customer'),
+              'T833 signed for the whole sum: ' || (select selection::text from public.estimate_approvals where estimate_id = tst.co_id('833', '61') and party = 'customer'));
+
+-- the company's side: the office reads the names, a technician without prices — the names and the mark
+select tst.co_as('833', '12'); set role authenticated;
+select tst.ok((select calc_inputs = tst.t833_doc(false) || jsonb_build_object('terms', calc_inputs -> 'terms') from public.estimate_versions where id = tst.co_id('833', '62')), 'T833 the office keeps the document as it wrote it');
+reset role;
+set local session_replication_role = replica;
+update public.memberships set can_sign_contracts = false where user_id = tst.co_id('833', '13');
+set local session_replication_role = origin;
+select tst.co_as('833', '13'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(doc #> '{calc_inputs,options,0,lines,1}' = jsonb_build_object('id', tst.co_id('833', '72'), 'name', 'SECRET screws', 'description', 'SECRET box', 'group', 'material', 'quantity', '3', 'unit', 'box', 'sectionId', 's1', 'bundled', true)
+                 and not doc #> '{calc_inputs,options,0,lines,0}' ? 'bundled' and doc::text not like '%unitPriceCents%') from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician: the line, its mark, no price');
+reset role; select tst.co_as('933', '13'); set role authenticated;
+select tst.ok(not exists (select 1 from public.tech_estimate_versions(tst.co_id('833', '01'))), 'T833 a technician of another company: nothing');
+reset role; reset request.jwt.claim.sub;
+
+-- rule 18: client_doc_lines has the names — nobody calls it, nor the two that read it
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T833 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.client_doc_lines(jsonb, boolean)', 'app.client_option(jsonb)', 'app.client_doc(jsonb, boolean)', 'app.client_doc(jsonb)', 'app.version_lines_mismatch(uuid)']) f;
+rollback;
+\echo 'T833 a line with a price the client does not see by name: the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T834 (#5571 PR 3, migration 20261226740000): a change order's line of an estimate line kept from the client
+-- (`bundled`: its kind): he reads «Other materials / labor / services» with the sum, by the link and in the copy he signed; the sum and the tax are the same. Every name that
+-- must not go out has «SECRET» in it. Test prices.
+\set co_client_lines_json `cat :co_client_lines`
+begin;
+-- the shared examples: the same as the app's coClientLines (apps/mobile/test/changeOrderBundled5571.test.ts); what is shown makes the sum the document counts
+select tst.ok(got = c -> 'client' and got::text not like '%SECRET%'
+              and (select coalesce(sum(round((l ->> 'quantity')::numeric * (l ->> 'unitPriceCents')::numeric)), 0) from jsonb_array_elements(got) l) = (c ->> 'subtotal')::bigint
+              and (select n.amount from app.change_order_count(c, false, 0) n) = (c ->> 'subtotal')::bigint, format('T834 %s: %s', c ->> 'name', got))
+  from jsonb_array_elements((:'co_client_lines_json')::jsonb -> 'cases') c, lateral (select app.change_order_client_lines(c) as got) g;
+select tst.ok(jsonb_array_length((:'co_client_lines_json')::jsonb -> 'cases') >= 5, 'T834 (the shared examples are there)');
+-- the mark moves no cent: with it and without — the same sum and tax, and the document keeps it
+select tst.ok(a.amount = b.amount and a.tax = b.tax and a.amount = 13358 and a.doc #>> '{lines,0,bundled}' = 'material' and not b.doc #> '{lines,0}' ? 'bundled', format('T834 the sum %s, the tax %s', a.amount, a.tax))
+  from (select tst.co_line('a', '"3"', 1167, true) as m, tst.co_line('b', '"1"', 9500) as o) l,
+       lateral app.change_order_count(tst.co_doc(l.m || '{"bundled": "material"}', l.o), true, 102000) a, lateral app.change_order_count(tst.co_doc(l.m, l.o), true, 102000) b;
+
+-- by the link, signed, and the signed copy
+select tst.co_fix('834', true, 120000), tst.co_fix('934', true, 120000);
+select tst.co_as('834', '12'); set role authenticated;
+select public.change_order_save(tst.co_id('834', 'a1'), tst.co_id('834', '31'), tst.co_doc(tst.co_line('s', '"3"', 1167, false, 900) || '{"name": "SECRET screws", "bundled": "material"}', tst.co_line('g', '"1"', 5000)), 'Longer', 8501);
+select public.send_change_order(tst.co_id('834', 'a1')) ->> 'token' as t834_1 \gset
+select tst.ok((select doc #>> '{lines,0,name}' = 'SECRET screws' from public.change_orders where id = tst.co_id('834', 'a1')), 'T834 the office keeps the name');
+-- a technician: the mark with the line, no price
+reset role; select tst.co_as('834', '13'); set role authenticated;
+select tst.ok((select doc #> '{doc,lines,0}' = '{"id": "s", "name": "SECRET screws", "quantity": "3", "bundled": "material"}'::jsonb from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text),
+              'T834 a technician: the line, its mark, no price');
+-- whatever else the office's API puts into the key: the line stays hidden, its insides do not go to him (red before)
+reset role;
+create function pg_temp.mark834(p_mark jsonb) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update public.change_orders set doc = jsonb_set(doc, '{lines,0,bundled}', p_mark) where id = tst.co_id('834', 'a1');
+  perform set_config('session_replication_role', 'origin', true);
+  perform tst.co_as('834', '13'); set local role authenticated;
+  select doc #> '{doc,lines,0,bundled}' into r from public.tech_change_orders(tst.co_id('834', '01')) where id = tst.co_id('834', 'a1')::text;
+  reset role;
+  return r;
+end $$;
+select tst.ok(pg_temp.mark834(x -> 0) = x -> 1, format('T834 a technician: the mark %s', x))
+  from jsonb_array_elements('[[{"cost": 77, "note": "x"}, "service"], [["x"], "service"], ["cost 77", "service"], [true, "service"], ["labor", "labor"], [false, false], ["material", "material"]]'::jsonb) x;
+select tst.co_as('934', '13'); set role authenticated;
+select tst.ok(tst.cnt(format($q$select 1 from public.tech_change_orders(%L)$q$, tst.co_id('834', '01'))) = 0, 'T834 a technician of another company: nothing');
+reset role; reset request.jwt.claim.sub; set role anon;
+create function pg_temp.page834(p_tok text, p_what text) returns void language plpgsql as $$
+declare r jsonb := public.portal_change_order(p_tok);
+begin
+  perform tst.ok(r::text !~ 'SECRET|bundled' and (r ->> 'amount_cents')::bigint = 8501
+                 and (select string_agg((l ->> 'name') || ' ' || (l ->> 'unitPriceCents'), ', ' order by n) from jsonb_array_elements(r -> 'lines') with ordinality x(l, n)) = 'Item g 5000, Other materials 3501', format('T834 %s: %s', p_what, r));
+end $$;
+select pg_temp.page834(:'t834_1', 'sent');
+select public.portal_accept_change_order(:'t834_1', 'M1 1 L9 9', true, 8501, '2026-12-25', 'en');
+select pg_temp.page834(:'t834_1', 'signed');
+select tst.ok(public.portal_change_order(:'t834_1') #> '{signed_copy,lines}' = public.portal_change_order(:'t834_1') -> 'lines', 'T834 the signed copy: the lines he read');
+reset role;
+select tst.ok((select signed_copy::text !~ 'SECRET|bundled' from public.change_order_approvals where change_order_id = tst.co_id('834', 'a1')), 'T834 no name in the record of the signature');
+-- rule 18
+select tst.ok(not has_function_privilege(r, 'app.change_order_client_lines(jsonb)', 'execute'), 'T834 app.change_order_client_lines is not for ' || r) from unnest(array['anon', 'authenticated', 'public']) r;
+select tst.ok(not has_function_privilege('anon', 'public.tech_change_orders(uuid)', 'execute') and has_function_privilege('authenticated', 'public.tech_change_orders(uuid)', 'execute'), 'T834 the rights of tech_change_orders stand');
+rollback;
+\echo 'T834 a change order: a line kept from the client — the sum, never the name ok'
+
+-- ---------------------------------------------------------------- T835 (#5571 PR 4, migration 20261226760000): an estimate template keeps a line hidden from the client
+-- with its price (`bundled`): only true, only with a price, never «на выбор»; the office writes it, renames the template, a technician without prices reads the mark. Test prices.
+begin;
+select tst.co_fix('835', false, 0);
+create function tst.t835_doc(p_line jsonb) returns jsonb language sql immutable as $$
+  select jsonb_build_object('options', jsonb_build_array(jsonb_build_object('id', 'o1', 'name', 'Good',
+           'lines', jsonb_build_array('{"id": "l1", "name": "Shingles", "group": "material", "quantity": "1", "unit": "ea", "unitPriceCents": 12000}'::jsonb || p_line))),
+         'settings', '{"discount":null,"tax":{"enabled":false,"rateBps":0,"groups":{"service":true,"labor":true,"material":true}},"deposit":{"kind":"none"}}'::jsonb)
+$$;
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"bundled": true, "optional": false, "clientVisible": true}')),
+              'T835 a priced line hidden from the client is kept (red before the migration)');
+select tst.ok(coalesce(string_agg(x::text, '; '), '') = '', 'T835 refused: ' || coalesce(string_agg(x::text, '; '), ''))
+  from jsonb_array_elements('[{"bundled": false}, {"bundled": null}, {"bundled": "true"}, {"bundled": 1}, {"bundled": "material"}, {"bundled": true, "unitPriceCents": 0},
+                              {"bundled": true, "optional": true}, {"bundled": true, "clientVisible": false}, {"bundled": true, "rest": true}]'::jsonb) x where app.valid_estimate_template_doc(tst.t835_doc(x));
+select tst.ok(app.valid_estimate_template_doc(tst.t835_doc('{}')) and app.valid_estimate_template_doc(tst.t835_doc('{"optional": true}')) and app.valid_estimate_template_doc(tst.t835_doc('{"unitPriceCents": 0, "clientVisible": false}')),
+              'T835 a template without the key — as before');
+
+select tst.co_as('835', '12'); set role authenticated;
+insert into public.estimate_templates (id, company_id, name, doc) values (tst.co_id('835', '61'), tst.co_id('835', '01'), 'T835', tst.t835_doc('{"bundled": true}'));
+update public.estimate_templates set name = 'T835 renamed' where id = tst.co_id('835', '61');
+select tst.ok((select name = 'T835 renamed' and doc #> '{options,0,lines,0,bundled}' = 'true' and doc #>> '{options,0,lines,0,unitPriceCents}' = '12000' from public.estimate_templates where id = tst.co_id('835', '61')), 'T835 the office saves and renames it');
+select tst.fails(format('update public.estimate_templates set doc = tst.t835_doc(%L) where id = %L', '{"bundled": true, "optional": true}', tst.co_id('835', '61')), 'T835 hidden and «на выбор» — refused');
+reset role;
+select tst.co_as('835', '13'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(doc #> '{doc,options,0,lines,0,bundled}' = 'true' and doc::text not like '%unitPriceCents%') from public.tech_estimate_templates(tst.co_id('835', '01'))), 'T835 a technician: the mark, no price');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege('anon', 'app.valid_estimate_template_doc(jsonb)', 'execute') and has_function_privilege('authenticated', 'app.valid_estimate_template_doc(jsonb)', 'execute'), 'T835 the rights stand');
+rollback;
+\echo 'T835 a template keeps a line hidden from the client with its price ok'
+
+-- ---------------------------------------------------------------- T836 (#5588, migration 20261226720000): a service's webhook — the link's mark, the old link until the new one is used, every paid request
+begin;
+select tst.co_fix('836', false, 0), tst.co_fix('936', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('836', '71'), tst.co_id('836', '01'), 'T836 Thumbtack', 'marketplace'), (tst.co_id('936', '71'), tst.co_id('936', '01'), 'T936', 'marketplace');
+set local session_replication_role = origin;
+create temp table t836_tok (k text primary key, id uuid, token text) on commit drop;
+grant all on t836_tok to authenticated;
+-- the Edge Function's calls
+create function tst.t836_in(p_k text, p_key text, p_payload jsonb, p_kind text default 'webhook') returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  return public.intake_submit(p_kind, app.sha256_hex((select token from pg_temp.t836_tok where k = p_k)), p_key, app.sha256_hex(p_payload::text), null, p_payload, '{}');
+end $$;
+create function tst.t836_sig(p_k text, p_kind text) returns text language sql security definer set search_path = '' as $$
+  select public.intake_signal(app.sha256_hex((select token from pg_temp.t836_tok where k = p_k)), p_kind) ->> 'status';
+$$;
+create function tst.t836_tt(p_ref text, p_phone text, p_cost text, p_more jsonb default '{}') returns jsonb language sql immutable as $$
+  select jsonb_strip_nulls(jsonb_build_object('name', 'Maria Lopez', 'phone', p_phone, 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost)) || p_more;
+$$;
+create function tst.t836_kinds() returns text language sql security definer set search_path = '' as $$
+  select coalesce(string_agg(s.kind, ',' order by s.kind), '') from public.intake_signals s where s.company_id = tst.co_id('836', '01');
+$$;
+create function tst.t836_rotate(p_old text, p_new text, p_stop boolean) returns void language plpgsql as $$
+declare v_id uuid; v text;
+begin
+  select id into v_id from t836_tok where k = p_old;
+  v := case when p_stop is null then public.intake_endpoint_rotate(v_id) else public.intake_endpoint_rotate(v_id, p_stop) end ->> 'token';
+  insert into t836_tok values (p_new, v_id, v);
+end $$;
+select tst.co_as('836', '11'); set role authenticated;
+insert into t836_tok select 'k1', (r ->> 'id')::uuid, r ->> 'token' from public.intake_endpoint_create(tst.co_id('836', '01'), 'webhook', tst.co_id('836', '71')) r;
+insert into t836_tok select 'form', (r ->> 'id')::uuid, r ->> 'token' from public.intake_endpoint_create(tst.co_id('836', '01'), 'form', tst.co_id('836', '71')) r;
+reset role; reset request.jwt.claim.sub;
+insert into t836_tok values ('wrong', null, 'gxk_' || repeat('0', 64));
+
+-- 1. «the link works»
+select tst.ok(tst.t836_sig('wrong', 'message') = 'unknown' and tst.t836_sig('form', 'message') = 'unknown' and tst.t836_kinds() = '', 'T836 a wrong key, a form''s link: unknown, no mark');
+select tst.ok(tst.t836_in('wrong', 'e:0', '{"phone":"(626) 555-0836"}') ->> 'status' = 'unknown' and tst.t836_kinds() = '', 'T836 a lead by a wrong key: no mark');
+select tst.ok(tst.t836_sig('k1', 'message') = 'ok' and tst.t836_sig('k1', 'review') = 'ok' and tst.t836_sig('k1', 'junk') = 'ok' and tst.t836_kinds() = 'message,other,review', 'T836 a message, a review and an unknown event mark the link');
+select tst.ok(not exists (select 1 from public.leads where company_id = tst.co_id('836', '01')) and not exists (select 1 from public.intake_events where company_id = tst.co_id('836', '01')), 'T836 …and make no lead');
+update public.intake_signals set at = now() - interval '3 seconds' where company_id = tst.co_id('836', '01') and kind = 'message';
+update public.intake_signals set at = now() - interval '9 seconds' where company_id = tst.co_id('836', '01') and kind = 'review';
+update public.intake_endpoints set rotated_at = null where company_id = tst.co_id('836', '01');
+select tst.t836_sig('k1', 'message'), tst.t836_sig('k1', 'review');
+select tst.ok((select at = now() - interval '3 seconds' from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'message')
+          and (select at = now() from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'review'), 'T836 a mark is renewed once in 5 seconds, not at every request');
+select tst.ok(tst.t836_in('k1', 'e:z0', '{"name":"No contact"}') ->> 'status' = 'invalid' and tst.t836_kinds() = 'message,other,review,unknown', 'T836 nothing to make a lead of: refused as before, the mark is «unknown»');
+select tst.ok(tst.t836_in('k1', 'e:z1', '{"name":"Ann","phone":"(626) 555-0836"}') ->> 'status' = 'accepted' and tst.t836_kinds() = 'lead,message,other,review,unknown', 'T836 a lead of any service marks the link');
+
+-- what could not be read: a line in the journal without a word of it, a mark of its own, 100 a day, the limit of leads is not touched
+create function tst.t836_unread(p_key text, p_why text) returns text language sql security definer set search_path = '' as $$
+  select public.intake_submit('webhook', app.sha256_hex((select token from pg_temp.t836_tok where k = 'k1')), p_key, app.sha256_hex(p_key), null, '{}', jsonb_build_object('unread', p_why)) ->> 'reason';
+$$;
+delete from public.intake_signals where company_id = tst.co_id('836', '01');
+select tst.ok(tst.t836_unread('u:1', 'unknown_event') = 'unknown_event' and tst.t836_unread('u:1', 'unknown_event') = 'unknown_event' and tst.t836_unread('u:2', 'too_big') = 'too_big' and tst.t836_unread('u:3', 'not_json') = 'not_json'
+          and tst.t836_kinds() = 'unknown', 'T836 what was not read: marked as «unknown», not as «works»');
+select tst.ok((select count(*) = 3 and bool_and(status = 'invalid' and payload is null) from public.intake_events where company_id = tst.co_id('836', '01') and event_key like 'u:%'), 'T836 …a line each, no words of it');
+select tst.t836_unread('u:n' || i, 'unknown_event') from generate_series(1, 120) i \g /dev/null
+select tst.ok((select count(*) = 100 from public.intake_events where company_id = tst.co_id('836', '01') and event_key like 'u:%'), 'T836 …100 lines a day at most');
+update public.intake_endpoints set daily_limit = 5 where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_in('k1', 'e:z2', '{"name":"Ann","phone":"(626) 555-0836"}') ->> 'status' = 'merged', 'T836 …and they do not stop the leads');
+update public.intake_endpoints set daily_limit = 100 where id = (select id from t836_tok where k = 'k1');
+-- the lines nothing came of go after 30 days
+update public.intake_events set received_at = now() - interval '31 days' where company_id = tst.co_id('836', '01') and event_key in ('u:1', 'e:z1');
+insert into public.intake_events (company_id, endpoint_id, event_key, payload_hash, status, reason, received_at)
+  select company_id, id, 'e:oldflood', repeat('0', 64), 'rejected', 'flood', now() - interval '31 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1');
+select app.purge_intake_events();
+select tst.ok((select string_agg(event_key, ',' order by event_key) = 'e:z1,u:2' from public.intake_events where company_id = tst.co_id('836', '01') and event_key in ('u:1', 'u:2', 'e:z1', 'e:oldflood')), 'T836 refused and over-the-limit lines go after 30 days, a lead''s line and the fresh ones stay');
+update public.intake_events set received_at = now() where company_id = tst.co_id('836', '01') and event_key = 'e:z1';
+
+-- who reads the marks and the requests
+do $$
+declare r record;
+begin
+  for r in select * from (values ('836', '11', true), ('836', '12', true), ('836', '13', false), ('836', '15', false), ('936', '11', false)) v(co, who, sees) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.ok((select count(*) > 0 from public.intake_signals) = r.sees, format('T836 %s/%s sees the marks: %s', r.co, r.who, r.sees));
+    reset role;
+  end loop;
+end $$;
+reset request.jwt.claim.sub;
+select tst.ok(not has_table_privilege(r, t, p) , format('T836 %s has no %s on %s', r, p, t))
+  from unnest(array['anon', 'authenticated']) r, unnest(array['public.intake_signals', 'public.lead_provider_requests']) t, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p;
+select tst.ok(not has_table_privilege('anon', t, 'SELECT'), 'T836 anon reads no ' || t) from unnest(array['public.intake_signals', 'public.lead_provider_requests']) t;
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T836 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['public.intake_signal(text, text)', 'public.intake_submit(text, text, text, text, text, jsonb, jsonb)', 'app.intake_signal(text, text)', 'app.intake_hook_endpoint(text)',
+    'app.intake_add_request(uuid, uuid, text, text, bigint, uuid)', 'app.intake_fill_request(uuid, uuid, text, text, text, bigint)', 'app.purge_intake_events()', 'app.intake_lead(text, text, text, text, text, jsonb, jsonb)', 'app.intake_make_lead(public.intake_endpoints, uuid, jsonb, boolean)']) f;
+select tst.ok(has_function_privilege('service_role', 'public.intake_signal(text, text)', 'execute') and not has_function_privilege('anon', 'public.intake_endpoint_rotate(uuid, boolean)', 'execute')
+          and has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_valid_until', 'select') and not has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_token_hash', 'select'), 'T836 the rest of the rights');
+
+-- 2. a new link that keeps the old one
+do $$
+declare r record;
+begin
+  for r in select * from (values ('836', '12'), ('836', '13'), ('936', '11')) v(co, who) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.fails_like(format('select public.intake_endpoint_rotate(%L, false)', (select id from t836_tok where k = 'k1')), '%forbidden%', format('T836 %s/%s makes no new link', r.co, r.who));
+    reset role;
+  end loop;
+end $$;
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k1', 'k2', false);
+select tst.ok((select prev_valid_until = now() + interval '30 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 the owner reads until when the old link works');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_in('k1', 'e:o1', '{"name":"Old","phone":"(626) 555-0837"}') ->> 'status' = 'accepted' and tst.t836_sig('k1', 'message') = 'ok', 'T836 nothing by the new link yet: the old one works');
+select tst.ok((select bool_and(by_old_link) and count(*) = 2 from public.intake_signals where company_id = tst.co_id('836', '01') and kind in ('lead', 'message')), 'T836 …and the mark says it came by the old one');
+update public.intake_endpoints set prev_valid_until = now() + interval '3 days' where id = (select id from t836_tok where k = 'k1');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k2', 'k3', false);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k2', 'other') = 'unknown' and tst.t836_sig('k1', 'other') = 'ok', 'T836 changed again before its first request: the link that works is kept, not the one in the middle');
+select tst.ok((select prev_valid_until = now() + interval '3 days' from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 …and its term is not longer');
+select tst.ok(tst.t836_in('k3', 'e:n0', '{"name":"No contact"}') ->> 'status' = 'invalid' and tst.t836_sig('k1', 'message') = 'unknown' and tst.t836_in('k1', 'e:o2', '{"phone":"(626) 555-0838"}') ->> 'status' = 'unknown', 'T836 the first request by the new link ends the old one');
+select tst.ok((select not by_old_link from public.intake_signals where company_id = tst.co_id('836', '01') and kind = 'unknown'), 'T836 …its mark is the new one''s');
+select tst.ok((select prev_valid_until is null and prev_token_hash is null from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 …nothing of it is kept');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k3', 'k4', false);
+reset role; reset request.jwt.claim.sub;
+update public.intake_endpoints set prev_valid_until = now() - interval '1 second' where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown', 'T836 after 30 days the old link stops by itself');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k4', 'k4b', false);
+select tst.ok((select prev_valid_until < now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 changed again after that: the link in between was never used, it is not called a working one');
+update t836_tok set token = (select token from t836_tok where k = 'k4b') where k = 'k4';
+reset role; reset request.jwt.claim.sub;
+update public.intake_endpoints set prev_valid_until = now() + interval '1 day' where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k3', 'message') = 'ok', 'T836 (the old link works again for the next checks)');
+select tst.co_as('836', '11'); set role authenticated;
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_daily_limit => 100);
+select tst.ok((select prev_valid_until > now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 another setting does not touch the old link');
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_enabled => false);
+select public.intake_endpoint_set((select id from t836_tok where k = 'k1'), p_enabled => true);
+select tst.ok((select prev_valid_until = now() from public.intake_endpoints where id = (select id from t836_tok where k = 'k1')), 'T836 switched off and on: the old link has ended, and that is seen');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown', 'T836 …and does not work');
+update public.intake_endpoints set prev_valid_until = now() + interval '1 day' where id = (select id from t836_tok where k = 'k1');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k4', 'k5', true);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k3', 'message') = 'unknown' and tst.t836_sig('k4', 'message') = 'unknown' and tst.t836_sig('k5', 'message') = 'ok', 'T836 «stop at once»: neither the link before nor the one kept works');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('k5', 'k6', null);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_sig('k5', 'message') = 'unknown' and tst.t836_sig('k6', 'message') = 'ok', 'T836 today''s app: the old key stops at once');
+-- a key changed before this migration: its hash was kept for nothing, it must not come to life
+update public.intake_endpoints set prev_token_hash = app.sha256_hex((select token from t836_tok where k = 'k1')), prev_rotated_at = now() where id = (select id from t836_tok where k = 'k1');
+select tst.ok(tst.t836_sig('k1', 'message') = 'unknown', 'T836 a key changed before the migration stays dead');
+select tst.co_as('836', '11'); set role authenticated;
+select tst.t836_rotate('form', 'form2', false);
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select prev_valid_until is null and prev_token_hash = app.sha256_hex((select token from t836_tok where k = 'form')) and prev_rotated_at = now() from public.intake_endpoints where id = (select id from t836_tok where k = 'form')), 'T836 a form''s new link: as before');
+
+-- 3. a numbered request without a phone and an email
+select tst.ok(tst.t836_in('k6', 'e:tt:n1', tst.t836_tt('n1', null, '4550')) ->> 'status' = 'accepted' and tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000')) ->> 'status' = 'accepted', 'T836 no phone, no email, the service''s number: taken');
+select tst.ok((select count(*) = 2 and count(distinct id) = 2 and bool_and(parse_status = 'needs_review' and phone is null and customer_id is null and contact_name = 'Maria Lopez') from public.leads where company_id = tst.co_id('836', '01') and provider_ref in ('n1', 'n2')),
+              'T836 …to be checked; the same name is not the same person');
+select tst.ok(tst.t836_in('k6', 'e:n3', '{"name":"X","provider":"Bad Name!","provider_ref":"n3"}') ->> 'status' = 'invalid', 'T836 a name of a service not read and no contact: refused');
+
+-- 4. the second request of the same person
+create function tst.t836_cost(p_ref text) returns text language sql security definer set search_path = '' as $$
+  select format('%s %s', k.cost_cents, (select string_agg(q.provider_ref || ':' || coalesce(q.cost_cents::text, '-'), ',' order by q.provider_ref) from public.lead_provider_requests q where q.lead_id = r.lead_id))
+    from public.lead_provider_requests r left join public.lead_costs k on k.lead_id = r.lead_id where r.company_id = tst.co_id('836', '01') and r.provider_ref = p_ref;
+$$;
+select tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550'));
+select tst.ok(tst.t836_cost('p1') = '4550 p1:4550', 'T836 the first request: its price once: ' || tst.t836_cost('p1'));
+select tst.ok(tst.t836_in('k6', 'e:tt:p2', tst.t836_tt('p2', '747.555.0836', '3000')) ->> 'status' = 'merged', 'T836 the second request of the person: his open lead');
+select tst.ok(tst.t836_cost('p2') = '7550 p1:4550,p2:3000', 'T836 …its number and price are kept, the lead cost grew: ' || tst.t836_cost('p2'));
+select tst.t836_in('k6', 'e:tt:p2', tst.t836_tt('p2', '747.555.0836', '3000')), tst.t836_in('k6', 'e:other-key', tst.t836_tt('p2', '747.555.0836', '3000')), tst.t836_in('k6', 'e:other-key1', tst.t836_tt('p1', '747.555.0836', '4550'));
+select tst.ok(tst.t836_cost('p2') = '7550 p1:4550,p2:3000', 'T836 the same request again, by the same key or another: nothing twice');
+select tst.t836_in('k6', 'e:tt:p' || i, tst.t836_tt('p' || i, '747.555.0836', '100')) from generate_series(3, 7) i;
+select tst.ok(tst.t836_cost('p7') = '8050 p1:4550,p2:3000,p3:100,p4:100,p5:100,p6:100,p7:100'
+          and (select count(*) = 3 from public.activities a join public.lead_provider_requests r on r.lead_id = a.subject_id where r.provider_ref = 'p1' and r.company_id = tst.co_id('836', '01') and a.kind = 'intake'), 'T836 past three events a day the prices still count');
+select tst.t836_in('k6', 'e:tt:p8', tst.t836_tt('p8', '747.555.0836', 'free'));
+select tst.ok(tst.t836_cost('p8') like '8050 %,p8:-', 'T836 a price not read: the number is kept, no sum made up');
+select tst.ok((select l.parse_status = 'needs_review' from public.leads l join public.lead_provider_requests r on r.lead_id = l.id where r.provider_ref = 'p8' and r.company_id = tst.co_id('836', '01')), 'T836 …and the lead is to be checked');
+-- more than ten numbers of one person in a day: a person looks first
+select tst.t836_in('k6', 'e:tt:q' || i, tst.t836_tt('q' || i, '747.555.0836', '100')) from generate_series(1, 2) i;
+select tst.ok(tst.t836_in('k6', 'e:tt:q3', tst.t836_tt('q3', '747.555.0836', '100')) ->> 'status' = 'held' and tst.t836_cost('p1') like '8250 %', 'T836 the 11th number of a lead in a day waits, its price is not added: ' || tst.t836_cost('p1'));
+select tst.ok((select reason = 'lead_limit' and payload ->> 'provider_ref' = 'q3' from public.intake_events where company_id = tst.co_id('836', '01') and event_key = 'e:tt:q3'), 'T836 …with its fields, in the journal');
+select tst.co_as('836', '12'); set role authenticated;
+select tst.ok(public.intake_event_decide((select id from public.intake_events where event_key = 'e:tt:q3'), true) ->> 'status' = 'merged', 'T836 …the office takes it');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(tst.t836_cost('p1') like '8350 %', 'T836 …and it counts: ' || tst.t836_cost('p1'));
+delete from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref like 'q%';
+update public.lead_costs set cost_cents = 8050 where lead_id = (select lead_id from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref = 'p1');
+do $$
+begin
+  perform tst.co_as('836', '12'); set local role authenticated;
+  perform tst.ok((select count(*) = 8 from public.lead_provider_requests where provider_ref like 'p%'), 'T836 the office reads the requests and their prices');
+  reset role; perform tst.co_as('836', '13'); set local role authenticated;
+  perform tst.ok(not exists (select 1 from public.lead_provider_requests), 'T836 a technician does not');
+  reset role; perform tst.co_as('936', '11'); set local role authenticated;
+  perform tst.ok(not exists (select 1 from public.lead_provider_requests), 'T836 another company does not');
+  reset role;
+end $$;
+reset request.jwt.claim.sub;
+-- the same number in another company is its own
+insert into t836_tok values ('b', null, 'gxk_' || repeat('1', 64));
+insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id) values (tst.co_id('936', '01'), 'webhook', app.sha256_hex('gxk_' || repeat('1', 64)), '1111', tst.co_id('936', '71'));
+select tst.ok(tst.t836_in('b', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550')) ->> 'status' = 'accepted', 'T836 the same number in another company: taken');
+select tst.ok((select count(*) = 2 from public.lead_provider_requests where provider_ref = 'p1' and company_id in (tst.co_id('836', '01'), tst.co_id('936', '01'))), 'T836 the same number in another company: its own lead');
+-- a deleted lead and its request again (by another key): a new lead, its price once
+update public.leads set deleted_at = now() where company_id = tst.co_id('936', '01');
+select tst.ok(tst.t836_in('b', 'e:again', tst.t836_tt('p1', '(747) 555-0836', '4550')) ->> 'status' = 'accepted', 'T836 the lead was deleted, the request came again: taken');
+select tst.ok((select count(*) = 1 and bool_and(l.deleted_at is null) from public.lead_provider_requests r join public.leads l on l.id = r.lead_id where r.company_id = tst.co_id('936', '01')), 'T836 the lead was deleted, the request came again: the new lead''s');
+
+-- 5. the same number with other fields
+select tst.ok(tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550', '{"message":"edited"}')) ->> 'status' = 'merged'
+          and (tst.t836_in('k6', 'e:tt:p1', tst.t836_tt('p1', '(747) 555-0836', '4550', '{"message":"edited"}')) ->> 'repeat')::boolean, 'T836 the number of a request with other words: taken, once');
+select tst.ok((select count(*) = 1 and bool_and(e.status = 'merged' and e.payload ->> 'message' = 'edited' and e.lead_id = (select lead_id from public.lead_provider_requests where provider_ref = 'p1' and company_id = e.company_id))
+                 from public.intake_events e where e.company_id = tst.co_id('836', '01') and e.reason = 'key_reuse') and tst.t836_cost('p1') like '8050 %', 'T836 …one line in the journal by its lead, no price twice');
+-- …with what it lacked: an empty phone and price are filled in, once; what is there stays
+create function tst.t836_lead(p_ref text) returns text language sql security definer set search_path = '' as $$
+  select format('%s|%s|%s|%s', l.phone, (select string_agg(p.number, ',') from public.contacts c join public.contact_phones p on p.contact_id = c.id and p.deleted_at is null where c.lead_id = l.id), (select k.cost_cents from public.lead_costs k where k.lead_id = l.id), r.cost_cents)
+    from public.lead_provider_requests r join public.leads l on l.id = r.lead_id where r.company_id = tst.co_id('836', '01') and r.provider_ref = p_ref;
+$$;
+select tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', null, null));
+select tst.ok(tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', '(747) 555-0861', '2000')) ->> 'status' = 'merged' and tst.t836_lead('m1') = '(747) 555-0861|(747) 555-0861|2000|2000', 'T836 the phone and the price came later: ' || tst.t836_lead('m1'));
+select tst.t836_in('k6', 'e:tt:m1', tst.t836_tt('m1', '(747) 555-0999', '9000'));
+select tst.ok(tst.t836_lead('m1') = '(747) 555-0861|(747) 555-0861|2000|2000', 'T836 …another phone and price do not replace them: ' || tst.t836_lead('m1'));
+select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', null));
+insert into public.lead_costs (lead_id, company_id, cost_cents) select lead_id, company_id, 3500 from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref = 'm2';
+select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', '4000'));
+select tst.ok(tst.t836_lead('m2') = '(747) 555-0862|(747) 555-0862|3500|4000', 'T836 the office typed the price itself: it is not counted on top: ' || tst.t836_lead('m2'));
+select tst.ok(tst.t836_in('k6', 'e:z1', '{"name":"Bob","phone":"(626) 555-0840"}') ->> 'status' = 'invalid', 'T836 a plain webhook''s repeated key with another person: refused as before, never joined');
+select tst.ok(tst.t836_in('k6', 'e:z0', '{"name":"Now with a phone","phone":"(626) 555-0841"}') ->> 'status' = 'accepted', 'T836 what was refused and comes right is taken');
+-- …a person refused the first one: a person decides
+update public.intake_events set status = 'rejected', reason = 'by_hand', payload = null where company_id = tst.co_id('836', '01') and event_key = 'e:tt:n2';
+select tst.ok(tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000')) ->> 'status' = 'rejected' and tst.t836_in('k6', 'e:tt:n2', tst.t836_tt('n2', null, '1000', '{"message":"new"}')) ->> 'status' = 'held', 'T836 refused by hand: the same stays refused, a changed one waits for a person');
+
+-- 6. past ten days' worth: not taken, said so, and taken when it comes later
+update public.intake_endpoints set daily_limit = 1 where id = (select id from t836_tok where k = 'k1');
+select tst.ok(f ->> 'status' = 'rejected' and f ->> 'reason' = 'flood', 'T836 flood says its name: ' || f::text) from tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) f;
+select tst.ok(f ->> 'reason' = 'flood', 'T836 …and again when it comes again: ' || f::text) from tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) f;
+update public.intake_events set received_at = now() - interval '25 hours' where company_id = tst.co_id('836', '01') and reason is distinct from 'flood';
+select tst.ok(tst.t836_in('k6', 'e:tt:f1', tst.t836_tt('f1', '(747) 555-0850', '100')) ->> 'status' = 'accepted', 'T836 the limit is over: the lead is taken');
+select tst.ok((select count(*) = 1 and bool_and(status = 'accepted') from public.intake_events where company_id = tst.co_id('836', '01') and event_key = 'e:tt:f1'), 'T836 …one line in the journal');
+rollback;
+\echo 'T836 a service''s webhook: the link''s mark, the old link until the new one is used, every paid request ok'
+
+-- ---------------------------------------------------------------- T837 (#5582, migration 20261226780000): who a way in was made for — given when it is made, by the owner and the admin, never changed
+begin;
+select tst.co_fix('837', false, 0), tst.co_fix('937', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('837', '71'), tst.co_id('837', '01'), 'T837 Thumbtack', 'marketplace'), (tst.co_id('937', '71'), tst.co_id('937', '01'), 'T937', 'marketplace');
+update public.memberships set role = 'admin' where user_id = tst.co_id('837', '16');
+set local session_replication_role = origin;
+create temp table t837_ep (k text primary key, id uuid) on commit drop;
+grant all on t837_ep to authenticated;
+
+-- the owner and the admin make one with the mark; the call of the app of today makes one without it
+select tst.co_as('837', '11'); set role authenticated;
+insert into t837_ep select 'owner', (public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id')::uuid;
+insert into t837_ep select 'old', (public.intake_endpoint_create(p_company_id => tst.co_id('837', '01'), p_kind => 'webhook', p_source_id => tst.co_id('837', '71')) ->> 'id')::uuid;
+insert into t837_ep select 'null', (public.intake_endpoint_create(tst.co_id('837', '01'), 'form', tst.co_id('837', '71'), null) ->> 'id')::uuid;
+reset role;
+select tst.co_as('837', '16'); set role authenticated;
+insert into t837_ep select 'admin', (public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id')::uuid;
+select tst.ok((select string_agg(k.k || '=' || coalesce(e.made_for, '-'), ' ' order by k.k) = 'admin=thumbtack null=- old=- owner=thumbtack' and bool_and(not e.sms_consent_enabled) filter (where e.kind = 'webhook')
+                 from t837_ep k join public.intake_endpoints e on e.id = k.id), 'T837 the mark is where it was asked for, the SMS consent of these webhooks is off');
+
+-- a wrong mark, a form with a mark
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), k, tst.co_id('837', '71'), m), '%bad made_for%', format('T837 %s for «%s» is refused', k, m))
+  from (values ('webhook', 'zapier'), ('webhook', ''), ('webhook', 'Thumbtack'), ('form', 'thumbtack')) v(k, m);
+select tst.fails_like(format('select public.intake_endpoint_create(%L, null, %L, null)', tst.co_id('837', '01'), tst.co_id('837', '71')), '%bad kind%', 'T837 no kind is refused');
+
+-- a change and a new link keep the mark; nobody writes it past the function
+select public.intake_endpoint_set((select id from t837_ep where k = 'owner'), p_enabled => false, p_sms_consent_enabled => false, p_daily_limit => 50);
+select public.intake_endpoint_set((select id from t837_ep where k = 'old'), p_enabled => true);
+select public.intake_endpoint_rotate((select id from t837_ep where k = 'owner')), public.intake_endpoint_rotate((select id from t837_ep where k = 'admin'), false), public.intake_endpoint_rotate((select id from t837_ep where k = 'old'));
+select tst.ok((select string_agg(k.k || '=' || coalesce(e.made_for, '-'), ' ' order by k.k) = 'admin=thumbtack null=- old=- owner=thumbtack'
+                 from t837_ep k join public.intake_endpoints e on e.id = k.id), 'T837 switched, limited, made anew: the mark is the same');
+select tst.fails(format('update public.intake_endpoints set made_for = null where id = %L', (select id from t837_ep where k = 'owner')), 'T837 the admin does not write the mark');
+reset role; reset request.jwt.claim.sub;
+select tst.fails(format('update public.intake_endpoints set made_for = %L where id = %L', 'zapier', (select id from t837_ep where k = 'owner')), 'T837 the table refuses another word');
+select tst.fails(format('update public.intake_endpoints set made_for = %L where id = %L', 'thumbtack', (select id from t837_ep where k = 'null')), 'T837 the table refuses a form with the mark');
+
+-- the office, the technician, sales, another company; a source of another company
+do $$
+declare r record;
+begin
+  for r in select * from (values ('837', '12'), ('837', '13'), ('837', '15'), ('937', '11')) v(co, who) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack'), '%forbidden%', format('T837 %s/%s makes none', r.co, r.who));
+    perform tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71')), '%forbidden%', format('T837 %s/%s makes none by the old call', r.co, r.who));
+    perform tst.ok((select count(made_for) = 0 from public.intake_endpoints), format('T837 %s/%s reads no mark', r.co, r.who));
+    reset role;
+  end loop;
+end $$;
+select tst.co_as('837', '11'); set role authenticated;
+select tst.fails(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('937', '71'), 'thumbtack'), 'T837 a source of another company');
+-- ten at most, whichever call makes them
+select public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') from generate_series(1, 6);
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack'), '%too many ways in%', 'T837 the eleventh with the mark');
+select tst.fails_like(format('select public.intake_endpoint_create(%L, %L, %L)', tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71')), '%too many ways in%', 'T837 the eleventh by the old call');
+-- one is deleted: there is room again
+select public.intake_endpoint_set((select id from t837_ep where k = 'admin'), p_delete => true);
+select tst.ok((public.intake_endpoint_create(tst.co_id('837', '01'), 'webhook', tst.co_id('837', '71'), 'thumbtack') ->> 'id') is not null, 'T837 a deleted one leaves its place');
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T837 %s is not for %s', f, r))
+  from unnest(array['anon', 'public']) r, unnest(array['public.intake_endpoint_create(uuid, text, uuid)', 'public.intake_endpoint_create(uuid, text, uuid, text)']) f;
+select tst.ok(has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'select') and not has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'update')
+          and not has_column_privilege('authenticated', 'public.intake_endpoints', 'made_for', 'insert') and not has_column_privilege('anon', 'public.intake_endpoints', 'made_for', 'select')
+          and not has_column_privilege('authenticated', 'public.intake_endpoints', 'token_hash', 'select') and has_column_privilege('authenticated', 'public.intake_endpoints', 'prev_valid_until', 'select'), 'T837 the column is read only; the rest of the rights are as they were');
+rollback;
+\echo 'T837 who a way in was made for: given once, by the owner and the admin ok'
 
 \echo 'ALL TESTS PASSED'

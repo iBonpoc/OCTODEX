@@ -4,7 +4,7 @@
  * Ground `ov` with the hairline `bd`, radius `button` (a pressable one — one shape, #4694); the two presses have no divider between them. Rule 2: the colour is the
  * status' only — the alert is `status.warn.text` with the icon and the word.
  */
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 import { View } from "react-native";
 import { component, drawing, radius, size as sizes, space } from "@octo/design-tokens";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
@@ -52,8 +52,9 @@ export function SummaryPlate({
   return (
     <View
       testID={testID ? `${testID}-box` : undefined}
-      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
+      style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%", minHeight: h, ...({ userSelect: "none" } as object), borderRadius: radius.button, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}
     >
+      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 }}>
       {children ? (
       <Press
         testID={testID}
@@ -97,6 +98,7 @@ export function SummaryPlate({
           <T v="caption" w="semibold" tone="warn" numberOfLines={1}>{alert.text}</T>
         </Press>
       ) : null}
+      </View>
     </View>
   );
 }

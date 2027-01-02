@@ -10,7 +10,7 @@ import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
 import { useI18n, type DictKey, type Lang } from "@/i18n";
 import { expenseTitle, spentLabel } from "@/features/expenseAmount";
 import { Button, Segmented, StatusChip } from "@/ui/controls";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
@@ -74,6 +74,8 @@ export default function Money() {
     );
   };
 
+  const fh = useFilterHeader({ search: { value: q }, searchA11y: t("tpl.searchIn", { x: t("nav.expenses") }), testID: "expenses" });
+
   return (
     <Screen
       // «Расходы» only: invoices are a section of their own, /invoice (founder 07.11, spec 31 §7а)
@@ -81,12 +83,12 @@ export default function Money() {
       help={help}
       hintKey="money"
       back={back}
-      headerIcons={[{ icon: "plus", a11y: t("money.newExpense"), testID: "expense-new", onPress: () => router.push("/expense/new") }]}
+      headerIcons={[...(db.expenses.length ? fh.icons : []), { icon: "plus", a11y: t("money.newExpense"), testID: "expense-new", onPress: () => router.push("/expense/new") }]}
     >
       {db.expenses.length === 0 ? <Empty icon="wallet" title={t("money.expenses")} /> : null}
       {db.expenses.length ? (
         <View style={{ gap: space[3] }}>
-          <FilterBar<string> items={[]} value="" onChange={() => undefined} search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchExpenses") }} />
+          <FilterBar<string> header={fh.state} items={[]} value="" onChange={() => undefined} search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchExpenses") }} />
           {shown.length === 0 ? <Empty icon="search" title={t("card.emptyFilter")} /> : null}
           {/* the month's total once, as a line; the days are the groups with their sums (P23: one total, not «Расходы · $X» over «Ноябрь · $X») */}
           <GroupedList testID="expenses-list">

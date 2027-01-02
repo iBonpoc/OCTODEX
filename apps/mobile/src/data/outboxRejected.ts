@@ -10,7 +10,8 @@
  */
 import type { Op } from "@/cloud/ops";
 import { createdBy, createdOf, isMoneyOp } from "./outboxDeps";
-import { mineOf, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
+import { changesClient } from "./estimateClient";
+import { mineOf, sameRun, REJECTED_KEY, sameOwner, type Owner, type OwnedItem } from "./outboxOwner";
 import { MONEY_KINDS } from "./syncLink";
 import type { RejectedEstimateEdit } from "./rejectedEstimateCopy";
 import { isUnreadOrder, laterOrderOps, type PoOp } from "./purchaseOrderVersion";
@@ -33,6 +34,8 @@ export type RejectedWhat = "deposit" | "invoice" | "payment" | "expense" | "modu
  */
 export const REJECT_REASONS = {
   estimate_lines_mismatch: "sync.stuck.reason.estimateLines",
+  // #5571: our own name, told by the server's message (HIDDEN_CHOICE): a line both hidden from the client and «на выбор клиента»
+  estimate_hidden_choice: "sync.stuck.reason.hiddenChoice",
   // #1147 (migration 20261112030000): the client signed on the phone another total than the estimate has now
   estimate_total_mismatch: "sync.stuck.reason.estimateTotalChanged",
   // #5381 (migration 20261226485000): …another version than the one sent now, the total may be the same
@@ -141,10 +144,14 @@ export const REJECT_REASONS = {
 export type RejectReason = keyof typeof REJECT_REASONS;
 /** the server's words of the void it refuses for a credit (test creditWithinJobMoneyWords reads them from the migration) */
 export const PAID_BY_CREDIT = "was paid by another job's credit";
+/** what app.version_lines_mismatch calls such a line in its refusal (test hiddenChoiceRefusal reads it from the migration) */
+export const HIDDEN_CHOICE = "bundled and optional";
 /** a refused signature (estimate.sign, estimate.approve): the client's signature was not kept — take it again (review #415 №4) */
 const SIGNED_KINDS: readonly string[] = ["estimate.sign", "estimate.approve"];
 export const rejectReasonKey = (reason: RejectReason, kind?: string) =>
-  reason === "estimate_lines_mismatch" && kind && SIGNED_KINDS.includes(kind) ? ("sync.stuck.reason.estimateLinesSigned" as const) : REJECT_REASONS[reason];
+  kind && SIGNED_KINDS.includes(kind) && (reason === "estimate_lines_mismatch" || reason === "estimate_hidden_choice")
+    ? (reason === "estimate_hidden_choice" ? ("sync.stuck.reason.hiddenChoiceSigned" as const) : ("sync.stuck.reason.estimateLinesSigned" as const))
+    : REJECT_REASONS[reason];
 /** #5152, #5245: the copy of these edits goes to the client of the lead now, not to the one in the edits (copyPlaceOf) */
 export const copyMoves = (r: Pick<RejectedOp, "reason">): boolean => r.reason === "estimate_not_saved" || r.reason === "estimate_client_changed";
 export const rejectReasonOf = (hint: unknown): RejectReason | undefined =>
@@ -164,12 +171,16 @@ export interface RejectedOp {
   labelKey?: string;
   /** a refusal we can explain (REJECT_REASONS): the card says why in our words */
   reason?: RejectReason;
+  /** #5571: …and the server's own reason where `reason` says only what was not done (estimate_not_saved): the editor says what to change */
+  cause?: RejectReason;
   /** the server's text, kept for support; never shown (our own words on the card, review #259) */
   error: string;
   at: string;
   /** what = price (#1913): the group whose price someone changed first, the item it was written through, the price the
    *  person meant (the screen offers «Поставить $X» — a new write against the price the server has now) */
   groupPrice?: { group: string; itemId: string; mineCents: number; placeholder: boolean };
+  /** #5618: the cards of this estimate's earlier refused saves this one was made over: it holds what they hold and takes their place */
+  over?: string[];
   /** #2478: an estimate's save refused because the client signed meanwhile — the edits, for «Сделать копию» */
   estimateEdit?: RejectedEstimateEdit;
   /** #4601: a client's edit refused because another phone changed the client first — kept for «Сохранить мои» (rejectedClientEdit) */
@@ -295,8 +306,38 @@ export function rejectedOf(item: OwnedItem, error: string, now: number, who: Own
   // saved comes and is counted anew; any other refusal is remembered for this version of the estimate (`autoRefused`), never tried in a circle
   if (item.op.k === "estimate.save" && item.op.auto) return null;
   const card = cardOf(item, error, now, who, hint);
+  if (card && item.op.k === "estimate.save" && item.over) return { ...card, over: item.over };
   const form = card && formOf(item.op);
   return form ? { ...card, form } : card;
+}
+/** #5618: in the id of a refused estimate save's card — after it the save's own id: what another save held is never taken off by this one's */
+const ONE = "~";
+/** the id of a card without the save's own part: whose estimate it is (features/estimate/autosave.refusedSaves) */
+export const cardRecordId = (id: string): string => id.split(ONE)[0]!;
+/**
+ * #5618: a save of an estimate is refused — the person's later saves of it still in the queue were made over it (each carries the whole estimate):
+ * marked, so that the card of one of them takes the place of this one's. Not marked — not known to hold these edits: both cards stay. A change of
+ * the client (`gone` — what left the queue with it) has its own chain (estimateClient.dropClientSave): what is left behind it was made from another
+ * client's lines. One sent again from a card was not on the screen: nothing typed since was made over it (sameRun)
+ */
+export function madeOver(items: readonly OwnedItem[], item: OwnedItem, cards: readonly string[], who: Owner | null, gone: readonly OwnedItem[] = []): OwnedItem[] {
+  const op = item.op;
+  if (op.k !== "estimate.save" || !cards.length || changesClient(op) || gone.some((x) => changesClient(x.op))) return items as OwnedItem[];
+  const at = op.doc?.savedAt ?? "";
+  const mine = new Set(mineOf(items, who).filter((x) => x.op.k === "estimate.save" && x.op.id === op.id && x.id !== item.id && sameRun(x, item) && !!at && (x.op.doc?.savedAt ?? "") >= at).map((x) => x.id));
+  return mine.size ? items.map((x) => (mine.has(x.id) ? { ...x, over: [...new Set([...(x.over ?? []), ...(item.over ?? []), ...cards])] } : x)) : (items as OwnedItem[]);
+}
+/** whose estimate a card of a refused save is */
+const estimateOf = (r: RejectedOp): string => (r.again?.op.k === "estimate.save" ? r.again.op.id : undefined) ?? /^\/estimate\/([^/?]+)$/.exec(r.href)?.[1] ?? cardRecordId(r.id);
+/** #5618: the save time of the document a card keeps — which save it was (features/estimate/autosave.ownCard) */
+export const savedAtOf = (r: Pick<RejectedOp, "again" | "estimateEdit">): string | undefined => (r.again?.op.k === "estimate.save" ? r.again.op.doc : r.estimateEdit?.doc)?.savedAt;
+/** what a card of a refused estimate save holds, as one text; none — another card, or one that holds more than the save (a deposit made after it) */
+function editsOf(r: RejectedOp): string | undefined {
+  const op = r.again && !r.again.rest?.length && r.again.op.k === "estimate.save" ? r.again.op : undefined;
+  const e = op ?? r.estimateEdit;
+  if (r.kind !== "estimate.save" || !e?.doc) return undefined;
+  const { savedAt: _s, ...doc } = e.doc;
+  return JSON.stringify([!!op, estimateOf(r), e.title, e.customerId, e.propertyId, e.leadId ?? null, e.templateId ?? null, doc, e.costs ?? {}]);
 }
 function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, hint?: unknown): RejectedOp | null {
   const op = item.op;
@@ -304,14 +345,14 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
   const base = { id: item.id, ...(owner ? { owner } : {}), kind: op.k, error, at: new Date(now).toISOString() };
   const again = againOf(op, error, hint);
   if (again) {
-    const own = op.k === "estimate.save" || op.k === "estimate.add" ? `est-${op.id}` : op.k === "task.save" ? `task-${op.task.id}` : item.id;
+    const own = op.k === "estimate.save" ? `est-${op.id}${ONE}${item.id}` : op.k === "estimate.add" ? `est-${op.id}` : op.k === "task.save" ? `task-${op.task.id}` : item.id;
     return { ...base, id: `trash-${owner?.userId ?? "x"}-${own}`, what: "change", href: "/settings/trash", labelKey: AGAIN_TITLE[op.k as keyof typeof AGAIN_TITLE], reason: hint as RejectReason, again };
   }
   // a send refused for a reason we can explain: the estimate is back to a draft on the server, the card says why
-  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : rejectReasonOf(hint);
+  const reason = hint === "invoice_has_payments" && error.includes(PAID_BY_CREDIT) ? "invoice_paid_by_credit" : hint === "estimate_lines_mismatch" && error.includes(HIDDEN_CHOICE) ? "estimate_hidden_choice" : rejectReasonOf(hint);
   // (estimate.sign sends first: a quick estimate signed on site — the client's signature is not lost silently, review №1)
   // estimate.approve (the client signs on site / by link) sends first too (review #415 №3)
-  if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && reason === "estimate_lines_mismatch") return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
+  if ((op.k === "estimate.send" || op.k === "estimate.sign" || op.k === "estimate.approve") && (reason === "estimate_lines_mismatch" || reason === "estimate_hidden_choice")) return { ...base, what: "estimate", href: `/estimate/${op.id}`, reason };
   // #1147: the client signed on the phone another total than the server's — a refusal for good (22023, never retried);
   // the card says the estimate changed and the client signs again
   if ((op.k === "estimate.sign" || op.k === "estimate.approve") && (reason === "estimate_total_mismatch" || reason === "estimate_version_changed")) return { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signatureLost", reason };
@@ -332,9 +373,9 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
       ...(op.templateId ? { templateId: op.templateId } : {}), doc: op.doc, ...(op.costs ? { costs: op.costs } : {}), ...(changed && op.base ? { base: op.base } : {}),
     };
     // #5245: another client there — the same card, its words say so
-    if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
-    // #5152: one card per estimate (each save carries the whole of it); a new one is not on the server — its lead or client opens
-    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit };
+    if (reason === "estimate_client_changed") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}${ONE}${item.id}`, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.editsNotSaved", reason, estimateEdit };
+    // #5152: a new one is not on the server — its lead or client opens
+    if (!changed && reason !== "estimate_signed_meanwhile") return { ...base, id: `est-${owner?.userId ?? "x"}-${op.id}${ONE}${item.id}`, what: "estimate", href: op.base ? `/estimate/${op.id}` : op.leadId ? `/lead/${op.leadId}` : `/client/${op.customerId}`, labelKey: op.base ? "est.rej.editsNotSaved" : "est.rej.notSaved", reason: "estimate_not_saved", estimateEdit, ...(reason ? { cause: reason } : {}) };
     return changed
       ? { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.changedMeanwhile", reason: "estimate_changed_meanwhile", estimateEdit }
       : { ...base, what: "estimate", href: `/estimate/${op.id}`, labelKey: "est.rej.signedMeanwhile", reason: "estimate_signed_meanwhile", estimateEdit };
@@ -519,10 +560,11 @@ export function keepRejected(prev: readonly RejectedOp[], rej: RejectedOp, now: 
   const list = freshRejected(prev, now);
   const old = list.find((x) => x.id === rej.id);
   const replaced = (x: RejectedOp) => x.id === rej.id || ((!!rej.orderEdit || !!rej.orderUndone) && isOrderCard(x) && !x.orderUndone && x.href === rej.href && (sameOwner(x.owner ?? null, rej.owner ?? null) || (!x.owner && !rej.owner)));
-  // #5505: a later save over the same version carries the earlier one's edits too — one card. Another version under it — they are not in it: both stay
-  const [a, b] = [rej.estimateEdit?.base, (x: RejectedOp) => x.estimateEdit?.base];
-  const earlier = (x: RejectedOp) => !!a && b(x)?.versionId === a.versionId && b(x)?.rowVersion === a.rowVersion && rej.reason === "estimate_changed_meanwhile" && x.reason === rej.reason && x.href === rej.href && sameOwner(x.owner ?? null, rej.owner ?? null);
-  return [...list.filter((x) => !replaced(x) && !earlier(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
+  // #5618: this save was made over the refused one, or the very same edits are refused again — nothing of that card is only there
+  const edits = editsOf(rej);
+  const mine = (x: RejectedOp) => (!x.owner && !rej.owner) || sameOwner(x.owner ?? null, rej.owner ?? null);
+  const held = (x: RejectedOp) => mine(x) && (!!rej.over?.includes(x.id) || (!!edits && editsOf(x) === edits));
+  return [...list.filter((x) => !replaced(x) && !held(x)), old && isOrderCard(old) ? withOrderBefore(old, rej) : overCard(old, rej)];
 }
 function withOrderBefore(old: RejectedOp, rej: RejectedOp): RejectedOp {
   const [a, b] = [old.orderUndone, rej.orderUndone];

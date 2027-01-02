@@ -10,10 +10,17 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const vis = (sel) => p.locator(sel).locator("visible=true");
+  // «No price»: a service of the price list that has a price, at $0 here — forgotten (#5571)
+  await h.go("/today");
+  const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  raw.db.catalog.push({ id: "i5147", kind: "service", name: "No price", unit: "ea", priceCents: 1000 });
+  await h.seed("octo.db.v5", raw);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 8; i++) await line.addCustom(h, `Line ${i}`, 10);
-  await line.addCustom(h, "No price", 0);
+  await line.addCatalog(h, "No price", "No price");
+  await vis('[data-testid^="est-price-"] input').first().fill("0");
+  await line.fold(h);
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
@@ -26,20 +33,22 @@ exports.run = async (h) => {
 
   /* the menu of a long press */
   const first = vis('[data-testid^="est-line-"]').first();
+  // #5495: the page goes to the options card a few moments after «Добавить вариант» (a frame and two measures; late on a loaded
+  // machine). Waited for by what it brings: the card's top under the header — before it the card is above the window
+  await p.waitForFunction(() => {
+    const e = [...document.querySelectorAll('[data-testid="est-variants"]')].find((x) => x.offsetParent);
+    const y = e?.getBoundingClientRect().top;
+    return y > 0 && y < innerHeight / 2;
+  }, null, { timeout: 6000 });
   await first.scrollIntoViewIfNeeded();
-  // the new variant's glide is over: a press that a scroll runs under is no long press
-  await p.waitForFunction((e) => new Promise((r) => { let was = null, n = 0; const f = () => { const y = e.getBoundingClientRect().y; n = y === was ? n + 1 : 0; was = y; n >= 30 ? r(true) : requestAnimationFrame(f); }; f(); }), await first.elementHandle(), { timeout: 6000 });
   const b = await first.boundingBox();
-  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581). Only the way to the state this spec is
-  // about: on a loaded machine one press may be lost (26.12, 1 of 6 under load), then it is made again
+  // the long press of a mouse (#5381: nothing is lifted by a row's body; a finger's hold — 53581). One press: a page that moves
+  // under it cancels it, and the wait above is what keeps the page still
   await p.mouse.move(b.x + b.width / 3, b.y + b.height / 2);
-  for (let i = 0; ; i++) {
-    await p.mouse.down();
-    const open = await menu.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
-    await p.mouse.up();
-    if (open) break;
-    h.expect(i < 2, "a long press opens the line's menu");
-  }
+  await p.mouse.down();
+  const open = await menu.first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+  await p.mouse.up();
+  h.expect(open, "a long press opens the line's menu");
   await pressEscUntilClosed(p, menu.first());
   await pick(0);
   await noMenu("«Good»: no line menu by itself");
@@ -47,7 +56,7 @@ exports.run = async (h) => {
   await noMenu("back to «Better»: the held line opens no menu again");
 
   /* the jump of a banner */
-  await tid("est-problems").click({ position: { x: 60, y: 22 } });
+  await tid("est-problems-action").getByRole("button").click();
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   // the jump is over when the cursor is in the price (the page glides first): measured earlier, its own glide reads as a move
   await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid^="est-price-"]'), null, { timeout: 4000 });

@@ -3,6 +3,7 @@
  * of the main lists, shared with the lists behind the «Today» figures. Same facts, same amount, same status — only the screen's
  * own actions (status picker, call result, reply) are passed in by the screen that has them.
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
 import { paymentWayName } from "@/features/payments/payWays";
 import { joinAddress } from "@/features/properties";
@@ -89,7 +90,7 @@ export function LeadListCard({ l, density, showResp, onStatus, onContact, onRepl
         email: l.phone ? undefined : l.email,
         addr,
         src: `${sourceName(db, l.sourceId)}${cost}`,
-        svc: l.service ?? l.message,
+        svc: leadWordsShort(l, db.catalog) || undefined,
         resp: showResp ? memberName(db, l.assigneeId, t) : undefined,
         next: task ? [task.title, task.dueAt ? day(task.dueAt) : ""].filter(Boolean).join(" · ") : undefined,
       }}

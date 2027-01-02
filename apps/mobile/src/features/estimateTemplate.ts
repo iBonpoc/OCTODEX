@@ -3,17 +3,17 @@
  * Core, trade-agnostic. All money math goes through @octo/estimating-engine (rule 8): this file only picks prices
  * (current catalog, else the template's) and never sums anything itself.
  */
-import { DEFAULT_TAX, parseQty, sectionIdOk, type CustomLine, type CustomOption, type TaxSettings } from "@octo/estimating-engine";
+import { DEFAULT_TAX, isBundled, parseQty, sectionIdOk, type CustomLine, type CustomOption, type TaxSettings } from "@octo/estimating-engine";
 import type { CatalogItem, DB, Estimate, EstimateDoc, EstimateTemplate } from "@/data/types";
 import type { DictKey } from "@/i18n";
 import { madeUpCostOf, type StarterEstimate } from "@/modules/registry";
 import { keepCosts } from "./access";
 import { catalogMatch, propertyCount } from "./catalogMatch";
 import { canEditTemplates, stableUuid } from "./checklist";
-import { lineOpen, noPriceMark, unpricedLine, MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
+import { lineOpen, noPriceMark, unpricedLine, MAX_OPTIONS, catalogUnitCost, catalogUnitPrice, clientSectionsOf, markedHidden, nameHidden, mainOption, newDoc, nextOptionName, normalizeDoc, optionTotals, uid } from "./estimateDoc";
 
 /** The keys of a template line the server takes (app.valid_estimate_template_doc); a module's `source` never rides along */
-type TemplateLine = Pick<CustomLine, "id" | "name" | "description" | "group" | "quantity" | "unit" | "unitPriceCents" | "unitCostCents" | "catalogItemId" | "optional" | "selected" | "clientVisible" | "sectionId">;
+type TemplateLine = Pick<CustomLine, "id" | "name" | "description" | "group" | "quantity" | "unit" | "unitPriceCents" | "unitCostCents" | "catalogItemId" | "optional" | "selected" | "clientVisible" | "bundled" | "sectionId">;
 
 /** text the server takes: no control characters, at most `n` characters (never half an emoji: by code points) */
 // eslint-disable-next-line no-control-regex
@@ -40,14 +40,16 @@ function templateLine(l: CustomLine, withCost: boolean, keepIds = false): Templa
   };
   if (l.description) out.description = Array.from(l.description).slice(0, 2000).join("");
   if (l.catalogItemId) out.catalogItemId = l.catalogItemId;
-  if (l.optional) {
+  // #5571: what the client does not see he cannot choose — the server takes the two together nowhere
+  const kept = isBundled(l) || (markedHidden(l) && !l.optional);
+  if (l.optional && !kept) {
     out.optional = true;
     out.selected = false;
   }
-  // #1232: its section, and «hidden from the client» — only at $0 (the engine and the server: a priced line is visible)
+  // #1232: its section, and «hidden from the client» — `clientVisible: false` at $0, `bundled` with a price (#5571)
   if (sectionIdOk(l.sectionId)) out.sectionId = l.sectionId;
   // hidden as the phone reads it (false, or «false» / 0 written by another copy) — always a boolean false to the server
-  if (markedHidden(l) && l.unitPriceCents === 0) out.clientVisible = false;
+  if (out.unitPriceCents === 0) { if (nameHidden(l)) out.clientVisible = false; } else if (kept) out.bundled = true;
   // who does not see costs sends no key: the server then keeps what it had (spec 07 §11, E3b duty)
   if (withCost && l.unitCostCents !== undefined) out.unitCostCents = l.unitCostCents;
   return out;
@@ -136,6 +138,8 @@ export function validTemplateDoc(doc: EstimateDoc, costs: Record<string, number>
       // a boolean or none (the server's jsonb_typeof); false only at $0
       if (l.clientVisible != null && typeof l.clientVisible !== "boolean") return false;
       if (l.clientVisible === false && l.unitPriceCents !== 0) return false;
+      // #5571: hidden with its price — only `true`, only with a price, never the client's to choose
+      if ("bundled" in l && l.bundled !== undefined && (l.bundled !== true || l.unitPriceCents === 0 || l.optional === true)) return false;
       if (l.sectionId != null && !sectionIdOk(l.sectionId)) return false;
     }
   }
@@ -167,6 +171,16 @@ export interface FromTemplate {
  */
 export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Record<string, number>, costsVisible: boolean, fromModule = false, hidden: readonly string[] = [], tax: TaxSettings = DEFAULT_TAX): FromTemplate {
   const checkPrice: string[] = [];
+  /** kept in the template hidden with a price (31.12–01.01): a new estimate hides no line with a price — shown, and said on the row */
+  const shown: string[] = [];
+  const seen = (l: CustomLine, was: CustomLine): CustomLine => {
+    if (!isBundled(was)) return l;
+    const { bundled: _b, ...rest } = l;
+    // no price now and it is not a forgotten one: an expense of ours, hidden at $0
+    if (!rest.unitPriceCents && !rest.source) return { ...rest, clientVisible: false };
+    shown.push(l.id);
+    return rest;
+  };
   const options: CustomOption[] = tpl.options.map((o) => ({
     ...o,
     id: uid(),
@@ -182,25 +196,29 @@ export function fromTemplate(tpl: EstimateDoc, catalog: CatalogItem[], costs: Re
         if (it && it.kind !== "kit") {
           // #5516: a line hidden in the template stays hidden at $0 — a price the catalog has got since is not shown (nor billed) to the client
           line.unitPriceCents = markedHidden(l) ? 0 : catalogUnitPrice(it);
-          if (np && !line.unitPriceCents) line.source = mark;
+          // (#5571: hidden with a price that is in the list no more, and it is no expense: said and not sent — its sum would be lost in silence)
+          if ((np || (isBundled(l) && catalogUnitCost(it) === undefined)) && !line.unitPriceCents) line.source = mark;
           // the catalog's cost is today's; none there — the one the template keeps (#5516)
           const cost = catalogUnitCost(it) ?? costs[l.id];
           if (costsVisible && cost !== undefined) line.unitCostCents = cost;
-          return line;
+          return seen(line, l);
         }
         checkPrice.push(id);
       } else if ((fromModule && !l.unitPriceCents) || hidden.includes(l.id) || np) checkPrice.push(id); // a module's starter: a line its catalog lacked (§12 №3); a company's own $0 line is meant
-      if (np) line.source = mark;
+      if (np || (isBundled(l) && !line.unitPriceCents)) line.source = mark; // (#5571: hidden, its price was not given to this person — the same)
+      // #5571: «проверьте цену» is this screen's word; the line keeps its own («Нет цены» after the save too); with a known cost it is an
+      // expense whose item was deleted from the list — $0 is meant
+      else if (checkPrice.includes(id) && !line.unitPriceCents && !markedHidden(l) && !(costs[l.id]! > 0)) line.forgot = true;
       const cost = costs[l.id];
       if (costsVisible && cost !== undefined) line.unitCostCents = cost;
-      return line;
+      return seen(line, l);
     }),
   }));
   // normalizeDoc on every entrance of a document (Р3 п.2)
   // the tax never comes from a template (founder 12.11; spec 39 §11.9 п.3, DS §8.7): it is the company's setting (`tax`, #5154), off
   // while it is not given — the client's total is then the sum of the lines
   const made = normalizeDoc({ options, settings: { ...tpl.settings, tax: { ...tax, groups: { ...tax.groups } } }, ...(tpl.note ? { note: tpl.note } : {}) });
-  return { doc: made.doc, checkPrice, unhidden: made.unhidden };
+  return { doc: made.doc, checkPrice, unhidden: [...shown, ...made.unhidden] };
 }
 
 /** what «Добавить из шаблона…» brought into an estimate: «Вернуть» takes out only these (DS §8.13, §15.2) */

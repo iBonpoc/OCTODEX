@@ -7,6 +7,7 @@
  * Business rules are only called: money through the engine (clientMoneyOf, contractStatement in nextStep), rights (canSeeGateCode,
  * canSeeClientMoney), statuses (invoiceChip, estView, jobStatusView, leadStatusView), the stores' mutations with «Отменить».
  */
+import { leadWordsShort } from "@/features/lead/leadWords";
 import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, cashOr, foreignJob, isForeign } from "@/features/foreignDeal";
 import { paymentWayName } from "@/features/payments/payWays";
@@ -53,6 +54,7 @@ import {
   clientMainStep,
   clientNextStep,
   clientNowOf,
+  clientOpenEstimates,
   clientStateOf,
   clientTileKeys,
   clientToBill,
@@ -179,8 +181,8 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
   // the jobs going on that no row above speaks of (no visit ahead) — never lost from the overview
   const shownJobs = new Set([...ahead, ...needStep].map((v) => v.jobId));
   const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && !shownJobs.has(j.id));
-  // what moves with the client and has no row elsewhere on this page: an estimate with him or a draft, a lead just come
-  const waiting = f.now?.kind === "waiting" || f.now?.kind === "draft" ? f.now.estimate : undefined;
+  // what moves with the client and has no row elsewhere on this page: the estimates with him and the drafts (#5570), a lead just come
+  const open = clientOpenEstimates(r.estimates);
   const lead = f.now?.kind === "lead" ? f.now.lead : undefined;
   const openTasks = r.tasks.filter((x) => !x.doneAt);
   const toggleTask = (x: (typeof openTasks)[number]) => {
@@ -210,22 +212,28 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
         <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
           {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
         </ListGroup>
-        <ListGroup separate title={t("proto.client.now")} testID="client-ov-now">
-          {waiting ? (
+        <ListGroup
+          separate
+          title={t("proto.client.now")}
+          // the technician has no «Сметы» section to go to
+          all={open.all && office ? { label: t("ov5570.allEstimates", { n: open.all }), onPress: () => onSection("estimates"), testID: "client-estimates-all" } : undefined}
+          testID="client-ov-now"
+        >
+          {open.rows.map((e) => (
             <GroupRow
-              key={waiting.id}
-              testID={`client-ov-estimate-${waiting.id}`}
-              {...estimateRow(waiting, f.office ? isForeign(waiting) ? cashOr(true, 0, moneyWhole) : estimateSum(waiting, moneyWhole, t) : "", { status: estView(waiting).s, label: t(estView(waiting).l) }, words)}
-              onPress={() => router.push(`/estimate/${waiting.id}`)}
+              key={e.id}
+              testID={`client-ov-estimate-${e.id}`}
+              {...estimateRow(e, office ? isForeign(e) ? cashOr(true, 0, moneyWhole) : estimateSum(e, moneyWhole, t) : "", { status: estView(e).s, label: t(estView(e).l) }, words)}
+              onPress={() => router.push(`/estimate/${e.id}`)}
             />
-          ) : null}
+          ))}
           {lead ? (
             <GroupRow
               key={lead.id}
               testID={`client-ov-lead-${lead.id}`}
               lead={{ icon: OBJECT_ICON.lead }}
               title={t("proto.client.leadFrom", { source: sourceName(db, lead.source) })}
-              subtitle={[ago(lead.receivedAt), lead.service].filter(Boolean).join(" · ")}
+              subtitle={[ago(lead.receivedAt), leadWordsShort(lead, db.catalog)].filter(Boolean).join(" · ")}
               subtitleLines={2}
               chevron
               onPress={() => router.push(`/lead/${lead.id}`)}
@@ -404,10 +412,10 @@ export function useClientVisitRow(f: ClientFacts) {
   );
 }
 
-export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: string }) {
+/** the tech's «Работы»: his own visits; he plans none (the office plans them on a job) */
+export function ClientVisits({ f }: { f: ClientFacts }) {
   const { t } = useI18n();
   const { db, r } = f;
-  const [picking, setPicking] = useState(false);
   // #3072 (design + crm review of #3060): «Впереди» and «Прошли» apart, each visit with its status (icon + word), all its people;
   // the row (design review): the job is the title, «вс, 29 нояб. · 1:00–3:00 PM · Alex, Dmitry» the line, the status on the right
   // crm review #3072: an open visit (missed, late, signed and waiting for payment) never sinks into «Прошли» — the past is the closed
@@ -416,20 +424,10 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
   const open = f.visits.filter(isOpenVisit);
   const { ahead, needStep } = splitOpenVisits(open, (v) => visitMissed(v, db.members, Date.now(), companyTz(db.company)));
   const past = f.visits.filter((v) => !open.includes(v)).sort((a, b) => b.start.localeCompare(a.start));
-  const planner = f.role === "director" || f.role === "dispatcher";
-  const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
-  // a visit is planned on a job (docs/specs/03): one open job — its schedule; several — which one; none — a new job for the client
-  const plan = () => {
-    if (live.length === 1) return router.push(`/job/schedule?jobId=${live[0]!.id}` as Href);
-    if (!live.length) return router.push((customerId ? `/job/new?customerId=${customerId}&then=schedule` : "/job/new?then=schedule") as Href);
-    setPicking(true);
-  };
   const row = useClientVisitRow(f);
-  const add = planner ? <ActionRow testID="client-visit-plan" label={t("c3072.plan")} icon="plusCircle" onPress={plan} /> : null;
   return (
     <View style={{ gap: space[4] }} testID="client-visits">
-      {f.visits.length === 0 ? <Empty icon="calendar" title={t("prop.noVisits")} action={add ?? undefined} /> : null}
-      {f.visits.length ? add : null}
+      {f.visits.length === 0 ? <Empty icon="calendar" title={t("prop.noVisits")} /> : null}
       {f.visits.length ? (
         <GroupedList>
           {/* #3022 / #3060: each record its own frame (DS §5.5) */}
@@ -444,16 +442,6 @@ export function ClientVisits({ f, customerId }: { f: ClientFacts; customerId?: s
           </ListGroup>
         </GroupedList>
       ) : null}
-      <Sheet visible={picking} onClose={() => setPicking(false)} title={t("c3072.pickJob")}>
-        <View testID="client-visit-pick">
-          {live.map((j) => (
-            <View key={j.id} testID={`client-visit-pick-${j.id}`}>
-              <ListRow title={j.title || j.number || t("cc.kind.job")} subtitle={[j.number, placeName(db, j)].filter(Boolean).join(" · ")} left={<Icon name="wrench" />} onPress={() => { setPicking(false); router.push(`/job/schedule?jobId=${j.id}` as Href); }} />
-            </View>
-          ))}
-          <ActionRow testID="client-visit-pick-new" label={t("c3072.newJob")} icon="plusCircle" onPress={() => { setPicking(false); router.push((customerId ? `/job/new?customerId=${customerId}&then=schedule` : "/job/new?then=schedule") as Href); }} />
-        </View>
-      </Sheet>
     </View>
   );
 }
@@ -465,7 +453,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
   const visitRowOf = useClientVisitRow(f);
   if (f.role === "tech") {
     // the tech: his own visits only (client-card.html §7 «Работы» → «Выезды»)
-    return <ClientVisits f={f} customerId={c.id} />;
+    return <ClientVisits f={f} />;
   }
   const live = r.jobs.filter((j) => !j.cancelledAt && j.status !== "done");
   const closed = r.jobs.filter((j) => j.status === "done" || j.cancelledAt);
@@ -519,7 +507,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
               testID={`client-lead-${l.id}`}
               lead={{ icon: OBJECT_ICON.lead }}
               title={objectTitle("lead", t(OBJECT_WORD.lead), l.number)}
-              subtitle={[l.service ?? l.name, day(l.receivedAt)].filter(Boolean).join(" · ")}
+              subtitle={[leadWordsShort(l, db.catalog) || l.name, day(l.receivedAt)].filter(Boolean).join(" · ")}
               status={{ status: leadStatusView[l.status].status, label: t(leadStatusView[l.status].label) }}
               onPress={() => router.push(`/lead/${l.id}`)}
             />

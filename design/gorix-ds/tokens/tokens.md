@@ -26,6 +26,7 @@
 | `c.acc` | `#E2C15E` | `#E2C15E` |
 | `c.onAcc` | `#1C1A12` | `#1C1A12` |
 | `c.accEdge` | `#7A6418` | `#7A6418` |
+| `c.focus` | `#7A6418` | `#E2C15E` |
 | `c.accText` | `#5E4C0C` | `#E2C15E` |
 | `c.tint` | `rgba(226,193,94,0.30)` | `rgba(226,193,94,0.16)` |
 | `c.tint2` | `rgba(226,193,94,0.50)` | `rgba(226,193,94,0.20)` |
@@ -67,6 +68,8 @@
 | `c.drawing.photoAim.mark` | `#FF0000` | `#FF0000` |
 | `c.drawing.photoAim.edge` | `#FFFFFF` | `#FFFFFF` |
 | `c.drawing.photoAim.shade` | `#000000` | `#000000` |
+| `c.drawing.pickFlash.mark` | `#B5433E` | `#D65B55` |
+| `c.drawing.pickFlash.edge` | `#FFFFFF` | `#FFFFFF` |
 | `c.drawing.story.0` | `#0B6290` | `#7FD4FF` |
 | `c.drawing.story.1` | `#A81E6C` | `#FF90C6` |
 | `c.drawing.story.2` | `#5B3FD6` | `#C0A2FE` |
@@ -265,6 +268,7 @@
 | `motion.spinnerDelayMs` | 300 |
 | `motion.actionTimeoutMs` | 10000 |
 | `motion.toastArmMs` | 300 |
+| `motion.stepArmMs` | 500 |
 | `motion.tabJumpGuardMs` | 1000 |
 | `motion.chartStagger` | 40 |
 | `motion.durBrand` | 1600 |
@@ -303,6 +307,7 @@
 | `breakpoint.phone` | 0 |
 | `breakpoint.tablet` | 820 |
 | `breakpoint.desktop` | 1280 |
+| `breakpoint.phoneSide` | 480 |
 
 ## Раскладка (`layout`)
 
@@ -359,6 +364,16 @@
 | `component.tip.touchIgnoreMs` | 800 |
 | `component.fab` | 52 |
 | `component.dockBtn` | 40 |
+| `component.toolbar.word` | 11 |
+| `component.toolbar.wordCol` | 10 |
+| `component.toolbar.wordLine` | 12 |
+| `component.toolbar.wordTrack` | -0.02 |
+| `component.toolbar.pic` | 24 |
+| `component.toolbar.cell` | 56 |
+| `component.toolbar.bar.w` | 24 |
+| `component.toolbar.bar.h` | 3 |
+| `component.toolbar.bar.r` | 2 |
+| `component.toolbar.mark` | 7 |
 | `component.tapeTick` | 16 |
 | `component.sheetRadius` | 24 |
 | `component.modalW` | 380 |
@@ -442,6 +457,7 @@
 | `component.toastFlickVelocity` | 0.5 |
 | `component.toastRing` | 2 |
 | `component.backMax` | 220 |
+| `component.guidePictureMax` | 390 |
 | `component.crumbMax` | 160 |
 | `component.dimOpacity` | 0.45 |
 | `component.menuW` | 240 |
@@ -511,6 +527,9 @@
 | `component.roundButton.header` | 40 |
 | `component.roundButton.card` | 32 |
 | `component.roundButton.quick` | 44 |
+| `component.banner.radius` | 12 |
+| `component.banner.icon` | 20 |
+| `component.banner.row` | 56 |
 | `component.buttonRow.h` | 58 |
 | `component.buttonRow.narrow` | 480 |
 | `component.buttonRow.twoRowsFromScale` | 1.15 |

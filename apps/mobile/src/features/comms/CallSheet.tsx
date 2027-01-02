@@ -11,6 +11,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { Divider, ListRow } from "@/ui/surfaces";
 import { CALL_OUTCOME, CALL_OUTCOMES, callPlaces, callPlacesAtClient, callReady, peopleOfSubject } from "./comms";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * «Записать звонок» (docs/specs/20 §5, §7; 13 §2.1.1): to whom (a lead or a client; the technician — his job or lead),
@@ -120,7 +121,9 @@ function CallSheetBody({ preset, onClose, visible, onExited }: { preset: CallPre
         <Field label={t("w6.call.note")}>
           <TextField type="note" value={note} onChangeText={setNote} placeholder={t("w6.call.notePh")} />
         </Field>
-        <Button label={t("w6.call.save")} icon="check" variant="primary" full disabled={!ok} onPress={save} />
+        <SheetFooter>
+          <Button label={t("w6.call.save")} variant="primary" full disabled={!ok} onPress={save} />
+        </SheetFooter>
       </View>
     </Sheet>
   );

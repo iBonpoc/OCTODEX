@@ -19,12 +19,14 @@ exports.run = async (h) => {
   // С3 + С1
   await h.go("/lead/new");
   await tid("field-name").waitFor({ timeout: 8000 });
-  await tid("field-phone-hint").waitFor({ timeout: 3000 });
   h.expect(!(await tid("field-phone").innerText()).includes("*"), "С1: no «*» on the phone");
   h.expect((await tid("field-name").innerText()).includes("*"), "С1: «*» on the name");
+  // #5091: the email is under «Ещё»
+  h.expect((await p.getByTestId("field-email").count()) === 0, "С1: the email is folded");
+  await tid("new-lead-more").click();
   const top = async (id) => (await tid(id).boundingBox()).y;
-  const [yName, yPhone, yEmail, yHint] = [await top("field-name"), await top("field-phone"), await top("field-email"), await top("field-phone-hint")];
-  h.expect(yName < yPhone && yPhone < yEmail && yEmail < yHint, `С1: name, phone, email, the words under the pair (${[yName, yPhone, yEmail, yHint].map(Math.round)})`);
+  const [yName, yPhone, yEmail] = [await top("field-name"), await top("field-phone"), await top("field-email")];
+  h.expect(yName < yPhone && yPhone < yEmail, `С1: name, phone, email (${[yName, yPhone, yEmail].map(Math.round)})`);
   await input("field-name").fill("Eve Emailonly");
   await input("field-phone").fill("(626) 55");
   await tid("lead-save").click();
@@ -36,7 +38,6 @@ exports.run = async (h) => {
   await tid("field-email-error").waitFor({ timeout: 3000 });
   h.expect(!((await h.db()).leads ?? []).some((l) => l.name === "Eve Emailonly"), "С3: a wrong email — nothing saved");
   await input("field-email").fill("eve.only@example.com");
-  h.expect((await p.getByTestId("field-phone-hint").count()) === 0, "С1: the words of the group are gone");
   await tid("lead-save").click();
   await has((k) => JSON.parse(localStorage.getItem(k) || "null")?.db?.leads?.some((l) => l.email === "eve.only@example.com"), KEY);
   await p.reload();
@@ -115,7 +116,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c-e2e-5400");
   await tid("ue-tech-no-address").waitFor({ timeout: 8000 });
   await line.addCustom(h, "Gutter cleaning", "250");
-  await tid("ue-save").click();
+  await line.save(h);
   await tid("ue-tech-no-address").waitFor({ timeout: 3000 });
   h.expect((await sheetStreet().count()) === 0, "С7: the tech gets no address form");
   h.expect((await p.getByText(/составит офис/).locator("visible=true").count()) === 0, "С7: one message, not two");

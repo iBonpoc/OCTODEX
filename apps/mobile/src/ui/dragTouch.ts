@@ -75,10 +75,13 @@ if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.addE
         on.removeEventListener("touchmove", stop);
         on.removeEventListener("touchend", done);
         on.removeEventListener("touchcancel", done);
+        // the element has left the page under the finger (Esc put it away, #5559): its `touchend` comes here only, the window does not hear it
+        if (spent && end.type === "touchend" && end.cancelable) end.preventDefault();
         // every finger is up: nothing is held, whatever the drag said (a page that never scrolls again is worse than any drag)
         if (!(end as TouchEvent).touches.length) {
           held = false;
           claim = null;
+          spent = false;
         }
       };
       on.addEventListener("touchmove", stop, { passive: false });
@@ -87,7 +90,7 @@ if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.addE
     },
     { capture: true, passive: true },
   );
-  // on the window, not on the touched element: a menu may take that element off the page under the finger
+  // on the window: a touch that began on any element still on the page (one that has left it — `done` above)
   window.addEventListener(
     "touchend",
     (e) => {

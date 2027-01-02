@@ -48,9 +48,8 @@ exports.run = async (h) => {
   await p.mouse.up();
   await skipLength(p);
   await fitAll(p);
-  // #4161: the compass stands as soon as there is a line
-  await tid("draw-north").waitFor({ timeout: 5000 });
-  h.expect(true, "a line drawn: the compass stands, not turned");
+  // #5523: the compass comes with the turn
+  h.expect((await tid("draw-north").count()) === 0, "a line drawn, not turned: no compass");
 
   // two fingers about the middle turn ~50° (past the 10° threshold, clear of the 90° snap), then let go
   const mid = [b.x + b.width / 2, b.y + b.height / 2];
@@ -76,8 +75,9 @@ exports.run = async (h) => {
   h.expect(true, `С1 the view ${lay?.toFixed(1)}°, the needle ${nd?.toFixed(1)}° — it points to the drawing's north`);
   await h.shot("compass");
 
-  // С2: pressed — on to the next side counter-clockwise: from ~50° that is north up; the compass stays (#4161)
+  // С2: pressed — north up, the short way; the compass goes (#5523)
   await tid("draw-north").getByRole("button").click();
-  await until(async () => Math.abs((await layerDeg()) ?? 99) < 0.5, "С2 pressed: the view is at 0° (the next side), the compass stays");
-  h.expect((await tid("draw-north").count()) === 1, "С2: the compass stays");
+  await until(async () => Math.abs((await layerDeg()) ?? 99) < 0.5, "С2 pressed: the view is at 0°");
+  await p.getByTestId("draw-north").waitFor({ state: "detached", timeout: 5000 });
+  h.expect(true, "С2: north up — the compass is gone");
 };

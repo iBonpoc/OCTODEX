@@ -173,6 +173,9 @@ export const motion = {
   /** app-only: «Отменить» on a toast ignores taps this long after it shows — the second tap of a double tap
    *  must not undo what the first one made (reduced motion shows the toast at once, under the finger) */
   toastArmMs: 300,
+  /** #5562 (rule 5): a button for money or for good that comes up where the finger has just pressed («Далее» → «Вернуть») takes no
+   *  press for this long: the second tap of a double one never reaches it */
+  stepArmMs: 500,
   /** app-only (DS §14.1, #5132): a tab press waits for the native side, and the stack stays without its slide, no longer than this, ms —
    *  a guard, not a length anyone sees (both usually end within a frame or two) */
   tabJumpGuardMs: 1000,
@@ -232,7 +235,7 @@ export const component = {
   field: { h: 40, phone: 44 },
   /** #3430 (founder 02.12, #3478 «подпись поля уезжает вверх»; «делаем 44», «смещение должно уходить за поле»): the label sits inside
    *  the field and, on focus / value, goes onto the frame's top line at `labelScale`; the frame is cut under it with `notchPad` of air
-   *  each side; the focus frame `focusW` wide (`ink`, not `acc`: `acc` on `in` is 1.27:1 in the light theme). The field keeps 44 / 40. */
+   *  each side; the focus frame `focusW` wide, in the theme colour `focus`. The field keeps 44 / 40. */
   floatField: { labelScale: 0.75, notchPad: 4, focusW: 2 },
   chip: { h: 24, px: 10 },
   /** DS §12.12: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
@@ -251,6 +254,10 @@ export const component = {
   tip: { fs: 13, px: 8, py: 4, radius: radius.tip, max: 220, gap: 6, /** mouse events this soon after a touch are the browser's emulation of the tap, not a mouse */ touchIgnoreMs: 800 },
   fab: 52,
   dockBtn: 40,
+  /** the canvas toolbar that folds out (DS §19а, #5559): an option's `word` 11 on a line `wordLine` 12 (`wordTrack`, em) under its picture's place `pic` high —
+   *  the one word of the app under 12: the longest one («Corrugated») stands whole in the plate's 60, and the whole name is said in the plate above;
+   *  `bar` — the storey's colour under «Эт N»; `mark` — the corner on a cell whose press folds the row out */
+  toolbar: { word: 11, /** a column at a side of the screen is 60 inside: «Corrugated» with its frame stands at this size only */ wordCol: 10, wordLine: 12, wordTrack: -0.02, pic: 24, /** an option: the picture and its word in one square, the frame round both */ cell: 56, bar: { w: 24, h: 3, r: 2 }, mark: 7 },
   /** a module's tape measure: px between two marks, 1/16″ or 1 mm — stretched over a real tape so a finger can hit a mark (founder 13.11.2026, #1315: «чуть растянутая, ничего страшного») */
   tapeTick: 16,
   sheetRadius: radius.sheet,
@@ -357,6 +364,8 @@ export const component = {
   toastRing: 2,
   /** widest "‹ Parent" back button in a header */
   backMax: 220,
+  /** DS §8.14 «шаг с картинкой» (#5582): a picture of another site is drawn at most this wide — a phone's own width */
+  guidePictureMax: 390,
   /** widest crumb in the header trail ("Today › Clients › …"); longer names end with "…" */
   crumbMax: 160,
   /** dimmed element: disabled control, day outside the shown month */
@@ -419,6 +428,8 @@ export const component = {
   timeSlot: { timeW: 44, interval: 26, notch: 8, meridiem: 6, meridiemLine: 4.5, meridiemShift: 1, meridiemLg: 8, meridiemLineLg: 6, meridiemShiftLg: 1 },
   /** round buttons (DS §12.12): 40 in the header (on a `surf` card), `card` 32 inside a card, `quick` 44 in the quick-actions row with a 12 caption */
   roundButton: { header: 40, card: 32, quick: 44 },
+  /** #5562 (founder 31.12, DS Б9): `Banner` — corners 12 inside a card too (§6.1а, named exception), the mark 20, the row ~56 */
+  banner: { radius: 12, icon: 20, row: 56 },
   /** #4892: `ButtonRow` — a row of 3–4 tiles (icon 22 over the word 12/600): the visible height; on a narrow row (< `narrow`) with a bigger system text (≥ `twoRowsFromScale`) — two rows of two */
   buttonRow: { h: 58, narrow: 480, twoRowsFromScale: 1.15 },
   /** the phone's tab bar (DS §12.12): 56 (`size.tabbarH`) + the bottom zone; the icon `icon` 22 over the word 12; the top `fade` 18 fades into `tab` */
@@ -489,7 +500,8 @@ export const component = {
 } as const;
 
 /* ---------- breakpoints (HANDOFF: 390 / 820 / 1280) ---------- */
-export const breakpoint = { phone: 0, tablet: 820, desktop: 1280 } as const;
+/** `phoneSide` — a window wider than high and not higher than this is a phone on its side (#5523: phones are 360–440 there; a laptop 1280 × 800 is not one) */
+export const breakpoint = { phone: 0, tablet: 820, desktop: 1280, phoneSide: 480 } as const;
 /** sidePanel — the right column of a card on 1280 and the list panel (DS §5.2 Н-16; = component.panelW) */
 export const layout = { contentMax: 1200, formMax: 560, sidePanel: 360, gridCols: { phone: 1, tablet: 2, desktop: 3 } } as const;
 
@@ -539,6 +551,9 @@ export interface ThemeColors {
   onAcc: string;
   /** palette A: the frame of an accent fill without text (a chosen day, a chip) where the fill alone is < 3:1 to the ground — light theme */
   accEdge: string;
+  /** «where I am now» (#5562, founder 31.12, question 73): the frame of the field with the cursor and of the block opened by a press —
+   *  the yellow `acc` in the dark theme; the dark yellow `accEdge` in the light one (`acc` on `in` is 1.27:1). An error frame wins. */
+  focus: string;
   /** palette A: the accent as text or a link on a card (the fill colour is too light for text on the light theme) */
   accText: string;
   /** DS §12.12: the accent as a quiet tone (16 % / 30 %) — a chosen day, the nearest interval, a not-main yellow: never a second fill */
@@ -575,7 +590,7 @@ export interface ThemeColors {
   /** the drawing canvas only (founder О3, 07.11.2026 — the one exception to «colour only for status»): a node, and the
    *  storeys 1..4 of a drawn line, always with the label «эт N»; ≥ 3:1 to the canvas (bg) in both themes */
   drawing: { node: string; /** the aim of a point put on a photo (#3557, founder 25.12.2026: «кружок ярко красный очень ярко»), the same in both themes: the mark, its light edge and
-   *  the dark one round it — over any photo one of the three is ≥ 3:1 */ photoAim: { mark: string; edge: string; shade: string }; story: readonly [string, string, string, string]; part: PartColors };
+   *  the dark one round it — over any photo one of the three is ≥ 3:1 */ photoAim: { mark: string; edge: string; shade: string }; /** what was just picked on the drawing lights red once (#5521, founder 30.12.2026: «красным морганием»; «слишком долго моргает и красный сильно яркий»): a muted red; its light edge — over a dark photo and the pink storey */ pickFlash: { mark: string; edge: string }; story: readonly [string, string, string, string]; part: PartColors };
   /** a module's tape measure only: `value` — the number or fraction right under the tape's centre, red and bold (founder 01.12.2026,
    *  #3319: «не красная полосочка… значения просто краснели и становились жирными»; the 5th exception of rule 2) = `status.bad.text`
    *  of the theme, ≥ 4.5:1 to the tape; no red line on the tape (was `needle`, 23.11, #2412). The yellow pill under the tape
@@ -632,6 +647,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     onAcc: "#1C1A12",
     // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow main button has its dark edge in both themes
     accEdge: "#7A6418",
+    focus: "#E2C15E",
     accText: "#E2C15E",
     tint: "rgba(226,193,94,0.16)",
     tint2: "rgba(226,193,94,0.20)",
@@ -664,7 +680,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#5E3E40", text: "#FF817A", on: "#FF9A95" },
       neutral: { fill: "#3A3C42", text: "#B9BCC4", on: "#EEEFF1" },
     },
-    drawing: { node: "#F4F5F7", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
+    drawing: { node: "#F4F5F7", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#D65B55", edge: "#FFFFFF" }, story: ["#7FD4FF", "#FF90C6", "#C0A2FE", "#F0D2BC"], part: { ds: "#8FE86A", fitting: "#F4F5F7", guard: "#F4F5F7", remove: "#B3B6BE" } },
     tape: { value: "#FF817A" },
   },
   light: {
@@ -688,6 +704,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     acc: "#E2C15E",
     onAcc: "#1C1A12",
     accEdge: "#7A6418",
+    focus: "#7A6418",
     // v2 #6E5A12 → darker: the secondary button's yellow words on the cell `surf2` and the tab's word need ≥ 4.5:1 (was 4.2)
     accText: "#5E4C0C",
     tint: "rgba(226,193,94,0.30)",
@@ -717,7 +734,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },
       neutral: { fill: "#CDCEC8", text: "#3E4147", on: "#17181B" },
     },
-    drawing: { node: "#111215", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
+    drawing: { node: "#111215", photoAim: { mark: "#FF0000", edge: "#FFFFFF", shade: "#000000" }, pickFlash: { mark: "#B5433E", edge: "#FFFFFF" }, story: ["#0B6290", "#A81E6C", "#5B3FD6", "#401E0B"], part: { ds: "#1F5A12", fitting: "#111215", guard: "#111215", remove: "#42454B" } },
     tape: { value: "#B10011" },
   },
 };
@@ -849,6 +866,26 @@ export const print = {
     sigDateMm: 26,
     boxMm: 4,
   },
+  /**
+   * #5555 (DS §19.2а): a module's drawing over the photo of the house — the client's page, on /p/ and on paper, the same in both themes. The storeys and the
+   * downspout are the canvas's own light colours (`themes.dark.drawing`) — no second set: they are seen over a photo because each has the dark `edge` round it — the canvas's own dark edge over a photo (`photoAim.shade`), `print.ink` is a shade too light for that
+   * (one of the two is ≥ 3:1 over ANY photo, test/photoPage.test.ts); `corner` — the one colour the canvas has not. Without colour a storey is told by its
+   * line: 1 plain, 2 a core `core`, 3 dots `dot`, 4 dashes `dash`, each `dotW` of the line's width. What the client may add himself is hollow: `hollow` of its inside is white. `veil` — white over the photo, so that the marks
+   * and not the roof are what a black-and-white print shows. `phone`, `paper` — the two layouts in their own units: px of a 390 phone (text ≥ 12), pt of the
+   * paper's inner width (text ≥ `contract.minPt`). `word…` — a length's plate, `wordFullW` — the edge of a filled one (a downspout's number); `swatch…` — a sign in the table.
+   */
+  photo: {
+    story: themes.dark.drawing.story,
+    downspout: themes.dark.drawing.part.ds,
+    corner: "#FFD23F",
+    edge: themes.dark.drawing.photoAim.shade,
+    veil: 0.2,
+    core: 0.18, dotW: 0.24, dot: [2, 5], dash: [7, 4], hollow: 0.5,
+    markW: 1.4, wordW: 1.3, wordFullW: 0.7, wordR: 3, leadW: 1, leadEdge: 0.5,
+    swatchW: 40, swatchH: 14, swatchLine: 10,
+    phone: { w: 358, fs: 12, line: 5, corner: 4, ds: 4 },
+    paper: { w: 504, fs: 10, line: 6, corner: 4.5, ds: 5 },
+  },
 } as const;
 
 /** Status glyph (DS: always icon + word): its own glyph in a circle (ok ✓, info i, warn △, bad ×, neutral — an empty circle; #2350). */
@@ -862,26 +899,28 @@ export const print = {
  *  across with four ticks `aimTick`, `aimW` thick, a dot `aimDot` across right on the point, all `drawing.photoAim.mark` with a light edge and a
  *  dark one round it, `aimEdgeW` each — the line between two aims is the same red with the same edges; over a photo every other mark has an `edgeW` edge of the theme's `bg`
  *  outside — one of the two is ≥ 3:1 over ANY photo (test/underlay.test.ts); the loupe beside the finger — a circle `loupe`, the photo
- *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone. How strong the photo is by default: `underlayShot` /
+ *  `loupeZoom` times larger, `loupeGap` beyond the finger's 44 zone; in the loupe of a part's point (#5546, #5523) — a sight of thin lines: a ring `sight` across, ticks from
+ *  `sightIn` to `sightOut` of the middle, a dot `sightDot` across, `sightW` thick with a light edge `sightEdge`; the same sight is the aim of tracing (#5523), `aimY` down the
+ *  free part of the sheet. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
-export const drawing = { ringW: 2, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, aim: 28, aimTick: 8, aimW: 2, aimDot: 4, aimEdgeW: 1, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, aimY: 0.38, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
- *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least, `dsHeld` in the hand); `tight` two marks nearer than this stand in one frame;
+ *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `pickFlash…` what was just picked lights red (#5521): once, in and out in `Ms`, no stronger than `Op`, a thin outline `W` with a light edge `Edge` on each side, `Out` off the part's own frame, `c.drawing.pickFlash`; `tight` two marks nearer than this stand in one frame;
  *  `run` a run's line (`run2` with a `run2Gap` gap inside — from the 2nd storey up, `halo` around a picked one); `hatch` how far the slant strokes on the
  *  house's side reach (#5537: white on a dark edge — seen over any roof, by day and by night), `hatchOff` from the line, one every `hatchStep`, `hatchSlant` along it, `hatchW`
  *  thick on an edge `hatchEdge` wider at `hatchDark`, `hatchEnd` off a line's end; `mesh` a guard along the face, a tie every `meshStep`; `cross` half of a «×» of what comes off, every
- *  `crossStep`, `oldOff` from the new line (past a guard — `oldOffMesh`); `cornerIn` / `cornerOut` the legs of an inside and an outside corner; `shield` half of a splash
+ *  `crossStep`, `oldOff` from the new line (past a guard — `oldOffMesh`); `corner` the legs of a corner's bracket, one for an inside and an outside one (#5550); `shield` half of a splash
  *  guard, `shieldH` thick; `cap` half of an end cap's bar; `warn` half of the warning's triangle */
 export const drawSign = {
   near: [11, 17], dsNear: [4, 16],
-  ds: [7, 14], dsMin: 4, dsHeld: 28, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
+  ds: [7, 14], dsMin: 4, flagPole: 64, flagSide: 40, flagW: 1.5, pickFlashMs: 350, pickFlashOp: 0.7, pickFlashW: 1.5, pickFlashEdge: 1, pickFlashOut: 3, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
   run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
   hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
   mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],
   cross: [2.8, 3.8], crossStep: [20, 34], crossW: 1.8, oldW: 1.2, oldOff: 7.5, oldOffMesh: [11, 15],
-  cornerIn: [6, 11], cornerOut: [6, 10], cornerW: [1.6, 2],
+  corner: [6, 10], cornerW: [1.6, 2],
   shield: [5.2, 11], shieldH: [4.4, 7], shieldW: [1.5, 2],
   cap: [4, 7], capW: 2.8, warn: 7, pick: 2.5,
   handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [2.6, 3.4], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], leadW: 1, oneFar: 8,

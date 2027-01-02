@@ -45,6 +45,19 @@ export type OwnedItem = OutboxItem & {
    * given up (releaseOpsOf). Its place in the queue is the same. Absent — waits. Older versions keep it (and wait).
    */
   now?: true;
+  /**
+   * #5571: this save of an estimate has gone to the server at least once — the answer may be lost and the server may have it: a later save
+   * goes after it, never in its place. Older versions keep it (and need it not).
+   */
+  tried?: true;
+  /** #5571: put in the queue by a build that marks `tried`. Without it (an older build's save) no `tried` says nothing: it may have gone */
+  marksTried?: true;
+  /** #5618: an estimate's save — the cards of the saves before it that the server refused while this one waited: it was made over them, it holds
+   *  what they hold (outboxRejected.madeOver) */
+  over?: string[];
+  /** #5618: sent again from a card (store.resendAfterTrash) — which one. What was typed in it is not on the screen: nothing saved here since was made
+   *  over it, and it was not made over what waits here. Only the changes of the same card follow one another */
+  resent?: string;
 };
 /** list of the store → record id (lower case) → changed («keep») or removed («gone») */
 export type Touched = { [list: string]: { [id: string]: "keep" | "gone" } };
@@ -63,6 +76,8 @@ export const isRefused = (o: Pick<OwnedItem, "op">): boolean => isHeldBack(o) ||
  * as before — once, from whoever signs in after the update (nothing tells whose they were; the risk is only on a phone
  * where the outbox stayed and the person changed). The «не отправлено» counts and «Отменить» see only these.
  */
+/** #5618: may the one have been made over the other: both typed here, or both of one card sent again */
+export const sameRun = (a: Pick<OwnedItem, "resent">, b: Pick<OwnedItem, "resent">): boolean => a.resent === b.resent;
 export const mineOf = (items: readonly OwnedItem[], who: Owner | null): OwnedItem[] =>
   who ? items.filter((o) => !isRefused(o) && (!o.owner || (o.owner.userId === who.userId && o.owner.companyId === who.companyId))) : [];
 

@@ -9,7 +9,7 @@ import type { Estimate } from "@/data/types";
 import { activeLines } from "@octo/estimating-engine";
 import { estimateListAmount, lineMarks, optionTotals, withAddons, zeroQty } from "@/features/estimateDoc";
 import { estimateNoPrice, totalShown } from "@/features/estimate/noPrice";
-import { canHide, isHidden } from "@/features/estimateRows";
+import { hiddenAtZero } from "@/features/estimateRows";
 import { KEY, ofMeasurement, sourceOf } from "../deletedLines";
 
 /** `none` — not one counted line of it is in the estimate (all taken out by hand) */
@@ -49,7 +49,7 @@ function partSum(doc: NonNullable<Estimate["doc"]>, e: Summed, id: string): List
     : doc.options.filter((x) => x.lines.some((l) => ofMeasurement(l, id))).map((x) => ({ x, total: optionTotals(doc, x).total })).sort((p, q) => p.total - q.total)[0]?.x;
   if (!o) return { kind: "none" };
   const totals = optionTotals(doc, o).lineTotals;
-  const mine = activeLines(o.lines).map((l, i) => ({ l, cents: totals[i]! })).filter(({ l }) => ofMeasurement(l, id) && (!l.optional || l.selected) && !zeroQty(l) && !(isHidden(l) && canHide(l)));
+  const mine = activeLines(o.lines).map((l, i) => ({ l, cents: totals[i]! })).filter(({ l }) => ofMeasurement(l, id) && (!l.optional || l.selected) && !zeroQty(l) && !(hiddenAtZero(l) && l.unitPriceCents === 0));
   if (!mine.length) return { kind: "none" };
   const cents = mine.reduce((n, x) => n + x.cents, 0);
   const noPrice = signed ? 0 : mine.filter(({ l }) => lineMarks(l).includes("noPrice")).length;

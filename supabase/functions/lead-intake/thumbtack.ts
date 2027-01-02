@@ -1,0 +1,66 @@
+/**
+ * Thumbtack's own webhook (#5582, docs/market/thumbtack-leads.md): the contractor turns it on at Thumbtack (Apps → Manage webhooks) and
+ * puts our address and the company's key there. Pure: an event in Thumbtack's shape {event, data} → the flat fields of the intake.
+ * The names of the fields — https://api.thumbtack.com/docs/thumbtack_api_latest.json (NegotiationCreatedV4, MessageSentV4).
+ */
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
+
+/** what came, as the company's link remembers it (public.intake_signals) */
+export type Signal = "message" | "review" | "other";
+/** null — not Thumbtack's event; lead — a new lead; other — a message, a review…: taken, nothing to make of it yet; unknown — an event
+ *  of a name or a shape we do not know: it may be a paid lead, so it is never taken in silence (handler.ts) */
+export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string } | { kind: "other"; signal: Signal; type: string } | { kind: "unknown"; type: string } | null;
+
+/** «$25.00», «$1,025.5» → whole cents as text; anything else → absent (never a guess: a lead without a price is still a lead) */
+export function priceCents(v: unknown): string | undefined {
+  const m = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(str(v));
+  if (!m) return undefined;
+  return String(Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] ?? "").padEnd(2, "0")));
+}
+
+export function thumbtack(body: Obj): Thumbtack {
+  const event = obj(body.event);
+  const type = str(event.eventType);
+  if (!type) return null;
+  // another service may have an event and data too, with the person beside them: its lead must not be lost here
+  const has = !!body.data && typeof body.data === "object";
+  const other = has && /^(Message|Review|Incentive|Order|DirectDeposit)[A-Za-z]{1,30}V\d{1,2}$/.test(type); // the names of Thumbtack's schema without a lead in them
+  if (!other && !(has && /^NegotiationCreatedV\d{1,2}$/.test(type))) {
+    if (str(body.phone) || str(body.email) || str(body.provider_ref)) return null;
+    return { kind: "unknown", type: /^[A-Za-z][A-Za-z0-9_.]{0,39}$/.test(type) ? type : "?" }; // a name only: it goes to the log
+  }
+  if (other) return { kind: "other", signal: /^Message/.test(type) ? "message" : /^Review/.test(type) ? "review" : "other", type };
+  const data = obj(body.data);
+  const who = obj(data.customer);
+  const ask = obj(data.request);
+  const where = obj(ask.location);
+  const id = typeof data.negotiationID === "string" ? data.negotiationID.trim() : ""; // a number would lose its last digits
+  const answers = list(ask.details)
+    .map((x) => [str(obj(x).question), str(obj(x).answer)])
+    .filter(([, a]) => a)
+    .map(([q, a]) => (q ? `${q.replace(/:$/, "")}${/[?!.]$/.test(q) ? "" : ":"} ${a}` : a));
+  const street = [str(where.address1), str(where.address2)].filter(Boolean).join(", ");
+  const photos = list(ask.attachments).length;
+  return {
+    kind: "lead",
+    eventId: id,
+    fields: {
+      name: [str(who.firstName), str(who.lastName)].filter(Boolean).join(" "),
+      phone: str(who.phone),
+      address: street,
+      city: str(where.city),
+      state: str(where.state),
+      zip: str(where.zipCode),
+      service: str(obj(ask.category).name),
+      message: [str(ask.description), ...answers].filter(Boolean).join(" · "),
+      provider: "thumbtack",
+      provider_ref: id,
+      cost_cents: priceCents(data.leadPrice) ?? str(data.leadPrice), // not read — as it is: the base marks the lead «check»
+    },
+    // for the log: what came, never a value of the client's
+    shape: `phone:${str(who.phone) ? 1 : 0} street:${street ? 1 : 0} photos:${photos} times:${list(ask.proposedTimes).length} booking:${ask.booking ? 1 : 0}`,
+  };
+}

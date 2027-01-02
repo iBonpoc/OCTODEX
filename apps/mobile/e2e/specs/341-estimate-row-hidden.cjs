@@ -1,10 +1,11 @@
 /**
  * e2e 341 — a hidden line and «Нет цены» on the folded row (DS §8.3, spec §11.2.2–11.2.3, #1307 part «а»), every view,
  * by testID:
- * - a visible line at $0 carries «Нет цены» (a soft warning; «Сохранить» still works);
+ * - a line typed by hand at $0 is as the person made it: no «Нет цены», shown or hidden (#5571);
  * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; on the right — «расход $X» for the owner
  *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
  * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
+ * - hidden at $0, «На выбор клиента» shows it, «Вернуть» hides it back;
  * - «На выбор клиента»: the mark on the folded row («по желанию клиента» in its second line, v2), «на выбор клиента, в итог не входит» in the open one.
  */
 exports.run = async (h) => {
@@ -24,9 +25,9 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-cost-${id}"] input`).first().fill("140");
   await line.fold(h);
 
-  // visible at $0: «Нет цены»
-  await tid(`est-noprice-${id}`).waitFor({ timeout: 3000 });
-  h.expect(/Нет цены/.test(await tid(`est-noprice-${id}`).innerText()), "«Нет цены» on a visible $0.00 line");
+  // visible at $0, typed by hand: its expense, no «Нет цены» (#5571)
+  await tid(`est-spend-${id}`).waitFor({ timeout: 3000 });
+  h.expect(!/Нет цены/.test(await tid(`est-line-${id}`).innerText()), "no «Нет цены» on a line typed by hand");
 
   // hide it (#2424: «⋯ → Скрыть от клиента»): «Скрыто от клиента», «расход $280» on the right, no «Нет цены»
   await tid(`est-line-${id}`).click();
@@ -45,9 +46,11 @@ exports.run = async (h) => {
   await h.shot("hidden");
 
   // the tech does not see costs: $0 on the right, no «расход»
-  // (the draft of this new estimate is on the phone: it opens again for the tech, then for the owner)
+  // (this new estimate has saved itself: it opens again for the tech, then for the owner)
+  // #5571: it has saved itself — the address is this estimate's now
+  const own = await require("../estimateLine.cjs").made(h);
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
   const right = await tid(`est-sum-${id}`).innerText();
   h.expect(/\$0\.00\b/.test(right) && (await count(`[data-testid="est-spend-${id}"]`)) === 0, `the tech: $0, no «расход» (${right})`);
@@ -58,12 +61,13 @@ exports.run = async (h) => {
   h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()) && !/расход/.test(techRow), `the tech's open hidden row: no «расход» (${techRow})`);
   await line.fold(h);
   await h.seed("octo.role.v1", "director");
-  await h.go("/estimate/new?customerId=c2&propertyId=p2");
+  await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
 
   // a price typed in: shown again
   await tid(`est-line-${id}`).click();
-  await vis(`[data-testid="est-price-${id}"] input`).first().fill("30");
+  const price = (v) => vis(`[data-testid="est-price-${id}"] input`).first().fill(v);
+  await price("30");
   await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 3000 });
   await line.fold(h);
   h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "shown again: no «Скрыто от клиента»");
@@ -72,7 +76,21 @@ exports.run = async (h) => {
 
   // «На выбор клиента»: the mark on the folded row, «в итог не входит» in the open one
   await tid(`est-line-${id}`).click();
-  await p.getByRole("switch", { name: "На выбор клиента" }).first().click();
+  const choose = () => p.getByRole("switch", { name: "На выбор клиента" }).first().click();
+  const shown = () => p.waitForFunction((x) => !document.querySelector(`[data-testid="sort-frame-l:${x}"]`), id, { timeout: 3000 });
+  // hidden at $0 once more (the eye)
+  await price("0");
+  await tid(`est-eye-${id}`).getByRole("button").click();
+  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  await choose();
+  // what the client chooses he sees: shown, and «Вернуть» hides it back with the choice off
+  await shown();
+  h.expect(await line.undo(h), "«Вернуть» of «На выбор клиента»");
+  await tid(`sort-frame-l:${id}`).waitFor({ timeout: 3000 });
+  h.expect((await p.getByRole("switch", { name: "На выбор клиента" }).first().getAttribute("aria-checked")) === "false", "hidden again: not «на выбор клиента»");
+  await choose();
+  await shown();
+  await price("30");
   h.expect(/на выбор клиента, в итог не входит/.test(await tid(`est-figures-${id}`).innerText()), "the open row: «на выбор клиента, в итог не входит»");
   await line.fold(h);
   // («Кратко», DS §12.12 №5: the mark is the row's second line — «по желанию клиента · 1 ea»; «Подробно» keeps the chip «На выбор клиента»)

@@ -5,6 +5,8 @@
 import { foreignLead } from "@/features/foreignDeal";
 import { leadPlace } from "@/features/addressLine";
 import { useOpening } from "@/ui/heldSheet";
+import { leadWords, leadWordsPatch } from "@/features/lead/leadWords";
+import { canReach } from "@/features/help/helpRegistry";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { router } from "expo-router";
@@ -19,7 +21,6 @@ import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCate
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n, type DictKey } from "@/i18n";
 import { Labeled, MoneyField } from "@/features/fields";
-import { CatalogPicker } from "@/features/estimatePickers";
 import {
   canSeeLeadCost, isClosedLead, isOverdueTask, leadTimeline, openTasks, sourceName, sourceOf, type TimelineEntry,
   timelineText,
@@ -31,14 +32,16 @@ import { Avatar, Button, ChoiceChips, IconButton, StatusChip, TextField } from "
 import { useRequiredForm } from "@/ui/requiredForm";
 import { Icon, T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
-import { Card, Divider, Empty, ListRow, RowView, SectionTitle } from "@/ui/surfaces";
+import { Card, Divider, Empty, ListRow, RowView } from "@/ui/surfaces";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
+import { usDate } from "@/features/purchaseOrders";
 import { mailtoHref, smsHref } from "@/features/contactLinks";
 import { dayAtHour } from "./bookRules";
 import { TaskSheet } from "@/features/tasks/TaskSheet";
 import { memberLabel, memberName, roleLabelKey } from "@/features/team";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { type GuardedUndo } from "@/data/undo";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 const tel = (p?: string) => (p ?? "").replace(/[^\d+]/g, "");
@@ -125,8 +128,8 @@ export function LeadEditSheets({ l, edit, onExited, onClose }: { l: Lead; edit: 
 }
 
 /**
- * #5105 (lead1 / lead2): the request — the one card over the sections: what is asked, when and how much, the client's own words
- * whole and where they were written. A press opens «Что нужно».
+ * #5105 (lead1 / lead2), #5091: the request — the one card over the sections: the client's words whole (`leadWords`), then when and
+ * how much, then where from. Empty — «Что нужно клиенту?» and what a press does. A press opens «Что нужно клиенту».
  */
 export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }) {
   const store = useStore();
@@ -135,23 +138,27 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
   const { c } = useTheme();
   const ago = useAgo();
   const src = sourceOf(db, l.sourceId);
-  const item = db.catalog.find((x) => x.id === l.serviceItemId);
-  // the client wrote but no service is chosen — the words below say what is needed; the title does not deny it
-  const what = item?.name ?? l.service ?? (l.message ? t("c5105.lead.noService") : t("lead.noRequest"));
+  const words = leadWords(l, db.catalog);
   const when = l.timeframe ? (l.timeframe === "date" && l.timeframeDate ? day(l.timeframeDate) : t(`lead.tf.${l.timeframe}` as DictKey)) : undefined;
   // a closed lead has nothing to hurry to: the word stays, the status colour goes
   const urgent = l.timeframe === "asap" && !isClosedLead(l) ? when : undefined;
-  const rest = [item && l.service ? l.service : undefined, urgent ? undefined : when, l.budgetCents ? t("proto.leads.upTo", { amount: moneyWhole(l.budgetCents) }) : undefined].filter(Boolean).join(" · ");
+  const rest = [urgent ? undefined : when, l.budgetCents ? t("proto.leads.upTo", { amount: moneyWhole(l.budgetCents) }) : undefined].filter(Boolean).join(" · ");
   const minutes = Math.floor((Date.now() - Date.parse(l.receivedAt)) / 60000);
   const at = minutes >= 1 && minutes < 60 ? t("c5105.lead.minAgo", { n: minutes }) : `${ago(l.receivedAt, true)} ${time(l.receivedAt)}`;
-  const quote = l.message ? t("c5105.lead.quote", { text: l.message }) : undefined;
-  const wrote = l.message ? `${t("proto.leads.wroteIn", { source: src?.name ?? "—" })} · ${at}` : undefined;
+  // no source — no «написал в —»: when it was written down
+  const from = !words ? undefined : !src ? t("c5091.writtenAt", { at }) : l.message ? `${t("proto.leads.wroteIn", { source: src.name })} · ${at}` : `${src.name} · ${at}`;
+  const title = words || t("c5091.ask");
+  const hint = words ? undefined : t("c5091.askHint");
+  // nothing written: the word of the step where the «›» stands (DS §13.2) — the whole card is its button
+  const step = words ? undefined : t("c5091.write");
   return (
     <View testID="lead-request">
-      <Card onPress={onPress} accessibilityLabel={[what, urgent, rest, quote, wrote].filter(Boolean).join(". ")}>
+      <Card onPress={onPress} accessibilityLabel={[title, hint, step, urgent, rest, from].filter(Boolean).join(". ")}>
         <View testID="lead-request-row" style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T v="heading">{what}</T>
+          <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
+            {/* the client's own words — whole, plain text, not a heading */}
+            {words ? <View testID="lead-quote"><T v="body">{words}</T></View> : <T v="heading">{title}</T>}
+            {hint ? <T v="caption" tone="mut">{hint}</T> : null}
             {urgent || rest ? (
               <T v="caption" tone="mut">
                 {urgent ? <T v="caption" w="semibold" style={{ color: c.status.warn.text }}>{urgent}</T> : null}
@@ -159,16 +166,14 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
                 {rest}
               </T>
             ) : null}
+            {from ? <T v="caption" tone="mut">{from}</T> : null}
           </View>
-          <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+          {step ? (
+            <T v="caption" w="semibold" style={{ color: c.accText }}>{step}</T>
+          ) : (
+            <Icon name="chevronRight" s={size.iconSm} color={c.mut} />
+          )}
         </View>
-        {quote ? (
-          // the client's own words — whole, not cut to a row
-          <View testID="lead-quote" style={{ gap: space[2] }}>
-            <T v="body">{quote}</T>
-            <T v="caption" tone="mut">{wrote}</T>
-          </View>
-        ) : null}
       </Card>
     </View>
   );
@@ -253,7 +258,9 @@ function ContactSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onCl
           items={[{ key: "", label: t("lead.any") }, ...(["call", "sms", "email"] as const).map((k) => ({ key: k, label: t(`lead.way.${k}` as DictKey) }))]}
         />
       </Labeled>
-      <Button label={t("ue.save")} icon="check" full disabled={!ok} onPress={save} />
+      <SheetFooter>
+        <Button label={t("ue.save")} full disabled={!ok} onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -285,90 +292,86 @@ export function AddressSheet({ l, focus, visible, onClose }: { l: Lead; focus?: 
           <TextField type="zip" value={d.zip} onChangeText={(v) => set({ zip: v })} placeholder="91103" autoFocus={focus === "zip"} testID="lead-address-zip" />
         </Labeled>
       </RowView>
-      <Button
-        label={t("ue.save")}
-        icon="check"
-        full
-        onPress={save}
-      />
+      <SheetFooter>
+        <Button
+          label={t("ue.save")}
+         
+          full
+          onPress={save}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
 
 const TIMEFRAMES: Timeframe[] = ["asap", "this_week", "this_month", "flexible", "date"];
+/** #5091: «Что нужно клиенту» — one field of words, when, the budget, one «Сохранить» pinned under the fields */
 function RequestSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose: () => void }) {
   const store = useStore();
   const { t } = useI18n();
+  const { role } = store;
   const saved = useSaved();
-  const [pick, setPick] = useState(false);
   // #4994: another salesman's lead — its budget is not his (the server gives none and drops his edit): no field, nothing sent
-  const noBudget = foreignLead(l, store.db.me, store.role);
-  const [d, setD] = useState({ serviceItemId: l.serviceItemId, service: l.service ?? "", timeframe: l.timeframe, timeframeDate: l.timeframeDate ?? "", budgetCents: l.budgetCents ?? 0, message: l.message });
+  const noBudget = foreignLead(l, store.db.me, role);
+  // the words of the three fields of a lead in one text (`leadWords`); written back only when changed (`leadWordsPatch`)
+  const [shown] = useState(() => leadWords(l, store.db.catalog));
+  const [d, setD] = useState({ words: shown, timeframe: l.timeframe, timeframeDate: usDate(l.timeframeDate), budgetCents: l.budgetCents ?? 0 });
   const set = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
-  const item = store.db.catalog.find((x) => x.id === d.serviceItemId);
   const dateOk = d.timeframe !== "date" || /^\d{2}\/\d{2}\/\d{4}$/.test(d.timeframeDate);
   const [d0] = useState(d);
+  const dirty = JSON.stringify(d) !== JSON.stringify(d0);
   // #5051: the budget's text is not a sum — nothing is saved on the one that stood before (the field says why)
   const [badBudget, setBadBudget] = useState(false);
   const form = useRequiredForm();
   const save = () => {
     // DS §11 п.3: the button is on — the press leads to the field
     if (badBudget) return void form.submit([{ id: "budget", text: t("num.bad.money") }], () => {});
-    saved(
-      store.updateLead(l.id, {
-        serviceItemId: d.serviceItemId, service: d.service.trim() || undefined, timeframe: d.timeframe,
-        timeframeDate: d.timeframe === "date" ? usToIso(d.timeframeDate) : undefined, ...(noBudget ? {} : { budgetCents: d.budgetCents || undefined }), message: d.message.trim(),
-      }),
-    );
+    // only what was changed is written; nothing changed — nothing
+    const patch = {
+      ...leadWordsPatch(shown, d.words),
+      ...(d.timeframe !== d0.timeframe || d.timeframeDate !== d0.timeframeDate ? { timeframe: d.timeframe, timeframeDate: d.timeframe === "date" ? usToIso(d.timeframeDate) : undefined } : {}),
+      ...(noBudget || d.budgetCents === d0.budgetCents ? {} : { budgetCents: d.budgetCents || undefined }),
+    };
+    if (Object.keys(patch).length) saved(store.updateLead(l.id, patch));
     onClose();
   };
+  const to = canReach(role, "/company/intake") ? { href: "/company/intake" as const, label: t("helpscr.to.intake") } : undefined;
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.sec.request")} dirty={JSON.stringify(d) !== JSON.stringify(d0)} onSave={dateOk ? save : undefined}>
-      <Labeled label={t("lead.service")}>
-        <ListRow
-          title={item?.name ?? t("lead.fromCatalog")}
-          subtitle={item ? t("lead.fromCatalogHint") : undefined}
-          left={<Icon name="wrench" />}
-          right={item ? <IconButton icon="close" label={t("common.clear")} onPress={() => set({ serviceItemId: undefined })} /> : undefined}
-          onPress={() => setPick(true)}
-        />
-      </Labeled>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t("lead.message")}
+      help={{ body: t("c5091.help.request"), ...(to ? { to } : {}) }}
+      dirty={dirty}
+      onSave={dateOk ? save : undefined}
+      footer={<Button label={t("ue.save")} full disabled={!dateOk} onPress={save} testID="lead-request-save" />}
+    >
       <Labeled label={t("lead.serviceText")}>
-        <TextField type="text" value={d.service} onChangeText={(v) => set({ service: v })} placeholder={t("lead.servicePh")} />
+        <TextField type="note" value={d.words} onChangeText={(v) => set({ words: v })} placeholder={t("lead.messagePh")} testID="lead-words" />
       </Labeled>
-      {/* #2991 (founder 27.11: «полотна из чипов мне не нравится»; design-review): one row-menu with the label over it, as the
-          other fields of the sheet — «В этом месяце ⌄»; «К дате» opens the date field under it */}
-      <View testID="lead-when">
-        <SelectField<Timeframe | "any">
-          label={t("lead.when")}
-          labelOnBorder
-          value={d.timeframe ?? "any"}
-          onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
-          items={[{ key: "any", label: t("lead.any") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
-          testID="lead-when-field"
-        />
-      </View>
+      <RowView style={{ alignItems: "flex-start" }}>
+        {/* #2991 (founder 27.11: «полотна из чипов мне не нравится»): one row-menu with the label over it */}
+        <View testID="lead-when" style={{ flex: 1, minWidth: 0 }}>
+          <SelectField<Timeframe | "any">
+            label={t("lead.when")}
+            labelOnBorder
+            value={d.timeframe ?? "any"}
+            onChange={(v) => set({ timeframe: v === "any" ? undefined : v })}
+            items={[{ key: "any", label: t("c5091.notSet") }, ...TIMEFRAMES.map((k) => ({ key: k, label: t(`lead.tf.${k}` as DictKey) }))]}
+            testID="lead-when-field"
+          />
+        </View>
+        {noBudget ? null : (
+          <View testID="lead-budget" style={{ flex: 1, minWidth: 0 }}>
+            <Labeled label={t("lead.budget")}>
+              <MoneyField zeroEmpty cents={d.budgetCents} placeholder={t("c5091.noBudget")} onBad={setBadBudget} place={form.field("budget")} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
+            </Labeled>
+          </View>
+        )}
+      </RowView>
       {d.timeframe === "date" ? (
         <TextField type="date" value={d.timeframeDate} onChangeText={(v) => set({ timeframeDate: v })} placeholder="MM/DD/YYYY" label={t("lead.date")} icon="calendar" />
       ) : null}
-      {noBudget ? null : (
-        <View testID="lead-budget">
-          <Labeled label={t("lead.budget")}>
-            <MoneyField cents={d.budgetCents} onBad={setBadBudget} place={form.field("budget")} testID="lead-budget-field" onChange={(c) => set({ budgetCents: c })} />
-          </Labeled>
-        </View>
-      )}
-      <Labeled label={t("lead.clientWrote")}>
-        <TextField type="note" value={d.message} onChangeText={(v) => set({ message: v })} placeholder={t("lead.messagePh")} />
-      </Labeled>
-      <Button
-        label={t("ue.save")}
-        icon="check"
-        full
-        disabled={!dateOk}
-        onPress={save}
-      />
-      <CatalogPicker visible={pick} onClose={() => setPick(false)} exclude={["material"]} onPick={(it) => { set({ serviceItemId: it.id }); setPick(false); }} />
     </Sheet>
   );
 }
@@ -395,7 +398,9 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
     <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
       <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} label={t("ue.depositUsd")} float testID="lead-cost-field" />
-      <Button label={t("ue.save")} icon="check" full onPress={save} testID="lead-cost-save" />
+      <SheetFooter>
+        <Button label={t("ue.save")} full onPress={save} testID="lead-cost-save" />
+      </SheetFooter>
     </Sheet>
   );
 }

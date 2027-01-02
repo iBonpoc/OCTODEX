@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect(line.selected && line.frame === ACC && !line.filled && !line.yellow, `the chosen tool: selected, the accent frame, no fill (${JSON.stringify(line)})`);
   h.expect(!ds.selected && !ds.frame && !ds.filled && !ds.yellow, `the other tool: no frame (${JSON.stringify(ds)})`);
   // the chosen tool is the ONLY framed circle of the bar: the actions and the storey have no accent frame (DS «Выделение выбранного»)
-  for (const id of ["draw-story", "draw-undo", "draw-redo", "draw-delete"]) {
+  for (const id of ["draw-story", "draw-undo", "draw-redo"]) {
     const l = await look(id);
     h.expect(!l.yellow && !l.filled && l.frame !== ACC, `${id}: no yellow, no accent frame (${JSON.stringify(l)})`);
   }

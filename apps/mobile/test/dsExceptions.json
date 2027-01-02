@@ -15,7 +15,6 @@
     },
     "designSystem.test.ts:UI_OWN_STYLED_PRESS": {
       "ui/dayStrip.tsx": 1,
-      "ui/banner.tsx": 1,
       "ui/actionBar.tsx": 2,
       "ui/arcColorPicker.tsx": 1,
       "ui/controls.tsx": 7,
@@ -105,7 +104,7 @@
       "features/dnd.tsx": 2,
       "features/showcase/Tokens.tsx": 1,
       "features/showcase/Rows.tsx": 1,
-      "app/estimate/new.tsx": 1
+      "features/estimate/EstimateBuilder.tsx": 1
     },
     "nestedRadius.test.ts:MODULE_LEFT": {
       "modules/gutters/draw/DrawScreen.tsx": 4
@@ -198,7 +197,7 @@
     "ownTop.test.ts:OWN_TOP_ALLOWED": {
       "modules/gutters/draw/DrawScreen.tsx": 1,
       "app/purchase-order/[id].tsx": 1,
-      "app/estimate/new.tsx": 1,
+      "features/estimate/EstimateBuilder.tsx": 1,
       "features/EstimateCard.tsx": 1,
       "modules/gutters/view/CardHead.tsx": 1,
       "modules/gutters/list/MeasurementsScreen.tsx": 1,
@@ -214,13 +213,13 @@
       "app/company/checklist/[id].tsx": 2,
       "app/company/intake.tsx": 3,
       "app/company/modules.tsx": 2,
-      "app/estimate/new.tsx": 3,
+      "features/estimate/EstimateBuilder.tsx": 3,
       "app/p/[token].tsx": 3,
       "app/purchase-order/[id].tsx": 2,
       "app/settings/profile.tsx": 3,
       "app/suppliers/[id].tsx": 2,
       "app/team.tsx": 6,
-      "features/EstimateCard.tsx": 6,
+      "features/EstimateCard.tsx": 4,
       "features/VisitChecklist.tsx": 2,
       "features/client/ClientSheets.tsx": 2,
       "features/client/PropertySheets.tsx": 3,
@@ -242,7 +241,8 @@
       "app/purchase-order/[id].tsx": 1,
       "app/team.tsx": 1,
       "app/visit/[id].tsx": 1,
-      "features/EstimateCard.tsx": 3,
+      "features/estimate/send/SendSheet.tsx": 2,
+      "features/estimate/sign/CountersignCard.tsx": 1,
       "features/PhotoStrip.tsx": 3,
       "features/PlanParts.tsx": 1,
       "features/QuickPriceSheet.tsx": 2,
@@ -294,7 +294,7 @@
     },
     {
       "list": "solutionNear.test.ts:NO_ACTION",
-      "key": "app/estimate/new.tsx",
+      "key": "features/estimate/EstimateBuilder.tsx",
       "count": 1,
       "reason": "Без кнопки: выход уже на экране («Готово» в нижней панели); вторая кнопка с тем же действием — дубль (DS §12.2а). Решил оркестратор 23.12.2026 (вариант А, #5151); слова основателя по этой строке нет — подтверждается при приёмке PR.",
       "task": 5151
@@ -333,6 +333,20 @@
       "count": 1,
       "reason": "Прицел точки на фото и линия между двумя прицелами — красные (токен drawing.photoAim), хотя это не статус: Основатель 25.12.2026 (#3557): «вот этот кружок с крестиком по кругу я хочу в центре еще точку. И кружок ярко красный очень ярко»; 26.12.2026: «тоже сделать красную линию какую-то между точками. Между прицелами».",
       "task": 3557
+    },
+    {
+      "list": "designSystem.test.ts:RULE2_PLACES",
+      "key": "modules/gutters/canvas/SightMark.tsx",
+      "count": 1,
+      "reason": "Тонкий красный прицел в лупе у точки gutter: Основатель 30.12.2026 (#5523): «Красный, но тоненький… сам рисунок прицела из тонких линий»; «не крестиком, а кружочек с крестиком и с точечкой внутри».",
+      "task": 5523
+    },
+    {
+      "list": "designSystem.test.ts:RULE2_PLACES",
+      "key": "modules/gutters/canvas/PickFlash.tsx",
+      "count": 1,
+      "reason": "Выбранная деталь чертежа вспыхивает красным: Основатель 30.12.2026 (#5521): «чтобы он таким… каким-нибудь красным морганием подсвечивался, то есть видно было, куда именно я нажал, то есть что именно выбралось».",
+      "task": 5521
     }
   ]
 }

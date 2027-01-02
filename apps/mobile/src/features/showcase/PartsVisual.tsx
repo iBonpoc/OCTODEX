@@ -126,7 +126,7 @@ export function PartsVisual() {
         <TimeSlot testID="showcase-vis-slot-near" top={<HatchPlate label={t("px1.plan.road", { d: duration(12) })} />} oneLine hour="8:30" length={t("ds.vis.hours", { n: 4 })} near from="8:30" to="12:30" title="Sarah Mitchell" line="Bathroom remodel · Alex" onPress={said("Sarah Mitchell")} />
       </View>
       {/* the pass of 21.11 (#2350, DS §12.14): every variant once, as the screens use it */}
-      <ViewTabs look="chips" testID="showcase-vis-chips-tabs" label={t("ds.vis.work")} value={section} onChange={setSection} items={[{ key: "all", label: t("cat.all") }, { key: "est", label: t("nav.estimates"), count: 1 }, { key: "inv", label: t("nav.invoices"), count: 2 }]} />
+      <ViewTabs look="fit" testID="showcase-vis-fit-tabs" label={t("ds.vis.work")} value={section} onChange={setSection} items={[{ key: "all", label: t("cat.all") }, { key: "est", label: t("nav.estimates"), count: 1 }, { key: "inv", label: t("nav.invoices"), count: 2 }]} />
       <NowCard
         testID="showcase-vis-now-big"
         big

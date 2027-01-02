@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { component } from "@octo/design-tokens";
-import { ATTENTION_MAX, SECOND_KEY, asksFirst, attentionRows, filledAccents, mainCount, moreItems, shownGroups, templateLayout, type TemplateKind } from "../src/ui/templates/templateRules";
+import { ATTENTION_MAX, SECOND_KEY, attentionRows, filledAccents, mainCount, moreItems, shownGroups, templateLayout, type TemplateKind } from "../src/ui/templates/templateRules";
 import type { MainAction } from "../src/ui/templates/types";
 
 const main: MainAction = { label: "Send invoice", onPress: () => {}, testID: "m" };
@@ -94,16 +94,13 @@ describe("the other templates", () => {
 });
 
 describe("«⋯» and the rest", () => {
-  it("a dangerous item is the last and asks first", () => {
+  it("a dangerous item is the last", () => {
     const items = moreItems([{ key: "del", label: "Delete", destructive: true }, { key: "arch", label: "Archive" }], longSecond);
     expect(items.map((i) => i.key)).toEqual(["arch", SECOND_KEY, "del"]);
-    expect(asksFirst(items.at(-1))).toBe(true);
-    expect(asksFirst(items[0])).toBe(false);
   });
-  it("a dangerous item that asks its own question (ownAsk) stays red and last, but is not asked twice (Gutters #3016)", () => {
+  it("a dangerous item that asks its own question (ownAsk) stays red and last (Gutters #3016)", () => {
     const items = moreItems([{ key: "del", label: "Удалить замер", destructive: true, ownAsk: true }, { key: "arch", label: "Archive" }]);
     expect(items.at(-1)).toMatchObject({ key: "del", destructive: true });
-    expect(asksFirst(items.at(-1))).toBe(false);
   });
   it("«Нужно внимание» shows at most three rows", () => {
     expect(attentionRows([1, 2, 3, 4, 5])).toEqual({ shown: [1, 2, 3], more: 2 });

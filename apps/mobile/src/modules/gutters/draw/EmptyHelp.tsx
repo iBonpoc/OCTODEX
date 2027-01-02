@@ -20,7 +20,7 @@ import { helpDevice, k, stepKey, stepsFor, type HelpDevice } from "./helpSteps";
 export { HELP_STEPS, helpDevice, helpText, stepKey } from "./helpSteps";
 
 /** the card on the empty canvas: never takes a touch — drawing starts through it; only its `action` («Обвести по фото», #3557) is pressed */
-export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false, action }: { lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean; /** the other way to begin: a button right under the title (a phone on its side has it beside the toolbar: the card there is as high as fits) */ action?: ReactNode }) {
+export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w: 0, h: 0, fine: finePointer() }), cols = 1, bare = false, hand, action }: { /** the pencil is in hand (the aim needs the sheet free, no card then): nothing is said of the aim */ hand?: boolean; lineIcon: IconKey; dsIcon: IconKey; /** whose words: a phone, the tablet app (one step more — its trackpad or mouse, #4097), a computer's mouse (#2195 п.3) */ device?: HelpDevice; /** a phone on its side: the steps in two columns, the card low enough for the canvas between the header and the toolbar (#2195 п.5) */ cols?: 1 | 2; /** in the side panel (820/1280, #2195 п.4): the panel is its plate — no plate, no frame of its own */ bare?: boolean; /** the other way to begin: a button right under the title (a phone on its side has it beside the toolbar: the card there is as high as fits) */ action?: ReactNode }) {
   const { t } = useI18n();
   const { c } = useTheme();
   const two = cols === 2;
@@ -34,10 +34,10 @@ export function EmptyHelp({ lineIcon, dsIcon, device = helpDevice({ os: "web", w
         </View>
         {/* two ways to begin, said as two (#3557): over a photo, or on the empty grid by the steps */}
         {action ? <View pointerEvents="box-none" style={{ gap: space[3], ...(two ? { width: "100%" } : null) }}>{action}<View pointerEvents="none"><T v="body" tone="mut">{t(k("or"))}</T></View></View> : null}
-        {stepsFor(device).map((s) => (
+        {stepsFor(device).filter((s) => !hand || s.key !== "aim").map((s) => (
           <View key={s.key} pointerEvents="none" testID={`draw-help-${s.key}`} style={two ? { flexBasis: "40%", flexGrow: 1, minWidth: 0 } : undefined}>
             <RowView style={{ gap: space[3], alignItems: "flex-start" }}>
-              <Icon name={s.icon === "tool:line" ? lineIcon : s.icon === "tool:ds" ? dsIcon : s.icon} />
+              <Icon name={s.icon === "tool:ds" ? dsIcon : s.icon} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T v="body">{t(stepKey(s.key, device))}</T>
               </View>

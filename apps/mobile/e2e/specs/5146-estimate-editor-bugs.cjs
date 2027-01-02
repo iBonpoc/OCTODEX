@@ -93,7 +93,7 @@ exports.run = async (h) => {
       window.__on = (e) => window.__ys.push(Math.round(e.target.scrollTop));
       document.addEventListener("scroll", window.__on, true);
     });
-    await tid("est-problems").click({ position: { x: 60, y: 22 } });
+    await tid("est-problems-action").getByRole("button").click();
     await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="${x}"]`), `est-${field}-${id}`, { timeout: 4000 });
     await still();
     const to = await scrollTop();
@@ -114,7 +114,7 @@ exports.run = async (h) => {
   for (const reduce of [false, true]) {
     await p.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
     await start();
-    const noPrice = await add("No price", 0, 5);
+    const noPrice = await require("../estimateLine.cjs").addFromList(h, "No price", 0, 5);
     // far from each other and from the end of the page: each jump has a way to go
     for (let i = 0; i < 5; i++) await add(`Between ${i}`, 10, 4);
     const noCost = await add("No cost", 25);

@@ -3,6 +3,8 @@
  * out. Tolerances come from the screen (a finger is ~22 px whatever the zoom) and are passed in as inches.
  * Prilipanie (snapping) is geometry.ts: to the ends of other lines first, else the direction to 45° steps.
  */
+import { overBody } from "./grab";
+import { canPull } from "./endPick";
 import { findCorners, isOpenEnd, runEnds, wouldDuplicate, overlapsRun, alongLenIn as alongOf, chainOf, houseSides, sameStory, nearestRun, projectOnRun, runLengthIn, MIN_TURN_DEG, SNAP_ANGLE_DEG, snapDirection, snapPoint, type CornerChoice, type Drawing, type DrawnDownspout, type DrawnRun, type FoundCorner, type P } from "../geometry";
 import type { Story } from "./scene";
 import { changeDs, changeRun, dsOnGutter, MAX_RUN_IN, MILL_ONLY, type DsAttrs } from "./attrs";
@@ -174,8 +176,10 @@ export function hitTest(d: Drawing, p: P, tolIn: number): Hit | null {
     take({ kind: "ds", id: s.id }, Math.hypot(p[0] - (r.a[0] + (r.b[0] - r.a[0]) * t), p[1] - (r.a[1] + (r.b[1] - r.a[1]) * t)));
   }
   for (const r of d.runs) {
-    take({ kind: "end", id: r.id, end: 0 }, Math.hypot(p[0] - r.a[0], p[1] - r.a[1]));
-    take({ kind: "end", id: r.id, end: 1 }, Math.hypot(p[0] - r.b[0], p[1] - r.b[1]));
+    for (const end of [0, 1] as const) {
+      const at = end ? r.b : r.a, dist = Math.hypot(p[0] - at[0], p[1] - at[1]);
+      if (dist <= tolIn && !overBody(d, at, p, tolIn)) take({ kind: "end", id: r.id, end }, dist); // the end does not take the gutter's own middle (#5521)
+    }
   }
   if (best) return (best as { h: Hit }).h;
   const n = nearestRun(d, p, tolIn);
@@ -335,15 +339,16 @@ export const SNAP_TOL_DEFAULT_IN = 50;
  * The width of a magnet's window — and, over a photo (#3557), its narrower angle too: a house stands on the picture at any angle, and a side
  * traced along its edge must keep to the edge, not to a step 5° off it.
  */
-export type Tol = number | { in: number; deg: number };
+export type Tol = number | { in: number; deg: number; /** #5546: the width across a direction, where it is less than that of another gutter's end: held on a direction over a photo the end stood up to 16 px off the point the finger put it on */ ray?: number };
 export const SNAP_PHOTO_DEG = 2.5;
 const widthOf = (t: Tol): number => (typeof t === "number" ? t : t.in);
+const rayOf = (t: Tol): number => (typeof t === "number" ? t : t.ray ?? t.in);
 
 /** the finger `dist` from the standing end, `diff` rad off a magnet's direction: inside its window? (`leave`: it is held already) */
 export function inWindow(diff: number, dist: number, tolIn: Tol, leave = false): boolean {
   if (diff > Math.PI / 2) return false;
   const k = leave ? SNAP_LEAVE_RATIO : 1;
-  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= widthOf(tolIn) * k;
+  return diff <= ((typeof tolIn === "number" ? SNAP_MAX_DEG : tolIn.deg) * k * Math.PI) / 180 && dist * Math.sin(diff) <= rayOf(tolIn) * k;
 }
 
 /**
@@ -667,7 +672,8 @@ function moveJointFree(d: Drawing, at: P, p: P, held: CornerHold[] = [], tolIn: 
   const first = d.runs.find((r) => [r.a, r.b].some((q) => Math.hypot(q[0] - at[0], q[1] - at[1]) <= SAME_POINT_IN));
   if (!first) return null;
   const ends = jointEnds(d, at, first);
-  if (ends.length < 3) return null;
+  // two — only the straight joint «Добавить угол» puts in a gutter (#5523); a corner of two is `moveCorner`
+  if (ends.length < 2 || (ends.length === 2 && findCorners(d).some((c) => Math.hypot(c.at[0] - at[0], c.at[1] - at[1]) <= SAME_POINT_IN && ends.every((x) => c.runs.some((r) => r.id === x.id))))) return null;
   const rs = ends.map((x) => ({ x, r: d.runs.find((r) => r.id === x.id)! }));
   const far = rs.map((q) => (q.x.end === 0 ? q.r.b : q.r.a));
   const step = Math.PI / 4;
@@ -978,13 +984,6 @@ export function dsHeightsChanged(before: Drawing, after: Drawing): number {
   }).length;
 }
 
-/**
- * A series of «Эт» came back to where it began (#4175 code-review №3: 1 → 2 → 3 → 4 → 1): no storey of a gutter or a downspout differs
- * from the drawing before the series — the series is no change and leaves no step in «Назад». A downspout that lost its own storey on the
- * way (it equalled its gutter's) is a change: false.
- */
-export const storyCircled = (before: Drawing, after: Drawing): boolean => restoreStories(after, before, after) === after && !dsHeightsChanged(before, after);
-
 /** a run's attributes changed in the panel (П21.8): the same drawing back when nothing changes */
 export function setRunAttrs(d: Drawing, id: string, patch: Partial<DrawnRun["attrs"]>, ch?: Choices): Drawing {
   const r = d.runs.find((x) => x.id === id);
@@ -1116,7 +1115,7 @@ export function liftTarget(d: Drawing, p: P, tolIn: number, /** what is under th
     // a joint of three ends (#4096): taken whole
     return jointEnds(d, corner.at, d.runs.find((r) => r.id === h.id)).length >= 3 ? { kind: "joint", id: h.id, at: corner.at } : null;
   }
-  return runEnds(d, found)[h.id]?.[h.end]?.kind === "cap" ? { kind: "end", id: h.id, end: h.end } : null;
+  return canPull(d, h.id, h.end) ? { kind: "end", id: h.id, end: h.end } : null;
 }
 
 /** a one-finger stroke in progress */
@@ -1235,10 +1234,9 @@ export function extendRun(d: Drawing, a: P, b: P, attrs: DrawnRun["attrs"]): Dra
   const add = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (add < MIN_RUN_IN) return null;
   const near = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1;
-  const at = d.runs.filter((r) => near(r.a, a) || near(r.b, a));
+  const at = d.runs.filter((r) => (Number(r.attrs.story) || 1) === (Number(attrs.story) || 1) && (near(r.a, a) || near(r.b, a))); // (a corner of another storey under it is not of it)
   if (at.length !== 1) return null; // a corner or a join there already
   const r = at[0]!;
-  if ((Number(r.attrs.story) || 1) !== (Number(attrs.story) || 1)) return null;
   const end: 0 | 1 = near(r.b, a) ? 1 : 0;
   const from = end ? r.a : r.b;
   const ux = a[0] - from[0], uy = a[1] - from[1];

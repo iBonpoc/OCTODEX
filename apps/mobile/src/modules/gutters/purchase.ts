@@ -38,7 +38,7 @@ const en = tFor("en");
 const q4 = (n: number) => String(Math.round(n * 10000) / 10000);
 const len = (inches: number) => fmtLen(inches, "ftin");
 
-const signedOption = (est: Estimate | undefined) =>
+export const signedOption = (est: Estimate | undefined) =>
   est?.doc ? (est.doc.options.find((o) => o.id === est.approval?.optionId) ?? (est.doc.options.length === 1 ? est.doc.options[0] : undefined)) : undefined;
 /** the measurements behind the job: the ones whose lines are in its estimate (the approved option, or the only one) */
 export function jobMeasurements(db: Pick<DB, "estimates">, job: Pick<Job, "estimateId">): string[] {

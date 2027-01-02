@@ -2,7 +2,7 @@ import { APP_NAME } from "@/config/product";
 import { telHref } from "@/features/contactLinks";
 import { logoBox } from "@/features/logoBox";
 import { joinAddress } from "@/features/addressLine";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Image, Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { clientLink } from "@/features/sendEstimate";
@@ -12,9 +12,11 @@ import { NEST_OUTERS } from "@/ui/nestedRadiusPairs";
 import { useStore } from "@/data/store";
 import { I18nOverride, tFor, useI18n, type DictKey } from "@/i18n";
 import type { DocLang } from "@/i18n/translate";
-import type { EstimateDoc } from "@/data/types";
+import type { Estimate, EstimateDoc } from "@/data/types";
 import type { ConsentShown } from "@/data/esign";
 import { acceptPortal, afterRefusal, asSigned, fetchPortal, isOffline, licenseLine, localPortal, paySimulated, type PortalData } from "@/cloud/portal";
+import { photosFor, usePagePhotos } from "@/features/usePagePhotos";
+import { pagePhotos } from "@/cloud/portalPhoto";
 import { fetchChangeOrderPortal, localChangeOrderPortal, type ChangeOrderPortalData } from "@/cloud/changeOrderPortal";
 import { ChangeOrderGone, ChangeOrderPortal } from "@/features/changeOrder/ChangeOrderPortal";
 import { SimulatedCheckout } from "@/features/SimulatedCheckout";
@@ -210,7 +212,9 @@ export function portalSubtitle(data: PortalData, t: (k: DictKey, p?: Record<stri
 /** The body of the client's page — here and, before anything is sent, in the editor's «Как увидит клиент» (#5146): one render, the
  *  screen around it is the caller's. `officeNote`: the preview's note for the office — in the APP's language (it is not for the
  *  client; rule 7) */
-export function PortalBody({ data, doc, token, back, setRemote, refused, onRefused, officeNote, view, noPriceMarks, openMarks }: {
+export function PortalBody({ at, data, doc, token, back, setRemote, refused, onRefused, officeNote, view, noPriceMarks, openMarks }: {
+  /** #5555: whose estimate it is on this phone (its photo is of his house only); none — the saved one of `data` */
+  at?: Pick<Estimate, "customerId" | "propertyId">;
   data: PortalData;
   doc: EstimateDoc;
   token: string;
@@ -249,6 +253,10 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   }, [back3ds.paid, data.invoices.length]);
   const [optionId, setOptionId] = useState<string | null>(null);
   const [addonIds, setAddonIds] = useState<string[]>([]);
+  // #5555: the photo under the drawing — by this link; the office's preview on its own phone — by the phone's own files
+  const remote = data.source === "cloud" && !view;
+  const own = usePagePhotos(at ?? store.db.estimates.find((e) => e.id === data.estimateId));
+  const photoOf = useMemo(() => (remote ? pagePhotos(token) : own), [remote, token, own]);
 
   const approved = (data.status === "approved" || data.status === "awaiting_countersign") && data.approval; // E2a: the client has signed
   const chosen = approved ? data.approval!.optionId : optionId ?? mainOption(doc).id;
@@ -311,7 +319,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
   const pdf = () => {
     const paper = asSigned(data);   // #5384: signed — as it was signed; the page itself is of today
     const signUrl = token && canSignOnline(data, companyToday()) ? clientLink(token) : undefined;
-    saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl }), estimateFileName(paper), paper.lang).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
+    void photosFor(paper.doc?.pages, photoOf).then((photos) => saveEstimatePdf(estimateHtml(paper, { lang: paper.lang, choice: { optionId: base.id, addonIds: addons }, signUrl, photos }), estimateFileName(paper), paper.lang)).catch((e) => toast.show(portalFail(t, e), undefined, { tone: "bad" }));
   };
 
   return (
@@ -336,7 +344,7 @@ export function PortalBody({ data, doc, token, back, setRemote, refused, onRefus
       {/* being changed (#5381) — `UpdatingPage`, never here */}
       {data.status === "draft" ? null : (
         <>
-          <EstimateView doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
+          <EstimateView photoOf={photoOf} doc={doc} optionId={base.id} onOption={setOptionId} addonIds={approved ? addons : addonIds} onAddons={setAddonIds} readOnly={!!approved} terms={data.terms} noPriceMarks={noPriceMarks} openMarks={openMarks} totalLabel={approved && data.contract ? t("inv.parts.estimateTotal") : undefined} />
 
           {approved ? (
             <Card status="ok">

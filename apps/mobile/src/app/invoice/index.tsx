@@ -95,7 +95,7 @@ export default function Invoices() {
             ? { label: t("proto.money.fewer"), onPress: () => router.setParams({ f: "owed" }) }
             : undefined,
   }));
-  const groups = voided.length ? [...live, { key: "void", title: `${t("inv.void.list")} · ${voided.length}`, rows: voided, all: undefined }] : live;
+  const groups = voided.length ? [...live, { key: "void", title: t("inv.void.list"), count: voided.length, rows: voided, all: undefined }] : live;
   // 1280: the open invoice beside the list, `/invoice?open=<id>` (spec 06 «Панель 1280»); the rows in the groups' order; 390/820 — its own screen
   const panel = useListPanel(canSeeInvoiceList(role) ? live.flatMap((g) => g.rows.map((i) => i.id)) : [], (id) => `/invoice/${id}`, (id) => canSeeInvoiceList(role) && db.invoices.some((i) => i.id === id));
   const openInv = panel.openId ? db.invoices.find((i) => i.id === panel.openId) : undefined;

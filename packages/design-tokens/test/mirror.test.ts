@@ -71,6 +71,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(component.tip).toEqual({ fs: px("tip-fs"), px: px("tip-px"), py: px("tip-py"), radius: px("tip-radius"), max: px("tip-max"), gap: px("tip-gap"), touchIgnoreMs: px("tip-touch-ignore-ms") });
     expect(component.fab).toBe(px("fab"));
     expect(component.dockBtn).toBe(px("dock-btn"));
+    expect(component.toolbar).toEqual({ word: px("toolbar-word"), wordCol: px("toolbar-word-col"), wordLine: px("toolbar-word-line"), wordTrack: px("toolbar-word-track"), pic: px("toolbar-pic"), cell: px("toolbar-cell"), bar: { w: px("toolbar-bar-w"), h: px("toolbar-bar-h"), r: px("toolbar-bar-r") }, mark: px("toolbar-mark") });
     expect(component.tapeTick).toBe(px("tape-tick"));
     expect(component.brand).toEqual({ mark: px("brand-mark"), wait: px("brand-wait"), about: px("brand-about"), splash: px("brand-splash"), intro: px("brand-intro") });
     expect(component.estRow).toEqual({ qty: px("est-qty-w"), unit: px("est-unit-w") });
@@ -115,9 +116,9 @@ describe("app tokens mirror the founder's DS css", () => {
     }
   });
   it("drawing canvas sizes", () => {
-    expect(drawing).toEqual({ ringW: px("draw-ring-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
+    expect(drawing).toEqual({ ringW: px("draw-ring-w"), modeW: px("draw-mode-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
       guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
-      edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), aimW: px("draw-aim-w"), aimDot: px("draw-aim-dot"), aimEdgeW: px("draw-aim-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"),
+      edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), aim: px("draw-aim"), aimTick: px("draw-aim-tick"), aimW: px("draw-aim-w"), aimDot: px("draw-aim-dot"), aimEdgeW: px("draw-aim-edge-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"), sight: px("draw-sight"), sightIn: px("draw-sight-in"), sightOut: px("draw-sight-out"), sightDot: px("draw-sight-dot"), sightW: px("draw-sight-w"), sightEdge: px("draw-sight-edge"), aimY: parseFloat(v("draw-aim-y")),
       dsStripeW: px("draw-ds-stripe-w"), dsStripeGap: px("draw-ds-stripe-gap"),
       underlayOpacity: parseFloat(v("draw-underlay-opacity")), underlayOpacityDark: parseFloat(v("draw-underlay-opacity-dark")),
       underlayShot: parseFloat(v("draw-underlay-shot")), underlayShotDark: parseFloat(v("draw-underlay-shot-dark")) });
@@ -183,6 +184,7 @@ describe("app tokens mirror the founder's DS css", () => {
       expect(norm(c.onAcc)).toBe(norm(v("on-acc", t)));
       expect(norm(c.accText)).toBe(norm(v("acc-text", t)));
       expect(norm(c.accEdge)).toBe(norm(v("acc-edge", t)));
+      expect(norm(c.focus)).toBe(norm(v("focus", t)));
       // DS §12.12 (21.11): the layers, the card's highlight, the accent's tone, the checklist's lines, the tab bar's ground
       for (const k of ["surf3", "hl", "tint", "tint2", "off", "dash", "tab"] as const) expect(norm(c[k]), k).toBe(norm(v(k, t)));
       expect(norm(c.onAccTint)).toBe(norm(v("on-acc-tint", t)));
@@ -202,6 +204,7 @@ describe("app tokens mirror the founder's DS css", () => {
     });
     it("drawing canvas: node and storeys (founder О3)", () => {
       expect(norm(c.drawing.node)).toBe(norm(v("draw-node", t)));
+      for (const [k, x] of Object.entries(c.drawing.pickFlash)) expect(norm(x), k).toBe(norm(v(`draw-pick-flash-${k}`, t)));
       for (const [k, x] of Object.entries(c.drawing.photoAim)) expect(norm(x), k).toBe(norm(v(`draw-photo-aim-${k}`, t)));
       c.drawing.story.forEach((s, i) => expect(norm(s), `story${i + 1}`).toBe(norm(v(`draw-story${i + 1}`, t))));
     });
@@ -259,6 +262,16 @@ describe("print tokens mirror print.css (docs/specs/07 §2.2 В, §3.4)", () => 
       if (typeof x === "number") expect(px(`print-doc-${name}`), name).toBe(x);
       else expect(norm(String(x)), name).toBe(norm(v(`print-doc-${name}`)));
     }
+  });
+  it("#5555: the drawing over a photo mirrors --print-photo-*; its storeys and downspout are the canvas's own colours, no second set", () => {
+    const { story, dot, dash, phone, paper, ...one } = print.photo;
+    const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+    const same = (name: string, x: string | number) => (typeof x === "number" ? expect(px(`print-photo-${name}`), name).toBe(x) : expect(norm(v(`print-photo-${name}`)), name).toBe(norm(x)));
+    story.forEach((s, i) => same(`story${i + 1}`, s));
+    for (const [k, [on, off]] of Object.entries({ dot, dash })) { same(`${k}-on`, on); same(`${k}-off`, off); }
+    for (const [k, sheet] of Object.entries({ phone, paper })) for (const [n, x] of Object.entries(sheet)) same(`${k}-${n}`, x);
+    for (const [k, x] of Object.entries(one)) same(kebab(k), x);
+    expect([print.photo.story, print.photo.downspout, print.photo.edge]).toEqual([themes.dark.drawing.story, themes.dark.drawing.part.ds, themes.dark.drawing.photoAim.shade]);
   });
   it("#1324: the contract floor (an estimate's PDF) mirrors print.css", () =>
     expect(print.contract).toEqual({ minPt: px("print-contract-min"), headingPt: px("print-contract-heading"), noticePt: px("print-contract-notice") }));

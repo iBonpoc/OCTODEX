@@ -14,7 +14,7 @@ describe("the help of the edits line (#2423)", () => {
     expect(d["c5526.openHelp"]).toContain(`«${d["proto.est.done"]}»`); // #5505: the same place, changed on another device
   });
   it("the line is not shown while the phone fails to keep the edits", () => {
-    const src = readFileSync(join(__dirname, "../src/app/estimate/new.tsx"), "utf8");
-    expect(src).toMatch(/existing && \(dirty \|\| changedSaid\) && !signed && !keptAside && !drafts\.writeFailed \? \(\s*<View testID=\{changedSaid \? "k1-changed" : "k1-unsaved"\}>/);
+    const src = readFileSync(join(__dirname, "../src/features/estimate/EstimateBuilder.tsx"), "utf8");
+    expect(src).toMatch(/existing && \(\(dirty && !auto\) \|\| changedSaid\) && !signed && !keptAside && !drafts\.writeFailed \? \(\s*<View testID=\{changedSaid \? "k1-changed" : "k1-unsaved"\}>/);
   });
 });

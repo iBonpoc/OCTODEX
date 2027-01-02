@@ -90,7 +90,7 @@ describe("«Сохранить и снять подпись» of an estimate the
     }
   });
   it("both questions ask it", () => {
-    const src = readFileSync(join(__dirname, "../src/app/estimate/new.tsx"), "utf8");
+    const src = readFileSync(join(__dirname, "../src/features/estimate/EstimateBuilder.tsx"), "utf8");
     expect(src.match(/may\.unsign \? \[\{ key: "save"/g)?.length).toBe(2);
     expect(src.match(/label: t\("k1\.saveUnsign"\)/g)?.length).toBe(2);
   });

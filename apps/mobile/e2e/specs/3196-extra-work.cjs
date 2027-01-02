@@ -147,7 +147,7 @@ exports.run = async (h) => {
   const withEst = db1.jobs.find((j) => j.estimateId && db1.estimates.find((e) => e.id === j.estimateId)?.status === "approved" && j.status !== "done" && !j.cancelledAt);
   h.expect(withEst, "demo has an open job of an approved estimate");
   await h.go(`/estimate/${withEst.estimateId}`);
-  await objMore(p, "estimate-screen", "est-act-change-order", { confirm: false });
+  await objMore(p, "estimate-screen", "est-act-change-order");
   h.expect(await waited(tid("chg-sheet").waitFor({ timeout: 6000 })), "«⋯ → Изменить заказ» of the estimate opens the sheet");
   h.expect(p.url().includes(`/job/${withEst.id}`), "on the estimate's job");
 

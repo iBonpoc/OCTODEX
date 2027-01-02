@@ -24,7 +24,7 @@ const OWN_TOP_ALLOWED: Record<string, string> = {
   "modules/gutters/draw/DrawScreen.tsx": "forever: Gutters canvas",
   // temporary (#4015 plan PR 4–13) — only shrinks
   "app/purchase-order/[id].tsx": "own ⋯ and head slots — plan 10б",
-  "app/estimate/new.tsx": "editor head and step bar on a plain Screen — plan 10в (EditorScreen)",
+  "features/estimate/EstimateBuilder.tsx": "editor head and step bar on a plain Screen — plan 10в (EditorScreen)",
   "features/EstimateCard.tsx": "1280 panel head with own ⋯ — plan 5/10а",
   "modules/gutters/view/CardHead.tsx": "measurement panel head with own ⋯ — plan 12 (Gutters)",
   "modules/gutters/list/MeasurementsScreen.tsx": "own ⋯ and right= on a plain Screen — plan 12 (Gutters)",

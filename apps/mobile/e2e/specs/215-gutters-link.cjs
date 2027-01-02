@@ -10,7 +10,7 @@
  *   under a signed estimate can not be deleted (unit gutterLink.test.ts, db T161).
  * Finds things by testID; waits on what it checks.
  */
-const { linkToClient, skipLength, enableGutters } = require("../gutters.cjs");
+const { linkToClient, skipLength, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -27,6 +27,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.2, y);
     await p.mouse.down();
     for (let i = 1; i <= 8; i++) await p.mouse.move(b.x + b.width * (0.2 + (0.4 * i) / 8), y);
@@ -83,13 +84,13 @@ exports.run = async (h) => {
     await item.click();
     await item.waitFor({ state: "hidden", timeout: 3000 });
   };
-  await who("Клиент…");
+  await who("Сменить клиента…");
   await tid("link-sheet").waitFor({ timeout: 5000 });
   await tid(`link-lead-${lead.id}`).getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return m?.leadId === lead.id && !m.propertyId; }, "relinked: the lead, no address");
   await waitFor(async () => (await tid("draw-lead").count()) === 1, "the canvas shows the lead");
   // «Клиент…» → «Отвязать (в черновики)» → a draft again
-  await who("Клиент…");
+  await who("Сменить клиента…");
   await tid("link-unlink").getByRole("button").click();
   await waitFor(async () => { const m = await mOf(m2); return !!m && !m.leadId && !m.propertyId; }, "unlinked: a draft");
   await waitFor(async () => (await tid("draw-to-lead").count()) === 1, "«Привязать» again");

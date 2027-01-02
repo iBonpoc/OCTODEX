@@ -5,7 +5,7 @@
  * sheet; two taps on the empty place — the whole drawing; with «Водосток» two quick taps on a gutter put ONE downspout. «Вписать» left
  * the header — it is a row of «⋯». Every view. Finds things by testID; waits on what it checks (no pauses).
  */
-const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool } = require("../gutters.cjs");
+const { skipLength, canvasAt, doubleTap, pastDoubleTap, fitAll, sheetGone, enableGutters, winSave, pickTool, unpick, binOn } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const KEY = "octo.db.v5";
 
@@ -16,6 +16,7 @@ exports.run = async (h) => {
   const svg = () => p.getByTestId("draw-svg").first();
   const frames = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // what a tap would have done is drawn
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -66,14 +67,14 @@ exports.run = async (h) => {
   const capAt = await centre(svg().locator(`[id="${capIds[1]}"]`));
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => g.getAttribute("d"))); // (#5521: the side is the house's band)
+  const sides = () => svg().locator('[id^="house-"]').evaluateAll((gs) => gs.map((g) => { const m = (e) => { const b = e.getBoundingClientRect(); return b.y + b.height / 2; }; return Math.sign(m(g) - m(g.ownerSVGElement.getElementById(g.id.replace("house-", "run-")))); })); // (#5521: the side is the house's band — over the level gutter or under it)
   const s0 = await sides();
   await p.mouse.click(...capAt);
   await frames();
   h.expect(JSON.stringify(await sides()) === JSON.stringify(s0), "a single tap on a cap flips nothing");
-  // #5535 (founder 30.12: «не могу в чертеже поставить или удалить эндкапу»): one tap on a free end opens its window — once a double tap can no longer come
-  await tid("end-sheet").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "#5535: one tap on a cap opens «Gutter end»"));
-  await closeSheet();
+  // #5521 (founder 30.12): the same at every part — one tap only picks, two open
+  await pastDoubleTap(p);
+  h.expect((await tid("end-sheet").count()) === 0, "one tap on a cap opens no window");
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await doubleTap(p, capAt[0], capAt[1]);
@@ -100,8 +101,8 @@ exports.run = async (h) => {
   await closeSheet();
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
-  await p.mouse.click(...capAt);
-  await tid("end-cap-on").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "#5535: one tap on a bare end: «Поставить End Cap»"));
+  await doubleTap(p, capAt[0], capAt[1]);
+  await tid("end-cap-on").waitFor({ timeout: 5000 }).catch(() => h.expect(false, "two taps on a bare end: «Поставить End Cap»"));
   await tid("end-cap-on").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 2, null, { timeout: 5000 });
   await p.waitForFunction((k) => !((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).some((e) => e.kind === "run" && !e.deletedAt && e.geom.noCap && e.geom.noCap.some(Boolean)), KEY, { timeout: 8000 }); // «Поставить»: the mark is gone from the saved copy too
@@ -109,38 +110,11 @@ exports.run = async (h) => {
 
   // #1855 (founder 16.11: «выбираю End Cap и нажимаю удалить — удаляется весь желоб»): one tap on a cap picks the cap — the chip
   // says «End cap» — and 🗑 takes the cap off; the gutter stays; «Отменить» puts the cap back
-  // #5535: a finger that comes down again before the window is there (a line from this end, a hold, a pinch) comes instead of it
-  await pastDoubleTap(p);
-  await canvasAt(p, capAt[0], capAt[1]);
-  const down0 = Date.now();
-  await p.mouse.click(...capAt);
-  await p.mouse.down();
-  const quick = Date.now() - down0 < 250; // a loaded machine was too slow for the second press: nothing to say
-  await p.waitForFunction((t0) => performance.now() - t0 > 380, await p.evaluate(() => performance.now()), { polling: 20 });
-  h.expect(!quick || (await tid("end-sheet").count()) === 0, "#5535: a new touch within the double-tap time: no window under the finger");
-  await p.mouse.up();
-  await pastDoubleTap(p);
-  if (await tid("end-sheet").count()) await closeSheet();
-
   const runsN = (await els()).filter((e) => e.kind === "run").length;
   await pastDoubleTap(p);
   await canvasAt(p, capAt[0], capAt[1]);
   await p.mouse.click(...capAt);
   await p.waitForFunction(() => /End cap/.test([...document.querySelectorAll('[data-testid="draw-selected"]')].find((e) => e.getClientRects().length)?.textContent || ""), null, { timeout: 5000 }).catch(() => h.expect(false, "one tap on a cap: the chip says «End cap»"));
-  await tid("end-sheet").waitFor({ timeout: 5000 }); // #5535
-  await closeSheet();
-  // #4909 п.8: the plate of the picked cap is the phone's other way to ITS window (#4793) — the end's, not the gutter's properties; from 820
-  // the column is open and the plate is no button
-  const capPlate = tid("draw-summary").first();
-  if (wide) h.expect((await capPlate.getAttribute("role")) !== "button", "820/1280: the picked cap's plate is not a button");
-  else {
-    await pastDoubleTap(p);
-    h.expect((await capPlate.getAttribute("role")) === "button", "the picked cap's plate is a button");
-    await capPlate.click();
-    await tid("end-sheet").waitFor({ timeout: 5000 });
-    h.expect((await tid("end-cap-off").count()) === 1 && (await tid("attr-panel").count()) === 0, "a press on the cap's plate: the end's window, not the gutter's");
-    await closeSheet();
-  }
   await tid("draw-delete").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="cap:"]').length === 1, null, { timeout: 5000 }).catch(() => h.expect(false, "🗑 on the picked cap: one cap left"));
   h.expect((await els()).filter((e) => e.kind === "run").length === runsN, `🗑 on the picked cap: the gutter stays (${runsN} → ${(await els()).filter((e) => e.kind === "run").length})`);
@@ -177,6 +151,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   const ends = await svg().locator('[id^="cap:"]').evaluateAll((gs) => gs.map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   const rightEnd = ends.sort((u, v) => v[0] - u[0])[0];
+  await unpick(p); // (#5546: an end picked by itself makes the gutter longer)
   await stroke(rightEnd, [rightEnd[0], rightEnd[1] + 90]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 2, KEY, { timeout: 8000 });
   await svg().locator('[id^="c:"]').first().waitFor({ timeout: 5000 });
@@ -197,12 +172,8 @@ exports.run = async (h) => {
   await tid("corner-sheet").waitFor({ timeout: 5000 });
   h.expect((await svg().locator('[id^="halo-"]').count()) === 0, "the corner's sheet: still no gutter picked");
   await closeSheet();
-  // the chip of the picked corner opens its window too (crm-review #3066 №1: one tap + the chip, no 300 ms to catch)
-  await tid("draw-summary").click();
-  await tid("corner-sheet").waitFor({ timeout: 5000 });
-  await closeSheet();
   // 🗑 with the corner picked takes the joint apart: the gutters stay, the corner is gone, «Вернуть» on the toast (crm-review #3066 №2)
-  h.expect(!(await tid("draw-delete").getAttribute("aria-disabled")), "a picked corner: 🗑 is on");
+  h.expect((await binOn(p)), "a picked corner: 🗑 is on");
   await tid("draw-delete").getByRole("button").click();
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-svg"] [id^="c:"]'), null, { timeout: 5000 });
   h.expect((await svg().locator("line:not([id^=halo])").count()) >= 2, "🗑 on a corner: both gutters stay");

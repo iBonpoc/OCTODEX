@@ -1,5 +1,6 @@
 import { HiddenMark } from "@/ui/dashedFrame";
 import { useState } from "react";
+import { useToast } from "@/ui/overlays";
 import { Platform, View } from "react-native";
 import { radius, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -10,7 +11,8 @@ import { finePointer } from "@/ui/pointer";
 import { swipeOn } from "@/ui/swipeRowLogic";
 import { LineRow, type RowApi } from "@/features/estimate/LineRow";
 import type { RowView as RowLook } from "@/features/estimate/rowView";
-import { rowFigures } from "@/features/estimateRows";
+import { noPriceMark } from "@/features/estimateDoc";
+import { applyPatch, rowFigures, setHidden } from "@/features/estimateRows";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { Segmented } from "@/ui/controls";
 import { SortableList } from "@/features/SortableList";
@@ -100,20 +102,27 @@ function FillSample() {
  *  the open row's numbers in one row and «Сумма · прибыль · %», a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
 function LineSample() {
   const { t } = useI18n();
+  const toast = useToast();
   const form = useRequiredForm();
   const [look, setLook] = useState<RowLook>("brief");
   const [open, setOpen] = useState<string | null>(null);
   const [lines, setLines] = useState<CustomLine[]>(() => [
     { id: "ds-l1", name: t("ds.rows.lineA"), description: t("ds.rows.lineADesc"), group: "material", quantity: "86", unit: "LF", unitPriceCents: 1200, unitCostCents: 540 },
     { id: "ds-l2", name: t("ds.rows.lineB"), group: "service", quantity: "2", unit: "hr", unitPriceCents: 0, unitCostCents: 14000, clientVisible: false },
-    // #4403, #5146: a line with neither a price nor a cost — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
-    { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0 },
+    // #4403, #5146, #5571: a line whose price was forgotten, with no cost either — «Нет цены · Нет себестоимости» in one line, no frame (DS §8.3)
+    { id: "ds-l3", name: t("ds.rows.lineC"), group: "material", quantity: "12", unit: "ea", unitPriceCents: 0, source: noPriceMark() },
   ]);
   const api: RowApi = {
     open: (id) => setOpen((cur) => (cur === id ? null : id)),
     close: () => setOpen(null),
-    change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l))),
-    action: (id, a) => (a === "delete" ? setLines((ls) => ls.filter((l) => l.id !== id)) : undefined),
+    change: (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? applyPatch(l, patch) : l))),
+    action: (id, a) => {
+      if (a === "delete") return setLines((ls) => ls.filter((l) => l.id !== id));
+      if (a !== "hide" && a !== "show") return;
+      const next = setHidden(lines, id, a);
+      if (next === "needZero") return void toast.show(t("est.row.hideNeedZero"), undefined, { tone: "bad" });
+      setLines(next);
+    },
     bad: () => {},
     openInCatalog: () => {},
   };

@@ -69,7 +69,8 @@ exports.run = async (h, { seed, admin }) => {
   h.expect(at(chosen, "mine") && (await lines(chosen.current_version_id)) === "chosen one", `С4: the chosen client with his lines (${JSON.stringify(chosen)})`);
 
   // the refused one: one card, by its estimate
-  const card = p.getByTestId(`rejected-est-${a1.userId}-${est.both.id}`).locator("visible=true");
+  // (#5618: after the estimate's id — the save's own: a card for each refused save)
+  const card = p.locator(`[data-testid^="rejected-est-${a1.userId}-${est.both.id}~"]`).locator("visible=true");
   await card.first().waitFor({ timeout: 30000 });
   h.expect((await p.locator('[data-testid^="rejected-est-"]').locator("visible=true").count()) === 1, "С2: one card, none for the others");
   const [both] = await admin(`estimates?id=eq.${est.both.id}&select=title,customer_id,property_id,current_version_id`);
@@ -79,7 +80,7 @@ exports.run = async (h, { seed, admin }) => {
   await h.shot("card");
 
   // С6: the editor is open with nothing edited, another phone gives the estimate to another client
-  await h.go(`/estimate/new?id=${est.chosen.id}`);
+  await require("../../estimateLine.cjs").open(h, est.chosen.id);
   const client = p.getByTestId("est-client-card").locator("visible=true").first();
   await client.filter({ hasText: `Nightly 5245 mine ${run}` }).waitFor({ timeout: 20000 });
   psql(`update public.estimates set customer_id = '${who.theirs.customerId}', property_id = '${who.theirs.propertyId}' where id = '${est.chosen.id}';`);

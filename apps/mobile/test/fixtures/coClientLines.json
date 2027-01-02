@@ -1,0 +1,66 @@
+{
+  "cases": [
+    {
+      "name": "nothing is kept from the client: the lines as they are",
+      "lines": [
+        { "id": "a", "name": "Gutter", "quantity": "40", "unit": "ft", "unitPriceCents": 1250, "taxable": true },
+        { "id": "h", "name": "SECRET ad", "quantity": "1", "unitPriceCents": 0, "clientVisible": false },
+        { "id": "f", "name": "Painting", "quantity": "1", "unitPriceCents": 5000, "taxable": false, "bundled": false }
+      ],
+      "client": [
+        { "id": "a", "name": "Gutter", "quantity": "40", "unit": "ft", "unitPriceCents": 1250, "taxable": true },
+        { "id": "f", "name": "Painting", "quantity": "1", "unitPriceCents": 5000, "taxable": false }
+      ],
+      "subtotal": 55000
+    },
+    {
+      "name": "one line of a kind: the rounded amounts, in the end",
+      "lines": [
+        { "id": "a", "name": "SECRET screws", "quantity": "3", "unit": "box", "unitPriceCents": 1167, "taxable": true, "bundled": "material" },
+        { "id": "b", "name": "Gutter", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "taxable": true },
+        { "id": "c", "name": "SECRET glue", "quantity": "0.3333", "unit": "ea", "unitPriceCents": 1005, "taxable": true, "bundled": "material" },
+        { "id": "d", "name": "SECRET helper", "quantity": "2.5", "unit": "hr", "unitPriceCents": 3333, "taxable": false, "bundled": "labor" }
+      ],
+      "client": [
+        { "id": "b", "name": "Gutter", "quantity": "1", "unit": "ea", "unitPriceCents": 100, "taxable": true },
+        { "id": "rest-1", "rest": "material", "name": "Other materials", "quantity": "1", "unitPriceCents": 3836, "taxable": true },
+        { "id": "rest-2", "rest": "labor", "name": "Other labor", "quantity": "1", "unitPriceCents": 8333, "taxable": false }
+      ],
+      "subtotal": 12269
+    },
+    {
+      "name": "taken off and put on: the difference; the same money — no line",
+      "lines": [
+        { "id": "a", "name": "SECRET old", "quantity": "2", "unitPriceCents": -1500, "taxable": true, "bundled": "material" },
+        { "id": "b", "name": "SECRET new", "quantity": "1", "unitPriceCents": 1000, "taxable": true, "bundled": "material" },
+        { "id": "c", "name": "SECRET off", "quantity": "1", "unitPriceCents": -700, "taxable": false, "bundled": "service" },
+        { "id": "d", "name": "SECRET on", "quantity": "1", "unitPriceCents": 700, "taxable": false, "bundled": "service" }
+      ],
+      "client": [{ "id": "rest-1", "rest": "material", "name": "Other materials", "quantity": "1", "unitPriceCents": -2000, "taxable": true }],
+      "subtotal": -2000
+    },
+    {
+      "name": "one kind with a tax and without: two lines",
+      "lines": [
+        { "id": "a", "name": "SECRET a", "quantity": "1", "unitPriceCents": 100, "taxable": false, "bundled": "material" },
+        { "id": "b", "name": "SECRET b", "quantity": "1", "unitPriceCents": 250, "taxable": true, "bundled": "material" },
+        { "id": "c", "name": "SECRET c", "quantity": "1", "unitPriceCents": 30, "bundled": "material" }
+      ],
+      "client": [
+        { "id": "rest-1", "rest": "material", "name": "Other materials", "quantity": "1", "unitPriceCents": 130, "taxable": false },
+        { "id": "rest-2", "rest": "material", "name": "Other materials", "quantity": "1", "unitPriceCents": 250, "taxable": true }
+      ],
+      "subtotal": 380
+    },
+    {
+      "name": "a broken mark hides the name: a service; a kept line not chosen is not there",
+      "lines": [
+        { "id": "a", "name": "SECRET a", "quantity": "1", "unitPriceCents": 100, "taxable": false, "bundled": true },
+        { "id": "b", "name": "SECRET b", "quantity": "1", "unitPriceCents": 200, "taxable": false, "bundled": "windows" },
+        { "id": "c", "name": "SECRET c", "quantity": "1", "unitPriceCents": 400, "taxable": false, "bundled": "labor", "isOptional": true, "selected": false }
+      ],
+      "client": [{ "id": "rest-1", "rest": "service", "name": "Other services", "quantity": "1", "unitPriceCents": 300, "taxable": false }],
+      "subtotal": 300
+    }
+  ]
+}

@@ -2,7 +2,7 @@
  * Client-facing estimate body (shared by the client page and on-site signing):
  * option cards (when > 1, with "Recommended"), lines by group, add-on switches, totals with tax line and deposit.
  */
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { activeLines, ppmToPctText, taxRatePpm, type CustomOption } from "@octo/estimating-engine";
@@ -12,9 +12,9 @@ import { useI18n, type DictKey } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDoc";
 import { totalShown } from "./estimate/noPrice";
-import { clientRows, type ClientRow } from "./clientLayout";
+import { clientRows, withRestWords, type ClientRow } from "./clientLayout";
 import { lineDetails, lineTitleParts, totalsShown } from "./estimate/lineCard";
-import { DocBlock, DocPagesView } from "./DocPagesView";
+import { DocBlock, DocPagesView, type PagePhoto } from "./DocPagesView";
 import { useOuterNest } from "@/ui/nestedRadius";
 import { Button, StatusChip, Toggle } from "@/ui/controls";
 import { addonsOn, carryAddons, compareOptions, includedNames, type LineChange } from "./estimate/compareOptions";
@@ -31,7 +31,7 @@ function draftShown(o: CustomOption, totalCents: number, noPriceMarks?: Readonly
 }
 
 export function EstimateView({
-  doc,
+  doc: given,
   optionId,
   onOption,
   addonIds,
@@ -43,6 +43,7 @@ export function EstimateView({
   openMarks,
   noMoney,
   onLine,
+  photoOf,
 }: {
   doc: EstimateDoc;
   optionId: string;
@@ -66,8 +67,11 @@ export function EstimateView({
   noMoney?: boolean;
   /** #5381: the owner's card of an estimate that can be changed — a press on a line opens the editor on it (not the fold) */
   onLine?: (lineId: string) => void;
+  /** #5555: the client's page — where the photo under a page's drawing comes from (DocPagesView) */
+  photoOf?: PagePhoto;
 }) {
   const { t, money: money0 } = useI18n();
+  const doc = useMemo(() => withRestWords(given, t), [given, t]);
   const money = (cents: number) => (noMoney ? NO_MONEY : money0(cents));
   const { c } = useTheme();
   // #5105 (est1/est2, DS §8.3а): inside a block's card («Документ клиенту») the document lies on that card — no second card round a
@@ -205,6 +209,8 @@ export function EstimateView({
   };
   const lineCard = (r: Extract<ClientRow, { type: "line" }>) => {
     const l = act[r.i]!;
+    // #5571: the sum of what is kept from the client — its name and the amount, nothing to open
+    if (l.rest) return <GroupRow key={l.id} testID={`est-client-line-${l.id}`} title={l.name} value={noMoney ? undefined : money(tot.lineTotals[r.i] ?? 0)} whole />;
     const np = noPriceLine(l);
     const { title } = lineTitleParts(l.name);
     const details = lineDetails(l.name, l.description);
@@ -371,7 +377,7 @@ export function EstimateView({
           </DocBlock>
         </View>
       ) : null}
-      <DocPagesView pages={doc.pages} />
+      <DocPagesView pages={doc.pages} photoOf={photoOf} />
     </View>
   );
 }

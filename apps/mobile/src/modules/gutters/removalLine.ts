@@ -11,7 +11,7 @@ import { KEY, KEYS_MAX, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, 
 import { costOfList, handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { LABOR_STORIES, laborRows, matchKey, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
-import { isHidden } from "@/features/estimateRows";
+import { hiddenAtZero } from "@/features/estimateRows";
 import { catalogUnitCost, noPriceMark } from "@/features/estimateDoc";
 import { nameBefore } from "./prices/legacyNames";
 import { isItemName, nameKey } from "@/features/itemName";
@@ -166,8 +166,8 @@ export function ownService(v: Service, lines: readonly Line[], catalog: readonly
   // (quantity 0: the client never sees it and can not take it)
   return ownLines(v, lines, catalog).filter((x) => Number(x.line.quantity) > 0).sort((a, b) => Number(counts(b.line)) - Number(counts(a.line)) || b.line.unitPriceCents - a.line.unitPriceCents)[0];
 }
-/** the line is in the sum: not an add-on nobody chose, not quantity 0, not hidden from the client */
-export const counts = (l: Line | ModuleLine): boolean => !(l.optional && !l.selected) && Number(l.quantity) > 0 && !isHidden(l);
+/** the line is in the sum: not an add-on nobody chose, not quantity 0, not hidden at $0 */
+export const counts = (l: Line | ModuleLine): boolean => !(l.optional && !l.selected) && Number(l.quantity) > 0 && !hiddenAtZero(l);
 /**
  * The person's own line that may stand for the service. Where the option has a paid line of the module for it (or works by the foot of an older draft),
  * only one that is in the sum: an add-on would take the paid service out of the total. With none there the add-on is the person's way to offer the service:
@@ -176,7 +176,7 @@ export const counts = (l: Line | ModuleLine): boolean => !(l.optional && !l.sele
 const ownFor = (v: Service, o: Option, live: Ours | undefined, catalog: readonly CatalogItem[]): Own | undefined =>
   ownService(v, live || (v === REMOVAL && o.lines.some((l) => isByFoot(l) && l.unitPriceCents > 0 && counts(l))) ? o.lines.filter(counts) : o.lines, catalog);
 /** $0 is «no price yet» (the starter before the prices were typed); in a line hidden from the client it is the person's decision */
-const unpriced = (l: Line): boolean => l.unitPriceCents === 0 && !isHidden(l);
+const unpriced = (l: Line): boolean => l.unitPriceCents === 0 && !hiddenAtZero(l);
 /** the person's own line is the service: it has a price */
 const covers = (own: Own | undefined): boolean => !!own && !unpriced(own.line);
 

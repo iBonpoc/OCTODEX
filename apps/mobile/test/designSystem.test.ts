@@ -153,7 +153,6 @@ describe("design system: components", () => {
   // or one more in a listed file, is an own button hidden in ui (as the old «Сохранить изменения?» of Sheet was, #1996).
   const UI_OWN_STYLED_PRESS: Record<string, number> = {
     "ui/dayStrip.tsx": 1, // DayCell — the weekday and the day pill (moved from features/PlanParts.tsx, BUILD-PLAN §1 поток В)
-    "ui/banner.tsx": 1, // Banner — its compact line on the phone is pressed as the action (DS §15.3, #4028: a word next to the title cut it)
     "ui/actionBar.tsx": 2, // CardBar (#4692, SPEC 18.12) — the side button (icon over a label, 60 × 52) and the main step 52 on the rest of the row
     "ui/arcColorPicker.tsx": 1, // ArcColorPicker — the colour card on the arc (sample S20, #3218, DS §9б.6а)
     "ui/controls.tsx": 7, // Button, IconButton, Toggle, Segmented, TagChip, TextField's action; + a style kept in a variable (#2022)
@@ -238,11 +237,15 @@ describe("design system: components", () => {
   });
   it("the Gutters toolbar's grip is a drag: lift = light, set down on another edge = medium (DS §15.6, #1159)", () => {
     const src = readFileSync(join(ROOT, "modules", "gutters", "draw", "DrawScreen.tsx"), "utf8");
-    const grip = src.slice(src.indexOf("const gripPan = usePanGesture"), src.indexOf("const pickPlace"));
-    expect(grip).toMatch(/onActivate:[\s\S]*?haptics\.light\(\)/);
+    const grip = src.slice(src.indexOf("const gripPan = usePanGesture"), src.indexOf("const toggleLayer"));
+    // one «picked up» and one «set down» for both ways to carry it — the grip, and the hold on the plate of a phone (#5523)
+    const before = src.slice(src.indexOf("const lifts = "), src.indexOf("const gripPan = usePanGesture"));
+    expect(before.slice(0, before.indexOf("const setToolbarAt"))).toMatch(/haptics\.light\(\)/);
+    expect(grip).toMatch(/onActivate: lifts/);
+    expect(grip.match(/setToolbarAt\(e\)/g)).toHaveLength(2);
     // not on every move, and nothing when it stays at its edge
     expect(grip.slice(grip.indexOf("onUpdate:"), grip.indexOf("onFinalize:"))).not.toMatch(/haptics\./);
-    expect(grip).toMatch(/dropHaptic\(place, p\)/);
+    expect(before.slice(before.indexOf("const setToolbarAt"))).toMatch(/dropHaptic\(place, p\)/);
   });
   it("the canvas's own pan and pinch (CanvasView) are navigation of the view, not dragging a thing: no haptics, no Draggable (the exception is written here)", () => {
     const src = readFileSync(join(ROOT, "modules", "gutters", "canvas", "CanvasView.tsx"), "utf8");
@@ -426,7 +429,8 @@ describe("design system: tokens only", () => {
 
   it("lists of objects are cards (no Divider-separated rows of ItemCard/ListRow inside one Card in screens)", () => {
     const hits: string[] = [];
-    for (const f of code.filter((x) => x.includes(`${join("src", "app")}`))) {
+    // (the estimate's editor is a screen too: its route only opens it, #5571)
+    for (const f of code.filter((x) => x.includes(`${join("src", "app")}`) || x.endsWith("EstimateBuilder.tsx"))) {
       const s = readFileSync(f, "utf8");
       // <Card> … .map( … <Divider /> … <ListRow   (allowed only with ds-allow, e.g. menus inside sheets)
       const re = /<Card>\s*\{[^{}]*\.map\([\s\S]{0,300}?<Divider \/>[\s\S]{0,200}?<ListRow/g;
@@ -502,10 +506,10 @@ describe("design system: tokens only", () => {
 });
 
 /** colour outside a status (rule 2), by the founder's word — the file and how many times it reads the token */
-const RULE2_PLACES: Record<string, number> = { "modules/gutters/canvas/AimMark.tsx": 1 };
+const RULE2_PLACES: Record<string, number> = { "modules/gutters/canvas/AimMark.tsx": 1, "modules/gutters/canvas/PickFlash.tsx": 1, "modules/gutters/canvas/SightMark.tsx": 1 };
 describe("design system: the red aim over a photo (#3557 — an exception to rule 2)", () => {
   it("`drawing.photoAim` only in the aim of a point put on a photo", () => {
-    const hits = Object.fromEntries(code.map((f) => [relative(ROOT, f).split("\\").join("/"), (readFileSync(f, "utf8").match(/\bphotoAim\b/g) ?? []).length] as const).filter(([, n]) => n));
+    const hits = Object.fromEntries(code.map((f) => [relative(ROOT, f).split("\\").join("/"), (readFileSync(f, "utf8").match(/\b(photoAim|pickFlash)\b/g) ?? []).length] as const).filter(([, n]) => n));
     expect(hits).toEqual(RULE2_PLACES);
   });
 });

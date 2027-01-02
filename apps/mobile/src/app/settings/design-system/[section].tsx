@@ -25,6 +25,7 @@ import { ChoiceListsSection } from "@/features/showcase/ChoiceLists";
 import { PartsObject } from "@/features/showcase/PartsObject";
 import { PartsLists } from "@/features/showcase/PartsLists";
 import { PartsVisual } from "@/features/showcase/PartsVisual";
+import { PartsGuide } from "@/features/showcase/PartsGuide";
 
 /** One section of the showcase on its own screen (#1150). The id is the registry's `SCREENS[].id`. */
 export default function DesignSystemSection() {
@@ -72,6 +73,8 @@ export default function DesignSystemSection() {
           <PartsLists />
           <SectionTitle title={t("ds.sec.visual")} />
           <PartsVisual />
+          <SectionTitle title={t("ds.sec.guide")} />
+          <PartsGuide />
         </View>
       ) : null}
     </Screen>

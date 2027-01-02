@@ -150,7 +150,7 @@ exports.run = async (h) => {
   await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
   // the job says the same: «Принять оплату» leads to the visit, not to an invoice that takes nothing
   await h.go("/job/j2");
-  await objMore(p, "job-screen", "job-act-pay", { confirm: false });
+  await objMore(p, "job-screen", "job-act-pay");
   await p.waitForURL(/\/visit\/v2/, { timeout: 8000 });
   // a recurring invoice is never his, on site too: who takes the money is said, no dead end (without a visit the card is closed to him)
   const rec = JSON.parse(JSON.stringify(db0));
@@ -188,7 +188,7 @@ exports.run = async (h) => {
   await h.shot("estimate");
 
   // the editor by its address: not his; the list: no sum of it
-  await h.go("/estimate/new?id=e5");
+  await require("../estimateLine.cjs").open(h, "e5");
   await seen("no-access");
   h.expect((await p.getByTestId("ue-save").count()) === 0, "the tech: no editor of the office's estimate");
 

@@ -52,7 +52,8 @@ exports.run = async (h) => {
   await h.expectText(/Компания «Sunset Gutters» закрыта владельцем/, "the sheet names the company");
   await h.expectText(/закрыл компанию Nov 5, 2026\./, "and when it was closed, in the US format (rule 7)");
   await h.shot("notice");
-  await notice.getByRole("button", { name: "Понятно", exact: true }).first().click();
+  // «Понятно» stands in the window's bottom (#5562), outside the notice's words
+  await h.sheet().getByRole("button", { name: "Понятно", exact: true }).click();
   await p.waitForTimeout(500);
   h.expect((await p.getByTestId("closed-notice").locator("visible=true").count()) === 0, "«Понятно» closes it");
   h.expect((await p.evaluate(() => localStorage.getItem("octo.closedSeen.v1"))) === JSON.stringify([CO]), "remembered: shown for this company");

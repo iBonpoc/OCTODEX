@@ -93,7 +93,7 @@ exports.run = async (h) => {
   await p.locator('[data-testid^="est-collapse-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   await require("../estimateLine.cjs").fold(h);
   await require("../estimateLine.cjs").wholeBar(h);
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await waitFor(async () => ((await h.db()).estimates ?? []).some((e) => e.templateId === tpl.id), "the estimate keeps its template");
   await waitFor(async () => (await tpls())[0].uses === 1, "the template counts one use");
 
@@ -113,7 +113,8 @@ exports.run = async (h) => {
   h.expect(!(await estHas(p, "template")), "a tech: no «Сохранить как шаблон»");
   await h.go("/estimate/templates");
   await tid(`est-tpl-${tpl.id}`).click();
-  await tid("est-tpl-sheet").waitFor({ timeout: 8000 });
+  // a tech's sheet holds only its main button, in the window's bottom (#5562)
+  await tid("est-tpl-use").waitFor({ timeout: 8000 });
   h.expect((await tid("est-tpl-use").count()) === 1, "a tech: «Новая смета» from it");
   h.expect((await tid("est-tpl-archive").count()) === 0 && (await tid("est-tpl-rename").count()) === 0, "a tech: no rename, no archive");
   await role("director");

@@ -20,6 +20,7 @@ import { usableItems } from "@/features/catalogMatch";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Card, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { useLeaveGuard } from "@/ui/templates";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const blank = (): ChecklistTemplate => ({
   id: newId(),
@@ -104,7 +105,7 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
   };
 
   return (
-    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} help={help} back={guard.back}>
+    <Screen form title={tpl.name.trim() || t(isNew ? "chk2.new" : "chk2.template")} help={help} back={guard.back} creating={isNew}>
       {ro ? <StatusChip status="info" label={t("fix.co.readOnlyOffice")} soft /> : null}
       {tpl.archivedAt ? <StatusChip status="neutral" label={t("chk2.archived")} /> : null}
       <ReadOnly value={ro}>
@@ -210,7 +211,9 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
             </RowView>
           );
         })}
-        <Button label={t("ue.save")} icon="check" full onPress={() => setPicking(false)} />
+        <SheetFooter>
+          <Button label={t("ue.save")} full onPress={() => setPicking(false)} />
+        </SheetFooter>
       </Sheet>
       {guard.sheet}
     </Screen>

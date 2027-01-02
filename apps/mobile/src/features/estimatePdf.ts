@@ -22,7 +22,7 @@ import { isFeetUnit, optionTotals, shownQtyUnit, withAddons } from "./estimateDo
 import { docDay, docMoney, docPageLabel, docTime, type DocOpts } from "./docPdf";
 import { block, esc, facts, goLine, keyBlock, mailLink, mapLink, parties, sheetPage, sheetTable, stateLine, sumsList, telLink, withBold, type SheetRow } from "./docSheet";
 import { pagesHtml } from "./docPages";
-import { clientRows } from "./clientLayout";
+import { clientRows, withRestWords } from "./clientLayout";
 import { withDocFonts } from "./docFonts";
 
 /** mm in a point (25.4 mm in an inch of 72 pt) — a unit, not a design value */
@@ -48,14 +48,14 @@ export interface EstimatePdfOpts extends DocOpts {
  * contract (#1324): no text below `contract.minPt`. Terms — the company's own text only (founder #4876: no state law texts).
  * Every sum from the engine (`optionTotals`), as before v7.
  */
-export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
+export function estimateHtml(p: PortalData, opts: EstimatePdfOpts & { /** #5555: the photos of the attached pages that have come (`photosFor`) */ photos?: ReadonlyMap<string, string> }): string {
   const t = tFor(opts.lang);
   const money = docMoney;
   const tz = p.company.timezone;
   const day = (iso: string) => docDay(iso, tz);
   const time = (iso: string) => docTime(iso, tz);
   const unit = opts.showUnitPrices !== false;
-  const doc = p.doc;
+  const doc = p.doc && withRestWords(p.doc, t);
   const options = doc?.options ?? [];
   // the choice that counts: the signed one, else the client's on the page, else none (every option, every add-on as an offer)
   const pick = p.approval ? { optionId: p.approval.optionId, addonIds: p.approval.addonIds } : opts.choice;
@@ -76,8 +76,9 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
       const ln = lineTitleInline(l.name);
       const name = out ? `${esc(ln)} <span class="s">· ${esc(t("est.pdf.notIncluded"))}</span>` : l.optional ? `${esc(ln)} <span class="s">(${esc(t("ue.addonChip"))})</span>` : esc(ln);
       const desc = l.description ? `<div class="d">${esc(l.description)}</div>` : "";
-      const qty = esc(shownQtyUnit(l.quantity, l.unit));
-      const price = `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${esc(l.unit)}` : ""}`;
+      // #5571: the sum of what is kept from the client — a name and an amount, no quantity and no unit price
+      const qty = l.rest ? "" : esc(shownQtyUnit(l.quantity, l.unit));
+      const price = l.rest ? "" : `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${esc(l.unit)}` : ""}`;
       const sum = `${out ? "+ " : ""}${money(tot.lineTotals[i] ?? 0)}`;
       const kind: SheetRow["kind"] = out ? (depth ? "out d1" : "out") : depth ? "d1" : undefined;
       return { kind, cells: unit ? [name + desc, qty, price, sum] : [name + desc, qty, sum] };
@@ -208,7 +209,7 @@ export function estimateHtml(p: PortalData, opts: EstimatePdfOpts): string {
       ]),
       ...works,
       end,
-      pagesHtml(doc?.pages),
+      pagesHtml(doc?.pages, { photos: opts.photos, head: { company: p.company.name, doc: [t("portal.estimate"), p.number].filter(Boolean).join(" ") } }),
     ],
   });
 }

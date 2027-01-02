@@ -14,6 +14,7 @@ exports.run = async (h) => {
   const dsCount = async () => (await els()).filter((e) => e.kind === "downspout").length;
   const runCount = async () => (await els()).filter((e) => e.kind !== "downspout").length;
   const stroke = async (a, z) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, a[1] + ((z[1] - a[1]) * i) / 12);
@@ -49,10 +50,7 @@ exports.run = async (h) => {
   await pastDoubleTap(p);
   h.expect((await dsCount()) === 0, "«Водосток» on a gutter's free end: no new downspout (it picks the end)");
   h.expect((await runCount()) === runs, "the drawing is the same — nothing moved, nothing added");
-  // (#5535: one tap on a free end opens its window — closed, the next tap is the drawing's)
-  await tid("end-sheet").waitFor({ timeout: 5000 });
-  await p.getByRole("button", { name: "Закрыть" }).last().click({ position: { x: 10, y: 10 } });
-  await sheetGone(p);
+  h.expect((await tid("end-sheet").count()) === 0, "…and one tap opens no window (#5521: two do)");
   // the gutter's own length: a downspout is put, as before
   await pastDoubleTap(p);
   await p.mouse.click(A[0] + (B[0] - A[0]) * 0.5, y);

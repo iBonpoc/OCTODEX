@@ -27,7 +27,8 @@ exports.run = async (h) => {
     await p.locator('[data-testid="list-card"]:visible').filter({ hasText: name }).first().click();
     await sheet.waitFor({ timeout: 5000 });
   };
-  const button = (name) => sheet.getByRole("button", { name, exact: true });
+  // a window's buttons stand in its bottom, outside its content's testID (#5562)
+  const button = (name) => h.sheet().getByRole("button", { name, exact: true });
   const title = sheet.getByPlaceholder("Должность (под подписью)");
   const says = (text) => sheet.getByText(text, { exact: true }).waitFor({ timeout: 3000 });
   const none = async (loc, what) => h.expect((await loc.count()) === 0, what);

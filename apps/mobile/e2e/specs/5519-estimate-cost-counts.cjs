@@ -18,12 +18,12 @@ exports.run = async (h) => {
   doc.options = [{ ...doc.options[0], sections: [{ id: "g", title: "Gutters" }, { id: "x", title: "Office" }], lines: [L("mat", 183593, 70433, "g"), L("pay", 0, undefined, "x"), L("ads", 0, 25000, "x")] }];
   raw.db.estimates.push({ ...base, id: "e-5519", number: "EST-5519", title: "5519", status: "draft", approval: undefined, countersign: undefined, doc });
   await h.seed("octo.db.v5", raw);
-  await h.go("/estimate/new?id=e-5519");
+  await require("../estimateLine.cjs").open(h, "e-5519");
   await tid("est-line-ads").waitFor({ timeout: 8000 });
 
-  // an expense the client still sees: counted, and the line says so beside «Нет цены»
+  // an expense the client still sees: counted, and the line says so; typed by hand, it asks for no price (#5571)
   await says("est-spend-ads", /250\.00/, "the line says its expense");
-  await says("est-line-ads", /Нет цены/, "a line the client sees still asks for a price");
+  h.expect(!/Нет цены/.test(await flat("est-line-ads")), "an expense asks for no price");
   await says("est-tot-own", /Прибыль \$881\.60 Себестоимость не вписана: 1$/, "the ads are taken off, the salary has no cost yet");
 
   // the cost typed: the totals change while the field is in focus

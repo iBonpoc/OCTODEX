@@ -4,7 +4,7 @@
  * nothing in the drawing. A quick drag from the same end with «Желоб» is still drawing. Every view. (The tick itself is a phone's:
  * the logic of what is picked is test/gutterLift.test.ts.)
  */
-const { skipLength, enableGutters, pickTool } = require("../gutters.cjs");
+const { skipLength, enableGutters, pickTool, unpick } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const KEY = "octo.db.v5";
 
@@ -15,6 +15,7 @@ exports.run = async (h) => {
   // the WHOLE element (geom and attrs: the side L/R, the length, the colour…), not only the ends
   const runs = () => p.evaluate((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).map((e) => ({ id: e.id, geom: e.geom, attrs: e.attrs })), KEY);
   const stroke = async (a, b) => {
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12);
@@ -44,8 +45,8 @@ exports.run = async (h) => {
   await p.mouse.down();
   const t0 = await p.evaluate(() => performance.now());
   await p.waitForFunction((t) => performance.now() - t > 650, t0);
-  await p.waitForFunction((prev) => { const now = [...document.querySelectorAll('[data-testid="draw-svg"] [id^=halo]')].map((l) => l.id).join(","); return !!now && now !== prev; }, pickedBefore, { timeout: 5000 });
-  h.expect((await selected()) !== pickedBefore, "held on A's end: A is the picked one at once, before any move");
+  await p.waitForFunction((prev) => { const now = [...document.querySelectorAll('[data-testid="draw-svg"] [id^=halo]')].map((l) => l.id).join(","); return now !== prev; }, pickedBefore, { timeout: 5000 });
+  h.expect((await selected()) !== pickedBefore, "held on A's end: B is not the picked one any more, before any move");
   // the point itself is lifted (bigger, with its ring) and the free ends it can stick to are marked — before any move
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="draw-svg"] [id^="lift-cap:"]').length === 1, null, { timeout: 5000 });
   h.expect((await svg().locator('[id^="target-cap:"]').count()) === 2, "B's two free ends are marked as the places it can stick to");
@@ -60,6 +61,7 @@ exports.run = async (h) => {
 
   // a quick drag from the same end with «Желоб» is still drawing: a new gutter from it
   await pickTool(p, "line");
+  await unpick(p); // (#5546: an end picked by itself makes the gutter longer)
   await stroke(aEnd, [aEnd[0], aEnd[1] + 60]);
   await p.waitForFunction((k) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "run" && !e.deletedAt).length === 3, KEY, { timeout: 8000 });
 };

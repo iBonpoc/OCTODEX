@@ -144,6 +144,7 @@
   --motion-spinner-delay-ms: 300ms;
   --motion-action-timeout-ms: 10000ms;
   --motion-toast-arm-ms: 300ms;
+  --motion-step-arm-ms: 500ms;
   --motion-tab-jump-guard-ms: 1000ms;
   --motion-chart-stagger: 40ms;
   --motion-dur-brand: 1600ms;
@@ -172,6 +173,7 @@
   --breakpoint-phone: 0px;
   --breakpoint-tablet: 820px;
   --breakpoint-desktop: 1280px;
+  --breakpoint-phone-side: 480px;
   --layout-content-max: 1200px;
   --layout-form-max: 560px;
   --layout-side-panel: 360px;
@@ -218,6 +220,16 @@
   --component-tip-touch-ignore-ms: 800;
   --component-fab: 52px;
   --component-dock-btn: 40;
+  --component-toolbar-word: 11;
+  --component-toolbar-word-col: 10;
+  --component-toolbar-word-line: 12;
+  --component-toolbar-word-track: -0.02;
+  --component-toolbar-pic: 24;
+  --component-toolbar-cell: 56;
+  --component-toolbar-bar-w: 24px;
+  --component-toolbar-bar-h: 3px;
+  --component-toolbar-bar-r: 2;
+  --component-toolbar-mark: 7px;
   --component-tape-tick: 16;
   --component-sheet-radius: 24;
   --component-modal-w: 380;
@@ -301,6 +313,7 @@
   --component-toast-flick-velocity: 0.5;
   --component-toast-ring: 2;
   --component-back-max: 220;
+  --component-guide-picture-max: 390;
   --component-crumb-max: 160;
   --component-dim-opacity: 0.45;
   --component-menu-w: 240;
@@ -370,6 +383,9 @@
   --component-round-button-header: 40;
   --component-round-button-card: 32;
   --component-round-button-quick: 44;
+  --component-banner-radius: 12px;
+  --component-banner-icon: 20px;
+  --component-banner-row: 56px;
   --component-button-row-h: 58px;
   --component-button-row-narrow: 480;
   --component-button-row-two-rows-from-scale: 1.15;
@@ -455,6 +471,7 @@
   --c-acc: #E2C15E;
   --c-on-acc: #1C1A12;
   --c-acc-edge: #7A6418;
+  --c-focus: #7A6418;
   --c-acc-text: #5E4C0C;
   --c-tint: rgba(226,193,94,0.30);
   --c-tint2: rgba(226,193,94,0.50);
@@ -496,6 +513,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #B5433E;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #0B6290;
   --c-drawing-story-1: #A81E6C;
   --c-drawing-story-2: #5B3FD6;
@@ -529,6 +548,7 @@
     --c-acc: #E2C15E;
     --c-on-acc: #1C1A12;
     --c-acc-edge: #7A6418;
+    --c-focus: #E2C15E;
     --c-acc-text: #E2C15E;
     --c-tint: rgba(226,193,94,0.16);
     --c-tint2: rgba(226,193,94,0.20);
@@ -570,6 +590,8 @@
     --c-drawing-photo-aim-mark: #FF0000;
     --c-drawing-photo-aim-edge: #FFFFFF;
     --c-drawing-photo-aim-shade: #000000;
+    --c-drawing-pick-flash-mark: #D65B55;
+    --c-drawing-pick-flash-edge: #FFFFFF;
     --c-drawing-story-0: #7FD4FF;
     --c-drawing-story-1: #FF90C6;
     --c-drawing-story-2: #C0A2FE;
@@ -603,6 +625,7 @@
   --c-acc: #E2C15E;
   --c-on-acc: #1C1A12;
   --c-acc-edge: #7A6418;
+  --c-focus: #E2C15E;
   --c-acc-text: #E2C15E;
   --c-tint: rgba(226,193,94,0.16);
   --c-tint2: rgba(226,193,94,0.20);
@@ -644,6 +667,8 @@
   --c-drawing-photo-aim-mark: #FF0000;
   --c-drawing-photo-aim-edge: #FFFFFF;
   --c-drawing-photo-aim-shade: #000000;
+  --c-drawing-pick-flash-mark: #D65B55;
+  --c-drawing-pick-flash-edge: #FFFFFF;
   --c-drawing-story-0: #7FD4FF;
   --c-drawing-story-1: #FF90C6;
   --c-drawing-story-2: #C0A2FE;

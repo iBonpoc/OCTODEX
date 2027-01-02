@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { leadWords } from "@/features/lead/leadWords";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
@@ -17,6 +18,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Banner } from "@/ui/banner";
 import { Divider, ListRow } from "@/ui/surfaces";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** «Назначить»: everyone on a visit (wave П3a). Each person's load on the visit's day, several ticks, «Снять всех». */
 export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose: () => void }) {
@@ -55,10 +57,12 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
         value={picked}
         onChange={setPicked}
       />
-      <ButtonPair
-        main={{ label: t("plan.assignSave"), icon: "user", variant: "primary", disabled: !v, onPress: () => save(picked) }}
-        second={v && assigneesOf(v).length ? { label: t("plan.unassignAll"), variant: "ghost", onPress: () => save([]) } : null}
-      />
+      <SheetFooter>
+        <ButtonPair
+          main={{ label: t("plan.assignSave"), icon: "user", variant: "primary", disabled: !v, onPress: () => save(picked) }}
+          second={v && assigneesOf(v).length ? { label: t("plan.unassignAll"), variant: "ghost", onPress: () => save([]) } : null}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -110,18 +114,20 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
           <T v="caption" tone="mut">
             {[leadSourceWord(db, lead.sourceId), lead.phone || lead.email].filter(Boolean).join(" · ")}
           </T>
-          {lead.message ? (
+          {leadWords(lead, db.catalog) ? (
             <T v="body" tone="mut">
-              “{lead.message}”
+              “{leadWords(lead, db.catalog)}”
             </T>
           ) : null}
           <TextField type="note" label={t("w6.msg.text")} value={text} onChangeText={setText} />
           {failed ? (
-            <Banner tone="warn" testID="lead-reply-failed" title={t("w6.msg.noApp")} action={{ label: t("s5142.copy"), icon: "copy", onPress: () => void copyText(text).then(() => toast.show(t("intake.set.copied"))) }} />
+            <Banner tone="warn" testID="lead-reply-failed" title={t("w6.msg.noApp")} action={{ label: t("s5142.copy"), onPress: () => void copyText(text).then(() => toast.show(t("intake.set.copied"))) }} />
           ) : null}
-          <View testID="lead-reply-send">
-            <Button label={t("inbox.send")} icon="send" full disabled={!text.trim()} onPress={send} />
-          </View>
+          <SheetFooter>
+            <View testID="lead-reply-send">
+              <Button label={t("inbox.send")} icon="send" full disabled={!text.trim()} onPress={send} />
+            </View>
+          </SheetFooter>
         </View>
       ) : null}
     </Sheet>

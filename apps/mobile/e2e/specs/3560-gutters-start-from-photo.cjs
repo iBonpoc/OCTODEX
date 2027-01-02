@@ -8,7 +8,7 @@
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters, pressUndo, sheetGone, openView } = require("../gutters.cjs");
+const { pickTool, enableGutters, pressUndo, sheetGone, openView, photoPlate } = require("../gutters.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
@@ -50,7 +50,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
   h.expect((await tid("draw-empty").count()) === 0 && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "nothing lies over the photo: no help, no line of its own");
   h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Коснитесь первого конца|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.", "the one thing to do is said");
-  for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-photos-open", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
+  for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-float", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
   await p.context().setOffline(false);
@@ -61,9 +61,8 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0 && (await row())?.underlay?.scale === null, "after a reload: the measurement and its picture, no line, no scale");
   h.expect((await tid("draw-ask").count()) === 0, "after a reload nothing is asked anew");
 
-  await tid("draw-who").getByRole("button").click();
-  await p.getByRole("menuitem", { name: "Убрать фото", exact: true }).click();
-  await waitFor(async () => !(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 0, "«Убрать фото»: gone");
+  await photoPlate(p, "Убрать");
+  await waitFor(async () => !(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 0, "«Убрать»: the photo is gone");
   await tid("draw-plan-start").waitFor({ timeout: 5000 });
   await pressUndo(p, "Фото убрано");
   await waitFor(async () => !!(await row())?.underlay && (await p.getByTestId("draw-plan").count()) === 1, "«Вернуть»: the picture is back");
@@ -156,6 +155,7 @@ exports.run = async (h) => {
 
   // the wall the ruler was drawn along: a gutter over it, both say their length, and the ruler's label still opens the ruler
   await stands();
+  await pickTool(p, "line"); // opened again — for looking (#5521)
   await trace([50, 200], [50, 90]);
   await waitFor(async () => (await runs()).length === 3, "the left wall");
   await trace([50, 90], [190, 90]);

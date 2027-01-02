@@ -37,9 +37,8 @@ exports.run = async (h) => {
   await fitAll(p);
   await until(async () => (await runs()) !== "[]", "the gutter is stored");
   const stored = await runs();
-  // #4161: the compass stands as soon as there is a line, north up
-  await tid("draw-north").waitFor({ timeout: 5000 });
-  h.expect(/север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-valuetext")) || ""), "not turned: the compass says north is on top");
+  // #5523: north up — no compass
+  h.expect((await tid("draw-north").count()) === 0, "not turned: no compass over the drawing");
 
   // two fingers about the middle turn ~50° (past the 10° threshold, clear of the 90° snap), then let go
   const mid = [b.x + b.width / 2, b.y + b.height / 2];
@@ -51,7 +50,8 @@ exports.run = async (h) => {
   for (let d = 4; d <= 52; d += 4) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(d) });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-  h.expect(true, "turned: the compass in the corner");
+  await tid("draw-north").waitFor({ timeout: 5000 });
+  h.expect(true, "turned: the compass is there");
   h.expect((await runs()) === stored, "the turn is the view's only: the stored gutter is the same");
   // on the canvas, not in the header: «Привязать» stays whole (review of #3014: «При…» at 390), the compass is under the header's row;
   // its words are measured (the text leaves) — the button itself is wider on the web: its touch zone (`press-hit-zone`, #3902) reaches past it on purpose
@@ -61,8 +61,8 @@ exports.run = async (h) => {
   h.expect(nb.y >= back.y + back.height, `the compass is under the header (${Math.round(nb.y)} ≥ ${Math.round(back.y + back.height)})`);
   await h.shot("turned");
 
-  // #4161: ~50° by the fingers, then a press — on counter-clockwise to the next side: north up again (the compass stays)
+  // #5523: a press — north up again, and the compass goes
   await tid("draw-north").getByRole("button").click();
-  await until(async () => /север/.test((await tid("draw-north").getByRole("button").getAttribute("aria-valuetext")) || ""), "pressed: on to the next side — north on top again, the compass stays");
+  await until(async () => (await tid("draw-north").count()) === 0, "pressed: north on top again, the compass is gone");
   h.expect((await runs()) === stored, "north up: the stored gutter is still the same");
 };

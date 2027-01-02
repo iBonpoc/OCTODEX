@@ -19,7 +19,7 @@ const IN_BUILD = new Set([
 ]);
 /** added later → the files that may load it, and the check that stands before it */
 const LATER: Record<string, { files: string[]; check: RegExp }> = {
-  "expo-web-browser": { files: ["src/cloud/socialAuth.ts"], check: /if \(!hasGoogleWindow\(\)\) throw[^\n]*\n[^\n]*require\("expo-web-browser"\)/ },
+  "expo-web-browser": { files: ["src/cloud/socialAuth.ts", "src/features/openPage.ts"], check: /if \(!hasGoogleWindow\(\)\) throw[^\n]*\n[^\n]*require\("expo-web-browser"\)/ },
   // its own code loads without the native part (requireOptionalNativeModule) and answers «not available»: no button — no sheet
   "expo-apple-authentication": { files: ["src/app/auth/sign-in.tsx", "src/cloud/socialAuth.ts", "src/features/SocialButtons.tsx"], check: /require\("expo-apple-authentication"\)/ },
 };

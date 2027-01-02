@@ -125,7 +125,7 @@ exports.run = async (h) => {
   h.expect(st.discount.value === "0.1" && st.tax.ratePpm === 88750 && st.deposit.cents === 5000, `saved with what the screen said: ${JSON.stringify(st)}`);
 
   // a saved estimate, the value comes back whole — no edits: «Отправить» used to go on at once
-  await h.go(`/estimate/new?id=${saved.id}`);
+  await line.open(h, saved.id);
   await tid("est-discount-pct").waitFor({ timeout: 8000 });
   await typeOver("est-discount-pct", "150");
   await stopped("ue-save", "est-discount-pct", "est-discount-bad", "Осталось 10 %", "10", "a saved estimate, «Готово»");
@@ -137,7 +137,7 @@ exports.run = async (h) => {
   const asItWas = await stored();
   for (const reducedMotion of ["reduce", "no-preference"]) {
     await p.emulateMedia({ reducedMotion });
-    await h.go(`/estimate/new?id=${saved.id}`); // the app reads the motion setting when it starts
+    await line.open(h, saved.id); // the app reads the motion setting when it starts
     await tid("est-discount-pct").waitFor({ timeout: 8000 });
     for (const btn of ["est-bar-send", "ue-save"]) {
       for (const pause of [120, 300, 500]) {

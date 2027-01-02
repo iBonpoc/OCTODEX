@@ -27,10 +27,11 @@ describe("unit:rejectedEstimateCopy — #2478", () => {
     const rej = rejectedOf({ id: "ob-1", op: { ...save, k: "estimate.send" } as never, tries: 4 } as never, "refused", at, null, "estimate_lines_mismatch");
     expect(rej && "estimateEdit" in rej).toBe(false);
   });
-  it("#5152: a refusal nobody named (the client's address was never made) keeps all that was typed; one card per estimate", () => {
+  it("#5152: a refusal nobody named (the client's address was never made) keeps all that was typed; a card of its own for each save (#5618)", () => {
     const rej = rejectedOf({ id: "ob-1", op: save, tries: 4 } as never, "refused", at, null, undefined);
     expect(rej).toMatchObject({ what: "estimate", reason: "estimate_not_saved", href: "/lead/lead-1", estimateEdit: { title: "Gutters (test)", doc, costs: { l2: 300 } } });
-    expect(rejectedOf({ id: "ob-2", op: save, tries: 4 } as never, "refused", at, null, "customer_merged")).toMatchObject({ id: rej!.id, reason: "estimate_not_saved" });
+    expect(rejectedOf({ id: "ob-2", op: save, tries: 4 } as never, "refused", at, null, "customer_merged")).toMatchObject({ reason: "estimate_not_saved" });
+    expect(rejectedOf({ id: "ob-2", op: save, tries: 4 } as never, "refused", at, null, "customer_merged")!.id).not.toBe(rej!.id);
     // an estimate that is on the server already opens itself
     expect(rejectedOf({ id: "ob-3", op: { ...save, base: { rowVersion: 2 } } as never, tries: 4 } as never, "refused", at, null, undefined)).toMatchObject({ href: "/estimate/e-1", labelKey: "est.rej.editsNotSaved" });
     // the property deleted meanwhile (t26): what was typed is kept too

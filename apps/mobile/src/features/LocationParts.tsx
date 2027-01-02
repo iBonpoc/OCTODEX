@@ -18,6 +18,7 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { usePersistentState } from "@/data/persist";
 import { isSharingStep, lastPoint, LOCATION_OFF, nearAddress, notSharing, officeLines, SEND_EVERY_MS, shouldAskConsent, shouldShare } from "./location";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /** asked once per person and company on this device; afterwards the person changes it in «My settings» */
 export const askedKey = (companyId: string | undefined, me: string) => `octo.locationAsked.v1:${companyId ?? "demo"}:${me}`;
@@ -69,7 +70,9 @@ export function LocationConsentSheet({ visible, onAnswer }: { visible: boolean; 
     <Sheet visible={visible} onClose={() => onAnswer(false)} title={t("loc7b.noticeTitle")}>
       <View style={{ gap: space[3] }}>
         <T v="body">{t("loc7b.notice")}</T>
-        <ButtonPair main={{ label: t("loc7b.agree"), onPress: () => onAnswer(true) }} second={{ label: t("loc7b.notNow"), variant: "ghost", onPress: () => onAnswer(false) }} />
+        <SheetFooter>
+          <ButtonPair main={{ label: t("loc7b.agree"), onPress: () => onAnswer(true) }} second={{ label: t("loc7b.notNow"), variant: "ghost", onPress: () => onAnswer(false) }} />
+        </SheetFooter>
       </View>
     </Sheet>
   );

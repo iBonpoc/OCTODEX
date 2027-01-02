@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import { jobStatusView } from "@/features/jobs";
 import { jobEstimateNumber, jobPeople, matchJob, nextVisitOf, visitPeople } from "@/features/jobList";
 import { categoryLabel } from "@/features/serviceCategories";
-import { FilterBar } from "@/ui/filterBar";
+import { FilterBar, useFilterHeader } from "@/ui/filterBar";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { usePersistentState } from "@/data/persist";
 import { Empty, Screen } from "@/ui/surfaces";
@@ -27,8 +27,8 @@ import { useHelp } from "@/features/help/useHelp";
 type Filter = JobStatus | "all" | "cancelled";
 /** «пт, 20 нояб.» → «Пт, 20 нояб.»: a day word as a group title */
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-/** the lane of «Работы» (spec 31 §13): in the order of the work, «Все» last */
-const LANE: readonly Filter[] = ["unscheduled", "scheduled", "in_progress", "done", "all", "cancelled"];
+/** the lane of «Работы» (spec 31 §13; #5562): «Все» first, then in the order of the work, the cancelled after them */
+const LANE: readonly Filter[] = ["all", "unscheduled", "scheduled", "in_progress", "done", "cancelled"];
 /** the «Не назначен» row of «Мастер» */
 const NOBODY = "__nobody";
 
@@ -114,35 +114,39 @@ export default function Jobs() {
       />
     );
   };
+  // «Мастер», «Направление» — in the «Фильтры» window
+  const groups = [
+    ...(office && masters.length > 1
+      ? [{
+          key: "people",
+          title: t("card.filter.masters"),
+          options: [
+            ...masters.map((m) => ({ key: m.id, label: memberLabel(m, t) ?? m.name, count: base.filter((j) => peopleOf(j).includes(m.id)).length, on: who.includes(m.id) })),
+            { key: NOBODY, label: t("card.filter.nobody"), count: base.filter((j) => !peopleOf(j).length).length, on: who.includes(NOBODY) },
+          ],
+          onToggle: toggle(who, setWho),
+        }]
+      : []),
+    ...(office && trades.length > 1
+      ? [{
+          key: "trades",
+          title: t("card.filter.trades"),
+          options: trades.map((id) => ({ key: id, label: categoryLabel(db.serviceCategories.find((x) => x.id === id), t as never) || "—", count: base.filter((j) => j.serviceCategoryId === id).length, on: tradeOn.includes(id) })),
+          onToggle: toggle(tradeOn, setTrades),
+        }]
+      : []),
+  ];
+  const fh = useFilterHeader({ search: { value: q }, groups, searchA11y: t("tpl.searchIn", { x: t("jobs.title") }), testID: "jobs" });
   return (
-    <Screen title={t("jobs.title")} back={back} help={help} hintKey="jobs">
-      {/* spec 31 (variant Б): the search and «Фильтр» in one row, one lane of statuses; «Мастер», «Направление» in the sheet */}
+    <Screen title={t("jobs.title")} back={back} help={help} hintKey="jobs" headerIcons={fh.icons}>
+      {/* spec 31 (variant Б), #5562: the search and «Фильтры» are the header's icons (1280 — the row), one lane of statuses */}
       <FilterBar<Filter>
+        header={fh.state}
         search={{ value: q, onChange: setQ, placeholder: t("card.filter.searchJobs") }}
         value={f}
         onChange={setF}
         items={LANE.map((k) => ({ key: k, label: k === "all" ? t("cat.all") : k === "cancelled" ? t("job.cancel.lane") : t(jobStatusView[k].label), count: count(k) }))}
-        groups={[
-          ...(office && masters.length > 1
-            ? [{
-                key: "people",
-                title: t("card.filter.masters"),
-                options: [
-                  ...masters.map((m) => ({ key: m.id, label: memberLabel(m, t) ?? m.name, count: base.filter((j) => peopleOf(j).includes(m.id)).length, on: who.includes(m.id) })),
-                  { key: NOBODY, label: t("card.filter.nobody"), count: base.filter((j) => !peopleOf(j).length).length, on: who.includes(NOBODY) },
-                ],
-                onToggle: toggle(who, setWho),
-              }]
-            : []),
-          ...(office && trades.length > 1
-            ? [{
-                key: "trades",
-                title: t("card.filter.trades"),
-                options: trades.map((id) => ({ key: id, label: categoryLabel(db.serviceCategories.find((x) => x.id === id), t as never) || "—", count: base.filter((j) => j.serviceCategoryId === id).length, on: tradeOn.includes(id) })),
-                onToggle: toggle(tradeOn, setTrades),
-              }]
-            : []),
-        ]}
+        groups={groups}
         onReset={() => { setWho([]); setTrades([]); }}
       />
       {list.length === 0 ? (

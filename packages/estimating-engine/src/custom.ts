@@ -26,9 +26,13 @@ export interface LineSource {
   priceCents?: number;
   /** no price yet: 0 until someone sets it */
   noPrice?: true;
+  /** #5571: hidden at $0 while the list has a price: shown again, it waits for that price («нет цены») */
+  free?: true;
   /** the line's price stayed as it was while what it is for changed (`priceCents` — the list's now), and nobody can tell whether a person typed it: that
    *  price, cents — said beside the line until the person takes the new one or says this one is right */
   kept?: number;
+  /** #5571: an expense of the price list the PERSON put in the place of the module's line — the id of that item, while the line is on it: $0 is meant */
+  expense?: string;
   /** the module took a TEST price (rule 9) */
   testPrice?: true;
   /** #5517: the quantity (and the words under the line; "" — it took them off) the module wrote when another line's number was changed and the person said
@@ -62,9 +66,17 @@ export interface CustomLine {
   selected?: boolean;
   /** written by a module (never sent to the client) */
   source?: LineSource;
+  /** #5571: came from a template at $0 with the price to be checked (not in the price list): forgotten until it has one — «Нет цены» of the company's
+   *  screen, also after the save; it holds no send and is never the client's */
+  forgot?: true;
   /** hidden from the client (PDF, /p/) — only a line priced $0 (the founder's #1100: a hidden line never changes the
    *  client's total); a priced one counts as visible (toLine), the app's normalizeDoc clears the mark */
   clientVisible?: false;
+  /** #5571: a line with a price whose NAME the client does not see: it counts as any other, the client reads «Other materials / labor / services» with its
+   *  sum (`clientLines`). Never together with `optional`: the server refuses to send such a line */
+  bundled?: true;
+  /** only in what the client reads: this is such a sum, not a line of the document (`clientLines`) — the page words it in the client's language */
+  rest?: true;
   /** the section of its option (CustomOption.sections); none, or one not there (an older phone's clone) — «без раздела» */
   sectionId?: string;
 }
@@ -405,6 +417,56 @@ export function sectionSubtotals(o: CustomOption, s: CustomSettings): { bySectio
     if (isSubsection(sec)) bySection[sec.parentId!]! += cents;
   });
   return { bySection, unsectioned };
+}
+
+/** #5571: is the line's name kept from the client — any value of the mark but false and null, as the server reads it: a broken mark never shows a name */
+export const isBundled = (l: { bundled?: unknown }): boolean => l.bundled !== undefined && l.bundled !== null && l.bundled !== false;
+
+const REST_NAME: Record<LineGroup, string> = { material: "Other materials", labor: "Other labor", service: "Other services" };
+/** hidden at $0 («false» and 0 of another copy too), or left out by a quantity of 0: the client reads neither (the server's app.client_doc_lines) */
+const notForClient = (l: CustomLine): boolean =>
+  (l.unitPriceCents === 0 && ["false", "0"].includes(String(l.clientVisible).toLowerCase())) || /^\s*[+-]?(0+(\.0*)?|\.0+)\s*$/.test(String(l.quantity));
+
+/**
+ * #5571: an option as the client reads it — the same as the server's app.client_option (test/fixtures/clientLines.json, core_rls T833). The bundled lines of
+ * one section and group are one line at the end: quantity 1, the sum of their rounded amounts — the group keeps the tax, every total is the same to a cent; a
+ * sum of 0 — no line. A section where the client sees no line of its own keeps its place without its words; its bundled lines stand in the section above it
+ * when the client sees that one (its subtotal stays the company's), else in no section.
+ * `priceHidden` — the document came without its prices (a technician's phone, 0 in each): the words stay, and whoever shows them leaves the sum out.
+ * The costs and marks of the lines left are not touched here (the app's clientDoc takes them off).
+ */
+export function clientLines(o: Pick<CustomOption, "lines" | "sections">, priceHidden = false): Pick<CustomOption, "lines" | "sections"> {
+  const all = o.lines.filter((l) => !notForClient(l));
+  const shown = all.filter((l) => !isBundled(l));
+  const secs = countedSections(o);
+  const seen = new Set<string>();
+  for (const l of activeLines(shown)) {
+    const sec = sectionIdOk(l.sectionId) ? secs.find((x) => x.id === l.sectionId) : undefined;
+    if (!sec) continue;
+    seen.add(sec.id);
+    if (isSubsection(sec)) seen.add(sec.parentId!);
+  }
+  const sums = new Map<string, { group: LineGroup; sectionId?: string; cents: number }>();
+  for (const l of all) {
+    // an optional one is never sent; until then it counts as in the option's total — only when chosen
+    if (!isBundled(l) || (l.optional && !l.selected)) continue;
+    const sectionId = [l.sectionId, secs.find((x) => x.id === l.sectionId)?.parentId].find((id) => id !== undefined && seen.has(id));
+    const key = JSON.stringify([sectionId ?? null, l.group]);
+    const sum = sums.get(key) ?? { group: l.group, ...(sectionId ? { sectionId } : {}), cents: 0 };
+    sum.cents += lineTotal({ name: "", quantity: jobLineQty(l.quantity), unitPriceCents: l.unitPriceCents });
+    sums.set(key, sum);
+  }
+  const rest = [...sums.values()].filter((x) => x.cents !== 0 || priceHidden).map(({ cents, ...x }, i): CustomLine => ({
+    id: `rest-${i + 1}`, rest: true, name: REST_NAME[x.group] ?? REST_NAME.service, quantity: "1", unit: "", unitPriceCents: cents, ...x,
+  }));
+  return {
+    lines: [...shown, ...rest],
+    ...(Array.isArray(o.sections) ? { sections: secs.map((x) => {
+      if (seen.has(x.id)) return x;
+      const { title: _t, kind: _k, ...place } = x;
+      return place;
+    }) } : {}),
+  };
 }
 
 /**

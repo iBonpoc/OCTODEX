@@ -5,7 +5,7 @@
  * - #3048 А (founder 26.11): the drawing goes INTO the lead's open estimate by itself — its section «Gutters · по замеру …», the estimate's
  *   own lines stay, no second estimate; the card's step is «Открыть смету» (it opens that estimate); «Лид» opens the lead — where the
  *   measurement stands on top of «Обзор», above the events;
- * - #3028: the card is the object frame — the name, «Замер · лид», «Сейчас» with the step, the sections; «Документы» (#2989) on «Сметы»: only «Чертёж» and «Заказ материалов» on the card; «⋯ → Документы бригады» has the cut and the shop drawings.
+ * - #3028: the card is the object frame — the name, «Сейчас» with the step, the sections; «Документы» (#2989) on «Сметы»: only «Чертёж» and «Заказ материалов» on the card; «⋯ → Документы бригады» has the cut and the shop drawings.
  * Finds things by testID; waits on what it checks.
  */
 const { skipLength, openView, pressWhenStill, docsFor, enableGutters } = require("../gutters.cjs");
@@ -69,10 +69,11 @@ exports.run = async (h) => {
   await waitFor(async () => (await tid("link-sheet").count()) === 0, "the sheet closes");
   await sheetGone(p);
 
-  // what the card says now: the lead's name on top, «Замер · лид»; #3048 А (founder 26.11: «надо делать в ту же смету»): the drawing went INTO
+  // what the card says now: the lead's name on top; #3048 А (founder 26.11: «надо делать в ту же смету»): the drawing went INTO
   // the lead's estimate by itself — its section «Gutters · по замеру …», one estimate for the job (not a second one, not «без этого чертежа»)
   await waitFor(async () => (await text("screen-title")).includes(lead.name), "the lead's name on top");
-  h.expect(/Замер · лид/.test(await text("screen-head-big")), `«Замер · лид» (${await text("screen-head-big")})`);
+  // #5562: no second name of the screen under the name
+  h.expect(!/Замер ·/.test(await text("screen-head-big")), `no «Замер · …» (${await text("screen-head-big")})`);
   const mid = new URL(p.url()).searchParams.get("m");
   const ofM = (l) => l.source && l.source.module === "gutters" && l.source.measurementId === mid;
   await waitFor(async () => {

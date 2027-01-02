@@ -2,9 +2,9 @@
  * The pure part of the estimate's row in place (DS §8.3, spec 2026-11-12-estimate-editor Р1–Р2): what a line says when it
  * is folded, what is wrong in it, and the replace / duplicate of a line. Money is the engine's (rule 8).
  */
-import { catalogMarkupFor, computeCustomOption, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
+import { catalogMarkupFor, computeCustomOption, isBundled, lineFigures, parseQty, wholePct, type CustomLine } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
-import { lineOpen, noPriceMark, unpricedLine, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
+import { forgotPrice, lineOpen, ownMark, DEFAULT_SETTINGS, isFeetUnit, shownQtyUnit, uid } from "./estimateDoc";
 
 /** «120 LF × $8.50» — the line under the name of a folded row */
 export function rowSummary(l: Pick<CustomLine, "quantity" | "unit" | "unitPriceCents">, money: (c: number) => string, shownQty: (q: CustomLine["quantity"]) => string): string {
@@ -33,10 +33,11 @@ export function rowProblems(l: Pick<CustomLine, "name" | "quantity" | "unitPrice
   return out;
 }
 
-/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516) */
-function withoutNoPrice(s: CustomLine["source"]): CustomLine["source"] {
-  const { noPrice: _n, ...rest } = s as NonNullable<CustomLine["source"]> & { detached?: unknown };
-  return rest.detached ? undefined : (rest as CustomLine["source"]);
+/** an expense is $0 on purpose: «нет цены» leaves the mark (the core's own mark is nothing but it), so the send is not held (#5516); a module's line says
+ *  which item the person put in its place (#5571) */
+function asExpense(s: NonNullable<CustomLine["source"]>, itemId: string | undefined): CustomLine["source"] {
+  const { noPrice: _n, ...rest } = s as typeof s & { detached?: unknown };
+  return rest.detached ? undefined : ({ ...rest, ...(itemId ? { expense: itemId } : {}) } as CustomLine["source"]);
 }
 
 /** «Заменить»: a new thing of the catalog in the place of the line. Stays: id, quantity, section, the module's mark (else the
@@ -45,12 +46,12 @@ export function replaceLine(old: CustomLine, from: CustomLine): CustomLine {
   const { clientVisible: _hidden, ...rest } = from;
   const keep: Partial<CustomLine> = { id: old.id, quantity: old.quantity };
   if (old.sectionId !== undefined) keep.sectionId = old.sectionId;
-  if (old.source !== undefined) keep.source = _hidden === false ? withoutNoPrice(old.source) : old.source;
-  // a hidden line is shown again when the new one has a price (the founder's #1100); an expense of the catalog comes hidden (#5516)
-  const hidden = (old.clientVisible === false || _hidden === false) && rest.unitPriceCents === 0 ? { clientVisible: false as const } : {};
+  if (old.source !== undefined) keep.source = _hidden === false ? asExpense(old.source, from.catalogItemId) : old.source;
   // the client chooses what he sees: an expense is not his choice — it counts at once
   if (old.optional && _hidden !== false) keep.optional = old.optional;
-  return { ...rest, ...keep, ...hidden };
+  const { bundled: _b, ...line } = { ...rest, ...keep } as CustomLine;
+  // a hidden line stays hidden at $0; the new thing has a price — the client sees it (founder 01.01); an expense of the catalog comes hidden (#5516)
+  return isHidden(old) || _hidden === false ? withHidden(line, true) : line;
 }
 
 /** what came from the catalog hidden from the client (an expense: a cost, no price) — for the toast: one by its name, more by their number; null — nothing */
@@ -70,12 +71,14 @@ export function clearLine(old: CustomLine): CustomLine {
 
 /** «Дублировать»: the copy stands right after the line, with its own id and without a catalog/module mark of the original's `source`.
  *  #5314: a copy of a line nobody has priced (not chosen yet, «нет цены») is not priced either — it keeps the core's «нет цены», so it is
- *  never sent at $0 (the module answers the line it wrote, not its copy: the person prices the copy or takes it out) */
+ *  never sent at $0 (the module answers the line it wrote, not its copy: the person prices the copy or takes it out). A copy of a line hidden with a
+ *  price (kept from before 01.01) is a new line with a price: seen by the client */
 export function duplicateLine(lines: CustomLine[], id: string, newId: () => string = uid): { lines: CustomLine[]; copyId: string } | null {
   const i = lines.findIndex((l) => l.id === id);
   if (i < 0) return null;
-  const { source: _source, ...rest } = lines[i]!;
-  const copy: CustomLine = { ...rest, id: newId(), ...(unpricedLine(lines[i]!) ? { source: noPriceMark() } : {}) };
+  const { source: _source, bundled: _b, ...rest } = lines[i]!;
+  const mark = ownMark(lines[i]!);
+  const copy: CustomLine = { ...rest, id: newId(), ...(mark ? { source: mark } : {}) };
   return { lines: [...lines.slice(0, i + 1), copy, ...lines.slice(i + 1)], copyId: copy.id };
 }
 
@@ -99,15 +102,16 @@ export function rowPriceTimes(l: Pick<CustomLine, "quantity" | "unit" | "unitPri
   return `${money(l.unitPriceCents)}${isFeetUnit(l.unit) ? `/${l.unit}` : ""} × ${shownQtyUnit(l.quantity, l.unit).trim()}`;
 }
 
-/** «Нет цены» (DS §8.3, spec §11.2.2): a line the client sees, priced $0 — a soft warning; «Сохранить» is not blocked */
-export const noPrice = (l: Pick<CustomLine, "unitPriceCents" | "clientVisible"> & { source?: unknown }): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l); // #5314: one that waits for a choice says «Не выбрано»
+/** «Нет цены» (DS §8.3, spec §11.2.2; #5571): a $0 line the client sees whose price was forgotten (`forgotPrice`) — a soft warning; «Сохранить» is
+ *  not blocked. A line typed by hand or an expense at $0 is as the person made it; #5314: one that waits for a choice says «Не выбрано» */
+export const noPrice = (l: CustomLine, catalog?: readonly CatalogItem[]): boolean => l.unitPriceCents === 0 && l.clientVisible !== false && !lineOpen(l) && forgotPrice(l, catalog);
 
 /**
  * «расход $280.00» of a line with a cost and no price, hidden or not (DS §8.3, spec §11.2.3; founder 26.12): what the line costs
  * the company, taken from the profit at once — only for who sees costs and never on «Экран для клиента»; null otherwise (the row says $0.00 then, as the client's total does)
  */
 export function hiddenSpend(l: CustomLine, o: { costsVisible: boolean; clientScreen: boolean }): number | null {
-  if (!o.costsVisible || o.clientScreen || (!isHidden(l) && (l.unitPriceCents !== 0 || !l.unitCostCents || lineOpen(l)))) return null;
+  if (!o.costsVisible || o.clientScreen || (!hiddenAtZero(l) && (l.unitPriceCents !== 0 || !l.unitCostCents || lineOpen(l)))) return null;
   const f = rowFigures({ ...l, clientVisible: false }, true);
   return f.profit === null ? null : -f.profit;
 }
@@ -155,25 +159,49 @@ export function leaveDecision(l: Pick<CustomLine, "name" | "unitPriceCents" | "d
   return quiet ? "stay-quiet" : "stay-loud";
 }
 
-/* ---- «Скрыть от клиента» (Р3): only a line priced $0 may be hidden ---- */
+/* ---- «Скрыть от клиента» (Р3): only a line at $0 (founder 27.12 and 01.01.2027: «позиции, у которых есть продажная стоимость … договаривались, что так никогда не будет») ---- */
 
+/** may it be hidden: what the client pays for he sees */
 export const canHide = (l: Pick<CustomLine, "unitPriceCents">): boolean => l.unitPriceCents === 0;
-export const isHidden = (l: Pick<CustomLine, "clientVisible">): boolean => l.clientVisible === false;
+/** hidden with no price: the client reads nothing of it, and it is an expense of ours (no «нет цены», no loss, no profit of its own) */
+export const hiddenAtZero = (l: Pick<CustomLine, "clientVisible">): boolean => l.clientVisible === false;
+/** hidden from the client: at $0, or with a price since the days it was allowed (31.12–01.01, `bundled`) — such a line stays as it is until it is shown */
+export const isHidden = (l: Pick<CustomLine, "clientVisible" | "bundled">): boolean => hiddenAtZero(l) || isBundled(l);
 
-/** a patch on a line: a price typed into a hidden line shows it again (the founder's #1100: a hidden line never changes the client's total) */
-export function applyPatch(l: CustomLine, patch: Partial<CustomLine>): { line: CustomLine; unhidden: boolean } {
+/**
+ * A line hidden from the client or shown to him. Hidden — only at $0; a line with a price is left seen, but for one that was hidden with it already (`bundled`): his
+ * «Other materials / labor / services» keeps its sum. What is hidden he cannot choose: «На выбор клиента» goes, the line counts.
+ */
+export function withHidden<L extends CustomLine>(l: L, hidden: boolean): L {
+  const { clientVisible: _v, bundled: _b, ...shown } = l;
+  if (!hidden || (!canHide(l) && !isBundled(l))) return shown as L;
+  const { optional: _o, selected: _s, ...rest } = shown;
+  return { ...rest, ...(canHide(l) ? { clientVisible: false } : { bundled: true }) } as L;
+}
+
+/** «Вернуть» of a hide, a show or «На выбор клиента»: hidden and the client's choice as in `was`, all else as the line is now — a price typed since
+ *  keeps it seen */
+export function hiddenAs(l: CustomLine, was: CustomLine): CustomLine {
+  const { optional: _o, selected: _s, ...rest } = withHidden(l, false);
+  const back = { ...rest, ...(was.optional !== undefined ? { optional: was.optional } : {}), ...(was.selected !== undefined ? { selected: was.selected } : {}) };
+  return isHidden(was) ? withHidden({ ...back, ...(isBundled(was) && l.unitPriceCents === was.unitPriceCents ? { bundled: true as const } : {}) }, true) : back;
+}
+
+/** a patch on a line: a price typed into a hidden line shows it (#1100) — into one hidden with a price too; so does «На выбор клиента»: the client chooses only what he sees */
+export function applyPatch(l: CustomLine, patch: Partial<CustomLine>): CustomLine {
   const next = { ...l, ...patch } as CustomLine;
   // #5461: a cost typed by hand is the person's — a module's update never takes it for its own
   if ("unitCostCents" in patch && next.source?.listed) {
     const { listed: _c, ...source } = next.source;
     next.source = source;
   }
-  if (isHidden(next) && next.unitPriceCents !== 0) {
-    const { clientVisible: _v, ...rest } = next;
-    return { line: rest, unhidden: true };
-  }
-  return { line: next, unhidden: false };
+  // #5571: the price is no longer forgotten: $0 typed after it is meant
+  if (next.unitPriceCents !== 0) delete next.forgot;
+  const priced = !canHide(next) && next.unitPriceCents !== l.unitPriceCents;
+  return isHidden(next) ? withHidden(next, !patch.optional && !priced) : next;
 }
+/** it was hidden and is not now: the person is told */
+export const shownAgain = (was: CustomLine, now: CustomLine): boolean => isHidden(was) && !isHidden(now);
 
 /* ---- «Сохранить в каталог» (Р1, К1): the thing the row describes, or why not ---- */
 
@@ -256,10 +284,10 @@ export interface RowActions {
   /** a swipe RIGHT shows this one on the left: «Скрыть» (pale while the price is not $0, the press explains) / «Показать» */
   swipeRight: RowAct[];
 }
-export function rowActions(l: Pick<CustomLine, "unitPriceCents" | "clientVisible" | "source">, o: { locked?: boolean; catalog?: boolean }): RowActions {
+export function rowActions(l: Pick<CustomLine, "clientVisible" | "bundled">, o: { locked?: boolean; catalog?: boolean; /** false — the document has no hidden lines (a change order) */ hides?: boolean }): RowActions {
   // a signed estimate does not change
   if (o.locked) return { menu: [], swipeLeft: [], swipeRight: [] };
-  const hide: RowAct[] = isHidden(l) ? ["show"] : ["hide"];
+  const hide: RowAct[] = o.hides === false ? [] : isHidden(l) ? ["show"] : ["hide"];
   return {
     // «Переместить» is for a module's line too (#4839: inside its own section — «выше / ниже»; another section — the toast says it stays): a gesture is a button too
     menu: ["replace", "duplicate", ...hide, "move", ...(o.catalog ? (["catalog"] as RowAct[]) : []), "delete"],
@@ -269,12 +297,11 @@ export function rowActions(l: Pick<CustomLine, "unitPriceCents" | "clientVisible
   };
 }
 
-/** «Скрыть» / «Показать» from a menu, a swipe or the screen reader: only a $0 line hides (a priced hidden line makes the client's total not add up) */
+/** «Скрыть» / «Показать» from the eye, the menu, a swipe or the screen reader; «needZero» — a line with a price is not hidden, nothing changes */
 export function setHidden<L extends CustomLine>(lines: L[], id: string, act: "hide" | "show"): L[] | "needZero" {
   const l = lines.find((x) => x.id === id);
-  if (!l) return lines;
-  if (act === "hide" && !canHide(l)) return "needZero";
-  return lines.map((x) => (x.id === id ? { ...x, clientVisible: act === "hide" ? false : undefined } : x));
+  if (l && act === "hide" && !canHide(l)) return "needZero";
+  return lines.map((x) => (x.id === id ? withHidden(x, act === "hide") : x));
 }
 
 /** a full swipe right runs the action at once (#5146): «Показать» — always; «Скрыть» — only a line that can be hidden (else the pale button opens and the press says why) */

@@ -67,7 +67,7 @@ const NO_ACTION: Record<string, number> = {
   // #5146: under a folded estimate line — the way out is the line itself: a press opens it at its empty price / cost
   "features/estimate/LineProfit.tsx": 2,
   // #5151 (вариант А): the way out is already on the screen — the reasons are in dsExceptions.json → approved
-  "app/estimate/new.tsx": 1,
+  "features/estimate/EstimateBuilder.tsx": 1,
   "app/f/[token].tsx": 1,
   "features/estimate/NotesTermsView.tsx": 1,
   "features/estimate/TotalsBreakdown.tsx": 1,
@@ -84,7 +84,8 @@ const NO_ACTION: Record<string, number> = {
   "app/purchase-order/[id].tsx": 1,
   "app/team.tsx": 1,
   "app/visit/[id].tsx": 1,
-  "features/EstimateCard.tsx": 3,
+  "features/estimate/send/SendSheet.tsx": 2,
+  "features/estimate/sign/CountersignCard.tsx": 1,
   "features/PhotoStrip.tsx": 3,
   "features/PlanParts.tsx": 1,
   "features/QuickPriceSheet.tsx": 2,

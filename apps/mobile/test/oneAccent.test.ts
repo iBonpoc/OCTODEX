@@ -66,13 +66,13 @@ const DEBT: Record<string, number> = {
   "app/company/checklist/[id].tsx": 2,
   "app/company/intake.tsx": 3,
   "app/company/modules.tsx": 2,
-  "app/estimate/new.tsx": 3,
+  "features/estimate/EstimateBuilder.tsx": 3,
   "app/p/[token].tsx": 3,
   "app/purchase-order/[id].tsx": 2,
   "app/settings/profile.tsx": 3,
   "app/suppliers/[id].tsx": 2,
   "app/team.tsx": 6,
-  "features/EstimateCard.tsx": 6, // 5 + the send sheet's one main button: its `variant` was a ternary the scanner did not see (counting ? secondary : primary); with no countdown it is a plain primary (#2636)
+  "features/EstimateCard.tsx": 4, // the parts taken out (#5571) have one each at most
   "features/VisitChecklist.tsx": 2,
   "features/client/ClientSheets.tsx": 2,
   "features/client/PropertySheets.tsx": 3,

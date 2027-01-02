@@ -92,7 +92,9 @@ exports.run = async (h) => {
   // another month from the picker, the longest name of the year: the words change while the room is already short
   const titleDay = `${today.slice(0, 4)}-09-15`;
   await p.getByTestId("plan-month-title").locator("visible=true").first().click();
-  const steps = 9 - Number(today.slice(5, 7));
+  // from the month of `other`, the day the plan stands on: a week of the 1st begins in the month before (01.01.2027)
+  const monthNo = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7));
+  const steps = monthNo(titleDay) - monthNo(other);
   for (let i = 0; i < Math.abs(steps); i++) await p.getByTestId(steps < 0 ? "plan-month-pick-prev" : "plan-month-pick-next").locator("visible=true").first().click();
   await p.getByTestId(`plan-month-pick-${titleDay}`).locator("visible=true").first().click();
   await oneLine("another month from the picker");

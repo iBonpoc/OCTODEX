@@ -29,6 +29,7 @@ import { ListGroup } from "@/ui/groupedList";
 import { ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 const useQ = () => {
   const store = useStore();
@@ -57,13 +58,17 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   const dismiss = () => done("no_answer");
   return (
     <Sheet visible={visible} onExited={onExited} onClose={dismiss} title={t("lead.call.title")}>
-      <Button label={t("lead.call.yes")} icon="check" full onPress={() => done("answered")} />
-      <RowView style={{ flexWrap: "wrap" }}>
-        <Button label={t("lead.call.no")} variant="secondary" onPress={() => done("no_answer")} />
-        <Button label={t("lead.call.vm")} variant="secondary" onPress={() => done("voicemail")} />
-      </RowView>
+      {/* two answers at the bottom; the rarer ways are rows above them (never a column of buttons, DS §7.3) */}
+      <ActionRow label={t("lead.call.vm")} icon="phone" onPress={() => done("voicemail")} />
+      <ActionRow label={t("lead.call.sms")} icon="sms" onPress={sms} />
       {(l.callAttempts ?? 0) > 0 ? <T v="caption" tone="mut">{t("lead.turn.attempts", { n: l.callAttempts ?? 0 })}</T> : null}
-      <Button label={t("lead.call.sms")} icon="sms" variant="ghost" onPress={sms} />
+      <SheetFooter>
+        <ButtonPair
+          // the window comes up under the finger that pressed «Перезвонить»: a double tap records nothing (#5562)
+          main={{ label: t("lead.call.yes"), armLate: true, onPress: () => done("answered") }}
+          second={{ label: t("lead.call.no"), variant: "secondary", armLate: true, onPress: () => done("no_answer") }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -169,7 +174,9 @@ export function SnoozeSheet({ l, visible, onClose }: { l: Lead; visible: boolean
       <Labeled label={t("lead.snooze.reason")}>
         <TextField type="note" value={reason} onChangeText={setReason} placeholder={t("lead.snooze.reasonPh")} />
       </Labeled>
-      <Button label={t("lead.snooze.title")} icon="clock" full onPress={save} />
+      <SheetFooter>
+        <Button label={t("lead.snooze.title")} icon="clock" full onPress={save} />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -184,14 +191,12 @@ export function LostOrWaitSheet({ l, visible, onClose }: { l: Lead; visible: boo
   return (
     <Sheet visible={visible} onClose={onClose} title={t("lead.low.title")}>
       <T v="body" tone="mut">{t("lead.low.hint")}</T>
-      <Button
-        label={t("lead.low.lost")}
-        icon="close"
-        variant="secondary"
-        full
-        onPress={() => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); }}
-      />
-      <Button label={t("lead.low.wait", { n: wait })} icon="clock" full onPress={() => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); }} />
+      <SheetFooter>
+        <ButtonPair
+          main={{ label: t("lead.low.wait", { n: wait }), icon: "clock", onPress: () => { toast.show(q(t("lead.low.waiting", { n: wait })), store.waitMore(l.id, wait)); onClose(); } }}
+          second={{ label: t("lead.low.lost"), icon: "close", variant: "secondary", onPress: () => { toast.show(q(t("lead.closed", { name: l.name })), store.closeLead(l.id, "lost", "no_response")); onClose(); } }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }
@@ -215,15 +220,15 @@ export function InterestPicker({ l }: { l: Lead }) {
 }
 
 const MISSING_KEYS: Record<MissingItem, DictKey> = {
-  phone: "lead.missing.phone", email: "lead.missing.email", address: "lead.missing.address", zip: "lead.missing.zip", request: "lead.missing.request",
+  phone: "lead.missing.phone", address: "lead.missing.address", zip: "lead.missing.zip",
 };
 /** What the lead still needs for an estimate (Р8) — each item opens the sheet that fills it. */
 /** `item` — what was pressed: «＋ Email» opens the people sheet on a new email, not on the phone (#4369) */
-export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address" | "request", item: MissingItem) => void }) {
+export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | "address", item: MissingItem) => void }) {
   const { t } = useI18n();
   const missing = missingForEstimate(l);
   if (!missing.length || !isOpenLead(l)) return null;
-  const sheetOf = (m: MissingItem) => (m === "phone" || m === "email" ? "contact" : m === "request" ? "request" : "address");
+  const sheetOf = (m: MissingItem) => (m === "phone" ? "contact" : "address");
   return (
     <View style={{ gap: space[2] }}>
       <SectionTitle title={t("lead.missing.title")} />

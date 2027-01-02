@@ -10,7 +10,7 @@ import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, us
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { clampView, type View as PlanView, type ZoomLimits } from "./scene";
 import { commitRef, endGesture, IDENTITY, panFrame, pinchFrame, pinchLimit, rebase, stepOf, trackpadFrame, type LiveState, type SentSettle, type Tf } from "./gestureState";
-import { panIn, pinchIn, turnStep } from "./outerTurn";
+import { panIn, pinchIn, turnStep, type PinchE } from "./outerTurn";
 import { endRot, idleRot, rotFrame, type RotState } from "./viewRotate";
 import { WHEEL_IDLE_MS, type WheelStep } from "./wheel";
 import { useWebCanvasMouse, type CanvasMouse } from "./webMouse";
@@ -26,10 +26,12 @@ export interface Live {
   vk: SharedValue<number>; vox: SharedValue<number>; voy: SharedValue<number>;
   /** the turn of the whole canvas layer about its centre (#2988, radians, clockwise on the screen; 0 — north up) and that centre */
   r: SharedValue<number>; cx: SharedValue<number>; cy: SharedValue<number>;
+  /** #5523: the aim is on (1) and where it stands on the screen: two fingers and the wheel zoom and turn about it, whatever is under them — the point under the aim stays */
+  aimOn: SharedValue<number>; ax: SharedValue<number>; ay: SharedValue<number>;
 }
 
 export function useLive(): Live {
-  return { tx: useSharedValue(0), ty: useSharedValue(0), s: useSharedValue(1), fx: useSharedValue(0), fy: useSharedValue(0), vk: useSharedValue(0), vox: useSharedValue(0), voy: useSharedValue(0), r: useSharedValue(0), cx: useSharedValue(0), cy: useSharedValue(0) };
+  return { tx: useSharedValue(0), ty: useSharedValue(0), s: useSharedValue(1), fx: useSharedValue(0), fy: useSharedValue(0), vk: useSharedValue(0), vox: useSharedValue(0), voy: useSharedValue(0), r: useSharedValue(0), cx: useSharedValue(0), cy: useSharedValue(0), aimOn: useSharedValue(0), ax: useSharedValue(0), ay: useSharedValue(0) };
 }
 
 /** the committed view after a live transform: p' = f + s·(p − f) + t */
@@ -49,7 +51,7 @@ export interface ZoomGuard { lim: ZoomLimits; viewport: { w: number; h: number }
 export interface TurnGuard { onTurn?: (rad: number) => void; onSnap?: () => void }
 
 export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void, live: Live, panPointers = 1, zoom?: ZoomGuard, turn?: TurnGuard) {
-  const { tx, ty, s, fx, fy, vk, vox, voy, r, cx, cy } = live;
+  const { tx, ty, s, fx, fy, vk, vox, voy, r, cx, cy, aimOn, ax, ay } = live;
   // the gesture's callbacks may be the ones made at an earlier render: they read the view of now from a ref
   const now = useRef({ view, onView, zoom, turn });
   now.current = { view, onView, zoom, turn };
@@ -67,8 +69,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
    * Not against the view the JS thread renders now: the two differ while a settle is on its way to the UI thread, and a commit taken
    * there before it would take that view twice (#1403, review: a finger lifts twice in one pinch → the drawing jumps).
    */
-  const commit = (S: number, Tx: number, Ty: number, bk: number, box: number, boy: number) => {
-    markMulti();
+  const commit = (S: number, Tx: number, Ty: number, bk: number, box: number, boy: number, /** one finger or the mouse moved it (#5521): the next tap is a tap */ one = false) => {
+    if (!one) markMulti();
     const t = { S, Tx, Ty };
     const z = now.current.zoom;
     const raw = bk > 0 ? commitRef({ k: bk, ox: box, oy: boy }, t, sent.current) : commitRef(now.current.view, t, []);
@@ -107,6 +109,11 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     fx.value = 0;
     fy.value = 0;
   };
+  /** the zoom goes about the aim while it is on */
+  const about = (e: PinchE): PinchE => {
+    "worklet";
+    return aimOn.value ? { scaleChange: e.scaleChange, numberOfPointers: e.numberOfPointers, focalX: ax.value, focalY: ay.value } : e;
+  };
   // the live transform is kept in the origin form (fx = fy = 0): p' = S·p + T
   const seg = useSharedValue(false);
   const nPinch = useSharedValue(0);
@@ -126,7 +133,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     "worklet";
     return { S: s.value, Tx: tx.value, Ty: ty.value, seg: seg.value, nPinch: nPinch.value, nPan: nPan.value, edge: edge.value, R: rawS.value };
   };
-  const put = (st: LiveState, req: Tf | null) => {
+  const put = (st: LiveState, req: Tf | null, one = false) => {
     "worklet";
     tx.value = st.Tx;
     ty.value = st.Ty;
@@ -134,18 +141,23 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     rawS.value = st.R ?? st.S;
     fx.value = 0;
     fy.value = 0;
-    if (st.seg && !seg.value) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
+    if (st.seg && !seg.value && !one) scheduleOnRN(markMulti); // a two-finger segment began (before `seg` is written)
     seg.value = st.seg;
     nPinch.value = st.nPinch;
     nPan.value = st.nPan;
     if (st.edge !== 0 && st.edge !== edge.value) scheduleOnRN(edgeTick); // a tick on reaching a limit of the scale, once
     edge.value = st.edge;
-    if (req) scheduleOnRN(commit, req.S, req.Tx, req.Ty, vk.value, vox.value, voy.value); // with the view it is against here
+    if (req) scheduleOnRN(commit, req.S, req.Tx, req.Ty, vk.value, vox.value, voy.value, one); // with the view it is against here
   };
   const end = () => {
     "worklet";
     const st = state();
     put(st, endGesture(st));
+  };
+  const endOne = () => {
+    "worklet";
+    const st = state();
+    put(st, endGesture(st), true);
   };
   // The configs are made ONCE (again only if `panPointers` changes): RNGH 3 keys its handler on the config object
   // (useClonedAndRemappedConfig → useGesture's effect), and a new object on every render of the screen sent the config to the native
@@ -158,6 +170,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
       enableTrackpadTwoFingerGesture: TRACKPAD,
       onUpdate: (e: Parameters<typeof panFrame>[1]) => {
         "worklet";
+        if (aimOn.value && e.numberOfPointers > 1) return; // (two fingers are the zoom about the aim; one moves the sheet)
         const st = state();
         // the layer may be turned (#2988): the shift goes into its own (unturned) frame
         put(st, panFrame(st, panIn(r.value, trackpadFrame(e, panPointers, TRACKPAD)), panPointers));
@@ -172,7 +185,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
       onUpdate: (e: Parameters<typeof pinchFrame>[1]) => {
         "worklet";
         const st = state();
-        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, trackpadFrame(e, 2, TRACKPAD)), pinchLimit(kMin.value, kMax.value, vk.value)));
+        put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, about(trackpadFrame(e, 2, TRACKPAD))), pinchLimit(kMin.value, kMax.value, vk.value)));
       },
       onDeactivate: end,
     }),
@@ -204,7 +217,7 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
         rs.value = st0;
         if (f.d === 0) return;
         const st = state();
-        r.value = turnStep(st, r.value, f.d, e.anchorX, e.anchorY, cx.value, cy.value);
+        r.value = turnStep(st, r.value, f.d, aimOn.value ? ax.value : e.anchorX, aimOn.value ? ay.value : e.anchorY, cx.value, cy.value);
         st.seg = true;
         put(st, null);
         if (f.tick) scheduleOnRN(snapTick);
@@ -228,8 +241,8 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
     "worklet";
     const st = state();
     if (zoom) {
-      put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, { scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y }), pinchLimit(kMin.value, kMax.value, vk.value)));
-    } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers));
+      put(st, pinchFrame(st, pinchIn(r.value, cx.value, cy.value, about({ scaleChange: a, numberOfPointers: 2, focalX: x, focalY: y })), pinchLimit(kMin.value, kMax.value, vk.value)));
+    } else put(st, panFrame(st, panIn(r.value, { changeX: a, changeY: b, numberOfPointers: panPointers }), panPointers), true);
   };
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mouseEnd = () => {
@@ -246,7 +259,11 @@ export function useCanvasGestures(view: PlanView, onView: (v: PlanView) => void,
         idle.current = setTimeout(mouseEnd, WHEEL_IDLE_MS);
       },
       drag: (dx: number, dy: number) => scheduleOnUI(mouseFrame, false, dx, dy, 0, 0),
-      dragEnd: mouseEnd,
+      dragEnd: () => {
+        if (idle.current) clearTimeout(idle.current);
+        idle.current = null;
+        scheduleOnUI(endOne);
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [panPointers],

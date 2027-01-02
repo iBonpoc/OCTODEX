@@ -4,7 +4,7 @@
  * (1st storey, 40 ft, one downspout). The outlet brings 15 ft of water (30 ft ÷ two drains): 40 + 15 ft wants two downspouts.
  * - С42 «Проверка чертежа»: «Воды больше — поставьте downspout» · «Gutter № 2 · downspout 1 из 2»; the drawing is not changed by itself
  *   (still one downspout on Gutter № 2 in the store — the estimate as it was);
- * - a press on the row: the sheet closes, Gutter № 2 is picked, under it the chip «Поставить downspout»;
+ * - a press on the row: the sheet closes, Gutter № 2 is picked, under it the row «Поставить downspout» of its window;
  * - С46 the chip: a second downspout on Gutter № 2 in the store, the hint gone («Проверить» one less), no chip.
  * Every view. Finds things by testID; waits on what it checks.
  */
@@ -54,20 +54,20 @@ exports.run = async (h) => {
   h.expect((await p.evaluate(onR2, [KEY, R2])) === 1, "a hint only: Gutter № 2 still has one downspout (the estimate is not changed by itself)");
   await h.shot("sheet");
 
-  // the press: the sheet closes, Gutter № 2 picked, the chip under it
+  // the press: the sheet closes, Gutter № 2 picked, its window with the row (#5546)
   await row.click({ position: { x: 40, y: 12 } });
   await p.getByTestId("draw-checks-sheet").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
-  const chip = tid("draw-ds-load");
+  const chip = tid("attr-ds-load");
   await chip.waitFor({ timeout: 8000 });
-  h.expect(/Поставить downspout/.test(await chip.innerText()), "the chip «Поставить downspout»");
+  h.expect(/Поставить downspout/.test(await chip.innerText()), "the row «Поставить downspout» of its window");
   await h.shot("chip");
 
   await chip.click();
   await p.waitForFunction(([k, r2]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.moduleData?.gutters?.elements || []).filter((e) => e.kind === "downspout" && e.geom?.runId === r2).length === 2, [KEY, R2], { timeout: 8000 });
-  await p.getByTestId("draw-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
+  await p.getByTestId("attr-ds-load").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
   const left = before - 1;
   if (left > 0) await tid("draw-checks").filter({ hasText: new RegExp(`Проверить ${left}(\\D|$)`) }).waitFor({ timeout: 8000 });
   else await p.getByTestId("draw-checks").locator("visible=true").waitFor({ state: "detached", timeout: 8000 });
-  h.expect(true, "a second downspout on Gutter № 2, «Проверить» one less, the chip gone");
+  h.expect(true, "a second downspout on Gutter № 2, «Проверить» one less, the row gone");
   await h.shot("put");
 };

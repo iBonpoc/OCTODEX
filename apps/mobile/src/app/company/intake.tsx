@@ -19,6 +19,7 @@ import { fetchIntakeStatus } from "@/cloud/intake";
 import { createEndpoint, decideEvent, listEndpoints, listEvents, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
 import { formLink, formPreview, heldFirst, heldReasonKey, readiness, READINESS_TONE, siteSnippet, type IntakeEndpoint, type IntakeEvent } from "@/features/intakeSettings";
 import { copyText, shareText } from "@/features/sendEstimate";
+import { isPageWay, thumbtackSource } from "@/features/thumbtack";
 import { Button, ChoiceChips, ReadOnly, StatusChip, Toggle } from "@/ui/controls";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -26,6 +27,8 @@ import { Card, CardList, Empty, Screen, SectionTitle } from "@/ui/surfaces";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
+import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 export default function CompanyIntake() {
   const store = useStore();
@@ -78,7 +81,9 @@ export default function CompanyIntake() {
   }
   const sources = store.db.sources.filter((s) => s.active !== false);
   const form = eps?.find((e) => e.kind === "form");
-  const hook = eps?.find((e) => e.kind === "webhook");
+  // #5582: a way in the Thumbtack screen made is its own; every other key (one made for Zapier with that source too) stays here
+  const thumbtackId = thumbtackSource(store.db.sources)?.id;
+  const hook = eps?.find((e) => e.kind === "webhook" && !isPageWay(e));
   const ready = readiness(status, form, director);
   const link = form?.publicToken ? formLink(origin, form.publicToken) : "";
   const preview = formPreview(form);
@@ -109,6 +114,12 @@ export default function CompanyIntake() {
             <T v="caption" tone="mut">{t(`intake.set.readyHint.${ready}` as DictKey)}</T>
           </View>
         </Card>
+
+        {thumbtackId ? (
+          <ListGroup>
+            <GroupRow testID="intake-thumbtack" title={t("tt.title")} subtitle={t("tt.entryHint")} subtitleLines={2} lead={{ icon: "link" }} chevron onPress={() => router.push("/company/intake/thumbtack")} />
+          </ListGroup>
+        ) : null}
 
         {director && (eps === null || loadFailed) ? (
           <Card>
@@ -227,8 +238,12 @@ export default function CompanyIntake() {
         <View testID="intake-key-sheet" style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t("intake.set.keyOnce")}</T>
           <T v="body" tabular>{shownKey ?? ""}</T>
-          <Button label={t("intake.set.copyKey")} icon="copy" full onPress={() => shownKey && copyText(shownKey).then(() => toast.show(t("intake.set.copied")))} />
-          <Button label={t("intake.set.keyDone")} variant="secondary" full onPress={() => setShownKey(null)} />
+          <SheetFooter>
+            <ButtonPair
+              main={{ label: t("intake.set.copyKey"), icon: "copy", onPress: () => shownKey && copyText(shownKey).then(() => toast.show(t("intake.set.copied"))) }}
+              second={{ label: t("intake.set.keyDone"), variant: "secondary", onPress: () => setShownKey(null) }}
+            />
+          </SheetFooter>
         </View>
       </Sheet>
 
@@ -251,8 +266,12 @@ export default function CompanyIntake() {
         <View testID="intake-held-sheet" style={{ gap: space[3] }}>
           <T v="caption" tone="mut">{t(heldReasonKey(held?.reason))}</T>
           {[held?.name, held?.phone, held?.email, held?.message].filter(Boolean).map((x, i) => <T key={i} v="body">{x}</T>)}
-          <Button label={t("intake.set.accept")} full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, true)), t("intake.set.accepted")); }} />
-          <Button label={t("intake.set.reject")} variant="secondary" full disabled={busy} onPress={() => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, false))); }} />
+          <SheetFooter>
+            <ButtonPair
+              main={{ label: t("intake.set.accept"), disabled: busy, onPress: () => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, true)), t("intake.set.accepted")); } }}
+              second={{ label: t("intake.set.reject"), variant: "secondary", disabled: busy, onPress: () => { const e = held; setHeld(null); if (e) run(async () => void (await decideEvent(e.id, false))); } }}
+            />
+          </SheetFooter>
         </View>
       </Sheet>
     </Screen>

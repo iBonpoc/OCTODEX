@@ -28,6 +28,8 @@ import { Sheet } from "@/ui/overlays";
 import { Card, RowView } from "@/ui/surfaces";
 import { useRequiredForm, type Problem } from "@/ui/requiredForm";
 import { SHEET_REQUIRED } from "@/features/requiredFields";
+import { SheetFooter } from "@/ui/sheetFooter";
+import { ButtonPair } from "@/ui/pairs";
 
 export interface RefundDone {
   status: "succeeded" | "pending";
@@ -230,14 +232,16 @@ export function RefundSheet({
               <T v="caption">{t("mny.refund.offline")}</T>
             </View>
           ) : null}
-          <Button
-            // no sum in the words while there is none to give back
-            label={valid ? t("mny.refund.next", { amount: money(amount) }) : t("co.next")}
-            testID="refund-next"
-            full
-            disabled={!online}
-            onPress={() => form.submit(problems, () => setStep("confirm"))}
-          />
+          <SheetFooter>
+            <Button
+              // no sum in the words while there is none to give back
+              label={valid ? t("mny.refund.next", { amount: money(amount) }) : t("co.next")}
+              testID="refund-next"
+              full
+              disabled={!online}
+              onPress={() => form.submit(problems, () => setStep("confirm"))}
+            />
+          </SheetFooter>
         </View>
       ) : (
         <View style={{ gap: space[3] }} testID="refund-confirm">
@@ -253,25 +257,12 @@ export function RefundSheet({
               <T v="body">{t(`mny.refund.err.${err}` as DictKey)}</T>
             </View>
           ) : null}
-          <Button
-            label={
-              busy
-                ? t("mny.refund.busy")
-                : t("mny.refund.do", { amount: money(amount) })
-            }
-            variant="danger"
-            icon="check"
-            full
-            disabled={busy || !online}
-            onPress={confirm}
-          />
-          <Button
-            label={t("mny.refund.back")}
-            variant="secondary"
-            full
-            disabled={busy}
-            onPress={() => setStep("form")}
-          />
+          <SheetFooter>
+            <ButtonPair
+              main={{ label: busy ? t("mny.refund.busy") : t("mny.refund.do", { amount: money(amount) }), variant: "danger", armLate: true, disabled: busy || !online, onPress: confirm }}
+              second={{ label: t("mny.refund.back"), variant: "secondary", disabled: busy, onPress: () => setStep("form") }}
+            />
+          </SheetFooter>
         </View>
       )}
     </Sheet>

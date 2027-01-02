@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component, layout, space } from "@octo/design-tokens";
-import { buttonNeed, buttonPairLayout, fieldRowLayout, keptPairLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
+import { buttonNeed, buttonPairLayout, fieldRowLayout, halvesLayout, keptPairLayout, pairLabels, pairOrder, pairShell } from "../src/ui/pairLayout";
 
 const PHONE = 390 - space[4] * 2; // the content of a 390 phone (the screen's gutters)
 
@@ -152,7 +152,7 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     // #4102 п.3: the header's panel has one «⌃ Свернуть» at most (the long contacts panel) — no pair, nothing to make «equal»
     expect(read("ui/objectHeader.tsx")).not.toMatch(/second=\{p\.onEdit/);
     // #4892: the estimate's four ways to add are ONE `ButtonRow`; what stays a pair is #4590's quiet «＋ Позиция · Каталог» of each group
-    expect((read("app/estimate/new.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(1);
+    expect((read("features/estimate/EstimateBuilder.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(1);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
     // #5105: the visit's step is one button in the card's bar — no pair there
     expect(read("ui/headSummaryRule.ts")).toMatch(/equal: !!p\.main\?\.outline && steps === "pair"/);
@@ -198,5 +198,31 @@ describe("unit:pairLayout — three ways in a row (#5374, `ButtonPair first`)", 
   });
   it("where the thirds hold them — the icons stay", () => {
     expect(keptPairLayout(ways(["Звонок", "Письмо", "SMS"]), 440)).toBe("row");
+  });
+});
+
+describe("unit:pairLayout — halves (#5562): a Banner's words, equal across the card", () => {
+  const two = [{ label: "Оставить так" }, { label: "Поставить цены" }];
+  it("a row on the phone and on a wide column alike — never «by words»", () => {
+    expect(halvesLayout(two, 332)).toBe("row");
+    expect(halvesLayout(two, 1144)).toBe("row");
+  });
+  it("a bigger system text — a column", () => {
+    expect(halvesLayout(two, 332, component.buttonRow.twoRowsFromScale)).toBe("column");
+  });
+  it("a label longer than its half — two lines, still a row; one button — the column (full width)", () => {
+    expect(halvesLayout([{ label: "Взять цену из каталога" }, { label: "Открыть работу" }], 319)).toBe("wrap");
+    expect(halvesLayout([two[0]!], 319)).toBe("column");
+  });
+});
+
+describe("unit:pairLayout — two buttons never in a column (#5562, founder 31.12)", () => {
+  it("`ButtonPair` keeps the row for every pair; the column is only for a large system text", () => {
+    const src = readFileSync(join(__dirname, "..", "src", "ui", "pairs.tsx"), "utf8");
+    expect(src).toMatch(/const kept = second && \(keepRow \|\| third \|\| scale < component\.buttonRow\.twoRowsFromScale\) \? keptPairLayout\(labels, room\) : null;/);
+  });
+  it("long words take two lines, not a column", () => {
+    const two = [{ label: "x".repeat(component.pair.labelMax + 10) }, { label: "Ok" }];
+    expect(keptPairLayout(two, 320)).toBe("wrap");
   });
 });

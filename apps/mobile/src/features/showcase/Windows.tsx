@@ -24,6 +24,7 @@ import { companyToday } from "@/features/zone";
 import { companyForPortal, type PortalData } from "@/cloud/portal";
 import { useStore } from "@/data/store";
 import { APP_NAME } from "@/config/product";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 type Which = null | "fit" | "footer" | "closeSave" | "medium" | "large" | "pages" | "stuck" | "chainA" | "chainB" | "chainC" | "list" | "help" | "delete";
 
@@ -311,6 +312,10 @@ export function WindowsSection() {
         {long.map((n) => (
           <T key={n} v="body">{`${t("ds.sheet.line")} ${n}`}</T>
         ))}
+        {/* a button that lives in the content and stands in the window's bottom (DS Б1, #5562) */}
+        <SheetFooter>
+          <Button testID="showcase-sheet-sent" label={t("ds.sheet.sent")} variant="secondary" full onPress={close} />
+        </SheetFooter>
       </Sheet>
       <Sheet
         visible={open === "medium"}

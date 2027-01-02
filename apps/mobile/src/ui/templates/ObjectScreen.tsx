@@ -58,7 +58,7 @@ export interface ObjectScreenProps<S extends string> {
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
   /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
-  sectionsLook?: "plain" | "chips" | "fit";
+  sectionsLook?: "plain" | "fit";
   /**
    * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
@@ -180,6 +180,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       </View>
     ) : null;
   const sheet = p.header.detailsSheet;
+  const routeInRow = !!p.actions?.some((a) => a.icon === "route");
   // #5029: a phone's shut header draws nothing under the fact line — the empty block must not add a second gap before the first card
   const headEmpty = (!open || !!sheet) && !p.header.toggleInRow && !p.actions?.length && !p.lead && !p.header.link && !p.header.address && !p.header.actions?.length;
   const top = (
@@ -189,7 +190,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       {/* v2 «Объект»: the quick actions stand right under the big block (its 4 + the column's 12 — v2 6 + 6), not a gap further */}
       <View style={{ gap: space[1], marginTop: statusLine && headEmpty ? -space[4] : 0 }}>
         {/* #4822 п.Б: a panel opened from the row («Связано») unfolds UNDER the row, where the finger pressed */}
-        {p.header.toggleInRow ? null : <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} />}
+        {p.header.toggleInRow ? null : <ObjectHeader {...p.header} routeInRow={routeInRow} inHead open={open} onToggle={setOpen} />}
         {/* 820/1280: the five 44s stay a phone's row on the left — never spread across 1180 with holes between them (audit 2.1).
             Under a status line the row is not the first under the name: it goes with the page — faded, it left a hole (#5105) */}
         {p.actions?.length ? (
@@ -205,7 +206,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
             </HeaderFade>
           )
         ) : null}
-        {p.header.toggleInRow ? <ObjectHeader {...p.header} inHead open={open} onToggle={setOpen} /> : null}
+        {p.header.toggleInRow ? <ObjectHeader {...p.header} routeInRow={routeInRow} inHead open={open} onToggle={setOpen} /> : null}
         {p.lead ? <HeaderFade>{p.lead}</HeaderFade> : null}
       </View>
       {/* DS §12.13.0 «Ширины» (#4015, вариант Б): the person's row and the summary the whole column, as the cards under them — their

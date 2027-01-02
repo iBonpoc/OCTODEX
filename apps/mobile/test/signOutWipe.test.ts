@@ -40,6 +40,12 @@ describe("unit:signOutWipe — which keys (#1633)", () => {
       "octo.outbox.v1",
       "octo.drafts.v1.c1.u1",
       "octo.drafts.v1.c1.u2",
+      "octo.trips.v1.c1.u1",
+      "octo.trips.v1.c1.u2",
+      "octo.trips.v1.demo",
+      // #5582: the Thumbtack link kept on the phone — mine leaves, another person's stays
+      "octo.tt.v1.c1.u1",
+      "octo.tt.v1.c1.u2",
       "octo.drafts.v1.demo",
       "octo.broken.octo.drafts.v1.c2.u1.1700000000000",
       "octo.broken.octo.cloud.v1.c1.u1.1700000000000",
@@ -49,7 +55,7 @@ describe("unit:signOutWipe — which keys (#1633)", () => {
       "octo.db.v5",
     ];
     const { mine, legacy } = signOutKeys(keys, me);
-    expect(mine.sort()).toEqual(["octo.broken.octo.cloud.v1.c1.u1.1700000000000", "octo.cloud.v1.c1.u1", "octo.cloud.v1.c2.u1"]);
+    expect(mine.sort()).toEqual(["octo.broken.octo.cloud.v1.c1.u1.1700000000000", "octo.cloud.v1.c1.u1", "octo.cloud.v1.c2.u1", "octo.trips.v1.c1.u1", "octo.tt.v1.c1.u1"]);
     // #1662: «Выйти и стереть» — my drafts and their copies too, never the demo's or another person's
     expect(signOutKeys(keys, me, undefined, true).mine.sort()).toEqual([
       "octo.broken.octo.cloud.v1.c1.u1.1700000000000",
@@ -57,6 +63,8 @@ describe("unit:signOutWipe — which keys (#1633)", () => {
       "octo.cloud.v1.c1.u1",
       "octo.cloud.v1.c2.u1",
       "octo.drafts.v1.c1.u1",
+      "octo.trips.v1.c1.u1",
+      "octo.tt.v1.c1.u1",
     ]);
     expect(legacy.sort()).toEqual(["octo.broken.octo.cloud.v1.c1.1700000000000", "octo.cloud.v1.c1"]);
   });

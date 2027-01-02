@@ -31,7 +31,7 @@ exports.run = async (h) => {
 
   await h.go(`/estimate/new?customerId=${made.id}&propertyId=${made.propertyId}`);
   await line.addCustom(h, "Gutter cleaning", "150");
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL(/\/estimate\/(?!new)/, { timeout: 8000 });
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   h.expect(/Документ клиенту · испанский/.test(await tid("est-sheet-head").innerText()), "the document is the client's, in Spanish");

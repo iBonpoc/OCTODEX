@@ -39,7 +39,8 @@ describe("#2841 titles", () => {
     // the one exception — DS Б14 «Выбрано: 3»: only while the list picks (`sel` = selection.active), never the number of records
     expect(s).toMatch(/const sel = p\.selection\?\.active \? p\.selection : undefined;/);
     expect(s).toMatch(/const title = sel \? \(sel\.count \? t\("c5432\.sel\.n", \{ n: sel\.count \}\) : sel\.pickTitle\) : p\.title;/);
-    expect(s).not.toMatch(/count\?: number/);
+    // a prop of the list itself; a section's own number (`groups[].count`, the CountPill, #5562) is not the title's
+    expect(s).not.toMatch(/^\s{2}count\?: number/m);
   });
   it("вариант B (#3975): the estimate — the work big, «Смета · EST-…» over it; the invoice (#5105, inv1) — the work big, its number over it, the client under it", () => {
     const inv = read("src/features/invoice/InvoiceCard.tsx");

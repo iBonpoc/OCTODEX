@@ -13,7 +13,7 @@
  * С8: «Новый замер» beside «Чертёж»: the lead's and the client's ask which address (/new), the address's goes to its canvas.
  * Finds things by testID; waits on what it checks.
  */
-const { skipLength, savedOnce, freeLead, enableGutters, openView, autoEstimateOf } = require("../gutters.cjs");
+const { skipLength, savedOnce, freeLead, enableGutters, openView, autoEstimateOf, pickTool } = require("../gutters.cjs");
 const { objCreate } = require("../objectScreen.cjs");
 const { settle } = require("../settle.cjs");
 const DB_KEY = "octo.db.v5";
@@ -28,6 +28,7 @@ exports.run = async (h) => {
     await tid("draw-surface").waitFor({ timeout: 8000 });
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * 0.4;
+    await pickTool(p, "line");
     await p.mouse.move(b.x + b.width * 0.25, y);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(b.x + b.width * (0.25 + (part * i) / 12), y);

@@ -244,6 +244,7 @@ async function pastDoubleTap(p) {
 // The downspout's menu (#1563, founder 14.11): it no longer opens by itself when one is put, nor on one tap with «Водосток» — two taps on its
 // mark open it, as on anything else. `near` (page px): the mark nearest to it (the one just put); none — the last mark drawn.
 async function openDsMenu(p, near) {
+  await editing(p);
   await pastDoubleTap(p); // the tap that put it is not the first half of these two
   const marks = await p.getByTestId("draw-svg").first().locator(DS_MARK).evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
   if (!marks.length) throw new Error("openDsMenu: no downspout mark on the drawing");
@@ -634,8 +635,48 @@ const setShown = async (p, field) => (await p.getByTestId(`${field}-button`).loc
  * when it is not (`aria-pressed`) and leaves a chosen one alone.
  */
 async function pickTool(p, tool) {
-  const b = p.getByTestId(`draw-tool-${tool}`).locator("visible=true").getByRole("button");
+  const cell = (id) => p.getByTestId(`draw-tool-${id}`).locator("visible=true").getByRole("button"), b = cell(tool);
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
+  // #5523: a downspout goes the way the gutter does — under the aim, where the canvas opens with it; a spec that puts it by a tap takes the pencil first
+  if (tool !== "ds" || !(await p.getByTestId("draw-aim").locator("visible=true").count())) return;
+  await cell("line").click();
+  await b.click();
+}
+
+/** #5559: «Эт» folds the storeys out in the toolbar — storey `n` chosen there (the second of two quick taps is not taken on what has just come under the finger) */
+async function pickStory(p, n) {
+  await pastDoubleTap(p);
+  await p.getByTestId("draw-story").locator("visible=true").getByRole("button").click();
+  const at = p.getByTestId(`fold-story-${n}`).locator("visible=true");
+  await at.waitFor({ timeout: 4000 });
+  await pastDoubleTap(p);
+  await at.click();
+  await p.getByTestId("toolbar-fold").waitFor({ state: "detached", timeout: 4000 });
+}
+
+/** #5559: the window «Для новых …»: the tool put on, pressed once more — its kinds fold out — and «Размер, цвет», on the same place, pressed */
+async function openToolWindow(p, tool) {
+  await pastDoubleTap(p);
+  await pickTool(p, tool);
+  await pastDoubleTap(p);
+  const b = await p.getByTestId(`draw-tool-${tool}`).locator("visible=true").boundingBox();
+  const at = [b.x + b.width / 2, b.y + b.height / 2];
+  await p.mouse.click(...at);
+  await p.getByTestId("fold-head").locator("visible=true").waitFor({ timeout: 4000 });
+  await p.mouse.click(...at);
+  await p.getByTestId("draw-new-defaults").locator("visible=true").first().waitFor({ timeout: 5000 });
+}
+
+/**
+ * #5546: a ready drawing opens in «Смотреть», where a tap picks nothing and a finger only moves the drawing — a spec that picks, opens or moves a part
+ * switches to «Gutter» first. Another tool already on — left as it is (a press on the chosen one opens «Для новых», #4793).
+ */
+async function editing(p) {
+  const view = p.getByTestId("draw-tool-view").locator("visible=true").getByRole("button");
+  await view.waitFor({ timeout: 8000 });
+  if ((await view.getAttribute("aria-pressed")) !== "true") return;
+  await pickTool(p, "line");
+  await p.getByTestId("draw-frame").locator("visible=true").waitFor({ timeout: 4000 });
 }
 
 /** #5511: «Привязать» on a client asks for the address, one or many — his address is pressed */
@@ -646,10 +687,67 @@ async function linkToClient(p, clientId, placeId) {
   await row(`link-place-${placeId}`).getByRole("button").click();
 }
 
+/** #5523: the bin stands in the row over the toolbar, and only while something it can take is picked */
+const binOn = async (p) => (await p.getByTestId("draw-delete").locator("visible=true").count()) > 0;
+
+/** #5523: into the volume by «⋯ → Показать в 3D»; from it by «План» in its corner */
+async function toggle3(p) {
+  const back = p.getByTestId("draw-3d-toggle").locator("visible=true");
+  if (await back.count()) return back.first().getByRole("button").first().click();
+  await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("draw-who-3d").locator("visible=true").first().click();
+}
+
+/** #5523: the view turned to the next side — «Повернуть на 90°» from 820; on a phone by two fingers about the middle (they snap to the quarter) */
+async function turnView(p, deg = -90) {
+  const btn = p.getByTestId("draw-turn").locator("visible=true");
+  if (await btn.count()) return btn.first().getByRole("button").click();
+  const b = await p.getByTestId("draw-canvas").locator("visible=true").first().boundingBox();
+  const mid = [b.x + b.width / 2, b.y + b.height / 2], r = 90;
+  const at = (d) => { const a = (d * Math.PI) / 180; return [{ x: mid[0] - r * Math.cos(a), y: mid[1] - r * Math.sin(a), id: 1 }, { x: mid[0] + r * Math.cos(a), y: mid[1] + r * Math.sin(a), id: 2 }]; };
+  const cdp = await p.context().newCDPSession(p);
+  const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [at(0)[0]]);
+  await send("touchStart", at(0));
+  for (let i = 1; i <= 30; i++) await send("touchMove", at(((deg + Math.sign(deg) * 10) * i) / 30)); // the first 10° are the fingers making up their mind
+  await send("touchEnd", []);
+}
+
+/** the pointer stays down that long: the hold is the gesture itself, not a wait for the screen (as `pastDoubleTap`) */
+const heldFor = (p, ms) => p.waitForFunction(([t0, n]) => Date.now() - t0 > n, [Date.now(), ms], { polling: 50, timeout: ms + 3000 });
+
+/** #5523: the toolbar taken up to be carried — by its grip from 820, on a phone by a hold on the plate itself (then a few px, so that it is in the hand); returns where the pointer is */
+async function takeToolbar(p) {
+  const grip = p.getByTestId("draw-grip").locator("visible=true");
+  const held = !(await grip.count());
+  const g = await (held ? p.getByTestId("draw-toolbar").locator("visible=true") : grip).first().boundingBox();
+  const at = [g.x + g.width / 2, g.y + g.height / 2];
+  await p.mouse.move(...at);
+  await p.mouse.down();
+  if (held) {
+    await heldFor(p, 850); // the long press itself (`motion.longPressMs` 500, and the moment the cell says its name)
+    await p.mouse.move(at[0] + 8, at[1] - 8);
+    await p.mouse.move(at[0] + 16, at[1] - 16);
+  }
+  return at;
+}
+
+/** #5523: «⋯ → Фото под чертежом» — the one window of the photo; `what` — its button: «Заменить» or «Убрать» */
+async function photoPlate(p, what) {
+  await p.getByTestId("draw-who").locator("visible=true").first().getByRole("button").click();
+  await p.getByTestId("draw-who-plan-dim").locator("visible=true").first().click();
+  await p.getByTestId("draw-photo-dim").locator("visible=true").first().waitFor({ timeout: 5000 });
+  if (what) await p.getByTestId(what === "Заменить" ? "draw-plan-other" : "draw-who-plan-off").locator("visible=true").first().click();
+}
+
 module.exports = {
+  heldFor, binOn, toggle3, turnView, takeToolbar, photoPlate,
   linkToClient,
   unpick,
   pickTool,
+  pickStory,
+  openToolWindow,
+  editing,
   headMain,
   openSetPage, setPick, setShown,
   DS_MARK, kindFor, dsMore, enableGutters, docsFor, tilesEven, pairFits, winSave, winClose, pressUndo, pickDsKind, pickAttr, attrShown, attrKeys, attrChosen, attrClose, attrShut, openAttrMore, openDsMenu, openProps, fitAll, doubleTap, doubleTapUntil, pastDoubleTap, savedOnce, skipLength, closeDsMenu, canvasAt, sheetGone, openView, backToCanvas, viewTotal, pressWhenStill, stands, editDrawing, canEditDrawing, showSection, freeLead, autoEstimateOf, openDrawing, crewPdf };

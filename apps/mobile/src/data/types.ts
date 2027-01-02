@@ -720,6 +720,10 @@ export interface EstimateDoc {
   /** «страницы-вложения» a module adds (a drawing of shapes, a table of words) — after the lines on /p/ and in the PDF;
    *  drawn only through features/docPages (clientPages), the server passes them through app.doc_pages (spec 33 П24.7) */
   pages?: DocAttachPage[];
+  /** #5555: how the client is shown the drawing — chosen by hand; none — over the photo of the house when it fits, else on white. Never sent to the client, with the next one */
+  drawingPage?: "none" | "scheme" | "photo";
+  /** whose picture that photo is: a map asks to be named under it */
+  drawingSource?: "google" | "own";
 }
 
 /** #5384: the head of a document as it was when the client signed it — kept by the server in the signature's record (`signed_copy`), never
@@ -1264,6 +1268,8 @@ export interface ChangeOrderLine {
   isOptional?: boolean;
   selected?: boolean;
   clientVisible?: boolean;
+  /** #5571: of an estimate line kept from the client — the kind he reads instead («Other materials» with the sum, `coClientLines`); the name stays the company's */
+  bundled?: LineGroup;
   /** only who sees costs (the server keeps it in change_order_line_costs, never in the document) */
   unitCostCents?: number;
   /** #5318: the price-list item it is of and the unit its quantity is in — the job needs that much more of it (jobNeedChanges.ts); `out` —
@@ -1447,6 +1453,8 @@ export interface QueuedAction {
   photoId?: ID;
   /** #5509: it waits for the module or the company plan, not for the network — said at once (data/syncLink.ts) */
   parked?: true;
+  /** #5571: a save of this estimate — the next ones are the same action (one line in the list). Optional: older saves have none (rule 16) */
+  saveOf?: ID;
 }
 
 /** A direction of the business: a preset (seedKey, translated) or the company's own name. Never deleted, only archived. */

@@ -7,15 +7,17 @@
 import { lineTotal } from "@octo/estimating-engine";
 import type { CostHistoryEntry, DB, Estimate, EstimateDoc } from "@/data/types";
 import { mainOption, optionTotals, summarize, unsummed } from "@/features/estimateDoc";
+import { hiddenAtZero } from "@/features/estimateRows";
 import { isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { gutterData } from "./data";
 import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
-import { costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
+import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
+import { estimatePages } from "./view/clientPage";
 import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view/estimateInput";
 
 /** not a draft, another person's deal, or it came without its prices (they would be written over with none) */
@@ -29,11 +31,12 @@ const said = (doc: DB["estimates"][number]["doc"]) => JSON.stringify(ordered(doc
 
 const isOurs = (l: ModuleLine): l is Ours => l.source?.module === KEY && typeof l.source.key === "string";
 type Ours = ModuleLine & { source: LineSource };
+
 /** the line of now with the price, the cost and the item it had — the whole of it, never a half (a new price beside an old cost makes the profit lie) */
 function asPriced(l: Ours, b: Ours): ModuleLine {
-  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, ...src } = l.source;
-  const { noPrice, testPrice, variant, open, listed, priceCents } = b.source;
-  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}) } };
+  const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, free: _f, ...src } = l.source;
+  const { noPrice, testPrice, variant, open, listed, free, priceCents } = b.source;
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(free ? { free } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
   delete out.unitCostCents;
   delete out.catalogItemId;
   return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
@@ -73,7 +76,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   }
   for (const id of new Set(came.map((l) => l.source.measurementId))) {
     const of = (l: Ours) => l.source.measurementId === id && !off(l);
-    const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l));
+    const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l) && !hiddenAtZero(l)); // (#5571: one hidden at $0 is meant so, it has no price to wait for)
     if (!lost.length || !none.length) continue;
     lost.forEach((l) => back.add(l));
     none.forEach((l) => drop.add(l));
@@ -179,6 +182,9 @@ const heldBack = (db: DB, e: Estimate, known: KnownCosts): CostHistoryEntry[] =>
   .filter((l) => (isByFoot(l) || isServiceKey(l.source.key)) && (!known.read(l.catalogItemId!) || db.catalog.some((c) => c.id === l.catalogItemId)))
   .map((l) => ({ id: `held:${l.id}`, itemId: l.catalogItemId!, source: "manual", at: "" }));
 
+/** #5555: the client's page as the store will save it — else it would differ from the saved one every time, and the draft be written for nothing */
+const withPages = (db: DB, e: Estimate, doc: EstimateDoc): EstimateDoc => estimatePages(db, { id: e.id, customerId: e.customerId, propertyId: e.propertyId, doc });
+
 export function recountDraft(store: EstimateStore, skip: (estimateId: string) => boolean, known: KnownCosts = NOT_READ): Recounted[] {
   const out: Recounted[] = [];
   let db = known.rows.length ? { ...store.db, costHistory: [...known.rows, ...(store.db.costHistory ?? [])] } : store.db;
@@ -214,7 +220,7 @@ export function recountDraft(store: EstimateStore, skip: (estimateId: string) =>
     if (doc) step.saveEstimate({ id, customerId: e.customerId, propertyId: e.propertyId, title: counted.title, doc, ...(e.leadId ? { leadId: e.leadId } : {}) });
     const made = last as Parameters<EstimateStore["saveEstimate"]>[0] | null;
     if (!made) continue;
-    const saved = { ...made, doc: keepPrices(e.doc!, made.doc, unknown, db.catalog, countedOf(db)) };
+    const saved = { ...made, doc: withPages(db, e, keepPrices(e.doc!, made.doc, unknown, db.catalog, countedOf(db))) };
     if (said(saved.doc) === said(e.doc)) continue;
     // switched off meanwhile: nothing is written
     if (ops.some(([key, c]) => store.moduleOp(key, c) == null)) continue;

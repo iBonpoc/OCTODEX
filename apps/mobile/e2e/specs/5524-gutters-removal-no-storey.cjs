@@ -44,7 +44,7 @@ exports.run = async (h) => {
   const eid = await autoEstimateOf(p, M);
   const made = off(await est(eid));
   h.expect(JSON.stringify(made.map((l) => [l.source.key, l.name, l.quantity, l.unit, l.unitPriceCents])) === JSON.stringify([["ea|work=system_removal", NAME, "1", "ea", 0]]), `С1: one line, no storey, no price: ${JSON.stringify(made)}`);
-  await h.go(`/estimate/new?id=${eid}`);
+  await require("../estimateLine.cjs").open(h, eid);
   await tid(`est-title-${made[0].id}`).waitFor({ timeout: 8000 });
   await tid(`est-noprice-${made[0].id}`).waitFor({ timeout: 4000 });
   h.expect(/Нет цены/.test(await tid(`est-noprice-${made[0].id}`).innerText()), "С1: the line says «no price»");

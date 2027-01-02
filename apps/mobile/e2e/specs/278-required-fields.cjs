@@ -28,9 +28,9 @@ exports.run = async (h) => {
   // ---- lead: phone and name wrong, the button is at the bottom, the phone is above it
   await h.go("/lead/new");
   await vis("field-phone").waitFor({ timeout: 5000 });
-  // #5229, #5331: «*» only on the name; «phone or email» is a «one of» group — its words under the phone
-  h.expect(/телефон или email/.test(await vis("field-phone-hint").innerText()), "lead: the words of the group");
-  for (const [id, req] of [["field-phone", false], ["field-name", true], ["field-email", false]]) {
+  // #5229, #5331: «*» only on the name; #5091: the email is under «Ещё», no «one of two» line — the reason is said at a press
+  h.expect((await p.getByTestId("field-phone-hint").count()) === 0 && (await p.getByTestId("field-email").count()) === 0, "lead: no words of the group, the email is folded");
+  for (const [id, req] of [["field-phone", false], ["field-name", true]]) {
     h.expect((await vis(id).innerText()).includes("*") === req, `lead: «*» on ${id} — ${req}`);
     h.expect(((await input(id).getAttribute("aria-required")) === "true") === req, `lead: aria-required on ${id} — ${req}`);
   }
@@ -42,6 +42,8 @@ exports.run = async (h) => {
   await vis("field-phone-error").waitFor({ timeout: 3000 });
   await vis("field-name-error").waitFor({ timeout: 3000 });
   h.expect(/телефон или email/i.test(await vis("field-phone-error").innerText()), "lead: the error says what to enter");
+  // #5091: «Сохранить» without a phone opens «Ещё» — an email will do
+  await vis("field-email").waitFor({ timeout: 3000 });
   // the first wrong field (the name, #5331: it stands first) takes the focus — only then is another typed into (#3163)
   await focusIn("field-name");
   h.expect((await p.getByTestId("field-source-error").count()) === 0, "lead: the source has a default — no error");
@@ -64,7 +66,12 @@ exports.run = async (h) => {
   h.expect((await vis("field-name-error").count()) === 1, "lead: the other error stays while the name is empty");
   // #3348 (founder 02.12: «давай на всю длину и подсказку над ней»): the hint stands OVER the button, the button takes the bar's width
   {
-    const [bar, btn, hint] = [await vis("lead-save-bar").boundingBox(), await vis("lead-save").boundingBox(), await vis("lead-save-reason").boundingBox()];
+    // #5495: the three in ONE drawing of the page — asked one by one, the bar that is still moving was measured at three moments
+    // («the hint is over the button (860 / 856)»)
+    const [bar, btn, hint] = await p.evaluate(() => ["lead-save-bar", "lead-save", "lead-save-reason"].map((t) => {
+      const r = [...document.querySelectorAll(`[data-testid="${t}"]`)].find((e) => e.getClientRects().length).getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }));
     h.expect(hint.y + hint.height <= btn.y + 1, `lead: the hint is over the button (${Math.round(hint.y + hint.height)} / ${Math.round(btn.y)})`);
     h.expect(btn.width >= bar.width - 2 * 16 - 1, `lead: the button is across the bar (${Math.round(btn.width)} of ${Math.round(bar.width)})`);
     h.expect(Math.round(btn.height) >= 44, `lead: the bar's button is 44 high (${Math.round(btn.height)})`);

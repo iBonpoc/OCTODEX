@@ -16,8 +16,14 @@ export function visibleFilters<K extends string>(items: FilterItem<K>[], value: 
   return items.filter((it) => it.key === value || it.count === undefined || it.count > 0);
 }
 
-/** label on the chip: «Должны · 2»; without a count — just the word */
-export const filterLabel = (it: FilterItem<string>): string => (it.count === undefined ? it.label : `${it.label} · ${it.count}`);
+/** the lane as drawn (#5562): a row of one button chooses nothing — no row */
+export function laneFilters<K extends string>(items: FilterItem<K>[], value: K): FilterItem<K>[] {
+  const shown = visibleFilters(items, value);
+  return shown.length > 1 ? shown : [];
+}
+
+/** label on the chip: «Должны 2», no «·» (#5562, DS «Счётчик»); without a count — just the word */
+export const filterLabel = (it: FilterItem<string>): string => (it.count === undefined ? it.label : `${it.label} ${it.count}`);
 
 /* ---------- the «Фильтр» sheet (spec 31 §6 п.5–п.7) ---------- */
 

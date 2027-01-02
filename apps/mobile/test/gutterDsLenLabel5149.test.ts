@@ -48,7 +48,7 @@ const sq: P[] = [[0, 0], [ft(40), 0], [ft(40), ft(30)], [0, ft(30)]];
 const box4: Drawing = { runs: sq.map((p, i) => run(`w${i}`, p, sq[(i + 1) % 4]!, 1)), downspouts: sq.map((_, i) => ds(`d${i}`, `w${i}`, 60, { dsStyle: "plain" })) };
 const box = (l: { x: number; y: number; w: number; h: number }) => ({ x0: l.x - l.w / 2, y0: l.y - l.h / 2, x1: l.x + l.w / 2, y1: l.y + l.h / 2 });
 /** what is said of the downspouts, beside their marks (the first row — the number and the length) */
-const dsSaid = (s: ReturnType<typeof scene>) => Object.fromEntries(s.labels.filter((l) => l.id.startsWith("ds:")).map((l) => [l.id.slice(3), (l.rows ?? [l.text])[0]!]));
+const dsSaid = (s: ReturnType<typeof scene>) => Object.fromEntries(s.labels.filter((l) => l.id.startsWith("ds:")).map((l) => [l.id.slice(3), (l.rows ?? [l.text]).find((x) => /^D/.test(x))!])); // (its name stands where it stood before it was picked: the rest is under it or over it, #5521)
 /** the ones that say their length */
 const dsLens = (s: ReturnType<typeof scene>) => Object.keys(dsSaid(s)).filter((id) => /\d′/.test(dsSaid(s)[id]!));
 /** the box of a downspout's mark as it is drawn */
@@ -82,17 +82,19 @@ describe("unit:gutterDsLenLabel5149", () => {
   });
   it("the picked one alone says its fittings, in words, beside its mark", () => {
     const fittingText = (f: { what: string; qty: number; of: string }) => `${f.qty} ${f.what} ${f.of}`;
+    /** all that is said of a downspout, the name first */
+    const allOf = (x: ReturnType<typeof scene>, id: string) => x.labels.filter((l) => l.id === `ds:${id}` || l.id === `fit:${id}`).flatMap((l) => l.rows ?? [l.text]).sort((p, q) => +/^D/.test(q) - +/^D/.test(p));
     const s = scene(box4, {}, 1, { selected: "d1", fittingText });
     const l = s.labels.find((x) => x.id === "ds:d1")!, m = s.signs.ds.find((x) => x.id === "d1")!;
-    expect(l.rows).toEqual(["D2 · 10′", "3 elbow A"]);
-    expect(s.labels.filter((x) => x.id.startsWith("ds:") && x.rows).map((x) => x.id)).toEqual(["ds:d1"]);
+    expect(allOf(s, "d1")).toEqual(["D2", "10′", "3 bend "]);
+    expect(s.labels.filter((x) => x.kind === "ds" && (x.rows || x.id.startsWith("fit:"))).map((x) => x.id.split(":")[1])).toEqual(["d1"]);
     expect(overlaps(box(l), markBox(m))).toBe(false);
     // two kinds — one under the other
     const two = { ...box4, downspouts: [ds("d0", "w0", 60, { elbows: [{ style: "A", qty: 2 }, { style: "B", qty: 1 }] as never, offsets: [{ style: "A", lengthIn: 4, qty: 1 }] as never })] };
-    expect(scene(two, {}, 1, { selected: "d0", fittingText }).labels.find((x) => x.id === "ds:d0")!.rows).toEqual(["D1 · 10′", "2 elbow A", "1 elbow B", "1 offset 4″"]);
+    expect(allOf(scene(two, {}, 1, { selected: "d0", fittingText }), "d0")).toEqual(["D1", "10′", "2 elbow A", "1 elbow B", "1 offset 4″"]);
     // no length to say (an old estimate): the fittings alone
     const old = scene(box4, rulesOfVersion({}, "15"), 1, { selected: "d1", fittingText });
-    expect([dsLens(old), old.labels.find((x) => x.id === "ds:d1")!.rows]).toEqual([[], ["D2", "3 elbow A"]]);
+    expect([dsLens(old), allOf(old, "d1")]).toEqual([[], ["D2", "3 bend "]]);
   });
   it("a right angle nobody holds is not written; its gutter, the corner or its point in the hand — it is", () => {
     const degs = (more: Partial<Parameters<typeof buildScene>[1]>) => scene(box4, {}, 1, more).labels.filter((l) => l.id.startsWith("corner:")).map((l) => l.text);
@@ -189,7 +191,7 @@ describe("unit:gutterDsLenLabel5149", () => {
     });
     it("two downspouts by one corner: apart — each says its length; too near to tell — one frame, «2 DS», and near again", () => {
       const two: Drawing = { runs: box4.runs, downspouts: [ds("p", "w1", ft(28), { dsStyle: "plain" }), ds("q", "w2", ft(2), { dsStyle: "plain" }), ds("far", "w0", ft(20), { dsStyle: "plain" })] };
-      const signText = { guard: "", splash: "", old: "", remove: "", drain: "", ext: () => "", group: (n: number) => `${n} DS` }, s = scene(two, {}, 1, { signText }), g = s.signs.groups[0]!;
+      const signText = { guard: "", guardPart: (p: string, l: string) => `guard ${p} / ${l}`, splash: "", old: "", remove: "", drain: "", ext: () => "", group: (n: number) => `${n} DS` }, s = scene(two, {}, 1, { signText }), g = s.signs.groups[0]!;
       expect([s.signs.groups.length, g.of.map((x) => x.id).sort(), s.labels.find((l) => l.id === g.id)?.text]).toEqual([1, ["p", "q"], "2 DS"]);
       expect(Object.keys(dsSaid(s))).toEqual(["far"]);
       const near = scene(two, {}, 1, { signText, view: over([ft(39), ft(29)], 1.6) });
@@ -198,13 +200,13 @@ describe("unit:gutterDsLenLabel5149", () => {
       // the marks are where the downspouts are — never moved aside
       for (const x of s.signs.ds) expect(x.at).toEqual(s.ds.find((o) => o.id === x.id)!.at);
       // a picked one is out of the frame, with its own words
-      expect(dsSaid(scene(two, {}, 1, { signText, selected: "q" })).q).toBe("D2 · 10′");
+      expect(dsSaid(scene(two, {}, 1, { signText, selected: "q" })).q).toBe("D2");
     });
     it("what is hidden is said when picked, and when zoomed in", () => {
       const s = st(0.6), hidden = dense.runs.filter((r) => !s.labels.some((l) => l.id === `len:${r.id}`)), dsHidden = dense.downspouts.filter((x) => !dsLens(s).includes(x.id));
       expect(hidden.length + dsHidden.length).toBeGreaterThan(3);
       for (const r of hidden) expect(st(0.6, { selected: r.id }).labels.some((l) => l.id === `len:${r.id}`), r.id).toBe(true);
-      for (const x of dsHidden) expect(st(0.6, { selected: x.id }).labels.find((q) => q.id === `ds:${x.id}`)?.text, x.id).toMatch(/^D\d+/);
+      for (const x of dsHidden) expect(st(0.6, { selected: x.id }).labels.find((q) => q.id === `ds:${x.id}`)?.text, x.id).toMatch(/(^|· )D\d+/);
       const corner = s.corners.find((k) => k.angleDeg !== 90)!;
       expect(st(0.6, { pickedCorner: corner.id }).labels.some((l) => l.id === `corner:${corner.id}`)).toBe(true);
       // zoomed in on each one: its word is there, whole

@@ -1,4 +1,4 @@
-import { cloneElement, createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { FieldHint, useFieldGroup, useFieldScroll, type FieldBinding } from "./requiredForm";
 import { CaptionedCtx } from "./requiredCtx";
 import { RequiredMark, useRequiredName } from "./requiredMark";
@@ -17,6 +17,7 @@ import { component, spaceHalf, font, motion, radius, space, statusGlyph, statusI
 import { segmentMove } from "./segmentMove";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle, selectedFrame } from "./fill";
+import { useInSheetFooter } from "./sheetFooter";
 import { accEdgeFrame } from "./accEdge";
 import { useI18nOrNull } from "@/i18n";
 import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
@@ -26,7 +27,7 @@ import { FIELD, type FieldType } from "./fieldTypes";
 import { autoFocusLost, focusPlan, lateSelectOk } from "./fieldFocus";
 import { useFontScale } from "./fontScale";
 import { useInRow } from "./inRow";
-import { floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
+import { fieldFrame, floatsInside, framePath, labelOverhang, labelPose, labelUp, notch, restTop, showExample } from "./floatLabelRule";
 import Svg, { Path as SvgPath } from "react-native-svg";
 import { offsetToShow } from "./segmentedScroll";
 
@@ -47,7 +48,7 @@ const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as co
 /** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
  *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
  *  a `secondary` there is the bar's own colour and reads as a bare word */
-type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger";
+type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "over";
 export function Button({
   label,
   onPress,
@@ -68,7 +69,18 @@ export function Button({
   loading,
   waits,
   tone,
+  armLate,
+  lines,
+  saved,
 }: {
+  /** #5523 (founder 31.12: «мелким текстом… в 2 строки», DS §7.1): the words in two lines of the small size inside the same height — who and where in a
+   *  narrow header. `label` is the first line (semibold), `lines` the second: «mut» in a button with a name, the same weight in an `outline` (one phrase) */
+  lines?: string;
+  /** #5523 (DS §7.4 «Сохранено»): the work is written — «✓» and these words stand in the place of the button's own, its width does not change; no press */
+  saved?: string;
+  /** #5562 (rule 5): for money and for good, when the button comes up under a finger that has just pressed (the step after «Далее»,
+   *  «Да, …» in place of the first word): no press for `motion.stepArmMs`, the look unchanged */
+  armLate?: boolean;
   /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
    *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete). #5105: «acc» — a `ghost` whose words are
    *  `accText` («＋ Смета» at a section's title) */
@@ -110,10 +122,20 @@ export function Button({
   const i18n = useI18nOrNull();
   const t = (key: "btn.busy" | "btn.slow") => i18n?.t(key) ?? "";
   const busy = useButtonBusy(onPress, !!loading, !!waits);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    if (!armLate) return;
+    const id = setTimeout(() => setReady(true), motion.stepArmMs);
+    return () => clearTimeout(id);
+  }, [armLate]);
+  const armed = !armLate || ready;
   const slow = buttonSlow(busy.phase);
   // the spinner in the words' place; after 10 s with no answer — beside the words «Ждём ответа сервера» (DS §7.4)
   const spinner = buttonSpinner(busy.phase) && !slow;
-  const bar = size === "bar";
+  // the main button of a window's bottom: 44 high and the window's whole width (#5562, rule 3)
+  const footMain = useInSheetFooter() && variant === "primary";
+  const bar = size === "bar" || footMain;
   const h = bar ? component.mainBar : component.button[size ?? (wide ? "md" : "phone")];
   // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
   // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
@@ -123,19 +145,19 @@ export function Button({
   const off = !!idle && variant === "primary";
   const bg = off
     ? c.surf2
-    : variant === "primary" ? c.acc : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
+    : variant === "primary" ? c.acc : variant === "over" ? c.ov : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
   const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}
       onPress={busy.press}
       // while the press goes: not pressable, but not dimmed — it is working, not off (DS §7.4)
-      disabled={disabled || idle || !buttonPressable(busy.phase)}
-      undimmed={off || !buttonPressable(busy.phase)}
+      disabled={disabled || idle || !!saved || !armed || !buttonPressable(busy.phase)}
+      undimmed={off || !!saved || !armed || !buttonPressable(busy.phase)}
       visibleHeight={h}
       containerStyle={grow ? { flex: 1 } : shrink ? { flexShrink: 1, minWidth: 0 } : undefined}
       accessibilityRole="button"
-      accessibilityLabel={spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
+      accessibilityLabel={saved ? saved : spinner ? `${accessibilityLabel ?? label}, ${t("btn.busy")}` : slow ? `${accessibilityLabel ?? label}, ${t("btn.slow")}` : (accessibilityLabel ?? label)}
       {...(busy.phase !== "idle" ? ({ accessibilityState: { busy: true }, "aria-busy": true } as object) : null)}
       {...(selected !== undefined ? ({ accessibilityState: { selected, disabled: !!disabled }, "aria-pressed": selected } as object) : null)}
       style={[
@@ -144,21 +166,21 @@ export function Button({
           paddingHorizontal: space[4],
           borderRadius: radius.button,
           ...(bar ? { paddingVertical: space[1] } : null),
-          backgroundColor: bg,
+          backgroundColor: saved ? c.surf2 : bg,
           // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
           // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
           // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow fill has its dark `accEdge` 1 in both themes, 2 under the
           // system's «Повышение контраста» (#2935 п.2); was #2363 F36 — no edge but under that setting
           ...(variant === "primary" && !off
-            ? accEdgeFrame(c, highContrast)
-            : variant === "outline"
-              ? { borderWidth: component.hairline, borderColor: c.dash }
+            ? { ...accEdgeFrame(c, highContrast), ...(saved ? { borderColor: c.surf2 } : null) /* the edge keeps its room: the same width */ }
+            : variant === "outline" || variant === "over"
+              ? { borderWidth: component.hairline, borderColor: variant === "over" ? c.bd : c.dash }
               : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
           gap: space[2],
-          alignSelf: full || grow || shrink ? "stretch" : "flex-start",
+          alignSelf: full || grow || shrink || footMain ? "stretch" : "flex-start",
           ...(shrink ? { flexShrink: 1, minWidth: 0, overflow: "hidden" as const, paddingHorizontal: space[1], gap: 0 } : null),
         },
         style,
@@ -167,17 +189,30 @@ export function Button({
       {shrink ? <View style={GIVES_WAY} /> : null}
       {/* the icon keeps its size: in a narrow button (the left one of a pinned bar) the words wrap, the icon never shrinks to a dot (#1474) */}
       {slow ? <ActivityIndicator testID={testID ? `${testID}-slow` : undefined} color={fg} size="small" /> : icon ? (
-        <View style={{ flexShrink: 0, opacity: spinner ? 0 : 1 }}>
+        <View style={{ flexShrink: 0, opacity: spinner || saved ? 0 : 1 }}>
           <Icon name={icon} s={component.button.glyph} color={fg} />
         </View>
       ) : mark ? (
         <Image source={BRAND_MARKS[mark]} style={{ width: sizes.iconSm, height: sizes.iconSm, flexShrink: 0, opacity: spinner ? 0 : 1 }} accessibilityIgnoresInvertColors />
       ) : null}
       {/* the words stay laid out under the spinner (unseen): the button keeps its width while it works (DS §7.4) */}
-      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
+      {lines === undefined ? (
+      <T v="button" style={[bar ? { color: fg, flexShrink: 1, textAlign: "center" } : shrink ? { color: fg, flexShrink: 1, minWidth: 0 } : { color: fg }, spinner || saved ? { opacity: 0 } : null]} numberOfLines={bar && !oneLine ? 2 : 1}>
         {slow ? t("btn.slow") : label}
       </T>
+      ) : (
+        <View style={{ flexShrink: 1, minWidth: 0 /* `shrink`: each line gives way with its own «…» */ }}>
+          <T v="micro" w="semibold" numberOfLines={lines ? 1 : 2} style={{ color: fg, lineHeight: LINE }}>{label}</T>
+          {lines ? <T v="micro" w={variant === "outline" ? "semibold" : "regular"} numberOfLines={1} style={{ color: variant === "outline" ? fg : c.mut, lineHeight: LINE }}>{lines}</T> : null}
+        </View>
+      )}
       {shrink ? <View style={GIVES_WAY} /> : null}
+      {saved ? (
+        <View testID="btn-saved" pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, paddingHorizontal: space[1], flexDirection: "row", gap: space[1], alignItems: "center", justifyContent: "center" }}>
+          <View style={{ flexShrink: 0 }}><Icon name="check" s={sizes.iconXs} color={c.status.ok.text} /></View>
+          <T v="micro" w="semibold" numberOfLines={2} style={{ color: c.status.ok.text, flexShrink: 1, lineHeight: LINE }}>{saved}</T>
+        </View>
+      ) : null}
       {spinner ? (
         <View testID={testID ? `${testID}-busy` : undefined} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator color={fg} size="small" />
@@ -187,6 +222,8 @@ export function Button({
   );
 }
 
+/** two small lines stand in the height of one button (`lines`, `saved`) */
+const LINE = Math.round(font.size.micro * font.lineHeight.tight);
 /** `shrink`: the side room beyond `space[1]` — it gives way long before the words do */
 const GIVES_WAY = { width: space[3] - space[1], flexShrink: 1_000_000 };
 
@@ -238,7 +275,11 @@ export function IconButton({
   accessibilityActions,
   onAccessibilityAction,
   badge,
+  dim,
 }: {
+  /** why it cannot be done now: the icon is pale (`dimOpacity`), the button is still pressed and the press says this too (as a menu item's and a swipe
+   *  button's `dim`); the screen reader says it after the label */
+  dim?: string;
   /** #4792: a round count on the corner (the photos of a measurement): `ink` with its number in `bg` by default (a `tone` — that status's fill and `on`);
    *  none at 0, «99+» past 99; testID `<testID>-badge`. The count is read in the label by the screen. Default colour — `ink` with the number in `bg` */
   badge?: { n: number; tone?: StatusName };
@@ -271,7 +312,12 @@ export function IconButton({
 }) {
   const { c, highContrast } = useTheme();
   // the web: RN Web's Pressable drops `accessibilityValue` — the same text as `aria-valuetext` (as `arcColorPicker`), read by screen readers there
-  const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint, accessibilityActions, onAccessibilityAction };
+  // …and `accessibilityHint`: the reason is a hidden line the button points to (as a menu's item)
+  const whyId = `why-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const onWeb = Platform.OS === "web" && !!dim;
+  const a11y = { onLongPress, accessibilityValue, "aria-valuetext": accessibilityValue?.text, accessibilityHint: dim ?? accessibilityHint, accessibilityActions, onAccessibilityAction, ...(onWeb ? { "aria-describedby": whyId } : null) };
+  const why = onWeb ? <View nativeID={whyId} style={{ display: "none" }}><T v="caption">{dim}</T></View> : null;
+  const pale = dim ? { opacity: component.dimOpacity } : undefined;
   const s = size === "card" ? component.roundButton.card : size === "bar" ? component.mainBar : component.roundButton.header;
   if (bare)
     return (
@@ -284,7 +330,10 @@ export function IconButton({
         accessibilityLabel={label}
         style={{ width: sizes.hitMin, minHeight: sizes.hitMin, alignItems: "center", justifyContent: "center" }}
       >
-        <Icon name={icon} s={component.valueIcon} color={tone === "bad" ? c.status.bad.text : c.ink} />
+        <View style={pale}>
+          <Icon name={icon} s={component.valueIcon} color={tone === "bad" ? c.status.bad.text : c.ink} />
+        </View>
+        {why}
       </Press>
     );
   // yellow is the main action only (tone «acc»); a switched-on button (a pinned note) is «Заливка», like every chosen thing (DS §9,
@@ -322,8 +371,11 @@ export function IconButton({
           <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
         </TurnedIcon>
       ) : (
-        <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        <View style={pale}>
+          <Icon name={icon} s={size === "card" ? component.button.glyph : sizes.iconMd} color={filled ? c.onAcc : tone === "bad" ? c.status.bad.text : active === false ? c.mut : c.ink} />
+        </View>
       )}
+      {why}
     </Press>
   );
   const count = badge ? (!(badge.n > 0) ? null : badge.n > 99 ? "99+" : String(Math.floor(badge.n))) : null;
@@ -847,7 +899,7 @@ export function TextField({
   big?: boolean;
   /** ON by default (#5481, founder 26.12: «должно быть так везде»); `false` — only a field inside a row that names it (DS §11 п.5).
    *  #3430 (founder 02.12, #3478): `label` is drawn inside the field and goes up on focus / value (DS §11 п.5); the example
-   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `ink` 2; the field 44 phone / 40 wide */
+   *  (`placeholder`) shows only in a focused empty field, once the label has left; the focus frame `focus` 2; the field 44 phone / 40 wide */
   float?: boolean;
   /** #3760: the frame says «wrong» with no words under the field — the words are the group's (`Anchored frame={false}`: «Нужен
    *  телефон или email» under the phones); the frame is on the field itself, not around its row */
@@ -880,6 +932,9 @@ export function TextField({
   const line = Math.round(textLine * Math.max(1, useFontScale()));
   const h = (big ? component.button.hit : wide ? component.field.h : component.field.phone) + line - textLine;
   const one = multi && (wrap || rows === 1);
+  // Enter leaves the field: every one-line field, a wrapping one, and a note that is a step of a chain (#5091: «что нужно» → the street;
+  // the web still breaks the line by Shift+Enter)
+  const enterSubmits = !multi || wrap || (!!chain && !!onSubmit);
   // the frame is `h` with its border, so the input inside is 2 less: a field stands as tall as the selector beside it (#5481)
   const minH = one ? line : multi ? h * (rows ?? 2) : h - component.hairline * 2;
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -959,11 +1014,11 @@ export function TextField({
     const id = setTimeout(() => setExampleOn(true), still ? 0 : motion.durFast);
     return () => clearTimeout(id);
   }, [focused, still]);
-  const focusFrame = isFloat && focused && !toned;
-  const fw = focusFrame ? component.floatField.focusW : 1;
+  const frame = fieldFrame(c, focused, toned);
+  const fw = frame.width;
   const [frameBox, setFrameBox] = useState({ w: 0, h: 0 });
   const [labelW, setLabelW] = useState(0);
-  const frameColor = toned ? toned : focusFrame ? c.ink : c.bdField;
+  const frameColor = frame.color;
   return (
     // #3760: a raised label stands half above the frame — the field keeps that room above itself (`labelOverhang`), so a sheet's
     // scroll or a card does not cut it when the field is the first one (the box measured by tests stays the frame's)
@@ -974,8 +1029,10 @@ export function TextField({
         borderRadius: radius.field,
         borderWidth: 1,
         // #3430: a floating-label field draws its frame itself (with the cut under the raised label) — the box keeps its 1 so nothing moves
-        borderColor: isFloat ? "transparent" : toned ? toned : c.bdField,
-        borderTopColor: isFloat ? "transparent" : toned ? toned : c.bdField,
+        borderColor: isFloat ? "transparent" : frame.color,
+        borderTopColor: isFloat ? "transparent" : frame.color,
+        // a field without a floating label (the search, a bare number) widens its focus frame outwards: nothing moves
+        ...(!isFloat && fw > component.hairline ? { boxShadow: `0 0 0 ${fw - component.hairline}px ${frame.color}` } : null),
         backgroundColor: c.in,
         flexDirection: "row",
         alignItems: multi ? "flex-start" : "center",
@@ -1042,8 +1099,8 @@ export function TextField({
         }}
         value={value}
         editable={!ro}
-        onFocus={selectOnFocus || onFocus || isFloat ? () => {
-          if (isFloat) setFocused(true);
+        onFocus={() => {
+          setFocused(true);
           onFocus?.();
           if (!selectOnFocus || ro) return;
           // all selected AT the focus (a digit typed at once replaces it), again a moment later (Safari's click, iOS) — but only while
@@ -1055,8 +1112,8 @@ export function TextField({
           setTimeout(() => {
             if (lateSelectOk(typed.current, isFocused())) selectNow();
           }, 0);
-        } : undefined}
-        onBlur={field || onBlurText || isFloat ? () => { if (isFloat) setFocused(false); field?.blur(value); onBlurText?.(); } : undefined}
+        }}
+        onBlur={() => { setFocused(false); field?.blur(value); onBlurText?.(); }}
         inputAccessoryViewID={accessoryID}
         aria-disabled={ro || undefined}
         // a key counts as typed even when it leaves the same text («1» over «1»: React sends no change then — code review of #2469)
@@ -1087,15 +1144,15 @@ export function TextField({
         spellCheck={f.correct ?? true}
         secureTextEntry={f.secure}
         maxLength={f.max}
-        returnKeyType={multi && !wrap ? "default" : chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")}
+        returnKeyType={enterSubmits ? (chain ? "next" : f.ret ?? (onSubmit ? "done" : "next")) : "default"}
         // a wrapping field always has a handler: without one the web's textarea would put the line break in before it blurs
         onSubmitEditing={wrap ? onSubmit ?? (() => {}) : onSubmit}
-        {...((wrap ? { blurOnSubmit: true } : null) as object)}
+        {...((enterSubmits && multi ? { blurOnSubmit: true } : null) as object)}
         autoFocus={plan.autoFocus}
         // the phone's own select-on-focus (no round trip to the app); not the web's: it selects only a moment later, and then over a
         // digit already typed (#2469)
         selectTextOnFocus={Platform.OS !== "web" && selectOnFocus}
-        submitBehavior={multi && !wrap ? "newline" : chain ? "submit" : "blurAndSubmit"}
+        submitBehavior={!enterSubmits ? "newline" : chain ? "submit" : "blurAndSubmit"}
         accessibilityLabel={[requiredName(a11yLabel ?? label ?? placeholder, required, "input"), asks].filter(Boolean).join(". ")}
         {...((required ? { "aria-required": true } : null) as object)}
         aria-invalid={badFrame ? true : undefined}

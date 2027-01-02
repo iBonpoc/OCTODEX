@@ -8,7 +8,7 @@
  * - #4472: the lead has no «＋ Смета из замера» (the step is the module's `leadStep`); one estimate of the measurement. // i18n-old: ok
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters } = require("../gutters.cjs");
+const { skipLength, openView, backToCanvas, savedOnce, showSection, enableGutters, pickTool } = require("../gutters.cjs");
 const DB_KEY = "octo.db.v5";
 
 exports.run = async (h) => {
@@ -23,6 +23,7 @@ exports.run = async (h) => {
     const b = await p.getByTestId("draw-surface").boundingBox();
     const y = b.y + b.height * at;
     const a = [b.x + b.width * 0.25, y], z = [b.x + b.width * 0.7, y];
+    await pickTool(p, "line");
     await p.mouse.move(a[0], a[1]);
     await p.mouse.down();
     for (let i = 1; i <= 12; i++) await p.mouse.move(a[0] + ((z[0] - a[0]) * i) / 12, y);
@@ -73,7 +74,7 @@ exports.run = async (h) => {
   h.expect(e0.doc.options[0].lines.filter((l) => ofM(l, mid)).every((l) => l.sectionId === sec.id), "its lines in it");
   // #4374: a new estimate from a measurement is titled «Gutters — address (or name)», not by its first lines' names
   h.expect(/^Gutters — \S/.test(e0.title || ""), `the estimate's title: «Gutters — …» (${e0.title})`);
-  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  await require("../estimateLine.cjs").open(h, eid);
   await p.locator('[data-testid^="ue-line-mark-module-"]').locator("visible=true").first().waitFor({ timeout: 8000 });
   await h.shot("estimate");
 
@@ -88,7 +89,7 @@ exports.run = async (h) => {
   await tid(`est-collapse-${g.id}`).getByRole("button").click();
   await waitFor(async () => (await tid("ue-line-source-hint").count()) === 0, "the row closed");
   await require("../estimateLine.cjs").wholeBar(h); // #4403: a banner over the lines makes the page longer — «Итого» may be folded
-  await tid("ue-save").click(); // DS: the bar's MainStep «Готово» — the testID is on the button itself
+  await require("../estimateLine.cjs").save(h); // DS: the bar's MainStep «Готово» — the testID is on the button itself
   await waitFor(async () => (await lineOf(eid, g.id))?.unitPriceCents === 9900, "the hand price is saved");
 
   // the review: nothing changed → «Открыть смету»; «Править чертёж», another run → «Готово» → a DRAFT follows the drawing by itself

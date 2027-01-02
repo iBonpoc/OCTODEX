@@ -18,6 +18,7 @@ import {
   type MessageTemplate, type Owner,
 } from "./messages";
 import { StatusNote } from "@/ui/statusNote";
+import { SheetFooter } from "@/ui/sheetFooter";
 
 /**
  * «Новое сообщение» (docs/specs/20 «6-3»; 13 §2.1.1): to whom → SMS or email (what the person has) → a ready text in the
@@ -147,7 +148,9 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
             <Field label={t("w6.msg.text")}>
               <TextField type="note" value={text} onChangeText={setText} placeholder={t("w6.msg.textPh")} required />
             </Field>
-            <Button label={t("w6.msg.send")} icon="send" variant="primary" full disabled={!ok} onPress={send} />
+            <SheetFooter>
+              <Button label={t("w6.msg.send")} icon="send" variant="primary" full disabled={!ok} onPress={send} />
+            </SheetFooter>
           </>
         ) : null}
       </View>

@@ -126,7 +126,7 @@ function LeadsList() {
       : [
           { key: "action", title: t("card.group.action"), help: helpAction, rows: list.filter(urgent) },
           { key: "work", title: t("card.group.inWork"), help: helpWork, rows: list.filter((l) => !urgent(l)) },
-        ];
+        ].map((g) => ({ ...g, count: g.rows.length }));
 
   const call = (l: Lead) => dial(cleanPhone(l.phone), () => setCalling(l));
   const sms = (l: Lead) => {
@@ -168,7 +168,7 @@ function LeadsList() {
       valueTop: true,
       subtitle: shortAddress(l.address, l.city),
       addressLine: true,
-      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: leadSourceWord(db, l.sourceId) }) || undefined,
+      extra: leadRowLine({ ...l, city: "" }, turn, { t, day, source: leadSourceWord(db, l.sourceId), catalog: db.catalog }) || undefined,
       refNo: l.number || undefined,
       lead: { initials: initials(l.name) },
       // a closed or won lead says its status
@@ -263,7 +263,13 @@ function LeadsList() {
             title={visible.length ? t("proto.leads.emptyChip") : t("inbox.empty")}
             // the tech sees only his own (13 §2.3): say which, not «from Thumbtack and the website»
             hint={t(office ? "inbox.emptyHint" : "leads.empty.tech")}
-            action={<Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />}
+            action={
+              <>
+                <Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />
+                {/* #5582: no lead at all yet — the way to get them by themselves (the owner / admin connects) */}
+                {role === "director" && !visible.length ? <Button testID="leads-empty-thumbtack" label={t("tt.connect")} icon="link" variant="secondary" onPress={() => router.push("/company/intake/thumbtack")} /> : null}
+              </>
+            }
           />
         }
       />

@@ -1,6 +1,6 @@
 /**
  * e2e 5146 — the approved look of the estimate editor (founder 23.12; decisions in #5146), every view, by testID:
- * - one line «Нет цены: N · себестоимости: N»: on a phone in the bottom bar, over the buttons, so
+ * - one line «Нет цены: N» / «Нет себестоимости: N»: on a phone in the bottom bar, over the buttons, so
  *   nothing moves when it goes; «Далее» on the keyboard goes to the next line with no price; «Нет цены» goes with the last one;
  * - the trash stands only on the open line (a folded line keeps «⠿» and the swipe);
  * - the open line: no «Ещё», the optional switch and «Открыть в каталоге» are on the card at once;
@@ -19,16 +19,16 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  await line.addCustom(h, "Haul-away (тестовые)", 0);
+  await line.addFromList(h, "Haul-away (тестовые)", 0);
   await line.addCustom(h, "Hangers (тестовые)", 25);
-  await line.addCustom(h, "Second free (тестовые)", 0);
+  await line.addFromList(h, "Second free (тестовые)", 0);
 
   const row = tid("est-problems");
   await row.waitFor({ timeout: 3000 });
   const said = (await row.innerText()).replace(/\s+/g, " ");
-  h.expect(/Нет цены: 2\b/.test(said) && /· себестоимости: 3\b/.test(said), `both troubles with their counts (${said})`);
+  h.expect(/Нет цены: 2\b/.test(said) && /Нет себестоимости: 3\b/.test(said), `both troubles with their counts (${said})`);
   const rb = await box(row);
-  h.expect(rb.height <= 52, `one line, 44 (${Math.round(rb.height)})`);
+  h.expect(rb.height <= 64, `the row ~56: two troubles, two lines (${Math.round(rb.height)})`);
   if (phone) {
     const send = await box(tid("est-bar-send"));
     h.expect(rb.y + rb.height <= send.y, `over «Отправить» (${Math.round(rb.y + rb.height)} ≤ ${Math.round(send.y)})`);
@@ -46,18 +46,18 @@ exports.run = async (h) => {
   /* the trash: not on a folded line */
   h.expect((await count('[data-testid^="est-row-trash-"]')) === 0, "no trash on the folded lines");
 
-  /* a wrong open row keeps the cursor: the line «Нет цены» does not leave it */
+  /* a wrong open row keeps the cursor: «Исправить» does not leave it */
   const all = await vis('[data-testid^="est-title-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-title-", "")));
   await tid(`est-line-${all[1]}`).click();
   await vis(`[data-testid="est-qty-${all[1]}"] input`).first().fill("-1");
-  await row.click({ position: { x: 60, y: 22 } });
+  await tid("est-problems-action").getByRole("button").click();
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   h.expect((await idOfOpen()) === all[1], "a wrong row stays open");
   await vis(`[data-testid="est-qty-${all[1]}"] input`).first().fill("1");
   await line.fold(h);
 
-  /* a press on the line opens the first one at its price; «Далее» goes to the second */
-  await row.click({ position: { x: 60, y: 22 } });
+  /* the button opens the first one at its price; «Далее» goes to the second */
+  await tid("est-problems-action").getByRole("button").click();
   await vis('[data-testid^="est-collapse-"]').first().waitFor({ timeout: 3000 });
   const a = await idOfOpen();
   await p.waitForFunction((x) => !!document.activeElement?.closest(`[data-testid="est-price-${x}"]`), a, { timeout: 3000 });

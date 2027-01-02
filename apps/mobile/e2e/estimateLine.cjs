@@ -11,6 +11,8 @@ const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
  */
 /** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */
 exports.ready = (h, timeout = 8000) => h.page.getByTestId("est-add-new").or(h.page.getByTestId("est-add")).locator("visible=true").first().waitFor({ timeout });
+/** a saved estimate in its editor — the one place that knows its address (spec 93 §5 р.4: the address changes with the one screen). `query` — «&line=…», «&option=…» */
+exports.open = (h, id, query = "") => h.go(`/estimate/new?id=${encodeURIComponent(id)}${query}`);
 const UNDER = { new: "est-add-new", catalog: "est-add-catalog", section: "est-add-section", template: "est-from-template" };
 exports.press = async (h, kind) => {
   const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");
@@ -38,6 +40,20 @@ exports.addCatalog = async (h, search, item, qty) => {
   if (qty !== undefined) {
     await vis(h, '[data-testid^="est-qty-"]').first().locator("input").fill(String(qty));
   }
+};
+
+/** #5571: a line of an item of the price list that HAS a price — at $0 its price is forgotten («Нет цены»); one typed by hand at $0 is as the
+ *  person wants it. The name, the price and the cost are typed over (no cost given — none), the row folded. Returns the line's id */
+exports.addFromList = async (h, name, price, cost = "", qty) => {
+  await exports.addCatalog(h, "railing bracket", "Railing bracket", qty);
+  const open = vis(h, '[data-testid^="est-collapse-"]').first();
+  await open.waitFor({ timeout: 4000 });
+  const id = (await open.getAttribute("data-testid")).replace("est-collapse-", "");
+  await vis(h, `[data-testid="est-name-${id}"] textarea`).first().fill(name);
+  await vis(h, `[data-testid="est-price-${id}"] input`).first().fill(String(price));
+  await vis(h, `[data-testid="est-cost-${id}"] input`).first().fill(String(cost));
+  await exports.fold(h);
+  return id;
 };
 
 /** #4590: «Выбрать несколько» turns marking on (then a tap marks — `check`); «Добавить · N» in the footer adds the marked ones */
@@ -226,4 +242,13 @@ exports.save = async (h) => {
       if (i >= 3) throw e;
     }
   }
+};
+
+/** #5571: a new estimate with a client, an address and a line saves itself — its own address from then on, once it is on the disk */
+exports.made = async (h) => {
+  await h.page.waitForFunction(() => {
+    const id = new URLSearchParams(location.search).get("id");
+    return !!id && (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).some((e) => e.id === id);
+  }, null, { timeout: 8000 });
+  return `/estimate/new?id=${new URL(h.page.url()).searchParams.get("id")}`;
 };
