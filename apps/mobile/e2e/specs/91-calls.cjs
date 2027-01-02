@@ -71,7 +71,7 @@ exports.run = async (h) => {
   // chips by outcome, the card opens the lead
   // the phone: the toast covers the chips for its 5 s — wait until it is gone
   await p.getByTestId("toast-undo").last().waitFor({ state: "hidden", timeout: 8000 });
-  await p.getByText("Не ответил 1", { exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(350);
+  await p.getByRole("radio", { name: "Не ответил 1", exact: true }).locator("visible=true").first().click(); await p.waitForTimeout(350);
   h.expect((await p.locator('[data-testid^="comms-"] [data-testid="row-status-icon"][aria-label="Поговорили"]').locator("visible=true").count()) === 0
     && (await p.locator('[data-testid^="comms-"] [data-testid="row-status-icon"][aria-label="Не ответил"]').locator("visible=true").count()) > 0, "the chip shows only missed calls");
   await h.shot("list");

@@ -44,6 +44,31 @@ export function tailRoom(tabs: Box[], view: number): number {
   return stop === undefined ? 0 : Math.max(0, Math.round(stop + view - end));
 }
 
+/** the places of the pills in the row, from their widths: the row's inset, then one after another with the gap */
+export function tabPlaces(widths: number[], bleed: number, gap: number): Box[] {
+  let x = bleed;
+  return widths.map((w) => {
+    const b = { x, w };
+    x += w + gap;
+    return b;
+  });
+}
+
+/**
+ * #5644: with numbers after the words the row may end between two tabs — a clean edge, the last tab wholly past it («История» of a job
+ * at 390) and nothing says the row scrolls. Then the gap grows a token step at a time until a word runs under the fade
+ * (DS §9 А1п, «следующая вкладка выглядывает»). From widths only, so a new gap never changes the answer (#5200).
+ */
+export function peekGap(widths: number[], view: number, bleed: number, pad: number): number {
+  const base = space[2];
+  if (!widths.length || !view) return base;
+  const row = widths.reduce((a, w) => a + w, 0) + base * (widths.length - 1) + bleed * 2;
+  if (row <= view + SLACK) return base;
+  const mark = view - component.tab.fadeW / 2;
+  const hinted = (gap: number) => tabPlaces(widths, bleed, gap).some((b) => b.x + pad < mark && b.x + b.w - pad > mark);
+  return [base, space[3], space[4], space[5], space[6]].find(hinted) ?? base;
+}
+
 /** an edge fades only where more tabs lie past it (a hair of slack: a rounded offset is not «more») */
 export function fadedEdges(offset: number, view: number, content: number): { left: boolean; right: boolean } {
   return { left: offset > SLACK, right: offset + view < content - SLACK };

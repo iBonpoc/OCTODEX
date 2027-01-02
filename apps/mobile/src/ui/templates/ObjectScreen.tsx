@@ -57,8 +57,6 @@ export interface ObjectScreenProps<S extends string> {
   onSection: (k: S) => void;
   /** what the strip is of — read with the group («Разделы клиента») */
   sectionsLabel: string;
-  /** the strip's look: DS §12.12 макет 3 «Клиент» — `chips` (a plate on every pill, the selected one light) */
-  sectionsLook?: "plain" | "fit";
   /**
    * the two lines right of the rule, when the screen says them itself (DS §12.12 макет 3 «Клиент · VIP / ◷ Активный», макет 4
    * «Sarah Mitchell / 8:30–12:30 · Alex»): a string `line2` is the quiet 13 line — no plate; default — `objectHeadSub(header)`
@@ -142,8 +140,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   const right = <ObjectRight create={p.create} onCreate={p.onCreate} edit={p.edit} items={items} onMore={onMore} testID={p.testID} />;
   // the selected pill stays one object while the section is the same (03 §2.5: the strip's items memoised)
   const tabs = useMemo(
-    () => (p.sections.length ? <ViewTabs testID={`${p.testID}-sections`} items={p.sections} value={p.section} onChange={p.onSection} label={p.sectionsLabel} look={p.sectionsLook} /> : null),
-    [p.sections, p.section, p.onSection, p.sectionsLabel, p.sectionsLook, p.testID],
+    () => (p.sections.length ? <ViewTabs testID={`${p.testID}-sections`} items={p.sections} value={p.section} onChange={p.onSection} label={p.sectionsLabel} /> : null),
+    [p.sections, p.section, p.onSection, p.sectionsLabel, p.testID],
   );
   // the whole line under the name with the status (#3012/#3031 review: «Оплачено» stood a grey word without its icon — rule 2):
   // the status with its icon first, then the line («✓ Оплачено · $342.00»); never cut — it wraps whole
