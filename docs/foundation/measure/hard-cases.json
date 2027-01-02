@@ -1,0 +1,708 @@
+{
+ "note": "Выдуманные люди и адреса. Деньги в целых центах. Поля по apps/mobile/src/data/types.ts. В приложение не загружается. Состояние сети — не поле данных: его задаёт тот, кто проверяет.",
+ "today": "2027-01-02",
+ "cases": [
+  {
+   "key": "five-addresses",
+   "title": "Клиент с пятью адресами и тремя сметами",
+   "lookFor": "Видно, к какому адресу смета; все пять адресов достижимы",
+   "data": {
+    "customers": [
+     {
+      "id": "c-five",
+      "name": "Harold Fivehouses",
+      "phone": "(213) 555-0170",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "harold@example.com"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-a1",
+      "customerId": "c-five",
+      "address": "14 Invented Lane",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "label": "Дом"
+     },
+     {
+      "id": "p-a2",
+      "customerId": "c-five",
+      "address": "220 Nowhere Road",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "label": "Дача у озера"
+     },
+     {
+      "id": "p-a3",
+      "customerId": "c-five",
+      "address": "9 Sample Court",
+      "city": "Cedar Flats",
+      "stories": 1,
+      "place": {
+       "city": "Cedar Flats",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "label": "Квартира сына"
+     },
+     {
+      "id": "p-a4",
+      "customerId": "c-five",
+      "address": "3100 Placeholder Blvd",
+      "city": "Cedar Flats",
+      "stories": 1,
+      "place": {
+       "city": "Cedar Flats",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "label": "Офис"
+     },
+     {
+      "id": "p-a5",
+      "customerId": "c-five",
+      "address": "77 Fiction Way",
+      "city": "Port Example",
+      "stories": 1,
+      "place": {
+       "city": "Port Example",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "label": "Сдаётся"
+     }
+    ],
+    "estimates": [
+     {
+      "id": "e-01",
+      "customerId": "c-five",
+      "propertyId": "p-a1",
+      "title": "Fence repair",
+      "totalCents": 84000,
+      "status": "sent",
+      "number": "EST-H01",
+      "sentAt": "2027-01-01T18:00:00Z"
+     },
+     {
+      "id": "e-02",
+      "customerId": "c-five",
+      "propertyId": "p-a3",
+      "title": "Interior paint",
+      "totalCents": 312000,
+      "status": "draft",
+      "number": "EST-H02"
+     },
+     {
+      "id": "e-03",
+      "customerId": "c-five",
+      "propertyId": "p-a5",
+      "title": "Gutter replacement",
+      "totalCents": 198500,
+      "status": "declined",
+      "number": "EST-H03"
+     }
+    ]
+   }
+  },
+  {
+   "key": "payer-not-resident",
+   "title": "Платит один, живёт другой",
+   "lookFor": "Кому звонить, кому слать счёт, чей адрес на выезде",
+   "data": {
+    "customers": [
+     {
+      "id": "c-payer",
+      "name": "Olivia Payer",
+      "phone": "(213) 555-0189",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "olivia@example.com",
+      "billing": {
+       "line1": "500 Ledger Street",
+       "unit": "Suite 4",
+       "city": "Port Example",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "people": [
+       {
+        "id": "pp-1",
+        "name": "Olivia Payer",
+        "role": "main",
+        "phones": [
+         {
+          "number": "(213) 555-0140",
+          "label": "mobile",
+          "primary": true
+         }
+        ],
+        "emails": [
+         {
+          "address": "olivia@example.com",
+          "primary": true
+         }
+        ]
+       },
+       {
+        "id": "pp-2",
+        "name": "Tomas Tenant",
+        "role": "tenant",
+        "phones": [
+         {
+          "number": "(213) 555-0141",
+          "label": "mobile",
+          "primary": true
+         }
+        ],
+        "emails": [],
+        "language": "es"
+       }
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-rent",
+      "customerId": "c-payer",
+      "address": "18 Tenant Alley",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "contactIds": [
+       "pp-2"
+      ],
+      "accessNotes": "Жилец дома после 17:00, собака во дворе",
+      "gateCode": "0000"
+     }
+    ],
+    "jobs": [
+     {
+      "id": "j-01",
+      "customerId": "c-payer",
+      "propertyId": "p-rent",
+      "title": "Water heater replacement",
+      "status": "scheduled",
+      "amountCents": 165000
+     }
+    ],
+    "visits": [
+     {
+      "id": "v-01",
+      "jobId": "j-01",
+      "techId": null,
+      "start": "2027-01-02T20:00:00Z",
+      "durationMin": 120,
+      "step": "scheduled",
+      "scope": [
+       "Replace water heater"
+      ],
+      "checklist": [],
+      "photos": [],
+      "amountDueCents": 0
+     }
+    ],
+    "invoices": [
+     {
+      "id": "i-01",
+      "customerId": "c-payer",
+      "jobId": "j-01",
+      "totalCents": 165000,
+      "paidCents": 0,
+      "dueDate": "2027-01-16",
+      "number": "INV-H01",
+      "payState": "unpaid"
+     }
+    ]
+   }
+  },
+  {
+   "key": "long-name-address",
+   "title": "Имя и адрес на три строки",
+   "lookFor": "390 px: перенос или обрезка без наезда на кнопки и суммы",
+   "data": {
+    "customers": [
+     {
+      "id": "c-long",
+      "name": "Maximiliana Alexandrina Worthington-Featherstonehaugh de la Santísima Trinidad & The Extraordinarily Long Family Living Trust of 1998",
+      "phone": "(213) 555-0176",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "maximiliana.alexandrina.worthington.featherstonehaugh@very-long-domain.example.com",
+      "companyName": "Worthington-Featherstonehaugh Property Management and Restoration Holdings LLC"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-long",
+      "customerId": "c-long",
+      "address": "12345 North Extraordinarily Long Imaginary Boulevard Extension, Building C, Rear Entrance Behind the Blue Garage",
+      "city": "Rancho Santa Imaginaria de los Ejemplos",
+      "stories": 1,
+      "place": {
+       "city": "Rancho Santa Imaginaria de los Ejemplos",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "unit": "Apt 4021-B",
+      "accessNotes": "Enter through the side gate, walk past the shed, ring twice"
+     }
+    ],
+    "estimates": [
+     {
+      "id": "e-04",
+      "customerId": "c-long",
+      "propertyId": "p-long",
+      "title": "Complete exterior repainting, fascia and soffit repair, gutter replacement and downspout rerouting",
+      "totalCents": 123456789,
+      "status": "sent",
+      "number": "EST-H04"
+     }
+    ]
+   }
+  },
+  {
+   "key": "empty-company",
+   "title": "Пустая новая компания",
+   "lookFor": "Каждый список говорит, что делать дальше",
+   "data": {
+    "company": {
+     "id": "co-empty",
+     "name": "Brand New Handyman",
+     "address": {
+      "line1": "",
+      "city": "",
+      "state": "CA",
+      "zip": ""
+     },
+     "timezone": "America/Los_Angeles",
+     "brand": {},
+     "insurance": {},
+     "estimate": {
+      "validDays": 30,
+      "depositBps": null
+     },
+     "payment": {},
+     "licenses": [],
+     "contacts": [],
+     "skipped": []
+    },
+    "customers": [],
+    "properties": [],
+    "leads": [],
+    "estimates": [],
+    "jobs": [],
+    "visits": [],
+    "invoices": [],
+    "payments": [],
+    "expenses": [],
+    "catalog": [],
+    "tasks": []
+   }
+  },
+  {
+   "key": "hundreds",
+   "title": "Сотни клиентов и работ",
+   "lookFor": "Поиск, скорость открытия списков; данные создаёт генератор",
+   "data": {
+    "generator": "docs/foundation/tools/hard-gen.py",
+    "seed": 5689
+   }
+  },
+  {
+   "key": "debt-advance-refund",
+   "title": "Долг, аванс и возврат сразу",
+   "lookFor": "Долг $1,500, аванс $500 и возврат $300 видны раздельно, не сложены в одно число",
+   "data": {
+    "customers": [
+     {
+      "id": "c-money",
+      "name": "Priya Mixedmoney",
+      "phone": "(213) 555-0196",
+      "sourceId": "src-1",
+      "balanceCents": 150000,
+      "status": "active"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-m",
+      "customerId": "c-money",
+      "address": "41 Balance Street",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      }
+     }
+    ],
+    "jobs": [
+     {
+      "id": "j-02",
+      "customerId": "c-money",
+      "propertyId": "p-m",
+      "title": "Deck rebuild",
+      "status": "done",
+      "amountCents": 250000,
+      "completedAt": "2026-12-10T22:00:00Z"
+     },
+     {
+      "id": "j-03",
+      "customerId": "c-money",
+      "propertyId": "p-m",
+      "title": "Bath remodel",
+      "status": "scheduled",
+      "amountCents": 400000
+     }
+    ],
+    "invoices": [
+     {
+      "id": "i-02",
+      "customerId": "c-money",
+      "jobId": "j-02",
+      "totalCents": 250000,
+      "paidCents": 100000,
+      "dueDate": "2026-12-20",
+      "number": "INV-H02",
+      "payState": "partial"
+     }
+    ],
+    "payments": [
+     {
+      "id": "pay-1",
+      "invoiceId": "i-02",
+      "customerId": "c-money",
+      "amountCents": 100000,
+      "method": "check",
+      "at": "2026-12-11T18:00:00Z",
+      "reference": "1001"
+     }
+    ],
+    "advances": [
+     {
+      "id": "adv-1",
+      "invoiceId": null,
+      "customerId": "c-money",
+      "amountCents": 50000,
+      "method": "zelle",
+      "at": "2026-12-28T18:00:00Z"
+     }
+    ],
+    "changeOrders": [
+     {
+      "id": "co-1",
+      "jobId": "j-02",
+      "number": "CO-H01",
+      "reason": "Убрали перила после оплаты",
+      "lines": [
+       {
+        "id": "cl-1",
+        "name": "Railing removed",
+        "quantity": "-1",
+        "unitPriceCents": 30000
+       }
+      ],
+      "amountCents": -30000,
+      "taxCents": 0,
+      "status": "approved",
+      "approvalMethod": "manual",
+      "approvedAt": "2026-12-12T18:00:00Z"
+     }
+    ],
+    "creditNotes": [
+     {
+      "id": "cn-1",
+      "number": "CN-H01",
+      "customerId": "c-money",
+      "jobId": "j-02",
+      "changeOrderId": "co-1",
+      "amountCents": 30000,
+      "taxCents": 0,
+      "refundedCents": 30000,
+      "appliedCents": 0,
+      "payBack": true,
+      "autoCredit": false,
+      "status": "closed",
+      "createdAt": "2026-12-12T18:00:00Z"
+     }
+    ],
+    "creditRefunds": [
+     {
+      "id": "cr-1",
+      "creditNoteId": "cn-1",
+      "amountCents": 30000,
+      "method": "cash",
+      "sent": true,
+      "at": "2026-12-13T18:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "key": "change-after-signature",
+   "title": "Смета с изменением после подписи",
+   "lookFor": "Подписанная сумма $1,650 не меняется; изменение +$380 отдельно; итог $2,030",
+   "data": {
+    "customers": [
+     {
+      "id": "c-sign",
+      "name": "Quentin Signer",
+      "phone": "(213) 555-0177",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "quentin@example.com"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-s",
+      "customerId": "c-sign",
+      "address": "6 Addendum Place",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      }
+     }
+    ],
+    "estimates": [
+     {
+      "id": "e-05",
+      "customerId": "c-sign",
+      "propertyId": "p-s",
+      "title": "Living room refresh",
+      "totalCents": 165000,
+      "status": "approved",
+      "number": "EST-H05",
+      "approvedAt": "2026-12-20T18:00:00Z",
+      "doc": {
+       "options": [
+        {
+         "id": "o-1",
+         "name": "Standard",
+         "lines": [
+          {
+           "id": "l-1",
+           "name": "Drywall repair",
+           "group": "service",
+           "quantity": "1",
+           "unit": "ea",
+           "unitPriceCents": 45000
+          },
+          {
+           "id": "l-2",
+           "name": "Interior paint",
+           "group": "labor",
+           "quantity": "2",
+           "unit": "ea",
+           "unitPriceCents": 60000
+          }
+         ]
+        }
+       ],
+       "settings": {
+        "discount": null,
+        "tax": {
+         "enabled": false,
+         "rateBps": 0
+        },
+        "deposit": {
+         "kind": "none"
+        }
+       }
+      },
+      "approval": {
+       "optionId": "o-1",
+       "addonIds": [],
+       "signerName": "Quentin Signer",
+       "signature": "M10 10 L60 30",
+       "at": "2026-12-20T18:00:00Z",
+       "channel": "on_site",
+       "totalCents": 165000,
+       "depositCents": 0,
+       "jobId": "j-04"
+      }
+     }
+    ],
+    "jobs": [
+     {
+      "id": "j-04",
+      "customerId": "c-sign",
+      "propertyId": "p-s",
+      "title": "Living room refresh",
+      "status": "in_progress",
+      "amountCents": 203000,
+      "estimateId": "e-05"
+     }
+    ],
+    "changeOrders": [
+     {
+      "id": "co-2",
+      "jobId": "j-04",
+      "number": "CO-H02",
+      "reason": "Клиент добавил плинтусы",
+      "lines": [
+       {
+        "id": "cl-2",
+        "name": "Baseboards",
+        "quantity": "40",
+        "unitPriceCents": 950,
+        "unit": "ft"
+       }
+      ],
+      "amountCents": 38000,
+      "taxCents": 0,
+      "status": "approved",
+      "approvalMethod": "on_site",
+      "signed": true,
+      "approvedAt": "2026-12-29T18:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "key": "no-phone",
+   "title": "Клиент без телефона",
+   "lookFor": "Нет пустой кнопки звонка; понятно, как связаться и где добавить номер",
+   "data": {
+    "customers": [
+     {
+      "id": "c-nophone",
+      "name": "Nora Emailonly",
+      "phone": "",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "nora@example.com"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-n",
+      "customerId": "c-nophone",
+      "address": "2 Silent Court",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      }
+     }
+    ],
+    "estimates": [
+     {
+      "id": "e-06",
+      "customerId": "c-nophone",
+      "propertyId": "p-n",
+      "title": "Window screen repair",
+      "totalCents": 18500,
+      "status": "sent",
+      "number": "EST-H06",
+      "sentAt": "2026-12-27T18:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "key": "offline-visit",
+   "title": "Выезд без сети",
+   "lookFor": "Загрузить, выключить сеть, дойти до подписи и оплаты; всё остаётся и помечено как не отправленное",
+   "data": {
+    "customers": [
+     {
+      "id": "c-off",
+      "name": "Felix Basement",
+      "phone": "(213) 555-0159",
+      "sourceId": "src-1",
+      "balanceCents": 0,
+      "status": "active",
+      "email": "felix@example.com"
+     }
+    ],
+    "properties": [
+     {
+      "id": "p-o",
+      "customerId": "c-off",
+      "address": "900 Dead Zone Canyon Road",
+      "city": "Maple Harbor",
+      "stories": 1,
+      "place": {
+       "city": "Maple Harbor",
+       "state": "CA",
+       "zip": "90000"
+      },
+      "accessNotes": "Внизу в каньоне связи нет"
+     }
+    ],
+    "jobs": [
+     {
+      "id": "j-05",
+      "customerId": "c-off",
+      "propertyId": "p-o",
+      "title": "Sump pump install",
+      "status": "in_progress",
+      "amountCents": 92000
+     }
+    ],
+    "visits": [
+     {
+      "id": "v-02",
+      "jobId": "j-05",
+      "techId": "tech-1",
+      "start": "2027-01-02T18:00:00Z",
+      "durationMin": 180,
+      "step": "working",
+      "scope": [
+       "Install sump pump",
+       "Test float switch"
+      ],
+      "checklist": [
+       {
+        "id": "ck-1",
+        "label": "Photo before",
+        "done": true
+       },
+       {
+        "id": "ck-2",
+        "label": "Test under water",
+        "done": false,
+        "required": true
+       }
+      ],
+      "photos": [
+       {
+        "id": "ph-1",
+        "kind": "before"
+       }
+      ],
+      "amountDueCents": 92000
+     }
+    ]
+   }
+  }
+ ]
+}
