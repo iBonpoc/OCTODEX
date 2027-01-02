@@ -62,7 +62,7 @@ export const SCREENS: ShowcaseScreen[] = [
 
 export const SECTIONS: ShowcaseSection[] = [
   { id: "windows", screen: "windows", ds: "§10", title: "ds.sec.windows", tokenGroups: [], components: ["Sheet", "SheetScroll", "HelpButton", "ConfirmDialog", "DocViewerHost", "WhyNotSheet", "SheetFooter"] },
-  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
+  { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "CountCircle", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
   { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "FactLine", "SumRow", "TitledCard", "TitledCardRow", "StatusChip", "DoneCircle", "DoneMark", "FracKeys", "Slider", "PhotoCrop"] },
@@ -145,7 +145,6 @@ export const PART_VARIANTS: readonly { part: string; prop: string; src: string; 
   { part: "SelectField", prop: "bare", src: "ui/selectField.tsx", use: "<SelectField bare", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "hideLabel", src: "ui/controls.tsx", use: "<Stepper hideLabel", shown: "Selectors.tsx" },
   { part: "Stepper", prop: "compact", src: "ui/controls.tsx", use: "compact", shown: "Selectors.tsx" },
-  { part: "ViewTabs", prop: "look", src: "ui/viewTabs.tsx", use: 'look="fit"', shown: "PartsVisual.tsx" },
   { part: "ProgressWords", prop: "caption", src: "ui/figures.tsx", use: "<ProgressWords", shown: "PartsVisual.tsx" },
   { part: "TonePill", prop: "tone", src: "ui/figures.tsx", use: "<TonePill", shown: "PartsVisual.tsx" },
   { part: "CountPill", prop: "n", src: "ui/figures.tsx", use: "<CountPill", shown: "PartsVisual.tsx" },

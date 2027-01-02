@@ -63,17 +63,18 @@ exports.run = async (h) => {
   await h.go("/job/j1");
   await tid("job-screen").waitFor({ timeout: 8000 });
 
-  // B) five tabs, whole; a count only on «Выезды»
+  // B) five tabs; a number says how many are inside (#5644: «Выезды», «Файлы», «История»; none on «Обзор», «Деньги»)
   for (const k of tabs) h.expect((await vis(`job-screen-sections-${k}`).count()) === 1, `${w}: tab «${k}»`);
   for (const k of ["estimates", "invoices", "expenses", "orders", "photos", "notes"]) h.expect((await p.getByTestId(`job-screen-sections-${k}`).count()) === 0, `${w}: no tab «${k}»`);
   const count = async (k) => (await tid(`job-screen-sections-${k}`).innerText()).replace(/\D/g, "");
   h.expect((await count("visits")) === String(db.visits.filter((v) => v.jobId === "j1").length), `${w}: «Выезды N» (${await count("visits")})`);
-  h.expect((await count("money")) === "" && (await count("files")) === "" && (await count("history")) === "", `${w}: no other counts`);
+  h.expect((await count("overview")) === "" && (await count("money")) === "", `${w}: no number on «Обзор» and «Деньги»`);
+  h.expect(Number(await count("history")) >= 1, `${w}: «История N»`);
+  // the row scrolls where it does not fit — the last tab is reached by it
+  await tid("job-screen-sections-history").scrollIntoViewIfNeeded();
   if (w === 390) {
     const last = await tid("job-screen-sections-history").boundingBox();
-    h.expect(last.x + last.width <= 390, `390: «История» is seen whole (${Math.round(last.x + last.width)})`);
-    const over = await tid("job-screen-sections").evaluate((root) => { const s = root.querySelector('[role="tablist"]'); return s.scrollWidth - s.clientWidth; });
-    h.expect(over <= 1, `390: the row does not scroll — no fade over the last word (${over})`);
+    h.expect(last.x + last.width <= 390.5, `390: «История» is reached (${Math.round(last.x + last.width)})`);
   }
 
   // C) «Обзор»

@@ -347,6 +347,7 @@
 | `component.modeRow.sumMinW` | 60 |
 | `component.tab.h` | 30 |
 | `component.tab.fadeW` | 32 |
+| `component.count.h` | 18 |
 | `component.switch.w` | 42 |
 | `component.switch.h` | 24 |
 | `component.switch.knob` | 18 |

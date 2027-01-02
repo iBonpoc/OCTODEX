@@ -66,6 +66,7 @@ describe("app tokens mirror the founder's DS css", () => {
     expect(component.chip).toEqual({ h: px("chip-h"), px: px("chip-px") });
     expect(component.segmented).toEqual({ h: px("seg-h"), pad: px("seg-pad") });
     expect(component.tab).toEqual({ h: px("tab-h"), fadeW: px("tab-fade-w") });
+    expect(component.count).toEqual({ h: px("count-h") });
     expect(component.switch).toEqual({ w: px("switch-w"), h: px("switch-h"), knob: px("switch-knob") });
     expect(component.help).toEqual({ visible: px("help-visible"), icon: px("help-icon") });
     expect(component.tip).toEqual({ fs: px("tip-fs"), px: px("tip-px"), py: px("tip-py"), radius: px("tip-radius"), max: px("tip-max"), gap: px("tip-gap"), touchIgnoreMs: px("tip-touch-ignore-ms") });

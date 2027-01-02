@@ -49,7 +49,7 @@ export interface ListScreenProps<T> {
   onCreate?: (key: string) => void;
   /** `open` — the field always stands open under the title, focused on entry (the Search screen); then no search icon in the header */
   search: { placeholder: string; value: string; onChange: (s: string) => void; open?: boolean };
-  chips?: { items: { key: string; label: string }[]; value: string; onChange: (k: string) => void };
+  chips?: { items: { key: string; label: string; count?: number }[]; value: string; onChange: (k: string) => void };
   /** DS §12.12: the parts of a tab («Сметы · Счета · Оплаты» of «Деньги») — a Segmented 36 across the width, not a chips strip;
    *  for a few parts that always fit (≤ 3) — a long list of filters stays chips */
   chipsAs?: "segment";

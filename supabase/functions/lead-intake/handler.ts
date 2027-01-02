@@ -15,7 +15,7 @@
  */
 
 import { field } from "./text.ts";
-import { thumbtack, type Details, type Signal } from "./thumbtack.ts";
+import { thumbtack, type Details, type Message, type Signal } from "./thumbtack.ts";
 
 /** the app's own site that may post a request and pass the captcha's hostname: gorix.expo.app and its PR previews
  *  (https://gorix--<id>.expo.app — only the owner of the name deploys those). Not octodex (#656 слой 2): that name was
@@ -90,6 +90,8 @@ export interface IntakeDeps {
   photosKey: string | null;
   /** public.intake_signal (#5588): the key is checked and its link marked «something came»; {status: "ok" | "unknown"}; throws on a database error */
   signal: (tokenHash: string, kind: Signal) => Promise<{ status?: string } | null>;
+  /** public.intake_message (#5594): a message goes to the lead of its request, or makes one; throws on a database error */
+  message: (tokenHash: string, m: Message) => Promise<{ status?: string; reason?: string | null } | null>;
   /** public.intake_form → {} or {company, language, captcha, sms_consent, categories} */
   formInfo: (tokenHash: string) => Promise<Record<string, unknown>>;
   /** Cloudflare Turnstile siteverify; null when no secret is configured */
@@ -309,7 +311,23 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
       if (raw) await d.keep(tokenHash, kind, raw).catch(() => d.log?.("intake: no copy kept"));
     };
     const empty = raw?.trim() === "" || (!!body && !Object.keys(body).length);
-    // a message, a review, an empty body: nothing to make a lead of. The key is checked and its link marked all the same (#5588)
+    // a message of a request (#5594): 200 only once it is written down
+    if (tt?.kind === "message") {
+      try {
+        const r = await d.message(tokenHash, tt.message);
+        const s = r?.status;
+        if (s === "unknown") return json(401, { ok: false, code: "unauthorized" });
+        d.log?.(`intake: thumbtack message ${s ?? "none"} from:${tt.message.from}`);
+        if (s === "rejected" && r?.reason === "flood") return busy(RETRY_FLOOD_S);
+        if (s === "invalid") return { ...json(422, { ok: false, code: "invalid" }), after: keep("message") };
+        if (s !== "accepted" && s !== "merged" && s !== "held") return busy(RETRY_BUSY_S);
+      } catch {
+        d.log?.("intake: webhook message failed");
+        return busy(RETRY_BUSY_S);
+      }
+      return { ...json(200, { ok: true }), after: keep("message") };
+    }
+    // a review, an empty body: nothing to make a lead of. The key is checked and its link marked all the same (#5588)
     if (empty || tt?.kind === "other") {
       try {
         const r = await d.signal(tokenHash, tt?.kind === "other" ? tt.signal : "other");
