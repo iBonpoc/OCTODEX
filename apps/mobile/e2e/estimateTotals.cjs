@@ -18,8 +18,8 @@ async function companyCharges(h, ppm) {
   await h.seed(KEY, raw);
 }
 
-/** the tax is a switch inside `est-tax-row-mode` (#5571); the discount and the deposit have two squares and a field that always stands */
-const taxSwitch = (p) => vis(p, "est-tax-row-mode").getByRole("switch");
+/** the tax row's `est-tax-row-mode` is itself the switch (#5571); the discount and the deposit have two squares and a field that always stands */
+const taxSwitch = (p) => vis(p, "est-tax-row-mode");
 
 /** whether the row stands at `m`: "off" — the tax switched off, else an empty (or 0) field and the sum «—»; "pct" / "fixed" — the switch
  *  on, or that square chosen */
@@ -48,7 +48,7 @@ async function mode(h, row, m) {
   if ((await on.getAttribute("aria-checked")) !== want) await on.click();
   await p.waitForFunction(
     ([sel, v]) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === v),
-    [tax ? '[data-testid="est-tax-row-mode"] [role="switch"]' : `[data-testid="${row}-mode-${m}"]`, want],
+    [tax ? '[data-testid="est-tax-row-mode"]' : `[data-testid="${row}-mode-${m}"]`, want],
     { timeout: 3000 },
   );
 }

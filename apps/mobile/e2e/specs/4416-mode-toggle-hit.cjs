@@ -58,7 +58,7 @@ exports.run = async (h) => {
   const t = "est-tax-row";
   const sw = totals.taxSwitch(p);
   const read = () => sw.getAttribute("aria-checked");
-  const turns = (v) => p.waitForFunction((x) => [...document.querySelectorAll('[data-testid="est-tax-row-mode"] [role="switch"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === x), v, { timeout: 3000 });
+  const turns = (v) => p.waitForFunction((x) => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === x), v, { timeout: 3000 });
   h.expect((await read()) === "false", "the tax's toggle is a switch, read off");
   h.expect(Math.round((await box(`${t}-mode`)).height) === 44, "the switch's box is 44 high");
   // the top edge, above the track — it turns ON

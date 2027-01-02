@@ -112,7 +112,7 @@ exports.run = async (h) => {
   // #4416 (crm-review, decision of the lead's shift 39): the tax's toggle is a switch — a press on the switch turns it OFF and asks nothing (was:
   // a press on the chosen «%» changed nothing); an old «по видам» setting cannot be turned on as it was, so its off says «Вернуть» (rule 5)
   await totals.taxSwitch(p).click();
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"] [role="switch"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
   h.expect((await p.getByTestId("est-tax-ask").locator("visible=true").count()) === 0, "a press on the switch turns the tax off and asks nothing");
   await h.shot("tax-off-toast");
   h.expect(await line.undo(h), "«Вернуть» on the toast of the old setting's off");
@@ -135,7 +135,7 @@ exports.run = async (h) => {
   await h.seed(DRAFTS, kept.filter((d) => d.ctx !== `edit|${saved.id}`));
   await line.open(h, saved.id);
   await require("../estimateLine.cjs").ready(h);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"] [role="switch"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
   h.expect(true, "the old setting is back: the tax is off");
   await totals.taxSwitch(p).click();
   await tid("est-tax-ask").waitFor({ timeout: 3000 });
