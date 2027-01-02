@@ -106,6 +106,7 @@ export interface ObjectScreenProps<S extends string> {
   help?: TemplateHelp;
 }
 
+import { useI18n as useMockI18n } from "@/i18n";
 export function ObjectScreen<S extends string>(p: ObjectScreenProps<S>) {
   return p.preview ? <ObjectPreview {...p} /> : <ObjectLive {...p} />;
 }
@@ -134,6 +135,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
   // the pinned bar exists only where the Screen has a footer (a phone, no tab bar): 820/1280 keep the step under the header
   const footerOn = useFooterShown();
   const sectioned = !!p.mainBelowSections && p.sections.length > 0;
+  const { t: t2 } = useMockI18n();
   const place = objectStepPlace({ cardBar: !!p.cardBar, footerOn, sectioned, main: !!p.main && layout.under.includes("main") });
   const step = p.main && (place === "top" || place === "underStrip") ? <MainStep placement="top" fit main={p.main} /> : null;
   const below = place === "bar";
@@ -237,7 +239,7 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
       ? { open: sheet ? false : open, sheet: !!sheet, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, inRow: p.header.toggleInRow, panel: sheet ? undefined : p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
       : undefined,
   };
-  const bar = place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
+  const bar = (p as any).mockSave ? <MainStep placement="bar" main={{ label: t2("ue.save"), onPress: () => {} }} /> : place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;
   // DS §12.12 «Десктоп» (#4114 п.1): the right column is the summary — the person's row (☎ · SMS · маршрут) over the money and the
   // step; it moves there, not repeated on the left (the column under a lone «Итого» stood empty)
   const side = aside ? { node: <>{p.contact ?? null}{p.summary}</>, testID: `${p.testID}-side` } : undefined;

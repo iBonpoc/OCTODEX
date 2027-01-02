@@ -108,7 +108,7 @@ export function navContext(pathname: string, params: P, db: DB, role: Role, opts
       return {
         section: "invoices",
         kind: "rcpt.title",
-        up: inv ? { href: `/invoice/${inv.id}`, label: X(inv.number ?? "", "inv.title") } : invList,
+        up: inv ? { href: `/invoice/${inv.id}`, label: K("inv.title") } : invList,
       };
     }
     case "client":

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ObjectScreen } from "@/ui/templates";
 import { View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useStore } from "@/data/store";
@@ -109,18 +110,9 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
     });
 
   return (
-    <EditorScreen
-      testID="expense-screen"
-      title={t("exp.one")}
-      help={help}
-      back={back}
-      leave={leave}
-      more={trash.items}
-      onMore={trash.run}
-      dirty={!amountOk || Object.keys(edit).length > 0}
-      // what is missing over the button; with it the press does not leave the screen, so «назад» still asks (leaveGuard stepLeaves)
-      save={{ testID: "expense-save", label: t("ue.save"), reason: missing[0]?.text, onPress: save }}
-    >
+    <ObjectScreen<never> testID="expense-screen" {...({ mockSave: true } as any)} help={help} back={back} statusLine
+      header={{ testID: "exp-head", title: vendor || t("exp.one"), record: `${t("exp.one")} · ${money(Math.round(Number(amount) * 100) || 0)}`, labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n: number) => t("ds.proto.moreN", { n }) } }}
+      sections={[]} section={undefined as never} onSection={() => {}} sectionsLabel="" more={trash.items} onMore={trash.run}>
       {receipt.length ? <PhotoStrip photos={receipt} title={t("exp.receipt")} onPrepare={() => store.preparePhotoAgain({ expenseId: x.id })} /> : null}
       <FieldGroup under={!receipt.length}>
         <TextField type="money" value={amount} onChangeText={setAmount} label={t("exp.amount")} float field={form.field("amount")} />
@@ -153,6 +145,6 @@ function ExpenseForm({ x, back }: { x: Expense; back: () => void }) {
           {x.updatedAt ? <View testID="expense-changed-by"><T v="caption" tone="mut">{t("exp.changedBy", { who: [memberName(db, x.updatedBy, t), day(x.updatedAt)].filter(Boolean).join(" · ") })}</T></View> : null}
         </View>
       </FieldGroup>
-    </EditorScreen>
+    </ObjectScreen>
   );
 }

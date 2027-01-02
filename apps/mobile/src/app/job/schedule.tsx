@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { EditorScreen } from "@/ui/templates";
 import { useHelp } from "@/features/help/useHelp";
 import { scheduleSettingsOf } from "@/features/scheduleSettings";
 import { useState } from "react";
@@ -71,7 +72,7 @@ export default function ScheduleJob() {
   };
 
   return (
-    <Screen form title={t("sch.title")} help={help} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
+    <EditorScreen testID="sch" dirty={false} title={t("sch.title")} help={help} back={back} state={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
       <Card>
         <T v="heading">{job.title}</T>
         <T v="title" tabular>
@@ -88,6 +89,6 @@ export default function ScheduleJob() {
         <Button label={t("sch.save")} icon="calendar" variant="primary" full disabled={f.past} onPress={save} />
       </View>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); back(); }} />
-    </Screen>
+    </EditorScreen>
   );
 }

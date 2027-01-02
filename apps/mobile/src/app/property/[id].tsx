@@ -261,10 +261,12 @@ export default function PropertyScreen() {
       header={{
         testID: "prop-head",
         title: propertyHead(p).title || t("lead.noAddress"),
+        record: "Объект",
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (k) => t("ds.proto.moreN", { n: k }) },
       }}
       subtitle={[propertyHead(p).subtitle, ...kindLine].filter(Boolean).join(" · ")}
-      actions={actions}
+      actions={actions?.filter((a) => a.testID !== "prop-edit")}
+      edit={office ? { icon: "pencil", a11y: t("common.edit"), onPress: () => open("edit"), testID: "prop-edit" } : undefined}
       contact={contact}
       // the card's step: an inspection without a lead (docs/specs/03 §5.1); the office only, never for «не обслуживаем» (#1474)
       main={

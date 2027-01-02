@@ -3,6 +3,7 @@
  * their costs; archive with «Отменить» (rule 5). Owner, admin, office only (nav/roles.ts). «new» (or any id
  * not on the phone) — a new supplier.
  */
+import { ObjectScreen, EditorScreen } from "@/ui/templates";
 import { seeCosts } from "@/features/access";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { useEffect, useRef, useState } from "react";
@@ -126,7 +127,7 @@ export default function SupplierScreen() {
   const terms: TermsKey = s.terms ?? "none";
 
   return (
-    <Screen form title={found ? t("sup.edit") : t("sup.new")} help={help} back={guard.back} creating={!found}>
+    <Shell found={!!found} help={help} back={guard.back} name={s.name} kind={t("sup.nameLabel")} title={t("sup.new")} labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n: number) => t("ds.proto.moreN", { n }) }}>
       <FieldGroup>
         <View testID="sup-name">
           <TextField type="company" value={s.name} onChangeText={(v) => set({ name: v })} label={t("sup.nameLabel")} float field={form.field("name")} />
@@ -231,6 +232,11 @@ export default function SupplierScreen() {
         </View>
       </Sheet>
       {guard.sheet}
-    </Screen>
+    </Shell>
   );
+}
+
+function Shell({ found, help, back, name, title, labels, children }: any) {
+  if (!found) return <EditorScreen testID="sup-new" title={title} help={help} back={back} dirty={false}>{children}</EditorScreen>;
+  return <ObjectScreen<never> testID="sup-screen" help={help} back={back} header={{ testID: "sup-head", title: name, record: "Поставщик", labels }} sections={[]} section={undefined as never} onSection={() => {}} sectionsLabel="">{children}</ObjectScreen>;
 }

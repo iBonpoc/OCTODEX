@@ -1,4 +1,5 @@
 import { useConflictFmt, useVersionChoice } from "@/features/EstimateConflictSheet";
+import { HeadStatus } from "@/ui/templates/screenHeader";
 import { changedTitle } from "@/features/estimateConflict";
 import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
@@ -2305,10 +2306,10 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       testID="estimate-editor"
       // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
       // #4589 (audit v5 «статус без значка»): the state line's status word gets its icon — «◌ Черновик · сохранено 8:19»
-      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, exit: home ? "back" : undefined, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
-      title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
+      head={existing?.status === "draft" && !tplEdit ? { kind: "object", kicker: existing.number, kickerStatus: <HeadStatus testID="mock-st" status={estimateStatusView("draft").s} draft label={`${t(estimateStatusView("draft").l)} · сохранено`} /> } : { kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, exit: home ? "back" : undefined, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
+      title={existing?.status === "draft" && !tplEdit ? title : tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
       // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
-      subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : unsaved && savedWord ? [t(estimateStatusView("draft").l), savedWord].join(" · ") : t("proto.est.autosave")}
+      subtitle={tplEdit || existing?.status === "draft" ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : unsaved && savedWord ? [t(estimateStatusView("draft").l), savedWord].join(" · ") : t("proto.est.autosave")}
       back={back}
       onLeave={(proceed) => void close(proceed)}
       hintKey="estimate-builder"
@@ -2439,7 +2440,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
           </View>
           )}
           {home?.above(saved)}
-          <View testID="ue-title">
+          <View testID="ue-title" style={existing?.status === "draft" ? { display: "none" } : undefined}>
             {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
             <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
               <TextField type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />

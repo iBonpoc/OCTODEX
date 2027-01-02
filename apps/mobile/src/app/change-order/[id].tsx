@@ -187,12 +187,12 @@ function ChangeOrderView() {
         testID: "co-head",
         // DS §12.13 Д-шапка-8, вариант B (#3892, #3975): big — what the extra work is (its reason), «Доп. работы №1 · CO-0001»
         // over it; no reason yet — «Доп. работы №1» big, the number in the line over it
-        title: co.reason?.trim() || title,
-        record: co.reason?.trim() ? recordLine(title, co.number) : co.number || undefined,
+        title: job.title,
+        record: `Изменение №${co.seq} · ${co.number}`,
         status: { name: v.s, label: t(v.l), draft: v.d },
         amount: showMoney ? signed(co.amountCents) : undefined,
         meta: [],
-        link: { label: job.title, onPress: () => router.push(`/job/${job.id}`) },
+        
         labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n) => t("ds.proto.moreN", { n }) },
       }}
       statusLine
@@ -219,7 +219,7 @@ function ChangeOrderView() {
       {paired && main ? <SignedCopy doc={{ kind: "changeOrder", id: co.id }} customerId={copyTo} lang={clientLang} main={{ label: main.label, icon: STEP.pdf.icon, onPress: () => onMain(main.key), testID: "co-main" }} /> : null}
       {/* what the extra work is for (design review п.3): the reason as written, under the step */}
       {co.reason?.trim() ? (
-        <View testID="co-reason">
+        <View testID="co-reason" style={{ display: "none" }}>
           <T v="body">{co.reason.trim()}</T>
         </View>
       ) : null}

@@ -4,6 +4,7 @@
  * letter / SMS / PDF / by phone, then «Отправили?», features/PoSendSheet), «Отменить
  * заказ» (asked first). The tech of the job: where to pick it up, the lines without prices, «Отметить получение».
  */
+import { ObjectScreen } from "@/ui/templates";
 import { orderWords } from "@/features/itemName";
 import { seeCosts } from "@/features/access";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
@@ -461,9 +462,11 @@ export default function PurchaseOrderScreen() {
   ) : undefined;
 
   return (
-    <Screen form title={title} help={help} back={guard.back} creating={isNew} right={more} subtitle={plainDraft ? undefined : [supName ?? t("po.noSupplier"), job ? job.title : t("po.stock")].join(" · ")}>
+    <ObjectScreen<never> testID="po-screen" help={help} back={guard.back} statusLine sections={[]} section={undefined as never} onSection={() => {}} sectionsLabel="" more={items} onMore={() => {}}
+      header={{ testID: "po-head", title: supName ?? t("po.noSupplier"), record: found.number ?? t("po.order"), status: { name: PO_TONE[found.status], draft: PO_DRAFT[found.status], label: `${t(`po.status.${found.status}` as DictKey)} · ${t("po.receivedOf", { done: receivedCount(found), n: found.lines.length })}` }, labels: { expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n: number) => t("ds.proto.moreN", { n }) } }}
+      subtitle={job ? job.title : t("po.stock")}>
       <Card>
-        {plainDraft ? null : (
+        {true ? null : (
           <RowView style={{ justifyContent: "space-between" }}>
             <View testID="po-status">
               <StatusChip status={PO_TONE[found.status]} draft={PO_DRAFT[found.status]} label={t(`po.status.${found.status}` as DictKey)} />
@@ -765,6 +768,6 @@ export default function PurchaseOrderScreen() {
       {flow.sheet}
       {guard.sheet}
       {dialog}
-    </Screen>
+    </ObjectScreen>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ObjectScreen } from "@/ui/templates";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { space, component } from "@octo/design-tokens";
@@ -184,7 +185,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <EditorScreen big dirty={false} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
+    <Shell found={!!found} help={help} back={back} name={it.name} title={t("cat.new")} more={trash.items} onMore={trash.run} labels={{ expand: t("ds.proto.expand"), collapse: t("ds.proto.collapse"), more: (n: number) => t("ds.proto.moreN", { n }) }}>
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
@@ -528,6 +529,11 @@ export default function CatalogItemScreen() {
           setPick(false);
         }}
       />
-    </EditorScreen>
+    </Shell>
   );
+}
+
+function Shell({ found, help, back, name, title, more, onMore, labels, children }: any) {
+  if (!found) return <EditorScreen dirty={false} testID="catalog-item" title={title} help={help} back={back}>{children}</EditorScreen>;
+  return <ObjectScreen<never> testID="catalog-item" help={help} back={back} more={more} onMore={onMore} header={{ testID: "cat-head", title: name, record: "Позиция каталога", labels }} sections={[]} section={undefined as never} onSection={() => {}} sectionsLabel="">{children}</ObjectScreen>;
 }

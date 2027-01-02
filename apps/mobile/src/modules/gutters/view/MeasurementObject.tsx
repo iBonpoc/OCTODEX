@@ -89,6 +89,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         header={{
           testID: "view-head",
           title,
+          record: "Замер",
           ...(status ? { status } : {}),
           ...(where ? { address: { text: where, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}) } } : {}),
           ...(client || lead ? { avatar: initialsOf(title) } : {}),
