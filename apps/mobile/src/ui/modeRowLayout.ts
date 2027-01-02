@@ -11,12 +11,12 @@ import { component, space } from "@octo/design-tokens";
 export type ModeRowShape = "wide" | "line" | "two";
 /** #5154: the value field grows with the phone's text size — a number is seen whole («10.875»); up to twice (a row of 390 holds no more) */
 export const modeFieldScale = (fontScale: number): number => Math.min(2, Math.max(1, fontScale));
-export function modeRowShape(rowW: number, pairW: number, fontScale = 1): ModeRowShape {
+export function modeRowShape(rowW: number, pairW: number, fontScale = 1, /** the sum as it is drawn: a long one is never cut, the field gives way to it down to `fieldMinW` */ sumNow = 0): ModeRowShape {
   const k = modeFieldScale(fontScale);
   const g = 3 * space[2];
-  const { titleW, fieldW, sumW, titleMinW, fieldNarrowW, sumMinW } = component.modeRow;
+  const { titleW, fieldW, sumW, titleMinW, fieldNarrowW, fieldMinW, sumMinW } = component.modeRow;
   if (rowW <= 0 || pairW <= 0) return "line";
-  if (rowW >= titleW + pairW + fieldW * k + sumW + g) return "wide";
-  if (rowW >= titleMinW + pairW + fieldNarrowW * k + sumMinW + g) return "line";
+  if (rowW >= titleW + pairW + fieldW * k + Math.max(sumW, sumNow) + g) return "wide";
+  if (rowW >= titleMinW + pairW + Math.max(fieldNarrowW * k + sumMinW, fieldMinW * k + sumNow) + g) return "line";
   return "two";
 }

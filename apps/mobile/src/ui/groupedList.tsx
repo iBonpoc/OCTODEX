@@ -143,7 +143,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
   /** a kind's icon before the word (an estimate group: materials, labor, services) */
   icon?: IconKey;
   value?: string;
-  /** a second figure, quiet, under the first — or in its place when there is no first (an estimate's group: what its expenses cost) */
+  /** a second figure for the person alone (the crossed eye before it), quiet, under the first — or in its place when there is no first (an estimate's group: what its expenses cost) */
   valueNote?: string;
   valueTestID?: string;
   /** `after` — the chevron right after the word (an estimate's group, #5571) */
@@ -197,16 +197,19 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
         </Press>
       ) : null}
       {value != null || valueNote ? (
-        <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0, alignItems: "flex-end" }}>
+        <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0, alignItems: "flex-end", ...(value != null && valueNote ? { alignSelf: "flex-start", paddingTop: (size.hitMin - font.size.heading * font.lineHeight.body) / 2 } : null) }}>
           {value != null ? (
             <T v="heading" tabular numberOfLines={1}>
               {value}
             </T>
           ) : null}
           {valueNote ? (
-            <T v={value != null ? "caption" : "heading"} tone="mut" tabular numberOfLines={1}>
-              {valueNote}
-            </T>
+            <RowView gap={space[1]}>
+              <Icon name="eyeOff" s={value != null ? size.iconXs : size.iconSm} color={c.mut} />
+              <T v={value != null ? "caption" : "heading"} tone="mut" tabular numberOfLines={1}>
+                {valueNote}
+              </T>
+            </RowView>
           ) : null}
         </View>
       ) : null}

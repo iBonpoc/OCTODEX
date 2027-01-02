@@ -2116,6 +2116,10 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       return [x.id, { sum: groupSum(layoutOpt.lines.filter((l) => l.sectionId && ids.has(l.sectionId)), secTotals.bySection[x.id] ?? 0, seen), up: at > 0, down: at < peers.length - 1 }] as const;
     }));
   }, [layoutOpt, secTotals, seen]);
+  const looseSum = useMemo(() => {
+    const known = new Set((layoutOpt.sections ?? []).map((x) => x.id)), ls = layoutOpt.lines.filter((l) => !l.sectionId || !known.has(l.sectionId));
+    return !signed && activeLines(ls).some((l) => !zeroQty(l) && lineOpen(l)) ? { total: "—" } : groupFigures(groupSum(ls, secTotals.unsectioned, seen));
+  }, [layoutOpt, secTotals, seen, signed]);
   /** something in it waits for the client's choice — no sum yet */
   const sectionSum = (id: string) => (openSections.has(id) ? { total: DASH } : groupFigures(sectionFacts.get(id)!.sum));
   const hasGroups = (layoutOpt.sections ?? []).length > 0;
@@ -2291,6 +2295,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
    *  (Д-значок-3, review 27.11: «Разложить по типам» — `sections`, «Позиции подробно» — `list`, were both `menu`) */
   const moreList: MenuItem<string>[] = [
     // #5571: what the draft is opened for besides the send — the document and the signature — first: on a phone the menu is longer than its window
+    { key: "client", label: t("est.client.on"), icon: "eye" as const, testID: "est-menu-client" },
     ...(home?.first ?? []),
     ...(!signed && option.lines.length ? [{ key: "layout", label: t("est.sec.layout"), icon: "sections" as const, testID: "est-group-by-kind" }] : []),
     // «＋ Вариант» (Good / Better / Best) — a rare way to add, in «⋯» (the four buttons over the lines are the common ones)
@@ -2298,7 +2303,6 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     ...(option.lines.length ? [{ key: "rows", label: t("proto.est.rowsFull"), icon: "list" as const, selected: rowLook === "full", testID: "est-row-view" }] : []),
     // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
     ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
-    { key: "client", label: t("est.client.on"), icon: "eye" as const, testID: "est-menu-client" },
     ...(home?.more ?? []),
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
@@ -2560,7 +2564,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               ) : r.type === "unsectioned" ? (
                 <View key="unsectioned" testID="est-sec-loose" style={hasGroups && i > 0 ? { paddingTop: space[3] } : undefined}>
                   {i > 0 && !hasGroups ? <Divider /> : null}
-                  <LooseHeader canName={!signed && canAddSection(option) && looseOwnLines(option).length > 0} onName={(title) => setOption((o) => nameLoose(o, title))} />
+                  <LooseHeader {...looseSum} canName={!signed && canAddSection(option) && looseOwnLines(option).length > 0} onName={(title) => setOption((o) => nameLoose(o, title))} />
                 </View>
               ) : (
                 <View key={r.line.id} style={{ paddingLeft: r.depth === 1 ? space[4] : 0 }}>
@@ -2634,7 +2638,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
             {/* #5154 (founder 24.12): no tax row while the company does not charge it; an estimate that has a tax keeps its row */}
             {taxRow ? (
               <ModeRow
-                title={t("ue.tax")}
+                title={t("lk5571.tax")}
                 modes={taxModes}
                 mode={s.tax.enabled && !exempt ? "pct" : "off"}
                 off="off"

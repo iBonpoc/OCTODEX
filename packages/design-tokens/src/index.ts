@@ -242,7 +242,7 @@ export const component = {
   segmented: { h: 36, pad: 3 },
   /** DS §8.7а (#5571, the founder's prototype 31.12): a totals row «Скидка / Налог / Депозит» — the word (`titleW`, on a phone what is left, ≥ `titleMinW`), two
    *  squares `hitMin` for «%» and «$» (or the switch), the value field `fieldW` (`fieldNarrowW` on a phone), the sum at the right edge */
-  modeRow: { fieldW: 96, sumW: 80, titleW: 96, titleMinW: 72, fieldNarrowW: 70, sumMinW: 60 },
+  modeRow: { fieldW: 96, sumW: 80, titleW: 96, titleMinW: 72, fieldNarrowW: 70, fieldMinW: 56, sumMinW: 60 },
   /** a tab of a screen (pill); `fadeW` — the row of view tabs fades this wide at an edge that has more tabs past it (DS §9 А1п, #1343) */
   tab: { h: 30, fadeW: 32 },
   /** DS §9 А5 (spec 56 §3.3, wave 1а): the knob 18 (was 16), pad 2 inside the 1-px edge */

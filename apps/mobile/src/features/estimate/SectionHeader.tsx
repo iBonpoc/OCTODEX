@@ -84,7 +84,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
     ] as MenuItem<SectionAction>[])),
     ...(plain && p.up ? [{ key: "up" as const, label: t("est.sec.moveUp"), icon: "chevronUp" as const, testID: `est-sec-act-up-${s.id}` }] : []),
     ...(plain && p.down ? [{ key: "down" as const, label: t("est.sec.moveDown"), icon: "chevronDown" as const, testID: `est-sec-act-down-${s.id}` }] : []),
-    { key: "delete", label: t("est.sec.delete"), icon: "trash", destructive: true, undoable: true, testID: `est-sec-act-delete-${s.id}` },
+    { key: "delete", label: t(plain ? "lk5571.delGroup" : "est.sec.delete"), icon: "trash", destructive: true, undoable: true, testID: `est-sec-act-delete-${s.id}` },
   ];
   const commit = () => p.api.rename(s.id, draft);
   const openMenu = () => rootRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }));
@@ -113,8 +113,8 @@ function SectionHeaderView(p: SectionHeaderProps) {
               valueNote={p.spent}
               fold={{ after: true, open: !p.collapsed, onToggle: () => p.api.toggle(s.id), label: held ? p.title : t("est.sec.toggle"), testID: `est-sec-toggle-${s.id}`, ...(held ? { onHold: openMenu, actions: items.map((x) => ({ name: x.key, label: x.label })), onAction: (k: string) => p.api.action(s.id, k as SectionAction) } : {}) }}
               actions={p.locked || plain ? null : (
-                // in the column of the lines' trash: by the «⠿» at the right edge, `space[6]` away from the sum
-                <View ref={moreRef} collapsable={false} testID={`est-sec-menu-${s.id}`} style={{ marginLeft: space[6], width: size.hitMin, alignItems: "center" }}>
+                // in the column of the lines' trash: by the «⠿» at the right edge
+                <View ref={moreRef} collapsable={false} testID={`est-sec-menu-${s.id}`} style={{ marginLeft: space[2], width: size.hitMin, alignItems: "center" }}>
                   <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
                 </View>
               )}
@@ -133,7 +133,7 @@ export const SectionHeader = memo(SectionHeaderView);
  * #5146 А13 (founder 23.12: «должна быть возможность переименовать»): the quiet heading «Без раздела» with «⋯ → Назвать раздел»,
  * the title typed in place as a section's own. No «⋯» — a signed estimate, the limit of sections, only a module's lines in it.
  */
-export function LooseHeader({ canName, onName }: { canName: boolean; onName: (title: string) => void }) {
+export function LooseHeader({ canName, total, spent, onName }: { canName: boolean; /** its figures, by the one rule of every group (`groupSum`) */ total?: string; spent?: string; onName: (title: string) => void }) {
   const { t } = useI18n();
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [naming, setNaming] = useState(false);
@@ -153,19 +153,21 @@ export function LooseHeader({ canName, onName }: { canName: boolean; onName: (ti
       </View>
     );
   return (
-    <RowView>
-      <View style={{ flex: 1, paddingLeft: space[4] }}>
-        <T v="caption" tone="mut" w="semibold">
-          {t("est.sec.loose")}
-        </T>
-      </View>
-      {canName ? (
-        <View ref={moreRef} collapsable={false} testID="est-sec-menu-loose" style={{ width: size.hitMin, alignItems: "center" }}>
-          <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
-        </View>
-      ) : null}
-      {/* the column of «⠿» (the loose lines are never carried as a whole): «⋯» stands under the sections' «⋯» */}
-      {canName ? <View style={{ width: size.hitMin }} /> : null}
+    <View style={{ paddingLeft: space[4], paddingRight: canName ? 0 : space[4], paddingVertical: space[1] }}>
+      <GroupHead
+        title={t("est.sec.loose")}
+        value={total}
+        valueNote={spent}
+        actions={canName ? (
+          <>
+            <View ref={moreRef} collapsable={false} testID="est-sec-menu-loose" style={{ marginLeft: space[2], width: size.hitMin, alignItems: "center" }}>
+              <IconButton bare icon="more" label={t("est.sec.menu")} onPress={() => moreRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAnchor({ x, y, w, h }))} />
+            </View>
+            {/* the column of «⠿» (the loose lines are never carried as a whole): «⋯» stands under the sections' «⋯» */}
+            <View style={{ width: size.hitMin }} />
+          </>
+        ) : null}
+      />
       <Menu
         visible={!!anchor}
         anchor={anchor}
@@ -176,6 +178,6 @@ export function LooseHeader({ canName, onName }: { canName: boolean; onName: (ti
         }}
         onClose={() => setAnchor(null)}
       />
-    </RowView>
+    </View>
   );
 }

@@ -343,6 +343,7 @@
 | `component.modeRow.titleW` | 96 |
 | `component.modeRow.titleMinW` | 72 |
 | `component.modeRow.fieldNarrowW` | 70 |
+| `component.modeRow.fieldMinW` | 56 |
 | `component.modeRow.sumMinW` | 60 |
 | `component.tab.h` | 30 |
 | `component.tab.fadeW` | 32 |

@@ -8697,9 +8697,11 @@ export const en: Dict = {
   "lk5571.lossFrom": "from {v}",
   "lk5571.noCost": "No cost: {n}",
   "lk5571.clientCard": "Client card",
+  "lk5571.tax": "Tax",
+  "lk5571.delGroup": "Delete group",
   "lk5571.doc": "The client’s document",
   "lk5571.links": "Measurement and direction",
-  "lk5571.help": "An estimate is your offer to the client: what you will do and for how much. Check the lines and tap “Send”: they open the link and sign. If they stay silent, tap “Remind”. To rename, move or delete the group “Materials”, “Labor” or “Other”, hold its name or right-click it.",
-  "lk5571.helpTech": "Here you put the estimate together: what to do and for how much. The office sends it to the client; if allowed, the client signs right on your phone: “Sign now” in the three-dot menu. To rename, move or delete the group “Materials”, “Labor” or “Other”, hold its name or right-click it.",
+  "lk5571.help": "An estimate is your offer to the client: what you will do and for how much. Check the lines and tap “Send”: the client opens the link and signs. To rename, move or delete the group “Materials”, “Labor” or “Other”, hold its name or right-click it.",
+  "lk5571.helpTech": "Here you put the estimate together: what to do and for how much. The office sends it to the client. To rename, move or delete the group “Materials”, “Labor” or “Other”, hold its name or right-click it.",
   "lk5571.ownHelp": "This is what you earn on the estimate; the client never sees it. “Revenue” is what the client pays after the discount, without tax and without the add-ons they have not taken; the costs entered on the lines are taken from it, and what is left is “Profit”, with its share in brackets. For example: revenue $1,000, costs $600 — profit $400 (40%). “Up to” before the profit means a line has no cost entered and the real profit is lower.",
 };

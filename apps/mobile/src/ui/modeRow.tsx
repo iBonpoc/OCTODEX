@@ -44,9 +44,10 @@ export function ModeRow<K extends string, O extends string>({
   testID?: string;
 }) {
   const [w, setW] = useState(0);
+  const [sumNow, setSumNow] = useState(0);
   const scale = useFontScale();
   const pair = modePickW(2);
-  const shape = modeRowShape(w, pair, scale);
+  const shape = modeRowShape(w, pair, scale, sumNow);
   const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeRow.fieldNarrowW) * modeFieldScale(scale));
   const single = modes.length === 1;
   const on = mode !== off;
@@ -90,9 +91,11 @@ export function ModeRow<K extends string, O extends string>({
   );
   const total = (
     <View testID={testID ? `${testID}-sum` : undefined} style={{ minWidth: shape === "wide" ? component.modeRow.sumW : component.modeRow.sumMinW, alignItems: "flex-end", marginLeft: "auto", flexShrink: 0 }}>
-      <T v="body" w="semibold" tabular>
-        {sum}
-      </T>
+      <View onLayout={(e) => setSumNow(Math.ceil(e.nativeEvent.layout.width))}>
+        <T v="body" w="semibold" tabular numberOfLines={1}>
+          {sum}
+        </T>
+      </View>
     </View>
   );
   const line = { flexDirection: "row", alignItems: "center", columnGap: space[2] } as const;

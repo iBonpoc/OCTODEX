@@ -30,6 +30,10 @@ describe("modeRowShape — the totals row's layout (DS §8.7а, #2954)", () => {
     // the widest field with its squares stays inside a 390 row
     expect(tog + space[2] + component.modeRow.fieldNarrowW * modeFieldScale(3)).toBeLessThanOrEqual(326);
   });
+  it("a long sum is never cut (#5571): the field gives way to it, a longer one takes the word's line", () => {
+    expect(modeRowShape(326, tog, 1, 82)).toBe("line"); // $12,345.67
+    expect(modeRowShape(326, tog, 1, 100)).toBe("two"); // −$123,456.78
+  });
   it("not measured yet: one line (no jump on a phone)", () => {
     expect(modeRowShape(0, tog)).toBe("line");
     expect(modeRowShape(326, 0)).toBe("line");

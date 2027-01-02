@@ -199,6 +199,7 @@
   --component-mode-row-title-w: 96px;
   --component-mode-row-title-min-w: 72;
   --component-mode-row-field-narrow-w: 70;
+  --component-mode-row-field-min-w: 56;
   --component-mode-row-sum-min-w: 60;
   --component-tab-h: 30px;
   --component-tab-fade-w: 32;

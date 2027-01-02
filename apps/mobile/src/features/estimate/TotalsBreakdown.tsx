@@ -61,7 +61,8 @@ export function OwnCard({ own, onLine }: { own: OwnProfit | null; onLine?: (line
   if (!own) return null;
   const { whole: w, result } = own;
   const loss = result === "loss", short = w.missing.length > 0;
-  const money = profitValue({ profit: w.profitCents, pct: w.pct }, docMoney);
+  // («от $500.00»: the word «Убыток» has the minus already)
+  const money = profitValue({ profit: loss && short ? -w.profitCents : w.profitCents, pct: w.pct }, docMoney);
   const first = w.missing[0];
   return (
     <TitledCard testID="est-tot-own" title={t("est.tot.own")} icon="eyeOff" help={<HelpButton title={t("est.tot.own")} text={t("lk5571.ownHelp")} testID="est-own-help" />}>
