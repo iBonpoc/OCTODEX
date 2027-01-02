@@ -580,6 +580,63 @@ describe("#5624: another colour of the gutters, counted by itself", () => {
     }
   });
 });
+describe("#5700: another size beside a part with no price, counted by itself", () => {
+  const run = (id: string, y: number, ft: number, size: string, color = "white") => ({ id, measurementId: "m1", kind: "run", geom: { a: [0, y], b: [ft * 12, y] }, attrs: { story: 1, color, size } });
+  const draw = (h: ReturnType<typeof make>, runs: object[]) => h.change((d) => ({ ...d, moduleData: { gutters: { ...(d.moduleData!.gutters as object), elements: toElements(fromElements(runs as never) as never, "m1") } } }) as DB);
+  const isGutter = (l: ModuleLine) => l.source?.section === "gutter";
+  const gutter = (h: ReturnType<typeof make>) => h.lines().filter(isGutter).map((l) => [/(?:^|\|)size=([^|]*)/.exec(l.source!.key)![1], String(l.quantity), l.unitPriceCents]).sort();
+  const old = (h: ReturnType<typeof make>) => h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: o.sections?.map((x) => ({ ...x, rules: undefined })) as never, lines: (o.lines as ModuleLine[]).map((l) => (l.source ? { ...l, source: { ...l.source, engineVersion: "17" } } : l)) as CustomLine[] })) } }));
+  const capOff = (h: ReturnType<typeof make>, size: string) => h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.attributes?.part === "end_cap" && (c.attributes.size ?? c.attributes.gutterSize) === size ? { ...c, priceCents: 0, costCents: undefined, placeholder: true } : c)) }));
+  /** the list has every part in 6″ and 7″ too */
+  const sizes = (h: ReturnType<typeof make>) => h.change((d) => ({ ...d, catalog: d.catalog.flatMap((c) => [c, ...["6", "7"].filter(() => c.attributes?.size === "5" && c.attributes.profile).map((z) => ({ ...c, id: `${c.id}-${z}`, attributes: { ...c.attributes, size: z } }))]) }));
+  const start = (runs: object[]) => { const h = make([row("m1")], [40]); sizes(h); draw(h, runs); old(h); recountDraft(h.store, none); return h; };
+  const again = (h: ReturnType<typeof make>, what: string) => { const n = h.saves.length, doc = JSON.stringify(h.est().doc); for (let i = 0; i < 3; i++) expect(recountDraft(h.store, none), what).toEqual([]); expect([h.saves.length, JSON.stringify(h.est().doc)], what).toEqual([n, doc]); };
+  const five = run("r1", 0, 30, "5"), six = run("r1", 0, 30, "6");
+  const CASES: [string, object[], object[]][] = [
+    ["all of it", [five], [six]],
+    ["one into the other, whose feet move", [five, run("r2", 300, 20, "6")], [six, run("r2", 300, 20, "7")]],
+    ["the size and the colour", [five], [run("r1", 0, 30, "6", "brown")]],
+  ];
+  it("С1: the measurement waits whole — the lines, their quantities and the sum of before, nothing twice, nothing lost; again — nothing; the price came — as a new estimate", () => {
+    for (const [what, was, now] of CASES) {
+      const h = start(was), list0 = h.store.db.catalog;
+      const before = h.lines(), total = h.est().totalCents, sec = h.est().doc!.options[0]!.sections;
+      old(h);
+      capOff(h, now.length > 1 ? "7" : "6");
+      // (the caps of before are at a price, whatever the list says now)
+      draw(h, now);
+      recountDraft(h.store, none);
+      expect(h.est().totalCents, what).toBe(total);
+      expect(h.lines().map((l) => [l.id, l.source!.key, l.quantity, l.unitPriceCents]), what).toEqual(before.map((l) => [l.id, l.source!.key, l.quantity, l.unitPriceCents]));
+      const memo = (x: unknown) => { const { rules: _r, ...m } = (x as Record<string, unknown>[])[0]!; return m; };
+      expect(memo(h.est().doc!.options[0]!.sections), what).toEqual(memo(sec));
+      again(h, what);
+      h.change((d) => ({ ...d, catalog: list0 }));
+      recountDraft(h.store, none);
+      const fresh = start(now);
+      const as = (x: ReturnType<typeof make>) => x.lines().map((l) => [l.source!.key, String(l.quantity), l.unitPriceCents]).sort();
+      expect(as(h), what).toEqual(as(fresh));
+      expect(h.est().totalCents, what).toBe(fresh.est().totalCents);
+      again(h, `${what}, priced`);
+    }
+  });
+  it("С2: what a person did stays while it waits: a typed price, a typed quantity, a deleted line; a new price of the list comes", () => {
+    const h = start([five]);
+    const g = h.lines().find(isGutter)!, cap = h.lines().find((l) => l.source!.key.includes("part=end_cap"))!, hanger = h.lines().find((l) => l.source!.key.includes("hanger"))!;
+    const priced = h.lines().find((l) => l.catalogItemId && ![g.id, cap.id, hanger.id].includes(l.id) && l.source!.key.includes("part="))!;
+    h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.filter((l) => l.id !== hanger.id).map((l) => (l.id === g.id ? { ...l, unitPriceCents: 2000, quantity: "44" } : l)) })) } }));
+    old(h);
+    capOff(h, "6");
+    draw(h, [six]);
+    h.change((d) => ({ ...d, catalog: d.catalog.map((c) => (c.id === priced.catalogItemId ? { ...c, priceCents: 1500, costCents: 1500 } : c)) }));
+    recountDraft(h.store, none);
+    expect(gutter(h)).toEqual([["5", "44", 2000]]);
+    expect(h.lines().some((l) => l.source!.key === hanger.source!.key)).toBe(false);
+    const now = h.lines().find((l) => l.id === priced.id)!;
+    expect([now.quantity, now.unitPriceCents]).toEqual([priced.quantity, h.store.db.catalog.find((c) => c.id === priced.catalogItemId)!.priceCents]);
+    again(h, "waits");
+  });
+});
 describe("#5590: an expense the person put in the place of a line of the drawing", () => {
   it("by itself — a new rule, a price that came, the cost of another item: the expense stays, no word of new prices; its quantity is the drawing's", () => {
     for (const how of ["rule", "price"] as const) {
