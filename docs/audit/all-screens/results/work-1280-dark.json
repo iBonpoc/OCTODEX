@@ -1,0 +1,41 @@
+{
+ "work-co-sign": {
+  "name": "work-co-sign",
+  "title": "Изменение заказа · подпись клиента",
+  "kind": "sheet",
+  "keys": [
+   "app/change-order/[id].tsx:314"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "work-co-sign-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-catalog-help": {
+  "name": "work-catalog-help",
+  "title": "Позиция каталога · «?»",
+  "kind": "help",
+  "keys": [
+   "ui/overlays.tsx:1215"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "locator.waitFor: Timeout 8000ms exceeded. Call log: \u001b[2m  - waiting for locator('[aria-modal=\"true\"]').last() to be visible\u001b[22m"
+ },
+ "work-select-sheet": {
+  "name": "work-select-sheet",
+  "title": "Поставщик · условия оплаты (поле выбора окном)",
+  "kind": "selector",
+  "keys": [
+   "ui/selectField.tsx:203"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "work-select-sheet-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

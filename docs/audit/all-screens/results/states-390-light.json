@@ -1,0 +1,71 @@
+{
+ "states-ds-notices": {
+  "name": "states-ds-notices",
+  "title": "Витрина «Уведомления» · все виды пусто, не найдено, ошибка загрузки, скелетон",
+  "kind": "state",
+  "keys": [
+   "features/showcase/Notices.tsx:47",
+   "features/showcase/Notices.tsx:54",
+   "features/showcase/PartsTemplates.tsx:237",
+   "features/showcase/PartsTemplates.tsx:244",
+   "ui/emptyStates.tsx:22"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "states-ds-notices-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "toast-redirect": {
+  "name": "toast-redirect",
+  "title": "Мастер на закрытом адресе · тост «Нет доступа» на главной",
+  "kind": "toast",
+  "keys": [
+   "nav/RouteGuard.tsx:27"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "toast-redirect-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "sel-estimate-client": {
+  "name": "sel-estimate-client",
+  "title": "Новая смета · выбор клиента (PickerSheet)",
+  "kind": "selector",
+  "keys": [
+   "features/estimatePickers.tsx:111"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "sel-estimate-client-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "banner-po": {
+  "name": "banner-po",
+  "title": "Заказ поставщику · баннер «без цены», статус",
+  "kind": "banner",
+  "keys": [
+   "app/purchase-order/[id].tsx:502",
+   "app/purchase-order/[id].tsx:504",
+   "app/purchase-order/[id].tsx:510",
+   "app/purchase-order/[id].tsx:519",
+   "app/purchase-order/[id].tsx:522",
+   "app/purchase-order/[id].tsx:525",
+   "app/purchase-order/[id].tsx:528",
+   "app/purchase-order/[id].tsx:531",
+   "app/purchase-order/[id].tsx:534",
+   "app/purchase-order/[id].tsx:537",
+   "app/purchase-order/[id].tsx:595",
+   "app/purchase-order/[id].tsx:598",
+   "app/purchase-order/[id].tsx:602",
+   "app/purchase-order/[id].tsx:619"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "banner-po-390-light.png",
+  "status": "снято",
+  "note": ""
+ }
+}

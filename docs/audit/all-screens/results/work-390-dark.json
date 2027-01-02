@@ -1,0 +1,419 @@
+{
+ "work-co-sign": {
+  "name": "work-co-sign",
+  "title": "Изменение заказа · подпись клиента",
+  "kind": "sheet",
+  "keys": [
+   "app/change-order/[id].tsx:314"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-co-sign-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-job-new-client": {
+  "name": "work-job-new-client",
+  "title": "Новая работа · выбрать клиента",
+  "kind": "sheet",
+  "keys": [
+   "app/job/new.tsx:287"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-job-new-client-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-photos": {
+  "name": "work-visit-photos",
+  "title": "Выезд · окно «Фото»",
+  "kind": "sheet",
+  "keys": [
+   "app/visit/[id].tsx:751"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-photos-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-noshow": {
+  "name": "work-visit-noshow",
+  "title": "Выезд · клиента нет дома",
+  "kind": "sheet",
+  "keys": [
+   "app/visit/[id].tsx:757"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-noshow-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-plan-event": {
+  "name": "work-plan-event",
+  "title": "Календарь · новое событие",
+  "kind": "sheet",
+  "keys": [
+   "features/EventForm.tsx:114"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-plan-event-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-job-line": {
+  "name": "work-job-line",
+  "title": "Работа · новая позиция",
+  "kind": "sheet",
+  "keys": [
+   "features/JobLinesBlock.tsx:183"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-job-line-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-job-type": {
+  "name": "work-job-type",
+  "title": "Работа · тип работы",
+  "kind": "sheet",
+  "keys": [
+   "features/JobTypeTags.tsx:55"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-job-type-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-job-tags": {
+  "name": "work-job-tags",
+  "title": "Работа · метки",
+  "kind": "sheet",
+  "keys": [
+   "features/JobTypeTags.tsx:65"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-job-tags-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-location-consent": {
+  "name": "work-location-consent",
+  "title": "Выезд · согласие на геопозицию",
+  "kind": "sheet",
+  "keys": [
+   "features/LocationParts.tsx:69"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-location-consent-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-chk-missing": {
+  "name": "work-chk-missing",
+  "title": "Выезд · нет фото до работы",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitChecklist.tsx:179"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-chk-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-chk-templates": {
+  "name": "work-chk-templates",
+  "title": "Выезд · шаблоны чек-листов",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitChecklist.tsx:283"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-chk-templates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-chk-edit": {
+  "name": "work-chk-edit",
+  "title": "Выезд · пункт чек-листа",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitChecklist.tsx:336"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-chk-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-form": {
+  "name": "work-visit-form",
+  "title": "Календарь · форма выезда на оценку",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitForm.tsx:275"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-form-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-notify": {
+  "name": "work-visit-notify",
+  "title": "Расписание работы · сообщить клиенту",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitForm.tsx:327"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-notify-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-cancel": {
+  "name": "work-visit-cancel",
+  "title": "Выезд · отменить выезд",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitForm.tsx:398"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-cancel-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-visit-cancel-notify": {
+  "name": "work-visit-cancel-notify",
+  "title": "Выезд отменён · сообщить клиенту",
+  "kind": "sheet",
+  "keys": [
+   "features/VisitForm.tsx:365"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-visit-cancel-notify-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-plan-unassigned": {
+  "name": "work-plan-unassigned",
+  "title": "Календарь · не назначено",
+  "kind": "sheet",
+  "keys": [
+   "features/PlanParts.tsx:307"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-plan-unassigned-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-plan-waiting": {
+  "name": "work-plan-waiting",
+  "title": "Календарь · ждут даты",
+  "kind": "sheet",
+  "keys": [
+   "features/PlanParts.tsx:337"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-plan-waiting-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-plan-what": {
+  "name": "work-plan-what",
+  "title": "Календарь · что записать",
+  "kind": "sheet",
+  "keys": [
+   "features/PlanParts.tsx:395"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-plan-what-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-change-order": {
+  "name": "work-change-order",
+  "title": "Работа · изменение заказа",
+  "kind": "sheet",
+  "keys": [
+   "features/changeOrder/ChangeOrderSheet.tsx:254"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-change-order-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-co-decline": {
+  "name": "work-co-decline",
+  "title": "Изменение заказа · клиент отказался",
+  "kind": "sheet",
+  "keys": [
+   "features/changeOrder/DeclineSheet.tsx:33"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-co-decline-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-job-cancel": {
+  "name": "work-job-cancel",
+  "title": "Работа · отменить работу",
+  "kind": "sheet",
+  "keys": [
+   "features/job/CancelJob.tsx:44"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-job-cancel-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-po-material": {
+  "name": "work-po-material",
+  "title": "Заказ поставщику · строка материала",
+  "kind": "sheet",
+  "keys": [
+   "features/JobMaterialSheet.tsx:118",
+   "app/purchase-order/[id].tsx:722"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-po-material-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-po-color": {
+  "name": "work-po-color",
+  "title": "Заказ поставщику · выбор цвета позиции",
+  "kind": "sheet",
+  "keys": [
+   "app/purchase-order/[id].tsx:716"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-po-color-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-po-receive": {
+  "name": "work-po-receive",
+  "title": "Заказ поставщику · отметить получение",
+  "kind": "sheet",
+  "keys": [
+   "app/purchase-order/[id].tsx:730"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-po-receive-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-po-send": {
+  "name": "work-po-send",
+  "title": "Заказ поставщику · отправить поставщику",
+  "kind": "sheet",
+  "keys": [
+   "features/PoSendSheet.tsx:155"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-po-send-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-supplier-apply-tax": {
+  "name": "work-supplier-apply-tax",
+  "title": "Поставщик · применить новый налог к позициям",
+  "kind": "sheet",
+  "keys": [
+   "app/suppliers/[id].tsx:220"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-supplier-apply-tax-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-supplier-pick": {
+  "name": "work-supplier-pick",
+  "title": "Позиция каталога · выберите поставщика",
+  "kind": "sheet",
+  "keys": [
+   "features/SupplierParts.tsx:77"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-supplier-pick-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-unsaved": {
+  "name": "work-unsaved",
+  "title": "Новая работа · сохранить изменения?",
+  "kind": "sheet",
+  "keys": [
+   "ui/unsavedAskSheet.tsx:13"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-unsaved-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-supplier-tax-ask": {
+  "name": "work-supplier-tax-ask",
+  "title": "Позиция каталога · налог поставщика",
+  "kind": "sheet",
+  "keys": [
+   "features/SupplierTaxAsk.tsx:22"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-supplier-tax-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-catalog-help": {
+  "name": "work-catalog-help",
+  "title": "Позиция каталога · «?»",
+  "kind": "help",
+  "keys": [
+   "ui/overlays.tsx:1215"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-catalog-help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-select-sheet": {
+  "name": "work-select-sheet",
+  "title": "Поставщик · условия оплаты (поле выбора окном)",
+  "kind": "selector",
+  "keys": [
+   "ui/selectField.tsx:203"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "work-select-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

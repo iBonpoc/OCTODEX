@@ -1,0 +1,600 @@
+{
+ "people-import-column": {
+  "name": "people-import-column",
+  "title": "Импорт CSV · выбор колонки",
+  "kind": "selector",
+  "keys": [
+   "app/client/import.tsx:370"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-import-column-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-import-undo": {
+  "name": "people-import-undo",
+  "title": "Прошлые импорты · отмена импорта",
+  "kind": "confirm",
+  "keys": [
+   "app/client/imports.tsx:120"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-import-undo-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-default-assignee": {
+  "name": "people-lead-default-assignee",
+  "title": "Настройки лидов · кому достаются новые",
+  "kind": "selector",
+  "keys": [
+   "app/company/leads.tsx:98"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-default-assignee-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-photo-failed": {
+  "name": "people-photo-failed",
+  "title": "Файлы клиента · фото не добавились",
+  "kind": "sheet",
+  "keys": [
+   "features/PhotoSourceSheet.tsx:32"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-photo-failed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-triage-pick-day": {
+  "name": "people-triage-pick-day",
+  "title": "Разбор дел · отложить до даты",
+  "kind": "sheet",
+  "keys": [
+   "features/PickDaySheet.tsx:22"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-triage-pick-day-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-direction": {
+  "name": "people-lead-direction",
+  "title": "Лид · направление работы",
+  "kind": "selector",
+  "keys": [
+   "features/ServiceCategoryPicker.tsx:87"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-direction-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-route-pick": {
+  "name": "people-client-route-pick",
+  "title": "Клиент · маршрут: какой адрес",
+  "kind": "sheet",
+  "keys": [
+   "features/client/ClientCard.tsx:458"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-route-pick-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-merge": {
+  "name": "people-client-merge",
+  "title": "Клиент · дубль, слияние",
+  "kind": "sheet",
+  "keys": [
+   "features/client/ClientDuplicates.tsx:80"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-merge-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-contacts": {
+  "name": "people-client-contacts",
+  "title": "Клиент · контакты (люди)",
+  "kind": "sheet",
+  "keys": [
+   "features/client/ClientSheets.tsx:189"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-contacts-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-tags": {
+  "name": "people-client-tags",
+  "title": "Клиент · метки",
+  "kind": "sheet",
+  "keys": [
+   "features/client/ClientSheets.tsx:271"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-tags-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-status": {
+  "name": "people-client-status",
+  "title": "Клиент · не обслуживаем (причина)",
+  "kind": "sheet",
+  "keys": [
+   "features/client/ClientSheets.tsx:326"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-status-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-property-edit": {
+  "name": "people-property-edit",
+  "title": "Объект · изменить",
+  "kind": "sheet",
+  "keys": [
+   "features/client/PropertySheets.tsx:78"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-property-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-property-access": {
+  "name": "people-property-access",
+  "title": "Объект · доступ",
+  "kind": "sheet",
+  "keys": [
+   "features/client/PropertySheets.tsx:136"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-property-access-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-property-people": {
+  "name": "people-property-people",
+  "title": "Объект · люди объекта",
+  "kind": "sheet",
+  "keys": [
+   "features/client/PropertySheets.tsx:167"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-property-people-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-call-log": {
+  "name": "people-call-log",
+  "title": "Клиент · записать звонок",
+  "kind": "sheet",
+  "keys": [
+   "features/comms/CallSheet.tsx:72"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-call-log-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-close": {
+  "name": "people-lead-close",
+  "title": "Лид · закрыть",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/CloseSheet.tsx:32"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-close-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-won": {
+  "name": "people-lead-won",
+  "title": "Лид · сделать клиентом",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadCard.tsx:541"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-won-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-contact": {
+  "name": "people-lead-contact",
+  "title": "Лид · контакт",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadParts.tsx:243"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-contact-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-address": {
+  "name": "people-lead-address",
+  "title": "Лид · адрес",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadParts.tsx:273"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-address-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-request": {
+  "name": "people-lead-request",
+  "title": "Лид · запрос",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadParts.tsx:326"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-request-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-cost": {
+  "name": "people-lead-cost",
+  "title": "Лид · стоимость лида",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadParts.tsx:395"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-cost-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-assignee": {
+  "name": "people-lead-assignee",
+  "title": "Лид · ответственный",
+  "kind": "selector",
+  "keys": [
+   "features/lead/LeadParts.tsx:409"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-assignee-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-source": {
+  "name": "people-lead-source",
+  "title": "Лид · источник",
+  "kind": "selector",
+  "keys": [
+   "features/lead/SourcePicker.tsx:82"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-source-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-call-result": {
+  "name": "people-lead-call-result",
+  "title": "Лид · дозвонились?",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadSheets.tsx:59"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-call-result-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-next": {
+  "name": "people-lead-next",
+  "title": "Лид · что дальше",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadSheets.tsx:86"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-next-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-snooze": {
+  "name": "people-lead-snooze",
+  "title": "Лид · отложить",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadSheets.tsx:166"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-snooze-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-low-or-wait": {
+  "name": "people-lead-low-or-wait",
+  "title": "Лид · потерян или подождать",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/LeadSheets.tsx:185"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-low-or-wait-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-lead-reply": {
+  "name": "people-lead-reply",
+  "title": "Лид · ответить клиенту",
+  "kind": "sheet",
+  "keys": [
+   "features/sheets.tsx:107"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-lead-reply-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-gutters-measure-pick": {
+  "name": "people-gutters-measure-pick",
+  "title": "Клиент/объект · какой замер открыть",
+  "kind": "sheet",
+  "keys": [
+   "modules/ModulePlaces.tsx:53"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-gutters-measure-pick-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-queue-list": {
+  "name": "people-queue-list",
+  "title": "Без сети · ждёт отправки",
+  "kind": "sheet",
+  "keys": [
+   "ui/queueLine.tsx:68"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-queue-list-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-client-details": {
+  "name": "people-client-details",
+  "title": "Клиент · «⌄» контакты и адреса",
+  "kind": "sheet",
+  "keys": [
+   "ui/templates/ObjectScreen.tsx:220"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-client-details-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-why-not-delete": {
+  "name": "people-why-not-delete",
+  "title": "Лид · почему нельзя удалить",
+  "kind": "sheet",
+  "keys": [
+   "ui/whyNotSheet.tsx:22"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-why-not-delete-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-photo-view": {
+  "name": "people-photo-view",
+  "title": "Выезд · просмотр фото",
+  "kind": "sheet",
+  "keys": [
+   "features/PhotoStrip.tsx:127"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-photo-view-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-quick-price": {
+  "name": "people-quick-price",
+  "title": "Gutters · цена детали",
+  "kind": "sheet",
+  "keys": [
+   "features/QuickPriceSheet.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-quick-price-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-install-howto": {
+  "name": "people-install-howto",
+  "title": "Главная · установить на телефон",
+  "kind": "sheet",
+  "keys": [
+   "features/SetupCards.tsx:71"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-install-howto-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-signout-ask": {
+  "name": "people-signout-ask",
+  "title": "Профиль · перед выходом",
+  "kind": "confirm",
+  "keys": [
+   "features/SignOutAskView.tsx:46"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-signout-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-message-new": {
+  "name": "people-message-new",
+  "title": "Клиент · новое сообщение",
+  "kind": "sheet",
+  "keys": [
+   "features/comms/MessageSheet.tsx:95"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-message-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-assign": {
+  "name": "people-assign",
+  "title": "Выезд · назначить",
+  "kind": "selector",
+  "keys": [
+   "features/sheets.tsx:45"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-assign-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-task-new": {
+  "name": "people-task-new",
+  "title": "Лид · новая задача",
+  "kind": "sheet",
+  "keys": [
+   "features/tasks/TaskSheet.tsx:126"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-task-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-quick-actions": {
+  "name": "people-quick-actions",
+  "title": "Главная · быстрые действия",
+  "kind": "plus",
+  "keys": [
+   "nav/Fab.tsx:79"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-quick-actions-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-name-ask": {
+  "name": "people-name-ask",
+  "title": "Первый вход · как вас зовут",
+  "kind": "sheet",
+  "keys": [
+   "nav/NameAsk.tsx:50"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-name-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-filters": {
+  "name": "people-filters",
+  "title": "Работы · фильтры",
+  "kind": "sheet",
+  "keys": [
+   "ui/filterBar.tsx:229"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-filters-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "people-status-picker": {
+  "name": "people-status-picker",
+  "title": "Общий StatusPicker (карточки списков)",
+  "kind": "selector",
+  "keys": [
+   "ui/listCard.tsx:647"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "окно StatusPicker нигде в приложении не вызывается (useStatusPicker без потребителей; в витрине только имя в реестре)"
+ },
+ "people-visits-section": {
+  "name": "people-visits-section",
+  "title": "Клиент · раздел «Выезды»",
+  "kind": "screen",
+  "keys": [
+   "features/client/ClientSections.tsx:447"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "по этой строке окна нет: конец компонента ClientVisits, в файле нет ни одного <Sheet>"
+ },
+ "people-header-icons": {
+  "name": "people-header-icons",
+  "title": "Шаблоны · значки шапки",
+  "kind": "screen",
+  "keys": [
+   "ui/templates/parts.tsx:46"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "по этой строке окна нет: HeaderIcons — круглые значки шапки, не открывают окно; Menu того же файла — в списке меню"
+ },
+ "people-no-mail": {
+  "name": "people-no-mail",
+  "title": "Вход · не пришло письмо",
+  "kind": "sheet",
+  "keys": [
+   "app/auth/sign-in.tsx:433"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "people-no-mail-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

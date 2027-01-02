@@ -1,0 +1,106 @@
+{
+ "pdf-estimate": {
+  "name": "pdf-estimate",
+  "title": "PDF · смета",
+  "kind": "pdf",
+  "keys": [
+   "/estimate/e6 PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-estimate-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-invoice": {
+  "name": "pdf-invoice",
+  "title": "PDF · счёт",
+  "kind": "pdf",
+  "keys": [
+   "/invoice/i1 PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-invoice-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-receipt": {
+  "name": "pdf-receipt",
+  "title": "PDF · чек",
+  "kind": "pdf",
+  "keys": [
+   "/receipt/pay3 PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-receipt-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-credit-note": {
+  "name": "pdf-credit-note",
+  "title": "PDF · кредит-нота",
+  "kind": "pdf",
+  "keys": [
+   "/credit-note/cn-demo-1 PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-credit-note-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-work-order": {
+  "name": "pdf-work-order",
+  "title": "PDF · наряд на работу",
+  "kind": "pdf",
+  "keys": [
+   "/job/j1 PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-work-order-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-gutters-client": {
+  "name": "pdf-gutters-client",
+  "title": "PDF · Gutters, клиенту",
+  "kind": "pdf",
+  "keys": [
+   "modules/gutters/view/ViewScreen.tsx:650"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-gutters-client-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-gutters-crew": {
+  "name": "pdf-gutters-crew",
+  "title": "PDF · Gutters, бригаде",
+  "kind": "pdf",
+  "keys": [
+   "modules/gutters/view/ViewScreen.tsx:750"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-gutters-crew-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "pdf-gutters-shop": {
+  "name": "pdf-gutters-shop",
+  "title": "PDF · Gutters, заказ в цех",
+  "kind": "pdf",
+  "keys": [
+   "modules/gutters/view/ViewScreen.tsx:655"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "pdf-gutters-shop-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

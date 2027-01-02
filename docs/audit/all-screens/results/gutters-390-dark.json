@@ -1,0 +1,886 @@
+{
+ "gutters-draw-ready-view": {
+  "name": "gutters-draw-ready-view",
+  "title": "Чертёж · готовый, «Смотреть»",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3192"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-ready-view-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-ready-edit": {
+  "name": "gutters-draw-ready-edit",
+  "title": "Чертёж · готовый, инструмент «Gutter», подсказка и панель",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:2891"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-ready-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-ask": {
+  "name": "gutters-draw-new-ask",
+  "title": "Чертёж · «Новый чертёж» (вопросы перед чертежом)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/NewDrawingAsk.tsx:45"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-new-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-empty": {
+  "name": "gutters-draw-new-empty",
+  "title": "Чертёж · новый, пустой холст (прицел)",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3375"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-new-empty-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-empty-pencil": {
+  "name": "gutters-draw-new-empty-pencil",
+  "title": "Чертёж · новый, пустой холст, карандаш и справка",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/EmptyHelp.tsx:23"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-new-empty-pencil-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-plan-source": {
+  "name": "gutters-draw-plan-source",
+  "title": "Чертёж · «Обвести по фото»: камера или галерея",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/PlanSource.tsx:42"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "только натив: в вебе hasCameraSource = false (draw/planPick.ts), «Обвести по фото» сразу открывает системный выбор файла, этот лист не показывается"
+ },
+ "gutters-draw-fold-line": {
+  "name": "gutters-draw-fold-line",
+  "title": "Чертёж · развёрнутый набор инструмента «Gutter»",
+  "kind": "gutters",
+  "keys": [
+   "ui/toolbar.tsx:237"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-fold-line-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-fold-ds": {
+  "name": "gutters-draw-fold-ds",
+  "title": "Чертёж · развёрнутый набор инструмента «Downspout»",
+  "kind": "gutters",
+  "keys": [
+   "ui/toolbar.tsx:237"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-fold-ds-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-fold-story": {
+  "name": "gutters-draw-fold-story",
+  "title": "Чертёж · развёрнутый набор этажей",
+  "kind": "gutters",
+  "keys": [
+   "ui/toolbar.tsx:237"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-fold-story-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-gutters": {
+  "name": "gutters-draw-new-gutters",
+  "title": "Чертёж · «Для новых gutter»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1674"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-new-gutters-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-ds": {
+  "name": "gutters-draw-new-ds",
+  "title": "Чертёж · «Для новых downspout»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1676"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-new-ds-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-length": {
+  "name": "gutters-draw-length",
+  "title": "Чертёж · окно «Длина желоба» после черты",
+  "kind": "center",
+  "keys": [
+   "modules/gutters/draw/InputWindow.tsx:61"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-length-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-length-unit": {
+  "name": "gutters-draw-length-unit",
+  "title": "Чертёж · окно длины, выбор единиц",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/draw/LengthBody.tsx:75"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-length-unit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-selected": {
+  "name": "gutters-draw-gutter-selected",
+  "title": "Чертёж · выбран gutter (панель итогов внизу)",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3415"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-selected-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-sheet": {
+  "name": "gutters-draw-gutter-sheet",
+  "title": "Чертёж · окно выбранного gutter",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3604"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-kind": {
+  "name": "gutters-draw-gutter-kind",
+  "title": "Чертёж · окно gutter → «Вид gutter»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:475"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-kind-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-color": {
+  "name": "gutters-draw-gutter-color",
+  "title": "Чертёж · окно gutter → выбор цвета",
+  "kind": "selector",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:204"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-color-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-unsaved": {
+  "name": "gutters-draw-gutter-unsaved",
+  "title": "Чертёж · окно gutter, закрытие с правками: «Сохранить изменения?»",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1510"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-unsaved-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-help": {
+  "name": "gutters-draw-gutter-help",
+  "title": "Чертёж · окно gutter → «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:87"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-ds-sheet-more": {
+  "name": "gutters-draw-ds-sheet-more",
+  "title": "Чертёж · окно выбранного downspout",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:529"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-ds-sheet-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-ds-kind": {
+  "name": "gutters-draw-ds-kind",
+  "title": "Чертёж · окно downspout → «Вид downspout»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:694"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-ds-kind-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-corner": {
+  "name": "gutters-draw-corner",
+  "title": "Чертёж · окно угла",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3781"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-corner-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-end": {
+  "name": "gutters-draw-end",
+  "title": "Чертёж · окно торца gutter (end cap)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3765"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-end-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-menu": {
+  "name": "gutters-draw-menu",
+  "title": "Чертёж · меню «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3753"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-help": {
+  "name": "gutters-draw-help",
+  "title": "Чертёж · «?» (как рисовать)",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3828"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-layers": {
+  "name": "gutters-draw-layers",
+  "title": "Чертёж · «Слои»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3809"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-layers-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-3d": {
+  "name": "gutters-draw-3d",
+  "title": "Чертёж · дом в 3D",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3248"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-3d-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-checks": {
+  "name": "gutters-draw-checks",
+  "title": "Чертёж · «Проверка чертежа»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/ChecksSheet.tsx:120"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-checks-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-same": {
+  "name": "gutters-draw-same",
+  "title": "Чертёж · «Сделать одинаковыми» (разные виды gutter)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/SameSheet.tsx:34"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-same-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-open": {
+  "name": "gutters-draw-open",
+  "title": "Чертёж · «Не выбрано» (решить вид и цвет)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/OpenChoicesSheet.tsx:39"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-open-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-link": {
+  "name": "gutters-draw-link",
+  "title": "Чертёж · «Привязать замер» (выбор лида)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/LinkSheet.tsx:150"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-link-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-link-address": {
+  "name": "gutters-draw-link-address",
+  "title": "Чертёж · привязка: «Адрес клиента»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/LinkSheet.tsx:164"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-link-address-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-delete": {
+  "name": "gutters-draw-delete",
+  "title": "Замер · «Удалить замер?» (есть смета)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/view/DeleteMeasurementSheet.tsx:27"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-delete-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-list-menu": {
+  "name": "gutters-list-menu",
+  "title": "Замеры · меню «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/list/MeasurementsScreen.tsx:235"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-list-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-view-menu": {
+  "name": "gutters-view-menu",
+  "title": "Замер · меню «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/MeasurementObject.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-view-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-view-who-menu": {
+  "name": "gutters-view-who-menu",
+  "title": "Замеры, панель 1280 (на телефоне этого меню нет) · меню клиента",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/CardHead.tsx:222"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-view-who-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-view-crew-docs": {
+  "name": "gutters-view-crew-docs",
+  "title": "Замер · «Документы бригады»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/view/ViewScreen.tsx:747"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-view-crew-docs-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-new-who": {
+  "name": "gutters-new-who",
+  "title": "«＋ Новый замер» · «Для кого замер?»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/list/NewScreen.tsx:103"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-new-who-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-new-address": {
+  "name": "gutters-new-address",
+  "title": "Новый замер · «По какому адресу?»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/list/NewScreen.tsx:109"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-new-address-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-prices-bind": {
+  "name": "gutters-prices-bind",
+  "title": "Цены Gutters · «Нет позиции»: выбрать из каталога",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/prices/PricesScreen.tsx:305"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-prices-bind-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-prices-supplier-pick": {
+  "name": "gutters-prices-supplier-pick",
+  "title": "Цены Gutters · выбор поставщика группы",
+  "kind": "selector",
+  "keys": [
+   "modules/gutters/prices/SupplierGroups.tsx:127"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-prices-supplier-pick-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-prices-supplier-ask": {
+  "name": "gutters-prices-supplier-ask",
+  "title": "Цены Gutters · вопрос о позициях со своим поставщиком",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/prices/SupplierGroups.tsx:161"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-prices-supplier-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-prices-transition": {
+  "name": "gutters-prices-transition",
+  "title": "Цены Gutters · «Одна цена на все цвета»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/prices/TransitionSheet.tsx:55"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-prices-transition-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-module-page": {
+  "name": "gutters-module-page",
+  "title": "Компания · страница модуля Gutters",
+  "kind": "screen",
+  "keys": [
+   "app/company/modules/[key].tsx:23"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-module-page-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-measure": {
+  "name": "gutters-settings-measure",
+  "title": "Настройки Gutters · страница «measure»",
+  "kind": "screen",
+  "keys": [
+   "modules/gutters/settings/MeasurePage.tsx:16"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-measure-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-estimate": {
+  "name": "gutters-settings-estimate",
+  "title": "Настройки Gutters · страница «estimate»",
+  "kind": "screen",
+  "keys": [
+   "modules/gutters/settings/EstimatePage.tsx:12"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-estimate-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-more": {
+  "name": "gutters-settings-more",
+  "title": "Настройки Gutters · страница «more»",
+  "kind": "screen",
+  "keys": [
+   "modules/gutters/settings/MorePage.tsx:18"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-shapes": {
+  "name": "gutters-set-shapes",
+  "title": "Настройки Gutters · «Виды и размеры»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/useGutterSettings.tsx:202"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-shapes-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-metals": {
+  "name": "gutters-set-metals",
+  "title": "Настройки Gutters · «Металлы и толщины»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/GutterPage.tsx:64"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-metals-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-ds": {
+  "name": "gutters-set-ds",
+  "title": "Настройки Gutters · «Размеры, виды, что внизу»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/DownspoutPage.tsx:70"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-ds-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-hanger": {
+  "name": "gutters-set-hanger",
+  "title": "Настройки Gutters · крепёж: окно вида",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/HangersPage.tsx:62"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-hanger-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-hanger-kits": {
+  "name": "gutters-set-hanger-kits",
+  "title": "Настройки Gutters · крепёж: какие предлагать",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/HangersPage.tsx:90"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-hanger-kits-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-joints": {
+  "name": "gutters-set-joints",
+  "title": "Настройки Gutters · «Стыки»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/settings/MorePage.tsx:71"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-joints-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-set-select": {
+  "name": "gutters-set-select",
+  "title": "Настройки Gutters · выбор значения (угол)",
+  "kind": "selector",
+  "keys": [
+   "modules/gutters/settings/MorePage.tsx:27"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-set-select-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-norow-2914": {
+  "name": "gutters-norow-2914",
+  "title": "Чертёж · строка 2914",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:2914"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 2914 DrawScreen.tsx нет окна: комментарий про подсказку «Дальше: водостоки»"
+ },
+ "gutters-norow-2930": {
+  "name": "gutters-norow-2930",
+  "title": "Чертёж · строка 2930",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:2930"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 2930 DrawScreen.tsx нет окна: комментарий и расчёт деталей чертежа"
+ },
+ "gutters-norow-3074": {
+  "name": "gutters-norow-3074",
+  "title": "Чертёж · строка 3074",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3074"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 3074 DrawScreen.tsx нет окна: комментарий к функции «Оставить так»"
+ },
+ "gutters-norow-3090": {
+  "name": "gutters-norow-3090",
+  "title": "Чертёж · строка 3090",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3090"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 3090 DrawScreen.tsx нет окна: комментарий внутри расстановки downspout"
+ },
+ "gutters-norow-3117": {
+  "name": "gutters-norow-3117",
+  "title": "Чертёж · строка 3117",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3117"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 3117 DrawScreen.tsx нет окна: расчёт точки на холсте"
+ },
+ "gutters-norow-3136": {
+  "name": "gutters-norow-3136",
+  "title": "Чертёж · строка 3136",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3136"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 3136 DrawScreen.tsx нет окна: условие показа круглых кнопок на холсте"
+ },
+ "gutters-norow-3138": {
+  "name": "gutters-norow-3138",
+  "title": "Чертёж · строка 3138",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3138"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 3138 DrawScreen.tsx нет окна: расчёт отступа снизу"
+ },
+ "gutters-view-panel-menu": {
+  "name": "gutters-view-panel-menu",
+  "title": "Замеры, панель 1280 (на телефоне этой шапки нет) · меню «⋯» карточки",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/CardHead.tsx:232"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-view-panel-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-ds-new": {
+  "name": "gutters-draw-ds-new",
+  "title": "Чертёж · окно только что поставленного downspout (короткое)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:541"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-ds-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-photos": {
+  "name": "gutters-draw-photos",
+  "title": "Чертёж · «Фото объекта»",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3829"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-photos-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-photo-crop": {
+  "name": "gutters-draw-photo-crop",
+  "title": "Чертёж по фото · обрезка снимка",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/PlanSource.tsx:52"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-photo-crop-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-photo-aim": {
+  "name": "gutters-draw-photo-aim",
+  "title": "Чертёж по фото · линейка: прицел на фото",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/RulerAim.tsx:15"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-photo-aim-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-photo-length": {
+  "name": "gutters-draw-photo-length",
+  "title": "Чертёж по фото · окно длины по линейке",
+  "kind": "center",
+  "keys": [
+   "modules/gutters/draw/usePlanRuler.tsx:269"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-photo-length-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-photo-dim": {
+  "name": "gutters-draw-photo-dim",
+  "title": "Чертёж по фото · «Фото под чертежом»",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/PhotoDim.tsx:17"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-photo-dim-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

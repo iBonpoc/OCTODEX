@@ -1,0 +1,6 @@
+features/invoice/InvoiceCard.tsx:459	?	?		
+features/invoice/RemindQueueSheet.tsx:86	Sheet	/invoice · окно: Sheet «Дозвонились?» / «Отправили?» / «Напоминание {i} из {n}»	«Дозвонились?» / «Отправили?» / «Напоминание {i} из {n}»	по умолчанию
+features/invoice/VoidInvoice.tsx:161	?	?		
+features/invoice/VoidInvoice.tsx:90	?	?		
+features/payments/PaySheet.tsx:160	Sheet	/invoice /invoice/[id] · окно: Sheet «Квитанция»	«Квитанция»	по умолчанию
+features/payments/PaySheet.tsx:220	Sheet	/invoice /invoice/[id] · окно: Sheet «Принять оплату»	«Принять оплату»	по умолчанию

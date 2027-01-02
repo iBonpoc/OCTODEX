@@ -1,0 +1,119 @@
+{
+ "gutters-draw-ready-view": {
+  "name": "gutters-draw-ready-view",
+  "title": "Чертёж · готовый, «Смотреть»",
+  "kind": "gutters",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3192"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-draw-ready-view-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-new-ask": {
+  "name": "gutters-draw-new-ask",
+  "title": "Чертёж · «Новый чертёж» (вопросы перед чертежом)",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/NewDrawingAsk.tsx:45"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-draw-new-ask-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-length": {
+  "name": "gutters-draw-length",
+  "title": "Чертёж · окно «Длина желоба» после черты",
+  "kind": "center",
+  "keys": [
+   "modules/gutters/draw/InputWindow.tsx:61"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-draw-length-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-length-unit": {
+  "name": "gutters-draw-length-unit",
+  "title": "Чертёж · окно длины, выбор единиц",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/draw/LengthBody.tsx:75"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-draw-length-unit-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-color": {
+  "name": "gutters-draw-gutter-color",
+  "title": "Чертёж · окно gutter → выбор цвета",
+  "kind": "selector",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:204"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-draw-gutter-color-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw-gutter-unsaved": {
+  "name": "gutters-draw-gutter-unsaved",
+  "title": "Чертёж · окно gutter, закрытие с правками: «Сохранить изменения?»",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1510"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "locator.click: Timeout 8000ms exceeded. Call log: \u001b[2m  - waiting for getByTestId('sheet-panel').visible().last().getByRole('button', { name: /Закрыть|Close/ }).first()\u001b[22m"
+ },
+ "gutters-draw-gutter-help": {
+  "name": "gutters-draw-gutter-help",
+  "title": "Чертёж · окно gutter → «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:87"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "locator.click: Timeout 8000ms exceeded. Call log: \u001b[2m  - waiting for getByTestId('sheet-panel').visible().last().getByRole('button', { name: /\\?|Помощь|Справка|Подсказк/ }).first()\u001b[22m"
+ },
+ "gutters-module-page": {
+  "name": "gutters-module-page",
+  "title": "Компания · страница модуля Gutters",
+  "kind": "screen",
+  "keys": [
+   "app/company/modules/[key].tsx:23"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "gutters-module-page-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-norow-2914": {
+  "name": "gutters-norow-2914",
+  "title": "Чертёж · строка 2914",
+  "kind": "state",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:2914"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "в строке 2914 DrawScreen.tsx нет окна: комментарий про подсказку «Дальше: водостоки»"
+ }
+}

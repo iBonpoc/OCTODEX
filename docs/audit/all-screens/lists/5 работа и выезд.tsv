@@ -1,0 +1,23 @@
+app/change-order/[id].tsx:314	Sheet	/change-order/[id] · окно: Sheet «Подпись клиента»	«Подпись клиента»	по умолчанию
+app/job/new.tsx:287	?	?		
+app/visit/[id].tsx:751	?	?		
+app/visit/[id].tsx:757	?	?		
+features/EventForm.tsx:114	?	?		
+features/JobLinesBlock.tsx:183	?	?		
+features/JobMaterialSheet.tsx:118	Sheet	/job/plan /purchase-order/[id] · окно: Sheet rowName(row)	rowName(row)	по умолчанию
+features/JobTypeTags.tsx:55	?	?		
+features/JobTypeTags.tsx:65	?	?		
+features/LocationParts.tsx:69	?	?		
+features/PlanParts.tsx:307	Sheet	/plan /visit/[id] /visits · окно: Sheet «Не назначено · {n}»	«Не назначено · {n}»	по умолчанию
+features/PlanParts.tsx:337	Sheet	/plan /visit/[id] /visits · окно: Sheet «Ждут даты · {n}»	«Ждут даты · {n}»	по умолчанию
+features/PlanParts.tsx:395	Sheet	/plan /visit/[id] /visits · окно: Sheet «Что записать»	«Что записать»	по умолчанию
+features/VisitChecklist.tsx:179	?	?		
+features/VisitChecklist.tsx:283	?	?		
+features/VisitChecklist.tsx:336	?	?		
+features/VisitForm.tsx:275	?	?		
+features/VisitForm.tsx:327	?	?		
+features/VisitForm.tsx:365	?	?		
+features/VisitForm.tsx:398	?	?		
+features/changeOrder/ChangeOrderSheet.tsx:254	Sheet	/job/[id] · окно: Sheet «Из каталога» / «Изменение заказа»	«Из каталога» / «Изменение заказа»	по умолчанию
+features/changeOrder/DeclineSheet.tsx:33	Sheet	/change-order/[id] /p/[token] · окно: Sheet t(words.title)	t(words.title)	по умолчанию
+features/job/CancelJob.tsx:44	Sheet	/job/[id] · окно: Sheet «Отменить работу»	«Отменить работу»	по умолчанию

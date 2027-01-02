@@ -1,0 +1,33 @@
+app/client/import.tsx:370	Sheet	/client/import · окно: Sheet pick ? t(FIELD_LABEL[pick]) : ""	pick ? t(FIELD_LABEL[pick]) : ""	по умолчанию
+app/client/imports.tsx:120	Sheet	/client/imports · окно: Sheet «Отменить импорт»	«Отменить импорт»	по умолчанию
+app/company/leads.tsx:98	?	?		
+features/PhotoSourceSheet.tsx:32	?	?		
+features/PickDaySheet.tsx:22	?	?		
+features/ServiceCategoryPicker.tsx:87	?	?		
+features/client/ClientCard.tsx:458	?	?		
+features/client/ClientDuplicates.tsx:80	?	?		
+features/client/ClientSections.tsx:447	?	?		
+features/client/ClientSheets.tsx:189	?	?		
+features/client/ClientSheets.tsx:271	?	?		
+features/client/ClientSheets.tsx:326	?	?		
+features/client/PropertySheets.tsx:136	?	?		
+features/client/PropertySheets.tsx:167	?	?		
+features/client/PropertySheets.tsx:78	?	?		
+features/comms/CallSheet.tsx:72	?	?		
+features/lead/CloseSheet.tsx:32	?	?		
+features/lead/LeadCard.tsx:541	?	?		
+features/lead/LeadParts.tsx:243	?	?		
+features/lead/LeadParts.tsx:273	?	?		
+features/lead/LeadParts.tsx:326	?	?		
+features/lead/LeadParts.tsx:395	?	?		
+features/lead/LeadParts.tsx:409	?	?		
+features/lead/LeadSheets.tsx:166	?	?		
+features/lead/LeadSheets.tsx:185	?	?		
+features/lead/LeadSheets.tsx:59	?	?		
+features/lead/LeadSheets.tsx:86	?	?		
+features/lead/SourcePicker.tsx:82	?	?		
+features/sheets.tsx:107	?	?		
+modules/ModulePlaces.tsx:53	Sheet	/client/[id] /client/files/[id] /clients (+10) · окно: Sheet picking?.pick ? t(picking.pick.titleKey) : undefined	picking?.pick ? t(picking.pick.titleKey) : undefined	по умолчанию
+ui/queueLine.tsx:68	Sheet	общий компонент (везде, где вызван) · окно: Sheet «Ждёт отправки»	«Ждёт отправки»	по умолчанию
+ui/templates/ObjectScreen.tsx:220	?	?		
+ui/whyNotSheet.tsx:22	Sheet	общий компонент (везде, где вызван) · окно: Sheet why?.title	why?.title	по умолчанию

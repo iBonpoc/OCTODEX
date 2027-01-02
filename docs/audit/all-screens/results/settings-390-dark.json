@@ -1,0 +1,457 @@
+{
+ "settings-checklist-services": {
+  "name": "settings-checklist-services",
+  "title": "Шаблон чек-листа · окно выбора услуг",
+  "kind": "sheet",
+  "keys": [
+   "app/company/checklist/[id].tsx:198"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-checklist-services-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-intake-key": {
+  "name": "settings-intake-key",
+  "title": "Приём заявок · новый ключ (показывается один раз)",
+  "kind": "sheet",
+  "keys": [
+   "app/company/intake.tsx:226"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-intake-key-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-intake-newkey": {
+  "name": "settings-intake-newkey",
+  "title": "Приём заявок · вопрос «Новый ключ»",
+  "kind": "sheet",
+  "keys": [
+   "app/company/intake.tsx:235"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-intake-newkey-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-intake-held": {
+  "name": "settings-intake-held",
+  "title": "Приём заявок · задержанная заявка",
+  "kind": "sheet",
+  "keys": [
+   "app/company/intake.tsx:250"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-intake-held-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-delete-transfer": {
+  "name": "settings-delete-transfer",
+  "title": "Удалить учётную запись · «Передать компанию» (выбор админа)",
+  "kind": "sheet",
+  "keys": [
+   "app/settings/delete-account.tsx:234"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-delete-transfer-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-delete-sure": {
+  "name": "settings-delete-sure",
+  "title": "Удалить учётную запись · последний вопрос",
+  "kind": "sheet",
+  "keys": [
+   "app/settings/delete-account.tsx:252"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-delete-sure-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-team-invite": {
+  "name": "settings-team-invite",
+  "title": "Команда · «Пригласить»",
+  "kind": "sheet",
+  "keys": [
+   "app/team.tsx:138"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-team-invite-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-team-link": {
+  "name": "settings-team-link",
+  "title": "Команда · ссылка-приглашение",
+  "kind": "sheet",
+  "keys": [
+   "app/team.tsx:180"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-team-link-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-team-pending": {
+  "name": "settings-team-pending",
+  "title": "Команда · ожидающее приглашение",
+  "kind": "sheet",
+  "keys": [
+   "app/team.tsx:253"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-team-pending-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-team-member": {
+  "name": "settings-team-member",
+  "title": "Команда · окно сотрудника",
+  "kind": "sheet",
+  "keys": [
+   "app/team.tsx:342"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-team-member-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-companies": {
+  "name": "settings-companies",
+  "title": "Переключатель компаний · «Компании»",
+  "kind": "sheet",
+  "keys": [
+   "features/CompanySwitcher.tsx:137"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-companies-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-photo-source": {
+  "name": "settings-photo-source",
+  "title": "Откуда взять фото · «Снять фото / Из галереи» (лист телефона, из витрины)",
+  "kind": "sheet",
+  "keys": [
+   "features/PhotoSourceSheet.tsx:15"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-photo-source-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-service-edit": {
+  "name": "settings-service-edit",
+  "title": "Компания · Направления · правка направления",
+  "kind": "sheet",
+  "keys": [
+   "features/ServiceCategoryPicker.tsx:207"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-service-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-camera-access": {
+  "name": "settings-camera-access",
+  "title": "Нужен доступ к камере (лист телефона, из витрины)",
+  "kind": "sheet",
+  "keys": [
+   "features/cameraAccess.tsx:62"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-camera-access-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-closed-company": {
+  "name": "settings-closed-company",
+  "title": "При запуске · компания закрыта владельцем",
+  "kind": "sheet",
+  "keys": [
+   "nav/ClosedCompanyNotice.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-closed-company-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-removed-company": {
+  "name": "settings-removed-company",
+  "title": "При запуске · убрали из компании, есть неотправленное",
+  "kind": "sheet",
+  "keys": [
+   "nav/RemovedCompanyNotice.tsx:50"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-removed-company-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-people-sheet": {
+  "name": "settings-people-sheet",
+  "title": "Общий выбор человека · окно (из витрины, много людей — с поиском)",
+  "kind": "sheet",
+  "keys": [
+   "ui/peopleField.tsx:224"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-people-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-status-sheet": {
+  "name": "settings-status-sheet",
+  "title": "Общее меню статуса · окно (крупный текст телефона, из витрины)",
+  "kind": "sheet",
+  "keys": [
+   "ui/statusMenu.tsx:122"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-status-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-choice-who": {
+  "name": "settings-ds-choice-who",
+  "title": "Витрина · выбор «Кто» списком в окне",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:183"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-choice-who-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-actions": {
+  "name": "settings-ds-actions",
+  "title": "Витрина · список действий в окне",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:186"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-actions-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-chain-c": {
+  "name": "settings-ds-chain-c",
+  "title": "Витрина · окно «Шаг 3» цепочки",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:34"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-chain-c-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-delete": {
+  "name": "settings-ds-delete",
+  "title": "Витрина · окно записи с «⋯» (удаление)",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:174"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-delete-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-self": {
+  "name": "settings-ds-self",
+  "title": "Витрина · окно, которое владелец закрывает сам",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:243"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-self-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-chain-a": {
+  "name": "settings-ds-chain-a",
+  "title": "Витрина · окно «Шаг 1» цепочки",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:250"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-chain-a-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-chain-b": {
+  "name": "settings-ds-chain-b",
+  "title": "Витрина · окно «Шаг 2» цепочки",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:259"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-chain-b-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-empties": {
+  "name": "settings-ds-empties",
+  "title": "Витрина · окно, данные которого пустеют при закрытии",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:263"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-empties-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-stuck": {
+  "name": "settings-ds-stuck",
+  "title": "Витрина · окно, которое владелец не закрывает",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:271"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-stuck-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-close-save": {
+  "name": "settings-ds-close-save",
+  "title": "Витрина · окно «Закрыть | Сохранить»",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:283"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-close-save-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-fit": {
+  "name": "settings-ds-fit",
+  "title": "Витрина · окно по содержимому",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:296"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-fit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-footer": {
+  "name": "settings-ds-footer",
+  "title": "Витрина · окно с нижней панелью",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:305"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-footer-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-medium": {
+  "name": "settings-ds-medium",
+  "title": "Витрина · окно половинное",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:315"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-medium-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-list": {
+  "name": "settings-ds-list",
+  "title": "Витрина · длинный список в окне",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:325"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-list-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-help": {
+  "name": "settings-ds-help",
+  "title": "Витрина · окно с «?»",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:333"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-large": {
+  "name": "settings-ds-large",
+  "title": "Витрина · окно большое",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:345"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-large-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-ds-pages": {
+  "name": "settings-ds-pages",
+  "title": "Витрина · окно со страницами",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/Windows.tsx:348"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-ds-pages-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

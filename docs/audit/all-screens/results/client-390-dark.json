@@ -1,0 +1,145 @@
+{
+ "client-p-estimate": {
+  "name": "client-p-estimate",
+  "title": "Клиент /p/ · смета",
+  "kind": "client",
+  "keys": [
+   "/p/[token]"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-estimate-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-estimate-es": {
+  "name": "client-p-estimate-es",
+  "title": "Клиент /p/ · смета по-испански",
+  "kind": "client",
+  "keys": [
+   "/p/[token] (es)"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-estimate-es-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-sign-open": {
+  "name": "client-p-sign-open",
+  "title": "Клиент /p/ · согласие включено, поле подписи, кнопка выключена",
+  "kind": "state",
+  "keys": [
+   "/p/[token] (подпись)"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-sign-open-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-signed": {
+  "name": "client-p-signed",
+  "title": "Клиент /p/ · подписано, ждёт подписи компании",
+  "kind": "client",
+  "keys": [
+   "/p/[token] (после подписи)"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-signed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-pdf": {
+  "name": "client-p-pdf",
+  "title": "Клиент /p/ · окно «PDF»",
+  "kind": "pdf",
+  "keys": [
+   "/p/[token] PDF"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-pdf-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-missing": {
+  "name": "client-p-missing",
+  "title": "Клиент /p/ · ссылка не найдена",
+  "kind": "client",
+  "keys": [
+   "/p/zzz"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-p-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-f-form": {
+  "name": "client-f-form",
+  "title": "Клиент /f/ · форма заявки",
+  "kind": "client",
+  "keys": [
+   "/f/[token]"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-f-form-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-f-form-error": {
+  "name": "client-f-form-error",
+  "title": "Клиент /f/ · отправка пустой формы (ошибки в полях)",
+  "kind": "state",
+  "keys": [
+   "/f/[token] (ошибка)"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-f-form-error-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-f-missing": {
+  "name": "client-f-missing",
+  "title": "Клиент /f/ · ссылка не найдена",
+  "kind": "client",
+  "keys": [
+   "/f/zzz"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-f-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-legal-privacy": {
+  "name": "client-legal-privacy",
+  "title": "Клиент /legal/privacy",
+  "kind": "client",
+  "keys": [
+   "/legal/privacy"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-legal-privacy-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-legal-terms": {
+  "name": "client-legal-terms",
+  "title": "Клиент /legal/terms",
+  "kind": "client",
+  "keys": [
+   "/legal/terms"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-legal-terms-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

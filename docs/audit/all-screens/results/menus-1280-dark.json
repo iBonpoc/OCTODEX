@@ -1,0 +1,95 @@
+{
+ "menus-help-today": {
+  "name": "menus-help-today",
+  "title": "Главная · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/today.tsx:114"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-help-today-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-today": {
+  "name": "menus-plus-today",
+  "title": "Главная · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/today.tsx:303",
+   "ui/templates/parts.tsx:28"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-plus-today-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-lead": {
+  "name": "menus-more-lead",
+  "title": "Карточка лида · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/lead/LeadCard.tsx:629"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-more-lead-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-send-sheet": {
+  "name": "menus-send-sheet",
+  "title": "Смета · «Отправить клиенту» (списки действий)",
+  "kind": "sheet",
+  "keys": [
+   "features/estimate/send/SendSheet.tsx:260",
+   "features/estimate/send/SendSheet.tsx:264"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-send-sheet-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-payway-remove": {
+  "name": "menus-payway-remove",
+  "title": "Компания · удалить способ оплаты (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/payments/PayWaysEditor.tsx:69"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-payway-remove-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-actions": {
+  "name": "menus-showcase-actions",
+  "title": "Витрина · список действий на странице",
+  "kind": "state",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:161"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-showcase-actions-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-phone-label": {
+  "name": "menus-phone-label",
+  "title": "Новый клиент · тип телефона",
+  "kind": "selector",
+  "keys": [
+   "ui/multiValueField.tsx:81"
+  ],
+  "width": 1280,
+  "theme": "dark",
+  "file": "menus-phone-label-1280-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

@@ -1,0 +1,1471 @@
+{
+ "lead-l1": {
+  "name": "lead-l1",
+  "title": "записи · /lead/l1",
+  "kind": "screen",
+  "keys": [
+   "/lead/l1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "lead-l1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "lead-new": {
+  "name": "lead-new",
+  "title": "записи · /lead/new",
+  "kind": "screen",
+  "keys": [
+   "/lead/new"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "lead-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "estimate-e6": {
+  "name": "estimate-e6",
+  "title": "записи · /estimate/e6",
+  "kind": "screen",
+  "keys": [
+   "/estimate/e6"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "estimate-e6-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "estimate-new": {
+  "name": "estimate-new",
+  "title": "записи · /estimate/new",
+  "kind": "screen",
+  "keys": [
+   "/estimate/new"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "estimate-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "estimate-signature": {
+  "name": "estimate-signature",
+  "title": "записи · /estimate/signature",
+  "kind": "screen",
+  "keys": [
+   "/estimate/signature"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "estimate-signature-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "estimate-templates": {
+  "name": "estimate-templates",
+  "title": "записи · /estimate/templates",
+  "kind": "screen",
+  "keys": [
+   "/estimate/templates"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "estimate-templates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "job-j1": {
+  "name": "job-j1",
+  "title": "записи · /job/j1",
+  "kind": "screen",
+  "keys": [
+   "/job/j1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "job-j1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "job-new": {
+  "name": "job-new",
+  "title": "записи · /job/new",
+  "kind": "screen",
+  "keys": [
+   "/job/new"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "job-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "job-plan": {
+  "name": "job-plan",
+  "title": "записи · /job/plan?jobId=j1",
+  "kind": "screen",
+  "keys": [
+   "/job/plan?jobId=j1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "job-plan-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "job-schedule": {
+  "name": "job-schedule",
+  "title": "записи · /job/schedule?jobId=j1",
+  "kind": "screen",
+  "keys": [
+   "/job/schedule?jobId=j1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "job-schedule-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "visit-v1": {
+  "name": "visit-v1",
+  "title": "записи · /visit/v1",
+  "kind": "screen",
+  "keys": [
+   "/visit/v1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "visit-v1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "invoice-i1": {
+  "name": "invoice-i1",
+  "title": "записи · /invoice/i1",
+  "kind": "screen",
+  "keys": [
+   "/invoice/i1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "invoice-i1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "invoice-index": {
+  "name": "invoice-index",
+  "title": "записи · /invoice",
+  "kind": "screen",
+  "keys": [
+   "/invoice"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "invoice-index-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "receipt-pay3": {
+  "name": "receipt-pay3",
+  "title": "записи · /receipt/pay3",
+  "kind": "screen",
+  "keys": [
+   "/receipt/pay3"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "receipt-pay3-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "credit-note-cn1": {
+  "name": "credit-note-cn1",
+  "title": "записи · /credit-note/cn-demo-1",
+  "kind": "screen",
+  "keys": [
+   "/credit-note/cn-demo-1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "credit-note-cn1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "change-order-co1": {
+  "name": "change-order-co1",
+  "title": "записи · /change-order/co-demo-1",
+  "kind": "screen",
+  "keys": [
+   "/change-order/co-demo-1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "change-order-co1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "po-po1": {
+  "name": "po-po1",
+  "title": "записи · /purchase-order/po-demo-1",
+  "kind": "screen",
+  "keys": [
+   "/purchase-order/po-demo-1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "po-po1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "purchase-orders": {
+  "name": "purchase-orders",
+  "title": "записи · /purchase-orders",
+  "kind": "screen",
+  "keys": [
+   "/purchase-orders"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "purchase-orders-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "expense-x1": {
+  "name": "expense-x1",
+  "title": "записи · /expense/x1",
+  "kind": "screen",
+  "keys": [
+   "/expense/x1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "expense-x1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "expense-new": {
+  "name": "expense-new",
+  "title": "записи · /expense/new",
+  "kind": "screen",
+  "keys": [
+   "/expense/new"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "expense-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "property-p1": {
+  "name": "property-p1",
+  "title": "записи · /property/p1",
+  "kind": "screen",
+  "keys": [
+   "/property/p1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "property-p1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-c1": {
+  "name": "client-c1",
+  "title": "записи · /client/c1",
+  "kind": "screen",
+  "keys": [
+   "/client/c1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-c1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-edit": {
+  "name": "client-edit",
+  "title": "записи · /client/edit",
+  "kind": "screen",
+  "keys": [
+   "/client/edit"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-files-missing": {
+  "name": "client-files-missing",
+  "title": "записи · /client/files/zzz",
+  "kind": "screen",
+  "keys": [
+   "/client/files/zzz"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-files-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-import": {
+  "name": "client-import",
+  "title": "записи · /client/import",
+  "kind": "screen",
+  "keys": [
+   "/client/import"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-import-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-imports": {
+  "name": "client-imports",
+  "title": "записи · /client/imports",
+  "kind": "screen",
+  "keys": [
+   "/client/imports"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-imports-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "catalog-haul": {
+  "name": "catalog-haul",
+  "title": "записи · /catalog/cat-haul",
+  "kind": "screen",
+  "keys": [
+   "/catalog/cat-haul"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "catalog-haul-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "catalog": {
+  "name": "catalog",
+  "title": "записи · /catalog",
+  "kind": "screen",
+  "keys": [
+   "/catalog"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "catalog-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "today": {
+  "name": "today",
+  "title": "списки · /today",
+  "kind": "screen",
+  "keys": [
+   "/today"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "today-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "jobs": {
+  "name": "jobs",
+  "title": "списки · /jobs",
+  "kind": "screen",
+  "keys": [
+   "/jobs"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "jobs-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "estimates": {
+  "name": "estimates",
+  "title": "списки · /estimates",
+  "kind": "screen",
+  "keys": [
+   "/estimates"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "estimates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "leads": {
+  "name": "leads",
+  "title": "списки · /leads",
+  "kind": "screen",
+  "keys": [
+   "/leads"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "leads-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "clients": {
+  "name": "clients",
+  "title": "списки · /clients",
+  "kind": "screen",
+  "keys": [
+   "/clients"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "clients-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "visits": {
+  "name": "visits",
+  "title": "списки · /visits",
+  "kind": "screen",
+  "keys": [
+   "/visits"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "visits-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "plan": {
+  "name": "plan",
+  "title": "списки · /plan",
+  "kind": "screen",
+  "keys": [
+   "/plan"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "plan-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "triage": {
+  "name": "triage",
+  "title": "списки · /triage",
+  "kind": "screen",
+  "keys": [
+   "/triage"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "triage-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "inbox": {
+  "name": "inbox",
+  "title": "списки · /inbox",
+  "kind": "screen",
+  "keys": [
+   "/inbox"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "inbox-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "messages": {
+  "name": "messages",
+  "title": "списки · /messages",
+  "kind": "screen",
+  "keys": [
+   "/messages"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "messages-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money": {
+  "name": "money",
+  "title": "списки · /money",
+  "kind": "screen",
+  "keys": [
+   "/money"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "finance": {
+  "name": "finance",
+  "title": "списки · /finance",
+  "kind": "screen",
+  "keys": [
+   "/finance"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "finance-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "payments": {
+  "name": "payments",
+  "title": "списки · /payments",
+  "kind": "screen",
+  "keys": [
+   "/payments"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "payments-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "payments-index": {
+  "name": "payments-index",
+  "title": "списки · /payments/index",
+  "kind": "screen",
+  "keys": [
+   "/payments/index"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "такого адреса нет: список оплат — /payments (снят)"
+ },
+ "tasks": {
+  "name": "tasks",
+  "title": "списки · /tasks",
+  "kind": "screen",
+  "keys": [
+   "/tasks"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "tasks-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "team": {
+  "name": "team",
+  "title": "списки · /team",
+  "kind": "screen",
+  "keys": [
+   "/team"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "team-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "suppliers": {
+  "name": "suppliers",
+  "title": "списки · /suppliers",
+  "kind": "screen",
+  "keys": [
+   "/suppliers"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "suppliers-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "supplier-hd": {
+  "name": "supplier-hd",
+  "title": "списки · /suppliers/sup-hd",
+  "kind": "screen",
+  "keys": [
+   "/suppliers/sup-hd"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "supplier-hd-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "reports": {
+  "name": "reports",
+  "title": "списки · /reports",
+  "kind": "screen",
+  "keys": [
+   "/reports"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "reports-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-cat-total": {
+  "name": "report-cat-total",
+  "title": "списки · /reports/rpt-cat-total",
+  "kind": "screen",
+  "keys": [
+   "/reports/rpt-cat-total"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "это не id отчёта (открывает «Такого отчёта нет»): отчёты сняты по настоящим id"
+ },
+ "figures-owed": {
+  "name": "figures-owed",
+  "title": "списки · /figures/owed",
+  "kind": "screen",
+  "keys": [
+   "/figures/owed"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "figures-owed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "figures-signed": {
+  "name": "figures-signed",
+  "title": "списки · /figures/signed",
+  "kind": "screen",
+  "keys": [
+   "/figures/signed"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "figures-signed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "search": {
+  "name": "search",
+  "title": "списки · /search",
+  "kind": "screen",
+  "keys": [
+   "/search"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "search-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "notifications": {
+  "name": "notifications",
+  "title": "списки · /notifications",
+  "kind": "screen",
+  "keys": [
+   "/notifications"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "notifications-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "calls": {
+  "name": "calls",
+  "title": "списки · /calls",
+  "kind": "screen",
+  "keys": [
+   "/calls"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "calls-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "trash": {
+  "name": "trash",
+  "title": "списки · /trash",
+  "kind": "screen",
+  "keys": [
+   "/trash"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "такого адреса в приложении нет: корзина — /settings/trash (снята)"
+ },
+ "settings-trash": {
+  "name": "settings-trash",
+  "title": "списки · /settings/trash",
+  "kind": "screen",
+  "keys": [
+   "/settings/trash"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-trash-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "more": {
+  "name": "more",
+  "title": "настройки · /more",
+  "kind": "screen",
+  "keys": [
+   "/more"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings": {
+  "name": "settings",
+  "title": "настройки · /settings",
+  "kind": "screen",
+  "keys": [
+   "/settings"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-profile": {
+  "name": "settings-profile",
+  "title": "настройки · /settings/profile",
+  "kind": "screen",
+  "keys": [
+   "/settings/profile"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-profile-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "settings-delete-account": {
+  "name": "settings-delete-account",
+  "title": "настройки · /settings/delete-account",
+  "kind": "screen",
+  "keys": [
+   "/settings/delete-account"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "settings-delete-account-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "design-system": {
+  "name": "design-system",
+  "title": "настройки · /settings/design-system",
+  "kind": "screen",
+  "keys": [
+   "/settings/design-system"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "design-system-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "design-system-index": {
+  "name": "design-system-index",
+  "title": "настройки · /settings/design-system/index",
+  "kind": "screen",
+  "keys": [
+   "/settings/design-system/index"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "design-system-index-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company": {
+  "name": "company",
+  "title": "настройки · /company",
+  "kind": "screen",
+  "keys": [
+   "/company"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-checklists": {
+  "name": "company-checklists",
+  "title": "настройки · /company/checklists",
+  "kind": "screen",
+  "keys": [
+   "/company/checklists"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-checklists-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-checklist-tpl-job": {
+  "name": "company-checklist-tpl-job",
+  "title": "настройки · /company/checklist/tpl-job",
+  "kind": "screen",
+  "keys": [
+   "/company/checklist/tpl-job"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-checklist-tpl-job-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-intake": {
+  "name": "company-intake",
+  "title": "настройки · /company/intake",
+  "kind": "screen",
+  "keys": [
+   "/company/intake"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-intake-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-intake-thumbtack": {
+  "name": "company-intake-thumbtack",
+  "title": "настройки · /company/intake/thumbtack",
+  "kind": "screen",
+  "keys": [
+   "/company/intake/thumbtack"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-intake-thumbtack-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-leads": {
+  "name": "company-leads",
+  "title": "настройки · /company/leads",
+  "kind": "screen",
+  "keys": [
+   "/company/leads"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-leads-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-modules": {
+  "name": "company-modules",
+  "title": "настройки · /company/modules",
+  "kind": "screen",
+  "keys": [
+   "/company/modules"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-modules-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-module-gutters": {
+  "name": "company-module-gutters",
+  "title": "настройки · /company/modules/gutters",
+  "kind": "screen",
+  "keys": [
+   "/company/modules/gutters"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-module-gutters-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-payments": {
+  "name": "company-payments",
+  "title": "настройки · /company/payments",
+  "kind": "screen",
+  "keys": [
+   "/company/payments"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-payments-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-schedule": {
+  "name": "company-schedule",
+  "title": "настройки · /company/schedule",
+  "kind": "screen",
+  "keys": [
+   "/company/schedule"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-schedule-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-profile": {
+  "name": "company-section-profile",
+  "title": "настройки · /company/profile",
+  "kind": "screen",
+  "keys": [
+   "/company/profile"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-profile-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-address": {
+  "name": "company-section-address",
+  "title": "настройки · /company/address",
+  "kind": "screen",
+  "keys": [
+   "/company/address"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-address-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-contacts": {
+  "name": "company-section-contacts",
+  "title": "настройки · /company/contacts",
+  "kind": "screen",
+  "keys": [
+   "/company/contacts"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-contacts-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-licenses": {
+  "name": "company-section-licenses",
+  "title": "настройки · /company/licenses",
+  "kind": "screen",
+  "keys": [
+   "/company/licenses"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-licenses-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-insurance": {
+  "name": "company-section-insurance",
+  "title": "настройки · /company/insurance",
+  "kind": "screen",
+  "keys": [
+   "/company/insurance"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-insurance-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-brand": {
+  "name": "company-section-brand",
+  "title": "настройки · /company/brand",
+  "kind": "screen",
+  "keys": [
+   "/company/brand"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-brand-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-trades": {
+  "name": "company-section-trades",
+  "title": "настройки · /company/trades",
+  "kind": "screen",
+  "keys": [
+   "/company/trades"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-trades-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "company-section-documents": {
+  "name": "company-section-documents",
+  "title": "настройки · /company/documents",
+  "kind": "screen",
+  "keys": [
+   "/company/documents"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "company-section-documents-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-sign-in": {
+  "name": "auth-sign-in",
+  "title": "вход · /auth/sign-in",
+  "kind": "screen",
+  "keys": [
+   "/auth/sign-in"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-sign-in-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-company": {
+  "name": "auth-company",
+  "title": "вход · /auth/company",
+  "kind": "screen",
+  "keys": [
+   "/auth/company"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-company-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-invite-no-token": {
+  "name": "auth-invite-no-token",
+  "title": "вход · /auth/invite?token=zzz-no-token",
+  "kind": "screen",
+  "keys": [
+   "/auth/invite?token=zzz-no-token"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-invite-no-token-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-trade": {
+  "name": "auth-trade",
+  "title": "вход · /auth/trade",
+  "kind": "screen",
+  "keys": [
+   "/auth/trade"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-trade-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-terms": {
+  "name": "auth-terms",
+  "title": "вход · /auth/terms",
+  "kind": "screen",
+  "keys": [
+   "/auth/terms"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-terms-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "auth-callback": {
+  "name": "auth-callback",
+  "title": "вход · /auth/callback",
+  "kind": "screen",
+  "keys": [
+   "/auth/callback"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "auth-callback-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "help": {
+  "name": "help",
+  "title": "вход · /help",
+  "kind": "screen",
+  "keys": [
+   "/help"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "legal-privacy": {
+  "name": "legal-privacy",
+  "title": "вход · /legal/privacy",
+  "kind": "screen",
+  "keys": [
+   "/legal/privacy"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "legal-privacy-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "legal-terms": {
+  "name": "legal-terms",
+  "title": "вход · /legal/terms",
+  "kind": "screen",
+  "keys": [
+   "/legal/terms"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "legal-terms-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "legal-missing": {
+  "name": "legal-missing",
+  "title": "вход · /legal/zzz",
+  "kind": "screen",
+  "keys": [
+   "/legal/zzz"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "legal-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "messages-customer": {
+  "name": "messages-customer",
+  "title": "сообщения · /messages/customer",
+  "kind": "screen",
+  "keys": [
+   "/messages/customer"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "messages-customer-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "messages-email": {
+  "name": "messages-email",
+  "title": "сообщения · /messages/email",
+  "kind": "screen",
+  "keys": [
+   "/messages/email"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "messages-email-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "messages-sms": {
+  "name": "messages-sms",
+  "title": "сообщения · /messages/sms",
+  "kind": "screen",
+  "keys": [
+   "/messages/sms"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "messages-sms-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-estimate-link-missing": {
+  "name": "client-estimate-link-missing",
+  "title": "клиентские · /p/zzz-no-token",
+  "kind": "screen",
+  "keys": [
+   "/p/zzz-no-token"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-estimate-link-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-form-link-missing": {
+  "name": "client-form-link-missing",
+  "title": "клиентские · /f/zzz-no-token",
+  "kind": "screen",
+  "keys": [
+   "/f/zzz-no-token"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-form-link-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-draw": {
+  "name": "gutters-draw",
+  "title": "gutters · /module/gutters/draw",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/draw"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-draw-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-list": {
+  "name": "gutters-list",
+  "title": "gutters · /module/gutters/list",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/list"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-list-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-bench": {
+  "name": "gutters-bench",
+  "title": "gutters · /module/gutters/bench",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/bench"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "экран замера скорости есть только в сборке разработчика (Expo Go), в вебе адреса нет (module.ts)"
+ },
+ "gutters-measurements": {
+  "name": "gutters-measurements",
+  "title": "gutters · /module/gutters/measurements",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/measurements"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "такого экрана у модуля нет: список замеров — /module/gutters/list (снят)"
+ },
+ "not-found": {
+  "name": "not-found",
+  "title": "служебные · /zzz-no-such-route",
+  "kind": "screen",
+  "keys": [
+   "/zzz-no-such-route"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "not-found-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-owed": {
+  "name": "report-owed",
+  "title": "списки · /reports/owed",
+  "kind": "screen",
+  "keys": [
+   "/reports/owed"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "report-owed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-collected": {
+  "name": "report-collected",
+  "title": "списки · /reports/collected",
+  "kind": "screen",
+  "keys": [
+   "/reports/collected"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "report-collected-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-sales": {
+  "name": "report-sales",
+  "title": "списки · /reports/sales",
+  "kind": "screen",
+  "keys": [
+   "/reports/sales"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "report-sales-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-sources": {
+  "name": "report-sources",
+  "title": "списки · /reports/sources",
+  "kind": "screen",
+  "keys": [
+   "/reports/sources"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "report-sources-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "report-categories": {
+  "name": "report-categories",
+  "title": "списки · /reports/categories",
+  "kind": "screen",
+  "keys": [
+   "/reports/categories"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "report-categories-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-files-c1": {
+  "name": "client-files-c1",
+  "title": "записи · /client/files/c1",
+  "kind": "screen",
+  "keys": [
+   "/client/files/c1"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "client-files-c1-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-view": {
+  "name": "gutters-view",
+  "title": "gutters · /module/gutters/view",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/view"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-view-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-start": {
+  "name": "gutters-start",
+  "title": "gutters · /module/gutters/start",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/start"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-start-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-new": {
+  "name": "gutters-new",
+  "title": "gutters · /module/gutters/new",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/new"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-prices": {
+  "name": "gutters-prices",
+  "title": "gutters · /module/gutters/prices",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/prices"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-prices-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings": {
+  "name": "gutters-settings",
+  "title": "gutters · /module/gutters/settings",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/settings"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-gutter": {
+  "name": "gutters-settings-gutter",
+  "title": "gutters · /module/gutters/settings-gutter",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/settings-gutter"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-gutter-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-downspout": {
+  "name": "gutters-settings-downspout",
+  "title": "gutters · /module/gutters/settings-downspout",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/settings-downspout"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-downspout-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "gutters-settings-hangers": {
+  "name": "gutters-settings-hangers",
+  "title": "gutters · /module/gutters/settings-hangers",
+  "kind": "screen",
+  "keys": [
+   "/module/gutters/settings-hangers"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "gutters-settings-hangers-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

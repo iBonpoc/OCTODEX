@@ -1,0 +1,35 @@
+app/(tabs)/leads.tsx:210	ask	/leads	«Удалить лиды: {n}?»
+app/company/[section].tsx:140	ask	/company/[section]	«Применить наценку {pct}?»
+app/company/modules/[key].tsx:48	ask	/company/modules/[key]	«Отключить модуль «{name}»?»
+app/job/[id].tsx:293	ask	/job/[id]	«Завершить, не согласовав изменения заказа?»
+app/purchase-order/[id].tsx:434	ask	/purchase-order/[id] · окно: Sheet «Отметить получение»	«Пришло больше, чем заказано»
+features/client/ClientCard.tsx:180	ask	/client/[id]	«В архив»
+features/comms/dial.ts:23	ask	/client/[id] /client/files/[id] /clients (+8)	
+features/comms/dial.ts:37	ask	/client/[id] /client/files/[id] /clients (+8)	
+features/comms/dial.ts:62	ask	/client/[id] /client/files/[id] /clients (+8)	
+features/estimate/EstimateBuilder.tsx:1413	ask	/estimate/new	«Отменить изменения?»
+features/estimate/EstimateBuilder.tsx:1421	ask	/estimate/new	«Отменить изменения?»
+features/estimate/EstimateBuilder.tsx:1437	ask	/estimate/new	«Вернуть как было при открытии?»
+features/estimate/EstimateBuilder.tsx:1466	ask	/estimate/new	«Удалить смету?»
+features/estimate/EstimateBuilder.tsx:1493	ask	/estimate/new	«Сохранить изменения?»
+features/estimate/EstimateBuilder.tsx:1526	ask	/estimate/new	«Смета уже подписана»
+features/estimate/EstimateBuilder.tsx:1531	ask	/estimate/new	«Смета удалена»
+features/estimate/EstimateBuilder.tsx:1559	ask	/estimate/new	«Клиент уже подписал»
+features/estimate/EstimateBuilder.tsx:1586	ask	/estimate/new	«Сохранить смету в минус?»
+features/estimate/EstimateBuilder.tsx:1881	ask	/estimate/new	«Смета уже подписана» / «Клиент уже подписал»
+features/invoice/VoidInvoice.tsx:59	ask	/client/[id] /client/files/[id] /clients (+9)	«Аннулировать счёт»
+features/lead/LeadCard.tsx:658	confirmRefused	/lead/[id] /leads	his
+features/lead/useLeadMatch.tsx:31	ask	/estimate/new /lead/[id] /leads (+1)	«Привязать лид к клиенту {name}?»
+features/lead/useLeadMatch.tsx:75	confirmRefused	/estimate/new /lead/[id] /leads (+1)	c
+features/payments/PayWaysEditor.tsx:69	ask	/company/[section] · окно: Menu (без заголовка)	«Удалить «{name}»?»
+features/showcase/Windows.tsx:113	ask	без адреса: features/showcase/Windows.tsx	«Отменить изменения?»
+features/showcase/Windows.tsx:122	ask	без адреса: features/showcase/Windows.tsx	«Клиент подписал смету — до ваших правок»
+features/signedMeanwhileModel.ts:71	ask	/estimate/[id] /estimates /settings/profile (+1)	q
+features/ThumbtackScreen.tsx:197	ask	/company/intake/[provider]	«Создать новую ссылку вместо …{tail}?»
+features/trash.ts:144	ask	/ /_layout /auth/callback (+73)	
+modules/gutters/draw/DrawScreen.tsx:1510	askWin	без адреса: modules/gutters/draw/DrawScreen.tsx	«Сохранить изменения?»
+modules/gutters/draw/DrawScreen.tsx:1656	askWin	без адреса: modules/gutters/draw/DrawScreen.tsx	«Сохранить изменения?»
+modules/gutters/draw/DrawScreen.tsx:2332	askWin	без адреса: modules/gutters/draw/DrawScreen.tsx	askWalls(t)
+modules/gutters/list/NewScreen.tsx:103	ask	без адреса: modules/gutters/list/NewScreen.tsx	
+modules/gutters/list/NewScreen.tsx:104	ask	без адреса: modules/gutters/list/NewScreen.tsx	newMeasurementOf(db, { lead: id })
+ui/overlays.tsx:836	ask	общий компонент (везде, где вызван) · окно: Modal (без заголовка)	

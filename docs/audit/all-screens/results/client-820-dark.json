@@ -1,0 +1,41 @@
+{
+ "client-p-estimate": {
+  "name": "client-p-estimate",
+  "title": "Клиент /p/ · смета",
+  "kind": "client",
+  "keys": [
+   "/p/[token]"
+  ],
+  "width": 820,
+  "theme": "dark",
+  "file": "client-p-estimate-820-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-sign-open": {
+  "name": "client-p-sign-open",
+  "title": "Клиент /p/ · согласие включено, поле подписи, кнопка выключена",
+  "kind": "state",
+  "keys": [
+   "/p/[token] (подпись)"
+  ],
+  "width": 820,
+  "theme": "dark",
+  "file": "client-p-sign-open-820-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "client-p-pdf": {
+  "name": "client-p-pdf",
+  "title": "Клиент /p/ · окно «PDF»",
+  "kind": "pdf",
+  "keys": [
+   "/p/[token] PDF"
+  ],
+  "width": 820,
+  "theme": "dark",
+  "file": "client-p-pdf-820-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

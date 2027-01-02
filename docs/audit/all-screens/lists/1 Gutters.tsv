@@ -1,0 +1,23 @@
+modules/gutters/draw/ChecksSheet.tsx:120	Sheet	без адреса: modules/gutters/draw/ChecksSheet.tsx · окно: Sheet t(k("title"))	t(k("title"))	по умолчанию
+modules/gutters/draw/DrawScreen.tsx:2914	?	?		
+modules/gutters/draw/DrawScreen.tsx:2930	?	?		
+modules/gutters/draw/DrawScreen.tsx:3074	?	?		
+modules/gutters/draw/DrawScreen.tsx:3090	?	?		
+modules/gutters/draw/DrawScreen.tsx:3117	?	?		
+modules/gutters/draw/DrawScreen.tsx:3136	?	?		
+modules/gutters/draw/DrawScreen.tsx:3138	?	?		
+modules/gutters/draw/InputWindow.tsx:61	Sheet	без адреса: modules/gutters/draw/InputWindow.tsx · окно: Sheet (без заголовка)		по умолчанию
+modules/gutters/draw/LinkSheet.tsx:150	Sheet	без адреса: modules/gutters/draw/LinkSheet.tsx · окно: Sheet «Адрес клиента {name}» / «Выберите клиента» / «Привязать замер»	«Адрес клиента {name}» / «Выберите клиента» / «Привязать замер»	по умолчанию
+modules/gutters/draw/NewDrawingAsk.tsx:45	Sheet	без адреса: modules/gutters/draw/NewDrawingAsk.tsx · окно: Sheet «Новый чертёж»	«Новый чертёж»	по умолчанию
+modules/gutters/draw/OpenChoicesSheet.tsx:39	Sheet	без адреса: modules/gutters/draw/OpenChoicesSheet.tsx · окно: Sheet «Не выбрано»	«Не выбрано»	по умолчанию
+modules/gutters/draw/PlanSource.tsx:42	Sheet	без адреса: modules/gutters/draw/PlanSource.tsx · окно: Sheet «Обвести по фото»	«Обвести по фото»	по умолчанию
+modules/gutters/draw/SameSheet.tsx:34	Sheet	без адреса: modules/gutters/draw/SameSheet.tsx · окно: Sheet t(k("sameTitle"))	t(k("sameTitle"))	по умолчанию
+modules/gutters/list/NewScreen.tsx:109	Sheet	без адреса: modules/gutters/list/NewScreen.tsx · окно: Sheet «По какому адресу?»	«По какому адресу?»	по умолчанию
+modules/gutters/prices/PricesScreen.tsx:305	Sheet	без адреса: modules/gutters/prices/PricesScreen.tsx · окно: Sheet bindFor ? nameOf(bindFor.part) : ""	bindFor ? nameOf(bindFor.part) : ""	по умолчанию
+modules/gutters/prices/SupplierGroups.tsx:161	Sheet	без адреса: modules/gutters/prices/SupplierGroups.tsx · окно: Sheet ask ? tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }) : ""	ask ? tn("mod.gutters.sup.askOwn", ask.own, { name: ask.s.name }) : ""	по умолчанию
+modules/gutters/prices/TransitionSheet.tsx:55	Sheet	без адреса: modules/gutters/prices/TransitionSheet.tsx · окно: Sheet t(k("title"))	t(k("title"))	по умолчанию
+modules/gutters/settings/HangersPage.tsx:62	Sheet	без адреса: modules/gutters/settings/HangersPage.tsx · окно: Sheet open ? t(a(`k.${open}`)) : ""	open ? t(a(`k.${open}`)) : ""	по умолчанию
+modules/gutters/settings/MorePage.tsx:71	Sheet	без адреса: modules/gutters/settings/MorePage.tsx · окно: Sheet t(v2("joints"))	t(v2("joints"))	по умолчанию
+modules/gutters/settings/useGutterSettings.tsx:202	Sheet	без адреса: modules/gutters/settings/useGutterSettings.tsx · окно: Sheet title	title	по умолчанию
+modules/gutters/view/DeleteMeasurementSheet.tsx:27	Sheet	без адреса: modules/gutters/view/DeleteMeasurementSheet.tsx · окно: Sheet «Удалить замер?»	«Удалить замер?»	по умолчанию
+modules/gutters/view/ViewScreen.tsx:747	Sheet	без адреса: modules/gutters/view/ViewScreen.tsx · окно: Sheet «Документы бригады»	«Документы бригады»	по умолчанию

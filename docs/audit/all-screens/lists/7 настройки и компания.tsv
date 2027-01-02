@@ -1,0 +1,18 @@
+app/company/checklist/[id].tsx:198	?	?		
+app/company/intake.tsx:226	?	?		
+app/company/intake.tsx:235	?	?		
+app/company/intake.tsx:250	Sheet	/company/intake · окно: Sheet «Новый ключ» / «Сменить ссылку»	«Новый ключ» / «Сменить ссылку»	по умолчанию
+app/settings/delete-account.tsx:234	?	?		
+app/settings/delete-account.tsx:252	?	?		
+app/team.tsx:138	?	?		
+app/team.tsx:180	?	?		
+app/team.tsx:253	?	?		
+app/team.tsx:342	?	?		
+features/CompanySwitcher.tsx:137	?	?		
+features/PhotoSourceSheet.tsx:15	?	?		
+features/ServiceCategoryPicker.tsx:207	?	?		
+features/cameraAccess.tsx:62	?	?		
+nav/ClosedCompanyNotice.tsx:43	?	?		
+nav/RemovedCompanyNotice.tsx:50	?	?		
+ui/peopleField.tsx:224	Sheet	общий компонент (везде, где вызван) · окно: Sheet label	label	по умолчанию
+ui/statusMenu.tsx:122	Sheet	общий компонент (везде, где вызван) · окно: Sheet title	title	по умолчанию

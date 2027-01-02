@@ -1,0 +1,19 @@
+app/estimate/new.tsx:2254	?	?		
+app/estimate/new.tsx:2312	?	?		
+app/estimate/new.tsx:2333	?	?		
+app/estimate/new.tsx:2346	?	?		
+app/estimate/templates.tsx:147	?	?		
+features/ContractStatement.tsx:287	?	?		
+features/EstimateCard.tsx:1256	?	?		
+features/EstimateCard.tsx:1707	?	?		
+features/EstimateCard.tsx:225	?	?		
+features/EstimateConflictSheet.tsx:47	Sheet	/estimate/[id] /estimate/new /estimates (+2) · окно: Sheet x?.title	x?.title	по умолчанию
+features/EstimateReasonSheet.tsx:38	?	?		
+features/SignedCopy.tsx:166	Sheet	/change-order/[id] /estimate/[id] /estimates · окно: Sheet «Отправить клиенту копию»	«Отправить клиенту копию»	по умолчанию
+features/estimate/LinkedQtySheet.tsx:31	Sheet	/estimate/new · окно: Sheet t(ask.titleKey)	t(ask.titleKey)	по умолчанию
+features/estimate/NotesTermsView.tsx:89	Sheet	/company/[section] /estimate/new · окно: Sheet «Условия» / «Примечания»	«Условия» / «Примечания»	по умолчанию
+features/estimate/OptionsCard.tsx:168	?	?		
+features/estimate/OptionsCard.tsx:191	?	?		
+features/estimatePickers.tsx:43	Sheet	/catalog /catalog/[id] /estimate/new (+2) · окно: Sheet «Из каталога»	«Из каталога»	по умолчанию
+features/lead/matchQuestion.tsx:182	?	?		
+ui/pickerSheet.tsx:145	?	?		

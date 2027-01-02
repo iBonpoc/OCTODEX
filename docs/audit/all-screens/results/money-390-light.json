@@ -1,0 +1,41 @@
+{
+ "money-est-catalog-empty": {
+  "name": "money-est-catalog-empty",
+  "title": "Редактор сметы · «Из каталога», каталог пуст",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/new.tsx:2254"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "money-est-catalog-empty-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-var-help": {
+  "name": "money-var-help",
+  "title": "Редактор сметы · «?» как работают варианты",
+  "kind": "help",
+  "keys": [
+   "features/estimate/OptionsCard.tsx:168"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "money-var-help-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-picker-sheet": {
+  "name": "money-picker-sheet",
+  "title": "Редактор сметы · выбор позиции из каталога (общий список выбора)",
+  "kind": "selector",
+  "keys": [
+   "ui/pickerSheet.tsx:145"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "money-picker-sheet-390-light.png",
+  "status": "снято",
+  "note": ""
+ }
+}

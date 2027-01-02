@@ -1,0 +1,41 @@
+{
+ "work-co-sign": {
+  "name": "work-co-sign",
+  "title": "Изменение заказа · подпись клиента",
+  "kind": "sheet",
+  "keys": [
+   "app/change-order/[id].tsx:314"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "work-co-sign-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-catalog-help": {
+  "name": "work-catalog-help",
+  "title": "Позиция каталога · «?»",
+  "kind": "help",
+  "keys": [
+   "ui/overlays.tsx:1215"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "work-catalog-help-390-light.png",
+  "status": "снято",
+  "note": ""
+ },
+ "work-select-sheet": {
+  "name": "work-select-sheet",
+  "title": "Поставщик · условия оплаты (поле выбора окном)",
+  "kind": "selector",
+  "keys": [
+   "ui/selectField.tsx:203"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "work-select-sheet-390-light.png",
+  "status": "снято",
+  "note": ""
+ }
+}

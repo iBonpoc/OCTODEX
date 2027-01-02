@@ -1,0 +1,2576 @@
+{
+ "menus-help-today": {
+  "name": "menus-help-today",
+  "title": "Главная · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/today.tsx:114"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-today-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-today-attention": {
+  "name": "menus-help-today-attention",
+  "title": "Главная · блок «Требует действия» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/today.tsx:115"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-today-attention-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-today-crews": {
+  "name": "menus-help-today-crews",
+  "title": "Главная · блок «Сегодня у бригад» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/today.tsx:116"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-today-crews-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-leads": {
+  "name": "menus-help-leads",
+  "title": "Лиды · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/leads.tsx:74"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-leads-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-leads-action": {
+  "name": "menus-help-leads-action",
+  "title": "Лиды · группа «Нужно действие» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/leads.tsx:76"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-leads-action-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-leads-work": {
+  "name": "menus-help-leads-work",
+  "title": "Лиды · группа «В работе» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/leads.tsx:77"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-leads-work-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-clients": {
+  "name": "menus-help-clients",
+  "title": "Клиенты · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/clients.tsx:44"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-clients-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-visits": {
+  "name": "menus-help-visits",
+  "title": "Выезды (мастер) · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/visits.tsx:44"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-visits-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-visits-rest": {
+  "name": "menus-help-visits-rest",
+  "title": "Выезды · «Ещё сегодня» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/visits.tsx:45"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-visits-rest-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-plan": {
+  "name": "menus-help-plan",
+  "title": "Расписание · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/plan.tsx:42"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-plan-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-triage": {
+  "name": "menus-help-triage",
+  "title": "Требует действия · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/triage.tsx:34"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-triage-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-messages": {
+  "name": "menus-help-messages",
+  "title": "Сообщения · «?»",
+  "kind": "help",
+  "keys": [
+   "features/comms/MessagesScreen.tsx:18"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-messages-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-calls": {
+  "name": "menus-help-calls",
+  "title": "Сообщения · Звонки · «?»",
+  "kind": "help",
+  "keys": [
+   "features/comms/CommsScreen.tsx:34"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-calls-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-thread": {
+  "name": "menus-help-thread",
+  "title": "Переписка · «?»",
+  "kind": "help",
+  "keys": [
+   "app/messages/[key].tsx:19"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-thread-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-invoices": {
+  "name": "menus-help-invoices",
+  "title": "Деньги · Счета · «?»",
+  "kind": "help",
+  "keys": [
+   "app/invoice/index.tsx:57"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-invoices-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-estimates": {
+  "name": "menus-help-estimates",
+  "title": "Деньги · Сметы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/estimates.tsx:25"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-estimates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-payments": {
+  "name": "menus-help-payments",
+  "title": "Деньги · Оплаты · «?»",
+  "kind": "help",
+  "keys": [
+   "app/payments/index.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-payments-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-tasks": {
+  "name": "menus-help-tasks",
+  "title": "Задачи · «?»",
+  "kind": "help",
+  "keys": [
+   "app/tasks.tsx:38"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-tasks-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-jobs": {
+  "name": "menus-help-jobs",
+  "title": "Работы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/jobs.tsx:44"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-jobs-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-lead": {
+  "name": "menus-help-lead",
+  "title": "Карточка лида · «?»",
+  "kind": "help",
+  "keys": [
+   "features/lead/LeadCard.tsx:110"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-lead-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-client": {
+  "name": "menus-help-client",
+  "title": "Карточка клиента · «?»",
+  "kind": "help",
+  "keys": [
+   "features/client/ClientCard.tsx:79"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-client-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-job": {
+  "name": "menus-help-job",
+  "title": "Карточка работы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/job/[id].tsx:118"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-job-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-visit": {
+  "name": "menus-help-visit",
+  "title": "Карточка выезда · «?»",
+  "kind": "help",
+  "keys": [
+   "app/visit/[id].tsx:98"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-visit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-estimate": {
+  "name": "menus-help-estimate",
+  "title": "Карточка сметы · «?»",
+  "kind": "help",
+  "keys": [
+   "features/EstimateCard.tsx:282"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-estimate-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-invoice": {
+  "name": "menus-help-invoice",
+  "title": "Карточка счёта · «?»",
+  "kind": "help",
+  "keys": [
+   "features/invoice/InvoiceCard.tsx:83",
+   "app/invoice/[id].tsx:21"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-invoice-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-receipt": {
+  "name": "menus-help-receipt",
+  "title": "Чек · «?»",
+  "kind": "help",
+  "keys": [
+   "app/receipt/[id].tsx:40"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-receipt-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-po": {
+  "name": "menus-help-po",
+  "title": "Заказ поставщику · «?»",
+  "kind": "help",
+  "keys": [
+   "app/purchase-order/[id].tsx:76"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-po-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-expense": {
+  "name": "menus-help-expense",
+  "title": "Расход · «?»",
+  "kind": "help",
+  "keys": [
+   "app/expense/[id].tsx:39",
+   "app/expense/[id].tsx:63"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-expense-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-property": {
+  "name": "menus-help-property",
+  "title": "Объект (адрес) · «?»",
+  "kind": "help",
+  "keys": [
+   "app/property/[id].tsx:60"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-property-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-more": {
+  "name": "menus-help-more",
+  "title": "Ещё · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/more.tsx:36"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-search": {
+  "name": "menus-help-search",
+  "title": "Поиск · «?»",
+  "kind": "help",
+  "keys": [
+   "app/search.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-search-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-notifications": {
+  "name": "menus-help-notifications",
+  "title": "Уведомления · «?»",
+  "kind": "help",
+  "keys": [
+   "app/notifications.tsx:17"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-notifications-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-figures": {
+  "name": "menus-help-figures",
+  "title": "Суммы (расшифровка) · «?»",
+  "kind": "help",
+  "keys": [
+   "app/figures/[metric].tsx:31"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-figures-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-support": {
+  "name": "menus-help-support",
+  "title": "Помощь и поддержка · «?»",
+  "kind": "help",
+  "keys": [
+   "app/help.tsx:22"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-support-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-delete-account": {
+  "name": "menus-help-delete-account",
+  "title": "Удаление аккаунта · «?»",
+  "kind": "help",
+  "keys": [
+   "app/settings/delete-account.tsx:29"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-delete-account-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-trash": {
+  "name": "menus-help-trash",
+  "title": "Корзина · «?»",
+  "kind": "help",
+  "keys": [
+   "app/settings/trash.tsx:33"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-trash-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-profile": {
+  "name": "menus-help-profile",
+  "title": "Профиль и настройки · «?»",
+  "kind": "help",
+  "keys": [
+   "app/settings/profile.tsx:33"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-profile-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-checklists": {
+  "name": "menus-help-checklists",
+  "title": "Компания · Чек-листы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/checklists.tsx:28"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-checklists-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-checklist": {
+  "name": "menus-help-checklist",
+  "title": "Компания · Чек-лист · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/checklist/[id].tsx:56"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-checklist-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-intake": {
+  "name": "menus-help-intake",
+  "title": "Компания · Приём заявок · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/intake.tsx:38"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-intake-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-leads-who": {
+  "name": "menus-help-leads-who",
+  "title": "Компания · Кому лиды · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/leads.tsx:26"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-leads-who-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-thumbtack": {
+  "name": "menus-help-thumbtack",
+  "title": "Компания · Thumbtack · «?»",
+  "kind": "help",
+  "keys": [
+   "features/ThumbtackScreen.tsx:52"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-thumbtack-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-schedule": {
+  "name": "menus-help-schedule",
+  "title": "Компания · Рабочие часы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/schedule.tsx:35"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-schedule-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-modules": {
+  "name": "menus-help-modules",
+  "title": "Компания · Модули · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/modules.tsx:20"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-modules-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-module": {
+  "name": "menus-help-module",
+  "title": "Компания · Модуль Gutters · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/modules/[key].tsx:28"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-module-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-company": {
+  "name": "menus-help-company",
+  "title": "Компания · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/index.tsx:18"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-company-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-company-payments": {
+  "name": "menus-help-company-payments",
+  "title": "Компания · Онлайн-оплата · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/payments.tsx:27"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "«?» стоит только на облачном экране (Stripe на сервере); в демо вместо него заглушка «работает в облачном аккаунте», нужна настоящая база"
+ },
+ "menus-help-company-documents": {
+  "name": "menus-help-company-documents",
+  "title": "Компания · Сметы и оплата · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/[section].tsx:85"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-company-documents-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-co-estimates": {
+  "name": "menus-help-co-estimates",
+  "title": "Компания · Сметы и оплата · блок «Новые сметы» · «?» (с наценкой)",
+  "kind": "help",
+  "keys": [
+   "app/company/[section].tsx:331"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-co-estimates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-co-estimates-nocost": {
+  "name": "menus-help-co-estimates-nocost",
+  "title": "Компания · Сметы и оплата · блок «Новые сметы» без себестоимости · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/[section].tsx:333"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-co-estimates-nocost-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-co-payment": {
+  "name": "menus-help-co-payment",
+  "title": "Компания · Сметы и оплата · блок «Оплата от клиентов» · «?»",
+  "kind": "help",
+  "keys": [
+   "app/company/[section].tsx:403"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-co-payment-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-co-payways": {
+  "name": "menus-help-co-payways",
+  "title": "Компания · Сметы и оплата · способы оплаты · «?»",
+  "kind": "help",
+  "keys": [
+   "features/payments/PayWaysEditor.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-co-payways-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-catalog": {
+  "name": "menus-help-catalog",
+  "title": "Каталог · «?»",
+  "kind": "help",
+  "keys": [
+   "app/catalog/index.tsx:29"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-catalog-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-catalog-item": {
+  "name": "menus-help-catalog-item",
+  "title": "Позиция каталога · «?»",
+  "kind": "help",
+  "keys": [
+   "app/catalog/[id].tsx:60"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-catalog-item-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-catalog-markup": {
+  "name": "menus-help-catalog-markup",
+  "title": "Позиция каталога · «?» у наценки · «?»",
+  "kind": "help",
+  "keys": [
+   "app/catalog/[id].tsx:313"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-catalog-markup-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-client-files": {
+  "name": "menus-help-client-files",
+  "title": "Файлы клиента · «?»",
+  "kind": "help",
+  "keys": [
+   "app/client/files/[id].tsx:19"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-client-files-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-client-import": {
+  "name": "menus-help-client-import",
+  "title": "Импорт клиентов · «?»",
+  "kind": "help",
+  "keys": [
+   "app/client/import.tsx:96"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-client-import-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-client-imports": {
+  "name": "menus-help-client-imports",
+  "title": "Импорты клиентов · «?»",
+  "kind": "help",
+  "keys": [
+   "app/client/imports.tsx:28"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-client-imports-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-supplier": {
+  "name": "menus-help-supplier",
+  "title": "Поставщик · «?»",
+  "kind": "help",
+  "keys": [
+   "app/suppliers/[id].tsx:40"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-supplier-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-report": {
+  "name": "menus-help-report",
+  "title": "Отчёт · «?»",
+  "kind": "help",
+  "keys": [
+   "app/reports/[id].tsx:29"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-report-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-reports": {
+  "name": "menus-help-reports",
+  "title": "Отчёты · «?»",
+  "kind": "help",
+  "keys": [
+   "app/reports/index.tsx:17"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-reports-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-credit-note": {
+  "name": "menus-help-credit-note",
+  "title": "Кредит-нота · «?»",
+  "kind": "help",
+  "keys": [
+   "app/credit-note/[id].tsx:38"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-credit-note-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-lead-new": {
+  "name": "menus-help-lead-new",
+  "title": "Новый лид · «?»",
+  "kind": "help",
+  "keys": [
+   "app/lead/new.tsx:39"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-lead-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-client-edit": {
+  "name": "menus-help-client-edit",
+  "title": "Новый клиент · «?»",
+  "kind": "help",
+  "keys": [
+   "app/client/edit.tsx:61"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-client-edit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-job-new": {
+  "name": "menus-help-job-new",
+  "title": "Новая работа · «?»",
+  "kind": "help",
+  "keys": [
+   "app/job/new.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-job-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-job-schedule": {
+  "name": "menus-help-job-schedule",
+  "title": "Расписание работы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/job/schedule.tsx:29"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-job-schedule-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-job-materials": {
+  "name": "menus-help-job-materials",
+  "title": "Материалы работы · «?»",
+  "kind": "help",
+  "keys": [
+   "app/job/plan.tsx:30"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-job-materials-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-estimate-templates": {
+  "name": "menus-help-estimate-templates",
+  "title": "Шаблоны смет · «?»",
+  "kind": "help",
+  "keys": [
+   "app/estimate/templates.tsx:34"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-estimate-templates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-estimate-signature": {
+  "name": "menus-help-estimate-signature",
+  "title": "Подпись компании · «?»",
+  "kind": "help",
+  "keys": [
+   "app/estimate/signature.tsx:23"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-estimate-signature-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-change-order": {
+  "name": "menus-help-change-order",
+  "title": "Изменение заказа · «?»",
+  "kind": "help",
+  "keys": [
+   "app/change-order/[id].tsx:61"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-change-order-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-expense-new": {
+  "name": "menus-help-expense-new",
+  "title": "Новый расход · «?»",
+  "kind": "help",
+  "keys": [
+   "app/expense/new.tsx:30"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-expense-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-team": {
+  "name": "menus-help-team",
+  "title": "Команда · «?»",
+  "kind": "help",
+  "keys": [
+   "app/team.tsx:39"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-team-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-money": {
+  "name": "menus-help-money",
+  "title": "Деньги (отчёт) · «?»",
+  "kind": "help",
+  "keys": [
+   "app/money.tsx:37"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-money-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-purchase-orders": {
+  "name": "menus-help-purchase-orders",
+  "title": "Закупки · «?»",
+  "kind": "help",
+  "keys": [
+   "app/purchase-orders/index.tsx:47"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-purchase-orders-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-suppliers": {
+  "name": "menus-help-suppliers",
+  "title": "Закупки · Поставщики · «?»",
+  "kind": "help",
+  "keys": [
+   "app/purchase-orders/index.tsx:123"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-suppliers-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-auth-company-markup": {
+  "name": "menus-help-auth-company-markup",
+  "title": "Новая компания · наценка · «?»",
+  "kind": "help",
+  "keys": [
+   "app/auth/company.tsx:62"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-auth-company-markup-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-today": {
+  "name": "menus-plus-today",
+  "title": "Главная · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/today.tsx:303",
+   "ui/templates/parts.tsx:28"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-today-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-leads": {
+  "name": "menus-plus-leads",
+  "title": "Лиды · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/leads.tsx:236"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-leads-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-clients": {
+  "name": "menus-plus-clients",
+  "title": "Клиенты · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/clients.tsx:169"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-clients-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-visits": {
+  "name": "menus-plus-visits",
+  "title": "Выезды (мастер) · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/visits.tsx:143"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-visits-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-plan": {
+  "name": "menus-plus-plan",
+  "title": "Расписание · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/plan.tsx:138"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-plan-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-triage": {
+  "name": "menus-plus-triage",
+  "title": "Требует действия · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/(tabs)/triage.tsx:152"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-triage-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-messages": {
+  "name": "menus-plus-messages",
+  "title": "Сообщения · «＋»",
+  "kind": "plus",
+  "keys": [
+   "features/comms/MessagesScreen.tsx:24"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-messages-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-calls": {
+  "name": "menus-plus-calls",
+  "title": "Сообщения · Звонки · «＋»",
+  "kind": "plus",
+  "keys": [
+   "features/comms/CommsScreen.tsx:48"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-calls-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-invoices": {
+  "name": "menus-plus-invoices",
+  "title": "Деньги · Счета · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/invoice/index.tsx:185"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-invoices-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-estimates": {
+  "name": "menus-plus-estimates",
+  "title": "Деньги · Сметы · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/estimates.tsx:64"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-estimates-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-payments": {
+  "name": "menus-plus-payments",
+  "title": "Деньги · Оплаты · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/payments/index.tsx:105"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-payments-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-tasks": {
+  "name": "menus-plus-tasks",
+  "title": "Задачи · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/tasks.tsx:94"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-tasks-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-lead": {
+  "name": "menus-plus-lead",
+  "title": "Карточка лида · «＋»",
+  "kind": "plus",
+  "keys": [
+   "features/lead/LeadCard.tsx:631"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-lead-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-client": {
+  "name": "menus-plus-client",
+  "title": "Карточка клиента · «＋»",
+  "kind": "plus",
+  "keys": [
+   "features/client/ClientCard.tsx:454"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-client-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-job": {
+  "name": "menus-plus-job",
+  "title": "Карточка работы · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/job/[id].tsx:961"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-job-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-plus-visit": {
+  "name": "menus-plus-visit",
+  "title": "Карточка выезда (мастер) · «＋»",
+  "kind": "plus",
+  "keys": [
+   "app/visit/[id].tsx:577"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-plus-visit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-lead": {
+  "name": "menus-more-lead",
+  "title": "Карточка лида · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/lead/LeadCard.tsx:629"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-lead-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-client": {
+  "name": "menus-more-client",
+  "title": "Карточка клиента · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/client/ClientCard.tsx:456"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-client-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-job": {
+  "name": "menus-more-job",
+  "title": "Карточка работы · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/job/[id].tsx:959"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-job-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-visit": {
+  "name": "menus-more-visit",
+  "title": "Карточка выезда · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/visit/[id].tsx:575"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-visit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-estimate": {
+  "name": "menus-more-estimate",
+  "title": "Карточка сметы · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/EstimateCard.tsx:237",
+   "features/EstimateCard.tsx:722"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-estimate-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-invoice": {
+  "name": "menus-more-invoice",
+  "title": "Карточка счёта · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/invoice/InvoiceCard.tsx:558"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-invoice-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-receipt": {
+  "name": "menus-more-receipt",
+  "title": "Чек · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/receipt/[id].tsx:122"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-receipt-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-po": {
+  "name": "menus-more-po",
+  "title": "Заказ поставщику · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/purchase-order/[id].tsx:675"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-po-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-expense": {
+  "name": "menus-more-expense",
+  "title": "Расход · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/expense/[id].tsx:118"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-expense-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-property": {
+  "name": "menus-more-property",
+  "title": "Объект (адрес) · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/property/[id].tsx:281"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-property-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-triage-later": {
+  "name": "menus-triage-later",
+  "title": "Требует действия · «Позже» (отложить до)",
+  "kind": "menu",
+  "keys": [
+   "app/(tabs)/triage.tsx:219"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-triage-later-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-client-add": {
+  "name": "menus-client-add",
+  "title": "Карточка клиента · «⌄» → «＋ Добавить»",
+  "kind": "menu",
+  "keys": [
+   "features/client/ClientSections.tsx:901"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-client-add-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-fold-add": {
+  "name": "menus-fold-add",
+  "title": "Карточка работы · «⌄» → «＋ Добавить»",
+  "kind": "menu",
+  "keys": [
+   "features/objectFold/ObjectFold.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-fold-add-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-est-add": {
+  "name": "menus-est-add",
+  "title": "Редактор сметы · «＋ Добавить»",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:2183"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-est-add-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-line-long": {
+  "name": "menus-line-long",
+  "title": "Редактор сметы · долгое нажатие на строку",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/LineRow.tsx:408"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-line-long-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-line-open": {
+  "name": "menus-line-open",
+  "title": "Редактор сметы · раскрытая строка, меню строки",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/LineRow.tsx:561"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-line-open-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-option-menu": {
+  "name": "menus-option-menu",
+  "title": "Редактор сметы · меню варианта",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/OptionsCard.tsx:168"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-option-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-section-menu": {
+  "name": "menus-section-menu",
+  "title": "Редактор сметы · «⋯» раздела",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/SectionHeader.tsx:112"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-section-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-section-loose-menu": {
+  "name": "menus-section-loose-menu",
+  "title": "Редактор сметы · «⋯» строк без раздела",
+  "kind": "menu",
+  "keys": [
+   "features/estimate/SectionHeader.tsx:159"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-section-loose-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-send-sheet": {
+  "name": "menus-send-sheet",
+  "title": "Смета · «Отправить клиенту» (списки действий)",
+  "kind": "sheet",
+  "keys": [
+   "features/estimate/send/SendSheet.tsx:260",
+   "features/estimate/send/SendSheet.tsx:264"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-send-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-note-visibility": {
+  "name": "menus-note-visibility",
+  "title": "Карточка выезда · заметка «Видно»",
+  "kind": "menu",
+  "keys": [
+   "features/NotesBlock.tsx:97"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-note-visibility-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-note-more": {
+  "name": "menus-note-more",
+  "title": "Карточка работы · «⋯» заметки",
+  "kind": "menu",
+  "keys": [
+   "features/NotesBlock.tsx:131"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-note-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-payway-menu": {
+  "name": "menus-payway-menu",
+  "title": "Компания · способ оплаты · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "features/payments/PayWaysEditor.tsx:134"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-payway-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-payway-remove": {
+  "name": "menus-payway-remove",
+  "title": "Компания · удалить способ оплаты (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/payments/PayWaysEditor.tsx:69"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-payway-remove-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-photo-source": {
+  "name": "menus-photo-source",
+  "title": "Витрина · «Добавить фото» (источник снимка, окно телефона)",
+  "kind": "sheet",
+  "keys": [
+   "features/PhotoSourceSheet.tsx:17"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-photo-source-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-signed-copy": {
+  "name": "menus-signed-copy",
+  "title": "Смета подписана · «Отправить клиенту копию»",
+  "kind": "sheet",
+  "keys": [
+   "features/SignedCopy.tsx:212"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-signed-copy-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-actions": {
+  "name": "menus-showcase-actions",
+  "title": "Витрина · список действий на странице",
+  "kind": "state",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:161"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-showcase-actions-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-status": {
+  "name": "menus-showcase-status",
+  "title": "Витрина · меню статуса лида",
+  "kind": "menu",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:183"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-showcase-status-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-status-offline": {
+  "name": "menus-showcase-status-offline",
+  "title": "Витрина · меню статуса без сети (пункт недоступен)",
+  "kind": "menu",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:196"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-showcase-status-offline-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-status-won": {
+  "name": "menus-showcase-status-won",
+  "title": "Витрина · статус «Выигран» без меню",
+  "kind": "menu",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:204"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "у этого StatusMenu items={[]}: меню не открывается по построению (только значок статуса, виден на снимках витрины)"
+ },
+ "menus-showcase-action-sheet": {
+  "name": "menus-showcase-action-sheet",
+  "title": "Витрина · окно «Что дальше»: статус сметы",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:226"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-showcase-action-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-showcase-action-how": {
+  "name": "menus-showcase-action-how",
+  "title": "Витрина · окно «Как клиент согласился»",
+  "kind": "sheet",
+  "keys": [
+   "features/showcase/ChoiceLists.tsx:220"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-showcase-action-how-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-row-long": {
+  "name": "menus-row-long",
+  "title": "Карточка лида · долгое нажатие на задачу (меню строки)",
+  "kind": "menu",
+  "keys": [
+   "ui/groupedList.tsx:703"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-row-long-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-card-write": {
+  "name": "menus-card-write",
+  "title": "Карточка-список · «Написать» (SMS / Почта)",
+  "kind": "menu",
+  "keys": [
+   "ui/listCard.tsx:479"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "ни один экран и витрина не передают ListCard свойство quickContact: меню «Написать» из приложения не открыть"
+ },
+ "menus-phone-label": {
+  "name": "menus-phone-label",
+  "title": "Новый клиент · тип телефона",
+  "kind": "selector",
+  "keys": [
+   "ui/multiValueField.tsx:81"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-phone-label-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-status-lead": {
+  "name": "menus-status-lead",
+  "title": "Карточка лида · меню статуса в шапке",
+  "kind": "menu",
+  "keys": [
+   "ui/objectHeader.tsx:91",
+   "ui/statusMenu.tsx:120"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-status-lead-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-status-sheet": {
+  "name": "menus-status-sheet",
+  "title": "Карточка лида · статус окном (крупный шрифт телефона)",
+  "kind": "sheet",
+  "keys": [
+   "ui/statusMenu.tsx:125"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-status-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-button-menu": {
+  "name": "menus-button-menu",
+  "title": "Кнопка с круглым меню рядом (ButtonMenu)",
+  "kind": "menu",
+  "keys": [
+   "ui/pairs.tsx:183"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "компонент ButtonMenu не используется ни одним экраном и не показан в витрине (features/showcase/registry.ts: «no screen uses it»)"
+ },
+ "menus-people-menu": {
+  "name": "menus-people-menu",
+  "title": "Витрина · «Кто» меню (маленькая команда)",
+  "kind": "menu",
+  "keys": [
+   "ui/peopleField.tsx:214"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-people-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-select-menu": {
+  "name": "menus-select-menu",
+  "title": "Позиция каталога · выбор «Тип»",
+  "kind": "selector",
+  "keys": [
+   "ui/selectField.tsx:214"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-select-menu-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-step-add": {
+  "name": "menus-step-add",
+  "title": "Карточка работы «Вид: линия работы» · «＋ Добавить»",
+  "kind": "menu",
+  "keys": [
+   "ui/stepLine.tsx:187"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-step-add-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-crumbs-hidden": {
+  "name": "menus-crumbs-hidden",
+  "title": "Крошки · «Скрытые уровни»",
+  "kind": "menu",
+  "keys": [
+   "ui/surfaces.tsx:559"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "крошки рисуются только при wide (≥820), а при wide collapseCrumbs показывает все уровни — скрытых уровней не бывает, меню не открыть"
+ },
+ "menus-ask-leads-delete": {
+  "name": "menus-ask-leads-delete",
+  "title": "Лиды · удалить больше 20 (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "app/(tabs)/leads.tsx:210",
+   "features/trash.ts:144"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-leads-delete-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-markup-apply": {
+  "name": "menus-ask-markup-apply",
+  "title": "Компания · применить наценку к материалам (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "app/company/[section].tsx:140"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-markup-apply-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-module-disable": {
+  "name": "menus-ask-module-disable",
+  "title": "Модуль Gutters · отключить (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "app/company/modules/[key].tsx:48"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-module-disable-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-job-unagreed": {
+  "name": "menus-ask-job-unagreed",
+  "title": "Работа · завершить с несогласованным изменением заказа (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "app/job/[id].tsx:293"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-job-unagreed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-po-over": {
+  "name": "menus-ask-po-over",
+  "title": "Заказ поставщику · получили больше заказанного (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "app/purchase-order/[id].tsx:434"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-po-over-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-client-archive": {
+  "name": "menus-ask-client-archive",
+  "title": "Клиент · сделать неактивным (в архив) (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/client/ClientCard.tsx:180"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-client-archive-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-call-outcome": {
+  "name": "menus-call-outcome",
+  "title": "Карточка лида · «Позвонить» → окно «Чем кончился?»",
+  "kind": "sheet",
+  "keys": [
+   "features/comms/dial.ts:23",
+   "features/comms/dial.ts:37",
+   "features/comms/dial.ts:62"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-call-outcome-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-void-credit": {
+  "name": "menus-ask-void-credit",
+  "title": "Счёт · аннулировать нельзя: сумма изменена изменением заказа (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/invoice/VoidInvoice.tsx:59"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-void-credit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-lead-refused": {
+  "name": "menus-ask-lead-refused",
+  "title": "Лид · «Тот же клиент», а клиента не обслуживаем (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/lead/LeadCard.tsx:658",
+   "features/lead/useLeadMatch.tsx:31",
+   "features/lead/useLeadMatch.tsx:75"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-lead-refused-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-showcase-2": {
+  "name": "menus-ask-showcase-2",
+  "title": "Витрина · окно подтверждения из двух ответов (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/showcase/Windows.tsx:113"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-showcase-2-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-showcase-3": {
+  "name": "menus-ask-showcase-3",
+  "title": "Витрина · окно подтверждения из трёх ответов (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/showcase/Windows.tsx:122"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-showcase-3-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-cancel": {
+  "name": "menus-ask-est-cancel",
+  "title": "Смета · «⋯ → Отменить»: отменить изменения (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1421"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-cancel-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-close": {
+  "name": "menus-ask-est-close",
+  "title": "Смета · «✕» с правками: сохранить изменения? (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1493"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-close-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-kept-reset": {
+  "name": "menus-ask-est-kept-reset",
+  "title": "Смета · сбросить отложенные правки (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1413"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-kept-reset-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-open-signed": {
+  "name": "menus-ask-est-open-signed",
+  "title": "Смета · при открытии: «Смета уже подписана» (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1881"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-open-signed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-missing": {
+  "name": "menus-ask-est-missing",
+  "title": "Смета · «Смета удалена» (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1531"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-missing-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-signed-save": {
+  "name": "menus-ask-est-signed-save",
+  "title": "Смета · «Готово», а клиент уже подписал (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1526"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-signed-save-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-await-save": {
+  "name": "menus-ask-est-await-save",
+  "title": "Смета · «Готово», а клиент уже подписал (ждёт подписи компании) (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1559"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-await-save-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-loss": {
+  "name": "menus-ask-est-loss",
+  "title": "Смета · «Сохранить смету в минус?» (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1586"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-loss-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-drop-new": {
+  "name": "menus-ask-est-drop-new",
+  "title": "Новая смета уже сохранена · «⋯ → Отменить»: удалить (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1466"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-drop-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-est-revert": {
+  "name": "menus-ask-est-revert",
+  "title": "Черновик сметы · «⋯ → Вернуть как было при открытии» (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:1437"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-est-revert-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-gutters-win": {
+  "name": "menus-ask-gutters-win",
+  "title": "Замер (820) · «Закрыть» окна желоба с правками (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1510"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-gutters-win-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-gutters-new": {
+  "name": "menus-ask-gutters-new",
+  "title": "Замер (820) · «Закрыть» окна «Для новых желобов» с правками (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:1656"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-gutters-new-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-gutters-walls": {
+  "name": "menus-ask-gutters-walls",
+  "title": "Замер · «Заменить» фото под обведёнными стенами (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:2332"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-gutters-walls-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-new-screen-103": {
+  "name": "menus-ask-new-screen-103",
+  "title": "Gutters «Новый замер» · NewScreen.tsx:103–104",
+  "kind": "confirm",
+  "keys": [
+   "modules/gutters/list/NewScreen.tsx:103",
+   "modules/gutters/list/NewScreen.tsx:104"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "не окно-вопрос (ложное совпадение): ask здесь — локальная функция перехода между шагами «для кого → адрес», подтверждения нет; сами шторки шагов — в разделе окон"
+ },
+ "menus-ask-overlay-close": {
+  "name": "menus-ask-overlay-close",
+  "title": "Sheet · закрытие окна (ui/overlays.tsx:836)",
+  "kind": "confirm",
+  "keys": [
+   "ui/overlays.tsx:836"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "не окно-вопрос: ask() — локальная функция, зовущая onClose владельца шторки; своего окна не рисует (вопрос о несохранённом снят у конкретных окон)"
+ },
+ "menus-help-win-send": {
+  "name": "menus-help-win-send",
+  "title": "Смета · «Отправить клиенту» · «?»",
+  "kind": "help",
+  "keys": [
+   "features/estimate/send/SendSheet.tsx:177"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-send-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-pay": {
+  "name": "menus-help-win-pay",
+  "title": "Счёт · «Принять оплату» · «?»",
+  "kind": "help",
+  "keys": [
+   "features/payments/PaySheet.tsx:224"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-pay-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-remind": {
+  "name": "menus-help-win-remind",
+  "title": "Счёт · «Напомнить» · «?»",
+  "kind": "help",
+  "keys": [
+   "features/invoice/InvoiceCard.tsx:460"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-remind-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-progress": {
+  "name": "menus-help-win-progress",
+  "title": "Работа · счёт на часть суммы · «?»",
+  "kind": "help",
+  "keys": [
+   "features/ContractStatement.tsx:288"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-progress-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-refund": {
+  "name": "menus-help-win-refund",
+  "title": "Чек · «Вернуть деньги» · «?»",
+  "kind": "help",
+  "keys": [
+   "features/payments/RefundSheet.tsx:152"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-refund-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-credit-note-open": {
+  "name": "menus-help-credit-note-open",
+  "title": "Кредит-нота (ждёт решения) · «?»",
+  "kind": "help",
+  "keys": [
+   "app/credit-note/[id].tsx:38"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-credit-note-open-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-credit": {
+  "name": "menus-help-win-credit",
+  "title": "Кредит-нота · что делать с деньгами · «?»",
+  "kind": "help",
+  "keys": [
+   "features/payments/CreditNoteSheet.tsx:174"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-credit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-change": {
+  "name": "menus-help-win-change",
+  "title": "Работа · изменение заказа · «?»",
+  "kind": "help",
+  "keys": [
+   "features/changeOrder/ChangeOrderSheet.tsx:259"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-change-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-advance": {
+  "name": "menus-help-win-advance",
+  "title": "Оплата без счёта · «Зачесть в счёт» · «?»",
+  "kind": "help",
+  "keys": [
+   "features/payments/AdvanceSheet.tsx:69"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-advance-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-win-lead-request": {
+  "name": "menus-help-win-lead-request",
+  "title": "Лид · окно заявки · «?»",
+  "kind": "help",
+  "keys": [
+   "features/lead/LeadParts.tsx:344"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-win-lead-request-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-est-deposit": {
+  "name": "menus-help-est-deposit",
+  "title": "Сметы (1280) · «?» у депозита",
+  "kind": "help",
+  "keys": [
+   "features/EstimateCard.tsx:214"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-est-deposit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-est-own": {
+  "name": "menus-help-est-own",
+  "title": "Редактор сметы · «?» «Только для вас»",
+  "kind": "help",
+  "keys": [
+   "features/estimate/TotalsBreakdown.tsx:89"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-est-own-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-est-variants": {
+  "name": "menus-help-est-variants",
+  "title": "Редактор сметы · «?» у вариантов",
+  "kind": "help",
+  "keys": [
+   "features/estimate/OptionsCard.tsx:121"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-est-variants-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-est-changed": {
+  "name": "menus-help-est-changed",
+  "title": "Редактор сметы · «?» у строки «несохранённые правки»",
+  "kind": "help",
+  "keys": [
+   "features/estimate/EstimateBuilder.tsx:2236"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-est-changed-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-start": {
+  "name": "menus-help-gutters-start",
+  "title": "Gutters · Замер (выбор адреса) · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/list/StartScreen.tsx:36"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-start-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-list": {
+  "name": "menus-help-gutters-list",
+  "title": "Gutters · Замеры · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/list/MeasurementsScreen.tsx:173"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-list-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-settings": {
+  "name": "menus-help-gutters-settings",
+  "title": "Gutters · Настройки · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/settings/SettingsScreen.tsx:37"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-settings-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-settings-page": {
+  "name": "menus-help-gutters-settings-page",
+  "title": "Gutters · Настройки · раздел · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/settings/useGutterSettings.tsx:271"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-settings-page-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-waste": {
+  "name": "menus-help-gutters-waste",
+  "title": "Gutters · Настройки сметы · «?» «что заказывать» · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/settings/EstimatePage.tsx:17"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-waste-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-prices": {
+  "name": "menus-help-gutters-prices",
+  "title": "Gutters · Цены и прайс · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/prices/PricesScreen.tsx:246"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-prices-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-view-gone": {
+  "name": "menus-help-gutters-view-gone",
+  "title": "Gutters · Замер не найден · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/view/ViewScreen.tsx:97"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-view-gone-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-view": {
+  "name": "menus-help-gutters-view",
+  "title": "Gutters · карточка замера · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/view/MeasurementObject.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-view-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-object-more": {
+  "name": "menus-gutters-object-more",
+  "title": "Gutters · карточка замера · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/MeasurementObject.tsx:88"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-object-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-view-more": {
+  "name": "menus-gutters-view-more",
+  "title": "Gutters · «Замеры» (1280), панель замера · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/CardHead.tsx:232"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-view-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-view-who": {
+  "name": "menus-gutters-view-who",
+  "title": "Gutters · «Замеры» (1280), панель замера · меню «чей замер»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/view/CardHead.tsx:222"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-view-who-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-list-more": {
+  "name": "menus-gutters-list-more",
+  "title": "Gutters · «Замеры» · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/list/MeasurementsScreen.tsx:235"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-list-more-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-quick-price": {
+  "name": "menus-gutters-quick-price",
+  "title": "Gutters · быстрая цена · «?»",
+  "kind": "help",
+  "keys": [
+   "features/QuickPriceSheet.tsx:94"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-quick-price-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-draw-who": {
+  "name": "menus-gutters-draw-who",
+  "title": "Gutters · холст · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3753"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-draw-who-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-unit": {
+  "name": "menus-gutters-unit",
+  "title": "Gutters · «Длина желоба» · выбор единиц",
+  "kind": "menu",
+  "keys": [
+   "modules/gutters/draw/LengthBody.tsx:75"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-gutters-unit-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-attr": {
+  "name": "menus-help-gutters-attr",
+  "title": "Gutters · окно желоба · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/draw/AttrPanel.tsx:87",
+   "modules/gutters/draw/DrawScreen.tsx:3606"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-attr-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-gutters-corner": {
+  "name": "menus-help-gutters-corner",
+  "title": "Gutters · окно угла · «?»",
+  "kind": "help",
+  "keys": [
+   "modules/gutters/draw/DrawScreen.tsx:3783"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-gutters-corner-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-gutters-plan-source": {
+  "name": "menus-gutters-plan-source",
+  "title": "Gutters · «Обвести по фото»: откуда снимок",
+  "kind": "sheet",
+  "keys": [
+   "modules/gutters/draw/PlanSource.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "",
+  "status": "не снято",
+  "note": "только натив: hasCameraSource = Platform.OS !== \"web\" (planPick.ts:14), в вебе окно не открывается — сразу выбор файла"
+ },
+ "menus-ask-thumbtack-link": {
+  "name": "menus-ask-thumbtack-link",
+  "title": "Thumbtack · создать новую ссылку (сервер подставлен в браузере) (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/ThumbtackScreen.tsx:197"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-thumbtack-link-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-ask-signed-meanwhile": {
+  "name": "menus-ask-signed-meanwhile",
+  "title": "Очередь дел · «Клиент подписал смету — до ваших правок» (сервер подставлен) (вопрос)",
+  "kind": "confirm",
+  "keys": [
+   "features/signedMeanwhileModel.ts:71"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-ask-signed-meanwhile-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-help-leads-select": {
+  "name": "menus-help-leads-select",
+  "title": "Лиды · выбор нескольких · «?»",
+  "kind": "help",
+  "keys": [
+   "app/(tabs)/leads.tsx:75"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-help-leads-select-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-change-order": {
+  "name": "menus-more-change-order",
+  "title": "Изменение заказа · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/change-order/[id].tsx:207"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-change-order-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "menus-more-credit-note": {
+  "name": "menus-more-credit-note",
+  "title": "Кредит-нота · «⋯»",
+  "kind": "menu",
+  "keys": [
+   "app/credit-note/[id].tsx:109"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "menus-more-credit-note-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

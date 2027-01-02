@@ -1,0 +1,380 @@
+{
+ "money-est-catalog-empty": {
+  "name": "money-est-catalog-empty",
+  "title": "Редактор сметы · «Из каталога», каталог пуст",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/new.tsx:2254"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-est-catalog-empty-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-est-tax-ask": {
+  "name": "money-est-tax-ask",
+  "title": "Редактор сметы · налог будет считаться на всю сумму",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/new.tsx:2312"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-est-tax-ask-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-est-draft-delete": {
+  "name": "money-est-draft-delete",
+  "title": "Редактор сметы · «Удалить черновик?»",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/new.tsx:2333"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-est-draft-delete-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-est-start": {
+  "name": "money-est-start",
+  "title": "Новая смета · «С чего начать?»",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/new.tsx:2346"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-est-start-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-tpl-sheet": {
+  "name": "money-tpl-sheet",
+  "title": "Шаблоны смет · окно шаблона",
+  "kind": "sheet",
+  "keys": [
+   "app/estimate/templates.tsx:147"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-tpl-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-progress-invoice": {
+  "name": "money-progress-invoice",
+  "title": "Работа, деньги · «Счёт на этап»",
+  "kind": "sheet",
+  "keys": [
+   "features/ContractStatement.tsx:287"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-progress-invoice-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-pdf-check": {
+  "name": "money-pdf-check",
+  "title": "Смета · проверка перед PDF (нельзя отправить)",
+  "kind": "sheet",
+  "keys": [
+   "features/EstimateCard.tsx:225"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-pdf-check-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-send": {
+  "name": "money-send",
+  "title": "Смета · «Отправить клиенту»",
+  "kind": "sheet",
+  "keys": [
+   "features/EstimateCard.tsx:1256"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-send-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-tpl-save": {
+  "name": "money-tpl-save",
+  "title": "Смета · «Сохранить как шаблон»",
+  "kind": "sheet",
+  "keys": [
+   "features/EstimateCard.tsx:1707"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-tpl-save-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-conflict": {
+  "name": "money-conflict",
+  "title": "Редактор сметы · смету изменили на другом устройстве",
+  "kind": "sheet",
+  "keys": [
+   "features/EstimateConflictSheet.tsx:47"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-conflict-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-reason": {
+  "name": "money-reason",
+  "title": "Смета, подписана клиентом · «Не подписывать — изменить» (причина)",
+  "kind": "sheet",
+  "keys": [
+   "features/EstimateReasonSheet.tsx:38"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-reason-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-signed-copy": {
+  "name": "money-signed-copy",
+  "title": "Смета · «Отправить клиенту копию»",
+  "kind": "sheet",
+  "keys": [
+   "features/SignedCopy.tsx:166"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-signed-copy-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-linked-qty": {
+  "name": "money-linked-qty",
+  "title": "Редактор сметы · изменить связанные количества (downspout)",
+  "kind": "sheet",
+  "keys": [
+   "features/estimate/LinkedQtySheet.tsx:31"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-linked-qty-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-notes": {
+  "name": "money-notes",
+  "title": "Редактор сметы · «Условия»",
+  "kind": "sheet",
+  "keys": [
+   "features/estimate/NotesTermsView.tsx:89"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-notes-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-var-help": {
+  "name": "money-var-help",
+  "title": "Редактор сметы · «?» как работают варианты",
+  "kind": "help",
+  "keys": [
+   "features/estimate/OptionsCard.tsx:168"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-var-help-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-var-rename": {
+  "name": "money-var-rename",
+  "title": "Редактор сметы · название варианта",
+  "kind": "sheet",
+  "keys": [
+   "features/estimate/OptionsCard.tsx:191"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-var-rename-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-catalog-picker": {
+  "name": "money-catalog-picker",
+  "title": "Каталог, комплект · «Из каталога»",
+  "kind": "sheet",
+  "keys": [
+   "features/estimatePickers.tsx:43"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-catalog-picker-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-lead-match": {
+  "name": "money-lead-match",
+  "title": "Новая смета · «Похоже, клиент уже есть»",
+  "kind": "sheet",
+  "keys": [
+   "features/lead/matchQuestion.tsx:182"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-lead-match-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-picker-sheet": {
+  "name": "money-picker-sheet",
+  "title": "Редактор сметы · выбор позиции из каталога (общий список выбора)",
+  "kind": "selector",
+  "keys": [
+   "ui/pickerSheet.tsx:145"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-picker-sheet-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-inv-remind": {
+  "name": "money-inv-remind",
+  "title": "Счёт просрочен · «Напомнить»",
+  "kind": "sheet",
+  "keys": [
+   "features/invoice/InvoiceCard.tsx:459"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-inv-remind-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-remind-queue": {
+  "name": "money-remind-queue",
+  "title": "Счета · «Напомнить всем», напоминание 1 из 2",
+  "kind": "sheet",
+  "keys": [
+   "features/invoice/RemindQueueSheet.tsx:86"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-remind-queue-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-inv-void": {
+  "name": "money-inv-void",
+  "title": "Счёт · «Аннулировать счёт» (причина)",
+  "kind": "sheet",
+  "keys": [
+   "features/invoice/VoidInvoice.tsx:90",
+   "features/invoice/VoidInvoice.tsx:161"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-inv-void-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-pay-take": {
+  "name": "money-pay-take",
+  "title": "Счёт · «Принять оплату»",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/PaySheet.tsx:220"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-pay-take-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-pay-receipt": {
+  "name": "money-pay-receipt",
+  "title": "Счёт · квитанция после оплаты",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/PaySheet.tsx:160"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-pay-receipt-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-checkout": {
+  "name": "money-checkout",
+  "title": "Страница клиента · оплата картой (демо)",
+  "kind": "sheet",
+  "keys": [
+   "features/SimulatedCheckout.tsx:36"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-checkout-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-advance": {
+  "name": "money-advance",
+  "title": "Квитанция аванса · зачесть в счёт",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/AdvanceSheet.tsx:68"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-advance-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-credit-note": {
+  "name": "money-credit-note",
+  "title": "Работа · кредит-нота после минусового изменения: вернуть или зачесть",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/CreditNoteSheet.tsx:166"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-credit-note-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-pay-way": {
+  "name": "money-pay-way",
+  "title": "Настройки, документы · новый способ оплаты",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/PayWaysEditor.tsx:155"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-pay-way-390-dark.png",
+  "status": "снято",
+  "note": ""
+ },
+ "money-refund": {
+  "name": "money-refund",
+  "title": "Квитанция · «Вернуть деньги»",
+  "kind": "sheet",
+  "keys": [
+   "features/payments/RefundSheet.tsx:145"
+  ],
+  "width": 390,
+  "theme": "dark",
+  "file": "money-refund-390-dark.png",
+  "status": "снято",
+  "note": ""
+ }
+}

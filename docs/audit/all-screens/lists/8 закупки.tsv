@@ -1,0 +1,7 @@
+app/purchase-order/[id].tsx:716	?	?		
+app/purchase-order/[id].tsx:722	JobMaterialSheet	/purchase-order/[id]		по умолчанию
+app/purchase-order/[id].tsx:730	?	?		
+app/suppliers/[id].tsx:220	?	?		
+features/PoSendSheet.tsx:155	Sheet	/purchase-order/[id] · окно: Sheet «Отправили?» / «Отправить поставщику»	«Отправили?» / «Отправить поставщику»	по умолчанию
+features/SupplierParts.tsx:77	?	?		
+ui/unsavedAskSheet.tsx:13	Sheet	общий компонент (везде, где вызван) · окно: Sheet «Сохранить изменения?»	«Сохранить изменения?»	по умолчанию

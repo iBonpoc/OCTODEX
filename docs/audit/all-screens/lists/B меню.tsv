@@ -1,0 +1,42 @@
+app/(tabs)/triage.tsx:219	Menu	/triage · окно: Menu «Отложить до»	«Отложить до»
+app/purchase-order/[id].tsx:675	Menu	/purchase-order/[id] · окно: Menu title	title
+features/client/ClientSections.tsx:901	Menu	/client/[id] /client/files/[id] /clients (+6) · окно: Menu «Добавить»	«Добавить»
+features/estimate/EstimateBuilder.tsx:2183	Menu	/estimate/new · окно: Menu (без заголовка)	
+features/estimate/LineRow.tsx:408	Menu	/catalog/[id] /estimate/new /job/[id] · окно: Menu (без заголовка)	
+features/estimate/LineRow.tsx:561	Menu	/catalog/[id] /estimate/new /job/[id] · окно: Menu (без заголовка)	
+features/estimate/OptionsCard.tsx:168	Menu	/estimate/new · окно: Menu «Вариант «{name}»»	«Вариант «{name}»»
+features/estimate/SectionHeader.tsx:112	Menu	/estimate/new · окно: Menu (без заголовка)	
+features/estimate/SectionHeader.tsx:159	Menu	/estimate/new · окно: Menu (без заголовка)	
+features/estimate/send/SendSheet.tsx:260	ActionList	/estimate/[id] /estimates · окно: Sheet «Отправить клиенту»	«Как увидит клиент»
+features/estimate/send/SendSheet.tsx:264	ActionList	/estimate/[id] /estimates · окно: Sheet «Отправить клиенту»	«Отправить»
+features/EstimateCard.tsx:237	Menu	/estimate/[id] /estimates · окно: Menu «Действия со сметой»	«Действия со сметой»
+features/NotesBlock.tsx:97	Menu	/client/[id] /client/files/[id] /clients (+6) · окно: Menu «Видно»	«Видно»
+features/NotesBlock.tsx:131	Menu	/client/[id] /client/files/[id] /clients (+6) · окно: Menu (без заголовка)	
+features/objectFold/ObjectFold.tsx:88	Menu	/estimate/[id] /estimates /invoice (+5) · окно: Menu «Добавить»	«Добавить»
+features/payments/PayWaysEditor.tsx:134	Menu	/company/[section] · окно: Menu (без заголовка)	
+features/PhotoSourceSheet.tsx:17	ActionList	/client/files/[id] /expense/[id] /job/[id] (+1) · окно: Sheet «Добавить фото»	«Добавить фото»
+features/showcase/ChoiceLists.tsx:161	ActionList	без адреса: features/showcase/ChoiceLists.tsx	«Статус сметы»
+features/showcase/ChoiceLists.tsx:183	StatusMenu	без адреса: features/showcase/ChoiceLists.tsx · окно: StatusMenu «Статус лида»	«Статус лида»
+features/showcase/ChoiceLists.tsx:196	StatusMenu	без адреса: features/showcase/ChoiceLists.tsx · окно: StatusMenu «Статус лида»	«Статус лида»
+features/showcase/ChoiceLists.tsx:204	StatusMenu	без адреса: features/showcase/ChoiceLists.tsx · окно: StatusMenu «Статус лида»	«Статус лида»
+features/showcase/ChoiceLists.tsx:220	ActionList	без адреса: features/showcase/ChoiceLists.tsx · окно: Sheet «Как клиент согласился» / «Почему отказался» / «Статус сметы»	«Как клиент согласился»
+features/showcase/ChoiceLists.tsx:226	ActionList	без адреса: features/showcase/ChoiceLists.tsx · окно: Sheet «Как клиент согласился» / «Почему отказался» / «Статус сметы»	«Статус сметы»
+features/SignedCopy.tsx:212	ActionList	/change-order/[id] /estimate/[id] /estimates · окно: Sheet «Отправить клиенту копию»	«Отправить»
+modules/gutters/draw/DrawScreen.tsx:3753	Menu	без адреса: modules/gutters/draw/DrawScreen.tsx · окно: Menu (без заголовка)	
+modules/gutters/draw/LengthBody.tsx:75	Menu	без адреса: modules/gutters/draw/LengthBody.tsx · окно: Menu t(k("unitTitle"))	t(k("unitTitle"))
+modules/gutters/draw/PlanSource.tsx:43	ActionList	без адреса: modules/gutters/draw/PlanSource.tsx · окно: Sheet «Обвести по фото»	«Обвести по фото»
+modules/gutters/list/MeasurementsScreen.tsx:235	Menu	без адреса: modules/gutters/list/MeasurementsScreen.tsx · окно: Menu «Замеры»	«Замеры»
+modules/gutters/view/CardHead.tsx:222	Menu	без адреса: modules/gutters/view/CardHead.tsx · окно: Menu (без заголовка)	
+modules/gutters/view/CardHead.tsx:232	Menu	без адреса: modules/gutters/view/CardHead.tsx · окно: Menu (без заголовка)	
+ui/groupedList.tsx:703	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/listCard.tsx:479	Menu	общий компонент (везде, где вызван) · окно: Menu «Написать: {name}»	«Написать: {name}»
+ui/multiValueField.tsx:81	Menu	общий компонент (везде, где вызван) · окно: Menu menuTitle	menuTitle
+ui/objectHeader.tsx:91	StatusMenu	общий компонент (везде, где вызван) · окно: StatusMenu s.menu.title	s.menu.title
+ui/pairs.tsx:183	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/peopleField.tsx:214	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/selectField.tsx:214	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/statusMenu.tsx:120	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/statusMenu.tsx:125	ActionList	общий компонент (везде, где вызван) · окно: Sheet title	title
+ui/stepLine.tsx:187	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	
+ui/surfaces.tsx:559	Menu	общий компонент (везде, где вызван) · окно: Menu «Скрытые уровни»	«Скрытые уровни»
+ui/templates/parts.tsx:28	Menu	общий компонент (везде, где вызван) · окно: Menu (без заголовка)	

@@ -1,0 +1,15 @@
+{
+ "settings-checklist-services": {
+  "name": "settings-checklist-services",
+  "title": "Шаблон чек-листа · окно выбора услуг",
+  "kind": "sheet",
+  "keys": [
+   "app/company/checklist/[id].tsx:198"
+  ],
+  "width": 390,
+  "theme": "light",
+  "file": "settings-checklist-services-390-light.png",
+  "status": "снято",
+  "note": ""
+ }
+}
