@@ -1,6 +1,7 @@
 /**
  * Wave 3c «Работа выполнена» (S10; docs/specs/17-job.md §4, 13 §3.4.1, 15-flows §1.1 шаг 22, §1.15):
  * - a job going with every visit over → «Работа выполнена?» in the office's queue and on the job;
+ * - going with no visit and money left → «Осталось получить $X» by the step, never «Счета оплачены» (#5551);
  * - «Нужен ещё выезд» (in «⋯») → a second visit; the job stays «in progress» (failed before: it went back to «scheduled»);
  * - with an open visit «Завершить работу» (in «⋯») says why and closes nothing;
  * - «Да, выполнена» → done → «Создать счёт на остаток» (only when something is left to invoice);
@@ -25,6 +26,26 @@ exports.run = async (h) => {
     raw.db.visits = [...raw.db.visits.filter((v) => v.jobId !== jid), { id: "e2e65", jobId: jid, propertyId: pid, kind: "install", techId: "m-ivan", assigneeIds: ["m-ivan"], start: new Date(Date.now() - 5 * 3600_000).toISOString(), durationMin: 60, step: "paid", scope: [], checklist: [], photos: [], amountDueCents: 0 }];
     localStorage.setItem("octo.db.v5", JSON.stringify(raw));
   }, [job.id, job.propertyId]);
+
+  // #5551: going, no visit of it here, nothing paid: the step's line says what is left, not «Счета оплачены»
+  await setRole(h, "director");
+  const noVisit = await p.evaluate((jid) => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    const was = raw.db.visits.filter((v) => v.jobId === jid);
+    raw.db.visits = raw.db.visits.filter((v) => v.jobId !== jid);
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+    return was;
+  }, job.id);
+  await h.go(`/job/${job.id}`);
+  await p.getByTestId("job-next-complete").locator("visible=true").first().waitFor({ timeout: 8000 });
+  const why = (await p.getByTestId(h.layout.width < 820 ? "job-bar" : "job-now").locator("visible=true").first().innerText()).replace(/\s+/g, " ");
+  h.expect(/Осталось получить \$480/.test(why) && !/Счета оплачены/.test(await h.text()), `nothing is paid: what is left is said (${why})`);
+  await h.shot("unpaid");
+  await p.evaluate((vs) => {
+    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
+    raw.db.visits = [...raw.db.visits, ...vs];
+    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
+  }, noVisit);
 
   // the technician: nothing to answer
   await setRole(h, "tech");

@@ -35,7 +35,7 @@ import { enRouteSms, filterJobHistory, jobHistory, jobPhotoTarget, nextOpenVisit
 import { usePhotoPick } from "@/features/usePhotoPick";
 import { canSeeGateCode } from "@/features/properties";
 import { canPlan, isAssigned, isOpenVisit, visitWhen } from "@/features/schedule";
-import { completeBlock, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
+import { completeBlock, completeWhy, jobAwaitingClose, unagreedChangeOrders } from "@/features/jobDone";
 import { invoiceOwes, invoicesOwe, sumCents } from "@octo/estimating-engine";
 import { contractStarted, contractToInvoiceCents, creditAside, moneyBack, restInvoiceKind } from "@/features/contractKind";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
@@ -359,6 +359,12 @@ export default function JobScreen() {
   // the quiet line of a step on a visit of today: «Выезд сегодня в 1:30 PM»
   const todayReason = todayV ? (todayV.allDay ? t("c5105.visitTodayAll") : t("c5105.visitToday", { time: time(todayV.start) })) : "";
   const label = (a: MainAction0) => mainLabel(t as never, a, moneyWhole);
+  const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
+  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
+  const figs = exact ? wholeFigures(exact, moneyBack(db, j)) : null;
+  const figMoney = figs?.exact ? money : moneyWhole;
+  // #5551: «Счета оплачены» only when they are; something is left — how much, in the figure of the head
+  const closeWhy = completeWhy({ remainingCents: figs?.remaining, dueCents, billed: invoices.some((i) => i.status !== "void" && i.totalCents > 0) });
   const step: Step | null = (() => {
     if (!main0) return null;
     switch (main0.key) {
@@ -375,7 +381,7 @@ export default function JobScreen() {
         // the office closes a job whose visits are over («Нужен ещё выезд» beside it, in «⋯» on a phone)
         return office && awaiting
           ? { main: { label: t("job3.done.yes"), onPress: complete, reason: t("job3.done.ask"), testID: "job-next-close" }, second: servable ? { label: t("job3.done.more"), onPress: schedule, testID: "job-next-more" } : undefined }
-          : { main: { label: label(main0), onPress: complete, reason: t("proto.job.completeWhy"), testID: "job-next-complete" } };
+          : { main: { label: label(main0), onPress: complete, reason: !showMoney || !closeWhy ? undefined : closeWhy === "paid" ? t("proto.job.completeWhy") : `${t("c5105.toGet")} ${figMoney(closeWhy.leftCents)}`, testID: "job-next-complete" } };
       case "on_my_way":
         // the step is DONE here, by the same handler as «⋯» «Сообщить «В пути»» (which then leaves the menu)
         return todayVisit ? { main: { label: label(main0), onPress: () => enRouteFor(todayV), reason: todayReason, testID: "job-next-start" } } : null;
@@ -518,10 +524,6 @@ export default function JobScreen() {
   const { name: headName, rest: headRest } = jobHeadParts(j.title);
 
   /* ---------- DS §12.13.0 part 4: the sum once — the contract; what came in and what is left on one quiet line; the step as a pair ---------- */
-  const exact = showMoney ? jobFigures(j, { ...db, invoices }) : null;
-  // whole dollars, as the trio was (#3631: an overview; «Остаток» is the difference of the shown sums); to the cent when they cannot say it (#5093)
-  const figs = exact ? wholeFigures(exact, moneyBack(db, j)) : null;
-  const figMoney = figs?.exact ? money : moneyWhole;
   const owed = owedByJob(db, j);
   const e0 = estimates[0];
   const workOrder = () => makeWorkOrder(j.id);

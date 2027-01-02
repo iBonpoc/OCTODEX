@@ -1,7 +1,7 @@
 /** S10 «Работа выполнена» (features/jobDone.ts, attention «jobDone»; docs/specs/17-job.md §4; server T46). */
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
-import { completeBlock, jobAwaitingClose, jobStatusAfterSchedule, jobStatusAfterStep, unagreedChangeOrders, visitFinished, withJobDone } from "../src/features/jobDone";
+import { completeBlock, completeWhy, jobAwaitingClose, jobStatusAfterSchedule, jobStatusAfterStep, unagreedChangeOrders, visitFinished, withJobDone } from "../src/features/jobDone";
 import { buildAttention, attentionHref } from "../src/features/attention";
 import type { DB, Visit } from "../src/data/types";
 
@@ -83,5 +83,19 @@ describe("unit:jobDone — доп. работы не согласованы (#38
     expect(unagreedChangeOrders(d, "j").map((c) => c.id)).toEqual(["c1", "c3"]);
     expect(unagreedChangeOrders(d, "k").map((c) => c.id)).toEqual(["c5"]);
     expect(unagreedChangeOrders({ changeOrders: undefined } as Pick<DB, "changeOrders">, "j")).toEqual([]);
+  });
+});
+
+// #5551: «Счета оплачены» was said of every job going with no visit, whatever it owed
+describe("completeWhy: the money line under «Работа выполнена»", () => {
+  it("money left → how much; all in → paid; nothing billed and no sum → nothing said", () => {
+    expect(completeWhy({ remainingCents: 109_300, dueCents: 0, billed: false })).toEqual({ leftCents: 109_300 });
+    expect(completeWhy({ remainingCents: 109_300, dueCents: 50_000, billed: true })).toEqual({ leftCents: 109_300 });
+    expect(completeWhy({ remainingCents: 0, dueCents: 0, billed: true })).toBe("paid");
+    expect(completeWhy({ dueCents: 0, billed: true })).toBe("paid");
+    expect(completeWhy({ dueCents: 0, billed: false })).toBeNull();
+  });
+  it("the sum is paid, an invoice outside it is not: not «paid»", () => {
+    expect(completeWhy({ remainingCents: 0, dueCents: 4_500, billed: true })).toEqual({ leftCents: 4_500 });
   });
 });

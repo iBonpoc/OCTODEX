@@ -40,6 +40,18 @@ export function completeBlock(d: Pick<DB, "visits">, j: Pick<Job, "id" | "status
   return null;
 }
 
+/**
+ * #5551: the quiet line under «Работа выполнена» — the money of the job: all of it is in («paid»), or what is left. Closing with a debt is
+ * right (the money is the next step of a done job — card/mainAction `jobMain`), only the words must not say it was paid.
+ * `remainingCents` — of the job's sum, absent: the job has no sum; `dueCents` — what its invoices owe (one outside the sum too);
+ * `billed` — it has an invoice. null — nothing to say.
+ */
+export function completeWhy(f: { remainingCents?: number; dueCents: number; billed: boolean }): "paid" | { leftCents: number } | null {
+  const leftCents = f.remainingCents || f.dueCents;
+  if (leftCents > 0) return { leftCents };
+  return f.billed ? "paid" : null;
+}
+
 export function withJobDone(d: DB, jobId: string, at = new Date().toISOString()): DB {
   return { ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, status: "done", completedAt: at } : j)) };
 }
