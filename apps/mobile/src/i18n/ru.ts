@@ -4666,7 +4666,7 @@ export const ru = {
   "mod.gutters.set.r.wasteOff": "Запаса нет: gutter покупается по длине замера и запасу на углы.",
   "mod.gutters.set.r.cutCornerOutIn": "Наружный угол берёт gutter",
   "mod.gutters.set.r.cutCornerIn": "Внутренний угол (и эркер) берёт gutter",
-  "mod.gutters.set.r.wasteFtHint": "На каждый вид gutter (рулон: вид, размер, металл, цвет) докупается столько футов сверху: 3 ft на 40 ft и на 300 ft одинаково.",
+  "mod.gutters.set.r.wasteFtHint": "На каждый вид gutter (рулон: вид, размер, металл, цвет) докупается столько футов сверху: 6 ft на 40 ft и на 300 ft одинаково.",
   "mod.gutters.set.r.wasteFt": "Запас на отход",
   "mod.gutters.set.r.corner": "Углы по умолчанию",
   "mod.gutters.set.splash": "Splash guard",

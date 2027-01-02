@@ -67,7 +67,7 @@ describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
     "Wall Screw · #10 × 1 1/2″": "2 ea", "Anchor · plastic": "2 ea", "Gutter Sealant": "1 ea",
   };
   const CLIENT = { "Gutter · 5″ · K-Style · Aluminum · 0.027″ · White": "40 ft", "Gutter fabrication on site": "40 ft", "Gutter installation · 1st story": "40 ft", "Downspout installation · 1st story": "1 ea" };
-  const ORDER = { "Coil 11 7/8″ · Aluminum · 0.027″ · White": "43 ft", "Touch Up Paint · White": "1 ea" };
+  const ORDER = { "Coil 11 7/8″ · Aluminum · 0.027″ · White": "46 ft", "Touch Up Paint · White": "1 ea" };
   const STRAPS = { "Downspout Strap · 2×3 · Aluminum": "2 ea" };
   /** `screws` — by the joints, 2 each: the outlet + the elbows + the offset + the drain adapter + the straps (#5445, the founder 25.12; was 22) */
   const VARIANTS: Record<string, { ds: Ds; screws: number; both: Record<string, string>; client: Record<string, string> }> = {
@@ -93,7 +93,7 @@ describe("unit:gutterCounts5445 — the founder's house, line by line", () => {
     // the order writes the colour as the item's variant («white») — and an outlet's too: the item is the same
     const plain = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, q]) => [k.replace(/^(Outlet .*?) · white$/i, "$1").toLowerCase(), q]));
     expect(plain(now.order)).toEqual(plain({ ...both, ...ORDER }));
-    expect(now.notes.some((n) => n!.startsWith("for 5″ gutter · runs 40′ · trimming 3′"))).toBe(true);
+    expect(now.notes.some((n) => n!.startsWith("for 5″ gutter · runs 40′ · trimming 6′"))).toBe(true);
   });
 });
 

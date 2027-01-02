@@ -4666,7 +4666,7 @@ export const en: Dict = {
   "mod.gutters.set.r.wasteOff": "No waste: gutter is bought by the measured length and the corner allowance.",
   "mod.gutters.set.r.cutCornerOutIn": "An outside corner takes gutter",
   "mod.gutters.set.r.cutCornerIn": "An inside corner (and a bay) takes gutter",
-  "mod.gutters.set.r.wasteFtHint": "For every kind of gutter (a coil: style, size, metal, colour) this many feet are bought on top: 3 ft on 40 ft and on 300 ft alike.",
+  "mod.gutters.set.r.wasteFtHint": "For every kind of gutter (a coil: style, size, metal, colour) this many feet are bought on top: 6 ft on 40 ft and on 300 ft alike.",
   "mod.gutters.set.r.wasteFt": "Waste",
   "mod.gutters.set.r.corner": "Corners by default",
   "mod.gutters.set.splash": "Splash guard",

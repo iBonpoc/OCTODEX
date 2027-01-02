@@ -404,8 +404,8 @@ export const RULE_NUMS = {
   storyFt: { min: 8, max: 20, def: 10, step: 1 },
   hangerSpacingIn: { min: 12, max: 36, def: 24, step: 2 },
   /** a fixed waste, feet, for EVERY gutter stock (#1355); 0 — «без запаса». By default 3 ft of the coil for trimming since version 17 (#5445, the
-   *  founder 26.12, #5460); 0 before it (#4704) and for ready sections — they are bought whole */
-  wasteFt: { min: 0, max: 100, def: 3, step: 1 },
+   *  founder 26.12, #5460), 6 since version 20 (#5712, the founder 02.01: the coil's feed and trim); 0 before 17 (#4704) and for ready sections — they are bought whole */
+  wasteFt: { min: 0, max: 100, def: 6, step: 1 },
   /** an INSIDE (and a bay) field-cut corner takes this much gutter, inches. Stays 0–12 until rule 16 step 2: a phone with the old app reads a value above 12 as «out of range» and takes 6 — two devices of one company would buy differently (review of #1381) */
   cutCornerIn: { min: 0, max: 12, def: 6, step: 1 },
   /** an OUTSIDE field-cut corner (#1355, founder 13.11: «для наружного 14 инчей. Для внутреннего 6 инчей»): 14 does not fit 0–12, hence 0–24 here, in a new field the old app does not read */
@@ -421,7 +421,7 @@ export const RULE_NUMS = {
   splashCoilIn: { min: 6, max: 60, def: 30, step: 6 },
 } as const satisfies Record<string, NumRule>;
 /** #4704: «Запас» switched on with no feet of the company's own before takes these (the default, #5445; was 10 — #1355) */
-export const WASTE_ON_FT = 3;
+export const WASTE_ON_FT = RULE_NUMS.wasteFt.def;
 export const USE_NUMS = {
   rivets: { min: 0, max: 16, def: 0, step: 1 },
   sealant: { min: 0, max: 6, def: 0, step: 1 },
@@ -509,6 +509,11 @@ export const SPIKE_SIZES = Object.keys(DEFAULT_SPIKE_LENGTH_IN);
 const num = (v: unknown, r: NumRule, def = r.def) => (typeof v === "number" && Number.isInteger(v) && v >= r.min && v <= r.max ? v : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
 
+/** the company's own feet of waste («без запаса» of before too), else `def` of the coil */
+function wasteOf(raw: unknown, def: number): number {
+  const r = obj(obj(raw).rules);
+  return r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt, bool(r.seamless, DEFAULT_GUTTER_RULES.seamless) ? def : 0);
+}
 export function readRules(raw: unknown): Rules {
   const r = obj(obj(raw).rules);
   const d = DEFAULT_GUTTER_RULES;
@@ -518,7 +523,7 @@ export function readRules(raw: unknown): Rules {
     hangerStepIn: Object.fromEntries(ALL_HANGERS.map((id) => [id, num(obj(r.hangerStepIn)[id], RULE_NUMS.hangerSpacingIn, num(r.hangerSpacingIn, RULE_NUMS.hangerSpacingIn))])),
     hangerExtra: bool(r.hangerExtra, d.hangerAtEnds),
     // a company that chose «без запаса» before (the old `wastePct: 0`) keeps it; any other old percent is not read (rule 16): it gets the default
-    wasteFt: r.wasteFt === undefined && r.wastePct === 0 ? 0 : num(r.wasteFt, RULE_NUMS.wasteFt, bool(r.seamless, d.seamless) ? RULE_NUMS.wasteFt.def : 0),
+    wasteFt: wasteOf(raw, RULE_NUMS.wasteFt.def),
     cutCornerIn: num(r.cutCornerIn, RULE_NUMS.cutCornerIn),
     cutCornerOutIn: num(r.cutCornerOutIn, RULE_NUMS.cutCornerOutIn),
     runPerDsFt: num(r.runPerDsFt, RULE_NUMS.runPerDsFt),
@@ -647,7 +652,11 @@ export const COUNTS_5457 = 17;
 export const ONE_REMOVAL = 18;
 /** the first version of that service of no storey (#5457) */
 export const PLAIN_REMOVAL = 19;
-/** the parts that are bought are counted now just as this version counted them (19 changed a work only): raise it with the next rule that changes them */
+/** the first version of 6 ft of the coil's waste (#5712, the founder 02.01); 3 ft before it, since 17 */
+export const WASTE_SIX = 20;
+const WASTE_BEFORE_20 = 3;
+/** the parts that are bought are counted now just as this version counted them (19 changed a work only, 20 — the waste, which `rulesOfVersion` gives
+ *  each version as it was): raise it with the next rule that changes them */
 export const BOUGHT_SINCE = 18;
 /** #5457: the feet of a line are whole, up — since the same version; none said — the count of now */
 export const wholeFeet = (version: unknown): boolean => version === undefined || Number(version) >= ONE_REMOVAL;
@@ -665,9 +674,11 @@ const NORMS_BEFORE_5149 = {
  */
 export function rulesOfVersion(raw: unknown, version: unknown): GutterRulesOverride {
   const v = Number(version);
-  if (v >= PLAIN_REMOVAL) return toRulesOverride(raw);
-  if (v >= ONE_REMOVAL) return { ...toRulesOverride(raw), ...RULES_BEFORE_19 };
-  if (v >= COUNTS_5457) return { ...toRulesOverride(raw), ...RULES_BEFORE_18 };
+  if (v >= WASTE_SIX) return toRulesOverride(raw);
+  const before20 = { ...toRulesOverride(raw), wasteFt: wasteOf(raw, WASTE_BEFORE_20) };
+  if (v >= PLAIN_REMOVAL) return before20;
+  if (v >= ONE_REMOVAL) return { ...before20, ...RULES_BEFORE_19 };
+  if (v >= COUNTS_5457) return { ...before20, ...RULES_BEFORE_18 };
   if (v >= DS_PER_STORY) return before17(raw);
   // before 10 ft a storey: the downspouts as they were signed — the feet, the sticks, the joints
   if (v >= NORMS_5149) return { ...before17(raw), dsPerStory: false };

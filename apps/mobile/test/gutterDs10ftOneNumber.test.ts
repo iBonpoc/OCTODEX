@@ -104,8 +104,9 @@ describe("unit:gutterDs10ftOneNumber — an estimate sent or signed before 10 ft
     expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m")).toBeUndefined();
     expect(estimateRules(dbOf(est("e", "draft", src("15"))), "m", true)).toMatchObject({ dsPerStory: false });
     expect(estimateRules(dbOf(est("e", "draft", src("16"))), "m", true)).toMatchObject({ counts17: false });
-    expect(estimateRules(dbOf(est("e", "draft", src("18"))), "m", true)).toEqual({ ...toRulesOverride({}), removalByStory: true });
-    expect(estimateRules(dbOf(est("e", "draft", src("19"))), "m", true)).toEqual(toRulesOverride({}));
+    expect(estimateRules(dbOf(est("e", "draft", src("18"))), "m", true)).toEqual({ ...toRulesOverride({}), removalByStory: true, wasteFt: 3 });
+    expect(estimateRules(dbOf(est("e", "draft", src("19"))), "m", true)).toEqual({ ...toRulesOverride({}), wasteFt: 3 }); // #5712: 6 ft since 20
+    expect(estimateRules(dbOf(est("e", "draft", src("20"))), "m", true)).toEqual(toRulesOverride({}));
     expect(estimateRules(dbOf(est("e", "declined", src("15"))), "m", true)).toBeUndefined();
     expect(estimateRules(dbOf(est("e", "approved", src("15"))), "other")).toBeUndefined();
     expect(estimateRules(dbOf(), "m", true)).toBeUndefined();
