@@ -33335,6 +33335,7 @@ insert into public.leads (id, company_id, source_id, contact_name, message, cust
 values (tst.co_id('841', '61'), tst.co_id('841', '01'), tst.co_id('841', '60'), 'T841 Client', 'Need stairs', tst.co_id('841', '21'), tst.co_id('841', '22'), tst.co_id('841', '15'));
 insert into public.estimates (id, company_id, customer_id, property_id, lead_id, title, created_by) values (tst.co_id('841', '71'), tst.co_id('841', '01'), tst.co_id('841', '21'), tst.co_id('841', '22'), tst.co_id('841', '61'), 'Stairs', tst.co_id('841', '15'));
 insert into public.estimate_versions (id, company_id, estimate_id, version_no, totals, calc_inputs) values (tst.co_id('841', '72'), tst.co_id('841', '01'), tst.co_id('841', '71'), 1, '{"total": 69800}', '{"mark": 1}');
+insert into public.estimate_options (id, company_id, version_id, name, is_recommended) values (tst.co_id('841', '73'), tst.co_id('841', '01'), tst.co_id('841', '72'), 'A', true);
 update public.estimates set current_version_id = tst.co_id('841', '72') where id = tst.co_id('841', '71');
 select tst.co_as('841', '12'); set role authenticated;
 update public.estimates set title = 'Stairs, railing' where id = tst.co_id('841', '71');
@@ -33357,7 +33358,7 @@ select tst.ok((select i #>> '{data,photos}' = '3' and i ->> 'actor_type' = 'cust
 reset role;
 insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id, at) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'estimate_sent', 'qualified', 'user', tst.co_id('841', '12'), now() + interval '1 hour');
 select tst.co_as('841', '11'); set role authenticated;
-select tst.ok(tst.t841_f('lead', '61') #>> '{items,0,event}' = 'stage' and tst.t841_f('lead', '61') #>> '{items,0,data,to}' = 'qualified', 'T841 a stage moved by hand: told');
+select tst.ok(tst.t841_f('lead', '61') #>> '{items,0,event}' = 'stage' and tst.t841_f('lead', '61') #>> '{items,0,data,to}' = 'replied', 'T841 a stage moved by hand: told');
 -- С7, С2: the client has all of it once, with the record it is about; the estimate has its own
 select tst.ok(tst.t841_e('customer', '21') like '%sent estimate$%' and tst.t841_e('customer', '21') like '%created lead%' and (select count(*) = count(distinct i ->> 'id') from jsonb_array_elements(tst.t841_f('customer', '21') -> 'items') i),
               'T841 С7 the client tells what was with his lead, nothing twice: ' || tst.t841_e('customer', '21'));
@@ -33386,6 +33387,36 @@ select tst.ok(tst.t841_f('lead', '61', true)::text not like '%My own words%', 'T
 select tst.co_as('841', '12');
 select tst.ok(tst.t841_f('lead', '61', true)::text like '%My own words%', 'T841 …his own is');
 
+-- the review's cases, by the app's own rows and the server's own calls
+reset role; reset request.jwt.claim.sub;
+-- a lead lost, with the reason, opened again: the reason stays at its row; told once (the app's row, not the status too)
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id, at) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'contacted', 'lost', 'user', tst.co_id('841', '12'), now());
+insert into public.activities (company_id, subject_type, subject_id, kind, meta, actor_id) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'status', '{"from": "replied", "to": "lost", "reason": "price_too_high"}', tst.co_id('841', '12'));
+-- won by hand in the minute the estimate was made; given to another client
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id, at) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'lost', 'won', 'user', tst.co_id('841', '12'), now());
+insert into public.activities (company_id, subject_type, subject_id, kind, meta, actor_id) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'edited', jsonb_build_object('what', 'client', 'from', tst.co_id('841', '21'), 'to', tst.co_id('841', '21')), tst.co_id('841', '12'));
+create function tst.t841_n(p_type text, p_x text, p_event text, p_has text default '') returns bigint language sql as $$
+  select count(*) from jsonb_array_elements(public.card_history(p_type, tst.co_id('841', p_x), now() + interval '1 second', null, 100) -> 'items') i where i ->> 'event' || ' ' || (i ->> 'et') = p_event and i::text like '%' || p_has || '%'
+$$;
+grant execute on function tst.t841_n(text, text, text, text) to authenticated;
+select tst.co_as('841', '11'); set role authenticated;
+select tst.ok(tst.t841_n('lead', '61', 'stage lead', 'price_too_high') = 1 and tst.t841_n('lead', '61', 'stage lead', '"to": "lost"') = 1, 'T841 С7а a lead lost: once, with its reason');
+select tst.ok(tst.t841_n('lead', '61', 'stage lead', '"to": "won"') = 1, 'T841 won by hand in the minute an estimate was made: told');
+select tst.ok(tst.t841_n('lead', '61', 'moved lead') = 1, 'T841 a lead given to another client: told');
+-- signed by the client, refused by the company: both, once each, the sum for who sees it, the words of the refusal
+reset role;
+insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel, selection)
+values (tst.co_id('841', '01'), tst.co_id('841', '71'), tst.co_id('841', '72'), tst.co_id('841', '73'), 'approved', 'T841 Client', 'M1 1', true, 'portal', '{"total": 69800}');
+select set_config('app.signing_estimate', tst.co_id('841', '71')::text, true) is not null as t841_s \gset
+update public.estimates set status = 'awaiting_countersign' where id = tst.co_id('841', '71');
+select set_config('app.signing_estimate', '', true) is not null as t841_s \gset
+select tst.co_as('841', '11'); set role authenticated;
+select public.decline_countersign(tst.co_id('841', '71'), 'We are too busy') is not null as t841_s \gset
+select tst.ok(tst.t841_n('estimate', '71', 'approved estimate', '69800') = 1 and tst.t841_n('estimate', '71', 'declined_by_company estimate', 'We are too busy') = 1 and tst.t841_n('estimate', '71', 'declined estimate') = 0,
+              'T841 С18к signed, then refused by the company: ' || tst.t841_e('estimate', '71'));
+select tst.co_as('841', '16');
+select tst.ok(tst.t841_n('estimate', '71', 'approved estimate') = 1 and tst.t841_n('estimate', '71', 'approved estimate', '69800') = 0, 'T841 С10 …for sales, another''s deal: the signature without the sum');
+
 -- the job: an invoice, a payment, a refund, a change order; the roles
 reset role; reset request.jwt.claim.sub;
 select tst.co_inv('841', 'final', 342000, 34200) as inv \gset t841_
@@ -33393,19 +33424,45 @@ insert into public.refunds (company_id, payment_id, amount_cents, reason_kind, s
 insert into public.change_orders (id, company_id, job_id, number, seq, doc, amount_cents, status) values (tst.co_id('841', 'a1'), tst.co_id('841', '01'), tst.co_id('841', '31'), 'CO-1', 1, tst.co_doc(tst.co_line('a', '1', 5000)), 5000, 'draft');
 update public.change_orders set status = 'sent' where id = tst.co_id('841', 'a1');
 update public.change_orders set status = 'approved', approval_method = 'on_site', approved_at = now(), signer_name = 'T841 Client' where id = tst.co_id('841', 'a1');
-insert into public.activities (company_id, subject_type, subject_id, kind, body, meta) values (tst.co_id('841', '01'), 'job', tst.co_id('841', '31'), 'edited', 'change_order_approved', jsonb_build_object('amount_cents', 5000));
+insert into public.activities (company_id, subject_type, subject_id, kind, body, meta) select tst.co_id('841', '01'), 'job', tst.co_id('841', '31'), 'edited', b, jsonb_build_object('amount_cents', 5000, 'change_order_id', tst.co_id('841', 'a1')) from unnest(array['change_order_sent', 'change_order_signed', 'change_order_approved']) b;
+-- the payment was taken on Dec 1 and voided now; «on the way» was pressed without network two hours ago, with a technician added later
+set local session_replication_role = replica;
+update public.payments set received_at = '2026-12-01T18:00:00Z' where invoice_id = :'t841_inv';
+set local session_replication_role = origin;
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id) select tst.co_id('841', '01'), 'payment', id, 'succeeded', 'voided', 'user', tst.co_id('841', '12') from public.payments where invoice_id = :'t841_inv';
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id) values (tst.co_id('841', '01'), 'visit', tst.co_id('841', '41'), 'scheduled', 'en_route', 'user', tst.co_id('841', '13'));
+set local session_replication_role = replica;
+update public.visits set en_route_at = now() - interval '2 hours' where id = tst.co_id('841', '41');
+set local session_replication_role = origin;
 select tst.co_as('841', '12'); set role authenticated;
 update public.visits set starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day' where id = tst.co_id('841', '41');
 select tst.t841_end();
 select tst.co_as('841', '11');
 select tst.ok(tst.t841_e('job', '31') like '%refunded payment$%' and tst.t841_e('job', '31') like '%paid payment$%' and tst.t841_e('job', '31') like '%sent invoice$%' and tst.t841_e('job', '31') like '%changed visit%'
           and (select count(*) = 1 from regexp_matches(tst.t841_e('job', '31'), 'approved change_order', 'g')) and tst.t841_e('job', '31') not like '%edited%', 'T841 С7а the owner''s job, a signature told once: ' || tst.t841_e('job', '31'));
+select tst.ok((select count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'voided' and (i ->> 'at')::timestamptz = now())
+          and (select count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'paid' and i ->> 'at' like '2026-12-01%'), 'T841 taken on its day, voided on its own');
+select tst.ok((select count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'en_route' and (i ->> 'at')::timestamptz = now() - interval '2 hours'), 'T841 С12 on the way: the time of the phone');
+select tst.ok((select bool_and(i ->> 'actor_type' = 'customer' and i #>> '{data,name}' = 'T841 Client') and count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'approved' and i ->> 'et' = 'change_order'), 'T841 §5.4 a change order signed: by the client');
+select tst.ok((select count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'et' = 'visit' and i ->> 'event' = 'created' and (i #>> '{data,starts_at}')::timestamptz = now()), 'T841 a visit moved later: «planned» keeps its first time');
 -- С9, С9а, С18к: a technician of the job — no sum anywhere in the answer, no refund
 select tst.co_as('841', '13');
 select tst.ok(tst.t841_f('job', '31')::text !~ '"cents": [0-9]|342000|34200|5000|total_cents|amount' and tst.t841_e('job', '31') like '%sent invoice%' and tst.t841_e('job', '31') like '%approved change_order%'
           and tst.t841_e('job', '31') not like '%refund%' and tst.t841_e('job', '31') like '%changed visit%', 'T841 С9 a tech''s job without sums: ' || tst.t841_e('job', '31'));
 select tst.co_as('841', '14');
 select tst.ok(tst.t841_f('job', '31') -> 'items' = '[]' and tst.t841_f('lead', '61') -> 'items' = '[]' and tst.t841_f('estimate', '71') -> 'items' = '[]', 'T841 С9 a tech of another visit: nothing');
+-- money in an event's facts: the technician and sales of another's deal get the event, never the sum
+reset role; reset request.jwt.claim.sub;
+insert into public.activities (company_id, subject_type, subject_id, kind, body, meta) values (tst.co_id('841', '01'), 'job', tst.co_id('841', '31'), 'email', 'T841 mailed', '{"amount_cents": 777700}');
+-- a photo of a visit made from a lead: one row of one photo
+insert into public.files (company_id, visit_id, lead_id, job_id, storage_key, mime, kind, upload_status) values (tst.co_id('841', '01'), tst.co_id('841', '41'), tst.co_id('841', '61'), tst.co_id('841', '31'), 't841/both', 'image/jpeg', 'photo', 'uploaded');
+select tst.co_as('841', '13'); set role authenticated;
+select tst.ok(tst.t841_f('job', '31')::text like '%T841 mailed%' and tst.t841_f('job', '31')::text not like '%777700%', 'T841 С9 a tech: the event without its sum');
+select tst.co_as('841', '16');
+select tst.ok(tst.t841_f('job', '31')::text like '%T841 mailed%' and tst.t841_f('job', '31')::text not like '%777700%', 'T841 С10 sales: the event without its sum');
+select tst.ok((select h::text not like '%777700%' and h::text not like '%34200%' and h::text like '%T841 mailed%' from public.card_history('customer', tst.co_id('841', '21'), now() + interval '1 second', null, 100) h), 'T841 С10 sales on the client''s card: no sums of another''s deals');
+select tst.co_as('841', '11');
+select tst.ok((select sum((i #>> '{data,photos}')::int) = 4 from jsonb_array_elements(public.card_history('customer', tst.co_id('841', '21'), now() + interval '1 second', null, 100) -> 'items') i where i ->> 'event' = 'files'), 'T841 a photo with two links is one photo');
 -- С10: sales, another's deal: the events without sums
 select tst.co_as('841', '16');
 select tst.ok(tst.t841_f('job', '31')::text !~ '"cents": [0-9]' and tst.t841_e('job', '31') like '%sent invoice%' and tst.t841_e('job', '31') not like '%refund%', 'T841 С10 sales, another''s job: ' || tst.t841_e('job', '31'));

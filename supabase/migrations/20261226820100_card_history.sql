@@ -76,6 +76,20 @@ $$;
 revoke all on function app.card_scope(text, uuid) from public, anon;
 grant execute on function app.card_scope(text, uuid) to authenticated;
 
+-- The events of the card with money in them, for who does not read them as rows: the sums taken out. The rules — of public.tech_activities and
+-- public.sales_foreign_activities, but from the card's records, not over the whole company
+create function app.card_activities(p_company uuid, p_type text, p_id uuid)
+returns table (id uuid, subject_type text, subject_id uuid, kind text, direction text, body text, meta jsonb, at timestamptz, actor_id uuid, created_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select a.id, a.subject_type, a.subject_id, a.kind, a.direction, a.body, app.meta_without_money(a.meta), a.at, a.actor_id, a.created_at
+    from app.card_scope(p_type, p_id) s join public.activities a on a.company_id = p_company and a.subject_type = s.et and a.subject_id = s.eid
+   where a.deleted_at is null and app.meta_has_money(a.meta)
+     and ((app.has_role(p_company, array['tech']) and a.subject_type in ('job', 'customer') and app.tech_sees_activity_subject(p_company, a.subject_type, a.subject_id))
+          or (app.has_role(p_company, array['sales']) and app.sales_foreign_subject(p_company, a.subject_type, a.subject_id)))
+$$;
+revoke all on function app.card_activities(uuid, text, uuid) from public, anon;
+grant execute on function app.card_activities(uuid, text, uuid) to authenticated;
+
 -- The feed, newest first. p_before / p_before_id — the last row the phone has; the first page also gives the pinned notes and how many rows
 -- there are. p_notes — only the notes, over the whole feed.
 create function public.card_history(p_type text, p_id uuid, p_before timestamptz default null, p_before_id text default null, p_limit int default 50, p_notes boolean default false)
@@ -106,11 +120,12 @@ begin
   with s as materialized (select * from app.card_scope(p_type, p_id)),
   -- the signatures as this person may read them
   ap as materialized (
-    select a.id, a.estimate_id, a.decision, a.party, a.channel, a.signer_name, a.signer_user_id, a.signed_at
+    select a.id, a.estimate_id, a.decision, a.party, a.channel, a.signer_name, a.signer_user_id, a.signed_at,
+           case when not v_tech then (a.selection ->> 'total')::bigint end as cents
       from public.estimate_approvals a join s on s.et = 'estimate' and s.eid = a.estimate_id where a.company_id = v_co and a.deleted_at is null
     union
     select (f.doc ->> 'id')::uuid, (f.doc ->> 'estimate_id')::uuid, f.doc ->> 'decision', f.doc ->> 'party', f.doc ->> 'channel', f.doc ->> 'signer_name',
-           (f.doc ->> 'signer_user_id')::uuid, (f.doc ->> 'signed_at')::timestamptz
+           (f.doc ->> 'signer_user_id')::uuid, (f.doc ->> 'signed_at')::timestamptz, null::bigint
       from (select x.doc from public.tech_estimate_approvals(v_co) x where v_tech
             union all select x.doc from public.sales_foreign_estimate_approvals(v_co) x where v_sales) f
       join s on s.et = 'estimate' and s.eid = (f.doc ->> 'estimate_id')::uuid
@@ -124,22 +139,26 @@ begin
      where h.company_id = v_co and not h.money and not p_notes
   ),
   ac as materialized (
-    select a.id, a.subject_type, a.subject_id, a.kind, a.direction, a.body, a.meta, a.at, a.actor_id
+    select a.id, a.subject_type, a.subject_id, a.kind, a.direction, a.body, a.meta, a.at, a.actor_id, a.created_at
       from public.activities a join s on s.et = a.subject_type and s.eid = a.subject_id where a.company_id = v_co and a.deleted_at is null and not p_notes
     union
-    select (f.doc ->> 'id')::uuid, f.doc ->> 'subject_type', (f.doc ->> 'subject_id')::uuid, f.doc ->> 'kind', f.doc ->> 'direction', f.doc ->> 'body', nullif(f.doc -> 'meta', 'null'::jsonb),
-           (f.doc ->> 'at')::timestamptz, (f.doc ->> 'actor_id')::uuid
-      from (select x.doc from public.tech_activities(v_co) x where v_tech and not p_notes
-            union all select x.doc from public.sales_foreign_activities(v_co) x where v_sales and not p_notes) f
-      join s on s.et = f.doc ->> 'subject_type' and s.eid = (f.doc ->> 'subject_id')::uuid
+    select x.* from app.card_activities(v_co, p_type, p_id) x where (v_tech or v_sales) and not p_notes
   ),
   -- the photos and files one person added one after another (30 minutes) are one row
   fi as materialized (
-    select f.id, f.created_at, f.created_by, f.kind, coalesce(case when f.visit_id is not null then 'visit' end, case when f.job_id is not null then 'job' end, case when f.lead_id is not null then 'lead' end, 'customer') as et,
-           coalesce(f.visit_id, f.job_id, f.lead_id, f.customer_id) as eid
-      from public.files f join s on (s.et = 'visit' and s.eid = f.visit_id) or (s.et = 'job' and s.eid = f.job_id and f.visit_id is null)
-                                    or (s.et = 'lead' and s.eid = f.lead_id) or (s.et = 'customer' and s.eid = f.customer_id and f.visit_id is null and f.job_id is null and f.lead_id is null)
+    -- from the card's records to their files, by the indexes (never the company's files one by one); a file of a visit is the visit's only
+    select f.id, f.created_at, f.created_by, f.kind, s.et, s.eid, s.number from s join public.files f on s.et = 'visit' and f.visit_id = s.eid
      where f.company_id = v_co and f.deleted_at is null and f.kind in ('photo', 'document') and f.measurement_id is null and f.upload_status = 'uploaded' and not p_notes
+    union all
+    select f.id, f.created_at, f.created_by, f.kind, s.et, s.eid, s.number from s join public.files f on s.et = 'job' and f.job_id = s.eid
+     where f.company_id = v_co and f.visit_id is null and f.deleted_at is null and f.kind in ('photo', 'document') and f.measurement_id is null and f.upload_status = 'uploaded' and not p_notes
+    union all
+    select f.id, f.created_at, f.created_by, f.kind, s.et, s.eid, s.number from s join public.files f on s.et = 'lead' and f.lead_id = s.eid
+     where f.company_id = v_co and f.visit_id is null and f.job_id is null and f.deleted_at is null and f.kind in ('photo', 'document') and f.measurement_id is null and f.upload_status = 'uploaded' and not p_notes
+    union all
+    select f.id, f.created_at, f.created_by, f.kind, s.et, s.eid, s.number from s join public.files f on s.et = 'customer' and f.customer_id = s.eid
+     where f.company_id = v_co and f.visit_id is null and f.job_id is null and f.lead_id is null and f.deleted_at is null and f.kind in ('photo', 'document') and f.measurement_id is null
+       and f.upload_status = 'uploaded' and not p_notes
   ),
   fg as (
     select g.*, sum(g.new) over (partition by g.created_by, g.et, g.eid order by g.created_at, g.id) as grp
@@ -165,10 +184,13 @@ begin
            left join lateral (select w.totals from public.estimate_versions w where w.estimate_id = x.id and w.sent_at is not null and w.sent_at <= e.at + interval '5 seconds' order by w.version_no desc limit 1) v on true
      where e.entity_type = 'estimate'
        and (e.from_status is null or e.to_status in ('sent', 'viewed', 'expired', 'cancelled_by_customer')
-            or (e.to_status in ('approved', 'declined') and not exists (select 1 from ap where ap.estimate_id = e.entity_id)))
+            or (e.to_status = 'approved' and not exists (select 1 from ap where ap.estimate_id = e.entity_id and ap.decision = 'approved'))
+            -- the client's refusal has his row, the company's — its own with the words (decline_countersign writes both at one moment)
+            or (e.to_status = 'declined' and not exists (select 1 from ap where ap.estimate_id = e.entity_id and ap.decision = 'declined')
+                and not exists (select 1 from ac where ac.subject_type = 'estimate' and ac.subject_id = e.entity_id and ac.meta ->> 'action' = 'declined_by_company' and ac.at = e.at)))
     union all
     select 'ap:' || a.id, a.signed_at, case when a.party = 'contractor' then 'countersigned' else a.decision end, 'estimate', a.estimate_id, s.number,
-           case when a.party = 'contractor' then 'user' else 'customer' end, a.signer_user_id, null,
+           case when a.party = 'contractor' then 'user' else 'customer' end, case when a.party = 'contractor' then a.signer_user_id end, a.cents,
            jsonb_strip_nulls(jsonb_build_object('name', a.signer_name, 'channel', a.channel)), false
       from ap a join s on s.et = 'estimate' and s.eid = a.estimate_id
      where not p_notes
@@ -178,71 +200,95 @@ begin
            'job', e.entity_id, e.number, e.actor_type, e.actor_id, null, jsonb_strip_nulls(jsonb_build_object('reason', e.reason)), false
       from st e where e.entity_type = 'job' and (e.from_status is null or e.to_status in ('completed', 'closed', 'cancelled', 'on_hold') or e.from_status in ('completed', 'closed', 'cancelled'))
     union all
-    select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else e.to_status end, 'visit', e.entity_id, null, e.actor_type, e.actor_id, null,
-           jsonb_strip_nulls(jsonb_build_object('starts_at', v.starts_at, 'kind', v.kind, 'reason', e.reason,
-             'people', case when e.from_status is null then (select jsonb_agg(a.user_id order by a.created_at) from public.visit_assignees a where a.visit_id = v.id and a.company_id = v_co and a.deleted_at is null) end)), false
+    -- a visit: «on the way» at the time of the phone (it may have had no network), «planned» — with the time and the people of that moment
+    select 'st:' || e.id, case when e.to_status = 'en_route' then coalesce(v.en_route_at, e.at) else e.at end, case when e.from_status is null then 'created' else e.to_status end, 'visit', e.entity_id, null,
+           e.actor_type, e.actor_id, null,
+           jsonb_strip_nulls(jsonb_build_object('kind', v.kind, 'reason', case when e.to_status = 'cancelled' then coalesce(v.cancel_reason, e.reason) else e.reason end,
+             'text', case when e.to_status = 'cancelled' then v.cancel_reason_text end,
+             'starts_at', case when e.from_status is null then coalesce((select h.changes #>> '{starts_at,o}' from hi h where h.entity_type = 'visit' and h.entity_id = v.id and h.changes ? 'starts_at' order by h.started_at limit 1)::timestamptz, v.starts_at) else v.starts_at end,
+             'people', case when e.from_status is null then (select jsonb_agg(a.user_id order by a.created_at) from public.visit_assignees a
+                                                              where a.visit_id = v.id and a.company_id = v_co and a.created_at <= v.created_at + interval '1 minute') end)), false
       from st e left join public.visits v on v.id = e.entity_id where e.entity_type = 'visit'
     union all
-    -- a lead: made; its stage moved by hand. A stage that followed a sending, a signature or a visit is not told twice
+    select 'vw:' || v.id, v.work_started_at, 'started', 'visit', v.id, null, null, null, null, '{}', false
+      from public.visits v join s on s.et = 'visit' and s.eid = v.id where v.company_id = v_co and v.work_started_at is not null and not p_notes
+    union all
+    select 'va:' || a.id, a.created_at, 'assigned', 'visit', a.visit_id, null, case when a.created_by is null then 'system' else 'user' end, a.created_by, null, jsonb_build_object('to', a.user_id), false
+      from public.visit_assignees a join s on s.et = 'visit' and s.eid = a.visit_id join public.visits v on v.id = a.visit_id
+     where a.company_id = v_co and not p_notes and a.created_at > v.created_at + interval '1 minute'
+    union all
+    select 'vx:' || a.id, a.deleted_at, 'unassigned', 'visit', a.visit_id, null, case when a.updated_by is null then 'system' else 'user' end, a.updated_by, null, jsonb_build_object('to', a.user_id), false
+      from public.visit_assignees a join s on s.et = 'visit' and s.eid = a.visit_id where a.company_id = v_co and a.deleted_at is not null and not p_notes
+    union all
+    -- a lead: made; its stage — from the app's own row (it has the reason and the time of the phone, «ac» below); here — only a stage no such
+    -- row tells, and not the one that followed a fact of this very lead: his estimate sent or signed, his visit planned, a call to him
     select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else 'stage' end, 'lead', e.entity_id, e.number, e.actor_type, e.actor_id, null,
-           jsonb_strip_nulls(jsonb_build_object('to', case when e.from_status is not null then e.to_status end, 'source_id', case when e.from_status is null then l.source_id end,
-             'reason', coalesce(case when e.to_status = 'lost' then l.lost_reason end, e.reason), 'text', case when e.to_status = 'lost' then l.lost_reason_text end,
-             'body', case when e.from_status is null then left(l.message, 300) end)), false
+           jsonb_strip_nulls(jsonb_build_object('to', case when e.from_status is not null then app.lead_stage_word(e.to_status) end, 'source_id', case when e.from_status is null then l.source_id end,
+             'body', case when e.from_status is null then left(l.message, 300) end, 'reason', e.reason)), false
       from st e left join public.leads l on l.id = e.entity_id
      where e.entity_type = 'lead'
-       and not (e.from_status is not null and e.to_status <> 'lost' and (
-             -- in the same transaction as an estimate or a visit: it is their trigger's (an estimate made — «in work»)
-             exists (select 1 from st x where x.entity_type in ('estimate', 'visit') and x.at = e.at)
-             -- the app moves the stage by its next request
-             or (e.to_status in ('estimate_sent', 'won', 'inspection_scheduled')
-                 and exists (select 1 from st x where x.entity_type in ('estimate', 'visit') and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))
+       and (e.from_status is null or not (
+             exists (select 1 from ac x where x.subject_type = 'lead' and x.subject_id = e.entity_id and x.kind = 'status' and x.meta ->> 'to' = app.lead_stage_word(e.to_status)
+                                          and x.created_at between e.at - interval '5 minutes' and e.at + interval '5 minutes')
+             or (e.to_status in ('estimate_sent', 'won')
+                 and exists (select 1 from st x join public.estimates y on y.id = x.entity_id and y.lead_id = e.entity_id where x.entity_type = 'estimate'
+                                and x.to_status = any (case when e.to_status = 'won' then array['approved', 'awaiting_countersign'] else array['sent'] end)
+                                and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))
+             or (e.to_status = 'inspection_scheduled' and exists (select 1 from st x join public.visits y on y.id = x.entity_id and y.lead_id = e.entity_id where x.entity_type = 'visit' and x.from_status is null
+                                                                                                         and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))
              or (e.to_status = 'contacted' and exists (select 1 from ac x where x.subject_type = 'lead' and x.subject_id = e.entity_id and x.kind in ('call', 'sms', 'email', 'reply', 'marketplace')
-                                                                            and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))))
+                                                                            and x.created_at between e.at - interval '1 minute' and e.at + interval '1 minute'))))
     union all
     select 'st:' || e.id, e.at, case when e.to_status = 'draft' then 'created' else e.to_status end, e.entity_type, e.entity_id, e.number, e.actor_type, e.actor_id,
            case when e.to_status = 'sent' then i.total_cents end, jsonb_strip_nulls(jsonb_build_object('reason', e.reason)), false
       from st e left join public.invoices i on i.id = e.entity_id
      where e.entity_type = 'invoice' and (e.to_status in ('sent', 'void') or p_type = 'invoice')
     union all
-    select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else e.to_status end, e.entity_type, e.entity_id, e.number, e.actor_type, e.actor_id,
+    select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else e.to_status end, e.entity_type, e.entity_id, e.number,
+           case when (e.to_status = 'approved' and c.approval_method in ('on_site', 'portal'))
+                     or (e.to_status = 'declined' and exists (select 1 from ac where ac.body = 'change_order_declined' and ac.meta ->> 'change_order_id' = e.entity_id::text and ac.meta ->> 'by' = 'client'))
+                then 'customer' else e.actor_type end,
+           case when e.to_status = 'approved' and c.approval_method in ('on_site', 'portal') then null else e.actor_id end,
            case when e.to_status in ('sent', 'approved') then c.amount_cents end,
-           jsonb_strip_nulls(jsonb_build_object('reason', e.reason, 'name', case when e.to_status = 'approved' then c.signer_name end)), false
+           jsonb_strip_nulls(jsonb_build_object('reason', e.reason, 'text', case when e.to_status = 'declined' then c.declined_reason end, 'name', case when e.to_status = 'approved' then c.signer_name end)), false
       from st e left join public.change_orders c on c.id = e.entity_id where e.entity_type = 'change_order'
     union all
     select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else e.to_status end, e.entity_type, e.entity_id, e.number, e.actor_type, e.actor_id, null, '{}', false
       from st e where e.entity_type = 'purchase_order'
     union all
-    -- money in: the day it came; its sum — to who reads the payment
-    select 'st:' || e.id, coalesce(p.received_at, e.at), case when e.to_status = 'succeeded' then 'paid' else e.to_status end, 'payment', e.entity_id, e.number,
-           case when p.id is not null and p.received_by is null and e.actor_id is null then 'customer' else e.actor_type end, coalesce(e.actor_id, p.received_by), p.amount_cents,
-           jsonb_strip_nulls(jsonb_build_object('method', p.method, 'reason', p.void_reason)), false
+    -- money: it came — the day it was taken (a card paid by the client himself has no person); voided, returned by the bank, failed — when that happened
+    select 'st:' || e.id, case when e.to_status = 'succeeded' then coalesce(p.received_at, e.at) else e.at end, case when e.to_status = 'succeeded' then 'paid' else e.to_status end, 'payment', e.entity_id, e.number,
+           case when e.to_status = 'succeeded' and p.id is not null and p.received_by is null and e.actor_id is null then 'customer' else e.actor_type end,
+           case when e.to_status = 'succeeded' then coalesce(p.received_by, e.actor_id) else e.actor_id end, p.amount_cents,
+           jsonb_strip_nulls(jsonb_build_object('method', p.method, 'text', case e.to_status when 'voided' then p.void_reason when 'returned' then p.return_reason end)), false
       from st e left join public.payments p on p.id = e.entity_id where e.entity_type = 'payment' and e.to_status in ('succeeded', 'voided', 'returned', 'failed')
     union all
     select 'rf:' || r.id, r.created_at, 'refunded', 'payment', r.payment_id, s.number, 'user', r.created_by, r.amount_cents, jsonb_strip_nulls(jsonb_build_object('reason', r.reason)), false
       from public.refunds r join s on s.et = 'payment' and s.eid = r.payment_id where r.company_id = v_co and r.status = 'succeeded' and not p_notes
     union all
     -- a technician: no statuses of the office's records are his; the same facts as on his job today, without a sum (features/jobHistory)
-    select 'ti:' || (x.doc ->> 'id'), (x.doc ->> 'sent_at')::timestamptz, 'sent', 'invoice', (x.doc ->> 'id')::uuid, s.number, 'system', null, null, '{}', false
+    select 'ti:' || (x.doc ->> 'id'), (x.doc ->> 'sent_at')::timestamptz, 'sent', 'invoice', (x.doc ->> 'id')::uuid, s.number, null, null, null, '{}', false
       from public.tech_invoices(v_co) x join s on s.et = 'invoice' and s.eid = (x.doc ->> 'id')::uuid where v_tech and not p_notes and x.doc ->> 'sent_at' is not null
     union all
-    select 'tc:' || (x.doc ->> 'id'), (x.doc ->> 'approved_at')::timestamptz, 'approved', 'change_order', (x.doc ->> 'id')::uuid, s.number, 'system', null, null, '{}', false
+    select 'tc:' || (x.doc ->> 'id'), (x.doc ->> 'approved_at')::timestamptz, 'approved', 'change_order', (x.doc ->> 'id')::uuid, s.number, null, null, null, '{}', false
       from public.tech_change_orders(v_co) x join s on s.et = 'change_order' and s.eid = (x.doc ->> 'id')::uuid where v_tech and not p_notes and x.doc ->> 'approved_at' is not null
     union all
     select 'tp:' || p.id, p.received_at, 'paid', 'payment', p.id, p.receipt_number, 'user', p.received_by, null, '{}', false
       from public.payments p join s on s.et = 'payment' and s.eid = p.id where v_tech and not p_notes and p.company_id = v_co and p.status in ('succeeded', 'partially_refunded', 'refunded')
     union all
-    -- calls, messages, who was made responsible; not what another source tells better (a stage — the statuses, an edit — history_entries)
-    select 'ac:' || a.id, a.at, a.kind, a.subject_type, a.subject_id, s.number, case when a.actor_id is null then 'system' else 'user' end, a.actor_id, null,
-           jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'reason', a.meta ->> 'reason', 'other_address', a.meta ->> 'other_address',
-             'meta', case when a.kind in ('edited', 'status') then a.meta end)), false
+    -- calls, messages, who was made responsible, a stage moved by hand, a decision of the company on a signed estimate, a link taken away, a lead given
+    -- to another client. Left out by what they are, never by the time: a change order's steps (its statuses tell them) and «in work», which
+    -- followed an estimate or a visit by itself (meta.via)
+    select 'ac:' || a.id, a.at, case when a.kind = 'status' and a.subject_type = 'lead' then 'stage' when a.kind in ('status', 'edited') then coalesce(a.meta ->> 'action', case when a.meta ->> 'what' = 'client' then 'moved' end, a.kind) else a.kind end,
+           a.subject_type, a.subject_id, s.number, case when a.actor_id is null then 'system' else 'user' end, a.actor_id, null,
+           jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'from', a.meta ->> 'from', 'reason', a.meta ->> 'reason', 'other_address', a.meta ->> 'other_address')), false
       from ac a join s on s.et = a.subject_type and s.eid = a.subject_id
-     where not (a.kind = 'status' and exists (select 1 from st x where x.entity_type = a.subject_type and x.entity_id = a.subject_id and x.at between a.at - interval '5 minutes' and a.at + interval '5 minutes'))
-       and not (a.kind = 'edited' and (coalesce(a.body, '') = 'change_order_approved'
-                or exists (select 1 from hi h where h.entity_type = a.subject_type and h.entity_id = a.subject_id and a.at between h.started_at - interval '5 minutes' and h.at + interval '5 minutes')))
+     where not (a.kind = 'edited' and coalesce(a.body, '') in ('change_order_sent', 'change_order_signed', 'change_order_approved', 'change_order_declined'))
+       and not (a.kind = 'status' and a.meta ? 'via')
     union all
-    select 'fi:' || min(f.id::text), max(f.created_at), 'files', f.et, f.eid, max(s.number), case when f.created_by is null then 'customer' else 'user' end, f.created_by, null,
+    select 'fi:' || min(f.id::text), max(f.created_at), 'files', f.et, f.eid, max(f.number), case when f.created_by is null then 'customer' else 'user' end, f.created_by, null,
            jsonb_build_object('photos', count(*) filter (where f.kind = 'photo'), 'documents', count(*) filter (where f.kind = 'document')), false
-      from fg f join s on s.et = f.et and s.eid = f.eid group by f.created_by, f.et, f.eid, f.grp
+      from fg f group by f.created_by, f.et, f.eid, f.grp
     union all
     select 'tr:' || t.id, t.deleted_at, 'deleted', s.et, s.eid, s.number, 'user', t.deleted_by, null, '{}', false
       from public.trash_entries t join s on s.et = t.kind and s.eid = t.object_id where t.company_id = v_co and not p_notes
@@ -256,11 +302,19 @@ begin
     select 'cu:' || c.id, c.created_at, 'created', 'customer', c.id, c.number, case when c.created_by is null then 'system' else 'user' end, c.created_by, null, '{}', false
       from public.customers c join s on s.et = 'customer' and s.eid = c.id where c.company_id = v_co and not p_notes and p_type = 'customer'
     union all
-    -- an address added later than the client himself (the one made with him says nothing new)
+    -- the clients merged into this one: when and by whom (a merged card does not change any more)
+    select 'mg:' || c.id, c.updated_at, 'merged', 'customer', c.id, c.number, case when c.updated_by is null then 'system' else 'user' end, c.updated_by, null, jsonb_build_object('name', c.display_name), false
+      from public.customers c join s on s.et = 'customer' and s.eid = c.id where c.company_id = v_co and c.merged_into_customer_id is not null and not p_notes and p_type = 'customer'
+    union all
+    -- the addresses added to the client (the one made together with him, the nearest in the first minute, says nothing new — features/clients)
     select 'pr:' || p.id, p.created_at, 'created', 'property', p.id, null, case when p.created_by is null then 'system' else 'user' end, p.created_by, null,
            jsonb_build_object('address', app.card_address(p)), false
-      from public.properties p join s on s.et = 'property' and s.eid = p.id left join public.customers c on c.id = p.customer_id
-     where p.company_id = v_co and p.deleted_at is null and not p_notes and (p_type = 'property' or (p_type = 'customer' and p.created_at > c.created_at + interval '1 minute'))
+      from public.properties p join s on s.et = 'property' and s.eid = p.id
+     where p.company_id = v_co and p.deleted_at is null and not p_notes and p_type in ('property', 'customer')
+       and (p_type = 'property' or p.id is distinct from (select q.id from public.properties q join public.customers c on c.id = q.customer_id
+                                                           where q.customer_id = p.customer_id and q.company_id = v_co and q.created_by is not distinct from c.created_by
+                                                             and q.created_at between c.created_at - interval '1 minute' and c.created_at + interval '1 minute'
+                                                           order by abs(extract(epoch from q.created_at - c.created_at)), q.id limit 1))
   ),
   pg as (
     select * from al where not pinned and at is not null and (p_before is null or (at, id) < (p_before, coalesce(p_before_id, ''))) order by at desc, id desc limit v_limit + 1
@@ -268,12 +322,16 @@ begin
   select jsonb_build_object(
     'items', coalesce((select jsonb_agg(to_jsonb(nu) - array['n', 'pinned'] order by nu.n) from nu where nu.n <= v_limit), '[]'::jsonb),
     'more', exists (select 1 from nu where nu.n > v_limit),
-    'pinned', case when p_before is null then coalesce((select jsonb_agg(to_jsonb(al) - 'pinned' order by al.at desc) from al where al.pinned), '[]'::jsonb) else '[]'::jsonb end,
+    'pinned', case when p_before is null then coalesce((select jsonb_agg(to_jsonb(x) - 'pinned' order by x.at desc) from (select * from al where al.pinned order by al.at desc limit 50) x), '[]'::jsonb) else '[]'::jsonb end,
     'total', case when p_before is null then (select count(*) from al where at is not null) end) into v_out;
   return v_out;
 end;
 $$;
 
+-- the stage of a lead in the app's words (cloud/statusMap.ts leadStatus)
+create function app.lead_stage_word(p text) returns text language sql immutable set search_path = '' as $$
+  select case p when 'contacted' then 'replied' when 'qualified' then 'replied' when 'inspection_scheduled' then 'booked' when 'archived' then 'lost' else p end
+$$;
 create function app.card_address(p public.properties) returns text language sql immutable set search_path = '' as $$
   select nullif(concat_ws(', ', nullif(btrim(p.address_line1), ''), nullif(btrim(p.address_city), '')), '')
 $$;
@@ -283,7 +341,7 @@ create function app.card_in_company(p_type text, p_id uuid, p_company uuid) retu
     when 'job' then exists (select 1 from public.jobs j where j.id = p_id and j.company_id = p_company)
     when 'invoice' then exists (select 1 from public.invoices i where i.id = p_id and i.company_id = p_company) else false end
 $$;
-revoke all on function app.card_address(public.properties), app.card_in_company(text, uuid, uuid) from public, anon;
-grant execute on function app.card_address(public.properties), app.card_in_company(text, uuid, uuid) to authenticated;
+revoke all on function app.lead_stage_word(text), app.card_address(public.properties), app.card_in_company(text, uuid, uuid) from public, anon;
+grant execute on function app.lead_stage_word(text), app.card_address(public.properties), app.card_in_company(text, uuid, uuid) to authenticated;
 revoke all on function public.card_history(text, uuid, timestamptz, text, int, boolean) from public, anon;
 grant execute on function public.card_history(text, uuid, timestamptz, text, int, boolean) to authenticated;
