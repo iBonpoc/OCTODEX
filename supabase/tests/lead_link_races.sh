@@ -264,6 +264,17 @@ race job-and-visit "select 1 from public.leads where id = '$(le 98)' for update;
 # T789: the move of a lead against what else writes its rows. «again» (40001) — the phone sends the move once more by itself
 move() { echo "select public.move_lead_client('$(ml "$1")', '$(mc "$2")', '$(mc "$3")', '$(ma "$3")');"; }
 at() { echo "(select l.customer_id = '$(mc "$2")' and e.customer_id = l.customer_id and e.property_id = l.property_id and (v.id is null or v.property_id = l.property_id) from public.leads l join public.estimates e on e.lead_id = l.id left join public.visits v on v.lead_id = l.id where l.id = '$(ml "$1")')"; }
+# #5639 (T839): the history never makes a save wait. The first holds the history of the client (he has an open row, his phone is being changed) and
+# writes the client himself next; the second renames the client meanwhile and is done before the first goes on.
+# (Two people in one client in the same instant: the first's row may name the second's change too — it reads the client as he is at its end)
+"${P[@]}" >/dev/null <<SQL
+insert into public.customers (id, company_id, display_name) values ('c8390000-0000-4000-8000-000000000001', '$CO', 'T839 race');
+set session_replication_role = replica; update public.customers set created_at = now() - interval '1 day' where id = 'c8390000-0000-4000-8000-000000000001'; set session_replication_role = origin;
+insert into public.contacts (id, company_id, customer_id, name, phone, is_primary) values ('c8390000-0000-4000-8000-000000000002', '$CO', 'c8390000-0000-4000-8000-000000000001', 'T839 race', '1', true);
+SQL
+race history-no-wait "update public.contacts set phone = '2' where id = 'c8390000-0000-4000-8000-000000000002'; select tst.hold_through('history-no-wait'); update public.customers set company_name = 'T839 first' where id = 'c8390000-0000-4000-8000-000000000001';" \
+  "update public.customers set display_name = 'T839 second' where id = 'c8390000-0000-4000-8000-000000000001';" ok ok \
+  "(select display_name = 'T839 second' and company_name = 'T839 first' from public.customers where id = 'c8390000-0000-4000-8000-000000000001') and (select count(*) filter (where changes ? 'display_name') >= 1 and count(*) filter (where changes ? 'phones') >= 1 and not bool_or(pending) from public.history_entries where entity_id = 'c8390000-0000-4000-8000-000000000001')" & pids+=($!)
 # the estimate is being sent: the move does not wait, nothing is written
 race move-send-first "select public.send_estimate('$(me 01)'); select tst.hold_through('move-send-first');" "$(move 01 101 201)" ok 40001 "$(at 01 101)" & pids+=($!)
 # …the other way round: it goes to the new client
