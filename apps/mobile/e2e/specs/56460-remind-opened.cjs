@@ -1,5 +1,5 @@
 /**
- * e2e 5646 PR 2 (docs/specs/98 §7, every view): «Напомнить» about an invoice only opens the window — nothing is logged, «Главная»
+ * e2e 56460 — #5646 PR 2 (docs/specs/98 §7, every view): «Напомнить» about an invoice only opens the window — nothing is logged, «Главная»
  * asks «Отправили SMS?» (С26); «Уже отправил» writes the reminder with the opening's time, «Вернуть» asks again (С27); «Позже» (С30).
  */
 const KEY = "octo.db.v5";
