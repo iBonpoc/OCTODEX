@@ -161,6 +161,12 @@ SQL
   echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
     select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
     select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
+  # T843 (#5594): a webhook a race, each of its own company — the lock of the intake is the company's
+  for k in 843 943 844; do
+    echo "select tst.co_fix('$k', false, 0);
+      insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('$k', '71'), tst.co_id('$k', '01'), 'T843 Thumbtack', 'marketplace');
+      insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id) values (tst.co_id('$k', '01'), 'webhook', app.sha256_hex('T$k'), 'hint', tst.co_id('$k', '71'));"
+  done
   # T836 (#5588): a webhook whose link «K1» was changed to «K2», the old one is kept
   cat <<'SQL'
 insert into public.intake_endpoints (id, company_id, kind, token_hash, token_hint, source_id, prev_token_hash, prev_valid_until, rotated_at)
@@ -346,6 +352,13 @@ race hook-two-requests "select tst.t836_hit('T836K1', 't836-a', 4550); $(hold ho
 race hook-rotate "select public.intake_signal(app.sha256_hex('T836M2'), 'message'); $(hold hook-rotate)" \
   "select set_config('request.jwt.claim.sub', '$OWNER', true); set local role authenticated; select public.intake_endpoint_rotate('e8360000-0000-4000-8000-000000000002', false);" ok ok \
   "app.intake_hook_endpoint(app.sha256_hex('T836M2')) is not null and app.intake_hook_endpoint(app.sha256_hex('T836M1')) is null" & pids+=($!)
+# T843 (#5594): a message and its request at one moment, whichever is first, and two messages: one lead, both messages in it
+msg() { echo "select public.intake_message(app.sha256_hex('T$1'), jsonb_build_object('negotiationID', 't$1', 'messageID', '$2', 'from', 'Customer', 'text', '$2', 'sentAt', now(), 'customer', '{\"displayName\":\"Race P.\"}'::jsonb));"; }
+req() { echo "select public.intake_submit('webhook', app.sha256_hex('T$1'), 'e:tt:t$1', app.sha256_hex('$1'), null, '{\"name\":\"Race Person\",\"phone\":\"(747) 555-0$1\",\"provider\":\"thumbtack\",\"provider_ref\":\"t$1\",\"cost_cents\":\"4550\"}', '{}');"; }
+one() { echo "(select count(*) = 1 and bool_and(l.status = 'new' and coalesce(l.phone, '-') = '$2') from public.leads l where l.provider_ref = 't$1') and (select count(*) = $3 and count(distinct m.lead_id) = 1 and count(m.lead_id) = $3 from public.lead_messages m where m.provider_ref = 't$1')"; }
+race message-then-request "$(msg 843 a) $(hold message-then-request)" "$(req 843)" ok ok "$(one 843 '(747) 555-0843' 1)" & pids+=($!)
+race request-then-message "$(req 943) $(hold request-then-message)" "$(msg 943 a)" ok ok "$(one 943 '(747) 555-0943' 1)" & pids+=($!)
+race two-messages "$(msg 844 a) $(hold two-messages)" "$(msg 844 b)" ok ok "$(one 844 - 2)" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
@@ -389,4 +402,4 @@ got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = '
   from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
         union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
 [[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836, T843 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"

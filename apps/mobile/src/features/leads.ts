@@ -541,7 +541,7 @@ export function leadTimeline(db: DB, l: Lead, viewer?: string, deletedWord = "")
     if (a.kind === "call") out.push({ ...base, icon: "phone", key: a.direction === "in" ? "tl.callIn" : "tl.call" });
     else if (a.kind === "sms") out.push({ ...base, icon: "sms", key: "tl.sms" });
     else if (a.kind === "email") out.push({ ...base, icon: "mail", key: "tl.email" });
-    else if (a.kind === "marketplace") out.push({ ...base, icon: "send", key: "tl.marketplace", params: { source: sourceName(db, l.sourceId) } });
+    else if (a.kind === "marketplace") out.push({ ...base, icon: "send", key: a.direction === "in" ? "tl.marketplaceIn" : "tl.marketplace", params: { source: sourceName(db, l.sourceId) } });
     else if (a.kind === "reply") out.push({ ...base, icon: "check", key: "tl.reply" });
     else if (a.kind === "assigned") out.push({ ...base, icon: "user", key: "tl.assigned", params: { name: memberName(db, a.meta?.to as string | undefined, deletedWord) || "—" } });
     else if (a.kind === "edited") out.push({ ...base, icon: "pencil", key: "tl.edited" });

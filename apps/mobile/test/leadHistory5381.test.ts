@@ -20,3 +20,16 @@ describe("#5381: an estimate in the lead's history", () => {
     expect(sent.doc).toEqual({ number: "EST-0006", href: "/estimate/e6" });
   });
 });
+
+describe("#5594: a message of a service in the lead's history", () => {
+  it("the client's message is not named our reply; ours is, as before", () => {
+    const db = makeSeed("en");
+    const lead = db.leads[0]!;
+    const row = (id: string, direction?: "in" | "out") => ({ id, subjectType: "lead" as const, subjectId: lead.id, kind: "marketplace" as const, at: "2027-01-02T10:00:00Z", body: "Hi", ...(direction ? { direction } : {}) });
+    const tl = leadTimeline({ ...db, activities: [row("in", "in"), row("out", "out"), row("old")] } as typeof db, lead);
+    const key = (id: string) => tl.find((e) => e.id === id)!.key;
+    expect([key("in"), key("out"), key("old")]).toEqual(["tl.marketplaceIn", "tl.marketplace", "tl.marketplace"]);
+    for (const [lang, words] of [["ru", "Клиент написал в X"], ["en", "Client wrote in X"], ["es", "El cliente escribió en X"]] as const)
+      expect(timelineText({ key: "tl.marketplaceIn", params: { source: "X" } }, tFor(lang))).toBe(words);
+  });
+});

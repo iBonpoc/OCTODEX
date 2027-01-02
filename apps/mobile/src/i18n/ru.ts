@@ -1993,6 +1993,7 @@ export const ru = {
   "tl.sms": "SMS клиенту",
   "tl.email": "Email клиенту",
   "tl.marketplace": "Ответили в {source}",
+  "tl.marketplaceIn": "Клиент написал в {source}",
   "tl.reply": "Отметили «ответили»",
   "tl.closed": "Лид закрыт — {status}{reason}",
   "tl.status": "Статус: {status}",
