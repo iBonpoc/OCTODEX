@@ -18,14 +18,14 @@ import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderStil
 type Anchor = { x: number; y: number; w: number; h: number };
 
 /** a round header button that opens a Menu at itself */
-function MenuButton({ icon, a11y, items, onSelect, testID }: { icon: "plus" | "more"; a11y: string; items: MenuItem<string>[]; onSelect: (k: string) => void; testID: string }) {
+function MenuButton({ icon, a11y, items, onSelect, testID, whole }: { icon: "plus" | "more"; a11y: string; items: MenuItem<string>[]; onSelect: (k: string) => void; testID: string; whole?: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const [at, setAt] = useState<Anchor | null>(null);
   return (
     <View ref={ref} collapsable={false} testID={testID}>
       {/* the one header's circle 40 (headerIcon.tsx HeaderButton) — «＋» and «⋯» look as every other control of the row */}
       <HeaderButton icon={icon} label={a11y} popup onPress={() => ref.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAt({ x, y, w, h }))} />
-      <Menu visible={!!at} anchor={at} items={items} onSelect={onSelect} onClose={() => setAt(null)} />
+      <Menu visible={!!at} anchor={at} items={items} onSelect={onSelect} onClose={() => setAt(null)} whole={whole} />
     </View>
   );
 }
@@ -37,10 +37,10 @@ export function CreateButton({ create, onCreate, testID = "tpl-create" }: { crea
 
 /** «⋯» of the header: always the last on the right. It asks nothing itself: a `destructive` item opens its own question
  *  (`ownAsk`) or gives «Вернуть» (`undoable`) — the guard `dangerMenu.test.ts` */
-export function MoreButton({ items, onMore, a11y, testID = "tpl-more" }: { items: MoreAction; onMore: (key: string) => void; a11y?: string; testID?: string }) {
+export function MoreButton({ items, onMore, a11y, testID = "tpl-more", whole }: { items: MoreAction; onMore: (key: string) => void; a11y?: string; testID?: string; /** a long «⋯» shown whole while the window has room (#5571) */ whole?: boolean }) {
   const { t } = useI18n();
   if (!items.length) return null;
-  return <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={onMore} testID={testID} />;
+  return <MenuButton icon="more" a11y={a11y ?? t("tpl.more")} items={items} onSelect={onMore} testID={testID} whole={whole} />;
 }
 
 /** the round icons of the header (search, the bell) — the same look Screen gives `headerIcons` */

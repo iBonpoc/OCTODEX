@@ -39,7 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { component, layout, motion, radius, rhythm, size, space, spaceHalf, z, type StatusName } from "@octo/design-tokens";
 import Animated, { Easing, FadeIn, FadeOut, cancelAnimation, runOnJS, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
-import { HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
+import { EditorKicker, HeaderAvatar, HeaderBack, HeaderBar, HeaderBig, HeaderClose, HeaderParent, HeaderPlate, HeaderScroll, type HeadSpec } from "./templates/screenHeader";
 import { foldRoom, panelCloses, pauseTarget, settleTarget, stickShift, type HeaderKind } from "./templates/headerMath";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { useStore } from "@/data/store";
@@ -939,7 +939,7 @@ export function Screen({
     headerLead ? (
       headerLead
     ) : kind === "editor" ? (
-      hasUp ? <HeaderClose label={backLabel} onPress={goUp} /> : null
+      hasUp ? head?.kind === "editor" && head.exit === "back" ? <HeaderBack label={backLabel} onPress={goUp} /> : <HeaderClose label={backLabel} onPress={goUp} /> : null
     ) : kind === "object" ? (
       hasUp ? (
         <HeaderBack label={backLabel} onPress={goUp} />
@@ -1005,7 +1005,7 @@ export function Screen({
         title={title}
         titleRef={titleRef}
         kicker={head?.kind === "root" || head?.kind === "object" ? head.kicker : undefined}
-        kickerStatus={head?.kind === "object" ? head.kickerStatus : undefined}
+        kickerStatus={head?.kind === "object" ? head.kickerStatus : head?.kind === "editor" && head.exit === "back" && subtitle ? <EditorKicker state={subtitle} status={head.stateStatus} /> : undefined}
         kickerOwner={head?.kind === "object" ? head.kickerOwner : undefined}
         kickerPress={head?.kind === "object" ? head.kickerPress : undefined}
         titlePress={head?.kind === "root" ? head.titlePress : undefined}

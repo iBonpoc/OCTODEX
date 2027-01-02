@@ -13,6 +13,7 @@
  * С11. ДАНО число изменено КОГДА открывают «⋯» ТОГДА окно ждёт, пока меню закроют; КОГДА «×» ТОГДА сначала окно, после ответа смета сохранена и закрыта без вопроса
  * С12. ДАНО «Готово» с ответом «Изменить» КОГДА «Вернуть» на карточке сметы ТОГДА вся смета как была
  * С13. ДАНО окно КОГДА «Изменить» или «Оставить» нажаты дважды подряд (через 20 и 150 мс) ТОГДА второе касание не уходит в «Отправить» и «Готово» под окном; окно ушло — «Готово» работает сразу
+ * #5571: a draft's screen is its editor — «Готово» and «×» of the text above are leaving it («‹»; from 820 — Esc), the address is `/estimate/<id>`
  */
 const line = require("../estimateLine.cjs");
 const { settle } = require("../settle.cjs");
@@ -40,8 +41,17 @@ exports.run = async (h) => {
 
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await tid("view-action-make").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  const eid = new URL(p.url()).searchParams.get("id");
+  await p.waitForURL(/\/estimate\/(new\?id=|(?!new)[^/?]+)/, { timeout: 8000 });
+  const first = new URL(p.url());
+  const eid = first.searchParams.get("id") ?? first.pathname.split("/").pop();
+  const own = `/estimate/${eid}`;
+  const left = () => p.waitForURL((u) => u.pathname !== own && !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
+  /** the press that leaves the draft's screen — without waiting: a window may stand in the way */
+  const away = async () => {
+    const back = p.getByTestId("hdr-back").locator("visible=true");
+    if (await back.count()) await back.first().click();
+    else await p.getByRole("button", { name: /^назад/i }).locator("visible=true").first().click(); // from 820 — the round «‹»
+  };
   await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, eid], { timeout: 8000 });
   const made = await est(eid), lines = made.doc.options[0].lines;
   const work = lines.find(WORK), feet = lines.find(FEET), elbow = lines.find(ELBOW), outlet = lines.find(OUTLET);
@@ -101,11 +111,11 @@ exports.run = async (h) => {
 
   // С4
   await qty(work).fill("6");
-  await line.save(h);
+  await away();
   await ask().waitFor({ timeout: 8000 });
   h.expect((await est(eid)).doc.options[0].lines.find(WORK).quantity !== "6", "С4: nothing is saved before the answer");
   await tid("est-linked-change").click();
-  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
+  await left();
   await p.waitForFunction(([k, i, l]) => String(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.find((x) => x.id === l).quantity) === "18", [KEY, eid, elbow.id], { timeout: 8000 });
   const saved = (await est(eid)).doc.options[0].lines;
   h.expect([WORK, OUTLET].map((f) => String(saved.find(f).quantity)).join() === "6,6", "С4: saved with all of it");
@@ -166,7 +176,6 @@ exports.run = async (h) => {
   await typeQty(8, "change");
   await typeQty(7, "keep");
   await line.save(h);
-  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await saved4(24);
   await line.open(h, eid);
   await tid(`est-line-${work.id}`).waitFor({ timeout: 8000 });
@@ -178,14 +187,14 @@ exports.run = async (h) => {
   await face(elbow, 27);
   await face(outlet, 9);
 
-  // С8
-  await reset();
+  // С8 (a line with no price greys «Отправить», #4134 — here every line has one)
+  await reset((e) => { for (const l of e.doc.options[0].lines) if (!l.unitPriceCents || l.source?.noPrice) { l.unitPriceCents = l.unitPriceCents || 100; if (l.source) l.source.noPrice = false; } });
   await qty(work).fill("8");
   await tid("est-bar-send").click();
   await ask().waitFor({ timeout: 8000 });
-  h.expect(/\/estimate\/new/.test(p.url()), "С8: not sent before the answer");
+  h.expect((await p.getByTestId("send-preview").count()) === 0 && (await p.getByTestId("send-check").count()) === 0 && (await est(eid)).status === "draft", "С8: not sent before the answer");
   await tid("est-linked-change").click();
-  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
+  await p.getByTestId("send-preview").or(p.getByTestId("send-check")).locator("visible=true").first().waitFor({ timeout: 8000 }); // the send's sheet (a sample price is asked about first)
   await saved4(24);
 
   // С9
@@ -213,25 +222,12 @@ exports.run = async (h) => {
   // С10: a loss already there, more downspouts — a deeper one. A draft is not asked about it (#5571: the send sheet says it, 1832 С4)
   await reset((e) => { for (const l of e.doc.options[0].lines) Object.assign(l, { unitPriceCents: 100, unitCostCents: ELBOW(l) ? 90000 : 50 }); });
   await qty(work).fill("10");
-  await line.save(h);
+  await away();
   await ask().waitFor({ timeout: 8000 });
   await tid("est-linked-change").click();
-  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
+  await left();
   await saved4(30);
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "С10: no second window after the answer");
-
-  await reset();
-  await qty(work).fill("8");
-  await line.save(h);
-  await ask().waitFor({ timeout: 8000 });
-
-  // С12: the save goes through — its «Вернуть» takes back the answer too
-  await tid("est-linked-change").click();
-  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
-  await saved4(24);
-  await undo();
-  await saved4(27);
-  h.expect(!JSON.stringify((await est(eid)).doc).includes('"linked"') && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", "С12: all of the estimate as it was");
 
   // С11
   await reset();
@@ -245,13 +241,11 @@ exports.run = async (h) => {
   await tid("est-linked-keep").click();
   await gone();
   await qty(work).fill("7");
-  // the phone: «×»; wider — the bar's round «‹»
-  if (await p.getByTestId("hdr-close").locator("visible=true").count()) await tid("hdr-close").click();
-  else await p.getByRole("button", { name: /^назад/i }).locator("visible=true").first().click();
+  await away(); // «×» of a draft is «‹» (#5571)
   await ask().waitFor({ timeout: 8000 });
   await tid("est-linked-change").click();
   // #5571: a draft — no «Сохранить изменения?» after the answer: closed, and saved with it
-  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
+  await left();
   h.expect((await p.getByTestId("k1-close-ask").count()) === 0, "С11: «×» asks nothing more");
   await saved4(21);
 
@@ -265,9 +259,21 @@ exports.run = async (h) => {
     await p.mouse.click(...at, { clickCount: 2, delay: ms });
     await gone();
     await settle(p, { quietMs: 600 });
-    h.expect(/\/estimate\/new/.test(p.url()) && (await est(eid)).status === "draft" && (await p.getByTestId("send-loss").count()) === 0, `С13: ${answer}, the second tap after ${ms} ms closes and sends nothing`);
+    h.expect(new URL(p.url()).pathname === own && (await est(eid)).status === "draft" && (await p.getByTestId("send-loss").count()) === 0, `С13: ${answer}, the second tap after ${ms} ms closes and sends nothing`);
     await line.save(h);
-    await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
     await saved4(answer === "change" ? 24 : 27);
   }
+
+  await reset();
+  await qty(work).fill("8");
+  await away();
+  await ask().waitFor({ timeout: 8000 });
+
+  // С12: the save goes through — its «Вернуть» takes back the answer too
+  await tid("est-linked-change").click();
+  await left();
+  await saved4(24);
+  await undo();
+  await saved4(27);
+  h.expect(!JSON.stringify((await est(eid)).doc).includes('"linked"') && String((await est(eid)).doc.options[0].lines.find(WORK).quantity) === "9", "С12: all of the estimate as it was");
 };
