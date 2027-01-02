@@ -47,6 +47,8 @@ const KINDS: CatalogKind[] = ["service", "labor", "material", "kit"];
 const OWN = "__own__";
 /** the number fields of the card */
 type NumField = "price" | "cost" | "vendorTax" | "markup";
+/** #5671: what stands in the form, to compare with how it was opened — a field cleared and one never filled are the same */
+const typed = (v: unknown) => JSON.stringify(v, (_, x) => (x === "" ? undefined : x));
 /** the kind a new item starts with: the last one chosen on this device (spec 56 §3а.4) */
 const LAST_KIND = "octo.catalog.lastKind.v1";
 
@@ -66,6 +68,9 @@ export default function CatalogItemScreen() {
   const [it, setIt] = useState<CatalogItem>(
     () => found ?? { id: uid(), kind: kind0 && KINDS.includes(kind0) ? kind0 : "service", name: "", unit: "ea", priceCents: 0 },
   );
+  /** #5671: the item as it was opened — «‹» over any other asks first */
+  const [opened, setOpened] = useState(it);
+  const leave = useRef<(() => void) | null>(null);
   const [pick, setPick] = useState(false);
   const [pickSup, setPickSup] = useState(false);
   /** #5146 А8: the item before the new supplier was picked — back to it if that supplier's save is taken back */
@@ -81,6 +86,7 @@ export default function CatalogItemScreen() {
   useEffect(() => {
     if (found || kindTouched.current || !lastReady || !lastKind || (kind0 && KINDS.includes(kind0))) return;
     setIt((x) => ({ ...x, kind: lastKind }));
+    setOpened((x) => ({ ...x, kind: lastKind }));
     // once, when the device's value has been read
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastReady]);
@@ -97,6 +103,8 @@ export default function CatalogItemScreen() {
   const coBps = companyMarkupBps(store.db.company);
   const coSet = store.db.company?.materialMarkupBps !== undefined;
   const [fromCo, setFromCo] = useState(found ? !!found.markupFromCompany : true);
+  // #5671: as it was when the screen opened — `found` goes away with «Удалить», and the question must not come up then
+  const [openedFromCo] = useState(fromCo);
   // #5146 А4: the client price typed for a material — kept in the field while typing; the markup is counted from it
   const [typedPrice, setTypedPrice] = useState<number | null>(null);
   const [priceWhy, setPriceWhy] = useState<"below" | "over" | "nocost" | null>(null);
@@ -169,9 +177,14 @@ export default function CatalogItemScreen() {
     const on = co && !prevCo ? store.setItemMarkupFromCompany(clean.id, true) : null;
     // one «Вернуть» for all of it (all or nothing, DS §15.2)
     toast.show(t("cat.saved", { name: clean.name }), off || on ? store.undoTogether([off, saved, on]) : saved);
+    leave.current?.();
     back();
   };
-  const trash = useTrash("catalog_item", found?.id, { after: back, testID: "catalog-act-delete" }); // #5432
+  /** «Сохранить» — the button in the body and the one in the question (#5671) */
+  const submit = () => form.submit(wrong(), () => (ok ? save() : setNeed(true)));
+  const trash = useTrash("catalog_item", found?.id, { after: () => { leave.current?.(); back(); }, testID: "catalog-act-delete" }); // #5432
+  // #5671: «как у компании» is the item's own property; a price or a number still in its field counts too
+  const dirty = typed(it) !== typed(opened) || fromCo !== openedFromCo || typedPrice !== null || Object.keys(badFields).length > 0;
 
   // what a unit leaves: the same line as at the bottom of an estimate's position (engine `lineFigures`)
   const profit = (
@@ -192,7 +205,7 @@ export default function CatalogItemScreen() {
     );
 
   return (
-    <EditorScreen big dirty={false} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
+    <EditorScreen big dirty={dirty} leave={leave} ownSave={submit} testID="catalog-item" title={found ? t("cat.edit") : t("cat.new")} help={help} back={back} more={trash.items} onMore={trash.run}>
       <FieldGroup block>
         {/* the name: one text field — its label inside (DS §11 п.5, #3760; #4728: a block's field keeps its frame, as everywhere) */}
         <View testID="catalog-name">
@@ -476,7 +489,7 @@ export default function CatalogItemScreen() {
       ) : null}
       <View testID="catalog-save">
         {/* always there to press (DS §11 п.3, #1728): an item without a name or a price says so */}
-        <Button label={t("ue.save")} icon="check" full onPress={() => form.submit(wrong(), () => (ok ? save() : setNeed(true)))} />
+        <Button label={t("ue.save")} icon="check" full onPress={submit} />
       </View>
       <SupplierPicker
         visible={pickSup}

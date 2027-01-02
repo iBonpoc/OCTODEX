@@ -55,6 +55,7 @@ export function TransitionSheet({ visible, groups, onClose, onDone }: { visible:
     <Sheet
       visible={visible}
       onClose={onClose}
+      dirty={Object.keys(choice).length > 0}
       title={t(k("title"))}
       footer={<View testID="gpr-pg-do"><Button label={t(k("do"))} size="bar" full onPress={() => onDone(choice)} /></View>}
     >

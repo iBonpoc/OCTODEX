@@ -220,6 +220,7 @@ export function PaySheet({ inv, visible, onClose, startCents, balanceCents, fixe
     <Sheet
       visible={visible}
       onClose={close}
+      dirty={!done && (amount !== startCents || badAmount || ref.trim() !== "" || way.field.value !== "" || way.field.otherName !== "")}
       title={t("inv.takePayment")}
       help={{ body: t("c5280.sheet.pay") }}
       footer={

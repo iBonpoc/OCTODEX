@@ -196,10 +196,18 @@ export function handChanges(l: ModuleLine & { source: LineSource }) {
     other: !!l.optional || (l.source.unit !== undefined && l.unit !== l.source.unit),
   };
 }
-/** #5457: its price is of version 18 and is nobody's to change but the person's */
-export const isHeld = (l: { unitPriceCents: number; source?: unknown }): boolean => !!(l.source as Partial<LineSource> | undefined)?.held && l.unitPriceCents > 0;
+/** #5457: its price is of version 18 */
+const isHeld18 = (l: { unitPriceCents: number; source?: unknown }): boolean => !!(l.source as Partial<LineSource> | undefined)?.held && l.unitPriceCents > 0;
+/** #5590: the line is the expense the person put in the place of the module's (`source.expense`), not replaced since: its item, price, cost, name and
+ *  description are theirs — at $0, as the module's line was, the price alone does not say so. Only the quantity is the drawing's */
+export const isPut = (l: { catalogItemId?: string; source?: unknown }): boolean => {
+  const put = (l.source as Partial<LineSource> | undefined)?.expense;
+  return !!put && put === l.catalogItemId;
+};
+/** the price is nobody's to change but the person's: of version 18 (#5457), or of an expense they put here (#5590) */
+export const isHeld = (l: { unitPriceCents: number; catalogItemId?: string; source?: unknown }): boolean => isHeld18(l) || isPut(l);
 /** a person changed something in the line */
-export const touched = (l: ModuleLine & { source: LineSource }) => Object.values(handChanges(l)).some(Boolean);
+export const touched = (l: ModuleLine & { source: LineSource }) => isPut(l) || Object.values(handChanges(l)).some(Boolean);
 
 /* ---------- #5314: a line that waited for a choice — counted anew from the drawing and the person's decisions ---------- */
 const keyParts = (key: string) => {
@@ -278,9 +286,9 @@ const elsOf = (l: { source: LineSource }): string[] => (Array.isArray(l.source.e
 
 /** the person's decisions a line carries — they go with its gutters wherever an answer takes them; two lines of one part with the same
  *  decisions are one line, with different ones they stay apart (never joined silently: an extra and an obligatory one, two hand prices) */
-interface Sig { o: boolean; /** hidden from the client at $0 (#5571): never joined with a line he sees — its price would bill the hidden part, or it would give the seen one for free */ h: boolean; p: number | null; n: string | null; d: string | null }
-const PLAIN_SIG: Sig = { o: false, h: false, p: null, n: null, d: null };
-const sigText = (s: Sig) => JSON.stringify([s.o, s.h, s.p, s.n, s.d]);
+interface Sig { o: boolean; /** hidden from the client at $0 (#5571): never joined with a line he sees — its price would bill the hidden part, or it would give the seen one for free */ h: boolean; p: number | null; n: string | null; d: string | null; /** the expense the person put here (#5590), whole: never joined with a line of the list, nor with another expense */ x: string | null }
+const PLAIN_SIG: Sig = { o: false, h: false, p: null, n: null, d: null, x: null };
+const sigText = (s: Sig) => JSON.stringify([s.o, s.h, s.p, s.n, s.d, s.x]);
 function sigOf(l: Ours): Sig {
   const ch = handChanges(l);
   const by = l.source.by;
@@ -291,6 +299,7 @@ function sigOf(l: Ours): Sig {
     p: ch.price || (typeof by?.p === "number" && by.p === l.unitPriceCents) ? l.unitPriceCents : null,
     n: ch.name || (typeof by?.n === "string" && by.n === l.name) ? l.name : null,
     d: ch.desc ? l.description ?? "" : null,
+    x: isPut(l) ? JSON.stringify([l.catalogItemId, l.unitPriceCents, l.unitCostCents ?? null, l.name, l.description ?? ""]) : null,
   };
 }
 
@@ -313,10 +322,15 @@ export function markCosted(l: ModuleLine, on: boolean) {
   l.source = on ? { ...src, listed: true } : src;
 }
 
-/** #5571: carries the mark «the person put this expense here» (`source.expense`) over to the source a count writes anew — the mark only. It does not keep the
- *  expense in the line: that is the count's own rule — a price other than the one the module wrote stays with its item. Where the module had written $0
- *  too, the count takes its own item back, and the mark, which names the expense's item, then says nothing */
+/** #5571: carries the mark «the person put this expense here» (`source.expense`) over to the source a count writes anew; while the line is on that item it
+ *  is the person's (`isPut`), on another one the mark says nothing */
 export const putExpense = (l: Pick<ModuleLine, "source">) => (l.source?.expense ? { expense: l.source.expense } : {});
+
+/** the source of a line the person put here (#5590): the count of now, the price and the cost not the list's; it waits for no choice */
+function asPut(now: LineSource, l: Ours): LineSource {
+  const { noPrice: _n, testPrice: _t, variant: _v, listed: _c, free: _f, open: _o, ...src } = now;
+  return { ...src, priceCents: l.source.priceCents, ...(l.source.listed ? { listed: true as const } : {}), ...putExpense(l) };
+}
 
 /** the item's price is the line's: its cost and link too — or none, when the item is gone from the list (review M8a №8) */
 function takeItem(out: ModuleLine, l: ModuleLine, n: ModuleLine, catalog: readonly CatalogItem[], history: readonly CostHistoryEntry[]) {
@@ -656,6 +670,7 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     const source: LineSource = { ...src, qty, ...(keep ? { name: base!.name, keepName: true as const } : {}), ...(els.length ? { els, ...(mixed ? {} : { only: true as const }), ...(g.owner && rowOwn(g.owner) ? { own: true as const } : {}) } : {}), ...by, ...(base ? putExpense(base) : {}) };
     const quantity = hq.get(compOf(g.key, els, mixed || !els.length))?.q ?? qty;
     if (!base) return { ...n, quantity, source };
+    if (isPut(base)) return { ...base, id: id ?? base.id, quantity, source: asPut(source, base) };
     const line: Ours = { ...base, id: id ?? base.id, quantity, name: g.sig.n ?? (keep ? base.name : n.name), unitPriceCents: g.sig.p ?? n.unitPriceCents, source };
     if (g.sig.d !== null && g.sig.d !== (n.description ?? "")) {
       if (g.sig.d) line.description = g.sig.d;
@@ -859,6 +874,12 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     }
     // the old key too (#4164): a copy of this line after it is the person's, as above
     seen.add(l.source.key);
+    // #5590: an expense the person put here — the quantity alone is the drawing's
+    if (isPut(l)) {
+      const { gone: _p, keepName: _q, ...at } = n.source!;
+      out.push({ ...l, quantity: handChanges(l).qty ? l.quantity : n.quantity, source: asPut(at, l) });
+      continue;
+    }
     const held = isHeld(l), hand = handChanges(l);
     const ch = held ? { ...hand, price: true } : hand;
     const { gone: _g, keepName: _k, ...now } = n.source!;

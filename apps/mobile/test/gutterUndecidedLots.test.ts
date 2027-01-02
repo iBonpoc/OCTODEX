@@ -13,8 +13,8 @@ vi.mock("expo-sharing", () => ({}));
 vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { makeSeed } from "@/data/seed";
 import type { EstimateDoc } from "@/data/types";
-import { mayForce, newDoc, sendIssues } from "@/features/estimateDoc";
-import { duplicateLine } from "@/features/estimateRows";
+import { linesFromCatalog, mayForce, newDoc, sendIssues } from "@/features/estimateDoc";
+import { duplicateLine, replaceLine } from "@/features/estimateRows";
 import { editedTemplate, fromTemplate, templateForEdit, templateOfEstimate } from "@/features/estimateTemplate";
 import { addDownspout } from "@/modules/gutters/canvas/edit";
 import { dsFor, runFor } from "@/modules/gutters/canvas/toolDefaults";
@@ -213,6 +213,23 @@ describe("#5314 the third review's finds — each red before the count was made 
     let one = edit(update(undefined, p(WHITE, NO_SIZE)), open, { unitPriceCents: 1500 });
     one = update(one, p(WHITE, WHITE));
     expect(g(one)).toEqual([["white", "40", 1500, false], ["white", "40", 213, false]]);
+  });
+});
+
+describe("#5590: an expense the person put in the place of a line that waited for a choice", () => {
+  const ads = { id: "ads", kind: "service", name: "Ads", unit: "ea", priceCents: 0, costCents: 5000 } as never;
+  const put = (doc: EstimateDoc, on: (l: Line) => boolean): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (on(l) ? replaceLine(l, linesFromCatalog(ads, [ads])[0]!) : l)) })) });
+  const is = (doc: EstimateDoc) => linesOf(doc).filter(isGutter).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents, l.catalogItemId === "ads" ? [l.name, l.unitCostCents] : "list"]).sort();
+  const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 30, a: b }, { id: "r3", ft: 20, a: WHITE }] });
+  it("answered at once, one by one, in any order: the expense goes with its gutters and is never joined with a line of the list", () => {
+    const doc = put(update(undefined, p(NO_SIZE, NO_SIZE)), open);
+    const end = [["brown", "40", 0, ["Ads", 5000]], ["white", "20", 193, "list"], ["white", "30", 0, ["Ads", 5000]]];
+    const last = p(BROWN, WHITE);
+    for (const via of [[], [p(BROWN, NO_SIZE)], [p(NO_SIZE, WHITE)]]) {
+      const now = update(via.reduce(update, doc), last);
+      expect(is(now)).toEqual(end);
+      expect(update(now, last)).toEqual(now);
+    }
   });
 });
 

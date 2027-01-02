@@ -33,6 +33,7 @@ export function DeclineSheet({
     <Sheet
       visible={visible}
       onClose={close}
+      dirty={why.trim() !== ""}
       title={t(words.title)}
       footer={
         <MainStep

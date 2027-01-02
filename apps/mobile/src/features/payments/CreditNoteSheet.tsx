@@ -172,7 +172,7 @@ export function CreditNoteSheet({
       // the sheet is named by its task (HIG); the credit note's number is the screen's
       title={t(toRefund ? "c5161.sheet.refund" : only ? "cn.way.apply" : "cn.choose")}
       help={{ body: t("c5280.sheet.creditNote") }}
-      dirty={false}
+      dirty={step === "form" && !busy && (badAmount || (!next && amount !== max))}
     >
       {step === "form" ? (
         <View style={{ gap: space[3] }} testID="cn-form">
