@@ -17,6 +17,8 @@ export interface ModulePurchaseLine {
   /** in the item's own unit; with `packed` — already in packs of the purchase unit */
   qty: string;
   packed?: boolean;
+  /** #5483: what the supplier sells it as, its variant's word in it («Coil 11 7/8″ · Aluminum · 0.027″ · White»); none — the item's name */
+  name?: string;
   /** what the supplier reads about the whole of `qty` (the runs, the waste, how many pieces): written only when all of it is ordered */
   note?: string;
   /** …and what of it is true for any quantity («Coil 5″ K-Style») */
@@ -54,6 +56,8 @@ export interface Need {
   variant?: { attr: string; value: string };
   qty: string;
   packed?: string;
+  /** #5483: the supplier's name of it, when a module gives one */
+  name?: string;
   note?: string;
   noteAny?: string;
   /** #5318: what was signed (the approved changes too) and the drawing say two numbers; nobody said which — the larger one is `qty` */
@@ -194,7 +198,7 @@ export function needsOfJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[])
       if (m.whole) whole.add(k);
       const then = had ? signed.get(k) : dec(0);
       signed.set(k, then && m.signed !== undefined ? then.plus(dec(m.signed)) : undefined);
-      needs.set(k, { item: r.item, ...(variant ? { variant } : {}), qty, ...(m.packed ? { packed: qty } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
+      needs.set(k, { item: r.item, ...(variant ? { variant } : {}), qty, ...(m.packed ? { packed: qty } : {}), ...(had?.name ?? m.name ? { name: had?.name ?? m.name } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
       fromModule.add(k);
     } catch {
       // a bad quantity of a module: the line is left out, the rest of the order is made
@@ -391,7 +395,7 @@ export function draftsForJob(db: DB, jobId: ID, moduleLines: ModulePurchaseLine[
     const note = lineNote(n, Number(units) >= Number(needUnits(n)), words);
     g.lines.push({
       catalogItemId: n.item.id,
-      name: n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name,
+      name: n.name ?? (n.variant ? `${n.item.name} · ${n.variant.value}` : n.item.name),
       qty: p.packs, unit: purchaseUnit?.trim() || n.item.unit,
       receivedQty: "0", checkPack: p.checkPack,
       // #5318: the variant, the pack and the item's unit as they are now — what was ordered stays known when the price list changes. A

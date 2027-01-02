@@ -4,7 +4,7 @@
  * (or $0) was written as the cost, and the estimate counted it as a known one.
  */
 import { describe, expect, it } from "vitest";
-import { computeGutterParts } from "@octo/estimating-engine";
+import { catalogCost, computeGutterParts } from "@octo/estimating-engine";
 import type { CatalogItem } from "../src/data/types";
 import { companyMarkupBps, markupCandidates, withCompanyMarkup } from "../src/data/companyMarkup";
 import { editOk, editPrice } from "../src/features/catalogEdit";
@@ -26,11 +26,11 @@ const listed = made.filter((x) => x.kind === "material" && !x.placeholder);
 const old = made.map((x): CatalogItem => (x.kind === "material" && x.placeholder ? withCompanyMarkup({ ...x, costCents: x.priceCents, vendorTaxBps: 0 }, 1500) : x));
 
 describe("#5146 материал без строки в прайсе: себестоимость неизвестна", () => {
-  it("новая позиция: цена-образец есть, себестоимости, налога и наценки нет; из прайса — как раньше", () => {
+  it("новая позиция: цена-образец есть, себестоимости, налога и наценки нет; из прайса — закупка и налог 10.25 % (#5482)", () => {
     expect(samples.length).toBeGreaterThan(0);
     for (const x of samples) expect([x.costCents, x.vendorTaxBps, x.markupBps]).toEqual([undefined, undefined, undefined]);
     expect(listed.length).toBeGreaterThan(0);
-    for (const x of listed) expect(x.costCents).toBe(x.priceCents);
+    for (const x of listed) expect([x.vendorTaxBps, x.priceCents]).toEqual([1025, catalogCost(x.costCents!, 1025)]);
   });
   it.each([["новые позиции", made], ["созданные прежней сборкой", old]] as const)("смета говорит «нет себестоимости» — %s", (_w, catalog) => {
     const ids = new Set(samples.map((x) => x.id));

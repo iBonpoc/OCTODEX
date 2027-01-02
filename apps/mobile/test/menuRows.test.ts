@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { component } from "@octo/design-tokens";
-import { MENU_BIG_TEXT, actionMenuWidth, menuListHeight, menuScrollTo, selectWay, sheetRowScroll } from "../src/ui/menuLayout";
+import { MENU_BIG_TEXT, actionMenuWidth, menuListHeight, menuRowsShown, menuScrollTo, selectWay, sheetRowScroll } from "../src/ui/menuLayout";
 import { ru } from "../src/i18n/ru";
 import { en } from "../src/i18n/en";
 import { es } from "../src/i18n/es";
@@ -136,4 +136,21 @@ describe("the width of an action menu", () => {
     expect(actionMenuWidth([(ru as Record<string, string>)["est.sec.layout"]!])).toBeGreaterThan(component.menuW);
   });
   it("a very long label stops at `menuMaxW` (it wraps there)", () => expect(actionMenuWidth(["x".repeat(80)])).toBe(component.select.menuMaxW));
+});
+
+/** #5151 (audit of 02.01.2027, path-measurement 38): «⋯» of a measurement — 7 commands on 390 — was cut at 6.5 rows and «Удалить
+ *  замер» stood half out of sight. A menu of commands is shown whole while the window has room; only a menu of values keeps 6.5 */
+describe("a menu of commands is whole while the window has room", () => {
+  // 390×667: 16 above, 16 + the tab bar 56 below
+  const small = { ...base, room: 667 - 16 - 72, extra: 9 };
+  it("7 commands on 390×667: all seven, no cut", () => {
+    expect(menuListHeight({ ...small, count: 7, maxRows: menuRowsShown(7, true) })).toBe(7 * ROW + 9);
+    expect(menuRowsShown(12, false)).toBe(component.menuMaxRows);
+  });
+  it("large text: the rows are taller than 44 — the measured content is shown, up to the window", () => {
+    expect(menuListHeight({ ...small, count: 7, maxRows: 7, content: 470 })).toBe(470);
+    expect(menuListHeight({ ...small, count: 7, maxRows: 7, content: 900 })).toBe(small.room - 2 * small.pad);
+    // a menu of values does not grow past its 6.5 rows
+    expect(menuListHeight({ ...small, count: 12, maxRows: component.menuMaxRows, content: 900 })).toBe(6.5 * ROW + 9);
+  });
 });

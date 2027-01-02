@@ -12,6 +12,13 @@ export function onAppActive(cb: () => void): () => void {
   return () => sub.remove();
 }
 
+/** The web only: the window has the keyboard again. Two windows side by side never hide the tab, so `onAppActive` does not see the person come back (#5663) */
+export function onWindowFocus(cb: () => void): () => void {
+  const w = typeof window !== "undefined" && typeof window.addEventListener === "function" ? window : null;
+  w?.addEventListener("focus", cb);
+  return () => w?.removeEventListener("focus", cb);
+}
+
 /**
  * «The app is leaving»: React Native's AppState goes to the background or inactive (the phone may kill it soon); on the
  * web the tab is hidden, or the page is being left (a reload, a closed tab — `pagehide`). The store writes what waits
