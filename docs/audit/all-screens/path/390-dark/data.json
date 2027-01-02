@@ -1,0 +1,823 @@
+{
+ "steps": [
+  {
+   "n": 1,
+   "file": "01-leads.png",
+   "pressed": "—",
+   "caption": "Список лидов (до нажатия на лид)"
+  },
+  {
+   "n": 2,
+   "file": "02-lead.png",
+   "pressed": "Карточка лида Linda Alvarez",
+   "caption": "Лид открыт: Обзор"
+  },
+  {
+   "n": 3,
+   "file": "03-lead-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Обзор лида, низ: «Чертёж» и «Новый замер»"
+  },
+  {
+   "n": 4,
+   "file": "04-new-measure-opening.png",
+   "pressed": "«Новый замер»",
+   "caption": "Через 0,1 с после нажатия"
+  },
+  {
+   "n": 5,
+   "file": "05-new-measure.png",
+   "pressed": "«Новый замер»",
+   "caption": "Окно «По какому адресу?»"
+  },
+  {
+   "n": 6,
+   "file": "06-new-measure-closed.png",
+   "pressed": "крестик окна",
+   "caption": "После закрытия окна"
+  },
+  {
+   "n": 7,
+   "file": "07-drawing-view.png",
+   "pressed": "«Чертёж»",
+   "caption": "Просмотр замера (куда ведёт «Чертёж»)"
+  },
+  {
+   "n": 8,
+   "file": "08-drawing-view-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Замер, Обзор, низ"
+  },
+  {
+   "n": 9,
+   "file": "09-drawing-fold.png",
+   "pressed": "строка «Чертёж ⌄»",
+   "caption": "Замер: раскрыт «Чертёж»"
+  },
+  {
+   "n": 10,
+   "file": "10-drawing-fold-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Замер: раскрытый «Чертёж», низ"
+  },
+  {
+   "n": 11,
+   "file": "11-drawing-photos.png",
+   "pressed": "вкладка замера «Фото»",
+   "caption": "Замер, вкладка «Фото»"
+  },
+  {
+   "n": 12,
+   "file": "12-drawing-photos-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Замер, вкладка «Фото», низ"
+  },
+  {
+   "n": 13,
+   "file": "13-drawing-estimates.png",
+   "pressed": "вкладка замера «Сметы»",
+   "caption": "Замер, вкладка «Сметы»"
+  },
+  {
+   "n": 14,
+   "file": "14-drawing-estimates-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Замер, вкладка «Сметы», низ"
+  },
+  {
+   "n": 15,
+   "file": "15-drawing-history.png",
+   "pressed": "вкладка замера «История»",
+   "caption": "Замер, вкладка «История»"
+  },
+  {
+   "n": 16,
+   "file": "16-drawing-history-bottom.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Замер, вкладка «История», низ"
+  },
+  {
+   "n": 17,
+   "file": "17-lead-back.png",
+   "pressed": "возврат на лид",
+   "caption": "Лид снова (до переключения вкладок)"
+  },
+  {
+   "n": 18,
+   "file": "18-tab-history.png",
+   "pressed": "вкладка «История»",
+   "caption": "Вкладка «История»"
+  },
+  {
+   "n": 19,
+   "file": "19-tab-files.png",
+   "pressed": "вкладка «Файлы»",
+   "caption": "Вкладка «Файлы»"
+  },
+  {
+   "n": 20,
+   "file": "20-tab-estimates.png",
+   "pressed": "вкладка «Сметы»",
+   "caption": "Вкладка «Сметы»"
+  },
+  {
+   "n": 21,
+   "file": "21-before-open.png",
+   "pressed": "— (до нажатия)",
+   "caption": "Сметы лида: перед открытием сметы"
+  },
+  {
+   "n": 22,
+   "file": "22-opening.png",
+   "pressed": "смета EST-0006 в списке",
+   "caption": "Через 0,06 с после нажатия на смету"
+  },
+  {
+   "n": 23,
+   "file": "23-estimate.png",
+   "pressed": "смета EST-0006 в списке",
+   "caption": "Смета открыта"
+  },
+  {
+   "n": 24,
+   "file": "24-estimate-scrolled.png",
+   "pressed": "прокрутка вниз",
+   "caption": "Смета: строки документа клиенту"
+  },
+  {
+   "n": 25,
+   "file": "25-line-opening.png",
+   "pressed": "первая позиция сметы",
+   "caption": "Через 0,1 с после нажатия на позицию"
+  },
+  {
+   "n": 26,
+   "file": "26-line-editor.png",
+   "pressed": "первая позиция сметы",
+   "caption": "Открылся редактор сметы"
+  },
+  {
+   "n": 27,
+   "file": "27-row.png",
+   "pressed": "— (до нажатия)",
+   "caption": "Смета: строка «Чертёж для клиента»"
+  },
+  {
+   "n": 28,
+   "file": "28-sheet-opening.png",
+   "pressed": "«Чертёж для клиента»",
+   "caption": "Окно через 0,09 с"
+  },
+  {
+   "n": 29,
+   "file": "29-sheet-photo.png",
+   "pressed": "«Чертёж для клиента»",
+   "caption": "Окно открыто: выбрано «На фото дома»"
+  },
+  {
+   "n": 30,
+   "file": "30-sheet-photo-bottom.png",
+   "pressed": "прокрутка окна вниз",
+   "caption": "«На фото дома», низ окна"
+  },
+  {
+   "n": 31,
+   "file": "31-none.png",
+   "pressed": "«Без чертежа»",
+   "caption": "Выбрано «Без чертежа»"
+  },
+  {
+   "n": 32,
+   "file": "32-scheme-mid.png",
+   "pressed": "«Схема на белом»",
+   "caption": "Выбрано «Схема на белом» — через 0,07 с"
+  },
+  {
+   "n": 33,
+   "file": "33-scheme.png",
+   "pressed": "«Схема на белом»",
+   "caption": "Выбрано «Схема на белом»"
+  },
+  {
+   "n": 34,
+   "file": "34-photo-mid.png",
+   "pressed": "«На фото дома»",
+   "caption": "Снова «На фото дома» — через 0,07 с"
+  },
+  {
+   "n": 35,
+   "file": "35-photo.png",
+   "pressed": "«На фото дома»",
+   "caption": "Снова «На фото дома»"
+  },
+  {
+   "n": 36,
+   "file": "36-source-before.png",
+   "pressed": "прокрутка окна вниз",
+   "caption": "«Откуда снимок» — до переключения"
+  },
+  {
+   "n": 37,
+   "file": "37-source-own-mid.png",
+   "pressed": "источник «Своё фото»",
+   "caption": "Источник «Своё фото» — через 0,07 с"
+  },
+  {
+   "n": 38,
+   "file": "38-source-own.png",
+   "pressed": "источник «Своё фото»",
+   "caption": "Источник «Своё фото»"
+  },
+  {
+   "n": 39,
+   "file": "39-source-google-mid.png",
+   "pressed": "источник «Google Maps»",
+   "caption": "Источник «Google Maps» — через 0,07 с"
+  },
+  {
+   "n": 40,
+   "file": "40-source-google.png",
+   "pressed": "источник «Google Maps»",
+   "caption": "Источник «Google Maps»"
+  },
+  {
+   "n": 41,
+   "file": "41-none-again-mid.png",
+   "pressed": "«Без чертежа» (из «На фото дома»)",
+   "caption": "Ещё раз «Без чертежа» — через 0,07 с"
+  },
+  {
+   "n": 42,
+   "file": "42-none-again.png",
+   "pressed": "«Без чертежа» (из «На фото дома»)",
+   "caption": "Ещё раз «Без чертежа»"
+  },
+  {
+   "n": 43,
+   "file": "43-sheet-close.png",
+   "pressed": "крестик окна",
+   "caption": "После крестика (изменён выбор)"
+  },
+  {
+   "n": 44,
+   "file": "44-before-fold.png",
+   "pressed": "— (до нажатия)",
+   "caption": "Смета: перед «⌄» у названия"
+  },
+  {
+   "n": 45,
+   "file": "45-fold.png",
+   "pressed": "«⌄» у названия",
+   "caption": "Окно «Сведения»: связанное"
+  }
+ ],
+ "px": [
+  {
+   "label": "окно открыто («На фото дома»)",
+   "before": null,
+   "after": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 186,
+     "h": 187
+    },
+    "source": {
+     "y": 418,
+     "h": 30
+    },
+    "preview": {
+     "y": 505,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   }
+  },
+  {
+   "label": "«Без чертежа»",
+   "before": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 186,
+     "h": 187
+    },
+    "source": {
+     "y": 418,
+     "h": 30
+    },
+    "preview": {
+     "y": 505,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "after": {
+    "panel": {
+     "y": 491,
+     "h": 353
+    },
+    "title": {
+     "y": 526,
+     "h": 25
+    },
+    "choice": {
+     "y": 576,
+     "h": 187
+    },
+    "source": null,
+    "preview": null,
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "trail": {
+    "panelH": [
+     743,
+     353
+    ],
+    "choiceTop": [
+     186,
+     576
+    ],
+    "sourceTop": [
+     418,
+     null
+    ],
+    "previewH": [
+     315,
+     null
+    ]
+   }
+  },
+  {
+   "label": "«Схема на белом»",
+   "before": {
+    "panel": {
+     "y": 491,
+     "h": 353
+    },
+    "title": {
+     "y": 526,
+     "h": 25
+    },
+    "choice": {
+     "y": 576,
+     "h": 187
+    },
+    "source": null,
+    "preview": null,
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "after": {
+    "panel": {
+     "y": 168,
+     "h": 676
+    },
+    "title": {
+     "y": 203,
+     "h": 25
+    },
+    "choice": {
+     "y": 253,
+     "h": 187
+    },
+    "source": null,
+    "preview": {
+     "y": 448,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "trail": {
+    "panelH": [
+     353,
+     676
+    ],
+    "choiceTop": [
+     576,
+     253
+    ],
+    "sourceTop": [
+     null
+    ],
+    "previewH": [
+     null,
+     315
+    ]
+   }
+  },
+  {
+   "label": "«На фото дома»",
+   "before": {
+    "panel": {
+     "y": 168,
+     "h": 676
+    },
+    "title": {
+     "y": 203,
+     "h": 25
+    },
+    "choice": {
+     "y": 253,
+     "h": 187
+    },
+    "source": null,
+    "preview": {
+     "y": 448,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "after": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 186,
+     "h": 187
+    },
+    "source": {
+     "y": 418,
+     "h": 30
+    },
+    "preview": {
+     "y": 505,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "trail": {
+    "panelH": [
+     676,
+     743
+    ],
+    "choiceTop": [
+     253,
+     186
+    ],
+    "sourceTop": [
+     null,
+     418
+    ],
+    "previewH": [
+     315
+    ]
+   }
+  },
+  {
+   "label": "источник «Своё фото»",
+   "before": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 129,
+     "h": 187
+    },
+    "source": {
+     "y": 361,
+     "h": 30
+    },
+    "preview": {
+     "y": 448,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 57
+   },
+   "after": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 148,
+     "h": 187
+    },
+    "source": {
+     "y": 380,
+     "h": 30
+    },
+    "preview": {
+     "y": 448,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 38
+   },
+   "trail": {
+    "panelH": [
+     743
+    ],
+    "choiceTop": [
+     129,
+     148
+    ],
+    "sourceTop": [
+     361,
+     380
+    ],
+    "previewH": [
+     315
+    ]
+   }
+  },
+  {
+   "label": "источник «Google Maps»",
+   "before": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 148,
+     "h": 187
+    },
+    "source": {
+     "y": 380,
+     "h": 30
+    },
+    "preview": {
+     "y": 448,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 38
+   },
+   "after": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 148,
+     "h": 187
+    },
+    "source": {
+     "y": 380,
+     "h": 30
+    },
+    "preview": {
+     "y": 467,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 38
+   },
+   "trail": {
+    "panelH": [
+     743
+    ],
+    "choiceTop": [
+     148
+    ],
+    "sourceTop": [
+     380
+    ],
+    "previewH": [
+     315
+    ]
+   }
+  },
+  {
+   "label": "«Без чертежа» (из «На фото дома»)",
+   "before": {
+    "panel": {
+     "y": 101,
+     "h": 743
+    },
+    "title": {
+     "y": 136,
+     "h": 25
+    },
+    "choice": {
+     "y": 186,
+     "h": 187
+    },
+    "source": {
+     "y": 418,
+     "h": 30
+    },
+    "preview": {
+     "y": 505,
+     "h": 315
+    },
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "after": {
+    "panel": {
+     "y": 491,
+     "h": 353
+    },
+    "title": {
+     "y": 526,
+     "h": 25
+    },
+    "choice": {
+     "y": 576,
+     "h": 187
+    },
+    "source": null,
+    "preview": null,
+    "picture": null,
+    "done": {
+     "y": 783,
+     "h": 44
+    },
+    "scroll": 0
+   },
+   "trail": {
+    "panelH": [
+     743,
+     353
+    ],
+    "choiceTop": [
+     186,
+     576
+    ],
+    "sourceTop": [
+     418,
+     null
+    ],
+    "previewH": [
+     315,
+     null
+    ]
+   }
+  }
+ ],
+ "times": {
+  "cpu1": [
+   {
+    "long": [
+     125
+    ],
+    "screen": 148,
+    "content": 148
+   },
+   {
+    "long": [
+     102
+    ],
+    "screen": 141,
+    "content": 141
+   },
+   {
+    "long": [
+     91
+    ],
+    "screen": 109,
+    "content": 109
+   },
+   {
+    "long": [
+     84
+    ],
+    "screen": 98,
+    "content": 98
+   },
+   {
+    "long": [
+     85
+    ],
+    "screen": 98,
+    "content": 98
+   }
+  ],
+  "cpu4": [
+   {
+    "long": [
+     284
+    ],
+    "screen": 323,
+    "content": 324
+   },
+   {
+    "long": [
+     313
+    ],
+    "screen": 348,
+    "content": 348
+   },
+   {
+    "long": [
+     330
+    ],
+    "screen": 363,
+    "content": 363
+   },
+   {
+    "long": [
+     350
+    ],
+    "screen": 400,
+    "content": 400
+   },
+   {
+    "long": [
+     353
+    ],
+    "screen": 391,
+    "content": 392
+   }
+  ]
+ },
+ "log": [],
+ "editorUrl": "/estimate/new?id=e6&line=145b9feb-dda3-4e59-9982-0f1b3f5b9e46",
+ "scrollable": 57,
+ "sources": [
+  "Google Maps",
+  "Своё фото"
+ ],
+ "askedOnClose": true,
+ "foldText": "Связано | Linda Alvarez | 2207 Ocean Park Blvd | Лид LEA-0005 | Чертёж | Сведения | Направление | Без направления"
+}
