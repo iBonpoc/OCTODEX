@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await sheetGone(p);
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-client-card"]')].some((e) => /Bess Noplace/.test(e.textContent)), null, { timeout: 5000 });
   h.expect(/53 Lead St/.test(await tid("est-client-card").innerText()), `С4: the lead's address is the estimate's (${await tid("est-client-card").innerText()})`);
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) || "null")?.db?.estimates?.some((e) => e.customerId === id), [KEY, BARE], { timeout: 6000 });
   const db = await h.db();
   const his = db.properties.filter((x) => x.customerId === BARE);

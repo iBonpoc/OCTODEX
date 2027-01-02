@@ -58,7 +58,7 @@ exports.run = async (h) => {
   const gone = () => p.getByTestId("est-linked").waitFor({ state: "hidden", timeout: 8000 });
   const row = async (kind, l) => (await tid(`est-linked-${kind}-${l.id}`).innerText()).replace(/\s+/g, " ");
 
-  await h.go(`/estimate/new?id=${eid}`);
+  await line.open(h, eid);
   await tid(`est-line-${work.id}`).waitFor({ timeout: 8000 });
 
   // (the toast takes a press once it has come in)
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   e2.doc = JSON.parse(JSON.stringify(made.doc));
   e2.doc.options[0].lines = e2.doc.options[0].lines.filter((l) => !OUTLET(l)).map((l) => (ELBOW(l) ? { ...l, quantity: "30" } : l));
   await h.seed(KEY, s2);
-  await h.go(`/estimate/new?id=${eid}`);
+  await line.open(h, eid);
   await tid(`est-line-${feet.id}`).waitFor({ timeout: 8000 });
   await open(feet);
   await qty(feet).fill(String(each * 9 - 5));
@@ -147,7 +147,7 @@ exports.run = async (h) => {
     f(e);
     await h.seed("octo.drafts.v1.demo", []);
     await h.seed(KEY, s3);
-    await h.go(`/estimate/new?id=${eid}`);
+    await line.open(h, eid);
     await tid(`est-line-${work.id}`).waitFor({ timeout: 8000 });
     await open(work);
   };
@@ -168,7 +168,7 @@ exports.run = async (h) => {
   await line.save(h);
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await saved4(24);
-  await h.go(`/estimate/new?id=${eid}`);
+  await line.open(h, eid);
   await tid(`est-line-${work.id}`).waitFor({ timeout: 8000 });
   await open(work);
   await typeQty(9);

@@ -234,7 +234,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     // С6: the estimate is in the editor here
     const qtyBox = () => p.getByRole("textbox").locator("visible=true").and(p.locator('[inputmode="decimal"], [inputmode="numeric"]'));
     const field = (v) => p.waitForFunction((x) => [...document.querySelectorAll("input")].some((i) => i.value === x && i.getBoundingClientRect().width > 0), v, { timeout: 30000 });
-    await h.go(`/estimate/new?id=${EST}`);
+    await require("../estimateLine.cjs").open(h, EST);
     await sum("$1,089.00");
     await p.getByText("Labor 5526").locator("visible=true").first().click();
     await field("121");
@@ -253,7 +253,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await field("77");
     await settle(p);
     await h.shot("editor-changed");
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
     await settle(p);
     const two = (await h.sheet().innerText()).replace(/\s+/g, " ");
@@ -264,7 +264,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
     await field("77");
     h.expect(db.doc.options[0].lines[0].quantity === "140", "С6 closed: nothing saved, the edits are here");
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("conflict-take").click({ timeout: 8000 });
     await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
     for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "77"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
@@ -272,7 +272,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
 
     // С9: the cursor in a field, nothing typed
     const openLine = async (v) => {
-      await h.go(`/estimate/new?id=${EST}`);
+      await require("../estimateLine.cjs").open(h, EST);
       await p.getByText("Labor 5526").locator("visible=true").first().click();
       await field(v);
       await settle(p);
@@ -295,7 +295,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await tid("k1-unsaved").waitFor({ timeout: 8000 });
     await first(142);
     await tid("k1-changed").waitFor({ timeout: 30000 });
-    await tid("ue-save").click();
+    await require("../estimateLine.cjs").save(h);
     await tid("conflict-take").click({ timeout: 8000 });
     await tid("est-loss-go").waitFor({ timeout: 8000 });
     await first(150);
@@ -350,7 +350,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
       Object.assign(db, { row: db.row + 1, doc: d, total: nine.total, at: d.savedAt });
     };
     there(9);
-    await h.go(`/estimate/new?id=${EST}`);
+    await require("../estimateLine.cjs").open(h, EST);
     const downspouts = p.locator(`[data-testid="est-qty-${work.id}"] input`).locator("visible=true").first();
     const has = (n) => p.waitForFunction(([i, v]) => [...document.querySelectorAll(`[data-testid="est-qty-${i}"] input`)].some((x) => x.offsetParent && x.value === v), [work.id, String(n)], { timeout: 30000 });
     await tid(`est-line-${work.id}`).click({ timeout: 30000 });

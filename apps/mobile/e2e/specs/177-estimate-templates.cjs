@@ -93,7 +93,7 @@ exports.run = async (h) => {
   await p.locator('[data-testid^="est-collapse-"]').locator("visible=true").first().waitFor({ timeout: 5000 });
   await require("../estimateLine.cjs").fold(h);
   await require("../estimateLine.cjs").wholeBar(h);
-  await tid("ue-save").click();
+  await require("../estimateLine.cjs").save(h);
   await waitFor(async () => ((await h.db()).estimates ?? []).some((e) => e.templateId === tpl.id), "the estimate keeps its template");
   await waitFor(async () => (await tpls())[0].uses === 1, "the template counts one use");
 

@@ -121,7 +121,7 @@ exports.run = async (h) => {
 
   // an estimate with sections saves: the sections are kept (the sums on the server are the lines' sums — see unit:estimateSections)
   const before = ((await h.db()).estimates ?? []).length;
-  await tid("ue-save").click();
+  await line.save(h);
   await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
   await p.waitForFunction((n) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).length === n + 1, before, { timeout: 5000 });
   const est = ((await h.db()).estimates ?? []).find((e) => e.doc?.options?.[0]?.sections?.some((x) => x.title === "Двор"));

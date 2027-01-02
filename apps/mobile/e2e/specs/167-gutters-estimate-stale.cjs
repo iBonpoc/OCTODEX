@@ -145,7 +145,7 @@ exports.run = async (h) => {
   const victim = lines1.find((l) => l.source.section !== "gutter");
   h.expect(!!victim, "the estimate has a module line besides the gutter");
   const q2 = Number((await lineOf(eid, g.id))?.quantity);
-  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  await line.open(h, eid);
   await tid(`est-line-${victim.id}`).first().waitFor({ timeout: 8000 });
   await line.menu(h, victim.id);
   await tid(`est-act-delete-${victim.id}`).first().click();
@@ -177,7 +177,7 @@ exports.run = async (h) => {
   if (mod3 && Array.isArray(mod3.keys)) mod3.keys = mod3.keys.filter((k) => k !== early.source.key);
   await h.seed("octo.db.v5", raw);
   // the order is put by hand, with the GESTURE (the shared drag of e2e 304): the second of the measurement's lines goes above the first, then «Готово» saves
-  await h.go(`/estimate/new?id=${encodeURIComponent(eid)}`);
+  await line.open(h, eid);
   const mine0 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   const firstId = mine0[0].id, lastId = mine0[1].id; // the second one goes above the first (neighbours: both stay in the view at 390)
   await tid(`est-line-${firstId}`).waitFor({ timeout: 8000 });

@@ -96,7 +96,7 @@ exports.run = async (h) => {
   was.title = "Gutter cleaning";
   for (const l of was.doc.options[0].lines) if (/SECRET/.test(l.name)) l.bundled = true;
   await h.seed(KEY, old);
-  await h.go(`/estimate/new?id=${was.id}`);
+  await line.open(h, was.id);
   await line.ready(h);
   await tid(`sort-frame-l:${screws}`).waitFor({ timeout: 8000 });
   h.expect(/Скрыто от клиента/.test(await flat(tid(`est-hidden-${screws}`))) && /\$37\.50/.test(await flat(tid(`est-sum-${screws}`))), "kept hidden: the mark and its own sum");
@@ -151,7 +151,7 @@ exports.run = async (h) => {
   c.people = [{ ...(c.people?.[0] ?? { id: `${c.id}-main`, name: c.name, role: "main", phones: [], emails: [] }), language: "es" }, ...(c.people ?? []).slice(1)];
   s.db.estimates.push({ ...e, id: "es-5591", number: "EST-5591", token: "es5591es5591es5591es5591es5591es", status: "draft", sentAt: undefined });
   await h.seed(KEY, s);
-  await h.go("/estimate/new?id=es-5591");
+  await line.open(h, "es-5591");
   await line.editorMenu(h, "est-menu-client");
   await tid("est-client-view").getByTestId("est-client-total").waitFor({ timeout: 8000 });
   await page("in Spanish", await flat(tid("est-client-view")), ["Otra mano de obra", "Otros servicios", "$737.50"]);

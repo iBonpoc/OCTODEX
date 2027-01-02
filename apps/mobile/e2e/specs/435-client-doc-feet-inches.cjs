@@ -63,7 +63,7 @@ exports.run = async (h) => {
   const draft = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
   Object.assign(draft.db.estimates.find((x) => x.id === "e6"), { status: "draft", sentAt: undefined });
   await h.seed(DB_KEY, draft);
-  await h.go("/estimate/new?id=e6");
+  await require("../estimateLine.cjs").open(h, "e6");
   await tid("est-times-l1").waitFor({ timeout: 8000 });
   const row = flat(await tid("est-times-l1").innerText()).trim();
   await h.shot("editor");

@@ -29,7 +29,7 @@ exports.run = async (h) => {
   raw.db.catalog.push({ id: "ads5583", kind: "service", name: "Ads", unit: "ea", priceCents: 0, costCents: 10000 }, { id: "flash5583", kind: "service", name: "Flashing", unit: "ea", priceCents: 4000 });
   raw.db.estimates.push({ ...base, id: "e-5583", number: "EST-5583", title: "House 5583", status: "draft", approval: undefined, countersign: undefined, token: undefined, sentAt: undefined, viewedAt: undefined, doc });
   await h.seed(KEY, raw);
-  await h.go("/estimate/new?id=e-5583");
+  await line.open(h, "e-5583");
   await tid("est-line-job").waitFor({ timeout: 8000 });
   await says("est-tot-profit", /Прибыль \$1,400\.00/, "before");
 

@@ -33,21 +33,21 @@ exports.run = async (h) => {
   };
 
   // С1: a draft — the client row opens the client's card
-  await h.go("/estimate/new?id=e537");
+  await line.open(h, "e537");
   await card().waitFor({ timeout: 8000 });
   await card().click();
   await onCard(sent.customerId, "С1 a draft");
   await h.shot("draft-card");
 
   // С1а: «⋯ → Сменить клиента» — the picker
-  await h.go("/estimate/new?id=e537");
+  await line.open(h, "e537");
   await card().waitFor({ timeout: 8000 });
   await line.editorMenu(h, "est-change-client");
   await waitFor(async () => (await picks()) > 0, "С1а: «Сменить клиента» opens the client picker");
   await h.shot("draft-picker");
 
   // С2: a sent estimate — the card opens too; no «Сменить клиента», no picker
-  await h.go("/estimate/new?id=e6");
+  await line.open(h, "e6");
   await card().waitFor({ timeout: 8000 });
   const name = await card().innerText();
   h.expect(!(await line.editorMenuHas(h, "est-change-client")), "С2: a sent estimate has no «Сменить клиента»");
