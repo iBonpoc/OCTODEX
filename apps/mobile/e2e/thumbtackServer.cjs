@@ -29,7 +29,7 @@ const realStamps = (clock) => {
 exports.cloud = async (h) => {
   const p = h.page;
   realStamps(p.clock);
-  const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "", /** «Проверить» (#5663): what was asked, and how the function answers: "" by the row, "busy", "gone", "cut"; `hold` — a promise it waits for */ checks: [], check: "", hold: null };
+  const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "", /** «Новая ссылка» is refused with these words */ refuseNew: "", /** «Проверить» (#5663): what was asked, and how the function answers: "" by the row, "busy", "gone", "cut"; `hold` — a promise it waits for */ checks: [], check: "", hold: null };
   const hint = (token) => token.slice(-4);
   const now = () => p.evaluate(() => Date.now());
   const iso = (ms) => new Date(ms).toISOString();
@@ -71,6 +71,7 @@ exports.cloud = async (h) => {
     }
     if (table === "intake_endpoint_rotate") {
       const body = req.postDataJSON();
+      if (server.refuseNew) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ message: server.refuseNew, code: "P0001" }) });
       server.rotated.push(body);
       const e = server.endpoints.find((x) => x.id === body.p_endpoint_id);
       e.rotated_at = iso(await now());

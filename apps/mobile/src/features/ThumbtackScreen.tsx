@@ -14,7 +14,7 @@ import { usePersistentState } from "@/data/persist";
 import { useAuth } from "@/cloud/auth";
 import { useI18n } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { checkEndpoint, createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint, setEndpoint } from "@/cloud/intakeSettings";
+import { checkEndpoint, createEndpoint, listEndpoints, listEvents, listSignals, oldLink, rotateEndpoint, setEndpoint, signalsNow } from "@/cloud/intakeSettings";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "@/features/intakeSettings";
 import {
   brokenWays, connectionOf, isPageWay, lastLeadEvent, latestSignal, LINK_TAIL, linkDay, linkEnd, linkFits, linkSpent, liveWays, mayMakeLink, needsLink, newLinkAsk, phaseOf, POLL_MS, refusalKey,
@@ -69,7 +69,7 @@ export function ThumbtackScreen() {
   const [noCopy, setNoCopy] = useState<"no" | "failed" | "byHand">("no");
   const [show, setShow] = useState<"none" | "steps" | "add">("none");
   /** «Проверить» (#5663): GoRix is asked about this way in (`busy`); `bad` — what it said when it is not ready */
-  const [probe, setProbe] = useState<{ id: string; busy: boolean; bad?: Exclude<SelfAnswer, "ready"> } | null>(null);
+  const [probe, setProbe] = useState<{ id: string; busy: boolean; bad?: Exclude<SelfAnswer, "ready">; /** when it said so (ms) */ at?: number } | null>(null);
   /** GoRix is ready: now Thumbtack's signal, newer than what was there */
   const [check, setCheck] = useState<Check | null>(null);
   /** the signal the check waited for */
@@ -171,13 +171,15 @@ export function ThumbtackScreen() {
   const runCheck = async (id: string) => {
     if (!companyId || probe?.busy) return;
     const run = ++probing.current;
-    setProbe((was) => ({ id, busy: true, bad: was?.bad }));
+    // «Повторить» of a new link that was refused is over: left at the bottom it would stop the link that is checked
+    setRefused(null);
+    setProbe((was) => ({ ...was, id, busy: true }));
     // what was there before: as the server has it now, not as the screen was opened
-    const [said, before] = await Promise.all([checkEndpoint(id), listSignals(companyId).catch(() => null)]);
+    const [said, before] = await Promise.all([checkEndpoint(id), signalsNow(companyId)]);
     if (run !== probing.current) return;
     setArrived(null);
     if (said !== "ready" || !before) {
-      setProbe({ id, busy: false, bad: said === "ready" ? "down" : said });
+      setProbe({ id, busy: false, bad: said === "ready" ? "down" : said, at: Date.now() });
       if (said === "off" || said === "gone") void load();
       return;
     }
@@ -318,8 +320,8 @@ export function ThumbtackScreen() {
   const pasting = needsLink(health);
   const several = mine.length > 1;
   const checked = check && connected && !adding ? mine.find((e) => e.id === check.id) : undefined;
-  /** the check says this one is switched off (or it was, while Thumbtack was awaited) */
-  const offWay = connected && !adding ? (checked && !checked.enabled ? checked : probe?.bad === "off" ? mine.find((e) => e.id === probe.id) : undefined) : undefined;
+  /** the check says this one is switched off (or it was, while Thumbtack was awaited) — until a later answer has it on again */
+  const offWay = connected && !adding ? (checked && !checked.enabled ? checked : probe?.bad === "off" ? mine.find((e) => e.id === probe.id && (!e.enabled || data.askedAt <= (probe.at ?? 0))) : undefined) : undefined;
   const checking = checked && !offWay ? check : null;
   const step = checking ? checkStep(checking, data.askedAt) : undefined;
   const badProbe = connected && !adding && !offWay && (probe?.bad === "down" || probe?.bad === "gone") ? probe : null;
@@ -333,6 +335,7 @@ export function ThumbtackScreen() {
   const replacing = !!pasteTo && (!!pasteTo.rotatedAt || signals.some((s) => s.endpointId === pasteTo.id));
   // a webhook is made only for a link that has none; all the rest is on their list
   const page = (pasting || adding) && !replacing ? THUMBTACK_PAGES.create : THUMBTACK_PAGES.hooks;
+  const there = page === THUMBTACK_PAGES.hooks;
   const phase = phaseOf(target?.openedAt, now);
 
   const open = () => {
@@ -393,7 +396,7 @@ export function ThumbtackScreen() {
         <T>{strong(t("tt.enabled"))}</T>
       </GuideStep>
       {/* a webhook that is there is saved, not created: their button has another name */}
-      <GuideStep n={4} title={t(replacing ? "tt.s4save" : "tt.s4")}>{replacing ? null : shot(PICTURES.create, t("tt.alt.create"))}</GuideStep>
+      <GuideStep n={4} title={t(there ? "tt.s4save" : "tt.s4")}>{there ? null : shot(PICTURES.create, t("tt.alt.create"))}</GuideStep>
       <GuideStep n={5} title={t("tt.s5")}>
         <T>{t("tt.s5where")}</T>
         {shot(PICTURES.test, t("tt.alt.test"))}
@@ -425,7 +428,7 @@ export function ThumbtackScreen() {
   ) : null;
 
   /** which link it is about, when there are several */
-  const nameOf = (id: string) => (several ? <T w="semibold">{t("tt.fixTitle", { tail: linkEnd(mine.find((e) => e.id === id)) })}</T> : null);
+  const nameOf = (id: string) => (several && mine.some((e) => e.id === id) ? <T w="semibold">{t("tt.fixTitle", { tail: linkEnd(mine.find((e) => e.id === id)) })}</T> : null);
   const checkable = mine.filter((e) => e.enabled);
   const askCheck = () => (checkable.length > 1 ? setPicking("check") : checkable[0] ? void runCheck(checkable[0].id) : undefined);
   const checkButton = (onPress: () => void) => (
@@ -516,7 +519,7 @@ export function ThumbtackScreen() {
   ) : null;
 
   const newRow = way ? (
-    <View testID="tt-new"><ActionRow inGroup icon="refresh" tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => (checking ? void askNewLink(checking.id, false) : choice.length > 1 ? setPicking("new") : void askNewLink(way.id, false))} /></View>
+    <View testID="tt-new"><ActionRow inGroup icon="refresh" tone="bad" label={t("tt.newLink")} hint={t("tt.newLinkHint")} onPress={() => (checking || offWay ? void askNewLink((checking ?? offWay)!.id, false) : choice.length > 1 ? setPicking("new") : void askNewLink(way.id, false))} /></View>
   ) : null;
 
   /* ---- the panel at the bottom: a line about what is going on, and the screen's one button ---- */

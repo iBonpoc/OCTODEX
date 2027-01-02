@@ -197,6 +197,43 @@ exports.run = async (h) => {
     h.expect(note.includes(`Прежняя работает до ${short((await now()) + 29 * DAY)}`), `${state}: the day (${note})`);
     await h.shot(`until-${state}`);
   }
+  // «Новая ссылка» was refused, then «Проверить»: the button at the bottom is the check's own, not «Повторить» of the refusal (it would stop the link at once)
+  await clean();
+  server.endpoints = [await way()];
+  server.signals = [await mark(A1, 60_000)];
+  server.refuseNew = "boom";
+  await open();
+  await seen("tt-new").click();
+  await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
+  await seen("tt-again").waitFor({ timeout: 10000 });
+  server.refuseNew = "";
+  await seen("tt-check").click();
+  await seen("tt-check-ready").waitFor({ timeout: 10000 });
+  await seen("tt-open").waitFor({ timeout: 5000 });
+  h.expect((await count("tt-again")) === 0 && (await count("tt-refused")) === 0, "the refusal is over when the check begins");
+  untouched("the check after a refusal");
+  // two links, the checked one was switched off elsewhere: «Новая ссылка» is about it, never about the working one; on again elsewhere — said so
+  await clean();
+  server.endpoints = await pair();
+  server.signals = [await mark(A1, 60_000), await mark(A2, 3600_000)];
+  await open();
+  await seen("tt-working").waitFor({ timeout: 30000 });
+  server.endpoints[1].enabled = false;
+  await seen("tt-check").click();
+  await seen(`tt-pick-${A2}`).click();
+  await seen("tt-disabled").waitFor({ timeout: 10000 });
+  h.expect(/…c3d4/.test(await words("tt-disabled")), "which link is off");
+  await shotIn("check-off-two");
+  await seen("tt-new").click();
+  await seen("tt-new-ask").waitFor({ timeout: 5000 });
+  h.expect(/…c3d4/.test(await words("tt-new-ask")), `the new link is of the one that is off (${await words("tt-new-ask")})`);
+  await seen("tt-new-ask").getByRole("button", { name: "Отмена", exact: true }).click();
+  await p.clock.runFor(1000);
+  untouched("the question alone");
+  server.endpoints[1].enabled = true;
+  await back();
+  await seen("tt-disabled").waitFor({ state: "detached", timeout: 10000 });
+  await seen("tt-working").waitFor({ timeout: 5000 });
   // one works, the other one brings nothing any longer: said under «Работает», «Исправить» opens it
   await clean();
   server.endpoints = await pair({}, { rotated_at: iso((await now()) - 31 * DAY) });

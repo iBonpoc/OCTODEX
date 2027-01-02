@@ -87,5 +87,15 @@ export async function checkEndpoint(id: string): Promise<SelfAnswer> {
     clearTimeout(timer);
   }
 }
+/** the signals as the server has them when «Проверить» begins; null — no answer, for as long as the check itself is waited for */
+export async function signalsNow(companyId: string): Promise<IntakeSignal[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), CHECK_CALL_MS); });
+  try {
+    return await Promise.race([listSignals(companyId).catch(() => null), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export const decideEvent = (id: string, accept: boolean) =>
   call<{ status: string; lead_id?: string }>("intake_event_decide", { p_event_id: id, p_accept: accept });
