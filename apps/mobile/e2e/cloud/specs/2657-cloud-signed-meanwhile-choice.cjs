@@ -5,7 +5,7 @@
  * (as the store writes them), by testID:
  * - «Что с правками?» on the card of «Профиль и настройки» opens the window (rej-choice) — «Позже» closes it, the card stays;
  * - «Сбросить» takes the card away (with «Вернуть»), nothing new on the server;
- * - «Сделать копию» destroys nothing, so no «Вернуть» (director's call D, #2674 Б1): the editor of a NEW DRAFT (/estimate/new?id=…) opens, the card goes, the copy reaches the server as a draft
+ * - «Сделать копию» destroys nothing, so no «Вернуть» (director's call D, #2674 Б1): the editor of a NEW DRAFT (/estimate/<id>) opens, the card goes, the copy reaches the server as a draft
  *   with the same client and title; the estimate the card was about is not touched.
  * The data is this run's own (rule 19, CHECKS §9 п.6): a client and a place of company A made through psql (DB_URL, as 280).
  */
@@ -62,8 +62,9 @@ exports.run = async (h, { seed, admin }) => {
   // the server as a draft with the same client; its toast has no «Вернуть» — a draft appears, nothing is lost (director's call D)
   await tid("rejected-choose-r-copy").click();
   await tid("rej-choice-copy").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
-  const copyId = new URL(p.url()).searchParams.get("id");
+  // a draft is one screen, /estimate/<id> (#5655)
+  await p.waitForURL(/\/estimate\/[0-9a-f-]{36}/, { timeout: 15000 });
+  const copyId = new URL(p.url()).pathname.split("/").pop();
   // a toast is there first (else «no undo» would hold for no toast at all), and it has no «Вернуть»
   await p.getByTestId("toast-text").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("toast-undo").locator("visible=true").count()) === 0, "the copy's toast has no «Вернуть»: a draft appears, nothing is lost");

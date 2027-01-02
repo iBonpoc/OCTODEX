@@ -214,7 +214,9 @@ describe("«‹» always says where it goes (#5562): every screen with a «back�
 describe("the company form's «‹» goes where its word says (#5562)", () => {
   it("by history; with none — home", () => {
     const src = readFileSync(join(__dirname, "../src/app/auth/company.tsx"), "utf8");
-    expect(src).toContain('back={() => (router.canGoBack() ? router.back() : router.replace("/"))}');
+    // #5671: the way out is the guard's — the header asks first, then goes the same way
+    expect(src).toContain('back: () => (router.canGoBack() ? router.back() : router.replace("/")),');
+    expect(src).toContain("back={guard.back}");
   });
 });
 
