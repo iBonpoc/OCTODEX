@@ -3179,6 +3179,7 @@ function DrawCanvas() {
   /** the free canvas on the screen: less the header, the panel and the tools; the compass with 3D, and «whole drawing» under it, stand inside */
   const open2 = { l: covers.l + space[2], t: covers.t + space[2], r: size.w - covers.r - space[2], b: size.h - covers.b - space[2] }; // (the column on 820/1280 stands beside the canvas, not over it)
   const isTurned = (normAngle(turnRad) || 0) !== 0;
+  const readyD = dt.readyR + dt.readyR; // the ring of a finger that stood, across
   const floats = drawing.runs.length > 0 && !!view && size.w > 0 && lay.current.header > 0 && !on3 && !gripping && !dimOpen && (wide || away || isTurned);
   const floatR = ins.right + space[3] + (side && at === "right" ? lay.current.tbW + space[3] : 0);
   const floatB = side ? ins.bottom + space[3] + (sumH ? sumH + space[2] : 0) : wide ? barOnly + overRow + (sizes.hitMin - component.button.phone) / 2 : barH + space[2];
@@ -3441,7 +3442,7 @@ function DrawCanvas() {
       ) : null}
 
       {/* the finger stood long enough: it draws from here (#5707) */}
-      {ready && !ghost && !lifted ? <View testID="draw-ready" pointerEvents="none" style={{ position: "absolute", left: ready[0] - dt.readyR, top: ready[1] - dt.readyR, width: 2 * dt.readyR, height: 2 * dt.readyR, borderRadius: dt.readyR, borderWidth: dt.edgeW, borderColor: c.bg }}>
+      {ready && !ghost && !lifted ? <View testID="draw-ready" pointerEvents="none" style={{ position: "absolute", left: ready[0] - dt.readyR, top: ready[1] - dt.readyR, width: readyD, height: readyD, borderRadius: dt.readyR, borderWidth: dt.edgeW, borderColor: c.bg }}>
           <View style={{ flex: 1, borderRadius: dt.readyR, borderWidth: dt.ringW, borderColor: c.drawing.story[story - 1] }} />
         </View> : null}
       {/* by the point in the hand (#5546): the photo there, larger; the angle, or the end that holds it (#818) */}
