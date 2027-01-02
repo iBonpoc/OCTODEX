@@ -43,8 +43,8 @@ exports.run = async (h) => {
     return g ? Number(g.quantity) : 0;
   };
   const toEditor = async () => {
-    await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-    return new URL(p.url()).searchParams.get("id");
+    await p.waitForURL((u) => /^\/estimate\/(?!new$)[^/]+$/.test(u.pathname), { timeout: 8000 }); // a draft opens on its own address (#5571)
+    return new URL(p.url()).pathname.split("/").pop();
   };
 
   await h.go("/today");

@@ -19,3 +19,7 @@ export const canEditEstimate = (e: Estimate, who: EstimateViewer): boolean =>
  * has (sent, expired: with the pencil), what is signed or refused, what is not this person's to change.
  */
 export const estimateScreen = (e: Estimate, who: EstimateViewer): "editor" | "view" => (e.status === "draft" && canEditEstimate(e, who) ? "editor" : "view");
+
+/** the address where an estimate is changed: a draft — its own screen, any other — the editor over its card. `q` — the place in it («line=…», «option=…», «noCost=1») */
+export const estimateEditHref = (e: Pick<Estimate, "id" | "status">, q = ""): string =>
+  e.status === "draft" ? `/estimate/${encodeURIComponent(e.id)}${q ? `?${q}` : ""}` : `/estimate/new?id=${encodeURIComponent(e.id)}${q ? `&${q}` : ""}`;

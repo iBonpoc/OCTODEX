@@ -3,9 +3,11 @@
  * sheet; a component of its own, it stands wherever the estimate's screen puts it (the screen gives the estimate and nothing else). Nothing to choose — nothing is drawn. The
  * picture under the choice is this estimate's own page, before it is saved. A sent or a signed estimate keeps what went out: no row there.
  */
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import type { Href } from "expo-router";
+import { estimateEditHref } from "./estimateScreen";
+import { EstimateHere, useEstimateGo } from "./here";
 import { rhythm, space } from "@octo/design-tokens";
 import { usePhotoUrls } from "@/cloud/photoUrl";
 import { useStore } from "@/data/store";
@@ -25,7 +27,7 @@ import { DRAWING_PAGES, DRAWING_SOURCES, drawingSourceOf, hasPhoto, type Drawing
 
 const word = (p: DrawingPage) => `dp5576.${p}` as DictKey;
 
-export function DrawingPagePick({ e }: { e: Estimate }) {
+export function DrawingPagePick({ e, first }: { e: Estimate; /** #5571: on the editor — its edits are saved before the page is changed */ first?: (then: () => void) => void }) {
   const { db } = useStore(), { t } = useI18n(), [open, setOpen] = useState(false);
   // (every change of the data draws this row again; the drawings are read only when they, the estimate or its house changed)
   const { moduleData, company, customers, properties, leads } = db;
@@ -35,7 +37,7 @@ export function DrawingPagePick({ e }: { e: Estimate }) {
   return (
     <>
       <ListGroup>
-        <GroupRow compact testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} chevron onPress={() => setOpen(true)} />
+        <GroupRow compact testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} chevron onPress={() => (first ? first(() => setOpen(true)) : setOpen(true))} />
       </ListGroup>
       <PickSheet e={e} now={now} visible={open} onClose={() => setOpen(false)} />
     </>
@@ -43,7 +45,7 @@ export function DrawingPagePick({ e }: { e: Estimate }) {
 }
 
 function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable<ReturnType<typeof drawingPageChoice>>; visible: boolean; onClose: () => void }) {
-  const store = useStore(), { db } = store, { t } = useI18n(), toast = useToast();
+  const store = useStore(), { db } = store, { t } = useI18n(), toast = useToast(), own = !!useContext(EstimateHere);
   const [pick, setPick] = useState<{ page?: DrawingPage; source?: DrawingSource }>({});
   const page = pick.page ?? now.choice, source = pick.source ?? drawingSourceOf(e.doc!, db.estimates);
   const changed = page !== now.choice || (page === "photo" && source !== drawingSourceOf(e.doc!, db.estimates)) || (page === "photo" && !!pick.source && e.doc!.drawingSource !== source);
@@ -54,7 +56,7 @@ function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable
     close();
   };
   return (
-    <Sheet visible={visible} onClose={close} title={t("dp5576.title")} help={{ body: t("dp5576.help"), to: { href: `/estimate/new?id=${encodeURIComponent(e.id)}`, label: t("dp5576.toLines") } }} dirty={changed} onSave={save} footer={<View testID="est-drawing-page-done"><Button label={t("dp5576.done")} size="bar" full onPress={save} /></View>}>
+    <Sheet visible={visible} onClose={close} title={t("dp5576.title")} help={{ body: t("dp5576.help"), /* on the draft's own screen the lines are right under this window (#5571) */ to: own ? undefined : { href: estimateEditHref(e) as Href, label: t("dp5576.toLines") } }} dirty={changed} onSave={save} footer={<View testID="est-drawing-page-done"><Button label={t("dp5576.done")} size="bar" full onPress={save} /></View>}>
       <View style={{ gap: rhythm.cardGap }}>
         <ChoiceList
           label={t("dp5576.title")}
@@ -79,7 +81,7 @@ function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable
 
 /** the page as the client will see it, its picture alone; the photo — the very cut of it, before its copy is made */
 function Preview({ e, doc, now, onLeave }: { onLeave: () => void; e: Estimate; doc: NonNullable<Estimate["doc"]>; now: NonNullable<ReturnType<typeof drawingPageChoice>> }) {
-  const { db } = useStore(), { t } = useI18n(), urlOf = usePhotoUrls();
+  const { db } = useStore(), { t } = useI18n(), urlOf = usePhotoUrls(), go = useEstimateGo();
   useKeptPhotos();
   const { moduleData, company, customers, properties, leads } = db;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,7 +89,7 @@ function Preview({ e, doc, now, onLeave }: { onLeave: () => void; e: Estimate; d
   if (!pg?.photo) {
     // why, and the way to the line — the module's own words, the same as before the send (rule 33)
     const why = estimateNotes(db, { ...e, doc }).find((n) => n.inCheck && n.action);
-    return <StatusNote tone="warn" testID="est-drawing-page-none" action={why?.action && { label: t(why.action.labelKey), testID: "est-drawing-page-fix", onPress: () => { onLeave(); router.push(why.action!.href as never); } }}>{why ? t(why.hintKey, why.params) : t("dp5576.noPage")}</StatusNote>;
+    return <StatusNote tone="warn" testID="est-drawing-page-none" action={why?.action && { label: t(why.action.labelKey), testID: "est-drawing-page-fix", onPress: () => { onLeave(); go(why.action!.href); } }}>{why ? t(why.hintKey, why.params) : t("dp5576.noPage")}</StatusNote>;
   }
   const cut = hasPhoto(pg) ? now.cut : null, f = cut && (db.files ?? []).find((x) => x.id === cut.from), uri = f && urlOf({ id: f.id, uri: liveUri(f.uri), inCloud: f.inCloud });
   const part: CutPhoto | undefined = cut && uri ? { uri, x: cut.px.x / cut.of.w, y: cut.px.y / cut.of.h, w: cut.px.w / cut.of.w, h: cut.px.h / cut.of.h } : undefined;

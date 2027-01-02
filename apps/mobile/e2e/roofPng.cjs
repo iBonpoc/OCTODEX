@@ -3,10 +3,11 @@
  * drive and trees — so the lines and the picture are judged on what is really there, not on a white sheet. The house: (50, 90)–(190, 200) of 240 × 520.
  * Deterministic (its own noise), no picture of a real house. `bar` — a map's scale bar over it, white with a dark rim, a tick at each end: [x0, x1, y];
  * [x0, x1, y, inner] — feet and metres on one line, as Google Maps on a phone: a tick up at x0, one down at `inner`, none at x1;
- * [x0, x1, y, "strip"] — as Apple Maps: three equal pieces, light, dark, light, in a dark rim.
+ * [x0, x1, y, "strip"] — as Apple Maps: three equal pieces, light, dark, light, in a dark rim. `texts` — the numbers beside it (barText.cjs).
  */
 const { rgbPng } = require("./planPng.cjs");
-function roofPng(w = 240, h = 520, S = 3, bar = null) {
+const { barText } = require("./barText.cjs");
+function roofPng(w = 240, h = 520, S = 3, bar = null, texts = []) {
   const W = w * S, H = h * S, px = Buffer.alloc(W * H * 3);
   const noise = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295 - 0.5; };
   const trees = [[24, 60, 20], [214, 250, 24], [30, 300, 28], [205, 40, 18], [120, 420, 30], [40, 470, 24], [212, 440, 20]];
@@ -39,6 +40,7 @@ function roofPng(w = 240, h = 520, S = 3, bar = null) {
       else fill(x1 - 1, y - T, x1 + 1, y);
     }
   }
+  for (const q of texts) barText(px, W, S, q);
   return rgbPng(W, H, px);
 }
 /** the left half one colour, the right half another: a dark roof and a light yard, for what must be seen over both (#5537) */

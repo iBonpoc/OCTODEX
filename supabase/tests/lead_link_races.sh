@@ -161,6 +161,19 @@ SQL
   echo "reset role; reset request.jwt.claim.sub; select tst.co_fix('897', true, 200000); select tst.co_as('897', '12'); set role authenticated;
     select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
     select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
+  # T843 (#5594): a webhook a race, each of its own company — the lock of the intake is the company's
+  for k in 843 943 844 944 845 945; do
+    echo "select tst.co_fix('$k', false, 0);
+      insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('$k', '71'), tst.co_id('$k', '01'), 'T843 Thumbtack', 'marketplace');
+      insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id) values (tst.co_id('$k', '01'), 'webhook', app.sha256_hex('T$k'), 'hint', tst.co_id('$k', '71'));"
+  done
+  # …a message that is held, a lead of a message, a link just changed
+  cat <<'SQL'
+update public.intake_endpoints set daily_limit = 1 where token_hash = app.sha256_hex('T944');
+select public.intake_submit('webhook', app.sha256_hex('T944'), 'e:tt:x944', app.sha256_hex('x944'), null, '{"name":"X","phone":"(747) 555-0199","provider":"thumbtack","provider_ref":"x944"}', '{}');
+select public.intake_message(app.sha256_hex('T' || k), jsonb_build_object('negotiationID', 't' || k, 'messageID', 'a', 'from', 'Customer', 'text', 'a', 'customer', '{"displayName":"Race P."}'::jsonb)) from unnest(array['944', '845']) k;
+update public.intake_endpoints set prev_token_hash = app.sha256_hex('T945old'), prev_valid_until = now() + interval '30 days', rotated_at = now() where token_hash = app.sha256_hex('T945');
+SQL
   # T836 (#5588): a webhook whose link «K1» was changed to «K2», the old one is kept
   cat <<'SQL'
 insert into public.intake_endpoints (id, company_id, kind, token_hash, token_hint, source_id, prev_token_hash, prev_valid_until, rotated_at)
@@ -170,6 +183,23 @@ create function tst.t836_hit(p_token text, p_ref text, p_cost int) returns text 
   select public.intake_submit('webhook', app.sha256_hex(p_token), 'e:tt:' || p_ref, app.sha256_hex(p_ref), null,
     jsonb_build_object('name', 'Maria Lopez', 'phone', '(747) 555-8360', 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost), '{}') ->> 'status';
 $$;
+SQL
+  # T840 (#5651): a company a race (the intake of one waits for itself), two services, a lead by hand with a price
+  cat <<'SQL'
+create function tst.t840_hit(p_co text, p_source text, p_phone text, p_cost int) returns text language sql security definer set search_path = '' as $$
+  select public.intake_submit('webhook', app.sha256_hex('T840' || p_co || p_source), 'e:1', app.sha256_hex(p_source), null,
+    jsonb_build_object('name', 'Maria', 'phone', p_phone, 'provider', 's' || p_source, 'provider_ref', 'r1', 'cost_cents', p_cost), '{}') ->> 'status';
+$$;
+create function tst.t840_r(p_co text, p_phone text) returns text language sql security definer set search_path = '' as $$
+  select string_agg((select string_agg(coalesce(right(r.source_id::text, 2), '-') || ':' || r.cost_cents, ' ' order by r.source_id nulls first) from public.lead_provider_requests r where r.lead_id = l.id)
+                    || ' = ' || (select k.cost_cents from public.lead_costs k where k.lead_id = l.id), '; ') from public.leads l where l.company_id = tst.co_id(p_co, '01') and l.phone = p_phone;
+$$;
+select tst.co_fix(n, false, 0) from unnest(array['840', '940', '740', '640']) n;
+insert into public.lead_sources (id, company_id, name, kind) select tst.co_id(n, x), tst.co_id(n, '01'), 'T840 ' || x, 'marketplace' from unnest(array['840', '940', '740', '640']) n, unnest(array['71', '72']) x;
+insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id)
+select tst.co_id(n, '01'), 'webhook', app.sha256_hex('T840' || n || x), 'hint', tst.co_id(n, x) from unnest(array['840', '940', '740', '640']) n, unnest(array['71', '72']) x;
+insert into public.leads (id, company_id, source_id, contact_name, phone) select tst.co_id(n, 'b1'), tst.co_id(n, '01'), tst.co_id(n, '71'), 'T840', '(747) 555-8401' from unnest(array['940', '740', '640']) n;
+insert into public.lead_costs (lead_id, company_id, cost_cents) select tst.co_id(n, 'b1'), tst.co_id(n, '01'), 2500 from unnest(array['940', '740', '640']) n;
 SQL
   # T811 (#5384): an estimate sent to the client; the company card «A», its license «A», the client «A»
   echo "select tst.co_fix('896', true, 200000); update public.companies set name = 'A', license_number = 'A' where id = tst.co_id('896', '01'); update public.customers set display_name = 'A' where id = tst.co_id('896', '21');
@@ -200,6 +230,7 @@ race() {
 link() { echo "select public.link_lead_to_client('$(le "$1")', '$(cu "$2")', '$(pr "$2")', null, true);"; }
 sign() { echo "select public.countersign_estimate(id, 'M1 1 L7 7') from public.estimates where title = 'race$1';"; }
 hold() { echo "select tst.hold('$1');"; }
+hold_through() { echo "select tst.hold_through('$1');"; }
 at_write() { echo "set local tst.hold_at = '$1';"; }
 signed() { echo "(select l.status = 'won' and c.status = 'active' from public.leads l join public.customers c on c.id = l.customer_id where l.id = '$(le "$1")')"; }
 
@@ -357,6 +388,32 @@ race hook-two-requests "select tst.t836_hit('T836K1', 't836-a', 4550); $(hold ho
 race hook-rotate "select public.intake_signal(app.sha256_hex('T836M2'), 'message'); $(hold hook-rotate)" \
   "select set_config('request.jwt.claim.sub', '$OWNER', true); set local role authenticated; select public.intake_endpoint_rotate('e8360000-0000-4000-8000-000000000002', false);" ok ok \
   "app.intake_hook_endpoint(app.sha256_hex('T836M2')) is not null and app.intake_hook_endpoint(app.sha256_hex('T836M1')) is null" & pids+=($!)
+# T843 (#5594): a message and its request at one moment, whichever is first, and two messages: one lead, both messages in it
+msg() { echo "select public.intake_message(app.sha256_hex('T$1'), jsonb_build_object('negotiationID', 't$1', 'messageID', '$2', 'from', 'Customer', 'text', '$2', 'sentAt', now(), 'customer', '{\"displayName\":\"Race P.\"}'::jsonb));"; }
+req() { echo "select public.intake_submit('webhook', app.sha256_hex('T$1'), 'e:tt:t$1', app.sha256_hex('$1'), null, '{\"name\":\"Race Person\",\"phone\":\"(747) 555-0$1\",\"provider\":\"thumbtack\",\"provider_ref\":\"t$1\",\"cost_cents\":\"4550\"}', '{}');"; }
+one() { echo "(select count(*) = 1 and bool_and(l.status = 'new' and coalesce(l.phone, '-') = '$2') from public.leads l where l.provider_ref = 't$1') and (select count(*) = $3 and count(distinct m.lead_id) = 1 and count(m.lead_id) = $3 from public.lead_messages m where m.provider_ref = 't$1')"; }
+race message-then-request "$(msg 843 a) $(hold message-then-request)" "$(req 843)" ok ok "$(one 843 '(747) 555-0843' 1)" & pids+=($!)
+race request-then-message "$(req 943) $(hold request-then-message)" "$(msg 943 a)" ok ok "$(one 943 '(747) 555-0943' 1)" & pids+=($!)
+# …«Reject» of a held message while its request comes: the company's lock first, then the line — the message is the lead's
+lock() { echo "select pg_advisory_xact_lock(hashtextextended('intake:' || tst.co_id('$1', '01'), 0));"; }
+race reject-while-request "$(lock 944) $(hold reject-while-request) update public.intake_endpoints set daily_limit = 50 where token_hash = app.sha256_hex('T944'); $(req 944)" \
+  "select public.intake_event_decide(id, false) from public.intake_events where event_key = 'm:t944';" ok ok "$(one 944 '(747) 555-0944' 1)" "$("${P[@]}" -At -c "select tst.co_id('944', '11')")" & pids+=($!)
+# …a visit is added to the lead and moves it while the request fills it: nobody waits in a circle, nothing of the request is lost
+race visit-while-request "insert into public.visits (company_id, lead_id, property_id, kind, starts_at) select l.company_id, l.id, tst.co_id('845', '22'), 'inspection', now() + interval '1 day' from public.leads l where l.provider_ref = 't845'; $(hold_through visit-while-request) update public.leads set service_requested = service_requested where provider_ref = 't845';" \
+  "$(req 845)" ok ok "$(one 845 '(747) 555-0845' 1) and (select contact_name = 'Race Person' from public.leads where provider_ref = 't845')" & pids+=($!)
+# …a request and a message, the first by a new link: both end the old one
+race first-by-new-link "$(lock 945) $(hold first-by-new-link) $(req 945)" "$(msg 945 a)" ok ok "$(one 945 '(747) 555-0945' 1)" & pids+=($!)
+race two-messages "$(msg 844 a) $(hold two-messages)" "$(msg 844 b)" ok ok "$(one 844 - 2)" & pids+=($!)
+# T840: one person from two services at one moment: one lead, each price on its own channel
+race two-services "select tst.t840_hit('840', '71', '(747) 555-8401', 3000); $(hold two-services)" "select tst.t840_hit('840', '72', '747.555.8401', 3500);" ok ok \
+  "tst.t840_r('840', '(747) 555-8401') = '71:3000 72:3500 = 6500' and tst.t840_r('840', '747.555.8401') is null" & pids+=($!)
+# …a phone writes the lead's price while a service's second request comes: whoever is second counts what the first wrote
+typed() { own "$1" "insert into public.lead_costs (lead_id, company_id, cost_cents) values (tst.co_id('$1', 'b1'), tst.co_id('$1', '01'), $2) on conflict (lead_id) do update set lead_id = excluded.lead_id, company_id = excluded.company_id, cost_cents = excluded.cost_cents;"; }
+race price-then-request "$(typed 940 4000) $(hold price-then-request)" "select tst.t840_hit('940', '72', '(747) 555-8401', 3000);" ok ok "tst.t840_r('940', '(747) 555-8401') = '71:4000 72:3000 = 7000'" & pids+=($!)
+race request-then-price "select tst.t840_hit('740', '72', '(747) 555-8401', 3000); $(hold request-then-price)" "$(typed 740 6000)" ok ok "tst.t840_r('740', '(747) 555-8401') = '71:2500 72:3500 = 6000'" & pids+=($!)
+# …and the office puts the source right
+race source-then-request "$(own 640 "update public.leads set source_id = null where id = tst.co_id('640', 'b1');") $(hold source-then-request)" "select tst.t840_hit('640', '71', '(747) 555-8401', 3000);" ok ok \
+  "tst.t840_r('640', '(747) 555-8401') = '-:2500 71:3000 = 5500'" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1
 # after the others: the same person's first two signatures at one moment would meet each other (member_signatures), not the link
@@ -400,4 +457,4 @@ got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = '
   from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
         union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
 [[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836, T840, T843 the races of a lead, its client, its visits, its price, its messages, of a credit note, of a signed copy and its link: no deadlock ok"

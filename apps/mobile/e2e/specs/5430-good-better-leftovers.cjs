@@ -1,7 +1,8 @@
 /**
  * e2e 5430 — Good / Better, what was left of the owner's side (#5146), every view, by testID:
  * - the send text of a one-option estimate has no «choose an option»; with two options it has;
- * - «Изменить <вариант>» of the send sheet opens THAT variant, also when an unsaved edit deleted one before it;
+ * - «Изменить <вариант>» of the send sheet opens THAT variant, also when an unsaved edit deleted one before it — on an estimate the
+ *   client has (#5571: a draft saves its edits before the send sheet, so no unsaved one stands behind it);
  * - «Как увидит клиент» of a draft: a variant's sum never counts a line with no price as $0 — «No price», or the priced sum
  *   and «no price: N», in the variant's card and by the signature.
  */
@@ -52,7 +53,13 @@ exports.run = async (h) => {
   h.expect(/Better/.test(await flat("send-same")) && /Best/.test(await flat("send-same")), "Better and Best are the equal pair");
   await closeSend();
 
-  // an unsaved edit: Better is deleted — Best is now the second, not the third
+  // an unsaved edit: Better is deleted — Best is now the second, not the third. The client has the estimate (its view reads the saved one)
+  {
+    await h.go("/today");
+    const raw = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+    Object.assign(raw.db.estimates.find((e) => e.id === id), { status: "sent", sentAt: new Date().toISOString() });
+    await h.seed("octo.db.v5", raw);
+  }
   await line.open(h, id);
   await tid("est-variants").waitFor({ timeout: 8000 });
   const [, better] = await varIds();
@@ -62,7 +69,7 @@ exports.run = async (h) => {
   // the unsaved edit is kept on the device a moment later
   await p.waitForFunction((gone) => Object.keys(localStorage).some((k) => /draft/i.test(k) && !localStorage.getItem(k).includes(gone)), better, { timeout: 5000 });
   await h.go(`/estimate/${id}`);
-  await tid("est-send").click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-same-edit").waitFor({ timeout: 8000 });
   await tid("send-same-edit").click();
   await tid("est-variants").waitFor({ timeout: 8000 });

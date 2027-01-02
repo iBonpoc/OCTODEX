@@ -53,7 +53,7 @@ exports.run = async (h) => {
   await soon(() => has("filter-lane-all"), "«Работы»: the lane");
   const lane = await p.getByTestId(/^filter-lane-/).locator("visible=true").evaluateAll((els) => els.map((e) => [e.dataset.testid, e.innerText.trim()]));
   h.expect(lane[0][0] === "filter-lane-all", `«Все» is first: ${lane.map((x) => x[0]).join()}`);
-  h.expect(lane.every((x) => !x[1].includes("·")) && /^Все \d+$/.test(lane[0][1]), `«Все N» without «·»: ${lane.map((x) => x[1]).join(" | ")}`);
+  h.expect(lane.every((x) => !x[1].includes("·")) && /^Все\s+\d+$/.test(lane[0][1]), `«Все N» without «·»: ${lane.map((x) => x[1]).join(" | ")}`);
   await h.go("/purchase-orders");
   await soon(async () => (await has("po-new")), "«Закупки»");
   const n = await p.getByTestId(/^filter-lane-/).locator("visible=true").count();
