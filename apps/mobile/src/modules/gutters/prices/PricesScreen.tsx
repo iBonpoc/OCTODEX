@@ -162,7 +162,7 @@ export default function GutterPricesScreen() {
     grouping.current = false;
   }, [groups]);
   // #4178: «Заменить образцы ценами прайса» — by who sees our costs (it writes them); one press, «Вернуть» takes all of it back (rule 5)
-  const swaps = useMemo(() => founderSwaps(catalog), [catalog]);
+  const swaps = useMemo(() => founderSwaps(catalog, (it) => supplierOf(store.db, it.supplierId)?.taxBps), [catalog, store.db]);
   const swapping = useRef(false);
   const swap = () => {
     if (swapping.current || !swaps.n) return;

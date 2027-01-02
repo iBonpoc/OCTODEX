@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import { relatedOf, type RelatedKind } from "../src/features/related";
-import { enRouteSms, filterJobHistory, jobHistory, lateSms, nextOpenVisit } from "../src/features/jobHistory";
+import { enRouteSms, jobHistory, lateSms, nextOpenVisit } from "../src/features/jobHistory";
 import type { DB, Role } from "../src/data/types";
 
 const kinds = (d: DB, of: Parameters<typeof relatedOf>[1], role: Role = "director") => relatedOf(d, of, role).map((l) => l.kind);
@@ -95,7 +95,7 @@ describe("relatedOf: estimate, invoice, receipt (for waves С and 8)", () => {
 });
 
 describe("jobHistory", () => {
-  it("newest first; a cancelled visit with its reason; filters", () => {
+  it("newest first; a cancelled visit with its reason; a note is of its kind", () => {
     const d = makeSeed();
     const v = d.visits.find((x) => x.jobId)!;
     d.cancelledVisits = [{ ...v, id: "cv1", jobId: "j2", cancelReason: "no_show", cancelledAt: "2026-11-01T15:00:00.000Z" }];
@@ -103,9 +103,7 @@ describe("jobHistory", () => {
     const all = jobHistory(d, "j2", "director");
     expect(all.map((x) => x.at)).toEqual([...all.map((x) => x.at)].sort().reverse());
     expect(all.find((x) => x.id === "vcan-cv1")).toMatchObject({ title: "job3.h.visitCancelled", reason: "vc.r.no_show", kind: "action" });
-    expect(filterJobHistory(all, "note").map((x) => x.id)).toEqual(["note-n-e2e"]);
-    expect(filterJobHistory(all, "action").every((x) => x.kind === "action")).toBe(true);
-    expect(filterJobHistory(all, "all")).toEqual(all);
+    expect(all.filter((x) => x.kind === "note").map((x) => x.id)).toEqual(["note-n-e2e"]);
   });
   it("money: sums for the office, none for the technician", () => {
     const d = makeSeed();

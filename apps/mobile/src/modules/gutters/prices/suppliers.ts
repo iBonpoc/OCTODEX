@@ -11,6 +11,8 @@ import { type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, ID, Supplier } from "@/data/types";
 import { mergedInto } from "@/features/catalogMatch";
 import { priceGroupOf } from "@/data/priceGroup";
+import { catalogUnitPrice } from "@/features/estimateDoc";
+import { atListCost } from "../founderPrices";
 import { atTax, unevenGroup } from "./groups";
 
 /** the groups in the order the estimate shows its sections; labor has no supplier (§14.3) */
@@ -93,11 +95,13 @@ export function groupSupplier(items: readonly CatalogItem[], chosen: ID | undefi
  * An item with the supplier `s` set: the link, its name into `vendor` (old phones read it) and its purchase tax — the server puts that tax on the
  * item whatever the phone says (t94 / t13 of 20261117350000), so the phone does the same at once (#5157). What is paid in all — the cost with its
  * tax — stays, so the client's price stays too: a supplier chosen is no change of price, and nothing is asked (the founder 23.12.2026). The cost
- * is whole cents (until #1926 on the phone): of the nearest ones the one that keeps the price. null — the link goes, `vendor` stays as typed.
+ * is whole cents (until #1926 on the phone): of the nearest ones the one that keeps the price. A cost of the supplier's price list is another matter
+ * (#5482, the founder 26.12): it is without the tax for certain, so it stays and the supplier's tax goes on top — the price follows. null — the link goes, `vendor` stays as typed.
  */
 export function withItemSupplier(it: CatalogItem, s: Supplier | null): CatalogItem {
   if (!s) return it.supplierId ? { ...it, supplierId: "" } : it;
   const next: CatalogItem = { ...it, supplierId: s.id, vendor: s.name, ...(s.taxBps !== undefined ? { vendorTaxBps: s.taxBps } : {}) };
+  if (s.taxBps !== undefined && atListCost(it)) return { ...next, priceCents: catalogUnitPrice(next) };
   return s.taxBps === undefined || !it.costCents ? next : { ...atTax(it, s.taxBps), supplierId: s.id, vendor: s.name };
 }
 

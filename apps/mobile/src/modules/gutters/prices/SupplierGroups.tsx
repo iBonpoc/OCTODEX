@@ -21,6 +21,9 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { StatusNote } from "@/ui/statusNote";
 import { unevenGroup } from "./groups";
+import { atListCost } from "../founderPrices";
+import { catalogUnitPrice } from "@/features/estimateDoc";
+import { formatBps } from "@/ui/numberInput";
 import { groupItems, groupSupplier, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier, type SupplierGroup } from "./suppliers";
 
 const k = (s: string) => `mod.gutters.sup.${s}` as DictKey;
@@ -82,7 +85,10 @@ export function SupplierGroups({ raw, onePrice, onOnePrice }: { raw: unknown; /*
     const undo = store.undoTogether([...(keep ? [keep] : []), ...(write.length ? [store.saveCatalogItems(write)] : [])]);
     // a group with no items yet: only its new items will get it (С4); every item has its own supplier (#5182) — the same, and why; nothing to
     // take off — said without a number
-    const said = s ? t(k(write.length ? "set" : own.length && !held.length ? "setOwn" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
+    // #5482: parts at the supplier's list price had no tax — it is on top now, the client's price went up with it: said
+    const was0 = new Map((items.get(g) ?? []).map((it) => [it.id, catalogUnitPrice(it)]));
+    const taxed = !!s?.taxBps && write.some((it) => atListCost(it) && catalogUnitPrice(it) > was0.get(it.id)!);
+    const said = s && taxed ? t(k("setTaxed"), { group: name(g), name: s.name, n: write.length, pct: formatBps(s.taxBps!) }) : s ? t(k(write.length ? "set" : own.length && !held.length ? "setOwn" : "setNew"), { group: name(g), name: s.name, n: write.length }) : t(k(write.length ? "cleared" : "clearedNone"), { group: name(g), n: write.length });
     // the reason alone when there is one to act on; without the network «в очереди» goes first — the reason is over the list too
     const act = uneven.length || (costs.length && !write.length);
     toast.show(act && store.online ? kept : `${store.online ? said : t("offline.queued")}${kept ? `. ${kept}` : ""}`, undo);

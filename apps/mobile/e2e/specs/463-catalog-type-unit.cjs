@@ -2,6 +2,7 @@
  * e2e 463 — spec 56 §3а.4 (#1869): the catalog item's type and unit, every view, by testID and the store.
  * - A new item: no chips (no radio, tab or checkbox); «Тип ⌄» and «Единица ⌄» are SelectField rows; «Название (видит клиент)» is
  *   a label over its field; «Своя единица» puts a field under the row; saved — the kind and the own unit are stored.
+ *   A new material has the purchase tax 10.25 % with nobody typing it (#5482).
  * - The next new item starts with the type chosen last on this device.
  * - Sales without our costs, a material whose price the server counts from its cost (#1807, #1971): «Тип» is read-only and the
  *   words tell why with no number; the office gets no such words.
@@ -49,10 +50,14 @@ exports.run = async (h) => {
   await tid("catalog-unit-own").locator("input").first().fill("box");
   await tid("catalog-cost").locator("input").first().fill("4");
   await h.shot("new");
-  await tid("catalog-save").locator('[role="button"]').first().click();
+  // pressed twice before the card leaves (#5482: the second press took the tax off)
+  await tid("catalog-save").locator('[role="button"]').first().evaluate((b) => { b.click(); setTimeout(() => b.click(), 60); });
   await stored("Hanger 463");
+  await tid("catalog-save").waitFor({ state: "detached", timeout: 8000 });
   const made = (await h.db()).catalog.find((x) => x.name === "Hanger 463");
   h.expect(made.kind === "material" && made.unit === "box", `saved: the kind and the own unit (${made.kind}, ${made.unit})`);
+  // #5482: nobody typed a tax — a new material has the standard purchase tax, 10.25 %, the client's price with it and the company's 15 %
+  h.expect(made.costCents === 400 && made.vendorTaxBps === 1025 && made.priceCents === 507, `$4.00 + 10.25 % + 15 % = $5.07 (${made.costCents}, ${made.vendorTaxBps}, ${made.priceCents})`);
 
   // — the next new item starts with the type chosen last
   await h.go("/catalog/new");

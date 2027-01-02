@@ -24,7 +24,7 @@ import { docLanguageFor } from "@/data/people";
 import type { DocLang } from "@/i18n/translate";
 import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, ownFields, putMeasurement, putRevision, removeMeasurement, undoAll, withGutterData } from "./data";
 import { knownUnitCost, madeUpCost } from "./prices";
-import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { colourMarks, countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
 import { costOfList, heldByOwn, isHeld, isPut, linesFromParts, linesOfAll, markCosted, resyncAll, keptFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
@@ -530,7 +530,7 @@ export function estimateAction(db: Pick<DB, "estimates"> & Partial<Pick<DB, "mod
  */
 export function docWithLines(prev: EstimateDoc | undefined, next: readonly ModuleLine[], measurementId: string, fresh: () => EstimateDoc, catalog: readonly CatalogItem[] = [], section?: string, onRecounted?: (r: Recounted[]) => void, drawing?: DrawingCount, say?: ServiceSay, history: readonly CostHistoryEntry[] = []): EstimateDoc {
   const sec = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => {
-    const x = withKeys(section ? withSection(o, measurementId, section) : o, measurementId, memo.get(o.id));
+    const x = withKeys(section ? withSection(o, measurementId, section) : o, measurementId, memo.get(o.id), drawing?.colours);
     const plan = plans.get(o.id);
     return plan ? rememberServices(x, { id: measurementId, plan }) : x;
   }) });
@@ -568,7 +568,7 @@ interface Memo { keys: Set<string>; gone: Pin[]; hq: HandQty[] }
 
 /** the module's section of the measurement remembers what the module wrote now and what a person deleted (#536; #5314 — of the lines that
  *  waited for a choice too, with their hand quantities) */
-function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, m: Memo | undefined): O {
+function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId: string, m: Memo | undefined, /** of the drawing now (#5624) */ now?: DrawingCount["colours"]): O {
   // an option «Обновить» did not look at keeps what it remembers
   const x = m ? sectionOf(o, measurementId) : undefined;
   if (!m || !x || !Array.isArray(o.sections)) return o;
@@ -577,10 +577,11 @@ function withKeys<O extends EstimateDoc["options"][number]>(o: O, measurementId:
   const hq = m.hq.slice(0, PINS_MAX);
   return { ...o, sections: (o.sections as ModuleSection[]).map((s) => {
     if (s !== x) return s;
-    const { pins: _p, hq: _h, w: _w, ...rest } = s as ModuleSection & { openQty?: unknown; w?: unknown };
+    const { pins: _p, hq: _h, w: _w, colours: _c, cw: _m, ...rest } = s as ModuleSection & { openQty?: unknown; w?: unknown };
     delete rest.openQty;
     // the marks only beside the memory they guard (an estimate with nothing that waited keeps none)
-    return { ...rest, keys, ...(pins.length ? { pins, w: writtenMarks(o.lines, measurementId) } : {}), ...(hq.length ? { hq } : {}) };
+    const colours = now && Object.keys(now).length ? { colours: now, cw: colourMarks(o.lines, measurementId) } : {};
+    return { ...rest, keys, ...colours, ...(pins.length ? { pins, w: writtenMarks(o.lines, measurementId) } : {}), ...(hq.length ? { hq } : {}) };
   }) };
 }
 
