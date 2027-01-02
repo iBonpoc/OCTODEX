@@ -5,6 +5,7 @@
 // (Cloudflare Turnstile; without it the captcha is «none» and a form that requires it holds every request for a person, #2012).
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { SITE_ORIGIN, handleIntake, type IntakeCall } from "./handler.ts";
+import { NO_LINK_HASH, checkIntake, isCheckDoor, isRefusal } from "./check.ts";
 import { copyPhotos, type Claimed } from "./photos.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -37,7 +38,24 @@ Deno.serve(async (req: Request) => {
   }
 });
 
+/** «Проверить» (#5663): the way in is read with the person's own sign-in, never by the service key */
+async function serveCheck(req: Request): Promise<Response> {
+  const res = await checkIntake({ method: req.method, url: req.url, header: (n) => req.headers.get(n), text: () => req.text() }, {
+    allowedOrigin: (o) => SITE_ORIGIN.test(o),
+    endpoint: async (id, jwt) => {
+      const asUser = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error, status } = await asUser.from("intake_endpoints").select("enabled").eq("id", id).is("deleted_at", null).maybeSingle();
+      if (error && !isRefusal(status, error.code)) throw new Error(`check ${error.code ?? ""}`);
+      return error ? null : data;
+    },
+    intakeAlive: () => rpc("intake_form", { p_token_hash: NO_LINK_HASH }),
+    log: (m) => console.warn(m),
+  });
+  return new Response(res.status === 204 ? null : res.body, { status: res.status, headers: res.headers });
+}
+
 async function serve(req: Request): Promise<Response> {
+  if (isCheckDoor(req.url)) return serveCheck(req);
   const res = await handleIntake(
     { method: req.method, url: req.url, header: (n) => req.headers.get(n), text: () => req.text() },
     {

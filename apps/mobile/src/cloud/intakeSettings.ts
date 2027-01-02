@@ -4,7 +4,10 @@
  * Only the owner / admin read and change the ways in; the office reads the journal and decides held requests (T112).
  */
 import { endpointFromRow, eventFromRow, oldLinkState, signalFromRow, type IntakeEndpoint, type IntakeEvent, type IntakeSignal, type OldLink } from "@/features/intakeSettings";
+import { selfAnswer, type SelfAnswer } from "@/features/thumbtackCheck";
+import { SUPABASE_PUBLISHABLE_KEY } from "@/config/backend";
 import { supabase } from "./client";
+import { INTAKE_URL } from "./intake";
 
 const call = async <T,>(fn: string, args: Record<string, unknown>): Promise<T> => {
   const { data, error } = await supabase.rpc(fn, args);
@@ -57,5 +60,42 @@ export const setEndpoint = (id: string, o: { enabled?: boolean; smsConsent?: boo
   call<void>("intake_endpoint_set", {
     p_endpoint_id: id, p_enabled: o.enabled ?? null, p_sms_consent_enabled: o.smsConsent ?? null, p_captcha_required: o.captcha ?? null,
   });
+/** no answer of …/lead-intake/check for this long — «Пока не проверено» */
+const CHECK_CALL_MS = 15_000;
+/** «Проверить» (#5663): is GoRix ready to take what comes by this way in. Asked with the person's own sign-in; writes nothing. Never throws */
+export async function checkEndpoint(id: string): Promise<SelfAnswer> {
+  const ctl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<SelfAnswer>((done) => {
+    timer = setTimeout(() => (ctl.abort(), done("down")), CHECK_CALL_MS);
+  });
+  const ask = async (): Promise<SelfAnswer> => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) return "down";
+    if (!data.session) return "gone";
+    const res = await fetch(`${INTAKE_URL}/check`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+      signal: ctl.signal,
+    });
+    return selfAnswer(res.status, await res.json().catch(() => null));
+  };
+  try {
+    return await Promise.race([ask().catch((): SelfAnswer => "down"), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/** the signals as the server has them when «Проверить» begins; null — no answer, for as long as the check itself is waited for */
+export async function signalsNow(companyId: string): Promise<IntakeSignal[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), CHECK_CALL_MS); });
+  try {
+    return await Promise.race([listSignals(companyId).catch(() => null), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export const decideEvent = (id: string, accept: boolean) =>
   call<{ status: string; lead_id?: string }>("intake_event_decide", { p_event_id: id, p_accept: accept });

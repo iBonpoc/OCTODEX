@@ -7,11 +7,19 @@ import { STAT_ONE_COLUMN_SCALE } from "./statTileLogic";
  */
 
 /** the list's height: its rows (and the lines between groups), but no more than `maxRows` (the last one half — it scrolls), and never more than the window leaves */
-export function menuListHeight(o: { count: number; rowH: number; maxRows: number; room: number; pad: number; titleH: number; extra?: number }): number {
+export function menuListHeight(o: { count: number; rowH: number; maxRows: number; room: number; pad: number; titleH: number; extra?: number; content?: number }): number {
   // `extra` — what the rows do not count: the lines between groups (#2448: a menu of 5 rows with a line scrolled by the line's height,
   // and its last item, «Удалить», stood half out of sight)
   const x = o.extra ?? 0;
-  return Math.max(0, Math.min(o.count * o.rowH + x, o.maxRows * o.rowH + x, o.room - o.pad * 2 - o.titleH));
+  // `content` — the rows as drawn: with a large system text they are taller than `rowH`; it counts only for a menu shown whole
+  const rows = o.maxRows >= o.count ? Math.max(o.count * o.rowH + x, o.content ?? 0) : Math.min(o.count * o.rowH, o.maxRows * o.rowH) + x;
+  return Math.max(0, Math.min(rows, o.room - o.pad * 2 - o.titleH));
+}
+
+/** how many rows a menu shows before it scrolls: commands («⋯», a status) — all of them while the window has room, the last one is
+ *  often the dangerous one and is never half hidden (#5151); a menu of values — `menuMaxRows`, the chosen one is scrolled to */
+export function menuRowsShown(count: number, command: boolean): number {
+  return command ? count : component.menuMaxRows;
 }
 
 /** where to scroll so the row at `rowY` is in the middle of the window; a list that fits does not scroll; never past the ends */

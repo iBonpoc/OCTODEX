@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   // #5161 part 4: only their ids — a credit note is not spent by an invoice voided here and not yet on the server; no invoice's sum
   "features/contractKind.ts",
   "features/access.ts",
+  // #5639: only whether the phone has the voided one a line of «История» leads to; no sum
+  "features/card/historyLines.ts",
   "features/client/ClientSections.tsx",
   "features/clientDuplicates.ts",
   "features/invoice/VoidInvoice.tsx",

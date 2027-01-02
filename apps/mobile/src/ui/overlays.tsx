@@ -7,7 +7,7 @@ import { NO_TOAST, toastHold, toastLeave, toastLeft, toastLetGo, toastNext, toas
 import { webTouch } from "./dragTouch";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { toastBottom, useFooterInset, useToastRight, wideToastBottom } from "./footerInset";
-import { actionMenuWidth, fitMenuPlace, menuListHeight, menuScrollTo } from "./menuLayout";
+import { actionMenuWidth, fitMenuPlace, menuListHeight, menuRowsShown, menuScrollTo } from "./menuLayout";
 import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScreenScrollCtx } from "./requiredForm";
 import { AccessibilityInfo, AppState, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -199,6 +199,7 @@ export function Menu<K extends string>({
   if (anchor) last.current = anchor;
   const at = anchor ?? last.current;
   const fadeIn = useReducedFadeIn(visible && !!anchor);
+  const [contentH, setContentH] = useState(0);
   // from 820 it grows out of its element (menuEnter.ts, #5132): a shared value, as the dissolves of dissolve.ts — no first frame hidden
   const grows = menuGrows(wide, reduce);
   const grow = useSharedValue(1);
@@ -225,7 +226,7 @@ export function Menu<K extends string>({
   // at most `menuMaxRows` rows show (the last one half: it scrolls); a window shorter than that cuts it further
   // the lines between groups (drawn below, before a group's first item) take their place too
   const lines = items.filter((it, i) => i > 0 && ((it.destructive && !items[i - 1]!.destructive) || it.group)).length;
-  const listH = menuListHeight({ count: items.length, rowH, maxRows: whole ? items.length : component.menuMaxRows, room, pad: space[2], titleH: (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0), extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
+  const listH = menuListHeight({ count: items.length, rowH, maxRows: menuRowsShown(items.length, !!whole || !checks), content: contentH, room, pad: space[2], titleH: (title || header ? size.hitMin : 0) + (foot ? size.hitMin : 0), extra: lines * (component.hairline + space[1] * 2) + items.filter((it) => it.note).length * Math.round(font.size.caption * font.lineHeight.body) });
   const scrollToChosen = () => {
     if (scrolled.current) return;
     const rows = Object.values(rowAt.current);
@@ -272,6 +273,7 @@ export function Menu<K extends string>({
             // places (a long label wraps), once the content has its size (on a phone it can come after the first layout)
             onContentSizeChange={(_, contentH) => {
               contentSize.current = contentH;
+              setContentH(contentH);
               scrollToChosen();
             }}
           >
