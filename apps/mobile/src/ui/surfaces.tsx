@@ -1,4 +1,4 @@
-import { InRowCtx } from "./inRow";
+import { FieldColumnCtx, InRowCtx } from "./inRow";
 import { useQueueLineHeight } from "./queueLineHeight";
 import { NestRadius, SheetGround, useOnSheet, useOuterNest } from "./nestedRadius";
 import { NEST_OUTERS } from "./nestedRadiusPairs";
@@ -161,12 +161,6 @@ export function RowView({ children, style, gap = space[2] }: { children: ReactNo
   );
 }
 
-/**
- * True inside a `FieldGroup` (a column of fields), false again inside a `RowView`. A labelled field shares a row's width (`flex: 1`),
- * but in a column it takes its own height: on the web a column of `flex: 1` items makes them all one height, and a tall
- * field (a note) was cut (#1411).
- */
-const FieldColumnCtx = createContext(false);
 export const useFieldColumn = () => useContext(FieldColumnCtx);
 
 

@@ -2,6 +2,7 @@
 import { EstimateHere, useEstimateGo } from "@/features/estimate/here";
 import { isVersionRefusal } from "@/features/estimate/autosave";
 import { APP_NAME } from "@/config/product";
+import { companyForPortal } from "@/cloud/portal";
 import { seeCosts } from "@/features/access";
 import { useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -42,7 +43,8 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const { t } = useI18n();
   const toast = useToast();
   const customer = store.db.customers.find((c) => c.id === e.customerId);
-  const company = store.companyName ?? APP_NAME;
+  // the name the client knows, as on the document and the signed copy: the DBA, else the company's own (#5718)
+  const company = companyForPortal(store.db, store.companyName ?? APP_NAME).name;
   /** to the client in the client's language (rule 7), whatever the app language is */
   const msg = (url: string) => estimateMessage(estimateLanguage(store.db, e), { company, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: url, options: e.doc?.options.length ?? 1 });
   // C5 (spec 33 П23.9): «Всё равно отправить» for a test price / a line not in the measurement; never for «нет цены»
@@ -151,7 +153,7 @@ export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boole
   // #5146 (the picture v3): two variants the client cannot tell apart — a word, never a stop
   const twins = e.doc ? identicalPair(e.doc.options, Object.fromEntries(e.doc.options.map((o) => [o.id, optionTotals(e.doc!, o).total]))) : null;
   /** what the client gets (rule 7: the client's language), shown before the press — a draft has no link yet — the words say it comes with the send; three lines at most (the whole page is «Как увидит клиент») */
-  const preview = estimateMessage(lang, { company: store.companyName ?? APP_NAME, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater"), options: e.doc?.options.length ?? 1 }).text;
+  const preview = estimateMessage(lang, { company: companyForPortal(store.db, store.companyName ?? APP_NAME).name, name: customer?.name ?? "", totalCents: e.totalCents, number: e.number, link: (link.state === "ready" ? link.token : e.token) ? clientLink((link.state === "ready" ? link.token : e.token)!) : t("ue.sendWays.linkLater"), options: e.doc?.options.length ?? 1 }).text;
   const ways: ActionItem[] = [
     ...(customer?.phone ? [{ key: "sms", title: `${t("ue.sendSms")} · ${customer.phone}`, subtitle: t("ue.sendWays.smsHint"), icon: "sms" as const, dim: why, onPress: () => go("sms") }] : []),
     ...(customer?.email ? [{ key: "email", title: `${t("ue.sendEmail")} · ${customer.email}`, subtitle: t("ue.sendWays.emailHint"), icon: "mail" as const, dim: why, onPress: () => go("email") }] : []),

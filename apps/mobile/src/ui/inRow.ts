@@ -7,3 +7,10 @@ import { createContext, useContext } from "react";
 
 export const InRowCtx = createContext(false);
 export const useInRow = () => useContext(InRowCtx);
+
+/**
+ * True in a column of fields (`FieldGroup`, a `Sheet`'s body), false again inside a `RowView`. A labelled field shares a row's width
+ * (`flex: 1`), but in a column it takes its own height: on the web a column of `flex: 1` items makes them all one height, and a
+ * tall field (a note) was cut (#1411) — in a window it lay over the field under it (#5718, «Объект · доступ»).
+ */
+export const FieldColumnCtx = createContext(false);
