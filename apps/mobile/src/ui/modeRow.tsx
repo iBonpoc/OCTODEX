@@ -48,7 +48,8 @@ export function ModeRow<K extends string, O extends string>({
   const scale = useFontScale();
   const pair = modePickW(2);
   const shape = modeRowShape(w, pair, scale, sumNow);
-  const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeRow.fieldNarrowW) * modeFieldScale(scale));
+  // (its own line under «word · sum»: there is room for a long number whole)
+  const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeRow.fieldNarrowW * (shape === "two" ? 2 : 1)) * modeFieldScale(scale));
   const single = modes.length === 1;
   const on = mode !== off;
   /** the way the value is counted in now; none — no value */
