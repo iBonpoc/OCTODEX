@@ -80,7 +80,31 @@ exports.photoKit = (h, SHOT = ROOF) => {
     if (during) await during();
     await send("touchEnd");
   };
-  const trace = async (a, b) => stroke(await where(...a), await where(...b));
+  /** a point of the picture under the aim that stands (#5523): the photo is moved by a mouse, a little at a time */
+  const bring = async (x, y) => {
+    const sight = p.locator('[data-testid="draw-aim"]:visible [data-testid="draw-sight"], [data-testid="draw-ruler-aim"]:visible [data-testid="draw-sight"]').first();
+    for (let i = 0; i < 14; i++) {
+      const b = await sight.boundingBox(), s = [b.x + b.width / 2, b.y + b.height / 2], w = await where(x, y), d = [s[0] - w[0], s[1] - w[1]], n = Math.hypot(...d), lim = (v) => Math.max(-110, Math.min(110, v));
+      if (n < 1.5) return;
+      const c = await p.getByTestId("draw-canvas").locator("visible=true").first().boundingBox(), from = [c.x + c.width / 2, c.y + c.height * 0.5];
+      // (a pull this short is a tap: the photo goes aside first, then all the way back)
+      const go = n < 20 ? [d[0] + 40, d[1] + 40] : [lim(d[0]), lim(d[1])];
+      await p.mouse.move(...from);
+      await p.mouse.down();
+      for (let k = 1; k <= 12; k++) await p.mouse.move(from[0] + (go[0] * k) / 12, from[1] + (go[1] * k) / 12);
+      await p.mouse.up();
+      await settle(p);
+    }
+    throw new Error(`the point ${x}, ${y} of the picture does not come under the aim`);
+  };
+  /** the ruler's two points: each brought under the aim, the button puts it */
+  const rule = async (a, b) => {
+    if (await tid("draw-point-back").count()) { await tid("draw-point-back").click(); await settle(p); } // «Отмена» of the length left the first point
+    for (const q of [a, b]) { await bring(...q); await tid("draw-point").first().click(); await settle(p); }
+  };
+  const waits = async () => (await p.locator('[data-testid="draw-ruler-aim"]:visible').count()) > 0;
+  /** a line from one point of the picture to the other: over a photo that waits — its ruler, by the aim; then a wall, by the finger */
+  const trace = async (a, b) => ((await waits()) ? rule(a, b) : stroke(await where(...a), await where(...b)));
   const win = () => tid("quick-length").waitFor({ timeout: 8000 });
   /** the window has come in (its fade over) */
   const stillWin = () => p.waitForFunction(() => { for (let e = document.querySelector('[data-testid="quick-length"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false; return true; }, null, { timeout: 5000 });
@@ -93,5 +117,5 @@ exports.photoKit = (h, SHOT = ROOF) => {
   /** a row of «⋯» */
   const menu = async (name) => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name, exact: true }).click(); };
   const layers = async () => { await menu("Слои…"); await tid("draw-plan-show").waitFor({ timeout: 5000 }); };
-  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers };
+  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, bring, rule, waits, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers };
 };

@@ -10,14 +10,14 @@
  * - 3D (#5149): over a photo that waits for its ruler there is none, and after the ruler the plan stays; a wall read off the photo says «≈» there too;
  * - a phone with its keyboard up: the line asked about is in sight between the window and the keyboard.
  */
-const { doubleTap, enableGutters, pressUndo, sheetGone, skipLength, toggle3, photoPlate } = require("../gutters.cjs");
+const { doubleTap, enableGutters, heldFor, pressUndo, sheetGone, skipLength, toggle3, photoPlate } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
 
 exports.askNew = true;
 
 exports.run = async (h) => {
-  const { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers } = photoKit(h);
+  const { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, trace, bring, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers } = photoKit(h);
   const near = (a, b, t) => Math.abs(a - b) <= t;
   const named = async () => { await waitFor(() => !!new URL(p.url()).searchParams.get("m"), "the address names the measurement"); return new URL(p.url()).searchParams.get("m"); };
   const row = async (mid) => (await g()).measurements.find((m) => m.id === mid);
@@ -192,22 +192,26 @@ exports.run = async (h) => {
   h.expect((await tid("draw-3d-surface").count()) === 0 && (await menu3()) === 1, "the plan stays, «Показать в 3D» is back in «⋯»");
   await sheetGone(p);
 
-  // the ruler's points too near each other (a deep zoom): said in the window, nothing is lost; an end moved off — taken
+  // the ruler's points too near each other on the photo (a deep zoom, past a finger's width on the screen): said in the window, nothing is lost; an end moved off — taken
   await open();
   await pickShot();
   await stands();
+  await bring(120, 440);
   const Z = await where(120, 440);
   await p.mouse.move(...Z);
   await p.keyboard.down("Control");
-  // the least line is a quarter inch of the sheet, a 72nd of this photo's width: more than the 40 px between the two taps, less than the 140 after the pull
+  // the least line is a quarter inch of the sheet, a 72nd of this photo's width: more than the 50 px between the two points, less than the 140 after the pull
   const least = async () => Math.hypot(...(await Promise.all([where(0, 440), where(240, 440)])).reduce(([x, y], [u, v]) => [u - x, v - y])) / 72;
   await waitFor(async () => { if ((await least()) > 60) return true; await p.mouse.wheel(0, -60); return false; }, "zoomed in");
   await p.keyboard.up("Control");
   h.expect((await least()) < 120, "not farther than needed: " + (await least()));
   await stands();
-  await p.mouse.click(Z[0] - 20, Z[1]);
+  await tid("draw-point").click();
   await tid("draw-aim-a").waitFor({ timeout: 5000 });
-  await p.mouse.click(Z[0] + 20, Z[1]);
+  await heldFor(p, 900); // (a touch right after a zoom is the fingers lifting, MULTI_TAP_MS)
+  await p.mouse.click(Z[0] + 50, Z[1]); // that place comes under the aim
+  await stands();
+  await tid("draw-point").click();
   await win();
   await stillWin();
   await tid("quick-length-stop").waitFor({ timeout: 5000 });
