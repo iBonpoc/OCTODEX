@@ -64,21 +64,16 @@ const DEBT: Record<string, number> = {
   "app/client/import.tsx": 3,
   "app/company/[section].tsx": 4,
   "app/company/checklist/[id].tsx": 2,
-  "app/company/intake.tsx": 3,
-  "app/company/modules.tsx": 2,
-  "features/estimate/EstimateBuilder.tsx": 3,
+  "features/estimate/EstimateBuilder.tsx": 2,
   "app/p/[token].tsx": 3,
   "app/purchase-order/[id].tsx": 2,
-  "app/settings/profile.tsx": 3,
-  "app/suppliers/[id].tsx": 2,
-  "app/team.tsx": 6,
+  "app/settings/profile.tsx": 2,
+  "app/team.tsx": 4,
   "features/EstimateCard.tsx": 4, // the parts taken out (#5571) have one each at most
-  "features/VisitChecklist.tsx": 2,
   "features/client/ClientSheets.tsx": 2,
   "features/client/PropertySheets.tsx": 3,
   "features/estimate/OptionsCard.tsx": 2,
   "features/lead/LeadParts.tsx": 4,
-  "features/lead/LeadSheets.tsx": 4,
 };
 
 describe("one filled accent on a screen", () => {
