@@ -33268,6 +33268,9 @@ update public.leads set contact_name = contact_name || ' x' where company_id = t
 select tst.t839_end();
 select tst.ok((select count(*) = 50 from public.history_entries where company_id = tst.co_id('839', '01') and entity_type = 'lead'), 'T839 a bulk write: 50 at most');
 delete from public.history_entries where company_id = tst.co_id('839', '01') and entity_type = 'lead';
+-- a status of 300 estimates at once: no lock where there is nothing to end
+insert into public.status_events (company_id, entity_type, entity_id, to_status, actor_type) select tst.co_id('839', '01'), 'estimate', public.uuid_generate_v7(), 'sent', 'system' from generate_series(1, 300);
+select tst.ok((select count(*) < 150 from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()), 'T839 a bulk status takes no locks: ' || (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()));
 -- a lead given to another client ends the row of the person: the next change does not take the new client along
 select tst.co_as('839', '12'); set role authenticated;
 update public.estimates set title = 'Before the move' where id = tst.co_id('839', '61');

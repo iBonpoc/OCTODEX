@@ -325,14 +325,25 @@ create trigger t98_history before insert or update of calc_inputs, totals on pub
 -- the signing's own step, not «sent again».
 create function app.tg_history_close()
 returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_count int := coalesce(nullif(current_setting('app.history_count', true), '')::int, 0);
+  v_signed boolean := new.entity_type = 'estimate' and new.to_status in ('awaiting_countersign', 'approved') and new.actor_id is not null;
 begin
   begin
+    -- a change after it, in the same transaction, is a new row
+    perform set_config('app.history_seen', replace(coalesce(current_setting('app.history_seen', true), ''), new.entity_type || ':' || new.entity_id || ';', ''), true);
+    -- nothing to end — no lock; and within the same 50 of a transaction (app.history_touch)
+    if v_count >= 50
+       or not exists (select 1 from public.history_entries h where h.entity_type = new.entity_type and h.entity_id = new.entity_id
+                        and ((h.kind = 'changed' and not h.money and h.closed_at is null)
+                             or (v_signed and h.kind = 'resent' and h.actor_id = new.actor_id and h.at > now() - interval '10 minutes'))) then
+      return null;
+    end if;
+    perform set_config('app.history_count', (v_count + 1)::text, true);
     if app.history_mine(new.entity_type, new.entity_id) then
       update public.history_entries set closed_at = now()
        where entity_type = new.entity_type and entity_id = new.entity_id and kind = 'changed' and not money and closed_at is null;
-      -- a change after it, in the same transaction, is a new row
-      perform set_config('app.history_seen', replace(coalesce(current_setting('app.history_seen', true), ''), new.entity_type || ':' || new.entity_id || ';', ''), true);
-      if new.entity_type = 'estimate' and new.to_status in ('awaiting_countersign', 'approved') and new.actor_id is not null then
+      if v_signed then
         delete from public.history_entries where entity_type = 'estimate' and entity_id = new.entity_id and kind = 'resent'
                                              and actor_id = new.actor_id and at > now() - interval '10 minutes';
       end if;
