@@ -98,7 +98,7 @@ import { winDirty, winDiscard, winSave, winStartOn, type WinStart } from "./winD
 import { useConfirm } from "@/ui/confirmDialog";
 import { MeasurePhotos } from "./Photos";
 import { dsLabelFt } from "../canvas/dsLength";
-import { ABOUT, fmtLen, type LenUnit } from "../canvas/format";
+import { fmtLen, type LenUnit } from "../canvas/format";
 import { textWidth } from "../canvas/labels";
 import { runWork } from "../canvas/partKind";
 import { fitDrawing, fitKey, frameView, keepFit, sidesKey } from "../canvas/fitDrawing";
@@ -614,7 +614,7 @@ function DrawCanvas() {
   /** «Весь чертёж» (canvas/fitDrawing.ts): counted once for the same lines on the same screen — a colour or a pick counts nothing (#5149) */
   const fitKept = useMemo(() => keepFit((d: Drawing, w: number, h: number, turn: number, _covers: Insets, compass: ScreenBox | null, more: [number, number][], scene: NonNullable<typeof fitSceneRef.current>, words: boolean) => fitDrawing({
     drawing: d, size: { w, h }, turn, insets: freeInsets(), compass, more, words, scene, dsR: DS_MARK_R, font: LABEL_FONT,
-    lenW: (r) => { const len = `${r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), ch.lenFormat)}`, n = storyOf(r.attrs.story); return textWidth(n > 1 ? `${len} · ${t("mod.gutters.story", { n })}` : len, LABEL_FONT, space[1]); },
+    lenW: (r) => { const len = fmtLen(runLengthIn(r), ch.lenFormat), n = storyOf(r.attrs.story); return textWidth(n > 1 ? `${len} · ${t("mod.gutters.story", { n })}` : len, LABEL_FONT, space[1]); },
   }), (d, w, h, turn, covers, compass, more, scene, words) => [fitKey(d), w, h, turn, sidesKey(covers), sidesKey(compass), more, scene, words]), [freeInsets, ch.lenFormat, dsLenText, t]);
   const fit = useCallback((d: Drawing, s: { w: number; h: number }, th = 0) => fitKept(d, s.w, s.h, th, coverRef.current, null, planPtsRef.current, fitSceneRef.current!, layers.labels), [fitKept, layers.labels]);
 
@@ -1099,7 +1099,7 @@ function DrawCanvas() {
         const grown = next.runs.length === d.runs.length ? next.runs.find((r, i) => r !== d.runs[i])?.id : undefined;
         const got = next.runs.some((r) => r.id === id) ? id : grown;
         setSelected(got ?? id);
-        // over a photo a side has its length at once, «≈» (#3557): one after another, no window between
+        // over a photo a side has its length at once (#3557): one after another, no window between
         if (got && !ofPhoto(got)) setQuickRun(got);
         quickGrew.current = !!grown && got === grown;
       }
@@ -1288,7 +1288,7 @@ function DrawCanvas() {
   };
   const loupeOf = {
     view, size: { ...size, top: ins.top }, turn: turnRad, uri: planUri, underlay: planU, opacity: planDim,
-    lines: [...drawing.runs.map((r) => ({ a: r.a, b: r.b, color: c.drawing.story[storyOf(r.attrs.story) - 1]!, w: dt.runW })), ...(ghost ? [{ ...ghost, color: c.drawing.story[story - 1]!, w: dt.runW }] : [])],
+    lines: [...drawing.runs.map((r) => ({ a: r.a, b: r.b, color: c.drawing.story[storyOf(r.attrs.story) - 1]!, w: drawSign.run[1] })), ...(ghost ? [{ ...ghost, color: c.drawing.story[story - 1]!, w: dt.penW }] : [])],
   };
   /** the photo got another scale: the line led, and the one of every step of «Назад», goes on in the drawing as it is now (#5523) */
   const carryPens = (pairs: [Drawing, Drawing][], led: Pen | null, f: (d: Drawing) => Drawing = (d) => d) => {
@@ -1335,8 +1335,7 @@ function DrawCanvas() {
   const rulerNow = rulerOut ? null : rulerAll;
   ruler.current = { ...planRuler, shown: rulerNow }; // what is not drawn is not pressed
   const rulerSaid = useMemo(() => (rulerNow && rulerNow.lengthIn !== null && !planRuler.asking ? { a: rulerNow.a, b: rulerNow.b, text: t("mod.gutters.plan.ruler.tag", { len: rulerLen(t, rulerNow.lengthIn, rulerUnit(planKept) ?? ch.lenFormat) }), edit: canSave } : undefined), [planKept, planOn, rulerOut, t, ch.lenFormat, planRuler.asking]); // eslint-disable-line react-hooks/exhaustive-deps -- the ruler is the plan's
-  /** a gutter's length in words: «≈» while it is read off the photo (#3557) */
-  const lenWord = (r: DrawnRun) => `${r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), ch.lenFormat)}`;
+  const lenWord = (r: DrawnRun) => fmtLen(runLengthIn(r), ch.lenFormat);
 
   /** the signs in words, read near enough (#5521); the names of the parts are English in every language (rule 7) */
   const signText = useMemo(() => ({ guard: t("mod.gutters.sign.guard"), guardPart: (part: string, len: string) => t("mod.gutters.sign.guardPart", { part, len }), splash: t("mod.gutters.sign.splash"), old: t("mod.gutters.sign.old"), remove: t("mod.gutters.sign.remove"), drain: t("mod.gutters.sign.drain"), ext: (len: string) => t("mod.gutters.sign.ext", { len }), group: (n: number) => t("mod.gutters.sign.group", { n }) }), [t]);
@@ -1348,7 +1347,6 @@ function DrawCanvas() {
       view && size.w > 0
         ? buildScene(seen, {
             fmt: ch.lenFormat,
-            approx: true,
             ruler: rulerSaid,
             elbowRules,
             view,
@@ -1387,7 +1385,7 @@ function DrawCanvas() {
   sceneRef.current = scene;
   if (scene && view) wordsKept.current = { words: scene.kept, k: keptHere?.k ?? view.k, turn: turnRad };
   // #4248: the same labels for the fit — no pick, no lift, no blink (the fit is of the drawing, not of what is in the hand)
-  fitSceneRef.current = useCallback((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => buildScene(d, { turn: th, fmt: ch.lenFormat, approx: true, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), clear: coverRef.current, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, signText, layers }), [t, ch.lenFormat, elbowRules, dsLenText, signText, layers]);
+  fitSceneRef.current = useCallback((d: Drawing, v: PlanView, s: { w: number; h: number }, th?: number) => buildScene(d, { turn: th, fmt: ch.lenFormat, elbowRules, view: v, viewport: s, fontSize: LABEL_FONT, padX: space[1], lenWithStory: true, dsPad: DS_MARK_R, dsText: (n) => t("mod.gutters.ds", { n }), clear: coverRef.current, dsLenText, outletText: (n) => t("mod.gutters.outlet.no", { n }), storyText: (n) => t("mod.gutters.story", { n }), runText: (n, len) => t("mod.gutters.runLen", { n, len }), cornerText: (_kind, _splash, angleDeg) => `${angleDeg}°`, signText, layers }), [t, ch.lenFormat, elbowRules, dsLenText, signText, layers]);
 
 
   const sel = selected ? drawing.runs.find((r) => r.id === selected) ?? drawing.downspouts.find((s) => s.id === selected) : undefined;
@@ -3013,9 +3011,7 @@ function DrawCanvas() {
   };
   /** the plate: the figures of the drawing — also on a phone on its side (#4819: the only way to the review there) */
   const showPlate = !!summary && !gripping && !planRuler.waits;
-  /** the feet of what goes up: approximate when a gutter in it is measured on the photo (#3557) */
-  const feetWord = (ft: number) => `${drawing.runs.some((r) => r.byPhoto && runWork(r) !== "remove") ? ABOUT : ""}${ft}`;
-  const summaryA11y = !summary ? "" : summary.kind === "nextDs" ? t("mod.gutters.draw.openViewA11y", { g: feetWord(summary.gutterFt) }) : t("mod.gutters.draw.summaryA11y", { g: feetWord(summary.gutterFt), d: summary.dsCount, p: summary.pipeFt });
+  const summaryA11y = !summary ? "" : summary.kind === "nextDs" ? t("mod.gutters.draw.openViewA11y", { g: summary.gutterFt }) : t("mod.gutters.draw.summaryA11y", { g: summary.gutterFt, d: summary.dsCount, p: summary.pipeFt });
   // #818 (founder 12.11: «не понимаю, как тянуть край»), #5546: once per opening of the canvas, when a part is first picked — any part, any tool, on the grid
   // and over a photo — one line says how it is moved and opened (the bubble the tools' hints use: it never replaces a toast with «Отменить», rule 5)
   // #4238: not while the length window of a gutter just drawn is open (or going on to the gutter's whole window, «Ещё свойства ›») — under
@@ -3169,7 +3165,7 @@ function DrawCanvas() {
     const s = lifted?.kind === "ds" ? drawing.downspouts.find((x) => x.id === lifted.id) : undefined, run = s && drawing.runs.find((x) => x.id === s.runId);
     if (!s || !run || !view || !size.w) return null;
     const L = runLengthIn(run), on = (q: P) => outerPt(toScreen(view, q)), a = on(run.a), b = on(run.b), k = L ? s.atIn / L : 0;
-    const way = flagWay(a, b, s.atIn, L), len = way.near.map((x) => `${run.byPhoto ? ABOUT : ""}${fmtLen(x, ch.lenFormat)}`);
+    const way = flagWay(a, b, s.atIn, L), len = way.near.map((x) => fmtLen(x, ch.lenFormat));
     const name = s.outletOnly ? t("mod.gutters.outlet.no", { n: nos.outlet.get(s.id) ?? 1 }) : t("mod.gutters.ds", { n: nos.ds.get(s.id) ?? 1 });
     const from = dragRef.current?.kind === "ds" ? dragRef.current.before.downspouts.find((x) => x.id === s.id)?.runId : undefined;
     return {
@@ -3219,8 +3215,8 @@ function DrawCanvas() {
               {gA && gB && !planRuler.waits ? (
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
                   <Svg width={size.w} height={size.h}>
-                    {planNode ? <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.bg} strokeWidth={dt.runWSel + 2 * dt.edgeW} strokeLinecap="round" /> : null}
-                    <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.story[story - 1]} strokeWidth={dt.runWSel} strokeLinecap="round" strokeDasharray={`${dt.runWSel * 2} ${dt.runWSel}`} />
+                    {planNode ? <Line x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.bg} strokeWidth={dt.penW + 2 * dt.edgeW} strokeLinecap="round" /> : null}
+                    <Line testID="draw-led" x1={gA[0]} y1={gA[1]} x2={gB[0]} y2={gB[1]} stroke={c.drawing.story[story - 1]} strokeWidth={dt.penW} strokeLinecap="round" />
                   </Svg>
                 </View>
               ) : null}
@@ -3232,7 +3228,7 @@ function DrawCanvas() {
       {aimHere && view ? (
         <AimLayer
           live={live} size={size} at={aimAt} drawing={seen} tool={tool === "ds" ? "ds" : "line"} pen={pen} story={story} photo={planShown} rest={restAt} down={fingerDown}
-          fmt={(n) => `${planShown ? ABOUT : ""}${fmtLen(Math.round(n), ch.lenFormat)}`}
+          fmt={(n) => fmtLen(Math.round(n), ch.lenFormat)}
           onAim={onAimed}
           onType={aimRow ? typeSide : undefined}
         />
@@ -3245,7 +3241,7 @@ function DrawCanvas() {
           size={size} top={lay.current.header + space[2] + component.button.phone} edge={{ l: ins.left + space[3], r: ins.right + space[3], b: ins.bottom + space[3] }}
           nos={nos} lenFormat={ch.lenFormat} dsLen={dsLenText}
           legend={
-            <SummaryPlate testID="draw-3d-legend" label={t("mod.gutters.draw.summaryA11y", { g: feetWord(newFeet(settled)), d: nos.ds.size, p: pipe3 })}>
+            <SummaryPlate testID="draw-3d-legend" label={t("mod.gutters.draw.summaryA11y", { g: newFeet(settled), d: nos.ds.size, p: pipe3 })}>
               <DrawLegend runs={settled.runs} pipeFt={settled.downspouts.length ? pipe3 : undefined} lineIcon={lineIcon} dsIcon={dsIcon} />
             </SummaryPlate>
           }
@@ -3390,7 +3386,7 @@ function DrawCanvas() {
           }}
           style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gAo!, gBo!, ghostChip, ghostBox, dt.labelGap + dt.runWSel) }}
         >
-          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}><T v="caption" w="semibold">{`${planNode ? ABOUT : ""}${fmtLen(ghostLen, ch.lenFormat)}`}</T></View>
+          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}><T v="caption" w="semibold">{fmtLen(ghostLen, ch.lenFormat)}</T></View>
         </View>
       ) : null}
 

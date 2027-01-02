@@ -4,7 +4,7 @@
  * - an empty canvas: «Обвести по фото» stands beside «Как рисовать», clear of the header and the toolbar (also a phone on its side); 6″ is picked for new;
  * - no network: a picture picked and cropped → it is under the SAME canvas, no step between; one hint, nothing else on the canvas; «⋯ → Убрать фото» → «Вернуть»; a reload keeps it;
  * - the first line → «Линейка: какая длина этой линии?»; «Отмена» → nothing is left; again, 60′ → the ruler with its length, no gutter, no downspout, no estimate, nothing moved;
- * - the walls traced → each has its feet at once, «≈», no window; the review and the estimate count the walls alone;
+ * - the walls traced → each has its feet at once, no «≈» (#5707), no window; the review and the estimate count the walls alone;
  * - the ruler pressed: 30′ → every wall is half; «Вернуть» → as it was; a reload keeps it.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
@@ -14,7 +14,7 @@ const { photoKit, KEY } = require("../photoKit.cjs");
 exports.askNew = true;
 
 exports.run = async (h) => {
-  const { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, pickShot, where, stands, stroke, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers } = photoKit(h);
+  const { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, pickShot, where, stands, stroke, trace, win, stillWin, winGone, enter, labels, lens: said, label, pressRuler, menu, layers } = photoKit(h);
   const clear = (a, b) => !a || !b || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
   const startClear = async () => {
     const box = await tid("draw-plan-start").getByRole("button").boundingBox();
@@ -73,7 +73,7 @@ exports.run = async (h) => {
   await trace([50, 90], [190, 90]);
   await win();
   h.expect((await tid("quick-length").innerText()).includes("Линейка: какая длина этой линии?"), "the line is asked its length");
-  h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные (≈): проверьте одну стену на месте", "one note under the fields");
+  h.expect((await tid("quick-length-bad").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные: проверьте одну стену на месте", "one note under the fields");
   h.expect((await tid("quick-length-apply").innerText()).trim() === "Готово" && (await tid("quick-length-cancel").innerText()).trim() === "Отмена", "«Готово» and «Отмена»");
   h.expect((await p.getByTestId("draw-ruler").count()) === 1, "the line is seen while the window is open");
   h.expect((await tid("draw-hint").count()) === 0, "the step's line is gone: the points are put");
@@ -133,7 +133,7 @@ exports.run = async (h) => {
   h.expect((await tid("quick-length").count()) === 0, "no window between");
   h.expect(near((await both())[0], 720 * RATIO, 20) && near((await both())[1], 720, 20), "their lengths by the picture: " + (await both()));
   h.expect((await runs()).every((e) => e.attrs.size === "6" && e.confidence === "drawn"), "of the size picked before, not taped");
-  h.expect(((await labels()).match(/≈/g) || []).length === 2 && /Линейка 60′/.test(await labels()), "«≈» on both, the ruler keeps its own: " + (await labels()));
+  h.expect((await said()).length === 2 && !/≈/.test(await labels()) && /Линейка 60′/.test(await labels()), "both are said, no «≈» (#5707), the ruler keeps its own: " + (await labels()));
   await h.shot("5-two-walls");
   const lens = await both();
 
@@ -160,7 +160,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await runs()).length === 3, "the left wall");
   await trace([50, 90], [190, 90]);
   await waitFor(async () => (await runs()).length === 4, "the wall under the ruler");
-  h.expect(((await labels()).match(/≈/g) || []).length === 4 && /Линейка 60′/.test(await labels()), "all five lengths are said: " + (await labels()));
+  h.expect((await said()).length === 4 && !/≈/.test(await labels()) && /Линейка 60′/.test(await labels()), "all five lengths are said: " + (await labels()));
   await stands();
   const boxes = await p.getByTestId("draw-surface").evaluate((el) => [...el.querySelectorAll('[id^="lbl-"]')].map((g) => { const b = g.querySelector("rect").getBoundingClientRect(); return { id: g.id, x: b.x, y: b.y, r: b.right, b: b.bottom }; }));
   const rl = boxes.find((q) => q.id === "lbl-ruler");

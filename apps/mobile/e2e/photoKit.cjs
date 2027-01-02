@@ -112,10 +112,13 @@ exports.photoKit = (h, SHOT = ROOF) => {
   const enter = async (ft) => { await win(); await tid("quick-length-ft").locator("input").fill(ft); await tid("quick-length-apply").click(); await winGone(); };
   const labels = () => p.getByTestId("draw-surface").evaluate((el) => el.textContent || "");
   /** the middle of a label of the canvas */
+  /** the gutters' words on the canvas and where the one of `id` is */
+  const lens = () => p.getByTestId("draw-surface").evaluate((el) => [...el.querySelectorAll('[id^="lbl-len:"]')].map((n) => { const b = n.getBoundingClientRect(); return { id: n.id.slice(8), at: [b.x + b.width / 2, b.y + b.height / 2] }; }));
+  const lenAt = async (id) => (await lens()).find((l) => l.id === id)?.at;
   const label = (re) => p.getByTestId("draw-surface").evaluate((el, src) => { const n = [...el.querySelectorAll("text")].filter((x) => new RegExp(src).test(x.textContent || "")).pop(); const b = n && n.getBoundingClientRect(); return b ? [b.x + b.width / 2, b.y + b.height / 2] : null; }, re.source);
   const pressRuler = async () => { const at = await label(/Линейка/); h.expect(!!at, "the ruler says its length"); await p.mouse.click(...at); await win(); };
   /** a row of «⋯» */
   const menu = async (name) => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name, exact: true }).click(); };
   const layers = async () => { await menu("Слои…"); await tid("draw-plan-show").waitFor({ timeout: 5000 }); };
-  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, bring, rule, waits, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers };
+  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, bring, rule, waits, trace, win, stillWin, winGone, enter, labels, lens, lenAt, label, pressRuler, menu, layers };
 };

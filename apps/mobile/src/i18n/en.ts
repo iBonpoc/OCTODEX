@@ -5367,7 +5367,7 @@ export const en: Dict = {
   "mod.gutters.plan.crop.hint": "Keep the house and the map’s scale bar, if there is one",
   "mod.gutters.plan.ruler.ask": "Ruler: how long is this line?",
   "mod.gutters.plan.ruler.need": "Enter the length",
-  "mod.gutters.plan.ruler.top": "The view must be straight from above. Lengths will be approximate (≈): check one wall on site",
+  "mod.gutters.plan.ruler.top": "The view must be straight from above. Lengths will be approximate: check one wall on site",
   "mod.gutters.plan.check.title": "Are the points at the ends of the scale?",
   "mod.gutters.plan.check.how": "If not, tap the picture to move the point.",
   "mod.gutters.plan.check.a": "Left end",

@@ -5367,7 +5367,7 @@ export const ru = {
   "mod.gutters.plan.crop.hint": "Оставьте дом и шкалу карты, если она есть",
   "mod.gutters.plan.ruler.ask": "Линейка: какая длина этой линии?",
   "mod.gutters.plan.ruler.need": "Введите длину",
-  "mod.gutters.plan.ruler.top": "Нужен вид строго сверху. Длины будут примерные (≈): проверьте одну стену на месте",
+  "mod.gutters.plan.ruler.top": "Нужен вид строго сверху. Длины будут примерные: проверьте одну стену на месте",
   "mod.gutters.plan.check.title": "Точки на концах шкалы?",
   "mod.gutters.plan.check.how": "Не так — нажмите на окно и поправьте.",
   "mod.gutters.plan.check.a": "Левый конец",

@@ -5367,7 +5367,7 @@ export const es: Dict = {
   "mod.gutters.plan.crop.hint": "Deje la casa y la escala del mapa, si la hay",
   "mod.gutters.plan.ruler.ask": "Regla: ¿cuánto mide esta línea?",
   "mod.gutters.plan.ruler.need": "Escriba el largo",
-  "mod.gutters.plan.ruler.top": "La vista debe ser justo desde arriba. Los largos serán aproximados (≈): verifique una pared en el sitio",
+  "mod.gutters.plan.ruler.top": "La vista debe ser justo desde arriba. Los largos serán aproximados: verifique una pared en el sitio",
   "mod.gutters.plan.check.title": "¿Los puntos están en los extremos de la escala?",
   "mod.gutters.plan.check.how": "Si no, toque la imagen y corríjalo.",
   "mod.gutters.plan.check.a": "Extremo izquierdo",

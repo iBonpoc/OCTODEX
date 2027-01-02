@@ -114,12 +114,12 @@ export function buildSigns(q: SignsIn): Signs {
 
   /** a corner's bracket, off the marks near it; an inside one lies on the house's side — the strokes start past it */
   const brackets = new Map(joints.flatMap((j) => {
-    const leg = Math.min(mix(S.corner, near), j.room / 3), mark = cornerMark(j.at, cornerRound(j.c.kind === "in", j.out), j.d1, j.d2, (j.two ? S.run2 : 4) / 2 + mix(S.cornerGap, near), leg);
+    const leg = Math.min(mix(S.corner, near), j.room / 3), mark = cornerMark(j.at, cornerRound(j.c.kind === "in", j.out), j.d1, j.d2, (j.two ? S.run2 : S.run[1]) / 2 + mix(S.cornerGap, near), leg);
     return leg >= S.least && offMarks(boxOf(mark, 1)) ? [[j, { mark, leg }] as const] : [];
   }));
   for (const r of runs) {
     const cut = q.seen && clipSegment([...r.a], [...r.b], q.seen), seen: Pt = q.seen ? (cut ? [dist(r.a, cut[0]), dist(r.a, cut[1])] : [0, 0]) : [0, Infinity];
-    const { src } = r, from = half(src) + 1.2, busy = ds.filter((x) => x.run === r).map((x) => [(x.at[0] - r.a[0]) * r.u[0] + (x.at[1] - r.a[1]) * r.u[1], x.size / 2 + S.pick] as const);
+    const { src } = r, from = half(src) + 1.7, busy = ds.filter((x) => x.run === r).map((x) => [(x.at[0] - r.a[0]) * r.u[0] + (x.at[1] - r.a[1]) * r.u[1], x.size / 2 + S.pick] as const);
     // the strokes to the house keep off every mark by the gutter, its own or a neighbour's, and off the frame of «2 DS»
     const line = boxOf(r.band), inWay = [...taken.map((m) => boxAt(m.p, 2 * m.r, 2 * m.r)), ...groups.map((g) => g.box)].filter((b) => boxesMeet(b, line, S.pick)).map((b) => {
       const c: Pt = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];

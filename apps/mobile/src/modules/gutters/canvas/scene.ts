@@ -7,7 +7,7 @@ import { drawing as DT, font, size as sizes, space } from "@octo/design-tokens";
 import { dsFittings, type DsFitting, type ElbowRules } from "./attrs";
 import { dsMarkKind, type DsMarkKind } from "./dsMark";
 import { capSide, cornerCut, findCorners, houseSides, isOpenEnd, runEnds, splashOff, guardInches, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
-import { ABOUT, fmtLen, type LenFormat } from "./format";
+import { fmtLen, type LenFormat } from "./format";
 import { dsWork, guardShare, runWork, type PartWork } from "./partKind";
 import { placeWords, type Kept, type PlacedWord, type Word, type WordForm } from "./signLabels";
 import { buildSigns, HANDLE, HANDLE_END, ONE, type Signs } from "./signs";
@@ -187,8 +187,6 @@ export interface SceneOpts {
   fmt?: LenFormat;
   /** the picture's ruler (#3557): its length in words, placed as any label; none — no ruler, or the plan is hidden */
   ruler?: { a: P; b: P; text: string; edit?: boolean };
-  /** «≈» before a length read off the photo (`run.byPhoto`): a document writes it too, with one line in its own language */
-  approx?: boolean;
   /** how far off the run its face's line is taken, px (`SceneRun.face`) */
   faceOff?: number;
   /** the gutters whose face was just flipped (#3830 п.4): the house's band is lit for a moment */
@@ -318,7 +316,7 @@ function buildSceneAll(d: Drawing, o: SceneOpts, noDs = false): Scene {
     const group = new Map(o.lenWithStory ? storeyGroups(d).flatMap((g, i) => g.map((id) => [id, i] as const)) : []);
     for (const g of signs.runs) {
       const r = byId.get(g.id)!, held = g.src.selected, story = g.src.story;
-      const len0 = `${o.approx && r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), o.fmt)}`;
+      const len0 = fmtLen(runLengthIn(r), o.fmt);
       const named = o.runText ? o.runText(nos.run.get(r.id) ?? 1, len0) : len0, t = near ? named : len0;
       const far = z <= SAY_WORK, part = g.src.guard && g.src.guard < 1; // a part says its feet from any distance: its mesh from the end is no exact place (#5550)
       const what = x ? [far ? "" : g.src.work === "remove" ? x.remove : g.src.work === "replace" ? x.old : "", part ? x.guardPart(fmtLen(guardInches(r)!, o.fmt), fmtLen(runLengthIn(r), o.fmt)) : g.src.guard && !far ? x.guard : ""].filter(Boolean).map((w) => ` · ${w}`).join("") : "";

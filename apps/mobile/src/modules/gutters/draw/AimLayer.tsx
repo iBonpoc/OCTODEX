@@ -119,8 +119,8 @@ export function AimLayer({ live, size, at, drawing, tool, pen, story, photo, res
       <Svg width={size.w} height={size.h} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0 }}>
         {line && a?.kind === "ang" ? thin(path(go(line[0], unit(line[0], line[1]), a.deg === undefined ? -box * 2 : 0), go(line[1], unit(line[0], line[1]), box * 8)), "way") : null}
         {line && a?.lined && seen ? thin(path(line[1], seen.on(a.lined)), "lined") : null}
-        {line ? <Path testID="draw-aim-side" d={path(...line)} stroke={edge} strokeWidth={dt.runW + 2 * dt.edgeW} strokeLinecap="round" fill="none" /> : null}
-        {line ? <Path d={path(...line)} stroke={color} strokeWidth={dt.runW} strokeLinecap="round" fill="none" /> : null}
+        {line ? <Path testID="draw-aim-side" d={path(...line)} stroke={edge} strokeWidth={dt.penW + 2 * dt.edgeW} strokeLinecap="round" fill="none" /> : null}
+        {line ? <Path d={path(...line)} stroke={color} strokeWidth={dt.penW} strokeLinecap="round" fill="none" /> : null}
         {line && a?.deg === 90 && before && seen ? [[edge, dt.rulerW + 2 * dt.edgeW], [ink, dt.rulerW]].map(([s, w]) => <Path key={String(w)} d={sq(line[0], seen.on(before), line[1])} stroke={String(s)} strokeWidth={Number(w)} fill="none" />) : null}
         {f ? <Circle testID="draw-aim-last" cx={f[0]} cy={f[1]} r={dt.nodeR} fill={color} stroke={edge} strokeWidth={dt.edgeW} /> : null}
         {held ? <Circle testID="draw-aim-held" cx={to[0]} cy={to[1]} r={dt.nodeR + dt.edgeW} fill={ink} stroke={edge} strokeWidth={dt.edgeW} /> : null}
