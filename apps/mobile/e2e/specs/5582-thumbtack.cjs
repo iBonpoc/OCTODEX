@@ -4,6 +4,8 @@
  * - the director: the link is made by the server and shown; «Скопировать и открыть Thumbtack» copies it and opens Thumbtack's page;
  *   «Ждём сигнал…», after two minutes what to check, «Работает» only by the server's mark, then «К лидам»;
  * - later: «Последний лид», a long time without one, «Новая ссылка», the link before that still works / has ended, something not understood;
+ * - «Проверить» (#5663): GoRix asks itself and writes nothing, then Thumbtack's signal: only a newer one counts, «no signal» is a minute after the
+ *   coming back (fake clock), a later one is shown; switched off, no answer, not theirs;
  * - the office is told the owner sees the state, the technician has no way here; no network — a line and «Повторить».
  * The keys (opening never changes one, an old Zapier key, a link of another device, switched off, a refusal) — 5588-thumbtack-keys.cjs.
  * The server is put in by the browser (page.route). The key here is invented.
@@ -11,7 +13,7 @@
 const LEAD = "1e582000-0000-4000-8000-000000000001";
 const DAY = 86_400_000;
 const { cloud, SRC, TOKEN } = require("../thumbtackServer.cjs");
-exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/];
+exports.allowConsole = [/^console: Failed to load resource: net::ERR_INTERNET_DISCONNECTED$/, /^console: Failed to load resource: the server responded with a status of (503|404)/];
 
 exports.run = async (h) => {
   const p = h.page;
@@ -29,7 +31,7 @@ exports.run = async (h) => {
   await h.shot("demo");
 
   // ---- a cloud account ----
-  const { server, now, iso, signal, open } = await cloud(h);
+  const { server, now, iso, signal, open, back } = await cloud(h);
 
   // 1. nothing yet: the link is made, the steps are pictures, one button
   await open();
@@ -127,24 +129,138 @@ exports.run = async (h) => {
   await seen("tt-stale").waitFor({ timeout: 30000 });
   await h.expectText(/Последний лид 23 дня назад/, "the number of days");
   await h.shot("stale");
+  await seen("tt-check").waitFor({ timeout: 5000 });
+  await none(["tt-dock", "tt-steps"], "a long time without a lead: «Проверить» is in the card");
+
+  // 2а. «Проверить» (#5663)
+  const LIST = "https://www.thumbtack.com/pro/webhooks/list";
+  const clockOf = async () => p.evaluate(() => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" }));
+  const [, added] = server.endpoints; // one link: nothing to choose (two — 5588)
+  server.endpoints = [server.endpoints[0]];
+  await signal("other", 3600_000);
+  server.events = [];
+  await open();
+  await seen("tt-working").waitFor({ timeout: 30000 });
+  await h.expectText(/Проверить/, "the one button of the card");
+  h.expect(!/Не приходят\?/.test(await h.text()), "the quiet link is gone"); // i18n-old: ok
+  await h.shot("check-work");
+  const was = JSON.stringify([server.signals, server.events, server.endpoints]);
+  const wrote = () => server.made.length + server.rotated.length + server.set.length;
+  const wroteBefore = wrote();
+
+  // GoRix asks itself: the button is busy, «Работает» stays
+  let release;
+  server.hold = new Promise((r) => (release = r));
   await seen("tt-check").click();
-  await seen("tt-why").waitFor({ timeout: 5000 });
-  await seen("tt-menu").waitFor({ timeout: 5000 });
-  await seen("tt-replace").waitFor({ timeout: 5000 });
-  // the steps are open: the row hides them
-  await seen("tt-steps").waitFor({ timeout: 5000 });
-  await h.expectText(/Скрыть шаги/, "the steps are open");
-  await seen("tt-show").click();
-  await seen("tt-steps").waitFor({ state: "detached", timeout: 5000 });
-  await h.expectText(/Показать шаги/, "the steps are hidden");
-  await seen("tt-show").click();
-  await seen("tt-steps").waitFor({ timeout: 5000 });
+  await p.locator('[data-testid="tt-check"][aria-busy="true"]').waitFor({ timeout: 5000 });
+  await p.clock.runFor(1000);
+  h.expect(/Проверяем GoRix/.test(await seen("tt-check").getAttribute("aria-label")), "the busy button says what goes on");
+  h.expect((await count("tt-working")) === 1, "«Работает» of before is not touched");
+  await h.shot("check-self");
+  server.hold = null;
+  release();
+  await seen("tt-check-ready").waitFor({ timeout: 10000 });
+  await h.expectText(/GoRix готов принимать/, "GoRix is ready");
+  await h.expectText(/Вставлена ли она в Thumbtack, отсюда не видно/, "what is not known is said");
+  h.expect((await p.getByLabel(/All my businesses вверху|Test your webhooks под таблицей/).locator("visible=true").count()) === 2, "two pictures: the business, the button");
+  await none(["tt-working", "tt-waiting", "tt-check-none"], "ready: nothing is awaited yet");
+  h.expect(server.checks.length === 1 && server.checks[0].id === server.endpoints[0].id && /^Bearer .+\..+\..+/.test(server.checks[0].auth), `asked once, with the person's own sign-in (${server.checks.length})`);
+  h.expect(wrote() === wroteBefore && JSON.stringify([server.signals, server.events, server.endpoints]) === was, "nothing is written by the check");
+  // the signal of before, asked for again and again, is not the answer
+  await p.clock.runFor(9000);
+  await seen("tt-check-ready").waitFor({ timeout: 5000 });
+  await none(["tt-came", "tt-working"], "the first check is not taken for the second one");
+  await h.shot("check-ready");
+
+  // away on Thumbtack's page: the minute does not go
+  await p.evaluate(() => (window.__opened = []));
   await seen("tt-open").click();
   await seen("tt-waiting").waitFor({ timeout: 5000 });
-  await h.shot("check");
-  await signal("other");
+  h.expect((await p.evaluate(() => window.__opened)).join() === LIST, "the list of webhooks is opened");
+  await h.shot("check-wait");
+  await p.clock.fastForward("05:00");
   await p.clock.runFor(5000);
-  await seen("tt-to-leads").waitFor({ timeout: 10000 });
+  await seen("tt-waiting").waitFor({ timeout: 5000 });
+  await none(["tt-check-none"], "five minutes there are not «no signal»");
+  // back: now it goes
+  await back();
+  await p.clock.runFor(50_000);
+  await seen("tt-waiting").waitFor({ timeout: 5000 });
+  await none(["tt-check-none"], "50 seconds after the coming back");
+  await p.clock.runFor(15_000);
+  await seen("tt-check-none").waitFor({ timeout: 10000 });
+  await h.expectText(/Сигнала от Thumbtack нет/, "said in words");
+  await h.expectText(/вверху выбран ваш бизнес/, "what to look at there");
+  await seen("tt-new").waitFor({ timeout: 5000 });
+  await none(["tt-waiting", "tt-came"], "a minute without a signal");
+  await h.shot("check-none");
+  // …a later one is shown all the same, with its own time
+  await p.clock.runFor(30_000);
+  await signal("other");
+  const cameAt = await clockOf();
+  await p.clock.runFor(5000);
+  await seen("tt-came").waitFor({ timeout: 10000 });
+  await seen("tt-working").waitFor({ timeout: 5000 });
+  const line = (await seen("tt-came").innerText()).replace(/\s/g, " ");
+  h.expect(line.includes(`Проверка от Thumbtack пришла сегодня в ${cameAt}`), `the time of this signal (${line}; ${cameAt})`);
+  await none(["tt-dock", "tt-check-none", "tt-check-ready"], "came");
+  await h.shot("check-came");
+
+  // once more: the one that has just come is old already; another window, two minutes' return
+  await seen("tt-check").click();
+  await seen("tt-check-ready").waitFor({ timeout: 10000 });
+  await seen("tt-open").click();
+  await back("focus");
+  await p.clock.runFor(9000);
+  await seen("tt-waiting").waitFor({ timeout: 5000 });
+  await none(["tt-came"], "the signal of the check before");
+  // the server is silent: «no signal» is not known, so not said
+  server.up = false;
+  await p.clock.runFor(70_000);
+  await seen("tt-offline").waitFor({ timeout: 10000 });
+  await none(["tt-check-none"], "no connection is not «no signal»");
+  server.up = true;
+  await signal("lead");
+  await p.clock.runFor(5000);
+  await seen("tt-came").waitFor({ timeout: 10000 });
+  await h.expectText(/Thumbtack прислал лид сегодня в/, "a real lead is an answer too");
+
+  // no answer: not «Работает», nothing to change in Thumbtack
+  for (const how of ["cut", "busy"]) {
+    server.check = how;
+    await open();
+    await seen("tt-check").click();
+    await seen("tt-check-down").waitFor({ timeout: 10000 });
+    await h.expectText(/Пока не проверено/, how);
+    await h.expectText(/В Thumbtack ничего менять не нужно/, how);
+    await none(["tt-working", "tt-check-ready"], `${how}: no answer`);
+  }
+  await h.shot("check-down");
+  server.check = "";
+  await seen("tt-check").click();
+  await seen("tt-check-ready").waitFor({ timeout: 10000 });
+  // the link is not there for this person any longer: said so, not as a broken connection
+  server.check = "gone";
+  await open();
+  await seen("tt-check").click();
+  await seen("tt-check-gone").waitFor({ timeout: 10000 });
+  await none(["tt-working", "tt-check-down"], "gone");
+  server.check = "";
+
+  // switched off on another device meanwhile
+  await open();
+  await seen("tt-working").waitFor({ timeout: 30000 });
+  server.endpoints[0].enabled = false;
+  await seen("tt-check").click();
+  await seen("tt-disabled").waitFor({ timeout: 10000 });
+  await h.expectText(/GoRix сейчас не принимает/, "switched off");
+  await none(["tt-working", "tt-check-ready", "tt-check"], "switched off");
+  await h.shot("check-off");
+  await seen("tt-enable").click();
+  await seen("tt-working").waitFor({ timeout: 10000 });
+  h.expect(server.endpoints[0].enabled && server.set.at(-1).p_endpoint_id === server.endpoints[0].id, "switched on by the press");
+  server.events = [{ id: "ev1", endpoint_id: server.endpoints[0].id, received_at: server.signals[0].at, status: "accepted", lead_id: LEAD, name: "Maria Lopez" }];
+  server.endpoints.push(added);
 
   // 3. «Новая ссылка»: asked first; the one before stops at once
   await signal("lead", 3600_000);
@@ -158,6 +274,9 @@ exports.run = async (h) => {
   await h.shot("new-ask");
   await seen("tt-new-ask").getByRole("button", { name: "Создать", exact: true }).click();
   await seen("tt-replace").waitFor({ timeout: 10000 });
+  // the webhook is there already: it is opened from the list and saved, not created
+  await h.expectText(/Нажмите Save changes/, "another link in the same webhook");
+  h.expect(!/Нажмите Create webhook/.test(await h.text()), "no second webhook");
   h.expect(server.rotated.length === 1 && server.rotated[0].p_stop_old !== false, `the old link stops (${JSON.stringify(server.rotated)})`);
   await seen("tt-link").waitFor({ timeout: 5000 });
   await seen("tt-go").waitFor({ timeout: 5000 });
