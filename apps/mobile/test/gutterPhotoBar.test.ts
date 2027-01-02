@@ -66,7 +66,7 @@ describe("the bar of a photo", () => {
     expect(await photoBar("blob:x", () => true)).toBeNull();
     vi.stubGlobal("fetch", async () => { throw new Error("gone"); });
     expect(await photoBar("blob:x", () => true)).toBeNull();
-    vi.stubGlobal("document", undefined);
+    vi.stubGlobal("createImageBitmap", undefined);
     expect(await photoBar("blob:x", () => true)).toBeNull();
   });
 });

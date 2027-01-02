@@ -4,48 +4,12 @@
  * bar is worse than none.
  */
 import { describe, expect, it } from "vitest";
-import { findScaleBar, STRIP_PART, type Bar, type Strip } from "../src/modules/gutters/canvas/scaleBar";
+import { findScaleBar } from "../src/modules/gutters/canvas/scaleBar";
 import { toScreen } from "../src/modules/gutters/canvas/scene";
 import { peekView } from "../src/modules/gutters/canvas/sidePeek";
 import type { P } from "../src/modules/gutters/geometry";
+import { DARK, find, Pic, strip, two, WHITE } from "./gutterBarPics";
 
-type C = readonly [number, number, number];
-const WHITE: C = [235, 235, 235], DARK: C = [28, 28, 28];
-class Pic {
-  data: Uint8ClampedArray;
-  constructor(public w = 900, public h = 1600, ground: C = [70, 92, 62], noise = 14) {
-    this.data = new Uint8ClampedArray(w * h * 4);
-    let s = 7;
-    for (let i = 0; i < w * h; i++) {
-      s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-      const n = ((s >> 8) % (noise * 2 + 1)) - noise;
-      for (let k = 0; k < 3; k++) this.data[i * 4 + k] = ground[k]! + n;
-      this.data[i * 4 + 3] = 255;
-    }
-  }
-  box(x0: number, y0: number, x1: number, y1: number, c: C) {
-    for (let y = Math.max(0, y0); y <= Math.min(this.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(this.w - 1, x1); x++) for (let k = 0; k < 3; k++) this.data[(y * this.w + x) * 4 + k] = c[k]!;
-    return this;
-  }
-  /** a line 3 px thick with a tick `up` tall at each end; `rim` — the dark (light) edge round it; `tilt` — how many rows it falls to its right end */
-  bar(x0: number, x1: number, y: number, { c = WHITE, rim = DARK, up = 24, right = up, tilt = 0 }: { c?: C; rim?: C | null; up?: number; right?: number; tilt?: number } = {}) {
-    for (const [g, col] of [[3, rim], [0, c]] as const) {
-      if (!col) continue;
-      for (let x = x0 - 1; x <= x1 + 1; x++) { const yy = y + Math.round(((x - x0) / (x1 - x0)) * tilt); this.box(x - g, yy - 1 - g, x + g, yy + 1 + g, col); }
-      if (up) this.box(x0 - 1 - g, y - up - g, x0 + 1 + g, y + g, col);
-      if (right) this.box(x1 - 1 - g, y + tilt - right - g, x1 + 1 + g, y + tilt + g, col);
-    }
-    return this;
-  }
-  strips(): Strip[] {
-    const part = Math.floor(this.h * STRIP_PART);
-    return [0, this.h - part].map((y0) => ({ y0, w: this.w, h: part, data: this.data.subarray(y0 * this.w * 4, (y0 + part) * this.w * 4) }));
-  }
-}
-const find = (p: Pic): Bar | null => {
-  const g = findScaleBar(p.strips());
-  for (;;) { const r = g.next(); if (r.done) return r.value; }
-};
 const at = (p: Pic, x0: number, x1: number, y: number) => {
   const b = find(p);
   expect(b).not.toBeNull();
@@ -73,12 +37,6 @@ describe("a scale bar is found", () => {
   });
 });
 
-/** feet and metres on one line, as Google Maps draws on a phone: a tick up at the left end, one down at `inner`, the right end bare */
-const two = (x0: number, inner: number, x1: number, y: number, p = new Pic(), { first = -1, down = 24 } = {}) => {
-  const tick = (x: number, dir: number, len: number, g: number, c: C) => p.box(x - 1 - g, Math.min(y, y + dir * len) - g, x + 1 + g, Math.max(y, y + dir * len) + g, c);
-  for (const [g, c] of [[3, DARK], [0, WHITE]] as const) { p.box(x0 - 1 - g, y - 1 - g, x1 + 1 + g, y + 1 + g, c); tick(x0, first, 24, g, c); tick(inner, -first, down, g, c); }
-  return p;
-};
 describe("feet and metres on one line", () => {
   const cases = [["5 m of 20 ft", 0.82, "ft"], ["1 m of 5 ft", 0.656, "ft"], ["5 ft of 2 m", 0.762, "m"], ["10 ft of 5 m", 0.61, "m"]] as const;
   for (const [name, part, long] of cases) it(`${name}: the whole line, and where each begins`, () => {
@@ -92,15 +50,6 @@ describe("feet and metres on one line", () => {
   it("one unit only: nothing to choose from", () => expect(find(new Pic().bar(60, 460, 1540))!.from).toBeUndefined());
 });
 
-/** Apple Maps: equal light and dark pieces, a rim `rim` px thick round them, round ends */
-const strip = (x0: number, step: number, n: number, y: number, p = new Pic(), { light = [150, 152, 158], dark = [50, 51, 52], rim = [14, 14, 16], g = 3 }: { light?: C; dark?: C; rim?: C; g?: number } = {}) => {
-  const r = 6, x1 = x0 + step * n - 1;
-  for (let yy = y - r - g; yy <= y + r - 1 + g; yy++) for (let x = x0 - g; x <= x1 + g; x++) {
-    const cx = Math.min(Math.max(x + 0.5, x0 + r), x1 + 1 - r), d = Math.hypot(x + 0.5 - cx, yy + 0.5 - y);
-    if (d <= r + g) p.box(x, yy, x, yy, d > r ? rim : Math.floor((x - x0) / step) % 2 ? dark : light);
-  }
-  return p;
-};
 describe("equal light and dark pieces in a rim", () => {
   it("three, as Apple Maps draws them: the ends, and the last number is asked", () => { const p = strip(330, 80, 3, 128); at(p, 330, 570, 128); expect(find(p)!.last).toBe(true); });
   it("four; over a light map", () => { at(strip(200, 90, 4, 128), 200, 560, 128); at(strip(330, 80, 3, 128, new Pic(900, 1600, [236, 234, 228], 2)), 330, 570, 128); });

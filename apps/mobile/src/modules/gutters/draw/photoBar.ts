@@ -1,18 +1,17 @@
 /**
  * The scale bar of the photo on the canvas (#3557; the search itself — canvas/scaleBar.ts): the picture's top and bottom read as this device shows it, searched
- * a few milliseconds at a time. Nothing is sent anywhere. The web only: the phone's app has no way to read a photo's pixels without a new native part —
- * there, as with any picture that cannot be read, the answer is null and the two points are put by hand.
+ * a few milliseconds at a time. Nothing is sent anywhere. The web reads the points from a canvas, the phone's app — from two strips saved as PNG
+ * (draw/phoneStrips.ts, #5634); the search is the same. A picture that cannot be read: the answer is null and the two points are put by hand.
  */
 import { PHOTO_LONG_SIDE } from "@/data/photoShrink";
 import { findScaleBar, STRIP_PART, type Strip } from "../canvas/scaleBar";
 import type { Pt } from "../canvas/underlay";
-
-/** no longer than this without letting the screen live */
-const SLICE_MS = 8;
-const rest = () => new Promise<void>((done) => setTimeout(done, 0));
+import { inSlices, rest } from "./inSlices";
 
 async function stripsOf(uri: string, on: () => boolean): Promise<{ w: number; h: number; strips: Strip[] } | null> {
-  if (typeof document === "undefined" || typeof createImageBitmap !== "function") return null;
+  // loaded on first use: the web does not carry the phone's way
+  if (typeof document === "undefined") return (await import("./phoneStrips")).phoneStrips(uri, on);
+  if (typeof createImageBitmap !== "function") return null;
   const bmp = await createImageBitmap(await (await fetch(uri)).blob());
   let cv: HTMLCanvasElement | null = null;
   try {
@@ -44,16 +43,10 @@ export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt;
   try {
     const p = await stripsOf(uri, on);
     if (!p) return null;
-    const work = findScaleBar(p.strips);
-    for (let from = Date.now(); on(); ) {
-      const r = work.next();
-      if (r.done) {
-        const at = (q: readonly [number, number]): Pt => [q[0] / p.w, q[1] / p.h], b = r.value;
-        return b && { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } } : null), ...(b.last ? { last: b.last } : null) };
-      }
-      if (Date.now() - from >= SLICE_MS) { await rest(); from = Date.now(); }
-    }
-    return null;
+    const b = await inSlices(findScaleBar(p.strips), on);
+    if (!b) return null;
+    const at = (q: readonly [number, number]): Pt => [q[0] / p.w, q[1] / p.h];
+    return { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } } : null), ...(b.last ? { last: b.last } : null) };
   } catch {
     return null; // a picture this device cannot read: the points by hand, as before
   }
