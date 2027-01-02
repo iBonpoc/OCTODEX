@@ -5,9 +5,10 @@
  * client price is typed. The «test price» mark (rule 9) goes only when something was changed — «Сохранить» on an
  * untouched test price never makes it a real one (the full editor does the same, catalog/[id].tsx `set`).
  */
-import type { CatalogItem } from "@/data/types";
+import type { CatalogItem, Supplier } from "@/data/types";
 import { priceGroupOf } from "@/data/priceGroup";
 import { countsFromCost, editClean, priceLocked } from "./catalogEdit";
+import { firstPurchaseTax } from "./purchaseTax";
 
 export type QuickPriceInput = { costCents?: number; markupBps?: number; priceCents?: number };
 
@@ -33,11 +34,13 @@ function changedOf(it: CatalogItem, input: QuickPriceInput, noCosts: boolean, ca
 export const quickChanged = (it: CatalogItem, input: QuickPriceInput, noCosts: boolean, catalog?: readonly CatalogItem[]) =>
   Object.keys(changedOf(it, input, noCosts, catalog)).length > 0;
 
-/** the item «Сохранить» stores: the typed fields, the price as the engine counts it, the test mark gone only on a change */
-export function quickPriceItem(it: CatalogItem, input: QuickPriceInput, catalog: CatalogItem[], noCosts: boolean): CatalogItem {
+/** the item «Сохранить» stores: the typed fields, the price as the engine counts it, the test mark gone only on a change; the first cost of a
+ *  material comes with its supplier's tax, else the standard one (#5482) */
+export function quickPriceItem(it: CatalogItem, input: QuickPriceInput, catalog: CatalogItem[], noCosts: boolean, supplier?: Supplier): CatalogItem {
   const patch = changedOf(it, input, noCosts, catalog);
   const changed = Object.keys(patch).length > 0;
-  return editClean({ ...it, ...patch, placeholder: changed ? false : it.placeholder }, catalog, noCosts);
+  const tax = patch.costCents === undefined ? undefined : firstPurchaseTax(it, supplier);
+  return editClean({ ...it, ...patch, ...(tax === undefined ? {} : { vendorTaxBps: tax }), placeholder: changed ? false : it.placeholder }, catalog, noCosts);
 }
 
 /** what is still missing before «Сохранить» (the button stays active, DS §11 п.3): the cost of a material, else the price */

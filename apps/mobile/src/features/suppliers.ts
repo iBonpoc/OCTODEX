@@ -2,7 +2,8 @@
  * Suppliers (docs/specs/36-suppliers.md, SUP1): the same rules as the server's CHECKs (migration 20261110000000), who
  * sees them, picking a supplier for a price-list item and the history of an item's cost. Pure (no React).
  */
-import { DEFAULT_TAX_PPM, bpsFromPpm, catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { catalogPrice, costWithoutTax } from "@octo/estimating-engine";
+import { STANDARD_TAX_BPS } from "./purchaseTax";
 import { finished, parseBpsUpTo } from "@/ui/numberInput";
 import { catalogUnitPrice } from "./estimateDoc";
 import type { CatalogItem, CostHistoryEntry, DB, PaymentTerms, Role, Supplier } from "@/data/types";
@@ -30,7 +31,7 @@ function text(v: string | undefined, max: number, bad = BAD): string | undefined
 }
 
 /** #5147: a new supplier's form — the standard purchase tax is already there; cleared, it is «not set» as before */
-export const newSupplier = (id: string): Supplier => ({ id, name: "", active: true, taxBps: bpsFromPpm(DEFAULT_TAX_PPM) });
+export const newSupplier = (id: string): Supplier => ({ id, name: "", active: true, taxBps: STANDARD_TAX_BPS });
 
 /** the supplier as the server takes it; null — no name (the save is refused on the screen) */
 export function cleanSupplier(x: Supplier): Supplier | null {
@@ -112,6 +113,8 @@ export interface SupplierTaxAsk {
   priceWithTax: number;
   /** «Нет, без налога»: the cost stays; the client's price after it (the tax is added on top) */
   priceWithoutTax: number;
+  /** #5482: what is paid in all by «Нет» — the cost and the tax on top (by «Да» it is the cost as typed) */
+  grossCents: number;
   /** the client's price now */
   priceNow: number;
 }
@@ -134,6 +137,7 @@ export function supplierTaxAsk(it: CatalogItem, s: Supplier): SupplierTaxAsk | n
     netCents: net,
     priceWithTax: catalogPrice(net, tax, markup),
     priceWithoutTax: catalogPrice(it.costCents, tax, markup),
+    grossCents: catalogPrice(it.costCents, tax, 0),
     priceNow: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, markup),
   };
 }

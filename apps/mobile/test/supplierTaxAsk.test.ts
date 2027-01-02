@@ -29,7 +29,7 @@ describe("unit:supplierTaxAsk — #1835", () => {
   });
   it("asked: $108.00 with the tax (8 %) → $100.00; each answer says the client's price after it", () => {
     const ask = supplierTaxAsk(fromLine(), s8)!;
-    expect(ask).toEqual({ costCents: 10800, taxBps: 800, netCents: 10000, priceWithTax: 14040, priceWithoutTax: 15163, priceNow: 14040 });
+    expect(ask).toEqual({ costCents: 10800, taxBps: 800, netCents: 10000, priceWithTax: 14040, priceWithoutTax: 15163, grossCents: 11664, priceNow: 14040 });
   });
   it("«Да, с налогом»: the cost is kept without the tax — the client's price and our cost stay to the cent", () => {
     const it1 = pickSupplier(fromLine(), s8, "withTax");

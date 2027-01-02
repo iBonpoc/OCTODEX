@@ -21,6 +21,7 @@ import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { OPEN_COLOR, openInPart } from "./canvas/undecided";
 import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
+import { STANDARD_TAX_BPS } from "@/features/purchaseTax";
 import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
@@ -464,11 +465,11 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
       kind: part.kind === "labor" ? "labor" : "material",
       name: name(plain ?? part).slice(0, 200),
       unit: part.unit,
-      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
+      // #4178: the founder's price list is the starting COST (without the tax: the standard one on top, #5482; the supplier's, when it has one — makeMissing.ts); made with markup 0, then put on the
       // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
-      priceCents: founder ?? sample,
+      priceCents: founder === undefined ? sample : catalogPrice(founder, STANDARD_TAX_BPS, 0),
       // #5146: no row in the list — the cost is not known, and the estimate says so («нет себестоимости»): a sample price is never a cost
-      ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: 0, markupBps: 0 }),
+      ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: STANDARD_TAX_BPS, markupBps: 0 }),
       placeholder: founder === undefined,
       // review #2249 №1 (§11.6): the item for every colour is in the price group of the old per-colour items — one price for all
       attributes: plain ? { ...matchAttrs(plain), priceGroup: priceGroupKey({ unit: part.unit, attributes: withGroup(part.unit, matchAttrs(part)) }) } : withGroup(part.unit, matchAttrs(part)),

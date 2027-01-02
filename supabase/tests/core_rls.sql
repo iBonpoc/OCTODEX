@@ -27593,6 +27593,24 @@ select tst.ok((select i.unit_price_cents between 10799 and 10801 and c.unit_cost
 rollback;
 \echo 'T788 ok'
 
+-- ---------------------------------------------------------------- T847 (#5482): a supplier with a tax set to an item at the cost of his price list
+-- The phone keeps that cost (it is without the tax) and writes the tax alone, over the one it saw: the server has put it already (t94) — no
+-- conflict, the cost stays, the client's price is the cost + the tax + the markup, once.
+\echo 'T847 an item of the supplier''s price list gets the supplier'
+begin;
+insert into public.suppliers (id, company_id, name, purchase_tax_bps) values ('84700000-0000-4000-8000-0000000000a1', 'ca000000-0000-0000-0000-000000000000', 'T847 Supplier', 1025);
+insert into public.catalog_items (id, company_id, kind, name, unit, unit_price_cents, attributes) values
+  ('84700000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 'material', 'T847 outlet', 'ea', 244, '{"part":"outlet","shape":"rect","size":"2x3"}');
+insert into public.catalog_item_costs (item_id, company_id, unit_cost_cents, vendor_tax_bps, markup_bps) values ('84700000-0000-4000-8000-0000000000b1', 'ca000000-0000-0000-0000-000000000000', 212, 0, 1500);
+:as_owner_a
+update public.catalog_items set supplier_id = '84700000-0000-4000-8000-0000000000a1' where id = '84700000-0000-4000-8000-0000000000b1';
+select public.catalog_set_item_costs('84700000-0000-4000-8000-0000000000b1', '{"vendor_tax_bps": 1025}', '{"vendor_tax_bps": 0}');
+:as_super
+select tst.ok((select c.unit_cost_cents = 212 and c.vendor_tax_bps = 1025 and i.unit_price_cents = 269 from public.catalog_items i join public.catalog_item_costs c on c.item_id = i.id
+                where i.name = 'T847 outlet'), 'T847 $2.12 stays, + 10.25 % + 15 % = $2.69, as on the phone');
+rollback;
+\echo 'T847 ok'
+
 -- ---------------------------------------------------------------- T789 (20261226150000, #4841): the lead goes to another client with its
 -- draft, visit and measurement; the first client is as before the link. The locks — supabase/tests/lead_link_races.sh.
 begin;
@@ -31797,7 +31815,7 @@ insert into t827 values
 ('К0', 0, 0, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":1480,"taxable":true},{"id":"keep","name":"x","quantity":"1","unitPriceCents":13320,"taxable":true}]'),
 ('КВ', 9173, 853, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":350,"taxable":true},{"id":"p2","name":"x","quantity":"10","unitPriceCents":700,"taxable":true},{"id":"p3","name":"x","quantity":"3","unitPriceCents":900,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":800,"taxable":true},{"id":"p5","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p6","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p7","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":-1480,"taxable":true},{"id":"back","name":"x","quantity":"1","unitPriceCents":-5000,"taxable":true}]'),
 ('Ц', -7144, -664, '[{"id":"p1","name":"x","quantity":"2","unitPriceCents":-350,"taxable":true},{"id":"p2","name":"x","quantity":"2","unitPriceCents":350,"taxable":true},{"id":"p3","name":"x","quantity":"10","unitPriceCents":-700,"taxable":true},{"id":"p4","name":"x","quantity":"10","unitPriceCents":700,"taxable":true},{"id":"p5","name":"x","quantity":"3","unitPriceCents":-900,"taxable":true},{"id":"p6","name":"x","quantity":"3","unitPriceCents":900,"taxable":true},{"id":"p7","name":"x","quantity":"1","unitPriceCents":-800,"taxable":true},{"id":"p8","name":"x","quantity":"1","unitPriceCents":800,"taxable":true},{"id":"p9","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p10","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p11","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p12","name":"x","quantity":"12","unitPriceCents":0,"taxable":true},{"id":"p13","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p14","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p15","name":"x","quantity":"1","unitPriceCents":-3600,"taxable":true},{"id":"p16","name":"x","quantity":"1","unitPriceCents":3600,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":-1480,"taxable":true},{"id":"back","name":"x","quantity":"1","unitPriceCents":-5000,"taxable":true}]'),
-('З', 527, 49, '[{"id":"p1","name":"x","quantity":"1","unitPriceCents":-900,"taxable":true},{"id":"p2","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p3","name":"x","quantity":"1","unitPriceCents":488,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":800,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":90,"taxable":true}]');
+('З', 582, 54, '[{"id":"p1","name":"x","quantity":"1","unitPriceCents":-900,"taxable":true},{"id":"p2","name":"x","quantity":"2","unitPriceCents":0,"taxable":true},{"id":"p3","name":"x","quantity":"1","unitPriceCents":538,"taxable":true},{"id":"p4","name":"x","quantity":"1","unitPriceCents":800,"taxable":true},{"id":"discount","name":"x","quantity":"1","unitPriceCents":90,"taxable":true}]');
 select tst.ok((select count(*) = 9 from t827), 'T827 nine documents');
 select tst.ok(c.amount = t.cents and c.tax = t.tax, format('T827 %s: %s and %s', t.id, c.amount, c.tax))
   from t827 t, lateral app.change_order_count(jsonb_build_object('lines', t.lines), t.id <> 'А', 102500) c;

@@ -112,17 +112,17 @@ describe("#5314 the third review's finds — each red before the count was made 
     const p = (ft: number, b: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 40, a: b }] });
     let doc = edit(update(undefined, p(40, OPEN)), open, extra);
     doc = update(doc, p(40, WHITE));
-    expect(g(doc)).toEqual([["white", "40", 193, false], ["white", "40", 193, true]]);
+    expect(g(doc)).toEqual([["white", "40", 213, false], ["white", "40", 213, true]]);
     doc = update(doc, p(60, WHITE));
-    expect(g(doc)).toEqual([["white", "40", 193, true], ["white", "60", 193, false]]);
+    expect(g(doc)).toEqual([["white", "40", 213, true], ["white", "60", 213, false]]);
     doc = update(doc, p(60, BROWN));
-    expect(g(doc)).toEqual([["brown", "40", 193, true], ["white", "60", 193, false]]);
+    expect(g(doc)).toEqual([["brown", "40", 213, true], ["white", "60", 213, false]]);
   });
   it("#5457: gutters of a broken length (40′ 3″) — each line is whole feet, up, once; whatever the order of the answers, and again", () => {
     const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40.25, a }, { id: "r2", ft: 40.25, a: b }, { id: "r3", ft: 20.25, a: WHITE }] });
     const first = edit(update(undefined, p(OPEN, OPEN)), open, { unitPriceCents: 1500 });
-    expect(g(first)).toEqual([["TBD", "81", 1500, false], ["white", "21", 193, false]]); // 80′ 6″, 20′ 3″
-    const end = [["brown", "41", 1500, false], ["white", "21", 193, false], ["white", "41", 1500, false]];
+    expect(g(first)).toEqual([["TBD", "81", 1500, false], ["white", "21", 213, false]]); // 80′ 6″, 20′ 3″
+    const end = [["brown", "41", 1500, false], ["white", "21", 213, false], ["white", "41", 1500, false]];
     for (const step of [p(WHITE, OPEN), p(OPEN, BROWN), p(WHITE, BROWN)]) {
       const doc = update(update(first, step), p(WHITE, BROWN));
       expect(g(doc)).toEqual(end);
@@ -130,12 +130,12 @@ describe("#5314 the third review's finds — each red before the count was made 
       expect(linesOf(doc).filter(isGutter).every((l) => !handChanges(l as never).qty)).toBe(true);
     }
     // the same decisions — one line of the sum: 100′ 9″
-    expect(g(update(update(undefined, p(OPEN, OPEN)), p(WHITE, WHITE)))).toEqual([["white", "101", 193, false]]);
+    expect(g(update(update(undefined, p(OPEN, OPEN)), p(WHITE, WHITE)))).toEqual([["white", "101", 213, false]]);
   });
   it("№2в: two lines answered in one update — each part is «на выбор» as its own line was", () => {
     const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 10, a }, { id: "r2", ft: 30, a: b }] });
     const doc = edit(update(undefined, p(NO_COLOR, OPEN)), (l) => isGutter(l) && !prop(l, "size").includes("TBD"), extra);
-    expect(g(update(doc, p(BROWN, WHITE)))).toEqual([["brown", "10", 193, true], ["white", "30", 193, false]]);
+    expect(g(update(doc, p(BROWN, WHITE)))).toEqual([["brown", "10", 213, true], ["white", "30", 213, false]]);
   });
   it("#5571: a hidden line that waited: answered — at $0, hidden, waits for nothing; divided — each part so; never joined with a line the client sees", () => {
     const hide = (doc: EstimateDoc): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => (isGutter(l) && waitedForChoice(l) ? { ...l, clientVisible: false } : l)) })) });
@@ -166,11 +166,11 @@ describe("#5314 the third review's finds — each red before the count was made 
   it("№3: what a person deleted stays deleted — one by one or at once; and a deleted line takes no feet of another", () => {
     const p = (ft: number, b: RunA, c: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }, { id: "r3", ft: 30, a: c }] });
     const noWhite = edit(update(undefined, p(10, OPEN, OPEN)), (l) => isGutter(l) && !open(l), null);
-    expect(g(update(update(noWhite, p(10, WHITE, OPEN)), p(10, WHITE, WHITE)))).toEqual([["white", "50", 193, false]]);
-    expect(g(update(noWhite, p(10, WHITE, WHITE)))).toEqual([["white", "50", 193, false]]);
+    expect(g(update(update(noWhite, p(10, WHITE, OPEN)), p(10, WHITE, WHITE)))).toEqual([["white", "50", 213, false]]);
+    expect(g(update(noWhite, p(10, WHITE, WHITE)))).toEqual([["white", "50", 213, false]]);
     const noOpen = edit(update(undefined, p(10, OPEN, OPEN)), open, null);
-    expect(g(update(noOpen, p(15, OPEN, OPEN)))).toEqual([["white", "15", 193, false]]);
-    expect(g(update(update(noOpen, p(15, WHITE, OPEN)), p(15, WHITE, WHITE)))).toEqual([["white", "15", 193, false]]);
+    expect(g(update(noOpen, p(15, OPEN, OPEN)))).toEqual([["white", "15", 213, false]]);
+    expect(g(update(update(noOpen, p(15, WHITE, OPEN)), p(15, WHITE, WHITE)))).toEqual([["white", "15", 213, false]]);
   });
   it("№4: a copy of a line that waits never goes to the client at $0", () => {
     const p = (a: RunA): Plan => ({ runs: [{ id: "r1", ft: 56, a }] });
@@ -185,7 +185,7 @@ describe("#5314 the third review's finds — each red before the count was made 
     expect(issues.noPrice.map((x) => x.lineId)).toEqual(["copy"]);
     expect(mayForce(issues)).toBe(false);
     // the line itself is answered: the person's 40′ stays (one answer for the whole line)
-    expect(g(doc)).toEqual([["white", "40", 193, false]]);
+    expect(g(doc)).toEqual([["white", "40", 213, false]]);
   });
   it("№6: «нет цены» of a template's line lives through «Дублировать» in the template's editor", () => {
     const doc = update(undefined, { runs: [{ id: "r1", ft: 40, a: NO_SIZE }] });
@@ -212,7 +212,7 @@ describe("#5314 the third review's finds — each red before the count was made 
     // beside the list's price: the line of the price list keeps its own feet at its own price
     let one = edit(update(undefined, p(WHITE, NO_SIZE)), open, { unitPriceCents: 1500 });
     one = update(one, p(WHITE, WHITE));
-    expect(g(one)).toEqual([["white", "40", 1500, false], ["white", "40", 193, false]]);
+    expect(g(one)).toEqual([["white", "40", 1500, false], ["white", "40", 213, false]]);
   });
 });
 
@@ -234,8 +234,8 @@ describe("#5314 the fifth review — red before", () => {
       expect(feet(update(old, p(o, o)))).toBe(80);
       expect(mayForce(sendIssues(update(old, p(o, o))))).toBe(o === NO_COLOR);
       expect(linesOf(update(old, p(o, o))).filter((l) => isGutter(l) && waitedForChoice(l))).toHaveLength(1);
-      expect(g(update(old, p(BROWN, BROWN)))).toEqual([["brown", "80", 193, false]]);
-      expect(g(update(update(old, p(BROWN, o)), p(BROWN, BROWN)))).toEqual([["brown", "80", 193, false]]);
+      expect(g(update(old, p(BROWN, BROWN)))).toEqual([["brown", "80", 213, false]]);
+      expect(g(update(update(old, p(BROWN, o)), p(BROWN, BROWN)))).toEqual([["brown", "80", 213, false]]);
       // the older build answered one itself (its own line of the chosen part, no `els`)
       const mixed = olderBuild(update(update(undefined, p(o, o)), p(WHITE, o)));
       expect(feet(update(mixed, p(WHITE, WHITE)))).toBe(80);
@@ -243,7 +243,7 @@ describe("#5314 the fifth review — red before", () => {
     // and the person's own deletion beside a plain line of the same part is a deletion still (the third review's №3)
     const q = (ft: number, b: RunA): Plan => ({ runs: [{ id: "r1", ft, a: WHITE }, { id: "r2", ft: 20, a: b }] });
     const cut = edit(update(undefined, q(10, NO_COLOR)), open, null);
-    expect(g(update(update(cut, q(10, NO_COLOR)), q(15, WHITE)))).toEqual([["white", "15", 193, false]]);
+    expect(g(update(update(cut, q(10, NO_COLOR)), q(15, WHITE)))).toEqual([["white", "15", 213, false]]);
   });
   it("№2: a quantity typed on the gutter and one typed on its end caps are two words — both stay, at «Обновить» and with the answer", () => {
     const p = (a: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }] });
@@ -444,34 +444,34 @@ describe("#5314 the sixth review — the older build wrote the estimate (red bef
   for (const [name, o] of [["colour", NO_COLOR], ["size (№3: the bare «TBD» is a line that waited)", NO_SIZE]] as const) {
     const base = () => olderUpdate(undefined, P2(WHITE, o));
     it(`${name}: «на выбор» of the line that waited stays with its gutter — the plain line is not «на выбор»`, () => {
-      const out = [["brown", "40", 193, true], ["white", "100", 193, false]];
+      const out = [["brown", "40", 213, true], ["white", "100", 213, false]];
       expect(both(edit(base(), open, extra))).toEqual([out, out]);
     });
     it(`${name}: its hand price stays with its gutter`, () => {
-      const out = [["brown", "40", 900, false], ["white", "100", 193, false]];
+      const out = [["brown", "40", 900, false], ["white", "100", 213, false]];
       expect(both(edit(base(), open, { unitPriceCents: 900 }))).toEqual([out, out]);
     });
     it(`${name}: a price typed into the plain line — one plain line, as typed`, () => {
-      const out = [["brown", "40", 193, false], ["white", "100", 777, false]];
+      const out = [["brown", "40", 213, false], ["white", "100", 777, false]];
       expect(both(edit(base(), white, { unitPriceCents: 777 }))).toEqual([out, out]);
     });
     it(`${name}: a quantity typed into the plain line stays`, () => {
-      const out = [["brown", "40", 193, false], ["white", "110", 193, false]];
+      const out = [["brown", "40", 213, false], ["white", "110", 213, false]];
       expect(both(edit(base(), white, { quantity: "110" }))).toEqual([out, out]);
     });
     it(`${name}: the plain line a person deleted is not back`, () => {
-      const out = [["brown", "40", 193, false]];
+      const out = [["brown", "40", 213, false]];
       expect(both(edit(base(), white, null))).toEqual([out, out]);
     });
     it(`${name}: a quantity typed into the line that waited stays — while it waits, and with its one answer`, () => {
       const typed = edit(base(), open, { quantity: "47" });
       expect(g(update(typed, P2(WHITE, o))).map((x) => x[1]).sort()).toEqual(["100", "47"]);
-      const out = [["brown", "47", 193, false], ["white", "100", 193, false]];
+      const out = [["brown", "47", 213, false], ["white", "100", 213, false]];
       expect(both(typed)).toEqual([out, out]);
       expect(g(update(update(typed, P2(WHITE, o)), P2(WHITE, BROWN)))).toEqual(out);
     });
     it(`${name}: nothing typed — the estimate of the drawing, each foot once`, () => {
-      const out = [["brown", "40", 193, false], ["white", "100", 193, false]];
+      const out = [["brown", "40", 213, false], ["white", "100", 213, false]];
       expect(both(base())).toEqual([out, out]);
     });
   }
@@ -480,40 +480,40 @@ describe("#5314 the sixth review — the older build wrote the estimate (red bef
       const Q = (x: RunA, y: RunA): Plan => ({ runs: [{ id: "r1", ft: 60, a: x }, { id: "r2", ft: 40, a: y }] });
       const mine = update(update(undefined, Q(NO_COLOR, second)), Q(BROWN, second));
       const theirs = olderUpdate(mine, Q(BROWN, BROWN));
-      expect(g(theirs)).toEqual([["brown", "100", 193, false]]);
+      expect(g(theirs)).toEqual([["brown", "100", 213, false]]);
       const out = update(theirs, Q(BROWN, BROWN));
-      expect(g(out)).toEqual([["brown", "100", 193, false]]);
-      expect(linesOf(orderOf(theirs, Q(BROWN, BROWN))).filter(isGutter).map(row5)).toEqual([["brown", "100", 193, false]]);
+      expect(g(out)).toEqual([["brown", "100", 213, false]]);
+      expect(linesOf(orderOf(theirs, Q(BROWN, BROWN))).filter(isGutter).map(row5)).toEqual([["brown", "100", 213, false]]);
     });
   it("№2: one line of two gutters «на выбор», one of them answered — it is «на выбор» still, in the estimate and in the order", () => {
     const doc = edit(olderUpdate(undefined, P3(NO_COLOR, NO_COLOR)), open, extra);
     const one = update(doc, P3(BROWN, NO_COLOR));
-    expect(g(one)).toEqual([["TBD", "20", 193, true], ["brown", "40", 193, true], ["white", "100", 193, false]]);
-    expect(g(update(one, P3(BROWN, BROWN)))).toEqual([["brown", "60", 193, true], ["white", "100", 193, false]]);
-    expect(linesOf(orderOf(doc, P3(BROWN, BROWN))).filter(isGutter).map(row5).sort()).toEqual([["brown", "60", 193, true], ["white", "100", 193, false]]);
+    expect(g(one)).toEqual([["TBD", "20", 213, true], ["brown", "40", 213, true], ["white", "100", 213, false]]);
+    expect(g(update(one, P3(BROWN, BROWN)))).toEqual([["brown", "60", 213, true], ["white", "100", 213, false]]);
+    expect(linesOf(orderOf(doc, P3(BROWN, BROWN))).filter(isGutter).map(row5).sort()).toEqual([["brown", "60", 213, true], ["white", "100", 213, false]]);
   });
   it("no one reading — the decision goes nowhere: answered into a part that has a line (the plain line as it was), or with a gutter drawn since (the line is «нет в замере»)", () => {
     // r2 answered «White»: the plain White line is the person's, the «на выбор» of the other line is not its
     const doc = edit(olderUpdate(undefined, P2(WHITE, NO_COLOR)), open, extra);
     const same = update(doc, P2(WHITE, WHITE));
-    expect(liveStock(same).map(row5)).toEqual([["white", "140", 193, false]]);
+    expect(liveStock(same).map(row5)).toEqual([["white", "140", 213, false]]);
     expect(linesOf(same).filter((l) => isGutter(l) && (l.source as { gone?: boolean }).gone).map((l) => [String(l.quantity), !!l.optional])).toEqual([["40", true]]);
     // r2 answered «Brown» and another Brown gutter drawn since: the line's 40′ are r2's — the 30′ of the other are plain
     const more = (ft: number): Plan => ({ runs: [...P2(WHITE, BROWN).runs, { id: "r3", ft, a: BROWN }] });
-    const told = [["brown", "30", 193, false], ["brown", "40", 193, true], ["white", "100", 193, false]];
+    const told = [["brown", "30", 213, false], ["brown", "40", 213, true], ["white", "100", 213, false]];
     expect(liveStock(update(doc, more(30))).map(row5).sort()).toEqual(told);
     // (the order is of what the estimate sold: a gutter drawn after it is not in it)
     expect(liveStock(orderOf(doc, more(30))).map(row5).sort()).toEqual(told.slice(1));
     // … and of 40′ too: either may be the line's — neither is; all the Brown is plain, the line is «нет в замере»
-    const none = [["brown", "80", 193, false], ["white", "100", 193, false]];
+    const none = [["brown", "80", 213, false], ["white", "100", 213, false]];
     expect(liveStock(update(doc, more(40))).map(row5).sort()).toEqual(none);
     // the supplier's order is of what was sold, line by line as signed — there the 40′ sold at $9.00 are bought with their own line
     // whichever of the two alike it is, and beside the plain line when the answer is its part: never lost
     const priced = edit(olderUpdate(undefined, P2(WHITE, NO_COLOR)), open, { unitPriceCents: 900 });
     expect(liveStock(update(priced, more(40))).map(row5).sort()).toEqual(none);
-    expect(liveStock(orderOf(priced, more(40))).map(row5).sort()).toEqual([["brown", "40", 900, false], ["white", "100", 193, false]]);
-    expect(liveStock(update(priced, P2(WHITE, WHITE))).map(row5)).toEqual([["white", "140", 193, false]]);
-    expect(liveStock(orderOf(priced, P2(WHITE, WHITE))).map(row5).sort()).toEqual([["white", "100", 193, false], ["white", "40", 900, false]]);
+    expect(liveStock(orderOf(priced, more(40))).map(row5).sort()).toEqual([["brown", "40", 900, false], ["white", "100", 213, false]]);
+    expect(liveStock(update(priced, P2(WHITE, WHITE))).map(row5)).toEqual([["white", "140", 213, false]]);
+    expect(liveStock(orderOf(priced, P2(WHITE, WHITE))).map(row5).sort()).toEqual([["white", "100", 213, false], ["white", "40", 900, false]]);
     expect(linesOf(update(doc, more(40))).filter((l) => isGutter(l) && (l.source as { gone?: boolean }).gone).map((l) => [String(l.quantity), !!l.optional])).toEqual([["40", true]]);
   });
 });
