@@ -38,6 +38,8 @@ export interface EditorScreenProps {
   /** unsaved changes: «назад» asks first */
   dirty: boolean;
   back: () => void;
+  /** #5671: the form's own save, its button standing in the body (not in the `save` slot) — the question's «Сохранить»; the form lifts the guard itself (`leave`) */
+  ownSave?: () => void;
   /**
    * #5119: the save may ask something first and stay (a question over the form). Then the guard is not lifted by the press: the screen
    * calls `leave.current()` right before it goes. A form left without it still asks «Сохранить изменения?».
@@ -56,7 +58,7 @@ export function EditorScreen(p: EditorScreenProps) {
   const noBar = p.preview ? false : !bar;
   // #2853: every «back» with edits asks first (./useLeaveGuard.tsx)
   // #4661 PR-3: the question's «Сохранить» is the screen's own main step — a missing field still shows why and the screen stays
-  const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview, save: () => doSave() });
+  const { back, lift, sheet } = useLeaveGuard({ dirty: p.dirty, back: p.back, preview: p.preview, save: p.save || p.ownSave ? () => (p.save ? doSave() : p.ownSave?.()) : undefined });
   if (p.leave) p.leave.current = lift;
   // a ready main step (a save) leaves the screen itself: the guard steps aside for it
   function doSave() {

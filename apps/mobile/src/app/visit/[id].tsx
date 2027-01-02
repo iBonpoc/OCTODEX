@@ -756,7 +756,7 @@ export default function VisitScreen() {
           <PhotoStrip photos={camera === "after" ? after : camera === "during" ? during : before} onAdd={addPhoto(camera ?? "before")} onAddPreparing={addPreparing(camera ?? "before")} onRemove={removePhoto} onRetry={retryPhoto} />
         </View>
       </Sheet>
-      <Sheet visible={noShow} onClose={() => setNoShow(false)} title={t("noShow.title")}>
+      <Sheet visible={noShow} onClose={() => { setNoShow(false); setNoShowNote(""); }} title={t("noShow.title")} dirty={noShowNote.trim() !== ""}>
         <View testID="no-show-sheet" style={{ gap: space[3] }}>
           <T v="body" tone="mut">
             {t("noShow.hint")}

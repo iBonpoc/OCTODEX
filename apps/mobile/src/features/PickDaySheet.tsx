@@ -20,7 +20,7 @@ export function PickDaySheet({ open, onClose, onPick }: { open: boolean; onClose
     if (open) setDay(null);
   }, [open]);
   return (
-    <Sheet visible={open} onClose={onClose} title={t("triage.pickTitle")}>
+    <Sheet visible={open} onClose={onClose} title={t("triage.pickTitle")} dirty={!!day} onSave={day && canSnoozeTo(day) ? () => onPick(day) : undefined}>
       <DateField label={t("triage.pickDate")} value={day} onChange={setDay} min={pickMin()} quick={false} testID="triage-pick-date" />
       <SheetFooter>
         <Button

@@ -86,6 +86,8 @@ export function ContractStatement({
   // one press — one invoice: the sheet still takes a second tap while it goes out (Android)
   const taken = useRef(false);
   const [title, setTitle] = useState("");
+  /** #5671: the sum as the sheet opened — over any other (or a typed name) closing asks first */
+  const [opened, setOpened] = useState({ mode: "pct" as "pct" | "fixed", bps: 5000, cents: 0 });
   const [balanceSent, setBalanceSent] = useState(false);
   // #5208: billing the rest takes its row away and the list moves up under the finger — the second tap of a double one is not a press
   const billedAt = useRef(0);
@@ -137,7 +139,7 @@ export function ContractStatement({
     setCents(st.toInvoice);
   };
 
-  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setSheet(true); } };
+  const progressButton = { label: t("inv.progress"), testID: "statement-progress", icon: "plus" as const, variant: "secondary" as const, onPress: () => { taken.current = false; form.clearAll(); openOnRest(); setOpened(mode === "pct" && share.above ? { mode: "fixed", bps, cents: st.toInvoice } : { mode, bps, cents }); setSheet(true); } };
 
   const row = (label: string, v: number | string, strong?: boolean, testID?: string, signed?: boolean) => (
     <SumRow testID={testID} label={label} strong={strong} value={typeof v === "string" ? v : signed ? (v < 0 ? `−${money(-v)}` : `+${money(v)}`) : money(v)} />
@@ -285,7 +287,7 @@ export function ContractStatement({
           second={!hasFinal ? progressButton : null}
         />
       ) : null}
-      <Sheet visible={sheet} onClose={() => setSheet(false)} title={t("inv.progress")} help={{ body: t("c5280.sheet.progress") }}>
+      <Sheet visible={sheet} onClose={() => { setSheet(false); setTitle(""); setMode(opened.mode); setBps(opened.bps); setCents(opened.cents); }} dirty={title.trim() !== "" || mode !== opened.mode || bps !== opened.bps || cents !== opened.cents} title={t("inv.progress")} help={{ body: t("c5280.sheet.progress") }}>
         <View style={{ gap: space[3] }}>
           <Segmented
             full
