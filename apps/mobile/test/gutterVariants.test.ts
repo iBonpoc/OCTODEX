@@ -274,6 +274,12 @@ describe("unit:gutterVariants — #5701: «Привязать» makes one price 
     expect([bound.id, bound.name, bound.priceCents, bound.attributes?.color, bound.attributes?.finish]).toEqual(["f", "My gutter", 900, undefined, "painted"]);
     // nothing is left to make for another colour
     expect(missingItems(C, [{ key: "gutter.brown", part: gutterPart("Brown") }], [bound], name)).toEqual([]);
+    // the parts with a way of their own: a round elbow, an extension without a finish, a screw of a metal
+    for (const attrs of [{ part: "elbow", shape: "round", size: "3", material: "aluminum", style: "75" }, { part: "extension", shape: "rect", size: "2x3" }, { part: "screw", metal: "copper" }]) {
+      const of = (color: string) => ({ ...sealantPart(color), attrs: { ...attrs, color } }) as unknown as PartQty;
+      const it1 = bindItem({ id: "x", kind: "material", name: "My part", unit: "ea", priceCents: 300, placeholder: false } as CatalogItem, of("White"));
+      for (const c of ["White", "Brown"]) expect(findPriced([it1], of(c)).it, `${attrs.part} ${c}`).toEqual(it1);
+    }
     const seal = bindItem({ id: "s", kind: "material", name: "My sealant", unit: "ea", priceCents: 700, placeholder: false } as CatalogItem, sealantPart("White"));
     expect(seal.attributes?.finish).toBeUndefined();
     for (const c of ["White", "Brown"]) expect(findPriced([seal], sealantPart(c)).it, c).toEqual(seal);
