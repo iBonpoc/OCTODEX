@@ -12,6 +12,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, FieldGroup, Screen } from "@/ui/surfaces";
 import { useHelp } from "@/features/help/useHelp";
+import { useLeaveGuard } from "@/ui/templates";
 
 /**
  * «Моя подпись» (docs/specs/07 «E2b»): the signature an employee puts on contracts for the company in their own name.
@@ -27,8 +28,12 @@ export default function MySignatureScreen() {
   const [name, setName] = useState(current?.name ?? me?.name ?? "");
   const [title, setTitle] = useState(current?.title ?? me?.title ?? "");
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
+  // #5671: a typed name or title is not lost by «назад»; no «Сохранить» in the question — the save is the signature itself
+  const [opened, setOpened] = useState([name, title]);
+  const guard = useLeaveGuard({ dirty: name !== opened[0] || title !== opened[1], back });
   return (
-    <Screen title={t("est.sig.title")} back={back} help={help}>
+    <>
+    <Screen title={t("est.sig.title")} back={guard.back} help={help}>
       {current ? (
         <Card status="ok">
           <StatusChip status="ok" label={t("est.sig.saved", { date: day(current.createdAt) })} />
@@ -63,10 +68,15 @@ export default function MySignatureScreen() {
             consent={null}
             confirmLabel={t("est.sig.save")}
             disabled={name.trim().length < 2}
-            onConfirm={(svg) => toast.show(t("est.sig.done"), store.saveMySignature(svg, name, me?.title || title))}
+            onConfirm={(svg) => {
+              setOpened([name, title]);
+              toast.show(t("est.sig.done"), store.saveMySignature(svg, name, me?.title || title));
+            }}
           />
         </View>
       </FieldGroup>
     </Screen>
+    {guard.sheet}
+    </>
   );
 }

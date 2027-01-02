@@ -137,7 +137,7 @@ export default function Team() {
       right={store.role === "director" ? <Button label={t("team.invite")} icon="plus" size="sm" onPress={() => setOpen(true)} /> : undefined}
     >
       {device === "phone" ? <CardList>{people.map(card)}</CardList> : <CardGrid>{people.map(card)}</CardGrid>}
-      <Sheet visible={open} onClose={() => setOpen(false)} title={t("team.invite")}>
+      <Sheet visible={open} onClose={reset} title={t("team.invite")} dirty={!!(name || email || phone) || role !== "tech" || kind !== "employee"} onSave={() => (ok ? void invite() : setNeed(true))}>
         <View style={{ gap: space[3] }}>
           <TextField type="name" value={name} onChangeText={setName} label={t("co.personName")} placeholder={t("co.personName")} icon="user" required />
           <TextField type="email" value={email} onChangeText={setEmail} label={t("co.email")} placeholder={t("co.email")} icon="mail" required />
