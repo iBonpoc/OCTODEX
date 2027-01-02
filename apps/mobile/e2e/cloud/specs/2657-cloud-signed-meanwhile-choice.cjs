@@ -5,7 +5,7 @@
  * (as the store writes them), by testID:
  * - «Что с правками?» on the card of «Профиль и настройки» opens the window (rej-choice) — «Позже» closes it, the card stays;
  * - «Сбросить» takes the card away (with «Вернуть»), nothing new on the server;
- * - «Сделать копию» destroys nothing, so no «Вернуть» (director's call D, #2674 Б1): the editor of a NEW DRAFT (/estimate/new?id=…) opens, the card goes, the copy reaches the server as a draft
+ * - «Сделать копию» destroys nothing, so no «Вернуть» (director's call D, #2674 Б1): the editor of a NEW DRAFT (/estimate/<id>) opens, the card goes, the copy reaches the server as a draft
  *   with the same client and title; the estimate the card was about is not touched.
  * The data is this run's own (rule 19, CHECKS §9 п.6): a client and a place of company A made through psql (DB_URL, as 280).
  */
@@ -62,11 +62,14 @@ exports.run = async (h, { seed, admin }) => {
   // the server as a draft with the same client; its toast has no «Вернуть» — a draft appears, nothing is lost (director's call D)
   await tid("rejected-choose-r-copy").click();
   await tid("rej-choice-copy").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
-  const copyId = new URL(p.url()).searchParams.get("id");
+  // #5571: a draft's one screen is /estimate/<id> — its editor, the kept line in it
+  await p.waitForURL((u) => /^\/estimate\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 15000 });
+  const copyId = new URL(p.url()).pathname.split("/").pop();
   // a toast is there first (else «no undo» would hold for no toast at all), and it has no «Вернуть»
   await p.getByTestId("toast-text").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("toast-undo").locator("visible=true").count()) === 0, "the copy's toast has no «Вернуть»: a draft appears, nothing is lost");
+  await tid("estimate-editor").waitFor({ timeout: 15000 });
+  await tid("estimate-editor").getByText("Nightly 2657 line", { exact: false }).first().waitFor({ timeout: 15000 });
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
   await h.go("/settings/profile");

@@ -3,7 +3,7 @@
  * the same window from «Профиль и настройки» is 2657. A card that holds the edits (`estimateEdit`, as the store writes it) is put into
  * the phone's list of refusals; by testID (rule 19):
  * - it is the top card of «Требует действия», its main step «Сделать копию…» (rejected-choose-*) opens the window (rej-choice);
- * - «Сделать копию с правками» opens the editor of a NEW DRAFT (/estimate/new?id=…), the copy reaches the server as a draft of the same
+ * - «Сделать копию с правками» opens the editor of a NEW DRAFT (/estimate/<id>), the copy reaches the server as a draft of the same
  *   client and title, and the card leaves «Требует действия».
  * A second card (r-stay) is the top one once the first has gone — the check waits for it, not for seconds.
  * The data is this run's own (rule 19, CHECKS §9 п.6): a client and a place of company A made through psql (DB_URL, as 2657).
@@ -57,8 +57,11 @@ exports.run = async (h, { seed, admin }) => {
 
   // «Сделать копию с правками»: the editor of a new draft; the copy is on the server as a draft of the same client and title
   await tid("rej-choice-copy").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
-  const copyId = new URL(p.url()).searchParams.get("id");
+  // #5571: a draft's one screen is /estimate/<id> — its editor, the kept line in it
+  await p.waitForURL((u) => /^\/estimate\/[0-9a-f-]{36}$/.test(u.pathname), { timeout: 15000 });
+  const copyId = new URL(p.url()).pathname.split("/").pop();
+  await tid("estimate-editor").waitFor({ timeout: 15000 });
+  await tid("estimate-editor").getByText("Nightly 2715 line", { exact: false }).first().waitFor({ timeout: 15000 });
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
 
