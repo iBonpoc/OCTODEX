@@ -111,8 +111,7 @@ exports.run = async (h) => {
   await drawRun(0.7);
   await openView(p);
   await pressWhenStill(tid("view-action-update"));
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  h.expect(new URL(p.url()).searchParams.get("id") === eid, "the same estimate");
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 }); // the same estimate, its one screen (#5571)
   await waitFor(async () => runsOn((await pageOf(eid, mid)) ?? { photo: { phone: { items: [] } } }) === 2, "the page now has two gutters");
   // #4338: next to the drawing the measurement has its «Materials» appendix page — one drawing page per measurement
   h.expect(((await estimate(eid)).doc.pages ?? []).filter((pg) => !String(pg.id).startsWith("gutters:materials:")).length === 1, "one drawing page per measurement");
