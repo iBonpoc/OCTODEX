@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Estimate, EstimateStatus, Role } from "../src/data/types";
-import { canEditEstimate, estimateScreen } from "../src/features/estimate/estimateScreen";
+import { canEditEstimate, estimateEditHref, estimateScreen } from "../src/features/estimate/estimateScreen";
 
 const ALL: EstimateStatus[] = ["draft", "sent", "awaiting_countersign", "approved", "declined"];
 const est = (status: EstimateStatus, x: Partial<Estimate> = {}) => ({ id: "e", status, createdBy: "office", doc: { options: [{ id: "o", name: "", lines: [] }] }, ...x }) as unknown as Estimate;
@@ -31,5 +31,10 @@ describe("which screen an estimate opens (#5571)", () => {
     expect(can).toContain("draft");
     expect(can).toContain("sent");
     for (const s of ["awaiting_countersign", "approved"] as const) expect(can, s).not.toContain(s);
+  });
+  it("where it is changed: a draft on its own address, any other in the editor over its card", () => {
+    expect(estimateEditHref({ id: "e/1", status: "draft" })).toBe("/estimate/e%2F1");
+    expect(estimateEditHref({ id: "e1", status: "draft" }, "line=a")).toBe("/estimate/e1?line=a");
+    expect(estimateEditHref({ id: "e1", status: "sent" }, "line=a")).toBe("/estimate/new?id=e1&line=a");
   });
 });

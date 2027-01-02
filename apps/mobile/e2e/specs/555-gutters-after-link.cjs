@@ -111,7 +111,10 @@ exports.run = async (h) => {
   await p.goBack();
   await tid("view-action-open").waitFor({ timeout: 8000 });
   await pressWhenStill(tid("view-action-open"));
-  // #4472 (one address of an estimate, exitStep.estimateHref): a draft or a sent one opens in the editor, a signed one — its card;
-  // the seed's EST-0006 is sent — the editor with that estimate
-  await waitFor(() => { const u = new URL(p.url()); return u.pathname === "/estimate/new" && u.searchParams.get("id") === est.id; }, `«Открыть смету» opens ${est.number} (${est.status}) in the editor`);
+  // #4472 (one address of an estimate, exitStep.estimateHref): a sent one opens in the editor, a signed one — its card, a draft — its own screen, which
+  // is its editor (#5571). The seed's EST-0006 was sent; the measurement linked to it was written into it, so it is a draft again
+  const status = (await h.db()).estimates.find((e) => e.id === est.id).status;
+  h.expect(status === "draft", `linked, the estimate is a draft again (${status})`);
+  await waitFor(() => new URL(p.url()).pathname === `/estimate/${est.id}`, `«Открыть смету» opens ${est.number} (${p.url()})`);
+  await tid("estimate-editor").waitFor({ timeout: 8000 });
 };

@@ -2,7 +2,7 @@
 import { officeEstimate } from "@/features/techPrices";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { router } from "expo-router";
+import { useEstimateGo } from "@/features/estimate/here";
 import { haptics } from "@/ui/haptics";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
@@ -30,6 +30,7 @@ export function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
+  const go = useEstimateGo();
   const doc = e.doc!;
   const [optionId, setOptionId] = useState(mainOption(doc).id);
   const [addonIds, setAddonIds] = useState<string[]>([]);
@@ -72,7 +73,7 @@ export function OnSiteSign({ e, noPriceMarks, openMarks, onActive, onLine }: { e
             notes={notes}
             canForce={issues.canForce}
             optionName={optionNameOf(doc)}
-            onEdit={isEstimateEditable(e.status) && !officeEstimate(e, { role: store.role, me: store.db.me }) ? () => router.push(`/estimate/new?id=${e.id}`) : undefined}
+            onEdit={isEstimateEditable(e.status) && !officeEstimate(e, { role: store.role, me: store.db.me }) ? () => go(`/estimate/new?id=${e.id}`) : undefined}
             onForce={() => setForce(true)}
           />
         ) : !canCountersign(store.db, store.db.me) ? (

@@ -33937,6 +33937,34 @@ select tst.ok(tst.t841_f('job', '31')::text like '%T841 mailed%' and tst.t841_f(
 select tst.ok((select h::text not like '%777700%' and h::text not like '%34200%' and h::text like '%T841 mailed%' from public.card_history('customer', tst.co_id('841', '21'), now() + interval '1 second', null, 100) h), 'T841 С10 sales on the client''s card: no sums of another''s deals');
 select tst.co_as('841', '11');
 select tst.ok((select sum((i #>> '{data,photos}')::int) = 4 from jsonb_array_elements(public.card_history('customer', tst.co_id('841', '21'), now() + interval '1 second', null, 100) -> 'items') i where i ->> 'event' = 'files'), 'T841 a photo with two links is one photo');
+-- agreed by word, signed by the client later: no status moves, the signature is told once, by his name; the sum for who sees it
+reset role; reset request.jwt.claim.sub;
+insert into public.change_orders (id, company_id, job_id, number, seq, doc, amount_cents, status) values (tst.co_id('841', 'a2'), tst.co_id('841', '01'), tst.co_id('841', '31'), 'CO-2', 2, tst.co_doc(tst.co_line('a', '1', 660066)), 660066, 'draft');
+update public.change_orders set status = 'approved', approval_method = 'manual', approved_at = now() where id = tst.co_id('841', 'a2');
+insert into public.change_order_approvals (company_id, change_order_id, decision, channel, signer_name, signature_svg, esign_consent, amount_cents) values (tst.co_id('841', '01'), tst.co_id('841', 'a2'), 'approved', 'on_site', 'T841 Late', 'M1 1', true, 660066);
+insert into public.activities (company_id, subject_type, subject_id, kind, body, meta) values (tst.co_id('841', '01'), 'job', tst.co_id('841', '31'), 'edited', 'change_order_signed', jsonb_build_object('change_order_id', tst.co_id('841', 'a2'), 'number', 'CO-2', 'amount_cents', 660066));
+-- a refund by card failed: the payment has its status back, nobody paid again; an invoice made dearer after it was sent
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, reason) select tst.co_id('841', '01'), 'payment', id, 'partially_refunded', 'succeeded', 'system', 'refund_failed' from public.payments where invoice_id = :'t841_inv';
+insert into public.history_entries (id, company_id, entity_type, entity_id, kind, changes, actor_type, started_at, at, money, of) values
+  (tst.co_id('841', 'b1'), tst.co_id('841', '01'), 'invoice', :'t841_inv', 'changed', '{}', 'system', now() + interval '1 hour', now() + interval '1 hour', false, null),
+  (tst.co_id('841', 'b2'), tst.co_id('841', '01'), 'invoice', :'t841_inv', 'changed', '{"total_cents": {"o": 331100, "n": 342000}}', 'system', now() + interval '1 hour', now() + interval '1 hour', true, tst.co_id('841', 'b1'));
+insert into public.purchase_orders (id, company_id, job_id) values (tst.co_id('841', 'c1'), tst.co_id('841', '01'), tst.co_id('841', '31'));
+-- the same client asked again: where and what
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, body, meta) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'intake', 'in', 'T841 once more', '{"service": "Repair", "address": "9 Elm St", "city": "Glendale", "event": "x"}');
+select tst.co_as('841', '11'); set role authenticated;
+select tst.ok((select count(*) = 1 and bool_and(i ->> 'actor_type' = 'customer' and i #>> '{data,name}' = 'T841 Late' and i ->> 'number' = 'CO-2' and i ->> 'cents' = '660066') from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'signed' and i ->> 'number' = 'CO-2'), 'T841 a change order signed after it was agreed by word: told');
+select tst.ok((select count(*) = 1 from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'paid'), 'T841 a failed refund is not a second payment');
+select tst.ok((select bool_and(i ->> 'cents' = '331100') from jsonb_array_elements(tst.t841_f('job', '31') -> 'items') i where i ->> 'event' = 'sent' and i ->> 'et' = 'invoice'), 'T841 an invoice sent: with the sum of that moment');
+select tst.ok((select i #>> '{data,service}' = 'Repair' and i #>> '{data,address}' = '9 Elm St' and i #>> '{data,city}' = 'Glendale' and not i -> 'data' ? 'event' from jsonb_array_elements(public.card_history('lead', tst.co_id('841', '61'), now() + interval '1 second', null, 100) -> 'items') i where i ->> 'event' = 'intake'), 'T841 asked again: where and what');
+select tst.ok(h::text like '%purchase_order%', 'T841 the card of a supplier''s order') from public.card_history('purchase_order', tst.co_id('841', 'c1')) h;
+select tst.ok(app.card_cents('69800.5') = 69801 and app.card_cents('69800') = 69800 and app.card_cents('"x"') is null and app.card_cents(null) is null and app.card_cents('1e300') is null, 'T841 a sum that is not whole cents does not take the feed down');
+select tst.co_as('841', '13');
+select tst.ok(tst.t841_f('job', '31')::text like '%CO-2%' and tst.t841_f('job', '31')::text !~ '660066|331100', 'T841 …a tech: signed, without the sum');
+select tst.ok(h::text like '%"sent"%' and h::text !~ '"cents": [0-9]|342000|331100|34200', 'T841 …the card of the invoice without a sum') from public.card_history('invoice', :'t841_inv') h;
+select tst.ok(h ->> 'total' = '0', 'T841 …nothing of a supplier''s order') from public.card_history('purchase_order', tst.co_id('841', 'c1')) h;
+select tst.co_as('841', '16');
+select tst.ok(tst.t841_f('job', '31')::text like '%CO-2%' and tst.t841_f('job', '31')::text !~ '"cents": [0-9]|660066|331100', 'T841 …sales, another''s job: the same');
+select tst.ok(h::text !~ '"cents": [0-9]|342000|331100|34200', 'T841 …and the invoice') from public.card_history('invoice', :'t841_inv') h;
 -- С10: sales, another's deal: the events without sums
 select tst.co_as('841', '16');
 select tst.ok(tst.t841_f('job', '31')::text !~ '"cents": [0-9]' and tst.t841_e('job', '31') like '%sent invoice%' and tst.t841_e('job', '31') not like '%refund%', 'T841 С10 sales, another''s job: ' || tst.t841_e('job', '31'));
@@ -33950,8 +33978,11 @@ reset role;
 -- a subcontractor: nothing
 insert into auth.users (id, email, raw_user_meta_data) values (tst.co_id('841', '17'), 'co84117@t.test', '{"full_name":"T841 sub"}');
 insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('841', '01'), tst.co_id('841', '17'), 'subcontractor', 'active');
+reset request.jwt.claim.sub;
+insert into public.visit_assignees (company_id, visit_id, user_id) values (tst.co_id('841', '01'), tst.co_id('841', '41'), tst.co_id('841', '17'));
 select tst.co_as('841', '17'); set role authenticated;
-select tst.ok(tst.t841_f('job', '31') -> 'items' = '[]', 'T841 a subcontractor: nothing');
+select tst.ok(tst.t841_f(t, x) ->> 'total' = '0', 'T841 a subcontractor sent to the visit: nothing of ' || t) from (values ('customer', '21'), ('lead', '61'), ('estimate', '71'), ('job', '31'), ('visit', '41'), ('property', '22')) v(t, x);
+select tst.ok(h ->> 'total' = '0', 'T841 …nor of the invoice') from public.card_history('invoice', :'t841_inv') h;
 reset role;
 -- an owner elsewhere, a technician here: what he reads here is a technician's
 insert into public.companies (id, name) values (tst.co_id('841', '02'), 'T841 his own');
@@ -33974,7 +34005,7 @@ select tst.co_as('841', '11'); set role authenticated;
 select tst.ok(tst.t841_f('customer', '21', true)::text like '%Said by the double%', 'T841 the merged client''s past is at the kept one');
 select tst.ok(tst.t841_f(t, x) ->> 'total' = '0' and tst.t841_f(t, x) -> 'items' = '[]', 'T841 a card that is not there: ' || t) from (values ('customer', '99'), ('job', '99'), ('nothing', '21')) v(t, x);
 reset role;
-select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T841 nobody signed in calls ' || f) from unnest(array['public.card_history(text, uuid, timestamptz, text, int, boolean)', 'app.card_scope(text, uuid)', 'app.card_in_company(text, uuid, uuid)', 'app.card_activities(uuid, text, uuid)']) f;
+select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T841 nobody signed in calls ' || f) from unnest(array['public.card_history(text, uuid, timestamptz, text, int, boolean)', 'app.card_scope(text, uuid)', 'app.card_in_company(text, uuid, uuid)', 'app.card_activities(uuid, text, uuid)', 'app.card_cents(jsonb)']) f;
 rollback;
 \echo 'T841 one feed for every card: each fact once, the roles, the pages, the notes ok'
 

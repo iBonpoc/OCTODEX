@@ -11,10 +11,11 @@
  * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
  * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
  * С7. ДАНО отправленная смета, «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
- * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА способов отправки нет, ссылка не делается, а кнопка ведёт в сравнение.
+ * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА окно отправки закрыто, ссылка не делается, открыто сравнение версий; выбрали — отправить можно.
  * С9. ДАНО курсор стоит в поле, правок нет КОГДА пришла версия ТОГДА тихая строка; вышел из поля — версия на месте.
  * С10 (стык с #5517). ДАНО раскрыта строка downspout из замера, 9 шт. КОГДА с другого устройства встала версия с 8 и строку закрывают ТОГДА окна про elbow
  *     нет (число меняли не здесь); КОГДА здесь вписали 7 — окно есть.
+ * #5571: a draft's screen is its editor, without «Готово» — what «Готово» asked there, «Отправить» asks (С6); «Готово» stays for a sent one (С7).
  * The server is put in by the browser (page.route) and shared by both contexts: it counts row_version and refuses an old base, as the real one.
  */
 const { settle } = require("../settle.cjs");
@@ -44,8 +45,9 @@ async function nineDownspouts(browser, installClock, BASE) {
     await page.goto(`${BASE}/e2e-seed`);
     await page.goto(`${BASE}/module/gutters/view?m=${encodeURIComponent(mid)}`);
     await page.getByTestId("view-action-make").locator("visible=true").first().click({ timeout: 15000 });
-    await page.waitForURL(/\/estimate\/new\?id=/, { timeout: 15000 });
-    const eid = new URL(page.url()).searchParams.get("id");
+    await page.waitForURL(/\/estimate\/(new\?id=|(?!new)[^/?]+)/, { timeout: 15000 });
+    const at = new URL(page.url());
+    const eid = at.searchParams.get("id") ?? at.pathname.split("/").pop();
     await page.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, eid], { timeout: 8000 });
     const after = (await state()).db, made = after.estimates.find((e) => e.id === eid);
     return {
@@ -253,20 +255,19 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await field("77");
     await settle(p);
     await h.shot("editor-changed");
-    await require("../estimateLine.cjs").save(h);
+    await tid("est-bar-send").click();
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
     await settle(p);
     const two = (await h.sheet().innerText()).replace(/\s+/g, " ");
-    h.expect(/\$1,260\.00/.test(two) && /\$693\.00/.test(two), `С6 «Готово» compares the two (${two})`);
+    h.expect(/\$1,260\.00/.test(two) && /\$693\.00/.test(two), `С6 «Отправить» compares the two (${two})`);
     await h.shot("editor-choice");
     // «✕» of the sheet itself: a repeated Esc would reach the editor under it («Сохранить изменения?»)
     await h.sheet().getByRole("button", { name: "Закрыть", exact: true }).locator("visible=true").last().click();
     await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
     await field("77");
     h.expect(db.doc.options[0].lines[0].quantity === "140", "С6 closed: nothing saved, the edits are here");
-    await require("../estimateLine.cjs").save(h);
+    await tid("est-bar-send").click();
     await tid("conflict-take").click({ timeout: 8000 });
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
     for (let i = 0; i < 100 && db.doc.options[0].lines[0].quantity !== "77"; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(db.doc.options[0].lines[0].quantity === "77" && db.total === 69300, `С6 «Взять»: on the server (${db.doc.options[0].lines[0].quantity}, ${db.total})`);
 
@@ -301,7 +302,7 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     await first(150);
     await p.waitForFunction(() => Object.values(localStorage).some((v) => /"quantity":"150"/.test(v)), null, { timeout: 30000 });
     await tid("est-loss-go").click();
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 8000 });
+    await p.getByTestId("ue-save").waitFor({ state: "detached", timeout: 8000 });
     await emptied(p);
     await settle(p);
     Object.assign(db, { status: "draft", sentAt: null });
@@ -316,25 +317,16 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     [bump, links] = [160, 0];
     await (await box("150")).fill("51");
     await tid("est-bar-send").click();
-    await tid("send-changed").waitFor({ timeout: 20000 });
+    // the send goes, the two versions are compared first: no way to send the one not seen here, no link of it
+    await tid("estimate-conflict").waitFor({ timeout: 20000 });
     await settle(p);
-    h.expect(links === 0 && (await p.getByTestId("send-copy").locator("visible=true").count()) === 0, `С8 no way to send, no link made (${links})`);
-    await h.shot("send-changed");
-    // iOS shows no window over one that is still leaving
-    await p.evaluate(() => {
-      window.e2eBoth = false;
-      const has = (x) => !!document.querySelector(`[data-testid="${x}"]`);
-      new MutationObserver(() => { if (has("estimate-conflict") && has("send-changed")) window.e2eBoth = true; }).observe(document.body, { childList: true, subtree: true });
-    });
-    await tid("send-changed-go").click();
-    await tid("estimate-conflict").waitFor({ timeout: 8000 });
-    h.expect(!(await p.evaluate(() => window.e2eBoth)), "С8 the two versions open once «Отправить» has gone");
-    await settle(p);
+    h.expect((await p.getByTestId("send-copy").locator("visible=true").count()) === 0 && links === 0, `С8 no way to send, no link made when the server refused the save (${links})`);
     const held = (await h.sheet().innerText()).replace(/\s+/g, " ");
     h.expect(/\$1,440\.00/.test(held) && /\$459\.00/.test(held), `С8 the two versions (${held})`);
+    await h.shot("send-changed");
     await tid("conflict-keep").click();
     await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
-    await tid("est-send").click();
+    await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
     await tid("send-copy").waitFor({ timeout: 20000 });
     for (let i = 0; i < 50 && !links; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
     h.expect(links === 1 && (await p.getByTestId("send-changed").count()) === 0, `С8 chosen: it can be sent (${links})`);

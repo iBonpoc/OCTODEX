@@ -24,7 +24,7 @@ exports.run = async (h) => {
   }, { k: DB_KEY, id: EID });
 
   await h.go(`/estimate/${EID}`);
-  await tid("est-send").first().click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   h.expect((await est())?.status === "draft", "a draft before the press");
   // #3388 (mockup #3429): what the client gets is shown before the press; the ways are rows «SMS · phone»
