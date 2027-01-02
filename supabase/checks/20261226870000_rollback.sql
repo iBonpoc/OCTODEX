@@ -1,5 +1,5 @@
--- #5482: the way back from migration 20261226870000. Only the items that still have exactly what it wrote: one changed by a person since is his. What came
--- back is taken off the list, so a second run never undoes what a person set later. The client's price follows by t32. Drafts are counted again by the
+-- #5482: the way back from migration 20261226870000. Only the items that still have exactly what it wrote: one changed by a person since is his. Run it
+-- once: what came back is taken off the list and a second run leaves it alone; what did not come back stays on the list (said at the end). The client's price follows by t32. Drafts are counted again by the
 -- app (#5461). At the end: what did NOT come back (changed since, or its supplier has a tax, which the server keeps on his items: t13).
 begin;
 do $$
