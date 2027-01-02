@@ -7,7 +7,7 @@ def via(s,n=3):
     x=list(dict.fromkeys((f+' → ' if f!='карточка' else '')+e for f,e,_ in s));return '; '.join(x[:n]).replace('|','/')+(f' и ещё {len(x)-n}' if len(x)>n else '')
 def back(s):
     bad=sorted({b for _,_,b in s if 'туда же' not in b or 'не та же' in b});return 'туда, откуда пришёл' if not bad else '; '.join(bad[:3])+('' if len(bad)<4 else f' и ещё {len(bad)-3}')
-T=open(__file__.replace('links.py','svyazi.head.md')).read().rstrip()+'\n\n'
+T=open(__file__.replace('links.py','svyazi.head.txt')).read().rstrip()+'\n\n'
 T+='## 2. Переходы между карточками\nЧто снято нажатием. «Обратно» — есть ли на той карточке переход сюда.\n\n| Из | В | Через что | «Назад» ведёт | Обратно |\n|---|---|---|---|---|\n'
 for a in C:
     for b in C:
