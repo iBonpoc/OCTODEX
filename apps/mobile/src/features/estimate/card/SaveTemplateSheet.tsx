@@ -33,7 +33,7 @@ export function SaveTemplateSheet({ e, onClose, visible, onExited }: { e: Estima
     onClose();
   };
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("est.tpl.saveAs")}>
+    <Sheet visible={visible} onExited={onExited} onClose={() => { setName(e.title); onClose(); }} title={t("est.tpl.saveAs")} dirty={!done && name !== e.title} onSave={name.trim() ? save : undefined}>
       <View testID="est-tpl-save-sheet" style={{ gap: space[3] }}>
         <T v="caption" tone="mut">{t("est.tpl.saveHint")}</T>
         <View testID="est-tpl-save-name">
