@@ -139,7 +139,9 @@ function describe(snap, url) {
 fs.mkdirSync(OUT, { recursive: true });
 let S = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : null;
 if (!S) S = { queue: ROOTS.map(([section, url], i) => ({ section, si: i, root: url, path: [], from: null })), states: [], sigs: {}, claimed: {}, found: {}, rows: [], bytes: 0, seconds: 0, stopped: "" };
-const save = (running) => { fs.writeFileSync(`${STATE}.tmp`, JSON.stringify({ ...S, queue: [...running, ...S.queue] })); fs.renameSync(`${STATE}.tmp`, STATE); };
+const save = (running) => { fs.writeFileSync(`${STATE}.tmp`, JSON.stringify({ ...S, queue: [...running, ...S.queue] })); fs.renameSync(`${STATE}.tmp`, STATE); writeMap(); };
+const CARDS = [/^\/client\/:id/, /^\/module\/gutters/, /^\/lead\/:id/, /^\/estimate\/:id/, /^\/job\/:id/];
+const rank = (t) => { if (!t.from) return -1; const i = CARDS.findIndex((re) => re.test(S.states[t.from - 1].route)); return i < 0 ? CARDS.length : i; };
 const rootUrls = new Set(ROOTS.map(([, u]) => u.split("?")[0]));
 
 async function crawl() {
@@ -282,7 +284,7 @@ async function crawl() {
     let best = 0;
     for (let i = 1; i < S.queue.length; i++) {
       const a = S.queue[i], b = S.queue[best];
-      if (a.path.length < b.path.length || (a.path.length === b.path.length && a.si < b.si)) best = i;
+      if (rank(a) - rank(b) < 0 || (rank(a) === rank(b) && a.path.length < b.path.length)) best = i;
     }
     return S.queue.splice(best, 1)[0];
   };
@@ -299,7 +301,7 @@ async function crawl() {
       }
       if (!task) task = take();
       if (!task) { if (!running.size) break; await new Promise((r) => setTimeout(r, 500)); continue; }
-      const kk = task.path.length ? task.path.at(-1).k : "";
+      const kk = task.path.length ? (rank(task) < CARDS.length ? `${S.states[task.from - 1].route}|` : "") + task.path.at(-1).k : "";
       const hist = kk ? ((S.k ||= {})[kk] ||= { n: 0, fresh: 0 }) : null;
       if (hist && (hist.n >= 8 || (hist.n >= 3 && !hist.fresh))) {
         const g = S.found[task.ck];
@@ -385,11 +387,17 @@ function parseCsv(s) {
   return out.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-function report() {
+function writeMap() {
   const st = (id) => S.states[id - 1];
   const name = (id) => (id ? `${st(id).route}${st(id).window ? ` · ${st(id).window}` : ""}` : "");
   fs.writeFileSync(path.join(OUT, "map.csv"), csv([["откуда №", "откуда", "что нажато", "testID", "что открылось №", "что открылось", "итог", "снимок", "глубина", "раздел"],
     ...S.rows.map((r) => [r.from || "", name(r.from), r.what, r.tid, r.to || "", r.to ? name(r.to) : "", r.result, r.to ? st(r.to).file : "", r.depth, r.section])]));
+}
+
+function report() {
+  const st = (id) => S.states[id - 1];
+  const name = (id) => (id ? `${st(id).route}${st(id).window ? ` · ${st(id).window}` : ""}` : "");
+  writeMap();
 
   const found = Object.values(S.found);
   const byStatus = {};

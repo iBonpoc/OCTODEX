@@ -479,8 +479,8 @@ features/client/ClientSheets.tsx:334,Button,«Сохранить»,надпис�
 features/client/DocLanguageField.tsx:30,SelectField.items,auto,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/DocLanguageField.tsx:30,SelectField.items,DOC_LANG_LABEL[k],,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/PropertySections.tsx:51,Button,«Люди объекта»,надпись «Люди объекта»,виден,0921.png,/property/:id,
-features/client/PropertySheets.tsx:106,SelectField.items,«Любой»,надпись «Любой»,виден,0922.png,/client/:id · Новый объект,
-features/client/PropertySheets.tsx:106,SelectField.items,t(`prop.kind.${k}` as DictKey),надпись «Любой»,виден,0922.png,/client/:id · Новый объект,
+features/client/PropertySheets.tsx:106,SelectField.items,«Любой»,надпись «Любой»,нажат,1164.png,/client/:id · Новый объект > Любой > Любой,
+features/client/PropertySheets.tsx:106,SelectField.items,t(`prop.kind.${k}` as DictKey),надпись «Любой»,нажат,1164.png,/client/:id · Новый объект > Любой > Любой,
 features/client/PropertySheets.tsx:109,Button,«Сохранить»,надпись «Сохранить»,нажат,0938.png,/client/:id,
 features/client/PropertySheets.tsx:150,Button,«Сохранить»,надпись «Сохранить»,нажат,0938.png,/client/:id,
 features/client/PropertySheets.tsx:177,OptionRows.items,"p.name || ""—""",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -493,7 +493,7 @@ features/comms/CallSheet.tsx:104,ChoiceChips.items,p.name,,не найден,,,"
 features/comms/CallSheet.tsx:109,ChoiceChips.items,«Мы звонили»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/comms/CallSheet.tsx:109,ChoiceChips.items,«Клиент звонил — не взяли»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/comms/CallSheet.tsx:115,ChoiceChips.items,t(CALL_OUTCOME[o].label),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/comms/CallSheet.tsx:125,Button,«Сохранить звонок»,надпись «Сохранить звонок»,виден,0373.png,/client/:id · Записать звонок,
+features/comms/CallSheet.tsx:125,Button,«Сохранить звонок»,надпись «Сохранить звонок»,нажат,1168.png,/client/:id,
 features/comms/CommsScreen.tsx:62,FilterBar.items,«Все»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/comms/CommsScreen.tsx:72,Button,«Записать звонок»,надпись «Записать звонок»,нажат,0962.png,/job/:id?tab=money · Записать звонок,
 features/comms/CommsScreen.tsx:100,GroupRow.actions,«Позвонить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -520,7 +520,7 @@ features/ContractStatement.tsx:267,ButtonPair,Выставить остаток 
 features/ContractStatement.tsx:270,ButtonPair.main,«Выставить остаток {amount}»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/ContractStatement.tsx:299,Segmented.items,«Процент»,надпись «Сумма»,нажат,0384.png,/job/:id,
 features/ContractStatement.tsx:300,Segmented.items,«Сумма»,надпись «Сумма»,нажат,0384.png,/job/:id,
-features/ContractStatement.tsx:317,Button,«Выставить счёт»,testID statement-progress-issue,виден,0499.png,/estimate/:id · Счёт на этап,
+features/ContractStatement.tsx:317,Button,«Выставить счёт»,testID statement-progress-issue,нажат,1114.png,/estimate/:id,
 features/CrashScreen.tsx:35,Button,«Повторить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/CrashScreen.tsx:38,Button,«Перезапустить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/DatePick.tsx:73,IconButton,«Предыдущий месяц»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -528,24 +528,24 @@ features/DatePick.tsx:78,IconButton,«Следующий месяц»,,не на
 features/DatePick.tsx:95,Press,words,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/DemoBadgeView.tsx:24,Press,«Демо · данные только на этом устройстве» / «Войти или создать компанию»,надпись «Демо · данные только на этом устройстве»,нажат,0021.png,/auth/sign-in,
 features/estimate/card/ModuleNoteCard.tsx:37,Button,t(btn.labelKey),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/estimate/card/SaveTemplateSheet.tsx:44,Button,«Сохранить как шаблон»,надпись «Сохранить как шаблон»,виден,0482.png,/estimate/:id · Почта > Почта,
+features/estimate/card/SaveTemplateSheet.tsx:44,Button,«Сохранить как шаблон»,надпись «Сохранить как шаблон»,нажат,1095.png,/estimate/:id · Сохранить как шаблон,
 features/estimate/card/SignedParts.tsx:70,ActionRow,«Ещё один выезд»,testID est-visit-another,нажат,0496.png,/job/schedule · Мастер,
 features/estimate/card/SignedParts.tsx:108,Button,«Запланировать работу»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/card/SignedParts.tsx:117,Button,«Ещё один выезд»,надпись «Ещё один выезд»,нажат,0496.png,/job/schedule · Мастер,
-features/estimate/DrawingPagePick.tsx:57,Button,«Готово»,надпись «Готово»,виден,0477.png,/estimate/new,
+features/estimate/DrawingPagePick.tsx:57,Button,«Готово»,надпись «Готово»,нажат,0118.png,/estimate/:id,
 features/estimate/DrawingPagePick.tsx:62,ChoiceList.items,t(word(k)),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/DrawingPagePick.tsx:70,Segmented.items,t(`dp5576.source.${k}` as DictKey),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/DrawingPagePick.tsx:90,StatusNote.action,t(why.action.labelKey),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:1271,Banner.action,«Выбрать»,надпись «Выбрать»,виден,0996.png,/estimate/new · Из каталога,
-features/estimate/EstimateBuilder.tsx:1281,Banner.action,«Исправить»,надпись «Исправить»,виден,0485.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:1281,Banner.action,«Исправить»,надпись «Исправить»,нажат,1101.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:1413,подтверждение,«Назад»,надпись «Назад»,нажат,0094.png,/lead/:id,
 features/estimate/EstimateBuilder.tsx:1413,подтверждение,«Сбросить правки»,надпись «Назад»,нажат,0094.png,/lead/:id,
 features/estimate/EstimateBuilder.tsx:1424,подтверждение,«Продолжить правку»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:1424,подтверждение,«Отменить изменения»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:1439,подтверждение,«Отмена»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:1439,подтверждение,«Вернуть как было»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:1468,подтверждение,«Отмена»,надпись «Удалить»,виден,0477.png,/estimate/new,
-features/estimate/EstimateBuilder.tsx:1468,подтверждение,«Удалить»,надпись «Удалить»,виден,0477.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:1468,подтверждение,«Отмена»,надпись «Удалить»,нажат,1082.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:1468,подтверждение,«Удалить»,надпись «Удалить»,нажат,1082.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:1496,подтверждение,«Сохранить»,надпись «Сохранить»,виден,0715.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:1496,подтверждение,«Отменить изменения»,надпись «Сохранить»,виден,0715.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:1496,подтверждение,«Продолжить правку»,надпись «Сохранить»,виден,0715.png,/estimate/new,
@@ -564,11 +564,11 @@ features/estimate/EstimateBuilder.tsx:1886,подтверждение,«Сдел
 features/estimate/EstimateBuilder.tsx:1887,подтверждение,«Сбросить правки»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:1888,подтверждение,«Оставить черновик»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2008,MainStep.main,«Из каталога» / «Новая позиция»,надпись «Из каталога»,нажат,0996.png,/estimate/new · Из каталога,
-features/estimate/EstimateBuilder.tsx:2010,MainStep.main,«Отправить»,надпись «Отправить»,виден,0477.png,/estimate/new,
-features/estimate/EstimateBuilder.tsx:2011,MainStep.main,«Отправить снова»,надпись «Отправить снова»,виден,0477.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2010,MainStep.main,«Отправить»,надпись «Отправить»,нажат,1093.png,/estimate/:id · Отправить клиенту,
+features/estimate/EstimateBuilder.tsx:2011,MainStep.main,«Отправить снова»,надпись «Отправить снова»,нажат,1093.png,/estimate/:id · Отправить клиенту,
 features/estimate/EstimateBuilder.tsx:2038,Screen.footer,«Добавить»,надпись «Добавить»,нажат,0997.png,/estimate/new,
-features/estimate/EstimateBuilder.tsx:2040,Menu.items,«Новая позиция в «{name}»» / «Позиция»,надпись «Новая позиция в «{name}»,виден,0477.png,/estimate/new,
-features/estimate/EstimateBuilder.tsx:2041,Menu.items,«Из каталога в «{name}»» / «Каталог»,надпись «Из каталога в «{name}»,виден,0477.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2040,Menu.items,«Новая позиция в «{name}»» / «Позиция»,надпись «Новая позиция в «{name}»,нажат,1079.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2041,Menu.items,«Из каталога в «{name}»» / «Каталог»,надпись «Из каталога в «{name}»,нажат,0996.png,/estimate/new · Из каталога,
 features/estimate/EstimateBuilder.tsx:2042,Menu.items,«Раздел»,надпись «Раздел»,нажат,0997.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:2043,Menu.items,«Шаблон»,надпись «Шаблон»,нажат,0611.png,/estimate/new · С чего начать?,
 features/estimate/EstimateBuilder.tsx:2060,MainStep,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -590,10 +590,10 @@ features/estimate/EstimateBuilder.tsx:2144,MoreButton.items,«Вернуть к�
 features/estimate/EstimateBuilder.tsx:2180,MoreButton,«Действия со сметой»,testID est-menu,виден,0322.png,/estimate/new · Клиент,
 features/estimate/EstimateBuilder.tsx:2203,Button,«Сбросить правки»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2215,Banner.action,«Что сделать»,надпись «Что сделать»,виден,1002.png,/estimate/new · Примечания,
-features/estimate/EstimateBuilder.tsx:2236,HelpButton,«Правки с момента открытия»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/estimate/EstimateBuilder.tsx:2236,HelpButton,«Правки с момента открытия»,testID k1-unsaved-help,виден,1079.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:2255,Button,«Начать заново»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2283,StatusNote.action,«Позвонить в офис»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2499,Button,«Считать на всю сумму…»,надпись «Считать на всю сумму…»,виден,0485.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2499,Button,«Считать на всю сумму…»,надпись «Считать на всю сумму…»,нажат,1103.png,/estimate/new · Налог будет считаться на всю сумму,
 features/estimate/EstimateBuilder.tsx:2557,Button,«Сохранить шаблон»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2582,Button,«Открыть каталог»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2597,PickerSheet.items,«Очистить позицию»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -602,20 +602,20 @@ features/estimate/EstimateBuilder.tsx:2618,PickerSheet.items,«Выше»,,не 
 features/estimate/EstimateBuilder.tsx:2619,PickerSheet.items,«Ниже»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2624,PickerSheet.items,parent ? `${secTitle(parent)} > ${secTitle(x)}` : secTitle(x),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2626,PickerSheet.items,«Без раздела»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2645,ButtonPair,Пересчитать / Не менять,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2647,ButtonPair.main,«Пересчитать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2648,ButtonPair.second,«Не менять»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2661,Button,«Удалить»,надпись «Удалить»,виден,0477.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2645,ButtonPair,Пересчитать / Не менять,надпись «Пересчитать»,виден,1103.png,/estimate/new · Налог будет считаться на всю сумму,
+features/estimate/EstimateBuilder.tsx:2647,ButtonPair.main,«Пересчитать»,надпись «Пересчитать»,виден,1103.png,/estimate/new · Налог будет считаться на всю сумму,
+features/estimate/EstimateBuilder.tsx:2648,ButtonPair.second,«Не менять»,надпись «Не менять»,виден,1103.png,/estimate/new · Налог будет считаться на всю сумму,
+features/estimate/EstimateBuilder.tsx:2661,Button,«Удалить»,надпись «Удалить»,нажат,1082.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:2664,Button,«Отмена»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/LineRow.tsx:384,Press,said,testID est-line-${l.id},виден,0477.png,/estimate/new,
-features/estimate/LineRow.tsx:418,SelectField.items,u,testID est-line-${l.id},виден,0477.png,/estimate/new,
+features/estimate/LineRow.tsx:384,Press,said,testID est-line-${l.id},нажат,0479.png,/estimate/new,
+features/estimate/LineRow.tsx:418,SelectField.items,u,testID est-line-${l.id},нажат,0479.png,/estimate/new,
 features/estimate/LineRow.tsx:431,Press,«Свернуть» / «Без названия» / «Скрыто от клиента»,testID est-head-${l.id},виден,0477.png,/estimate/new,
-features/estimate/LineRow.tsx:445,IconButton,META[k].label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/estimate/LineRow.tsx:445,IconButton,META[k].label,надпись «Скрыть можно позицию с ценой $0»,виден,1081.png,/estimate/new,
 features/estimate/LineRow.tsx:450,IconButton,«Удалить позицию»,надпись «Удалить позицию»,нажат,0169.png,/catalog/kit-railing,
 features/estimate/LineRow.tsx:485,Button,«Взять {now}»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/LineRow.tsx:488,Button,«Оставить {was}»,надпись «Оставить {was}»,нажат,0578.png,/catalog/cat-tile-sqft,
-features/estimate/LineRow.tsx:532,SelectField.items,t(`ue.group.${g}` as DictKey),testID est-kind-${l.id},виден,0477.png,/estimate/new,
-features/estimate/LineRow.tsx:555,ActionRow,«Открыть в каталоге»,надпись «Открыть в каталоге»,виден,0477.png,/estimate/new,
+features/estimate/LineRow.tsx:532,SelectField.items,t(`ue.group.${g}` as DictKey),testID est-kind-${l.id},нажат,1084.png,/estimate/new · Услуги > Услуги,
+features/estimate/LineRow.tsx:555,ActionRow,«Открыть в каталоге»,надпись «Открыть в каталоге»,нажат,1086.png,/catalog/cat-haul,
 features/estimate/LinkedQtySheet.tsx:37,ButtonPair,Изменить / Оставить,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/LinkedQtySheet.tsx:41,ButtonPair.main,«Изменить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/LinkedQtySheet.tsx:42,ButtonPair.second,«Оставить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -627,18 +627,18 @@ features/estimate/OptionsCard.tsx:121,HelpButton,«Как работают ва�
 features/estimate/OptionsCard.tsx:148,GroupRow.actions,«Вариант «{name}»»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/OptionsCard.tsx:165,Button,«Добавить вариант»,надпись «Добавить вариант»,виден,1005.png,/estimate/new · Добавить вариант > Добавить вариант,
 features/estimate/OptionsCard.tsx:190,Button,«Понятно»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/OptionsCard.tsx:199,Button,«Готово»,надпись «Готово»,виден,0477.png,/estimate/new,
-features/estimate/SectionHeader.tsx:71,Menu.items,«Переименовать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/SectionHeader.tsx:73,Menu.items,«Добавить подраздел»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/estimate/OptionsCard.tsx:199,Button,«Готово»,надпись «Готово»,нажат,0118.png,/estimate/:id,
+features/estimate/SectionHeader.tsx:71,Menu.items,«Переименовать»,надпись «Переименовать»,виден,1077.png,/estimate/new · Переименовать > Переименовать,
+features/estimate/SectionHeader.tsx:73,Menu.items,«Добавить подраздел»,надпись «Добавить подраздел»,виден,1077.png,/estimate/new · Переименовать > Переименовать,
 features/estimate/SectionHeader.tsx:76,Menu.items,«Удалить раздел»,testID est-section-${s.id},виден,0477.png,/estimate/new,
-features/estimate/SectionHeader.tsx:105,IconButton,«Действия с разделом»,надпись «Действия с разделом»,виден,0477.png,/estimate/new,
-features/estimate/SectionHeader.tsx:154,IconButton,«Действия с разделом»,надпись «Действия с разделом»,виден,0477.png,/estimate/new,
+features/estimate/SectionHeader.tsx:105,IconButton,«Действия с разделом»,надпись «Действия с разделом»,нажат,1077.png,/estimate/new · Переименовать > Переименовать,
+features/estimate/SectionHeader.tsx:154,IconButton,«Действия с разделом»,надпись «Действия с разделом»,нажат,1077.png,/estimate/new · Переименовать > Переименовать,
 features/estimate/SectionHeader.tsx:162,Menu.items,«Назвать раздел»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/send/SendCheck.tsx:68,Button,t(n.action.labelKey),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/send/SendCheck.tsx:81,ButtonPair,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/send/SendSheet.tsx:151,ActionList.items,«SMS»,надпись «SMS»,нажат,0118.png,/estimate/:id,
-features/estimate/send/SendSheet.tsx:152,ActionList.items,«Email»,надпись «Email»,виден,0483.png,/estimate/:id · Отправить клиенту,
-features/estimate/send/SendSheet.tsx:153,ActionList.items,«Скопировать ссылку»,надпись «Скопировать ссылку»,виден,0483.png,/estimate/:id · Отправить клиенту,
+features/estimate/send/SendSheet.tsx:152,ActionList.items,«Email»,надпись «Email»,нажат,1099.png,/estimate/:id,
+features/estimate/send/SendSheet.tsx:153,ActionList.items,«Скопировать ссылку»,надпись «Скопировать ссылку»,нажат,1100.png,/estimate/:id,
 features/estimate/send/SendSheet.tsx:192,StatusNote.action,t(n.action.labelKey),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/send/SendSheet.tsx:202,StatusNote.action,«Изменить»,надпись «Изменить»,нажат,0481.png,/estimate/new,
 features/estimate/send/SendSheet.tsx:220,StatusNote.action,«Открыть правки»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -646,7 +646,7 @@ features/estimate/sign/CountersignCard.tsx:62,Button,«Подписать сох
 features/estimate/sign/CountersignCard.tsx:100,Button,«Не подписывать — изменить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/sign/CountersignCard.tsx:101,Button,«Отказать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/TotalsBreakdown.tsx:62,Press,"`${label}, ${docMoney(cents)}`",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/estimate/TotalsBreakdown.tsx:89,HelpButton,«Только для вас»,testID est-own-help,виден,0477.png,/estimate/new,
+features/estimate/TotalsBreakdown.tsx:89,HelpButton,«Только для вас»,testID est-own-help,нажат,1089.png,/estimate/new · Только для вас,
 features/estimate/UnsentEdits.tsx:57,StatusNote.action,«Продолжить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/UnsentEdits.tsx:61,Banner.action,«Продолжить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/EstimateCard.tsx:102,IconButton,«Действия со сметой»,надпись «Действия со сметой»,нажат,1005.png,/estimate/new · Добавить вариант > Добавить вариант,
@@ -655,9 +655,9 @@ features/EstimateCard.tsx:169,Banner.action,t(n.labelKey),,не найден,,,"
 features/EstimateCard.tsx:214,HelpButton,«Депозит к оплате»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/EstimateCard.tsx:222,Button,«Записать депозит»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/EstimateCard.tsx:241,Menu.items,l,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/EstimateCard.tsx:425,ObjectScreen.more,label,надпись «Почта»,виден,0482.png,/estimate/:id · Почта > Почта,
-features/EstimateCard.tsx:427,ObjectScreen.more,«Почта»,надпись «Почта»,виден,0482.png,/estimate/:id · Почта > Почта,
-features/EstimateCard.tsx:429,ObjectScreen.more,«Скопировать ссылку»,надпись «Скопировать ссылку»,виден,0483.png,/estimate/:id · Отправить клиенту,
+features/EstimateCard.tsx:425,ObjectScreen.more,label,надпись «Почта»,нажат,0118.png,/estimate/:id,
+features/EstimateCard.tsx:427,ObjectScreen.more,«Почта»,надпись «Почта»,нажат,0118.png,/estimate/:id,
+features/EstimateCard.tsx:429,ObjectScreen.more,«Скопировать ссылку»,надпись «Скопировать ссылку»,нажат,1100.png,/estimate/:id,
 features/EstimateCard.tsx:431,ObjectScreen.more,«Изменить заказ»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/EstimateCard.tsx:432,ObjectScreen.more,«Не подписывать — изменить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/EstimateCard.tsx:432,ObjectScreen.more,«Отказать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -829,12 +829,12 @@ features/NotesBlock.tsx:138,Menu.items,«Открепить» / «Закрепи
 features/NotesBlock.tsx:139,Menu.items,«Удалить заметку»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/notices.tsx:138,GroupRow.actions,«Позвонить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/notices.tsx:161,Button,«Понятно»,надпись «Уведомления»,нажат,0317.png,/notifications · Уведомления,
-features/objectFold/ObjectFold.tsx:93,Menu.items,«Телефон»,надпись «Телефон»,виден,0483.png,/estimate/:id · Отправить клиенту,
-features/objectFold/ObjectFold.tsx:94,Menu.items,«Email»,надпись «Email»,виден,0483.png,/estimate/:id · Отправить клиенту,
+features/objectFold/ObjectFold.tsx:93,Menu.items,«Телефон»,надпись «Телефон»,виден,1079.png,/estimate/new,
+features/objectFold/ObjectFold.tsx:94,Menu.items,«Email»,надпись «Email»,нажат,1099.png,/estimate/:id,
 features/objectFold/ObjectFold.tsx:95,Menu.items,«Контактное лицо»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/objectFold/ObjectFold.tsx:113,GroupRow.actions,«Позвонить»,надпись «Позвонить»,нажат,0003.png,/invoice,
 features/objectFold/ObjectFold.tsx:114,GroupRow.actions,«SMS»,надпись «SMS»,нажат,0392.png,/invoice · Отправили?,
-features/objectFold/ObjectFold.tsx:126,GroupRow.actions,«Почта»,надпись «Почта»,виден,0482.png,/estimate/:id · Почта > Почта,
+features/objectFold/ObjectFold.tsx:126,GroupRow.actions,«Почта»,надпись «Почта»,нажат,0118.png,/estimate/:id,
 features/objectFold/ObjectFold.tsx:142,GroupRow.actions,«Позвонить»,надпись «Позвонить»,нажат,0003.png,/invoice,
 features/objectFold/ObjectFold.tsx:143,GroupRow.actions,«SMS»,надпись «SMS»,нажат,0392.png,/invoice · Отправили?,
 features/objectFold/ObjectFold.tsx:165,GroupRow.actions,«Маршрут»,надпись «Маршрут»,нажат,0118.png,/estimate/:id,
@@ -893,17 +893,17 @@ features/PoSendSheet.tsx:164,ButtonPair.second,«Нет»,,не найден,,,"
 features/PoSendSheet.tsx:177,StatusNote.action,«Открыть заказ»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/PoSendSheet.tsx:185,StatusNote.action,«Открыть поставщика»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/PushSettings.tsx:86,Button,«Открыть настройки телефона»,,не найден,,,адрес не достигнут обходом
-features/QuickPriceSheet.tsx:101,ButtonPair,Сохранить / Продолжить,надпись «Сохранить»,нажат,0314.png,/company/documents,
+features/QuickPriceSheet.tsx:101,ButtonPair,Сохранить / Продолжить,testID qp-series,виден,1213.png,/module/gutters/prices · Цена,
 features/QuickPriceSheet.tsx:104,ButtonPair.second,«Сохранить»,надпись «Сохранить»,нажат,0314.png,/company/documents,
 features/QuickPriceSheet.tsx:105,ButtonPair.main,«Продолжить»,надпись «Продолжить»,нажат,0197.png,/company/brand,
-features/QuickPriceSheet.tsx:109,ButtonPair,Сохранить цену / Открыть позицию,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/QuickPriceSheet.tsx:111,ButtonPair.main,«Сохранить цену»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/QuickPriceSheet.tsx:112,ButtonPair.second,«Открыть позицию»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/QuickPriceSheet.tsx:109,ButtonPair,Сохранить цену / Открыть позицию,надпись «Сохранить цену»,виден,1214.png,/module/gutters/prices · Цена,
+features/QuickPriceSheet.tsx:111,ButtonPair.main,«Сохранить цену»,надпись «Сохранить цену»,виден,1214.png,/module/gutters/prices · Цена,
+features/QuickPriceSheet.tsx:112,ButtonPair.second,«Открыть позицию»,надпись «Открыть позицию»,виден,1214.png,/module/gutters/prices · Цена,
 features/RelatedBlock.tsx:100,Button,shown,testID related-${l.kind},нажат,0606.png,/job/:id,
 features/RelatedBlock.tsx:103,Button,`${action.label} ›`,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/ServiceCategoryPicker.tsx:65,SelectField.items,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/ServiceCategoryPicker.tsx:93,OptionRows.items,"categoryLabel(c, t)",надпись «Без направления»,виден,0474.png,/estimate/:id · Сведения,
-features/ServiceCategoryPicker.tsx:93,OptionRows.items,«Без направления»,надпись «Без направления»,виден,0474.png,/estimate/:id · Сведения,
+features/ServiceCategoryPicker.tsx:93,OptionRows.items,"categoryLabel(c, t)",надпись «Без направления»,нажат,0768.png,/lead/:id · Направление,
+features/ServiceCategoryPicker.tsx:93,OptionRows.items,«Без направления»,надпись «Без направления»,нажат,0768.png,/lead/:id · Направление,
 features/ServiceCategoryPicker.tsx:135,ChoiceChips.items,t(`trade.${k}` as DictKey),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/ServiceCategoryPicker.tsx:142,Button,«Добавить»,testID dir-add,виден,0204.png,/company/trades,
 features/ServiceCategoryPicker.tsx:175,ListCard.action,«Вернуть»,надпись «Вернуть»,нажат,0704.png,/estimate/signature · Ваша подпись за компанию,
@@ -912,7 +912,7 @@ features/ServiceCategoryPicker.tsx:221,Button,«Выше»,надпись «Вы
 features/ServiceCategoryPicker.tsx:222,Button,«Ниже»,надпись «Ниже»,виден,0661.png,/company/trades · Хендимен,
 features/ServiceCategoryPicker.tsx:224,Button,«В архив»,надпись «В архив»,виден,0661.png,/company/trades · Хендимен,
 features/SetupCards.tsx:55,Button,«Скрыть»,testID setup-hide,нажат,0036.png,/today,
-features/sheets.tsx:55,OptionRows.items,m.name,надпись «Свободен»,виден,0496.png,/job/schedule · Мастер,
+features/sheets.tsx:55,OptionRows.items,m.name,надпись «Свободен»,нажат,1109.png,/job/schedule · Мастер,
 features/sheets.tsx:61,ButtonPair,Сохранить / Снять всех,надпись «Сохранить»,нажат,0938.png,/client/:id,
 features/sheets.tsx:62,ButtonPair.main,«Сохранить»,надпись «Сохранить»,нажат,0938.png,/client/:id,
 features/sheets.tsx:63,ButtonPair.second,«Снять всех»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -922,7 +922,7 @@ features/showcase/Brand.tsx:129,Button,«Проиграть»,,не найден
 features/showcase/Buttons.tsx:103,Button,"«Улица Очень Длинного Названия 1234, город»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Buttons.tsx:104,IconButton,«Photo»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Buttons.tsx:113,Button,«Kevin Brooks»,надпись «Kevin Brooks»,нажат,0088.png,/lead/:id,
-features/showcase/Buttons.tsx:114,Button,«Привязать»,надпись «к клиенту»,виден,0113.png,/tasks,
+features/showcase/Buttons.tsx:114,Button,«Привязать»,надпись «Привязать»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 features/showcase/Buttons.tsx:121,Button,«Готово»,надпись «Готово»,нажат,0001.png,/plan,
 features/showcase/Buttons.tsx:129,Button,"«Отправить (ответ через 1,5 с)»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Buttons.tsx:136,Button,«Вопрос «Сохранить изменения?»»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -963,7 +963,7 @@ features/showcase/Buttons.tsx:226,Button,«Цены и прайс»,надпис
 features/showcase/Buttons.tsx:227,Button,«Шаблоны»,надпись «Шаблоны»,нажат,0208.png,/estimate/templates,
 features/showcase/Buttons.tsx:228,Button,«Подключить»,надпись «Подключить»,виден,0204.png,/company/trades,
 features/showcase/Buttons.tsx:231,Button,«Подключить»,надпись «Подключить»,виден,0204.png,/company/trades,
-features/showcase/Buttons.tsx:239,ActionRow,«Открыть в каталоге»,надпись «Открыть в каталоге»,виден,0477.png,/estimate/new,
+features/showcase/Buttons.tsx:239,ActionRow,«Открыть в каталоге»,надпись «Открыть в каталоге»,нажат,1086.png,/catalog/cat-haul,
 features/showcase/Buttons.tsx:242,ActionRow,«Изменить заказ»,надпись «Изменить заказ»,нажат,0446.png,/job/:id · Изменение заказа,
 features/showcase/Buttons.tsx:243,ActionRow,«Отключить»,надпись «Отключить»,нажат,0643.png,/team · Сотрудник: Ivan Sokolov,
 features/showcase/Buttons.tsx:250,Button,«Главная»,надпись «Главная»,нажат,0022.png,/today · Главная,
@@ -989,8 +989,8 @@ features/showcase/Choice.tsx:65,OptionRows.items,«Никому»,надпись
 features/showcase/Choice.tsx:93,OptionRows.items,«VIP»,надпись «VIP»,нажат,0062.png,/clients,
 features/showcase/Choice.tsx:94,OptionRows.items,«Гарантия»,надпись «Гарантия»,виден,0861.png,/job/new · Установка > Установка,
 features/showcase/Choice.tsx:95,OptionRows.items,«Повторный»,надпись «Повторный»,виден,0254.png,/triage · Быстрые действия,
-features/showcase/Choice.tsx:111,OptionTiles.items,«Наружный»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Choice.tsx:112,OptionTiles.items,«Внутренний»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/showcase/Choice.tsx:111,OptionTiles.items,«Наружный»,надпись «Наружный»,виден,1181.png,/module/gutters/settings-more,
+features/showcase/Choice.tsx:112,OptionTiles.items,«Внутренний»,надпись «Внутренний»,виден,1181.png,/module/gutters/settings-more,
 features/showcase/Choice.tsx:119,OptionTiles.action,«Разъединить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Choice.tsx:134,OptionTiles.items,«Smooth Square»,надпись «Smooth Square»,нажат,0154.png,/catalog/:id,
 features/showcase/Choice.tsx:135,OptionTiles.items,«Corrugated Square»,надпись «Corrugated Square»,нажат,0733.png,/module/gutters/draw · Новый чертёж,
@@ -1013,8 +1013,8 @@ features/showcase/ChoiceLists.tsx:96,ChoiceList.items,"""Ivan Sokolov""",над�
 features/showcase/ChoiceLists.tsx:97,ChoiceList.items,"""Emily Park""",надпись «Выездов в этот день: {n}»,нажат,0270.png,/today · Кому назначить > Кому назначить,
 features/showcase/ChoiceLists.tsx:98,ChoiceList.items,"""Carlos Ruiz""",надпись «Выездов в этот день: {n}»,нажат,0270.png,/today · Кому назначить > Кому назначить,
 features/showcase/ChoiceLists.tsx:102,ActionList.items,«Отметить отправленной»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/ChoiceLists.tsx:113,ActionList.items,«Клиент одобрил без подписи»,надпись «Скопировать ссылку»,виден,0483.png,/estimate/:id · Отправить клиенту,
-features/showcase/ChoiceLists.tsx:114,ActionList.items,«Скопировать ссылку»,надпись «Скопировать ссылку»,виден,0483.png,/estimate/:id · Отправить клиенту,
+features/showcase/ChoiceLists.tsx:113,ActionList.items,«Клиент одобрил без подписи»,надпись «Скопировать ссылку»,нажат,1100.png,/estimate/:id,
+features/showcase/ChoiceLists.tsx:114,ActionList.items,«Скопировать ссылку»,надпись «Скопировать ссылку»,нажат,1100.png,/estimate/:id,
 features/showcase/ChoiceLists.tsx:115,ActionList.items,«Клиент отказался»,надпись «Устно»,нажат,1020.png,/change-order/:id,
 features/showcase/ChoiceLists.tsx:119,ActionList.items,«Устно»,надпись «Устно»,нажат,1020.png,/change-order/:id,
 features/showcase/ChoiceLists.tsx:120,ActionList.items,«Подпись клиента здесь»,надпись «Дорого»,виден,0756.png,/lead/:id · Закрыть лид,
@@ -1034,14 +1034,14 @@ features/showcase/Haptics.tsx:49,Button,«Почувствовать»,надп�
 features/showcase/Notices.tsx:52,Button,«Создать смету»,надпись «Создать смету»,нажат,0080.png,/invoice · Новая смета > Новая смета,
 features/showcase/Notices.tsx:79,Banner.action,«Подключить»,надпись «Подключить»,виден,0204.png,/company/trades,
 features/showcase/Notices.tsx:81,Banner.action,«Добавить»,надпись «Добавить»,нажат,0057.png,/plan · Выезд > Выезд,
-features/showcase/Notices.tsx:89,Banner.action,«Исправить»,надпись «Исправить»,виден,0485.png,/estimate/new,
+features/showcase/Notices.tsx:89,Banner.action,«Исправить»,надпись «Исправить»,нажат,1101.png,/estimate/new,
 features/showcase/Notices.tsx:91,Banner.action,«Выбрать»,надпись «Выбрать»,нажат,0043.png,/plan,
 features/showcase/Notices.tsx:100,Banner.action,«Добавить»,надпись «Добавить»,нажат,0057.png,/plan · Выезд > Выезд,
 features/showcase/Notices.tsx:114,Button,«Показать снова»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:119,Banner.action,«Обновить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:128,Button,«Показать снова»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:143,StatusNote.action,«Открыть»,надпись «Открыть»,нажат,0001.png,/plan,
-features/showcase/Notices.tsx:150,Button,«Показать тост»,надпись «Сохранено»,виден,0477.png,/estimate/new,
+features/showcase/Notices.tsx:150,Button,«Показать тост»,надпись «Сохранено»,нажат,1091.png,/auth/sign-in,
 features/showcase/Notices.tsx:157,Button,«Показать «Вернуть»»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:161,Button,«Показать»,надпись «Показать»,нажат,0018.png,/settings/profile,
 features/showcase/Notices.tsx:172,Button,«Три действия подряд»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1049,7 +1049,7 @@ features/showcase/Notices.tsx:183,Button,«Отказ»,надпись «Отк�
 features/showcase/Notices.tsx:186,Button,«Опоздавшее своими словами»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:218,Button,«Показать опоздавшее «Вернуть»»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:226,Button,«Выключить сеть» / «Включить сеть»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Notices.tsx:271,Segmented.items,«Список»,надпись «Список»,виден,0022.png,/today · Главная,
+features/showcase/Notices.tsx:271,Segmented.items,«Список»,надпись «Список»,виден,1180.png,/module/gutters/settings-estimate,
 features/showcase/Notices.tsx:272,Segmented.items,«Главная»,надпись «Главная»,нажат,0022.png,/today · Главная,
 features/showcase/Notices.tsx:273,Segmented.items,«Страница»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Notices.tsx:276,Button,"«Проиграть: 0,3 с пусто, потом скелетон»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1086,7 +1086,7 @@ features/showcase/PartsObject.tsx:206,StepLine.items,«Смета»,надпис
 features/showcase/PartsObject.tsx:207,StepLine.items,«Депозит»,надпись «Депозит»,нажат,0251.png,/estimate/:id,
 features/showcase/PartsObject.tsx:208,StepLine.items,«Платёж за этап»,надпись «Сейчас»,нажат,0440.png,/job/:id?tab=money,
 features/showcase/PartsObject.tsx:209,StepLine.items,«Выезд»,надпись «Выезд»,нажат,0028.png,/visit/:id,
-features/showcase/PartsObject.tsx:210,StepLine.items,«Финальный счёт»,надпись «Финальный счёт»,виден,0940.png,/client/:id,
+features/showcase/PartsObject.tsx:210,StepLine.items,«Финальный счёт»,надпись «Финальный счёт»,нажат,1165.png,/job/:id,
 features/showcase/PartsObject.tsx:219,SummaryLine.items,«Ждёт оплаты»,надпись «Ждёт оплаты»,нажат,0072.png,/invoice,
 features/showcase/PartsObject.tsx:220,SummaryLine.items,«Просрочено»,надпись «Просрочено»,нажат,0073.png,/invoice,
 features/showcase/PartsObject.tsx:252,MainStep,Выставить счёт / Работа закончена — счёт ещё не выставлен,надпись «Выставить счёт»,нажат,0382.png,/job/:id?tab=money,
@@ -1104,9 +1104,9 @@ features/showcase/PartsObject.tsx:281,MainStep,Готово / Итого / От�
 features/showcase/PartsObject.tsx:283,MainStep.main,«Готово»,надпись «Готово»,нажат,0001.png,/plan,
 features/showcase/PartsObject.tsx:291,MainStep,Отправить / Итого / Готово / Нет цены: {n} / Нет себестоимости: {n} / Исправить,надпись «Отправить»,нажат,0269.png,/today,
 features/showcase/PartsObject.tsx:293,MainStep.main,«Отправить»,надпись «Отправить»,нажат,0269.png,/today,
-features/showcase/PartsObject.tsx:296,Banner.action,«Исправить»,надпись «Исправить»,виден,0485.png,/estimate/new,
-features/showcase/PartsObject.tsx:299,MainStep,Отправить снова / Итого / налог {sum} / Готово,надпись «Отправить снова»,виден,0477.png,/estimate/new,
-features/showcase/PartsObject.tsx:301,MainStep.main,«Отправить снова»,надпись «Отправить снова»,виден,0477.png,/estimate/new,
+features/showcase/PartsObject.tsx:296,Banner.action,«Исправить»,надпись «Исправить»,нажат,1101.png,/estimate/new,
+features/showcase/PartsObject.tsx:299,MainStep,Отправить снова / Итого / налог {sum} / Готово,надпись «Отправить снова»,нажат,1093.png,/estimate/:id · Отправить клиенту,
+features/showcase/PartsObject.tsx:301,MainStep.main,«Отправить снова»,надпись «Отправить снова»,нажат,1093.png,/estimate/:id · Отправить клиенту,
 features/showcase/PartsObject.tsx:308,MainStep,Вернуть в активные,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/PartsObject.tsx:308,MainStep.main,«Вернуть в активные»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/PartsObject.tsx:312,MainStep,Готово / Итого,надпись «Готово»,нажат,0001.png,/plan,
@@ -1154,7 +1154,7 @@ features/showcase/PartsVisual.tsx:165,QueueCard.items.main,«Ответить»,
 features/showcase/PartsVisual.tsx:166,QueueCard.items,"""Linda Alvarez""",надпись «Просрочено»,нажат,0073.png,/invoice,
 features/showcase/PartsVisual.tsx:166,QueueCard.items.main,«Напомнить»,надпись «Напомнить»,нажат,0074.png,/invoice · Напоминание 1 из 1,
 features/showcase/PartsVisual.tsx:209,IconButton,head.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/PartsVisual.tsx:227,IconButton,«Действия с разделом»,надпись «Действия с разделом»,виден,0477.png,/estimate/new,
+features/showcase/PartsVisual.tsx:227,IconButton,«Действия с разделом»,надпись «Действия с разделом»,нажат,1077.png,/estimate/new · Переименовать > Переименовать,
 features/showcase/Rows.tsx:66,Press,it.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Rows.tsx:134,Segmented.items,«Кратко»,надпись «Подробно»,виден,0114.png,/tasks · Задача,
 features/showcase/Rows.tsx:134,Segmented.items,«Подробно»,надпись «Подробно»,виден,0114.png,/tasks · Задача,
@@ -1188,8 +1188,8 @@ features/showcase/Selectors.tsx:170,ViewSwitch.items,«Звонки»,надпи
 features/showcase/Selectors.tsx:173,Segmented.items,«Первый»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Selectors.tsx:173,Segmented.items,«Второй»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Selectors.tsx:173,Segmented.items,«Третий»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Selectors.tsx:184,SelectField.items,«Первый»,надпись «Выбор»,виден,0227.png,/settings/design-system,
-features/showcase/Selectors.tsx:184,SelectField.items,«Второй»,надпись «Выбор»,виден,0227.png,/settings/design-system,
+features/showcase/Selectors.tsx:184,SelectField.items,«Первый»,надпись «Выбор»,нажат,1085.png,/estimate/new,
+features/showcase/Selectors.tsx:184,SelectField.items,«Второй»,надпись «Выбор»,нажат,1085.png,/estimate/new,
 features/showcase/Selectors.tsx:185,Button,«Сохранить»,надпись «Сохранить»,нажат,0314.png,/company/documents,
 features/showcase/ThemeSwitch.tsx:22,SelectField.items,«Системная»,надпись «Системная»,нажат,0216.png,/settings/profile,
 features/showcase/ThemeSwitch.tsx:23,SelectField.items,«Тёмная»,надпись «Тёмная»,виден,0018.png,/settings/profile,
@@ -1235,7 +1235,7 @@ features/showcase/Windows.tsx:376,Button,«Сохранить»,надпись �
 features/SignatureFullscreen.tsx:154,Button,«Отмена»,надпись «Отмена»,виден,0704.png,/estimate/signature · Ваша подпись за компанию,
 features/SignatureFullscreen.tsx:156,IconButton,«Отменить штрих»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/SignatureFullscreen.tsx:157,Button,«Очистить»,надпись «Очистить»,виден,0704.png,/estimate/signature · Ваша подпись за компанию,
-features/SignatureFullscreen.tsx:158,Button,«Готово»,надпись «Готово»,виден,0477.png,/estimate/new,
+features/SignatureFullscreen.tsx:158,Button,«Готово»,надпись «Готово»,нажат,0118.png,/estimate/:id,
 features/SignaturePad.tsx:109,Button,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/SignaturePad.tsx:153,IconButton,«Развернуть на весь экран»,надпись «Развернуть на весь экран»,нажат,0704.png,/estimate/signature · Ваша подпись за компанию,
 features/SignaturePad.tsx:155,IconButton,«Отменить штрих»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1268,9 +1268,9 @@ features/StuckOps.tsx:109,ButtonPair.second,«Сбросить правки» / 
 features/StuckOps.tsx:139,ButtonPair,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/StuckOps.tsx:141,Button,choice.label(r),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/StuckOps.tsx:144,Button,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/SupplierParts.tsx:96,ButtonPair,Новый поставщик / Без поставщика,надпись «Новый поставщик»,виден,0575.png,/catalog/:id · Выберите поставщика,
-features/SupplierParts.tsx:98,ButtonPair.main,«Новый поставщик»,надпись «Новый поставщик»,виден,0575.png,/catalog/:id · Выберите поставщика,
-features/SupplierParts.tsx:99,ButtonPair.second,«Без поставщика»,надпись «Без поставщика»,виден,0575.png,/catalog/:id · Выберите поставщика,
+features/SupplierParts.tsx:96,ButtonPair,Новый поставщик / Без поставщика,надпись «Новый поставщик»,нажат,1159.png,/suppliers/new,
+features/SupplierParts.tsx:98,ButtonPair.main,«Новый поставщик»,надпись «Новый поставщик»,нажат,1159.png,/suppliers/new,
+features/SupplierParts.tsx:99,ButtonPair.second,«Без поставщика»,надпись «Без поставщика»,нажат,0154.png,/catalog/:id,
 features/tasks/TaskSheet.tsx:127,MoreButton,Задача / Новая задача,testID task-more,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:136,IconButton,«Выбрать другое»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/tasks/TaskSheet.tsx:173,SelectField.items,t(`task.when.${w.key}` as DictKey),надпись «Без срока»,виден,0931.png,/client/:id · Новая задача,
@@ -1324,19 +1324,19 @@ features/VisitForm.tsx:419,Button,«Отменить выезд»,,не найд
 features/VisitForm.tsx:453,IconButton,«Сообщить клиенту»,testID vw-notify,нажат,0799.png,/visit/:id · Контакты и адрес > Сообщить клиенту?,
 features/VisitForm.tsx:454,IconButton,«Перенести»,testID vw-reschedule,нажат,0801.png,/visit/:id · Контакты и адрес > Перенести > Мастер,
 features/VisitForm.tsx:455,IconButton,«Назначить»,testID vw-assign,нажат,0800.png,/visit/:id · Контакты и адрес > Кому назначить > Кому назначить,
-modules/gutters/bench/BenchScreen.tsx:222,Button,«Ещё раз» / «Начать»,надпись «Ещё раз»,виден,0711.png,/settings/delete-account · Удалить учётную запись,
+modules/gutters/bench/BenchScreen.tsx:222,Button,«Ещё раз» / «Начать»,надпись «Ещё раз»,виден,1190.png,/module/gutters/draw,
 modules/gutters/bench/BenchScreen.tsx:226,Button,«Скопировать итог»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/ActionRow.tsx:24,Button,«Длина»,надпись «Длина»,виден,0717.png,/module/gutters/draw,
-modules/gutters/draw/ActionRow.tsx:25,Button,«Добавить угол» / «Угол» / «Продолжить»,надпись «Продолжить»,нажат,0197.png,/company/brand,
-modules/gutters/draw/ActionRow.tsx:28,Button,«End Cap»,надпись «End Cap»,виден,0011.png,/catalog,
+modules/gutters/draw/ActionRow.tsx:24,Button,«Длина»,testID draw-length,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/ActionRow.tsx:25,Button,«Добавить угол» / «Угол» / «Продолжить»,надпись «Угол»,нажат,1228.png,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,
+modules/gutters/draw/ActionRow.tsx:28,Button,«End Cap»,надпись «End Cap»,нажат,1120.png,/catalog/:id,
 modules/gutters/draw/ActionRow.tsx:28,IconButton,«Удалить»,надпись «Удалить»,нажат,0229.png,/settings/delete-account,
 modules/gutters/draw/ActionRow.tsx:43,Button,second.label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/ActionRow.tsx:44,Button,word,testID draw-point,виден,0237.png,/module/gutters/draw · Новый чертёж,
 modules/gutters/draw/AimLayer.tsx:132,Button,word,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:78,Choice.items,«Не указана»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:78,Choice.items,t(facadeKey(f)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:78,Choice.items,«Не указана»,testID attr-facade,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:78,Choice.items,t(facadeKey(f)),testID attr-facade,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:87,HelpButton,title,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:106,Choice.items,name(key),надпись «Демонтаж»,виден,0739.png,/module/gutters/prices,
+modules/gutters/draw/AttrPanel.tsx:106,Choice.items,name(key),testID attr-work,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:148,Choice.items,«Нет»,надпись «Нет»,нажат,0660.png,/company/insurance,
 modules/gutters/draw/AttrPanel.tsx:148,Choice.items,«Да»,надпись «Да»,нажат,0021.png,/auth/sign-in,
 modules/gutters/draw/AttrPanel.tsx:185,Tiles.items,t(k(`p.${p}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1344,9 +1344,9 @@ modules/gutters/draw/AttrPanel.tsx:219,Choice.items,t(k(`m.${m}`)),,не най�
 modules/gutters/draw/AttrPanel.tsx:220,Choice.items,g,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:235,Choice.items,"t(k(""cmDefault""), { m: t(k(`cm.${c.def}`)) })",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/AttrPanel.tsx:235,Choice.items,t(k(`cm.${m}`)),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/AttrPanel.tsx:284,ActionRow,fix.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:295,Choice.items,"t(k(""storyMenu""), { n })",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:310,ActionRow,«Повернуть лицевую сторону»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:284,ActionRow,fix.label,testID attr-ds-load,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:295,Choice.items,"t(k(""storyMenu""), { n })",testID attr-story,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:310,ActionRow,«Повернуть лицевую сторону»,testID attr-face-flip,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:318,Choice.items,"t(k(""storyMenu""), { n })",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/AttrPanel.tsx:327,Choice.items,t(k(`k.${id}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:329,Choice.items,t(k(`mt.${m}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1354,7 +1354,7 @@ modules/gutters/draw/AttrPanel.tsx:414,Tiles.items,t(k(`kind.${x.key}`)),,не �
 modules/gutters/draw/AttrPanel.tsx:416,Tiles.more,"t(k(""kind.chain""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:447,Choice.items,"t(k(""storyMenu""), { n })",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:454,ActionRow,"«Убрать цепь, оставить outlet»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:509,ActionRow,«Поставить downspout»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:509,ActionRow,«Поставить downspout»,надпись «Поставить downspout»,виден,1192.png,/module/gutters/draw,
 modules/gutters/draw/AttrPanel.tsx:554,Choice.items,"t(k(""storyMenu""), { n })",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:564,Choice.items,t(k(`b.${b}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:565,Choice.items,t(k(`h.${h}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1367,19 +1367,19 @@ modules/gutters/draw/AttrPanel.tsx:757,CountRow.items,"t(k(""offsetOwn""))",,н�
 modules/gutters/draw/AttrPanel.tsx:799,Choice.items,"key ? t(k(""outletRound""), { size: dsSize(key.split("":"")[1]!) }) : t(k(""outletPipe""), { size: dsSize(",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:812,Choice.items,"t(k(""reducerNone""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:812,Choice.items,dsSize(s),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:849,ButtonPair,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:849,ButtonPair,,testID attr-win-buttons,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:852,ButtonPair.second,"t(k(""close""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/AttrPanel.tsx:854,ButtonPair.main,"t(k(""save""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/BarNumber.tsx:52,Segmented.items,«Футы»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/BarNumber.tsx:52,Segmented.items,«Метры»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/BarNumber.tsx:52,Segmented.items,«Футы»,надпись «Футы»,виден,1179.png,/module/gutters/settings-measure,
+modules/gutters/draw/BarNumber.tsx:52,Segmented.items,«Метры»,надпись «Футы»,виден,1179.png,/module/gutters/settings-measure,
 modules/gutters/draw/BarNumber.tsx:57,StatusNote.action,stop.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/BarNumber.tsx:58,StatusNote.action,«Исправить»,надпись «Исправить»,виден,0485.png,/estimate/new,
+modules/gutters/draw/BarNumber.tsx:58,StatusNote.action,«Исправить»,надпись «Исправить»,нажат,1101.png,/estimate/new,
 modules/gutters/draw/BarNumber.tsx:62,Button,«Отмена»,надпись «Отмена»,нажат,0005.png,/leads?tab=leads,
 modules/gutters/draw/BarNumber.tsx:63,Button,«Готово»,надпись «Готово»,нажат,0001.png,/plan,
 modules/gutters/draw/CornerSheet.tsx:58,OptionTiles.items,«Outside»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/CornerSheet.tsx:59,OptionTiles.items,«Inside»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/CornerSheet.tsx:64,OptionTiles.action,«Разъединить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/CornerSketch.tsx:129,SelectField.items,fr(k),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/CornerSketch.tsx:129,SelectField.items,fr(k),testID ${testID}-frac,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/CornerSketch.tsx:177,SelectField.items,t(`mod.gutters.draw.triWay.${w}`),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/CornerSketch.tsx:195,Button,«Посчитать угол»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/CornerSketch.tsx:196,Button,«90°»,надпись «90°»,виден,0721.png,/module/gutters/view,
@@ -1390,19 +1390,19 @@ modules/gutters/draw/DrawScreen.tsx:1661,подтверждение,«Сохра
 modules/gutters/draw/DrawScreen.tsx:1662,подтверждение,«Не сохранять»,надпись «Не сохранять»,виден,0875.png,/company/schedule · Сохранить изменения?,
 modules/gutters/draw/DrawScreen.tsx:1663,подтверждение,«Продолжить правку»,надпись «Продолжить правку»,виден,0875.png,/company/schedule · Сохранить изменения?,
 modules/gutters/draw/DrawScreen.tsx:1686,Button,«Как в настройках компании»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2318,Menu.items,«Фото под чертежом»,надпись «Фото объекта»,виден,0716.png,/module/gutters/view,
-modules/gutters/draw/DrawScreen.tsx:2318,Menu.items,«Обвести по фото»,надпись «Фото объекта»,виден,0716.png,/module/gutters/view,
-modules/gutters/draw/DrawScreen.tsx:2319,Menu.items,«Фото объекта»,надпись «Фото объекта»,виден,0716.png,/module/gutters/view,
-modules/gutters/draw/DrawScreen.tsx:2321,Menu.items,«Показать в 3D»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2322,Menu.items,«Слои…»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2323,Menu.items,«Сменить клиента…» / «Клиент…»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2324,Menu.items,help.q,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2325,Menu.items,«Удалить замер»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/DrawScreen.tsx:2318,Menu.items,«Фото под чертежом»,надпись «Обвести по фото»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2318,Menu.items,«Обвести по фото»,надпись «Обвести по фото»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2319,Menu.items,«Фото объекта»,надпись «Фото объекта»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2321,Menu.items,«Показать в 3D»,надпись «Показать в 3D»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2322,Menu.items,«Слои…»,надпись «Слои…»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2323,Menu.items,«Сменить клиента…» / «Клиент…»,надпись «Сменить клиента…»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
+modules/gutters/draw/DrawScreen.tsx:2324,Menu.items,help.q,надпись «Удалить замер»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/draw/DrawScreen.tsx:2325,Menu.items,«Удалить замер»,надпись «Удалить замер»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 modules/gutters/draw/DrawScreen.tsx:2985,IconButton,«Назад»,надпись «Назад»,нажат,0045.png,/plan,
 modules/gutters/draw/DrawScreen.tsx:3266,IconButton,«Модули»,testID draw-back,виден,0237.png,/module/gutters/draw · Новый чертёж,
 modules/gutters/draw/DrawScreen.tsx:3274,Button,head.label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/DrawScreen.tsx:3279,Button,«Привязать»,надпись «к клиенту»,виден,0113.png,/tasks,
-modules/gutters/draw/DrawScreen.tsx:3287,IconButton,«Замер: привязка и удаление»,надпись «Замер: привязка и удаление»,виден,0717.png,/module/gutters/draw,
+modules/gutters/draw/DrawScreen.tsx:3279,Button,«Привязать»,надпись «Привязать»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/draw/DrawScreen.tsx:3287,IconButton,«Замер: привязка и удаление»,надпись «Замер: привязка и удаление»,нажат,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
 modules/gutters/draw/DrawScreen.tsx:3298,Button,«Смета»,надпись «Смета»,нажат,0061.png,/clients,
 modules/gutters/draw/DrawScreen.tsx:3301,Button,«Готово»,надпись «Готово»,нажат,0001.png,/plan,
 modules/gutters/draw/DrawScreen.tsx:3330,Button,«Фото»,надпись «Фото»,нажат,0031.png,/visit/:id,
@@ -1413,15 +1413,15 @@ modules/gutters/draw/DrawScreen.tsx:3475,StatusNote.action,«Другое фот
 modules/gutters/draw/DrawScreen.tsx:3506,ActionRow,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/DrawScreen.tsx:3530,IconButton,«Исходный вид»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/DrawScreen.tsx:3531,Button,«План»,надпись «План»,нажат,0045.png,/plan,
-modules/gutters/draw/DrawScreen.tsx:3549,IconButton,«Север вверх»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/DrawScreen.tsx:3549,IconButton,«Север вверх»,надпись «Сверху: {side}»,виден,1180.png,/module/gutters/settings-estimate,
 modules/gutters/draw/DrawScreen.tsx:3552,Button,«Повернуть на 90°»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/DrawScreen.tsx:3552,IconButton,«Повернуть на 90°»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:3554,IconButton,«Весь рисунок»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/DrawScreen.tsx:3554,IconButton,«Весь рисунок»,testID draw-fit,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/LengthBody.tsx:48,Press,"t(k(""unitPick""), { u: t(k(`unit.${unit}`)) })",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/LengthBody.tsx:79,Menu.items,t(k(`unit.${u}`)),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/LengthBody.tsx:239,NumberBar.action,"t(k(""next""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/LengthBody.tsx:286,StatusNote.action,ask.stop.label,надпись «Исправить»,виден,0485.png,/estimate/new,
-modules/gutters/draw/LengthBody.tsx:287,StatusNote.action,«Исправить»,надпись «Исправить»,виден,0485.png,/estimate/new,
+modules/gutters/draw/LengthBody.tsx:286,StatusNote.action,ask.stop.label,надпись «Исправить»,нажат,1101.png,/estimate/new,
+modules/gutters/draw/LengthBody.tsx:287,StatusNote.action,«Исправить»,надпись «Исправить»,нажат,1101.png,/estimate/new,
 modules/gutters/draw/LengthBody.tsx:297,Button,«Отмена»,надпись «Отмена»,нажат,0005.png,/leads?tab=leads,
 modules/gutters/draw/LengthBody.tsx:298,Button,«Готово»,надпись «Готово»,нажат,0001.png,/plan,
 modules/gutters/draw/LengthBody.tsx:331,Button,«Длина верна»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -1438,11 +1438,11 @@ modules/gutters/draw/PhotoDim.tsx:44,Button,«Заменить»,,не найд�
 modules/gutters/draw/PhotoDim.tsx:45,Button,«Убрать»,надпись «Убрать»,нажат,0280.png,/visit/:id,
 modules/gutters/draw/PlanSource.tsx:47,ActionList.items,«Снять фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/PlanSource.tsx:48,ActionList.items,«Выбрать из фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/PlanStart.tsx:10,Button,«Обвести по фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/PlanStart.tsx:10,Button,«Обвести по фото»,надпись «Обвести по фото»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
 modules/gutters/draw/RulerCheck.tsx:34,Press,«Правый конец шкалы: поправить» / «Левый конец шкалы: поправить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/RulerCheck.tsx:45,Button,«Вручную»,надпись «Вручную»,виден,0190.png,/expense/new,
 modules/gutters/draw/RulerCheck.tsx:46,Button,«Да»,надпись «Да»,нажат,0021.png,/auth/sign-in,
-modules/gutters/draw/SameSheet.tsx:42,OptionRows.items,"t(k(""mixedItem""), { what: variantLabel(t, code, v.key), n: v.count })",надпись «Нет цены»,виден,0739.png,/module/gutters/prices,
+modules/gutters/draw/SameSheet.tsx:42,OptionRows.items,"t(k(""mixedItem""), { what: variantLabel(t, code, v.key), n: v.count })",надпись «Нет цены»,нажат,1214.png,/module/gutters/prices · Цена,
 modules/gutters/draw/SameSheet.tsx:50,Button,"t(k(""ok""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/list/MeasurementsScreen.tsx:128,GroupRow.actions,«Позвонить»,надпись «Позвонить»,нажат,0004.png,/clients,
 modules/gutters/list/MeasurementsScreen.tsx:129,GroupRow.actions,«Маршрут»,надпись «Маршрут»,нажат,0008.png,/jobs,
@@ -1457,50 +1457,50 @@ modules/gutters/prices/PricesScreen.tsx:256,Banner.action,«Подключить
 modules/gutters/prices/PricesScreen.tsx:263,Banner.action,"t(k(""makeAll""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/prices/PricesScreen.tsx:266,Banner.action,«Взять цены из прайса»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/prices/PricesScreen.tsx:271,Banner.action,«Посмотреть»,надпись «Посмотреть»,нажат,0002.png,/today,
-modules/gutters/prices/PricesScreen.tsx:279,Banner.action,"t(samples.length === 1 ? k(""samplesSetOne"") : k(""samplesSet""))",надпись «Оставить так»,виден,0720.png,/module/gutters/draw · Проверка чертежа,
+modules/gutters/prices/PricesScreen.tsx:279,Banner.action,"t(samples.length === 1 ? k(""samplesSetOne"") : k(""samplesSet""))",надпись «Оставить так»,нажат,1201.png,/module/gutters/draw · Проверка чертежа,
 modules/gutters/prices/PricesScreen.tsx:322,Button,"t(k(""makeOne""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/prices/SupplierGroups.tsx:113,StatusNote.action,«Посмотреть»,надпись «Посмотреть»,нажат,0002.png,/today,
 modules/gutters/prices/TransitionSheet.tsx:59,Button,"t(k(""do""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/prices/TransitionSheet.tsx:75,SelectField.items,"`${willBe(g, i)} · ${colours(g, i)}`",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/settings/DownspoutPage.tsx:31,SelectField.items,t(a(`sh.${x}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:34,SelectField.items,sizeText(x),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:37,SelectField.items,t(a(`st.${x}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:40,SelectField.items,t(a(`m.${m}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:44,SelectField.items,g,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:49,SelectField.items,t(a(`f.${f}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:54,SelectField.items,colorLabel(c),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:58,SelectField.items,t(a(`b.${b}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:27,SelectField.items,t(k(`u.join.${x}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:34,SelectField.items,"t(k(""splashCoil""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:34,SelectField.items,"t(k(""splashBought""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:25,SelectField.items,t(a(`p.${p}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:28,SelectField.items,inch(x),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:31,SelectField.items,t(a(`m.${m}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:35,SelectField.items,g,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:40,SelectField.items,t(a(`f.${f}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:46,SelectField.items,colorLabel(c),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/DownspoutPage.tsx:31,SelectField.items,t(a(`sh.${x}`)),testID gset-ds-shape,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:34,SelectField.items,sizeText(x),testID gset-ds-size,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:37,SelectField.items,t(a(`st.${x}`)),testID gset-ds-style,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:40,SelectField.items,t(a(`m.${m}`)),testID gset-ds-material,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:44,SelectField.items,g,testID gset-ds-gauge,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:49,SelectField.items,t(a(`f.${f}`)),testID gset-ds-finish,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:54,SelectField.items,colorLabel(c),testID gset-ds-color,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:58,SelectField.items,t(a(`b.${b}`)),testID gset-ds-bottom,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/EstimatePage.tsx:27,SelectField.items,t(k(`u.join.${x}`)),testID gset-use-dsJoin,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/EstimatePage.tsx:34,SelectField.items,"t(k(""splashCoil""))",testID gset-rule-splashCoil,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/EstimatePage.tsx:34,SelectField.items,"t(k(""splashBought""))",testID gset-rule-splashCoil,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/GutterPage.tsx:25,SelectField.items,t(a(`p.${p}`)),testID gset-run-profile,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:28,SelectField.items,inch(x),testID gset-run-size,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:31,SelectField.items,t(a(`m.${m}`)),testID gset-run-material,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:35,SelectField.items,g,testID gset-run-gauge,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:40,SelectField.items,t(a(`f.${f}`)),testID gset-run-finish,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:46,SelectField.items,colorLabel(c),testID gset-run-color,виден,1176.png,/module/gutters/settings-gutter,
 modules/gutters/settings/HangersPage.tsx:71,SelectField.items,inch(x),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/settings/HangersPage.tsx:80,Button,"t(v2(""makeDefault""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MeasurePage.tsx:31,SelectField.items,t(k(`lenf.${f}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:27,SelectField.items,t(a(`cm.${m}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:62,SelectField.items,t(k(`u.screw.${SCREW_KEY[x]}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:66,SelectField.items,t(k(`u.anchor.${ANCHOR_KEY[x]}`)),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/MeasurePage.tsx:31,SelectField.items,t(k(`lenf.${f}`)),testID gset-len-format,виден,1179.png,/module/gutters/settings-measure,
+modules/gutters/settings/MorePage.tsx:27,SelectField.items,t(a(`cm.${m}`)),testID gset-rule-corner,виден,1181.png,/module/gutters/settings-more,
+modules/gutters/settings/MorePage.tsx:62,SelectField.items,t(k(`u.screw.${SCREW_KEY[x]}`)),testID gset-use-woodScrew,виден,1181.png,/module/gutters/settings-more,
+modules/gutters/settings/MorePage.tsx:66,SelectField.items,t(k(`u.anchor.${ANCHOR_KEY[x]}`)),testID gset-use-anchor,виден,1181.png,/module/gutters/settings-more,
 modules/gutters/settings/useGutterSettings.tsx:211,Button,"t(v2(""done""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/useGutterSettings.tsx:251,Banner.action,«Подключить»,надпись «Подключить»,виден,0204.png,/company/trades,
 modules/gutters/view/CardHead.tsx:195,Press,«Привязать к другому или отвязать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/view/CardHead.tsx:204,IconButton,"«Замер: копия, удаление»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/CardHead.tsx:226,Menu.items,«Привязать к другому»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/CardHead.tsx:227,Menu.items,«Отвязать (в черновики)»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/CardHead.tsx:236,Menu.items,«Документы бригады»,надпись «Документы бригады»,виден,1050.png,/module/gutters/view · Документы бригады,
-modules/gutters/view/CardHead.tsx:239,Menu.items,«Дублировать»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/CardHead.tsx:240,Menu.items,«Удалить замер»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/DeleteMeasurementSheet.tsx:35,Button,«Удалить замер»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/view/CardHead.tsx:226,Menu.items,«Привязать к другому»,надпись «Привязать к другому»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/CardHead.tsx:227,Menu.items,«Отвязать (в черновики)»,надпись «Отвязать (в черновики)»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/CardHead.tsx:236,Menu.items,«Документы бригады»,надпись «Документы бригады»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/CardHead.tsx:239,Menu.items,«Дублировать»,надпись «Дублировать»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/CardHead.tsx:240,Menu.items,«Удалить замер»,надпись «Удалить замер»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/DeleteMeasurementSheet.tsx:35,Button,«Удалить замер»,надпись «Удалить замер»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 modules/gutters/view/DeleteMeasurementSheet.tsx:36,Button,«Отмена»,надпись «Отмена»,нажат,0005.png,/leads?tab=leads,
 modules/gutters/view/ViewScreen.tsx:297,Banner.action,«Подключить»,надпись «Подключить»,виден,0204.png,/company/trades,
 modules/gutters/view/ViewScreen.tsx:510,Banner.action,«Выбрать»,надпись «Выбрать»,нажат,0043.png,/plan,
-modules/gutters/view/ViewScreen.tsx:524,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,виден,0720.png,/module/gutters/draw · Проверка чертежа,
-modules/gutters/view/ViewScreen.tsx:525,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,виден,0720.png,/module/gutters/draw · Проверка чертежа,
-modules/gutters/view/ViewScreen.tsx:527,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,виден,0720.png,/module/gutters/draw · Проверка чертежа,
+modules/gutters/view/ViewScreen.tsx:524,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,нажат,1201.png,/module/gutters/draw · Проверка чертежа,
+modules/gutters/view/ViewScreen.tsx:525,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,нажат,1201.png,/module/gutters/draw · Проверка чертежа,
+modules/gutters/view/ViewScreen.tsx:527,Banner.action,«Поставить цены ({n})»,надпись «Оставить так»,нажат,1201.png,/module/gutters/draw · Проверка чертежа,
 modules/gutters/view/ViewScreen.tsx:554,Banner.action,«Сделать смету» / «Обновить смету»,надпись «Сделать смету»,нажат,0715.png,/estimate/new,
 modules/gutters/view/ViewScreen.tsx:561,Banner.action,«Показать»,testID view-checks,виден,0236.png,/module/gutters/view,
 modules/gutters/view/ViewScreen.tsx:604,ButtonPair,Править чертёж,надпись «Править чертёж»,нажат,0717.png,/module/gutters/draw,
@@ -1666,7 +1666,7 @@ ui/overlays.tsx:249,Pressable,"title ?? a11yLabel ?? """"",,не найден,,,
 ui/overlays.tsx:284,Press,it.note ? `${it.label}. ${it.note}` : it.label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 ui/overlays.tsx:967,Pressable,«Закрыть»,надпись «Закрыть»,нажат,0002.png,/today,
 ui/overlays.tsx:1134,Press,«Справка»,надпись «Справка»,нажат,0022.png,/today · Главная,
-ui/overlays.tsx:1178,Press,«Изменить в настройках»,надпись «Изменить в настройках»,виден,0576.png,/catalog/:id · Наценка на материалы,
+ui/overlays.tsx:1178,Press,«Изменить в настройках»,надпись «Изменить в настройках»,нажат,0577.png,/company/documents,
 ui/overlays.tsx:1226,IconButton,«Справка»,надпись «Справка»,нажат,0022.png,/today · Главная,
 ui/overlays.tsx:1640,Press,«Вернуть»,testID toast-undo,нажат,0002.png,/today,
 ui/pairs.tsx:79,IconButton,icon.a11y,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -1764,8 +1764,8 @@ ui/templates/screenHeader.tsx:865,Press,back.label,testID sheet-back,виден,
 ui/templates/screenHeader.tsx:887,Press,closeLabel,testID sheet-close,нажат,0002.png,/today,
 ui/toggleRow.tsx:68,Press,"caption ? `${label}, ${caption}` : label",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 ui/toolbar.tsx:154,ToolButton,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-ui/toolbar.tsx:217,Press,o.label ?? o.word,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-ui/toolbar.tsx:241,Press,head.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+ui/toolbar.tsx:217,Press,o.label ?? o.word,testID fold-${o.key},виден,1193.png,/module/gutters/draw,
+ui/toolbar.tsx:241,Press,head.label,testID fold-head,виден,1193.png,/module/gutters/draw,
 ui/toolbar.tsx:259,Pressable,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 ui/toolbar.tsx:349,Press,a11y ?? label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 ui/unsavedAsk.tsx:38,Button,«Сохранить»,testID unsaved-save,виден,0875.png,/company/schedule · Сохранить изменения?,
@@ -1807,8 +1807,8 @@ features/client/PropertySheets.tsx:101,SelectField,«Тип»,testID prop-kind,�
 features/comms/CallSheet.tsx:118,Stepper,«Длительность»,надпись «Длительность»,нажат,0945.png,/client/:id · Записать звонок,
 features/estimate/EstimateBuilder.tsx:2593,PickerSheet,«Заменить позицию» / «Из каталога»,надпись «Из каталога»,нажат,0996.png,/estimate/new · Из каталога,
 features/estimate/EstimateBuilder.tsx:2614,PickerSheet,«Переместить»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/LineRow.tsx:502,SelectField,«Единица»,testID est-unit-${l.id},виден,0477.png,/estimate/new,
-features/estimate/LineRow.tsx:532,SelectField,«Группа»,testID est-kind-${l.id},виден,0477.png,/estimate/new,
+features/estimate/LineRow.tsx:502,SelectField,«Единица»,testID est-unit-${l.id},нажат,1083.png,/estimate/new · Единица,
+features/estimate/LineRow.tsx:532,SelectField,«Группа»,testID est-kind-${l.id},нажат,1084.png,/estimate/new · Услуги > Услуги,
 features/estimatePickers.tsx:111,PickerSheet,«Клиент»,testID est-client-pick,виден,0322.png,/estimate/new · Клиент,
 features/EventForm.tsx:122,PeopleField,«Кто»,testID ev-who,виден,0352.png,/plan · Новое событие,
 features/EventForm.tsx:136,DateField,«День»,testID ev-day,виден,0352.png,/plan · Новое событие,
@@ -1866,7 +1866,7 @@ features/showcase/Selectors.tsx:153,ColorField,«Цвет»,надпись «Ц�
 features/showcase/Selectors.tsx:161,SelectField,«Колено A»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Selectors.tsx:162,Stepper,«Колено A»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Selectors.tsx:176,SelectField,«Значение: поле-меню»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Selectors.tsx:184,SelectField,«Выбор»,надпись «Выбор»,виден,0227.png,/settings/design-system,
+features/showcase/Selectors.tsx:184,SelectField,«Выбор»,надпись «Выбор»,нажат,1085.png,/estimate/new,
 features/showcase/ThemeSwitch.tsx:17,SelectField,«Тема»,надпись «Тема»,нажат,0227.png,/settings/design-system,
 features/tasks/TaskSheet.tsx:163,SelectField,«Когда»,testID task-when,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:178,SelectField,«В Календаре»,testID task-plan-mode,виден,0114.png,/tasks · Задача,
@@ -1878,37 +1878,37 @@ features/VisitForm.tsx:112,DateField,«Дата»,testID vf-date,виден,0268
 features/VisitForm.tsx:155,SelectField,«Начало»,testID vf-start,виден,0268.png,/lead/:id · Записать на оценку > Мастер,
 features/VisitForm.tsx:168,Stepper,«Длительность»,надпись «Длительность»,нажат,0945.png,/client/:id · Записать звонок,
 modules/gutters/draw/AttrPanel.tsx:69,SelectField,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/AttrPanel.tsx:204,ColorField,"t(k(""color""))",надпись «Не выбрано»,виден,0724.png,/module/gutters/draw · Новый чертёж,
+modules/gutters/draw/AttrPanel.tsx:204,ColorField,"t(k(""color""))",testID attr-color,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:343,SelectField,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/AttrPanel.tsx:344,Stepper,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/CornerSketch.tsx:129,SelectField,«Шестнадцатые»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/CornerSketch.tsx:129,SelectField,«Шестнадцатые»,testID ${testID}-frac,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/CornerSketch.tsx:177,SelectField,«Как мерили»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/LengthBody.tsx:239,NumberBar,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/MaterialQuestions.tsx:71,SelectField,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/MaterialQuestions.tsx:76,ColorField,"t(k(""color""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/PhotoDim.tsx:39,Slider,«Прозрачность фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/prices/TransitionSheet.tsx:72,SelectField,"t(k(""price""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:31,SelectField,"t(a(""shape""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:34,SelectField,"t(a(""size""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:37,SelectField,"t(a(""dsStyle""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:40,SelectField,"t(a(""material""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:44,SelectField,"t(a(""gauge""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:49,SelectField,"t(a(""finish""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:54,SelectField,"t(a(""color""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/DownspoutPage.tsx:58,SelectField,"t(a(""bottom""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:27,SelectField,"t(k(""u.dsJoin""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:34,SelectField,"t(k(""splash""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:25,SelectField,"t(a(""profile""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:28,SelectField,"t(a(""size""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:31,SelectField,"t(a(""material""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:35,SelectField,"t(a(""gauge""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:40,SelectField,"t(a(""finish""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:46,SelectField,"t(a(""color""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/DownspoutPage.tsx:31,SelectField,"t(a(""shape""))",testID gset-ds-shape,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:34,SelectField,"t(a(""size""))",testID gset-ds-size,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:37,SelectField,"t(a(""dsStyle""))",testID gset-ds-style,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:40,SelectField,"t(a(""material""))",testID gset-ds-material,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:44,SelectField,"t(a(""gauge""))",testID gset-ds-gauge,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:49,SelectField,"t(a(""finish""))",testID gset-ds-finish,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:54,SelectField,"t(a(""color""))",testID gset-ds-color,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/DownspoutPage.tsx:58,SelectField,"t(a(""bottom""))",testID gset-ds-bottom,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/EstimatePage.tsx:27,SelectField,"t(k(""u.dsJoin""))",testID gset-use-dsJoin,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/EstimatePage.tsx:34,SelectField,"t(k(""splash""))",testID gset-rule-splashCoil,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/GutterPage.tsx:25,SelectField,"t(a(""profile""))",testID gset-run-profile,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:28,SelectField,"t(a(""size""))",testID gset-run-size,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:31,SelectField,"t(a(""material""))",testID gset-run-material,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:35,SelectField,"t(a(""gauge""))",testID gset-run-gauge,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:40,SelectField,"t(a(""finish""))",testID gset-run-finish,виден,1176.png,/module/gutters/settings-gutter,
+modules/gutters/settings/GutterPage.tsx:46,SelectField,"t(a(""color""))",testID gset-run-color,виден,1176.png,/module/gutters/settings-gutter,
 modules/gutters/settings/HangersPage.tsx:71,SelectField,"t(k(""u.spike""), { size: inch(sz) })",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MeasurePage.tsx:31,SelectField,"t(k(""lenFormat""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:27,SelectField,"t(k(""r.corner""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:62,SelectField,"t(k(""u.woodScrew""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:66,SelectField,"t(k(""u.anchor""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/MeasurePage.tsx:31,SelectField,"t(k(""lenFormat""))",testID gset-len-format,виден,1179.png,/module/gutters/settings-measure,
+modules/gutters/settings/MorePage.tsx:27,SelectField,"t(k(""r.corner""))",testID gset-rule-corner,виден,1181.png,/module/gutters/settings-more,
+modules/gutters/settings/MorePage.tsx:62,SelectField,"t(k(""u.woodScrew""))",testID gset-use-woodScrew,виден,1181.png,/module/gutters/settings-more,
+modules/gutters/settings/MorePage.tsx:66,SelectField,"t(k(""u.anchor""))",testID gset-use-anchor,виден,1181.png,/module/gutters/settings-more,
 modules/gutters/settings/MorePage.tsx:77,Stepper,"t(k(""u.rivets""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/MorePage.tsx:78,Stepper,"t(k(""u.sealant""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/useGutterSettings.tsx:66,Stepper,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -1961,12 +1961,12 @@ features/showcase/ChoiceLists.tsx:204,StatusMenu,«Статус лида»,на�
 features/showcase/ChoiceLists.tsx:220,ActionList,«Как клиент согласился»,надпись «Как клиент согласился»,виден,0980.png,/change-order/:id · Изменение заказа №1,
 features/showcase/ChoiceLists.tsx:226,ActionList,«Статус сметы»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/SignedCopy.tsx:212,ActionList,«Отправить»,testID copy-way,виден,0494.png,/estimate/:id · Отправить клиенту копию,
-modules/gutters/draw/DrawScreen.tsx:3753,Menu,Чертёж сохраняется сам,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/DrawScreen.tsx:3753,Menu,Чертёж сохраняется сам,надпись «Чертёж сохраняется сам»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
 modules/gutters/draw/LengthBody.tsx:75,Menu,"t(k(""unitTitle""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/draw/PlanSource.tsx:43,ActionList,«Обвести по фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/PlanSource.tsx:43,ActionList,«Обвести по фото»,надпись «Обвести по фото»,виден,1188.png,/module/gutters/draw · Обвести по фото > Обвести по фото,
 modules/gutters/list/MeasurementsScreen.tsx:235,Menu,«Замеры»,надпись «Замеры»,нажат,0238.png,/module/gutters/list · Замеры > Замеры,
-modules/gutters/view/CardHead.tsx:222,Menu,Привязать к другому / Отвязать (в черновики),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/view/CardHead.tsx:232,Menu,Документы бригады / Дублировать,надпись «Документы бригады»,виден,1050.png,/module/gutters/view · Документы бригады,
+modules/gutters/view/CardHead.tsx:222,Menu,Привязать к другому / Отвязать (в черновики),надпись «Привязать к другому»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/CardHead.tsx:232,Menu,Документы бригады / Дублировать,надпись «Документы бригады»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 ui/groupedList.tsx:703,Menu,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 ui/listCard.tsx:479,Menu,«Написать: {name}»,надпись «Написать: {name}»,нажат,0920.png,/client/:id · Контакты и адреса,
 ui/multiValueField.tsx:81,Menu,menuTitle,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2022,7 +2022,7 @@ features/comms/MessagesScreen.tsx:24,Screen.views,views,testID messages-empty-ne
 features/ContractStatement.tsx:290,Segmented,"«Процент», «Сумма»",надпись «Сумма»,нажат,0384.png,/job/:id,
 features/estimate/DrawingPagePick.tsx:70,Segmented,t(`dp5576.source.${k}` as DictKey),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2436,ModeRow,MONEY_MODES.map(modeLabel),надпись «Скидка»,виден,0421.png,/estimate/new,
-features/estimate/EstimateBuilder.tsx:2460,ModeRow,TAX_MODES.map(modeLabel),надпись «Налог с продаж»,виден,0485.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2460,ModeRow,TAX_MODES.map(modeLabel),надпись «Налог с продаж»,нажат,1102.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:2516,ModeRow,MONEY_MODES.map(modeLabel),надпись «Депозит»,виден,0421.png,/estimate/new,
 features/lead/CloseSheet.tsx:34,Segmented,"«Потерян», «Отклонён»",надпись «Потерян»,виден,0756.png,/lead/:id · Закрыть лид,
 features/lead/LeadCard.tsx:583,ViewTabs,t(SECTION_LABEL[k]),testID lead-screen-sections,виден,0025.png,/lead/:id,
@@ -2030,7 +2030,7 @@ features/payments/PaySheet.tsx:254,Segmented,t(QUICK_LABEL[q.key]),,не най�
 features/showcase/ChoiceLists.tsx:183,StatusMenu,"«Отметить: на связи», «Сделать клиентом», «Отложить до», «Закрыть лид»",надпись «Сделать клиентом»,нажат,0754.png,/lead/:id · Сделать клиентом,
 features/showcase/ChoiceLists.tsx:196,StatusMenu,"leadItems.map((it) => (it.key === ""client"" ? { ...it, dim: t(""ds.cw.needNet"") } ",надпись «Новый»,нажат,0069.png,/clients · Создать клиента > Создать клиента,
 features/showcase/ChoiceLists.tsx:204,StatusMenu,[],надпись «Клиент»,нажат,0004.png,/clients,
-features/showcase/Notices.tsx:266,Segmented,"«Список», «Главная», «Страница»",надпись «Список»,виден,0022.png,/today · Главная,
+features/showcase/Notices.tsx:266,Segmented,"«Список», «Главная», «Страница»",надпись «Список»,виден,1180.png,/module/gutters/settings-estimate,
 features/showcase/PartsLists.tsx:63,FilterBar,[],,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/PartsLists.tsx:254,ModeRow,"""%"", «Выкл.», ""$""",надпись «Выкл.»,нажат,1000.png,/estimate/new,
 features/showcase/PartsLists.tsx:255,ModeRow,"""%"", «Выкл.», ""$""",надпись «Выкл.»,нажат,1000.png,/estimate/new,
@@ -2047,7 +2047,7 @@ features/showcase/Selectors.tsx:84,ViewTabs,t(l),,не найден,,,"адре�
 features/showcase/Selectors.tsx:86,ViewTabs,t(l),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Selectors.tsx:170,ViewSwitch,"«Переписка», «Звонки»",надпись «Переписка»,нажат,0007.png,/messages,
 features/showcase/Selectors.tsx:173,Segmented,"«Первый», «Второй», «Третий»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/BarNumber.tsx:52,Segmented,"«Футы», «Метры»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/BarNumber.tsx:52,Segmented,"«Футы», «Метры»",надпись «Футы»,виден,1179.png,/module/gutters/settings-measure,
 modules/gutters/draw/LinkSheet.tsx:173,Segmented,"«Заявки (лиды)», «Клиенты»",надпись «Клиенты»,нажат,0004.png,/clients,
 modules/gutters/list/MeasurementsScreen.tsx:217,FilterBar,t(CHIP[k]),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 ui/controls.tsx:514,Segmented,items,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2124,14 +2124,14 @@ app/visit/[id].tsx:816,код,chevronUp,testID visit-timer,виден,0032.png,/
 app/visit/[id].tsx:816,код,chevronDown,testID visit-timer,виден,0032.png,/visit/:id,
 features/AttentionCards.tsx:313,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/changeOrder/ChangeOrderSheet.tsx:283,ListRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/client/AddressRows.tsx:37,ListRow,chevron,надпись «Новый адрес»,виден,0865.png,/module/gutters/new · По какому адресу?,
+features/client/AddressRows.tsx:37,ListRow,chevron,надпись «Новый адрес»,нажат,1215.png,/module/gutters/new · Новый адрес,
 features/client/AddressRows.tsx:46,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/client/ClientCard.tsx:465,ListRow,propertyTitle(p),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/ClientFiles.tsx:103,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/ClientFiles.tsx:123,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/ClientLine.tsx:69,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/client/ClientLine.tsx:96,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/client/ClientLine.tsx:104,GroupRow,chevron,testID client-line-places,виден,0940.png,/client/:id,
+features/client/ClientLine.tsx:104,GroupRow,chevron,testID client-line-places,нажат,1166.png,/client/:id,
 features/client/ClientLine.tsx:105,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/client/ClientLine.tsx:111,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/client/ClientLine.tsx:114,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -2149,12 +2149,12 @@ features/DatePick.tsx:73,IconButton,chevronLeft,,не найден,,,"адрес
 features/DatePick.tsx:78,IconButton,chevronRight,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/DrawingPagePick.tsx:38,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2685,ListRow,«Пустая смета»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/EstimateBuilder.tsx:2693,ListRow,x.name,надпись «от {sum}»,виден,0477.png,/estimate/new,
+features/estimate/EstimateBuilder.tsx:2693,ListRow,x.name,надпись «от {sum}»,нажат,1081.png,/estimate/new,
 features/estimate/LineRow.tsx:434,Icon,chevronUp,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/NotesTermsView.tsx:70,GroupRow,chevron,надпись «Примечания»,нажат,1002.png,/estimate/new · Примечания,
 features/estimate/NotesTermsView.tsx:81,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/TotalsBreakdown.tsx:58,Icon,chevronRight,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-features/estimate/TotalsBreakdown.tsx:140,GroupRow,chevron,testID est-own-missing,виден,0485.png,/estimate/new,
+features/estimate/TotalsBreakdown.tsx:140,GroupRow,chevron,testID est-own-missing,нажат,0485.png,/estimate/new,
 features/EstimateCard.tsx:547,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimatePickers.tsx:56,ListRow,nameOf(it),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/EstimateView.tsx:230,FoldRow,title,testID est-client-line-${l.id},виден,0118.png,/estimate/:id,
@@ -2199,7 +2199,7 @@ features/RelatedBlock.tsx:79,GroupRow,chevron,testID related-${l.kind},нажа�
 features/RelatedBlock.tsx:82,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/RelatedBlock.tsx:103,Button,} ›`,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/ServiceCategoryPicker.tsx:74,GroupRow,chevron,testID dir-row,нажат,0768.png,/lead/:id · Направление,
-features/ServiceCategoryPicker.tsx:76,ListRow,«Направление»,надпись «Направление»,виден,0474.png,/estimate/:id · Сведения,
+features/ServiceCategoryPicker.tsx:76,ListRow,«Направление»,надпись «Направление»,нажат,0768.png,/lead/:id · Направление,
 features/SetupCards.tsx:61,GroupRow,chevron,надпись «Настройка компании»,нажат,0037.png,/company/brand,
 features/SetupCards.tsx:68,GroupRow,chevron,testID setup-${s.id},нажат,0036.png,/today,
 features/showcase/Buttons.tsx:160,Icon,chevronUp,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2255,12 +2255,12 @@ i18n/ru.ts:7283,надпись i18n,"Действие без «›» делае�
 i18n/ru.ts:7320,надпись i18n,"Мало людей — меню у поля с аватарами («⌄»), все строки видны. Больше 6 строк — ш",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 i18n/ru.ts:7328,надпись i18n,"Статус светится значком и словом. Бейдж с «⌄» открывает меню: глаголы, без галоч",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 i18n/ru.ts:7340,надпись i18n,"«Клиент» — ручных переходов нет: бейдж без «⌄», не нажимается",,не найден,,,адрес не достигнут обходом
-modules/gutters/draw/AttrPanel.tsx:300,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:305,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:451,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:504,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:300,ListRow,chevron,testID attr-kind-open,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:305,ListRow,chevron,testID attr-end-${e.end},виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:451,ListRow,chevron,надпись «Сменить вид»,виден,1200.png,/module/gutters/draw · K-Style 5″,
+modules/gutters/draw/AttrPanel.tsx:504,ListRow,chevron,надпись «Сменить вид»,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:541,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:575,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:575,ListRow,chevron,надпись «Сменить вид»,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/ChecksSheet.tsx:66,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/ChecksSheet.tsx:84,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/CornerSheet.tsx:79,ListRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2268,7 +2268,7 @@ modules/gutters/draw/DrawScreen.tsx:2985,IconButton,chevronLeft,надпись �
 modules/gutters/draw/DrawScreen.tsx:3266,IconButton,chevronLeft,testID draw-back,виден,0237.png,/module/gutters/draw · Новый чертёж,
 modules/gutters/draw/LengthBody.tsx:72,Icon,chevronDown,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/LengthBody.tsx:292,ListRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/LinkSheet.tsx:169,ListRow,«Отвязать (в черновики)»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/LinkSheet.tsx:169,ListRow,«Отвязать (в черновики)»,надпись «Отвязать (в черновики)»,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 modules/gutters/draw/LinkSheet.tsx:189,ListRow,l.name,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/LinkSheet.tsx:199,ListRow,«Новый клиент «{q}»» / «Новый клиент»,надпись «Новый клиент»,нажат,0069.png,/clients · Создать клиента > Создать клиента,
 modules/gutters/draw/LinkSheet.tsx:203,ListRow,x.c.name,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
@@ -2276,19 +2276,19 @@ modules/gutters/list/StartScreen.tsx:42,GroupRow,chevron,,не найден,,,"�
 modules/gutters/prices/PricesScreen.tsx:220,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/prices/PricesScreen.tsx:235,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/prices/PricesScreen.tsx:341,ListRow,bindName(it),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/prices/SupplierGroups.tsx:126,GroupRow,chevron,testID gpr-sup-${g},виден,0739.png,/module/gutters/prices,
-modules/gutters/settings/DownspoutPage.tsx:67,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:52,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/GutterPage.tsx:53,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/prices/SupplierGroups.tsx:126,GroupRow,chevron,testID gpr-sup-${g},нажат,0575.png,/catalog/:id · Выберите поставщика,
+modules/gutters/settings/DownspoutPage.tsx:67,GroupRow,chevron,testID gset-offer-ds,виден,1177.png,/module/gutters/settings-downspout,
+modules/gutters/settings/GutterPage.tsx:52,GroupRow,chevron,testID gset-offer-shapes,нажат,1225.png,/module/gutters/settings-gutter · Формы и размеры > Виды gutter > Размеры: K-Style > Размеры: Fascia > Размеры: Half Round > Размеры: Traditional Box,
+modules/gutters/settings/GutterPage.tsx:53,GroupRow,chevron,testID gset-offer-metals,нажат,1226.png,/module/gutters/settings-gutter · Металлы и толщины > Материалы > Толщина: Aluminum > Толщина: Steel > Толщина: Galvalume > Толщина: Copper,
 modules/gutters/settings/HangersPage.tsx:53,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/settings/HangersPage.tsx:57,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/MorePage.tsx:48,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/HangersPage.tsx:57,GroupRow,chevron,testID gset-hangers-${f.fam}-which,виден,1178.png,/module/gutters/settings-hangers,
+modules/gutters/settings/MorePage.tsx:48,GroupRow,chevron,testID gset-joints,виден,1181.png,/module/gutters/settings-more,
 modules/gutters/settings/SettingsScreen.tsx:25,GroupRow,chevron,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/view/CardHead.tsx:180,Icon,chevronDown,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/view/ViewScreen.tsx:318,код,chevronRight,надпись «Выбрать клиента»,нажат,0859.png,/job/new · Выбрать клиента,
 modules/gutters/view/ViewScreen.tsx:325,код,chevronRight,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/view/ViewScreen.tsx:614,GroupRow,chevron,надпись «Открыть {n}»,нажат,0001.png,/plan,
-modules/gutters/view/ViewScreen.tsx:617,GroupRow,chevron,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/view/ViewScreen.tsx:614,GroupRow,chevron,testID view-open-other,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
+modules/gutters/view/ViewScreen.tsx:617,GroupRow,chevron,testID view-open-who,виден,1185.png,/module/gutters/view · Править чертёж > Править чертёж,
 modules/gutters/view/ViewScreen.tsx:642,ListRow,chevron,надпись «Смета {n}»,нажат,0061.png,/clients,
 modules/gutters/view/ViewScreen.tsx:709,FoldRow,r.title,testID view-house-${r.key},виден,0236.png,/module/gutters/view,
 modules/gutters/view/ViewScreen.tsx:802,ListRow,title,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2440,7 +2440,7 @@ features/comms/MessageSheet.tsx:125,ChoiceChips,,,не найден,,,"надп�
 features/comms/MessageSheet.tsx:134,ChoiceChips,Письмо,надпись «Письмо»,нажат,0809.png,/visit/:id · Новое сообщение,
 features/comms/MessageSheet.tsx:145,ChoiceChips,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/estimate/DrawingPagePick.tsx:59,ChoiceList,«Чертёж для клиента»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/LineRow.tsx:548,ToggleRow,«На выбор клиента»,надпись «На выбор клиента»,виден,0477.png,/estimate/new,
+features/estimate/LineRow.tsx:548,ToggleRow,«На выбор клиента»,надпись «На выбор клиента»,нажат,1085.png,/estimate/new,
 features/estimatePickers.tsx:46,ChoiceChips,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/EstimateView.tsx:226,Toggle,l.name,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 features/EventForm.tsx:134,ToggleRow,«Весь день»,testID ev-all-day,нажат,0902.png,/plan · Новое событие,
@@ -2473,7 +2473,7 @@ features/showcase/Checklist.tsx:28,ChecklistProgress,Работа на объе�
 features/showcase/Checklist.tsx:29,ChecklistProgress,Работа на объекте,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Choice.tsx:80,OptionRows,«Кому назначить»,надпись «Кому назначить»,виден,0027.png,/today · Кому назначить > Кому назначить,
 features/showcase/Choice.tsx:88,OptionRows,«Метки клиента»,надпись «Гарантия»,виден,0861.png,/job/new · Установка > Установка,
-features/showcase/Choice.tsx:107,OptionTiles,«Угол»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/showcase/Choice.tsx:107,OptionTiles,«Угол»,надпись «Угол»,нажат,1228.png,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,
 features/showcase/Choice.tsx:128,OptionTiles,«Вид детали»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/showcase/Choice.tsx:152,ToggleRow,«Счета на другой адрес»,надпись «Счета на другой адрес»,нажат,0936.png,/client/edit,
 features/showcase/Choice.tsx:164,ToggleRow,«Весь день»,надпись «Весь день»,нажат,0902.png,/plan · Новое событие,
@@ -2505,26 +2505,26 @@ modules/gutters/draw/AttrPanel.tsx:516,ToggleRow,«Splash guard на нижне�
 modules/gutters/draw/AttrPanel.tsx:522,ToggleRow,"t(k(""outletScreen""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:813,ToggleRow,"t(k(""diverter""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:814,ToggleRow,"t(k(""outletScreen""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/CornerSheet.tsx:54,OptionTiles,«Corner»,надпись «Corner»,виден,0011.png,/catalog,
-modules/gutters/draw/CornerSheet.tsx:88,ToggleRow,«Splash guard»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/DrawScreen.tsx:2994,ToggleRow,«Новые — так же»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/CornerSheet.tsx:54,OptionTiles,«Corner»,надпись «Corner»,нажат,0169.png,/catalog/kit-railing,
+modules/gutters/draw/CornerSheet.tsx:88,ToggleRow,«Splash guard»,надпись «Splash guard»,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/draw/DrawScreen.tsx:2994,ToggleRow,«Новые — так же»,testID attr-also-new,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/DrawScreen.tsx:3817,ToggleRow,t(`mod.gutters.draw.layer.${l}`),,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/DrawScreen.tsx:3821,ToggleRow,«Показать фото»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/EndSheet.tsx:42,ChoiceGroup,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/EndSheet.tsx:43,ChoiceRow,fix.label,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/EndSheet.tsx:44,ChoiceRow,«Повернуть лицевую сторону»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/EndSheet.tsx:44,ChoiceRow,«Повернуть лицевую сторону»,надпись «Повернуть лицевую сторону»,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/EndSheet.tsx:54,ChoiceGroup,"Удалить End Cap / Gutter упирается в стену, столб или другой gutter",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/EndSheet.tsx:56,ChoiceRow,«Удалить End Cap»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/EndSheet.tsx:68,ChoiceRow,«Поставить End Cap»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/MaterialQuestions.tsx:65,OptionTiles,label,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/NewDrawingAsk.tsx:56,ToggleRow,«Решить всё позже»,testID draw-ask-later,нажат,0724.png,/module/gutters/draw · Новый чертёж,
-modules/gutters/draw/SameSheet.tsx:38,OptionRows,"t(k(""sameTitle""))",надпись «Нет цены»,виден,0739.png,/module/gutters/prices,
+modules/gutters/draw/SameSheet.tsx:38,OptionRows,"t(k(""sameTitle""))",надпись «Нет цены»,нажат,1214.png,/module/gutters/prices · Цена,
 modules/gutters/settings/EstimatePage.tsx:19,Switch,"t(v2(""seamless""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/EstimatePage.tsx:21,Switch,"t(k(""r.wasteOn""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/EstimatePage.tsx:44,Switch,"t(k(""u.joinInEstimate""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/EstimatePage.tsx:46,Switch,"t(k(""u.wallInEstimate""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
-modules/gutters/settings/EstimatePage.tsx:48,Switch,«Список материалов в смете клиента»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/settings/EstimatePage.tsx:49,Switch,«Список материалов в счёте клиента»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/settings/EstimatePage.tsx:48,Switch,«Список материалов в смете клиента»,надпись «Список материалов в смете клиента»,виден,1180.png,/module/gutters/settings-estimate,
+modules/gutters/settings/EstimatePage.tsx:49,Switch,«Список материалов в счёте клиента»,надпись «Список материалов в счёте клиента»,виден,1180.png,/module/gutters/settings-estimate,
 modules/gutters/settings/HangersPage.tsx:68,Switch,"t(v2(""spikeBySize""))",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/settings/MeasurePage.tsx:22,Switch,"t(k(""r.dsAuto""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/settings/MeasurePage.tsx:26,Switch,"t(k(""r.askNew""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -2823,7 +2823,7 @@ features/CompanyTerms.tsx:36,TextField,«Условия» / «Условия —
 features/ContractStatement.tsx:303,PctField,«Процент»,testID statement-progress-amount,виден,0499.png,/estimate/:id · Счёт на этап,
 features/ContractStatement.tsx:303,MoneyField,«Сумма»,testID statement-progress-amount,виден,0499.png,/estimate/:id · Счёт на этап,
 features/ContractStatement.tsx:304,TextField,«Этап»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/estimate/card/SaveTemplateSheet.tsx:40,TextField,«Название шаблона»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/estimate/card/SaveTemplateSheet.tsx:40,TextField,«Название шаблона»,надпись «Название шаблона»,виден,1095.png,/estimate/:id · Сохранить как шаблон,
 features/estimate/EstimateBuilder.tsx:2280,FieldError,«Выберите клиента»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/estimate/EstimateBuilder.tsx:2291,Labeled,«Название шаблона» / «Название»,надпись «Название»,виден,0421.png,/estimate/new,
 features/estimate/EstimateBuilder.tsx:2292,TextField,«Название шаблона» / «Название работ»,надпись «Название работ»,виден,0421.png,/estimate/new,
@@ -2884,7 +2884,7 @@ features/lead/LeadParts.tsx:254,Labeled,«Как удобнее связыват
 features/lead/LeadParts.tsx:281,Labeled,"«Улица, дом, офис»","надпись «Улица, дом, офис»",виден,0263.png,/lead/:id · Адрес работ,
 features/lead/LeadParts.tsx:282,TextField,"«Улица, дом, офис»","надпись «Улица, дом, офис»",виден,0263.png,/lead/:id · Адрес работ,
 features/lead/LeadParts.tsx:284,Labeled,«Город»,надпись «Город»,виден,0263.png,/lead/:id · Адрес работ,
-features/lead/LeadParts.tsx:285,TextField,«Pasadena»,надпись «Pasadena»,виден,0263.png,/lead/:id · Адрес работ,
+features/lead/LeadParts.tsx:285,TextField,«Pasadena»,надпись «Pasadena»,виден,1187.png,/property/:id,
 features/lead/LeadParts.tsx:288,Labeled,«Штат»,надпись «Штат»,нажат,0846.png,/lead/new,
 features/lead/LeadParts.tsx:289,TextField,«CA»,надпись «CA»,нажат,0092.png,/lead/:id,
 features/lead/LeadParts.tsx:291,Labeled,«ZIP»,testID lead-address-zip,виден,0263.png,/lead/:id · Адрес работ,
@@ -2919,16 +2919,16 @@ features/payments/RefundSheet.tsx:157,Labeled,«Сумма возврата (д�
 features/payments/RefundSheet.tsx:158,MoneyField,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/payments/RefundSheet.tsx:193,TextField,«Причина (видна только вам)»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 features/PlanParts.tsx:417,TextField,«Имя или адрес»,надпись «Имя или адрес»,виден,0333.png,/plan · Что записать,
-features/QuickPriceSheet.tsx:143,NumberField,«Закупка за {unit}»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/QuickPriceSheet.tsx:143,NumberField,«Закупка за {unit}»,надпись «долларов»,виден,1213.png,/module/gutters/prices · Цена,
 features/QuickPriceSheet.tsx:146,NumberField,«Наценка»,надпись «Наценка»,нажат,0576.png,/catalog/:id · Наценка на материалы,
-features/QuickPriceSheet.tsx:176,NumberField,«Цена клиенту за {unit}»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/QuickPriceSheet.tsx:176,NumberField,«Цена клиенту за {unit}»,надпись «Цена клиенту за {unit}»,виден,1213.png,/module/gutters/prices · Цена,
 features/ServiceCategoryPicker.tsx:139,FieldGroup,«Своё направление»,testID dir-own,виден,0204.png,/company/trades,
 features/ServiceCategoryPicker.tsx:141,TextField,«Своя услуга»,testID dir-own,виден,0204.png,/company/trades,
 features/ServiceCategoryPicker.tsx:210,TextField,«Своя услуга»,надпись «Своя услуга»,виден,0204.png,/company/trades,
 features/sheets.tsx:122,TextField,«Текст»,надпись «Текст»,нажат,0949.png,/client/:id · Новое сообщение,
 features/showcase/Choice.tsx:175,PctUsdField,«Наценка»,надпись «Наценка»,нажат,0576.png,/catalog/:id · Наценка на материалы,
 features/showcase/Choice.tsx:209,MultiValueField,«(555) 555-0100»,надпись «(555) 555-0100»,виден,0198.png,/company/profile,
-features/showcase/Fields.tsx:58,FieldGroup,«Форма»,надпись «Форма»,виден,0017.png,/company,
+features/showcase/Fields.tsx:58,FieldGroup,«Форма»,надпись «Форма»,нажат,1228.png,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,
 features/showcase/Fields.tsx:60,Labeled,«Телефон»,надпись «Телефон»,нажат,0038.png,/today · Установить на телефон,
 features/showcase/Fields.tsx:61,TextField,«Телефон»,надпись «Телефон»,нажат,0038.png,/today · Установить на телефон,
 features/showcase/Fields.tsx:72,Labeled,«Что нужно клиенту»,надпись «Что нужно клиенту»,нажат,0770.png,/lead/:id · Справка: Что нужно клиенту,
@@ -2948,8 +2948,8 @@ features/showcase/Fields.tsx:109,FieldGroup,«Подпись внутри пол
 features/showcase/Fields.tsx:110,TextField,«Имя клиента»,надпись «Укажите имя»,виден,0649.png,/team · Пригласить,
 features/showcase/Fields.tsx:111,TextField,«Email»,надпись «Email»,нажат,0034.png,/figures/received,
 features/showcase/Fields.tsx:112,TextField,«Цена»,надпись «Цена»,нажат,0765.png,/lead/:id · Цена лида,
-features/showcase/Fields.tsx:114,FieldGroup,«Поле числа»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Fields.tsx:116,NumberField,«Цена за единицу»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/showcase/Fields.tsx:114,FieldGroup,«Поле числа»,надпись «долларов»,виден,1213.png,/module/gutters/prices · Цена,
+features/showcase/Fields.tsx:116,NumberField,«Цена за единицу»,надпись «долларов»,виден,1213.png,/module/gutters/prices · Цена,
 features/showcase/Fields.tsx:122,NumberField,"«Цена, $»","надпись «Цена, $»",виден,0477.png,/estimate/new,
 features/showcase/Fields.tsx:123,NumberField,«Налог»,надпись «Налог»,нажат,0159.png,/catalog/cat-gfci,
 features/showcase/Fields.tsx:127,NumberField,«Количество»,надпись «Количество»,виден,0227.png,/settings/design-system,
@@ -2958,9 +2958,9 @@ features/showcase/Fields.tsx:131,MoneyField,Цена за единицу / Ит�
 features/showcase/Fields.tsx:140,WholeField,«Действует»,надпись «Действует»,виден,0205.png,/company/documents,
 features/showcase/Fields.tsx:146,FieldError,"«Действует» / «Целое число от {min} до {max}, например 15»",надпись «Действует»,виден,0205.png,/company/documents,
 features/showcase/Fields.tsx:147,FieldError,«Депозит»,надпись «Депозит»,нажат,0251.png,/estimate/:id,
-features/showcase/Fields.tsx:149,FieldRow,Футы / футов,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Fields.tsx:150,NumberField,«Футы»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/showcase/Fields.tsx:151,NumberField,«Дюймы»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/showcase/Fields.tsx:149,FieldRow,Футы / футов,надпись «Футы»,виден,1179.png,/module/gutters/settings-measure,
+features/showcase/Fields.tsx:150,NumberField,«Футы»,надпись «Футы»,виден,1179.png,/module/gutters/settings-measure,
+features/showcase/Fields.tsx:151,NumberField,«Дюймы»,надпись «Дюймы»,виден,1179.png,/module/gutters/settings-measure,
 features/showcase/PartsLists.tsx:254,PctField,Скидка,надпись «Скидка»,виден,0421.png,/estimate/new,
 features/showcase/PartsLists.tsx:254,MoneyField,Скидка,надпись «Скидка»,виден,0421.png,/estimate/new,
 features/showcase/PartsLists.tsx:255,PctField,Депозит,надпись «Депозит»,нажат,0251.png,/estimate/:id,
@@ -2987,7 +2987,7 @@ features/SupplierParts.tsx:80,TextField,«Поиск поставщика»,на
 features/tasks/TaskSheet.tsx:129,Field,«К чему»,testID task-subject,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:130,FieldAnchor,Удалено или нет доступа / Выбрать другое,testID task-subject,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:140,TextField,"«Клиент, лид, работа или адрес»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-features/tasks/TaskSheet.tsx:155,FieldError,form.errors.subject,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+features/tasks/TaskSheet.tsx:155,FieldError,form.errors.subject,testID task-subject-error,виден,1062.png,/tasks · Новая задача,
 features/tasks/TaskSheet.tsx:158,Field,«Что сделать»,testID task-title,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:159,TextField,«Например: перезвонить и уточнить объём»,testID task-title,виден,0114.png,/tasks · Задача,
 features/tasks/TaskSheet.tsx:191,Field,«День»,надпись «День»,виден,0004.png,/clients,
@@ -3003,10 +3003,10 @@ features/VisitForm.tsx:171,Field,«Заметка мастеру»,"надпис
 features/VisitForm.tsx:172,TextField,"«Собака во дворе, где парковаться…»","надпись «Собака во дворе, где парковаться…»",виден,0367.png,/client/:id?tab=log,
 features/VisitForm.tsx:208,Field,«Ближайшие свободные окна»,testID vf-windows,виден,0268.png,/lead/:id · Записать на оценку > Мастер,
 features/VisitForm.tsx:410,TextField,«Что случилось?»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:109,FieldRow,Демонтаж,надпись «Демонтаж»,виден,0739.png,/module/gutters/prices,
+modules/gutters/draw/AttrPanel.tsx:109,FieldRow,Демонтаж,testID attr-tearoff,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:134,TextField,"«Длина guard, ft»",,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:218,FieldRow,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/AttrPanel.tsx:294,FieldRow,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/AttrPanel.tsx:294,FieldRow,,testID attr-story,виден,1200.png,/module/gutters/draw · K-Style 5″,
 modules/gutters/draw/AttrPanel.tsx:315,FieldRow,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:446,FieldRow,,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/AttrPanel.tsx:550,FieldRow,,,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
@@ -3021,8 +3021,8 @@ modules/gutters/draw/AttrPanel.tsx:713,TextField,name,,не найден,,,"на
 modules/gutters/draw/AttrPanel.tsx:770,TextField,"t(k(""offsetOwn""))",,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/BarNumber.tsx:54,TextField,«Число»,надпись «Число»,виден,0097.png,/more · Ещё,
 modules/gutters/draw/BarNumber.tsx:56,FieldError,«Длина от 1″ до 500′»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
-modules/gutters/draw/CornerSketch.tsx:127,TextField,«фут»,надпись «фут»,виден,0739.png,/module/gutters/prices,
-modules/gutters/draw/CornerSketch.tsx:128,TextField,«дюйм»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
+modules/gutters/draw/CornerSketch.tsx:127,TextField,«фут»,надпись «фут»,виден,1179.png,/module/gutters/settings-measure,
+modules/gutters/draw/CornerSketch.tsx:128,TextField,«дюйм»,надпись «дюйм»,виден,1179.png,/module/gutters/settings-measure,
 modules/gutters/draw/CornerSketch.tsx:191,TextField,«Угол между стенами»,,не найден,,,"адрес открыт, но элемент не показался (нужны другое состояние данных, роль, ввод или это ветка телефона/планшета)"
 modules/gutters/draw/LengthBody.tsx:174,TextField,word(f),,не найден,,,"надпись приходит данными или пропсом, testID нет — по коду не сопоставить"
 modules/gutters/draw/LengthBody.tsx:207,FieldError,t(k(`len.bad.${hint}`)),testID ${id}-bad,виден,0712.png,/settings/delete-account,

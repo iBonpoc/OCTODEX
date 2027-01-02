@@ -1939,3 +1939,463 @@
 464,/jobs · Фильтры,Сбросить,filter-reset,1057,/jobs · Фильтры,новое состояние,1057.png,3,raboty
 466,/tasks · Новая задача,Sarah Mitchell,,1058,/tasks · Новая задача,новое состояние,1058.png,3,zadachi
 466,/tasks · Новая задача,David Kim,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,Linda Alvarez,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,Maria Gonzalez,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,"Interior painting, 2 bedrooms",,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,Deep clean after move-out,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,Panel upgrade 200A,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,TV mount + shelves,,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,"1420 Oak Grove Ave, Pasadena, CA 91103",,1058,/tasks · Новая задача,уже снятое состояние,1058.png,3,zadachi
+466,/tasks · Новая задача,"Когда, Без срока",task-when-button,1059,/tasks · Новая задача > Сегодня 17:00 > Сегодня 17:00,новое состояние,1059.png,3,zadachi
+466,/tasks · Новая задача,"В Календаре, Без времени",task-plan-mode-button,1060,/tasks · Новая задача > Без времени > Без времени,новое состояние,1060.png,3,zadachi
+466,/tasks · Новая задача,"Кто, Alex Petrov",task-who-button,1061,/tasks · Новая задача > Alex Petrov > Alex Petrov,новое состояние,1061.png,3,zadachi
+466,/tasks · Новая задача,Сохранить,task-save,1062,/tasks · Новая задача,новое состояние,1062.png,3,zadachi
+467,/tasks · Задача > Удалить > Удалить,Удалить,task-act-delete,1063,/tasks,новое состояние,1063.png,3,zadachi
+468,/lead/:id,Назад: Задачи,hdr-back,9,/tasks,уже снятое состояние,0009.png,3,zadachi
+468,/lead/:id,Задачи,hdr-parent,9,/tasks,уже снятое состояние,0009.png,3,zadachi
+469,/tasks · Задача > Сегодня 17:00 > Сегодня 17:00,Сегодня 17:00,task-when-today,1064,/tasks · Задача,новое состояние,1064.png,3,zadachi
+469,/tasks · Задача > Сегодня 17:00 > Сегодня 17:00,Завтра 9:00,task-when-tomorrow,1065,/tasks · Задача,новое состояние,1065.png,3,zadachi
+469,/tasks · Задача > Сегодня 17:00 > Сегодня 17:00,Через 3 дня,task-when-in3,1066,/tasks · Задача,новое состояние,1066.png,3,zadachi
+469,/tasks · Задача > Сегодня 17:00 > Сегодня 17:00,Через неделю,task-when-week,1067,/tasks · Задача,новое состояние,1067.png,3,zadachi
+469,/tasks · Задача > Сегодня 17:00 > Сегодня 17:00,Без срока,task-when-none,1068,/tasks · Задача,новое состояние,1068.png,3,zadachi
+470,/tasks · Задача > Без времени > Без времени,Без времени,task-plan-mode-none,1069,/tasks · Задача,новое состояние,1069.png,3,zadachi
+470,/tasks · Задача > Без времени > Без времени,Весь день,task-plan-mode-allDay,1070,/tasks · Задача,новое состояние,1070.png,3,zadachi
+470,/tasks · Задача > Без времени > Без времени,Со временем,task-plan-mode-time,1071,/tasks · Задача,новое состояние,1071.png,3,zadachi
+471,/tasks · Задача > Alex Petrov > Alex Petrov,Alex Petrov,task-who-m-alex,1069,/tasks · Задача,уже снятое состояние,1069.png,3,zadachi
+471,/tasks · Задача > Alex Petrov > Alex Petrov,Ivan Sokolov,task-who-m-ivan,1069,/tasks · Задача,уже снятое состояние,1069.png,3,zadachi
+471,/tasks · Задача > Alex Petrov > Alex Petrov,Dmitry Orlov,task-who-m-dima,1069,/tasks · Задача,уже снятое состояние,1069.png,3,zadachi
+471,/tasks · Задача > Alex Petrov > Alex Petrov,Valley Electric LLC,task-who-m-sub,1069,/tasks · Задача,уже снятое состояние,1069.png,3,zadachi
+474,/estimate/:id · Сведения,Emily Park,related-customer,1072,/client/:id,новое состояние,1072.png,3,smety
+474,/estimate/:id · Сведения,520 W Olive Ave,related-property,1073,/property/:id,новое состояние,1073.png,3,smety
+474,/estimate/:id · Сведения,"Направление, Без направления",dir-row,768,/lead/:id · Направление,уже снятое состояние,0768.png,3,smety
+475,/estimate/:id · Fence repair + new gate,Открыть «Работы»,,8,/jobs,уже снятое состояние,0008.png,3,smety
+476,/estimate/:id · EST-0002 Park,Печать / PDF,doc-view-print,476,/estimate/:id · EST-0002 Park,ничего не изменилось,0476.png,3,smety
+476,/estimate/:id · EST-0002 Park,Увеличить,doc-view-mode,1074,/estimate/:id · EST-0002 Park,новое состояние,1074.png,3,smety
+477,/estimate/new,"Emily Park, 520 W Olive Ave, Burbank",est-client-card,1075,/client/:id,новое состояние,1075.png,3,smety
+477,/estimate/new,Свернуть или развернуть раздел,est-sec-toggle-auto-1,1076,/estimate/new,новое состояние,1076.png,3,smety
+477,/estimate/new,Действия с разделом,,1077,/estimate/new · Переименовать > Переименовать,новое состояние,1077.png,3,smety
+477,/estimate/new,Перетащить,sort-handle-s:auto-1,477,/estimate/new,ничего не изменилось,0477.png,3,smety
+477,/estimate/new,Перетащить,sort-handle-l:l-e2-3,477,/estimate/new,ничего не изменилось,0477.png,3,smety
+477,/estimate/new,"Concrete mix, 50 lb, $130.00, Прибыль $26.00 (20%)",est-line-l-e2-5,479,/estimate/new,уже снятое состояние,0479.png,3,smety
+477,/estimate/new,"Wood gate with hardware, $450.00, Прибыль $90.00 (20%)",est-line-l-e2-3,1078,/estimate/new,новое состояние,1078.png,3,smety
+477,/estimate/new,Новая позиция в «Материалы»,,1079,/estimate/new,новое состояние,1079.png,3,smety
+477,/estimate/new,Из каталога в «Материалы»,,996,/estimate/new · Из каталога,уже снятое состояние,0996.png,3,smety
+477,/estimate/new,Новая позиция в «Работа»,,1080,/estimate/new,новое состояние,1080.png,3,smety
+477,/estimate/new,Из каталога в «Работа»,,996,/estimate/new · Из каталога,уже снятое состояние,0996.png,3,smety
+477,/estimate/new,"Свернуть, Debris haul-away (pickup load), $150.00",,481,/estimate/new,уже снятое состояние,0481.png,3,smety
+477,/estimate/new,Скрыть от клиента,,1081,/estimate/new,новое состояние,1081.png,3,smety
+477,/estimate/new,Удалить позицию,,1082,/estimate/new,новое состояние,1082.png,3,smety
+477,/estimate/new,"Единица, flat",est-unit-l-e2-4-button,1083,/estimate/new · Единица,новое состояние,1083.png,3,smety
+477,/estimate/new,"Группа, Услуги",est-kind-l-e2-4-button,1084,/estimate/new · Услуги > Услуги,новое состояние,1084.png,3,smety
+477,/estimate/new,"На выбор клиента, Клиент сам решит, добавить или нет",,1085,/estimate/new,новое состояние,1085.png,3,smety
+477,/estimate/new,Открыть в каталоге,,1086,/catalog/cat-haul,новое состояние,1086.png,3,smety
+477,/estimate/new,Новая позиция в «Услуги»,,1087,/estimate/new,новое состояние,1087.png,3,smety
+477,/estimate/new,Из каталога в «Услуги»,,996,/estimate/new · Из каталога,уже снятое состояние,0996.png,3,smety
+477,/estimate/new,%,est-deposit-row-mode-pct,1088,/estimate/new,новое состояние,1088.png,3,smety
+477,/estimate/new,Справка: Только для вас,est-own-help,1089,/estimate/new · Только для вас,новое состояние,1089.png,3,smety
+477,/estimate/new,"Себестоимость, −$1,784.00",est-own,1090,/estimate/new,новое состояние,1090.png,3,smety
+477,/estimate/new,Назад: Смета,hdr-close,118,/estimate/:id,уже снятое состояние,0118.png,3,smety
+477,/estimate/new,"Отправлена · сохранено вт, 29 дек.. Демо · данные только на этом устройстве. Войти или соз",demo-badge,1091,/auth/sign-in,новое состояние,1091.png,3,smety
+477,/estimate/new,Добавить в смету,est-add,1092,/estimate/new · Новая позиция в «Услуги» > Новая позиция в «Услуги»,новое состояние,1092.png,3,smety
+477,/estimate/new,Готово,ue-save,118,/estimate/:id,уже снятое состояние,0118.png,3,smety
+477,/estimate/new,Отправить снова,est-bar-send,1093,/estimate/:id · Отправить клиенту,новое состояние,1093.png,3,smety
+478,/estimate/new,"Свернуть, Fence repair, per linear ft, $1,800.00",,481,/estimate/new,уже снятое состояние,0481.png,3,smety
+478,/estimate/new,"Группа, Работа",est-kind-l-e2-1-button,1084,/estimate/new · Услуги > Услуги,уже снятое состояние,1084.png,3,smety
+478,/estimate/new,"Debris haul-away (pickup load), $150.00, Прибыль $67.50 (45%)",est-line-l-e2-4,477,/estimate/new,уже снятое состояние,0477.png,3,smety
+479,/estimate/new,"Свернуть, Concrete mix, 50 lb, $130.00",,481,/estimate/new,уже снятое состояние,0481.png,3,smety
+479,/estimate/new,"Группа, Материалы",est-kind-l-e2-5-button,1084,/estimate/new · Услуги > Услуги,уже снятое состояние,1084.png,3,smety
+480,/estimate/:id,Full screen,,1094,/estimate/:id · Client signs here,новое состояние,1094.png,3,smety
+480,/estimate/:id,Approve and sign,signature-confirm,480,/estimate/:id,изменилось на месте,0480.png,3,smety
+482,/estimate/:id · Почта > Почта,Почта,est-client-mail,118,/estimate/:id,уже снятое состояние (открыть mailto:emily.park@example.com),0118.png,3,smety
+482,/estimate/:id · Почта > Почта,Сохранить как шаблон…,est-act-template,1095,/estimate/:id · Сохранить как шаблон,новое состояние,1095.png,3,smety
+482,/estimate/:id · Почта > Почта,Удалить. Уже отправляли клиенту,est-act-delete,1096,/estimate/:id · Удалить нельзя,новое состояние,1096.png,3,smety
+483,/estimate/:id · Отправить клиенту,Справка: Отправить клиенту,sheet-help,1097,/estimate/:id · Справка: Отправить клиенту,новое состояние,1097.png,3,smety
+483,/estimate/:id · Отправить клиенту,Как увидит клиент,send-look-look,1098,/estimate/:id · Как увидит клиент,новое состояние,1098.png,3,smety
+483,/estimate/:id · Отправить клиенту,"SMS · (213) 555-0121, Откроется в «Сообщениях» — нажмите там «Отправить»",send-sms,1099,/estimate/:id,новое состояние (открыть sms:2135550121?body=GoRix%3A%20estimate%20for%20Emily%20Park%2C%20%242%2C980.00.%20Open%20and%20sign%3A%20http%3A%2F%2F127.0.0.1%3A45635%2Fp%2F1acc42dc3),1099.png,3,smety
+483,/estimate/:id · Отправить клиенту,"Email · emily.park@example.com, Откроется «Почта» — нажмите там «Отправить»",send-email,1099,/estimate/:id,уже снятое состояние (открыть mailto:emily.park@example.com?subject=Estimate%20EST-0002%20from%20GoRix&body=GoRix%3A%20estimate%20for%20Emily%20Park%2C%20%242%2C980.00.%20Open%20and%),1099.png,3,smety
+483,/estimate/:id · Отправить клиенту,Скопировать ссылку,send-copy,1100,/estimate/:id,новое состояние,1100.png,3,smety
+484,"/estimate/:id · Carpet, railing, bulb, haul-away",Открыть «Работы»,,8,/jobs,уже снятое состояние,0008.png,3,smety
+485,/estimate/new,"LED bulb A19, $7.28, Прибыль $0.66 (9%)",est-line-l-e6-6,489,/estimate/new,уже снятое состояние,0489.png,3,smety
+485,/estimate/new,"Carpet removal, $180.00, Нет себестоимости",est-line-l-e6-2,1101,/estimate/new,новое состояние,1101.png,3,smety
+485,/estimate/new,"Replace light bulb / fixture lamp, $25.00, Нет себестоимости",est-line-l-e6-4,488,/estimate/new,уже снятое состояние,0488.png,3,smety
+485,/estimate/new,Налог с продаж,est-tax-row-mode,1102,/estimate/new,новое состояние,1102.png,3,smety
+485,/estimate/new,Считать на всю сумму…,,1103,/estimate/new · Налог будет считаться на всю сумму,новое состояние,1103.png,3,smety
+485,/estimate/new,Себестоимость не вписана: 4,est-own-missing,485,/estimate/new,ничего не изменилось,0485.png,3,smety
+485,/estimate/new,Исправить,,1101,/estimate/new,уже снятое состояние,1101.png,3,smety
+485,/estimate/new,"Примечания, Work in 1 day. Debris hauled away the same day.",,1002,/estimate/new · Примечания,уже снятое состояние,1002.png,3,smety
+486,/estimate/new,"Debris haul-away (pickup load), $150.00, Нет себестоимости",est-line-l-e6-1,485,/estimate/new,уже снятое состояние,0485.png,3,smety
+488,/estimate/new,"Свернуть, Replace light bulb / fixture lamp, $25.00",,1104,/estimate/new,новое состояние,1104.png,3,smety
+490,/estimate/:id · Kitchen backsplash tile,Открыть «Работы»,,8,/jobs,уже снятое состояние,0008.png,3,smety
+489,/estimate/new,"Свернуть, LED bulb A19, $7.28",,1104,/estimate/new,уже снятое состояние,1104.png,3,smety
+491,/estimate/:id · Panel upgrade 200A,Открыть «Работы»,,8,/jobs,уже снятое состояние,0008.png,3,smety
+492,/estimate/new,"Tile install, wall / backsplash, $1,200.00, Прибыль $540.00 (45%)",est-line-l-e4-2,1105,/estimate/new,новое состояние,1105.png,3,smety
+492,/estimate/new,"Свернуть, Drywall patch, up to 2×2 ft, $180.00",,1106,/estimate/new,новое состояние,1106.png,3,smety
+493,/job/:id?tab=money,Назад: Смета,hdr-back,121,/estimate/:id,уже снятое состояние,0121.png,3,smety
+493,/job/:id?tab=money,Смета,hdr-parent,121,/estimate/:id,уже снятое состояние,0121.png,3,smety
+494,/estimate/:id · Отправить клиенту копию,"SMS · (424) 555-0199, Откроется в «Сообщениях» — нажмите там «Отправить»",copy-way-sms,121,/estimate/:id,уже снятое состояние (открыть sms:4245550199?body=GoRix%20Demo%20Home%20Services%3A%20your%20signed%20estimate%20EST-0001%20%E2%80%94%20http%3A%2F%2F127.0.0.1%3A45635%2Fp%2F8dca91217),0121.png,3,smety
+494,/estimate/:id · Отправить клиенту копию,"Email · joconnor@example.com, Откроется «Почта» — нажмите там «Отправить»",copy-way-email,121,/estimate/:id,уже снятое состояние (открыть mailto:joconnor@example.com?subject=Your%20signed%20copy%20%E2%80%94%20GoRix%20Demo%20Home%20Services&body=GoRix%20Demo%20Home%20Services%3A%20your%20si),0121.png,3,smety
+494,/estimate/:id · Отправить клиенту копию,Скопировать ссылку,copy-way-copy,1107,/estimate/:id,новое состояние,1107.png,3,smety
+495,/visit/:id,Назад: Смета,hdr-back,121,/estimate/:id,уже снятое состояние,0121.png,3,smety
+496,/job/schedule · Мастер,"Alex Petrov, 1 выезд · 9:00 AM – 10:30 AM",vf-tech-m-alex,1108,/job/schedule · Мастер,новое состояние,1108.png,3,smety
+496,/job/schedule · Мастер,"Ivan Sokolov, свободен",vf-tech-m-ivan,1109,/job/schedule · Мастер,новое состояние,1109.png,3,smety
+496,/job/schedule · Мастер,"Dmitry Orlov, свободен",vf-tech-m-dima,1110,/job/schedule · Мастер,новое состояние,1110.png,3,smety
+496,/job/schedule · Мастер,"Valley Electric LLC, свободен",vf-tech-m-sub,1111,/job/schedule · Мастер,новое состояние,1111.png,3,smety
+499,/estimate/:id · Счёт на этап,Справка: Счёт на этап,sheet-help,1112,/estimate/:id · Справка: Счёт на этап,новое состояние,1112.png,3,smety
+499,/estimate/:id · Счёт на этап,Сумма,statement-progress-mode-fixed,1113,/estimate/:id · Счёт на этап,новое состояние,1113.png,3,smety
+499,/estimate/:id · Счёт на этап,Выставить счёт,statement-progress-issue,1114,/estimate/:id,новое состояние,1114.png,3,smety
+500,/estimate/:id,"Остаток по работе · $5,180.00, INV-0106 · срок пт, 1 янв., Ждёт оплаты",statement-invoice-913b1413-6b1f-4f18-9a6d-0c4b4c46b57b,1115,/invoice/:id,новое состояние,1115.png,3,smety
+501,/job/:id,Назад: Смета,hdr-back,121,/estimate/:id,уже снятое состояние,0121.png,3,smety
+502,/settings/trash,Назад: Деньги,hdr-back,10,/estimates,уже снятое состояние,0010.png,3,smety
+504,/catalog/cat-haul · Позиция каталога,Открыть наценку на материалы,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+505,/catalog/cat-haul · Услуга > Услуга,Услуга,catalog-kind-service,129,/catalog/cat-haul,уже снятое состояние,0129.png,3,katalog
+505,/catalog/cat-haul · Услуга > Услуга,Работа,catalog-kind-labor,1116,/catalog/cat-haul,новое состояние,1116.png,3,katalog
+505,/catalog/cat-haul · Услуга > Услуга,Материал,catalog-kind-material,1117,/catalog/cat-haul,новое состояние,1117.png,3,katalog
+505,/catalog/cat-haul · Услуга > Услуга,Комплект,catalog-kind-kit,1118,/catalog/cat-haul,новое состояние,1118.png,3,katalog
+506,/catalog/cat-haul · Единица,ea,catalog-unit-picker-ea,1119,/catalog/cat-haul,новое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,ft,catalog-unit-picker-ft,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,LF,catalog-unit-picker-LF,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,sq ft,catalog-unit-picker-sq ft,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,hr,catalog-unit-picker-hr,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,day,catalog-unit-picker-day,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+506,/catalog/cat-haul · Единица,lot,catalog-unit-picker-lot,1119,/catalog/cat-haul,уже снятое состояние,1119.png,3,katalog
+507,/catalog/cat-haul,"Направление, Без направления",dir-field-button,768,/lead/:id · Направление,уже снятое состояние,0768.png,3,katalog
+508,/catalog,"Elbow · 2×3 · 75° · Smooth · Aluminum, Себестоимость $3.00 · Маржа 13.0%, $3.45 / ea",catalog-row-59551696-27b4-54ee-9ff6-85d5b0aa5031,1120,/catalog/:id,новое состояние,1120.png,3,katalog
+508,/catalog,"End Cap · 5″ · K-Style · Aluminum, Себестоимость $1.14 · Маржа 13.0%, $1.31 / ea",catalog-row-ac597282-156e-55d8-8372-1cc02b1b9967,1120,/catalog/:id,уже снятое состояние,1120.png,3,katalog
+508,/catalog,"Gutter · 5″ · K-Style · Aluminum · 0.027″, Себестоимость $1.68 · Маржа 13.0%, $1.93 / ft",catalog-row-25142432-8667-5020-ac94-2b451287d3d1,1120,/catalog/:id,уже снятое состояние,1120.png,3,katalog
+508,/catalog,"Gutter Guard · 5″ · Micro-mesh, Себестоимость $3.64 · Маржа 13.1%, $4.19 / ft",catalog-row-c605160b-89ee-5ebf-9165-79443ebf2fa2,1120,/catalog/:id,уже снятое состояние,1120.png,3,katalog
+509,/catalog/cat-haul · Удалить > Удалить,Удалить,catalog-act-delete,1121,/catalog,новое состояние,1121.png,3,katalog
+510,/catalog/cat-deepclean · Позиция каталога,Открыть наценку на материалы,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+511,/catalog/cat-deepclean · Услуга > Услуга,Услуга,catalog-kind-service,130,/catalog/cat-deepclean,уже снятое состояние,0130.png,3,katalog
+511,/catalog/cat-deepclean · Услуга > Услуга,Работа,catalog-kind-labor,1122,/catalog/cat-deepclean,новое состояние,1122.png,3,katalog
+511,/catalog/cat-deepclean · Услуга > Услуга,Материал,catalog-kind-material,1123,/catalog/cat-deepclean,новое состояние,1123.png,3,katalog
+511,/catalog/cat-deepclean · Услуга > Услуга,Комплект,catalog-kind-kit,1124,/catalog/cat-deepclean,новое состояние,1124.png,3,katalog
+512,/catalog/cat-deepclean · Единица,ea,catalog-unit-picker-ea,1125,/catalog/cat-deepclean,новое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,ft,catalog-unit-picker-ft,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,LF,catalog-unit-picker-LF,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,sq ft,catalog-unit-picker-sq ft,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,hr,catalog-unit-picker-hr,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,day,catalog-unit-picker-day,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+512,/catalog/cat-deepclean · Единица,lot,catalog-unit-picker-lot,1125,/catalog/cat-deepclean,уже снятое состояние,1125.png,3,katalog
+513,/catalog/cat-deepclean,"Направление, Без направления",dir-field-button,768,/lead/:id · Направление,уже снятое состояние,0768.png,3,katalog
+514,/catalog,"Gutter Sealant, Себестоимость $11.00 · Маржа 13.0%, $12.65 / ea",catalog-row-227fbc1a-d678-52e4-8fa6-415fb3334756,1126,/catalog/:id,новое состояние,1126.png,3,katalog
+514,/catalog,"Hidden Hanger with Screw · 5″ · Aluminum, Себестоимость $0.71 · Маржа 13.4%, $0.82 / ea",catalog-row-a63d77d4-9430-5227-b04c-86ebcdbab88f,1126,/catalog/:id,уже снятое состояние,1126.png,3,katalog
+514,/catalog,"Outlet · 2×3, Себестоимость $2.12 · Маржа 13.1%, $2.44 / ea",catalog-row-3cca2ded-99e4-549e-93ca-2499bff66b67,1126,/catalog/:id,уже снятое состояние,1126.png,3,katalog
+514,/catalog,"Wall Screw · #10 × 1 1/2″, Себестоимость $0.33 · Маржа 13.2%, $0.38 / ea",catalog-row-58c81f7d-b5a1-575f-a379-46404b78c7ab,1126,/catalog/:id,уже снятое состояние,1126.png,3,katalog
+515,/catalog/cat-deepclean · Удалить > Удалить,Удалить,catalog-act-delete,1127,/catalog,новое состояние,1127.png,3,katalog
+516,/catalog/cat-moveout · Позиция каталога,Открыть наценку на материалы,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+517,/catalog/cat-moveout · Услуга > Услуга,Услуга,catalog-kind-service,131,/catalog/cat-moveout,уже снятое состояние,0131.png,3,katalog
+517,/catalog/cat-moveout · Услуга > Услуга,Работа,catalog-kind-labor,1128,/catalog/cat-moveout,новое состояние,1128.png,3,katalog
+517,/catalog/cat-moveout · Услуга > Услуга,Материал,catalog-kind-material,1129,/catalog/cat-moveout,новое состояние,1129.png,3,katalog
+517,/catalog/cat-moveout · Услуга > Услуга,Комплект,catalog-kind-kit,1130,/catalog/cat-moveout,новое состояние,1130.png,3,katalog
+518,/catalog/cat-moveout · Единица,ea,catalog-unit-picker-ea,1131,/catalog/cat-moveout,новое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,ft,catalog-unit-picker-ft,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,LF,catalog-unit-picker-LF,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,sq ft,catalog-unit-picker-sq ft,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,hr,catalog-unit-picker-hr,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,day,catalog-unit-picker-day,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+518,/catalog/cat-moveout · Единица,lot,catalog-unit-picker-lot,1131,/catalog/cat-moveout,уже снятое состояние,1131.png,3,katalog
+520,/catalog,"Zip Screw · #8 × 1/2″, Себестоимость $0.07 · Маржа 12.5%, $0.08 / ea",catalog-row-cce02a9b-d284-5c98-98a9-6982d829c668,1132,/catalog/:id,новое состояние,1132.png,3,katalog
+521,/catalog/cat-moveout · Удалить > Удалить,Удалить,catalog-act-delete,1133,/catalog,новое состояние,1133.png,3,katalog
+523,/catalog/cat-permit · Услуга > Услуга,Работа,catalog-kind-labor,1134,/catalog/cat-permit,новое состояние,1134.png,3,katalog
+523,/catalog/cat-permit · Услуга > Услуга,Материал,catalog-kind-material,1135,/catalog/cat-permit,новое состояние,1135.png,3,katalog
+523,/catalog/cat-permit · Услуга > Услуга,Комплект,catalog-kind-kit,1136,/catalog/cat-permit,новое состояние,1136.png,3,katalog
+524,/catalog/cat-permit · Единица,ea,catalog-unit-picker-ea,1137,/catalog/cat-permit,новое состояние,1137.png,3,katalog
+526,/catalog/cat-permit · Удалить > Удалить,Удалить,catalog-act-delete,1138,/catalog,новое состояние,1138.png,3,katalog
+528,/catalog/cat-service-call · Услуга > Услуга,Работа,catalog-kind-labor,1139,/catalog/cat-service-call,новое состояние,1139.png,3,katalog
+528,/catalog/cat-service-call · Услуга > Услуга,Материал,catalog-kind-material,1140,/catalog/cat-service-call,новое состояние,1140.png,3,katalog
+528,/catalog/cat-service-call · Услуга > Услуга,Комплект,catalog-kind-kit,1141,/catalog/cat-service-call,новое состояние,1141.png,3,katalog
+529,/catalog/cat-service-call · Единица,ea,catalog-unit-picker-ea,1142,/catalog/cat-service-call,новое состояние,1142.png,3,katalog
+532,/catalog/cat-service-call · Удалить > Удалить,Удалить,catalog-act-delete,1143,/catalog,новое состояние,1143.png,3,katalog
+534,/catalog/cat-carpet · Услуга > Услуга,Работа,catalog-kind-labor,134,/catalog/cat-carpet,уже снятое состояние,0134.png,3,katalog
+534,/catalog/cat-carpet · Услуга > Услуга,Материал,catalog-kind-material,1144,/catalog/cat-carpet,новое состояние,1144.png,3,katalog
+534,/catalog/cat-carpet · Услуга > Услуга,Комплект,catalog-kind-kit,1145,/catalog/cat-carpet,новое состояние,1145.png,3,katalog
+535,/catalog/cat-carpet · Единица,ea,catalog-unit-picker-ea,134,/catalog/cat-carpet,уже снятое состояние,0134.png,3,katalog
+535,/catalog/cat-carpet · Единица,Своя единица,catalog-unit-picker-__own__,1146,/catalog/cat-carpet,новое состояние,1146.png,3,katalog
+537,/catalog/cat-carpet · Удалить > Удалить,Удалить,catalog-act-delete,1147,/catalog,новое состояние,1147.png,3,katalog
+539,/catalog/:id · Услуга > Услуга,Работа,catalog-kind-labor,135,/catalog/:id,уже снятое состояние,0135.png,3,katalog
+539,/catalog/:id · Услуга > Услуга,Материал,catalog-kind-material,1148,/catalog/:id,новое состояние,1148.png,3,katalog
+539,/catalog/:id · Услуга > Услуга,Комплект,catalog-kind-kit,1149,/catalog/:id,новое состояние,1149.png,3,katalog
+540,/catalog/:id · Единица,Своя единица,catalog-unit-picker-__own__,1150,/catalog/:id,новое состояние,1150.png,3,katalog
+542,/catalog/:id · Удалить > Удалить,Удалить,catalog-act-delete,1151,/catalog,новое состояние,1151.png,3,katalog
+544,/catalog/cat-demo · Услуга > Услуга,Работа,catalog-kind-labor,136,/catalog/cat-demo,уже снятое состояние,0136.png,3,katalog
+544,/catalog/cat-demo · Услуга > Услуга,Материал,catalog-kind-material,1152,/catalog/cat-demo,новое состояние,1152.png,3,katalog
+544,/catalog/cat-demo · Услуга > Услуга,Комплект,catalog-kind-kit,1153,/catalog/cat-demo,новое состояние,1153.png,3,katalog
+545,/catalog/cat-demo · Единица,ea,catalog-unit-picker-ea,1154,/catalog/cat-demo,новое состояние,1154.png,3,katalog
+547,/catalog/cat-demo · Удалить > Удалить,Удалить,catalog-act-delete,1155,/catalog,новое состояние,1155.png,3,katalog
+550,/catalog/cat-drywall · Единица,Своя единица,catalog-unit-picker-__own__,1156,/catalog/cat-drywall,новое состояние,1156.png,3,katalog
+556,/catalog/cat-fence · Единица,ea,catalog-unit-picker-ea,1157,/catalog/cat-fence,новое состояние,1157.png,3,katalog
+575,/catalog/:id · Выберите поставщика,ABC Supply,,585,/catalog/:id,уже снятое состояние,0585.png,3,katalog
+575,/catalog/:id · Выберите поставщика,Home Depot,,585,/catalog/:id,уже снятое состояние,0585.png,3,katalog
+575,/catalog/:id · Выберите поставщика,Sherwin-Williams,,1158,/catalog/:id,новое состояние,1158.png,3,katalog
+575,/catalog/:id · Выберите поставщика,Без поставщика,,154,/catalog/:id,уже снятое состояние,0154.png,3,katalog
+575,/catalog/:id · Выберите поставщика,Новый поставщик,,1159,/suppliers/new,новое состояние,1159.png,3,katalog
+576,/catalog/:id · Наценка на материалы,Изменить в настройках,catalog-markup-help-to,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+577,/company/documents,Назад: Позиция каталога,hdr-back,154,/catalog/:id,уже снятое состояние,0154.png,3,katalog
+577,/company/documents,Позиция каталога,hdr-parent,154,/catalog/:id,уже снятое состояние,0154.png,3,katalog
+578,/catalog/cat-tile-sqft,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+579,/catalog/cat-breaker,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+580,/catalog/cat-concrete,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+581,/catalog/cat-disposal-unit,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+582,/catalog/cat-gfci,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+583,/catalog/cat-paint-gal,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+584,/catalog/cat-led,Задать в настройках,,577,/company/documents,уже снятое состояние,0577.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Услуга,,1160,/catalog/kit-railing · Из каталога,новое состояние,1160.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Работа,,1161,/catalog/kit-railing · Из каталога,новое состояние,1161.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Материал,,1162,/catalog/kit-railing · Из каталога,новое состояние,1162.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Anchor · plastic,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Carpet removal,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Ceramic tile,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Circuit breaker 20A,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Concrete mix, 50 lb",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Debris haul-away,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Debris haul-away (pickup load),,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Deep clean, per room",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Demolition and disposal, per room",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout · 2×3 · Smooth Square · Aluminum,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout Band · 2×3 · Aluminum,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout bend on site,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout cleaning,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout Extension · 2×3,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Downspout installation · 1st story,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Drywall patch, up to 2×2 ft",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Elbow · 2×3 · 75° · Smooth · Aluminum,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,End Cap · 5″ · K-Style · Aluminum,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Fence repair, per linear ft",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Garbage disposal 3/4 HP,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter · 5″ · K-Style · Aluminum · 0.027″,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter cleaning,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter corner cut on site,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter fabrication on site,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter Guard · 5″ · Micro-mesh,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter guard installation,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Gutter Sealant,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Handyman labor,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Hidden Hanger with Screw · 5″ · Aluminum,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Install garbage disposal,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Install gate,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Install stair railing,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Install toilet,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Install vanity, sink and faucet",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Install wall shelf,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Interior painting, per room",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,LED bulb A19,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Move-out cleaning, whole house",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Old gutter system removal,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,"Paint touch-up, per wall",,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Permit and inspection,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Railing bracket,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Replace kitchen faucet,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Replace light bulb / fixture lamp,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Replace outlet / switch,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Service call / trip fee,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Soldering,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+586,/catalog/kit-railing · Из каталога,Supply lines and fittings,,169,/catalog/kit-railing,уже снятое состояние,0169.png,3,katalog
+608,/client/:id,Назад: Квитанция,hdr-back,176,/receipt/:id,уже снятое состояние,0176.png,3,oplaty
+797,/client/:id,Назад: Bathroom remodel,hdr-back,28,/visit/:id,уже снятое состояние,0028.png,4,glavnaya
+917,/client/:id,Открыть выезд,client-next-trip,1163,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),1163.png,4,klienty
+917,/client/:id,Вернуть,toast-undo,359,/client/:id,уже снятое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),0359.png,4,klienty
+922,/client/:id · Новый объект,"Тип, Любой",prop-kind-button,1164,/client/:id · Новый объект > Любой > Любой,новое состояние,1164.png,4,klienty
+940,/client/:id,"Статус клиента: Активный, изменить",client-header-status,924,/client/:id?tab=work · Активный > Активный,уже снятое состояние,0924.png,4,klienty
+940,/client/:id,Контакты и адреса,client-header-toggle,920,/client/:id · Контакты и адреса,уже снятое состояние,0920.png,4,klienty
+940,/client/:id,Справка: David Kim,,925,/client/:id?tab=work · David Kim,уже снятое состояние,0925.png,4,klienty
+940,/client/:id,"Работа JOB-0002, $680 · Kitchen faucet + garbage disposal · Финальный счёт · шаг 1 из 2, З",client-line-job-j2,1165,/job/:id,новое состояние,1165.png,4,klienty
+940,/client/:id,Объекты · 1,client-line-places,1166,/client/:id,новое состояние,1166.png,4,klienty
+940,/client/:id,Назад: Клиенты,hdr-back,4,/clients,уже снятое состояние,0004.png,4,klienty
+940,/client/:id,Создать для David Kim,,926,/client/:id?tab=work · Создать смету > Создать смету,уже снятое состояние,0926.png,4,klienty
+940,/client/:id,Изменить,client-act-edit,371,/client/edit,уже снятое состояние,0371.png,4,klienty
+940,/client/:id,Ещё действия,,1167,/client/:id · Метки > Метки,новое состояние,1167.png,4,klienty
+940,/client/:id,Позвонить: David Kim,client-contact-call,815,/visit/:id · Записать звонок,уже снятое состояние,0815.png,4,klienty
+940,/client/:id,SMS: David Kim,client-contact-sms,793,/visit/:id · Новое сообщение,уже снятое состояние,0793.png,4,klienty
+940,/client/:id,"Маршрут: 4512 Ventura Canyon Ave, Sherman Oaks, CA 91423",client-contact-map,940,/client/:id,ничего не изменилось (открыть https://maps.google.com/?q=4512%20Ventura%20Canyon%20Ave%2C%20Sherman%20Oaks%2C%20CA%2091423),0940.png,4,klienty
+940,/client/:id,Принять $680,client-next-pay,927,/invoice/:id · Принять оплату,уже снятое состояние,0927.png,4,klienty
+941,/client/:id · Записать звонок,Сохранить звонок,,1168,/client/:id,новое состояние,1168.png,4,klienty
+942,/client/:id · Удалить нельзя,Открыть счёт,why-not-go,369,/invoice/:id,уже снятое состояние,0369.png,4,klienty
+945,/client/:id · Записать звонок,Длительность −1,,815,/visit/:id · Записать звонок,уже снятое состояние,0815.png,4,klienty
+966,/client/:id,Новая смета,client-make-estimate,929,/estimate/new,уже снятое состояние (открыть sms:3105550110?body=Hi%20Linda!%20GoRix%20Demo%20Home%20Services%20will%20come%20to%20do%20the%20work%20on%20Fri%2C%20Jan%201%20between%204%3A00%20PM%20),0929.png,4,klienty
+1072,/client/:id,Назад: Смета,hdr-back,118,/estimate/:id,уже снятое состояние,0118.png,4,smety
+1075,/client/:id,Назад: Смета EST-0002,hdr-back,477,/estimate/new,уже снятое состояние,0477.png,4,smety
+1075,/client/:id,Смета EST-0002,hdr-parent,477,/estimate/new,уже снятое состояние,0477.png,4,smety
+1164,/client/:id · Новый объект > Любой > Любой,Любой,prop-kind-any,922,/client/:id · Новый объект,уже снятое состояние,0922.png,5,klienty
+1164,/client/:id · Новый объект > Любой > Любой,Частный дом,prop-kind-single_family,1169,/client/:id · Новый объект,новое состояние,1169.png,5,klienty
+1164,/client/:id · Новый объект > Любой > Любой,Многоквартирный,prop-kind-multi_family,1170,/client/:id · Новый объект,новое состояние,1170.png,5,klienty
+1164,/client/:id · Новый объект > Любой > Любой,Коммерческий,prop-kind-commercial,1171,/client/:id · Новый объект,новое состояние,1171.png,5,klienty
+1164,/client/:id · Новый объект > Любой > Любой,Территория HOA,prop-kind-hoa_common,1172,/client/:id · Новый объект,новое состояние,1172.png,5,klienty
+1166,/client/:id,"4512 Ventura Canyon Ave, Sherman Oaks, CA 91423 · 2 этажа",,921,/property/:id,уже снятое состояние,0921.png,5,klienty
+1166,/client/:id,Маршрут: 4512 Ventura Canyon Ave,client-property-route-p2,1166,/client/:id,ничего не изменилось (открыть https://maps.google.com/?q=4512%20Ventura%20Canyon%20Ave%2C%20Sherman%20Oaks%2C%20CA%2091423),1166.png,5,klienty
+1166,/client/:id,"4512 Ventura Canyon Ave, Как у объекта 1",,371,/client/edit,уже снятое состояние,0371.png,5,klienty
+1166,/client/:id,"Kitchen faucet + garbage disposal, JOB-0002 · выезд 1 из 1, Запланирована",client-property-job-j2,1165,/job/:id,уже снятое состояние,1165.png,5,klienty
+1166,/client/:id,Добавить объект,client-add-property,922,/client/:id · Новый объект,уже снятое состояние,0922.png,5,klienty
+1167,/client/:id · Метки > Метки,История,client-act-history,1173,/client/:id,новое состояние,1173.png,5,klienty
+1168,/client/:id,Все,client-log-all,1174,/client/:id?tab=log,новое состояние,1174.png,5,klienty
+1169,/client/:id · Новый объект,"Тип, Частный дом",prop-kind-button,1164,/client/:id · Новый объект > Любой > Любой,уже снятое состояние,1164.png,6,klienty
+1170,/client/:id · Новый объект,"Тип, Многоквартирный",prop-kind-button,1164,/client/:id · Новый объект > Любой > Любой,уже снятое состояние,1164.png,6,klienty
+1171,/client/:id · Новый объект,"Тип, Коммерческий",prop-kind-button,1164,/client/:id · Новый объект > Любой > Любой,уже снятое состояние,1164.png,6,klienty
+1172,/client/:id · Новый объект,"Тип, Территория HOA",prop-kind-button,1164,/client/:id · Новый объект > Любой > Любой,уже снятое состояние,1164.png,6,klienty
+1173,/client/:id,Видно: Для команды,note-visibility-button,775,/lead/:id?tab=history · Видно > Видно,уже снятое состояние,0775.png,6,klienty
+1173,/client/:id,Фото и файлы,client-files-row,928,/client/files/:id,уже снятое состояние,0928.png,6,klienty
+1173,/client/:id,"Выезд, Kitchen faucet + garbage disposal",,368,/visit/:id,уже снятое состояние,0368.png,6,klienty
+1173,/client/:id,"Счёт выставлен, INV-0101 · Final balance, $680.00",,369,/invoice/:id,уже снятое состояние,0369.png,6,klienty
+1174,/client/:id?tab=log,Вернуть,toast-undo,367,/client/:id?tab=log,уже снятое состояние,0367.png,6,klienty
+713,/module/gutters/settings,Справка: Настройки Gutters,,1175,/module/gutters/settings · Настройки Gutters,новое состояние,1175.png,3,gutters
+713,/module/gutters/settings,"Gutter, K-Style 5″ · Aluminum .027 · White",gset-row-gutter,1176,/module/gutters/settings-gutter,новое состояние,1176.png,3,gutters
+713,/module/gutters/settings,"Downspout, 2×3 · White · None",gset-row-downspout,1177,/module/gutters/settings-downspout,новое состояние,1177.png,3,gutters
+713,/module/gutters/settings,"Крепления, Hidden Hanger with Screw, #10 Shank (fascia) · 23 крепления",gset-row-hangers,1178,/module/gutters/settings-hangers,новое состояние,1178.png,3,gutters
+713,/module/gutters/settings,"Замер, downspout сам · каждые 50 ft",gset-row-measure,1179,/module/gutters/settings-measure,новое состояние,1179.png,3,gutters
+713,/module/gutters/settings,"Смета и закупка, запас 3 ft",gset-row-estimate,1180,/module/gutters/settings-estimate,новое состояние,1180.png,3,gutters
+713,/module/gutters/settings,"Дополнительно, Field cut · компенсатор каждые 50 ft · Пластиковый дюбель",gset-row-more,1181,/module/gutters/settings-more,новое состояние,1181.png,3,gutters
+713,/module/gutters/settings,Назад: Gutters,hdr-back,20,/module/gutters/list,уже снятое состояние,0020.png,3,gutters
+714,/module/gutters/view · Sarah Mitchell,Где настроить: цены и прайс,,1182,/module/gutters/prices,новое состояние,1182.png,3,gutters
+716,/module/gutters/view,Справка: Sarah Mitchell,,714,/module/gutters/view · Sarah Mitchell,уже снятое состояние,0714.png,3,gutters
+716,/module/gutters/view,"1420 Oak Grove Ave, Pasadena, CA 91103",view-head-address,716,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0716.png,3,gutters
+716,/module/gutters/view,Сделать смету,view-action-make,1183,/estimate/new,новое состояние,1183.png,3,gutters
+716,/module/gutters/view,"Маршрут: 1420 Oak Grove Ave, Pasadena, CA 91103",view-head-route,716,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0716.png,3,gutters
+716,/module/gutters/view,Обзор,view-sections-overview,236,/module/gutters/view,уже снятое состояние,0236.png,3,gutters
+716,/module/gutters/view,Править чертёж,view-edit,717,/module/gutters/draw,уже снятое состояние,0717.png,3,gutters
+716,/module/gutters/view,Сметы,view-sections-estimates,718,/module/gutters/view,уже снятое состояние,0718.png,3,gutters
+716,/module/gutters/view,История,view-sections-history,719,/module/gutters/view,уже снятое состояние,0719.png,3,gutters
+716,/module/gutters/view,Добавить фото,photo-add,716,/module/gutters/view,ничего не изменилось (выбор файла),0716.png,3,gutters
+716,/module/gutters/view,Назад: Gutters,hdr-back,20,/module/gutters/list,уже снятое состояние,0020.png,3,gutters
+716,/module/gutters/view,Чертёж,view-drawing-fold,1184,/module/gutters/view,новое состояние,1184.png,3,gutters
+716,/module/gutters/view,Ещё действия,,1185,/module/gutters/view · Править чертёж > Править чертёж,новое состояние,1185.png,3,gutters
+717,/module/gutters/draw,Модули,,1186,/module/gutters/view,новое состояние,1186.png,3,gutters
+717,/module/gutters/draw,"Клиент: Sarah Mitchell, 1420 Oak Grove Ave",,1187,/property/:id,новое состояние,1187.png,3,gutters
+717,/module/gutters/draw,Замер: привязка и удаление,,1188,/module/gutters/draw · Обвести по фото > Обвести по фото,новое состояние,1188.png,3,gutters
+717,/module/gutters/draw,Сделать смету,,1189,/module/gutters/draw,новое состояние,1189.png,3,gutters
+717,/module/gutters/draw,"Gutter 56′, downspout 1, длина downspout 10′",draw-summary,1189,/module/gutters/draw,уже снятое состояние,1189.png,3,gutters
+717,/module/gutters/draw,Проверить 1,draw-checks,720,/module/gutters/draw · Проверка чертежа,уже снятое состояние,0720.png,3,gutters
+717,/module/gutters/draw,"Смотреть: палец двигает чертёж, ничего не рисуется",,717,/module/gutters/draw,изменилось на месте,0717.png,3,gutters
+717,/module/gutters/draw,Gutter точками,,1190,/module/gutters/draw,новое состояние,1190.png,3,gutters
+717,/module/gutters/draw,Gutter,,1191,/module/gutters/draw,новое состояние,1191.png,3,gutters
+717,/module/gutters/draw,Downspout,,1192,/module/gutters/draw,новое состояние,1192.png,3,gutters
+717,/module/gutters/draw,Новые gutter: этаж 1,,1193,/module/gutters/draw,новое состояние,1193.png,3,gutters
+718,/module/gutters/view,Справка: Sarah Mitchell,,714,/module/gutters/view · Sarah Mitchell,уже снятое состояние,0714.png,3,gutters
+718,/module/gutters/view,"1420 Oak Grove Ave, Pasadena, CA 91103",view-head-address,718,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0718.png,3,gutters
+718,/module/gutters/view,"Маршрут: 1420 Oak Grove Ave, Pasadena, CA 91103",view-head-route,718,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0718.png,3,gutters
+718,/module/gutters/view,Сделать смету,view-action-make,1194,/estimate/new,новое состояние,1194.png,3,gutters
+718,/module/gutters/view,Править чертёж,view-edit,717,/module/gutters/draw,уже снятое состояние,0717.png,3,gutters
+718,/module/gutters/view,Обзор,view-sections-overview,236,/module/gutters/view,уже снятое состояние,0236.png,3,gutters
+718,/module/gutters/view,Фото,view-sections-photos,716,/module/gutters/view,уже снятое состояние,0716.png,3,gutters
+718,/module/gutters/view,История,view-sections-history,719,/module/gutters/view,уже снятое состояние,0719.png,3,gutters
+718,/module/gutters/view,Чертёж,,1195,/module/gutters/view · Gutter drawing Sarah Mitchell,новое состояние,1195.png,3,gutters
+718,/module/gutters/view,Заказ материалов,,1196,/module/gutters/view · Material order Sarah Mitchell,новое состояние,1196.png,3,gutters
+718,/module/gutters/view,Чертёж,view-drawing-fold,1197,/module/gutters/view,новое состояние,1197.png,3,gutters
+718,/module/gutters/view,Назад: Gutters,hdr-back,20,/module/gutters/list,уже снятое состояние,0020.png,3,gutters
+718,/module/gutters/view,Ещё действия,,1185,/module/gutters/view · Править чертёж > Править чертёж,уже снятое состояние,1185.png,3,gutters
+719,/module/gutters/view,Справка: Sarah Mitchell,,714,/module/gutters/view · Sarah Mitchell,уже снятое состояние,0714.png,3,gutters
+719,/module/gutters/view,"1420 Oak Grove Ave, Pasadena, CA 91103",view-head-address,719,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0719.png,3,gutters
+719,/module/gutters/view,Сделать смету,view-action-make,1198,/estimate/new,новое состояние,1198.png,3,gutters
+719,/module/gutters/view,"Маршрут: 1420 Oak Grove Ave, Pasadena, CA 91103",view-head-route,719,/module/gutters/view,ничего не изменилось (открыть https://www.google.com/maps/search/?api=1&query=1420%20Oak%20Grove%20Ave%2C%20Pasadena%2C%20CA%2091103),0719.png,3,gutters
+719,/module/gutters/view,Обзор,view-sections-overview,236,/module/gutters/view,уже снятое состояние,0236.png,3,gutters
+719,/module/gutters/view,Править чертёж,view-edit,717,/module/gutters/draw,уже снятое состояние,0717.png,3,gutters
+719,/module/gutters/view,Фото,view-sections-photos,716,/module/gutters/view,уже снятое состояние,0716.png,3,gutters
+719,/module/gutters/view,Сметы,view-sections-estimates,718,/module/gutters/view,уже снятое состояние,0718.png,3,gutters
+719,/module/gutters/view,Чертёж,view-drawing-fold,1199,/module/gutters/view,новое состояние,1199.png,3,gutters
+719,/module/gutters/view,Назад: Gutters,hdr-back,20,/module/gutters/list,уже снятое состояние,0020.png,3,gutters
+719,/module/gutters/view,Ещё действия,,1185,/module/gutters/view · Править чертёж > Править чертёж,уже снятое состояние,1185.png,3,gutters
+720,/module/gutters/draw · Проверка чертежа,"Не хватает downspout: 1 из 2, возможен перелив, Линия от gutter 1 · 56′, Нажмите — покажем",draw-check-ds_short:gr-demo-1:2,1200,/module/gutters/draw · K-Style 5″,новое состояние,1200.png,3,gutters
+720,/module/gutters/draw · Проверка чертежа,"Оставить так: Не хватает downspout: 1 из 2, возможен перелив",draw-check-ok-ds_short:gr-demo-1:2,1201,/module/gutters/draw · Проверка чертежа,новое состояние,1201.png,3,gutters
+730,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,Решим позже,open-size-@later,1202,/module/gutters/draw · Новый чертёж,новое состояние,1202.png,3,gutters
+730,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,4″,open-size-4,1203,/module/gutters/draw · Новый чертёж,новое состояние,1203.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Решим позже,,1204,/module/gutters/draw · Новый чертёж,новое состояние,1204.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Mill,,1205,/module/gutters/draw · Новый чертёж,новое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,White,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Almond,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Linen,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Clay,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Brown,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Musket,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Bronze,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Black,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Gray,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,High Gloss White,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Satin,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Low Gloss White,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Crème,,1206,/module/gutters/draw · Новый чертёж,новое состояние,1206.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Sandcastle,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Ivory,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Wicker,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Wood Beige,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Buckskin Brown,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Colonial Grey,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Dark Grey,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Terratone,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Tuxedo Grey,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Royal Brown,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Musket Brown,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Harvest Brown,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Blue,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Green,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Red,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Natural Clay,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Musket Brown A,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,AMP Dark Bronze,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Grecian Green,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,Dark Bronze,,1205,/module/gutters/draw · Новый чертёж,уже снятое состояние,1205.png,3,gutters
+731,/module/gutters/draw · Новый чертёж > Цвет,80 White,,1207,/module/gutters/draw · Новый чертёж,новое состояние,1207.png,3,gutters
+732,/module/gutters/draw · Новый чертёж,"Размер, обязательно, Выберите",open-ds-size-button,1208,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,новое состояние,1208.png,3,gutters
+736,/module/gutters/draw · Новый чертёж,"Размер, обязательно, Решим позже",open-ds-size-button,1209,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,новое состояние,1209.png,3,gutters
+737,/module/gutters/draw · Новый чертёж > Цвет,Как у gutter,,1210,/module/gutters/draw · Новый чертёж,новое состояние,1210.png,3,gutters
+739,/module/gutters/prices,Справка: Цены и прайс,,1211,/module/gutters/prices · Цены и прайс,новое состояние,1211.png,3,gutters
+739,/module/gutters/prices,Оставить так,,1212,/module/gutters/prices,новое состояние,1212.png,3,gutters
+739,/module/gutters/prices,Поставить цены,,1213,/module/gutters/prices · Цена,новое состояние,1213.png,3,gutters
+739,/module/gutters/prices,"Gutters, Без поставщика",gpr-sup-gutter,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Downspouts, Без поставщика",gpr-sup-downspouts,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Углы и End Caps, Без поставщика",gpr-sup-corners_caps,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Крепёж, Без поставщика",gpr-sup-fasteners,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Сетка, Без поставщика",gpr-sup-guards,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Расходники, Без поставщика",gpr-sup-consumables,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Переходники и низ, Без поставщика",gpr-sup-adapters,575,/catalog/:id · Выберите поставщика,уже снятое состояние,0575.png,3,gutters
+739,/module/gutters/prices,"Gutter installation · 1st story, $3.00 / ft, в прайсе",gpr-test-labor.install.story1,1214,/module/gutters/prices · Цена,новое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter fabrication on site, $3.00 / ft, в прайсе",gpr-test-labor.fabricate,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter corner cut on site, $25.00 / ea, в прайсе",gpr-test-labor.corner_cut,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout bend on site, $25.00 / ea, в прайсе",gpr-test-labor.bend,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Soldering, $25.00 / ea, в прайсе",gpr-test-labor.solder,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Old gutter system removal, — / ea, Нет цены",gpr-test-labor.system_removal,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Debris haul-away, $25.00 / ea, в прайсе",gpr-test-labor.haul,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Tile roof labor, $3.00 / ft, в прайсе",gpr-test-labor.tile,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter cleaning, $3.00 / ft, в прайсе",gpr-test-labor.cleaning,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout cleaning, $25.00 / ea, в прайсе",gpr-test-labor.flush,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter guard installation, $3.00 / ft, в прайсе",gpr-test-labor.guard_install,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter · 5″ · K-Style · Aluminum · 0.027″, $1.93 / ft, в прайсе",gpr-found-gutter.k.5.aluminum.027.white,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"End Cap · 5″ · K-Style · Aluminum, $1.31 / ea, в прайсе",gpr-found-endcap.L.k.5.aluminum.027.white,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout Strap · 2×3 · Aluminum, $1.90 / ea, в прайсе",gpr-test-ds_strap_made.aluminum.rect.2x3,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout Band · 2×3 · Aluminum, $2.19 / ea, в прайсе",gpr-found-ds_strap.aluminum.rect.2x3,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Hidden Hanger with Screw · 5″ · Aluminum, $0.82 / ea, в прайсе",gpr-found-hanger.hidden.aluminum.k.5,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout · 2×3 · Smooth Square · Aluminum, $3.97 / ft, в прайсе",gpr-found-ds.rect.2x3.plain.aluminum.027.white,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Downspout Extension · 2×3, $8.00 / ea, в прайсе",gpr-test-bottom.extension.rect.2x3.plain.nolen,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Anchor · plastic, $0.25 / ea, в прайсе",gpr-test-anchor.plastic.ds,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,"Gutter Sealant, $12.65 / ea, в прайсе",gpr-found-sealant,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,3,gutters
+739,/module/gutters/prices,Назад: Gutters,hdr-back,20,/module/gutters/list,уже снятое состояние,0020.png,3,gutters
+865,/module/gutters/new · По какому адресу?,Новый адрес,,1215,/module/gutters/new · Новый адрес,новое состояние,1215.png,4,glavnaya
+717,/module/gutters/draw,Вперёд,,,,не нажато: locator.click: Timeout 2500ms exceeded.,,3,gutters
+865,/module/gutters/new · По какому адресу?,2207 Ocean Park Blvd,,738,/module/gutters/draw · Новый чертёж,уже снятое состояние,0738.png,4,glavnaya
+866,/module/gutters/new · По какому адресу?,3901 E 4th St,,738,/module/gutters/draw · Новый чертёж,уже снятое состояние,0738.png,4,glavnaya
+1050,/module/gutters/view · Документы бригады,Для бригады,,1216,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,новое состояние,1216.png,4,raboty
+1175,/module/gutters/settings · Настройки Gutters,Открыть «Цены и прайс»,,1217,/module/gutters/prices,новое состояние,1217.png,4,gutters
+1176,/module/gutters/settings-gutter,Справка: Gutter,,1218,/module/gutters/settings-gutter · Gutter,новое состояние,1218.png,4,gutters
+1176,/module/gutters/settings-gutter,"Вид, K-Style",gset-run-profile-button,1219,/module/gutters/settings-gutter · K-Style > K-Style,новое состояние,1219.png,4,gutters
+1176,/module/gutters/settings-gutter,"Размер, 5″",gset-run-size-button,1220,/module/gutters/settings-gutter · 4″ > 4″,новое состояние,1220.png,4,gutters
+1176,/module/gutters/settings-gutter,"Материал, Aluminum",gset-run-material-button,1221,/module/gutters/settings-gutter · Aluminum > Aluminum,новое состояние,1221.png,4,gutters
+1176,/module/gutters/settings-gutter,"Толщина, .027",gset-run-gauge-button,1222,/module/gutters/settings-gutter · .027 > .027,новое состояние,1222.png,4,gutters
+1176,/module/gutters/settings-gutter,"Покрытие, Окрашенный",gset-run-finish-button,1223,/module/gutters/settings-gutter · Окрашенный > Окрашенный,новое состояние,1223.png,4,gutters
+1176,/module/gutters/settings-gutter,"Цвет, White",gset-run-color-button,1224,/module/gutters/settings-gutter · Цвет,новое состояние,1224.png,4,gutters
+1176,/module/gutters/settings-gutter,"Формы и размеры, K-Style 4″ 5″ 6″ 7″ 8″ · Fascia 4″ 5″ 6″ 7″ 8″ · Half Round 4″ 5″ 6″ 7″ 8",gset-offer-shapes,1225,/module/gutters/settings-gutter · Формы и размеры > Виды gutter > Размеры: K-Style > Размеры: Fascia > Размеры: Half Round > Размеры: Traditional Box,новое состояние,1225.png,4,gutters
+1176,/module/gutters/settings-gutter,"Металлы и толщины, Aluminum .027 .032 · Steel 26ga 24ga · Galvalume 26ga 24ga · Copper 16o",gset-offer-metals,1226,/module/gutters/settings-gutter · Металлы и толщины > Материалы > Толщина: Aluminum > Толщина: Steel > Толщина: Galvalume > Толщина: Copper,новое состояние,1226.png,4,gutters
+1176,/module/gutters/settings-gutter,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1176,/module/gutters/settings-gutter,Настройки Gutters,hdr-parent,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1177,/module/gutters/settings-downspout,Справка: Downspout,,1227,/module/gutters/settings-downspout · Downspout,новое состояние,1227.png,4,gutters
+1177,/module/gutters/settings-downspout,"Форма, Прямоугольный",gset-ds-shape-button,1228,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,новое состояние,1228.png,4,gutters
+1177,/module/gutters/settings-downspout,"Размер, 2×3",gset-ds-size-button,1229,/module/gutters/settings-downspout · 2×2 > 2×2,новое состояние,1229.png,4,gutters
+1177,/module/gutters/settings-downspout,"Стиль, Гладкий",gset-ds-style-button,1230,/module/gutters/settings-downspout · Гладкий > Гладкий,новое состояние,1230.png,4,gutters
+1177,/module/gutters/settings-downspout,"Материал, Aluminum",gset-ds-material-button,1231,/module/gutters/settings-downspout · Aluminum > Aluminum,новое состояние,1231.png,4,gutters
+1177,/module/gutters/settings-downspout,"Толщина, .027",gset-ds-gauge-button,1232,/module/gutters/settings-downspout · .027 > .027,новое состояние,1232.png,4,gutters
+1177,/module/gutters/settings-downspout,"Покрытие, Окрашенный",gset-ds-finish-button,1233,/module/gutters/settings-downspout · Окрашенный > Окрашенный,новое состояние,1233.png,4,gutters
+1177,/module/gutters/settings-downspout,"Цвет, White",gset-ds-color-button,1224,/module/gutters/settings-gutter · Цвет,уже снятое состояние,1224.png,4,gutters
+1177,/module/gutters/settings-downspout,"Низ, None",gset-ds-bottom-button,1234,/module/gutters/settings-downspout · Extension > Extension,новое состояние,1234.png,4,gutters
+1177,/module/gutters/settings-downspout,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1177,/module/gutters/settings-downspout,"Размеры, виды, что внизу, 2×2 2×3 3×4 4×5 3″ 4″ 5″ 6″ · Гладкий, Гофрированный · Extension",gset-offer-ds,1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1235.png,4,gutters
+1178,/module/gutters/settings-hangers,Справка: Крепления,,1236,/module/gutters/settings-hangers · Крепления,новое состояние,1236.png,4,gutters
+1178,/module/gutters/settings-hangers,"Hidden Hanger with Screw, через 24″ · обычное",gset-hanger-hidden,1237,/module/gutters/settings-hangers · Hidden Hanger with Screw,новое состояние,1237.png,4,gutters
+1178,/module/gutters/settings-hangers,"Hidden hanger w/ clip, через 24″",gset-hanger-hidden_clip,1238,/module/gutters/settings-hangers · Hidden hanger w/ clip,новое состояние,1238.png,4,gutters
+1178,/module/gutters/settings-hangers,"Hidden Hanger without Screw, через 24″",gset-hanger-hidden_noscrew,1239,/module/gutters/settings-hangers · Hidden Hanger without Screw,новое состояние,1239.png,4,gutters
+1178,/module/gutters/settings-hangers,"Boss, через 24″",gset-hanger-hidden_boss,1240,/module/gutters/settings-hangers · Boss,новое состояние,1240.png,4,gutters
