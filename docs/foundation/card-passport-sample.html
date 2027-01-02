@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Паспорт карточки клиента</title>
+<meta name="claude:search" content="Страница на русском: образец паспорта одной карточки приложения, карточка клиента, как она работает сейчас. Каждая кнопка описана словами: что открывает, почему здесь, когда видна, с чем связана, куда возвращает. Повторы и заминки отмечены. Другие названия: схема экрана, карта нажатий.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#D6D7D1,#26282C);--ink:light-dark(#17181B,#EEEFF1);--mut:light-dark(#42454B,#B3B6BE);--surf:light-dark(#E3E4DE,#303237);--surf2:light-dark(#CDCEC8,#3A3C42);--line:light-dark(#B4B6AF,#4A4D54);--acc:#E2C15E;--on:#1C1A12;--link:light-dark(#5E4C0C,#E2C15E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,60px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+.alt{background:var(--surf)}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.07;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(25px,4vw,34px);line-height:1.15;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:4px}
+.hero{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.tower{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tower li{background:var(--surf2);border-radius:12px;padding:11px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.tower b{display:block;line-height:1.3}
+.tower span{color:var(--mut);font-size:15px;line-height:1.4}
+.yes{flex:none;background:var(--acc);color:var(--on)!important;font-weight:700;font-size:14px!important;border-radius:8px;padding:4px 10px;white-space:nowrap}
+.up{font-weight:600;margin:10px 0 0;font-size:15px}
+.ideas{margin-top:26px;display:grid;gap:22px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.ideas p{margin-bottom:6px}
+.src{font-size:15px}
+.step{display:grid;gap:4px 32px;padding:22px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0;padding-top:0}
+dl{margin:0;display:grid;gap:8px}
+dt{font-weight:600;font-size:15px;color:var(--mut)}
+dd{margin:0 0 4px;max-width:66ch}
+.ask{background:var(--acc);color:var(--on);border-radius:12px;padding:12px 14px;margin-top:6px;max-width:66ch}
+ol.tips{margin:0;padding-left:1.3em;display:grid;gap:16px}
+ol.tips li{max-width:66ch;padding-left:4px}
+ol.tips li::marker{font-weight:700}
+.now{background:var(--acc);color:var(--on)}
+.now p:last-child{margin:0}
+@media(min-width:820px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:48px}.step{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0;padding:0;list-style:none}
+.sum li{background:var(--surf2);border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.35}
+.sum b{display:block;font-size:26px;line-height:1.1}
+ul.plain,ol.plain{margin:0;padding-left:1.2em;display:grid;gap:10px}
+.plain li{max-width:66ch}
+details{border-top:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:18px;list-style:none;padding:8px 0}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"＋";width:1.1em;flex:none;color:var(--link)}
+details[open] summary::before{content:"−"}
+summary span{margin-left:auto;color:var(--mut);font-size:15px;font-weight:400}
+summary:focus-visible{outline:3px solid var(--link);outline-offset:2px;border-radius:6px}
+.grid{display:grid;gap:10px;padding:4px 0 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.it{background:var(--surf);border-radius:12px;padding:14px}
+.alt .it{background:var(--bg)}
+h4{font-size:17px;line-height:1.3;margin:0 0 8px}
+.it dl{display:grid;grid-template-columns:minmax(0,6.2em) minmax(0,1fr);gap:4px 10px;font-size:15px;line-height:1.4}
+.it dt{font-weight:400;font-size:14px}
+.it dd{margin:0}
+.miss{color:var(--mut);font-style:italic}
+.tag{display:inline-block;font-size:13px;font-weight:700;border-radius:8px;padding:2px 8px;vertical-align:2px;white-space:nowrap}
+.rep{background:var(--acc);color:var(--on)}
+.snag{border:1.5px solid var(--ink)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--line)}
+th{font-size:15px;color:var(--mut);font-weight:600;border-top:0}
+@media(max-width:600px){.life thead{display:none}.life tr{display:block;border-top:1px solid var(--line);padding:10px 0}.life td{display:block;border:0;padding:2px 0}table{font-size:15px}td:last-child,th:last-child{padding-right:0}}
+</style>
+</head>
+<body>
+<section class="band"><div class="in">
+<h1>Паспорт карточки «Клиент»</h1>
+<p>Это образец. Такую страницу вы получите на каждую карточку, до любого рисования. Здесь описано, <b>как карточка работает сейчас</b>, а не как будет.</p>
+<p>Кнопки нажимали в демо 2 января: вкладки, меню, окна, возвраты. Клиент в примере выдуманный, Sarah Mitchell.</p>
+<ul class="sum">
+<li><b>46</b>кнопок и строк описано</li>
+<li><b>21</b>отмечены «повтор»</li>
+<li><b>7</b>где можно запутаться</li>
+<li><b>5</b>непонятно, зачем здесь</li>
+</ul>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Зачем эта карточка</h2>
+<p>Клиент звонит. За несколько секунд нужно понять: кто это, что у нас с ним, сколько должен, куда ехать, что делать дальше.</p>
+<p>Владелец и офис видят всё. Мастер видит выезды, контакты и адреса. Денег, карандаша и «⋯» у него нет.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Что нашли: главное</h2>
+<ol class="plain">
+<li><b>Вы были правы про стрелку у имени.</b> Там снова номер клиента и адрес, которые уже видны на карточке.</li>
+<li><b>Долг $960 написан четыре раза</b> на одном экране: сверху, в «Долг всего», в строке счёта и на жёлтой кнопке.</li>
+<li><b>Телефон добавляют в трёх местах:</b> стрелка у имени, «⋯ → Контакты», карандаш.</li>
+<li><b>Адрес добавляют в двух местах, и называется он по-разному:</b> «Адрес» и «Добавить объект».</li>
+<li><b>Из «?» можно потеряться.</b> Кнопка «Открыть „Работы“» показывает работы всей компании, а «назад» ведёт в «Ещё», а не к клиенту.</li>
+<li><b>После «Принять $960» к клиенту возвращаешься вторым нажатием.</b> Закрыли окно оплаты и остались в счёте.</li>
+<li><b>«Не обслуживать» спрашивает «Сохранить изменения?»,</b> даже если вы ничего не ввели и просто закрываете окно.</li>
+<li><b>«Чертёж» стоит в меню «создать», но ничего не создаёт:</b> открывает готовый замер.</li>
+<li><b>Заметка «собака, позвоните перед входом» спрятана в «Истории»,</b> а нужна до выезда.</li>
+<li><b>У клиента без телефона две соседние кнопки внизу делают одно и то же:</b> «Добавить телефон».</li>
+</ol>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Каждое нажатие</h2>
+<p><b>Как вернуться.</b> Из записи «назад» ведёт на эту же карточку, на ту же вкладку. Окно закрывается крестиком, меню — нажатием мимо. Вкладки «назад» не листает: он выводит в список клиентов. Где иначе, написано в строке «Назад».</p>
+<p>Когда именно видно, написано, только если это не «всегда». Группы открываются нажатием. Читать всё подряд не нужно: главное — в списке выше.</p>
+<p><span class="tag rep">повтор</span> то же самое есть рядом. <span class="tag snag">заминка</span> здесь можно запутаться.</p>
+<details><summary>Шапка<span>4</span></summary><div class="grid"><div class="it "><h4>‹ Клиенты </h4><dl><dt>Открывает</dt><dd>список, откуда пришли</dd><dt>Почему здесь</dt><dd>привычно: назад слева</dd><dt>Связь</dt><dd>список клиентов</dd></dl></div><div class="it "><h4>＋ </h4><dl><dt>Открывает</dt><dd>меню «создать», 7 пунктов</dd><dt>Почему здесь</dt><dd>решение 17.12: «＋» на карточке клиента</dd><dt>Когда видно</dt><dd>офис; мастер — короче</dd><dt>Связь</dt><dd>разобрано ниже</dd></dl></div><div class="it r"><h4>✎ карандаш <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>форма «Данные клиента»</dd><dt>Почему здесь</dt><dd>решение 23.12: карандаш наверху</dd><dt>Когда видно</dt><dd>только офис</dd><dt>Связь и повтор</dt><dd>телефоны правятся ещё в двух местах</dd></dl></div><div class="it "><h4>⋯ </h4><dl><dt>Открывает</dt><dd>меню редкого</dd><dt>Почему здесь</dt><dd>решение 12.12: порядок «⋯» один</dd><dt>Когда видно</dt><dd>только офис</dd><dt>Связь</dt><dd>разобрано ниже</dd></dl></div></div></details><details open><summary>Вокруг имени<span>5</span></summary><div class="grid"><div class="it "><h4>Активный ⌄ </h4><dl><dt>Открывает</dt><dd>меню: В архив · Не обслуживать</dd><dt>Почему здесь</dt><dd>статус меняют там, где он написан</dd><dt>Когда видно</dt><dd>меню — у офиса</dd><dt>Связь</dt><dd>разобрано в «Жизни клиента»</dd></dl></div><div class="it r"><h4>⌄ у имени <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>окно «Контакты и адреса»</dd><dt>Почему здесь</dt><dd>решение 12.12: «⌄» у всех карточек</dd><dt>Связь и повтор</dt><dd>номер клиента стоит над именем, адрес — в выездах ниже</dd></dl></div><div class="it t"><h4>? <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>пояснение; в нём кнопка «Открыть „Работы“»</dd><dt>Почему здесь</dt><dd>решение 20.12: «?» везде</dd><dt>Назад</dt><dd>Кнопка ведёт в работы всей компании. «‹» оттуда идёт в «Ещё», а не к клиенту</dd></dl></div><div class="it "><h4>VIP · +1 </h4><dl><dt>Открывает</dt><dd>окно «Метки»</dd><dt>Почему здесь</dt><dd>метка сама открывает свои метки</dd><dt>Когда видно</dt><dd>нажимается у офиса; без меток — пункт в «⋯»</dd></dl></div><div class="it r"><h4>2 работы · 2 адреса <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>не нажимается</dd><dt>Почему здесь</dt><dd>шаблон 23.12: одна строка под именем</dd><dt>Когда видно</dt><dd>когда они есть</dd><dt>Связь и повтор</dt><dd>«2» уже стоит на вкладке «Работы»</dd></dl></div></div></details><details><summary>Карточка денег<span>1</span></summary><div class="grid"><div class="it r"><h4>Bathroom remodel · осталось получить $3,078 <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>работа, к которой относится сумма</dd><dt>Почему здесь</dt><dd class=miss>причину не нашли</dd><dt>Когда видно</dt><dd>есть работа с деньгами; мастеру не видно</dd><dt>Связь и повтор</dt><dd>та же сумма — на вкладке «Счета». Работ две, а показана одна</dd></dl></div></div></details><details><summary>Вкладка «Обзор»<span>2</span></summary><div class="grid"><div class="it r"><h4>Выезд · сб, 2 янв. <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>карточка выезда</dd><dt>Почему здесь</dt><dd>решение 23.12: строка выезда подробная</dd><dt>Когда видно</dt><dd>есть выезд впереди</dd><dt>Связь и повтор</dt><dd>он же на вкладке «Работы» и в «Истории»</dd></dl></div><div class="it r"><h4>Счёт INV-0102 · $960 <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>карточка счёта</dd><dt>Почему здесь</dt><dd class=miss>причину не нашли</dd><dt>Когда видно</dt><dd>клиент должен</dd><dt>Связь и повтор</dt><dd>$960 стоит на экране четыре раза: сверху, в «Долг всего», в строке, на кнопке</dd></dl></div></div></details><details><summary>Вкладка «Работы»<span>3</span></summary><div class="grid"><div class="it r"><h4>Работа JOB-0001 <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>карточка работы</dd><dt>Почему здесь</dt><dd>список работ клиента</dd><dt>Когда видно</dt><dd>есть работы</dd><dt>Связь и повтор</dt><dd>название работы — в заголовке, в самой работе и в каждом её выезде</dd></dl></div><div class="it r"><h4>Выезд <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>карточка выезда</dd><dt>Почему здесь</dt><dd>выезды под своей работой</dd><dt>Когда видно</dt><dd>есть выезды</dd><dt>Связь и повтор</dt><dd>адрес повторён в каждой строке</dd></dl></div><div class="it r"><h4>Запланировать выезд <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>экран «Запланировать работу»</dd><dt>Почему здесь</dt><dd>рядом с работой, к которой относится</dd><dt>Когда видно</dt><dd>у живой работы</dd><dt>Связь и повтор</dt><dd>на кнопке «выезд», на экране «работа»</dd></dl></div></div></details><details><summary>Вкладка «Сметы»<span>1</span></summary><div class="grid"><div class="it "><h4>Смета EST-0005 </h4><dl><dt>Открывает</dt><dd>смета</dd><dt>Почему здесь</dt><dd>список смет клиента</dd><dt>Когда видно</dt><dd>есть сметы; мастеру вкладки нет</dd></dl></div></div></details><details><summary>Вкладка «Счета»<span>3</span></summary><div class="grid"><div class="it r"><h4>Долг · Ещё выставить · Оплачено всего <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>не нажимается</dd><dt>Почему здесь</dt><dd>ноябрьский макет «v2»</dd><dt>Когда видно</dt><dd>у клиента есть деньги; мастеру вкладки нет</dd><dt>Связь и повтор</dt><dd>«Ещё выставить» — та же $3,078, что сверху</dd></dl></div><div class="it "><h4>Счёт INV-0103 </h4><dl><dt>Открывает</dt><dd>счёт</dd><dt>Почему здесь</dt><dd>список счетов</dd><dt>Когда видно</dt><dd>есть счета</dd></dl></div><div class="it r"><h4>Оплата RCT-0103 <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>квитанция</dd><dt>Почему здесь</dt><dd>список оплат</dd><dt>Когда видно</dt><dd>есть оплаты</dd><dt>Связь и повтор</dt><dd>заголовок «Квитанции», а строки — «Оплата»</dd></dl></div></div></details><details><summary>Вкладка «История»<span>5</span></summary><div class="grid"><div class="it "><h4>Новая заметка </h4><dl><dt>Открывает</dt><dd>поле для текста; «Добавить заметку» сохраняет</dd><dt>Почему здесь</dt><dd>заметки живут в истории</dd></dl></div><div class="it "><h4>Видно: Для команды </h4><dl><dt>Открывает</dt><dd>меню: Для команды · Только мне</dd><dt>Почему здесь</dt><dd>рядом с текстом, к которому относится</dd><dt>Когда видно</dt><dd>у новой заметки</dd></dl></div><div class="it t"><h4>⋯ у заметки <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>Открепить · Удалить заметку</dd><dt>Почему здесь</dt><dd>действует на одну заметку</dd><dt>Когда видно</dt><dd>есть заметка</dd><dt>Связь и повтор</dt><dd>важная заметка «собака, позвонить» видна только здесь</dd></dl></div><div class="it t"><h4>Фото и файлы <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>экран «Фото и файлы»</dd><dt>Почему здесь</dt><dd>над лентой, чтобы длинная история не прятала</dd><dt>Связь и повтор</dt><dd>у лида и работы это отдельная вкладка</dd></dl></div><div class="it "><h4>Строка ленты: оплата, выезд, счёт, подпись </h4><dl><dt>Открывает</dt><dd>та запись, о которой строка</dd><dt>Почему здесь</dt><dd>лента ведёт к делу</dd><dt>Когда видно</dt><dd>есть события</dd></dl></div></div></details><details><summary>Меню «＋»<span>7</span></summary><div class="grid"><div class="it r"><h4>Создать смету <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>«Новая смета», клиент уже вписан</dd><dt>Почему здесь</dt><dd>решение 17.12</dd><dt>Когда видно</dt><dd>офис; нет у «Не обслуживаем»</dd><dt>Связь и повтор</dt><dd>внизу то же действие названо «Новая смета»</dd></dl></div><div class="it "><h4>Работа без сметы </h4><dl><dt>Открывает</dt><dd>«Новая работа»</dd><dt>Почему здесь</dt><dd>решение 17.12</dd><dt>Когда видно</dt><dd>офис; нет у «Не обслуживаем»</dd></dl></div><div class="it r"><h4>Новая задача <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>окно «Новая задача»</dd><dt>Почему здесь</dt><dd class=miss>причину не нашли</dd><dt>Когда видно</dt><dd>офис</dd><dt>Связь и повтор</dt><dd>есть и в «Истории», если задачи уже заведены</dd></dl></div><div class="it "><h4>Заметка </h4><dl><dt>Открывает</dt><dd>вкладка «История»</dd><dt>Почему здесь</dt><dd class=miss>причину не нашли</dd><dt>Когда видно</dt><dd>офис</dd><dt>Назад</dt><dd>Остаётесь на «Истории»</dd></dl></div><div class="it r"><h4>Добавить объект <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>окно «Новый объект»</dd><dt>Почему здесь</dt><dd>решение 16.12: и мастеру тоже</dd><dt>Когда видно</dt><dd>офис и мастер</dd><dt>Связь и повтор</dt><dd>то же под «⌄», но называется «Адрес»</dd></dl></div><div class="it t"><h4>Чертёж <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>готовый замер</dd><dt>Почему здесь</dt><dd>место модуля Gutters</dd><dt>Когда видно</dt><dd>есть замер</dd><dt>Связь и повтор</dt><dd>ничего не создаёт, хотя стоит в «создать»</dd></dl></div><div class="it t"><h4>Новый замер <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>«По какому адресу?», потом чертёж</dd><dt>Почему здесь</dt><dd>место модуля Gutters</dd><dt>Когда видно</dt><dd>офис и мастер; пока замеров нет — «Замер»</dd><dt>Связь и повтор</dt><dd>Без адреса появляется строка текста, кнопки «Добавить адрес» в ней нет</dd></dl></div></div></details><details><summary>Меню «⋯»<span>4</span></summary><div class="grid"><div class="it "><h4>Метки </h4><dl><dt>Открывает</dt><dd>окно «Метки»</dd><dt>Почему здесь</dt><dd>без меток нажимать больше не на что</dd><dt>Когда видно</dt><dd>пока меток нет</dd></dl></div><div class="it r"><h4>Контакты <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>окно «Контакты клиента»</dd><dt>Почему здесь</dt><dd class=miss>причину не нашли</dd><dt>Когда видно</dt><dd>офис</dd><dt>Связь и повтор</dt><dd>тот же телефон — под «⌄» и в карандаше</dd></dl></div><div class="it t"><h4>Вид: линия работы <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>другой вид карточки</dd><dt>Почему здесь</dt><dd>проба 27.11</dd><dt>Когда видно</dt><dd>офис</dd><dt>Связь и повтор</dt><dd>меняет вид всех клиентов, а не этого</dd></dl></div><div class="it "><h4>Удалить </h4><dl><dt>Открывает</dt><dd>«Удалить нельзя» и кнопка «В архив», если есть история</dd><dt>Почему здесь</dt><dd>опасное — последним</dd><dt>Когда видно</dt><dd>офис</dd></dl></div></div></details><details><summary>Окно «Контакты и адреса» (⌄)<span>7</span></summary><div class="grid"><div class="it r"><h4>Трубка у телефона <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>звонок, потом «Записать звонок»</dd><dt>Почему здесь</dt><dd>рядом с номером</dd><dt>Когда видно</dt><dd>у каждого номера</dd><dt>Связь и повтор</dt><dd>главный номер есть и внизу</dd></dl></div><div class="it r"><h4>Облачко у телефона <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>«Новое сообщение»</dd><dt>Почему здесь</dt><dd>рядом с номером</dd><dt>Когда видно</dt><dd>у мобильного</dd><dt>Связь и повтор</dt><dd>то же внизу</dd></dl></div><div class="it "><h4>Почта </h4><dl><dt>Открывает</dt><dd>письмо в вашей почте</dd><dt>Почему здесь</dt><dd>рядом с адресом почты</dd><dt>Когда видно</dt><dd>есть почта</dd></dl></div><div class="it r"><h4>Добавить <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>Телефон · Email · Контактное лицо</dd><dt>Почему здесь</dt><dd>там, где список</dd><dt>Когда видно</dt><dd>офис</dd><dt>Связь и повтор</dt><dd>второе из трёх мест, где добавляют телефон</dd><dt>Назад</dt><dd>Возвращает в это окно</dd></dl></div><div class="it t"><h4>Адрес 1420 Oak Grove Ave <span class="tag snag">заминка</span></h4><dl><dt>Открывает</dt><dd>карточка адреса</dd><dt>Почему здесь</dt><dd>связанная запись</dd><dt>Когда видно</dt><dd>есть адрес</dd><dt>Назад</dt><dd>Возвращает на карточку, окно уже закрыто</dd></dl></div><div class="it r"><h4>Стрелка у адреса <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>карты</dd><dt>Почему здесь</dt><dd>рядом с адресом</dd><dt>Когда видно</dt><dd>адрес заполнен</dd><dt>Связь и повтор</dt><dd>то же внизу, «Маршрут»</dd></dl></div><div class="it r"><h4>Адрес (добавить) <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>окно «Новый объект»</dd><dt>Почему здесь</dt><dd>там, где список</dd><dt>Когда видно</dt><dd>офис</dd><dt>Связь и повтор</dt><dd>второе место для того же</dd><dt>Назад</dt><dd>Возвращает в это окно</dd></dl></div></div></details><details><summary>Низ экрана<span>4</span></summary><div class="grid"><div class="it "><h4>Звонок </h4><dl><dt>Открывает</dt><dd>звонок, потом «Записать звонок»</dd><dt>Почему здесь</dt><dd>решение 18.12: низ карточки</dd><dt>Когда видно</dt><dd>всегда; нет телефона — «Добавить телефон»</dd></dl></div><div class="it r"><h4>SMS <span class="tag rep">повтор</span></h4><dl><dt>Открывает</dt><dd>«Новое сообщение» с готовыми текстами</dd><dt>Почему здесь</dt><dd>решение 18.12</dd><dt>Когда видно</dt><dd>всегда; нет телефона — тоже «Добавить телефон»</dd><dt>Связь и повтор</dt><dd>у клиента без телефона две соседние кнопки делают одно</dd></dl></div><div class="it "><h4>Маршрут </h4><dl><dt>Открывает</dt><dd>карты; адресов несколько — к ближайшему выезду</dd><dt>Почему здесь</dt><dd>решение 18.12</dd><dt>Когда видно</dt><dd>всегда; нет адреса — «Добавить адрес»</dd></dl></div><div class="it "><h4>Жёлтая кнопка </h4><dl><dt>Открывает</dt><dd>следующий шаг, меняется сам</dd><dt>Почему здесь</dt><dd>решение 18.12: одна главная</dd><dt>Когда видно</dt><dd>если шаг есть</dd><dt>Связь</dt><dd>разобрано ниже</dd></dl></div></div></details>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Жёлтая кнопка: что на ней и когда</h2>
+<p>Она одна. Приложение идёт по списку сверху и берёт первое, что подходит.</p>
+<table>
+<thead><tr><th>Когда</th><th>На кнопке</th><th>Куда ведёт</th></tr></thead>
+<tbody>
+<tr><td>Клиент в архиве</td><td>Восстановить</td><td>остаётесь здесь</td></tr>
+<tr><td>Клиента не обслуживаем</td><td>кнопки нет</td><td>внизу написано почему</td></tr>
+<tr><td>Вы мастер, выезд сегодня</td><td>Выезжаю *</td><td>отметит выезд и откроет SMS; есть «Вернуть»</td></tr>
+<tr><td>Есть неоплаченный счёт</td><td>Принять $960 *</td><td>счёт, окно оплаты</td></tr>
+<tr><td>Смета подписана, счёт не выставлен</td><td>Выставить счёт; если сегодня ваш выезд — Выезжаю *</td><td>деньги этой работы</td></tr>
+<tr><td>Смета готова, не отправлена</td><td>Отправить</td><td>смета, окно отправки</td></tr>
+<tr><td>Выезд назначен, клиент не знает когда</td><td>Сообщить время</td><td>окно сообщения</td></tr>
+<tr><td>Смета у клиента, молчит</td><td>Напомнить</td><td>смета</td></tr>
+<tr><td>Ничего из этого</td><td>Новая смета *</td><td>пустая смета этого клиента</td></tr>
+</tbody></table>
+<p style="margin-top:14px">Со звёздочкой — нажимали сами. Без неё — прочитали в коде, не нажимали.</p>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Жизнь клиента</h2>
+<table class="life">
+<thead><tr><th>Состояние</th><th>Как в него попадают</th><th>Что меняется на карточке</th></tr></thead>
+<tbody>
+<tr><td><b>Потенциальный</b></td><td>сам, из лида: назначили осмотр или сделали смету</td><td>шаги про смету</td></tr>
+<tr><td><b>Активный</b></td><td>сам, когда подписал смету; или вы завели ему работу; или из импорта</td><td>появляются работа, деньги, выезды</td></tr>
+<tr><td><b>В архиве</b></td><td>руками, с вопросом; с долгом нельзя, приложение скажет сколько</td><td>пропадает из списка; кнопка «Восстановить»</td></tr>
+<tr><td><b>Не обслуживаем</b></td><td>руками, с причиной</td><td>нельзя создать смету, работу, замер; жёлтой кнопки нет</td></tr>
+</tbody></table>
+<p style="margin-top:14px">Эта таблица — по документам и коду, состояния по очереди не прокликивали.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Когда пусто, нет сети, нет прав</h2>
+<ul class="plain">
+<li><b>Новый клиент, только имя.</b> «Обзор» совсем пустой: не сказано, что нет телефона и адреса. «Сметы» говорят «Смет нет». «Работы» объясняют, что делать, и дают кнопку.</li>
+<li><b>Мастер.</b> Вкладки «Обзор», «Выезды», «История». В «＋» только адрес и замер.</li>
+<li><b>Модуль Gutters выключен.</b> Должны пропасть «Чертёж» и «Замер». Здесь не проверяли.</li>
+<li><b>Нет сети.</b> Здесь не проверяли. В настоящем паспорте эта строка обязательна.</li>
+</ul>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Что вы уже решили про эту карточку</h2>
+<table>
+<thead><tr><th>Ваше решение</th><th>Сейчас</th></tr></thead>
+<tbody>
+<tr><td>Карандаш наверху, без отдельной строки (23.12)</td><td>сделано</td></tr>
+<tr><td>Пять вкладок, внизу звонок и одна кнопка (23.12)</td><td>сделано</td></tr>
+<tr><td>Строка выезда подробная: время, кто, что, адрес (23.12)</td><td>сделано</td></tr>
+<tr><td>Числа на вкладках в кружке, в одну строку (01.01)</td><td>сделано</td></tr>
+<tr><td>«?» на каждом экране (20.12)</td><td>есть, но кнопка в нём уводит не туда</td></tr>
+<tr><td>Информация не повторяется, даже под стрелкой (01.01)</td><td><b>не выполнено</b></td></tr>
+<tr><td>Кнопка «Замер» у клиента вам не нравится (01.01)</td><td><b>не решено:</b> в «＋» она есть до сих пор</td></tr>
+</tbody></table>
+<p style="margin-top:14px">Здесь только решения, которые нашли для образца. Полный список соберём на первом шаге плана.</p>
+</div></section>
+
+<section class="band now"><div class="in">
+<h2>Что дальше с этой карточкой</h2>
+<p>Рядом с «сейчас» появится «будет» и причина. Это вы и утверждаете, словами. Потом рисуем. Выглядеть будет так (пример записи, <b>а не предложение</b>):</p>
+<p><b>Сейчас:</b> долг $960 написан четыре раза.<br><b>Будет:</b> один раз, сверху, и на кнопке «Принять».<br><b>Почему:</b> одно и то же не повторяем, ваши слова 01.01.<br><b>Что привыкать заново:</b> ничего.</p>
+<p>Вопрос про образец один: понятно ли так читать, или чего-то не хватает?</p>
+</div></section>
+</body>
+</html>

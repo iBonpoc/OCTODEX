@@ -4,7 +4,7 @@
 
 **Вывод.** Источники разных школ сходятся в одном порядке: **человек и его дело → вещи, с которыми он работает → связи и действия → меню и пути → устройство экрана → вид**. Вид последний, потому что держится на всём, что ниже. Отступы и места кнопок не решаются, пока не решено, что это за вещь, кому она нужна и куда ведёт.
 
-**Как собрано.** 124 страниц получены полным текстом и прочитаны от первой до последней строки (картинки и видео не смотрели, у докладов Apple читали расшифровку). Из них выписано 580 правил с дословной цитатой; программа нашла каждую цитату в тексте страницы. Здесь — главные правила; все остальные с цитатами — `research-rules.csv`. Ещё 6 страниц (4 Jobber, 2 ServiceTitan) прочитаны инструментом чтения сайтов, цитаты из них программой не сверялись; они помечены в §8. Чего прочитать не удалось — §9.
+**Как собрано.** 125 страниц получены полным текстом и прочитаны от первой до последней строки (картинки и видео не смотрели, у докладов Apple читали расшифровку). Из них выписано 581 правил с дословной цитатой; программа нашла каждую цитату в тексте страницы. Здесь — главные правила; все остальные с цитатами — `research-rules.csv`. Ещё 6 страниц (4 Jobber, 2 ServiceTitan) прочитаны инструментом чтения сайтов, цитаты из них программой не сверялись; они помечены в §8. Чего прочитать не удалось — §9.
 
 Колонка «Для GoRix» — вывод автора, а не слова источника.
 
@@ -105,6 +105,7 @@
 | П66 | **Нажимать легко** | Зона 44 у Apple; 24 — лишь нижняя граница W3C. Зоны соседей не накладываются | [Apple HIG, Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) · [W3C, Target Size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) · [Laws of UX, Фиттс](https://lawsofux.com/fittss-law/) | да | Совпадает с правилом 3 |
 | П67 | **Телефон держат по-разному** | И меняют хват. Угол экрана опасную кнопку не защищает | [Хубер, UXmatters 2013](https://www.uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php) | да | Не строить всё под правый большой палец |
 | П68 | **Не только цветом** | Ещё значок и слово | [Apple HIG, Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) · [web.dev, Offline UX](https://web.dev/articles/offline-ux-design-guidelines) | да | Совпадает с правилом 2 |
+| П69 | **Отклик: 0,1 · 1 · 10 секунд** | До 0,1 с — как будто сразу. До 1 с — мысль не рвётся. Дольше 10 с — человек уходит, нужен ход и «отменить» | [NN/g, Response Times](https://www.nngroup.com/articles/response-times-3-important-limits/) | да | Пределы скорости в мерке плана |
 
 ## 7. Где источники спорят и кого слушаем
 
@@ -278,6 +279,7 @@
 | D | [W3C, Target Size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) | 5 |
 | D | [W3C, WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) | 6 |
 | D | [web.dev, Offline UX](https://web.dev/articles/offline-ux-design-guidelines) | 6 |
+| E | [NN/g, Response Times](https://www.nngroup.com/articles/response-times-3-important-limits/) | 1 |
 | G | [Housecall Pro, Customer Profile](https://help.housecallpro.com/en/articles/9764383-customer-profile-overview) | 5 |
 | G | [Housecall Pro, Directions](https://help.housecallpro.com/en/articles/2822808-directions-to-jobs-estimates) | 3 |
 | G | [Housecall Pro, Mobile FAQ](https://help.housecallpro.com/en/articles/4747652-housecall-pro-mobile-faq) | 4 |
