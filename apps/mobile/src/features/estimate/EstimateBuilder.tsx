@@ -81,6 +81,7 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter, type GuardedUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
+import { KeptPane } from "@/features/estimate/tabs/useEstimateTabs";
 import { useRecountHold } from "@/features/recountHold";
 import { useHelp } from "@/features/help/useHelp";
 import { ContactRow } from "@/ui/contactRow";
@@ -131,9 +132,14 @@ export interface DraftHome {
   more: MenuItem<string>[];
   /** … and above them */
   first: MenuItem<string>[];
+  /** before another tab is opened: the edits go into the estimate if they can, the open line stays open */
+  rest: RefObject<() => void>;
   onMore: (key: string, saved: (then: () => void) => void, /** the edits go into the estimate if they can; what cannot waits on the phone */ tried: () => void) => void;
   /** over the lines: the facts of the estimate, the modules' words, the client's drawing */
   above: (saved: (then: () => void) => void) => ReactNode;
+  /** #5639: «Смета · Файлы · История» under the header; `other` — what stands there while it is not «Смета» (the editor stays under it as it is) */
+  tabs?: ReactNode;
+  other?: ReactNode;
   /** over the send: what the client has of it («отправляли 12/24», «клиент видит прежнюю версию»; never sent — nothing) */
   reason?: string;
   /** the editor opens a line, a variant in place (the send's «Исправить», a module's word) */
@@ -2020,6 +2026,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   useEffect(() => (ownHome ? draftRests(() => ownHome.free.current()) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (ownHome) {
     ownHome.free.current = () => !dirty && !unsaved && !savingRef.current && !linkedHeld.current && !openId && !focusedInput();
+    ownHome.rest.current = () => void persist("rest");
     ownHome.openHere.current = ({ line, option: optId }) => {
       // no place named («Исправить» of a check): the first line with something missing
       if (!line && !optId) return goProblem();
@@ -2291,36 +2298,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     else home?.onMore(k, saved, () => void persist("leave"));
   };
 
-  return (
-    <Screen onScrollBegin={() => {
-      swipes.closeOpen();
-      // the finger that starts this scroll went down a moment ago; an older touch (a tap on a field) does not count
-      const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;
-      touchInOpen.current = 0;
-      // the page scrolls from a finger on the open row (to its lower fields): the row stays open; anywhere else it folds
-      if (!inOpen) void leaveRow(true, () => latest.current.closeRow());
-    }}
-      // the Editor template's places (EditorScreen keeps no `onScrollBegin` — the open row must fold on a scroll, DS §8.3: the screen
-      // stands them itself): «‹» left, «⋯» the last on the right, the step pinned at the bottom in one compact row
-      testID="estimate-editor"
-      // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
-      // #4589 (audit v5 «статус без значка»): the state line's status word gets its icon — «◌ Черновик · сохранено 8:19»
-      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, exit: home ? "back" : undefined, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
-      title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
-      // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
-      subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : unsaved && savedWord ? [t(estimateStatusView("draft").l), savedWord].join(" · ") : t("proto.est.autosave")}
-      back={back}
-      onLeave={(proceed) => void close(proceed)}
-      hintKey="estimate-builder"
-      // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
-      // bottom bar — the header keeps only «⋯» (one place for one action)
-      help={home ? help : undefined}
-      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
-      footer={barShown && stepRow ? stepRow : undefined}
-    >
-      <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
-      <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
-      <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
+  const page = (
+      <KeptPane testID={home?.tabs ? "estimate-editor" : undefined} shown={!home?.other}>
       {/* #2363 F33: no line over the estimate that pushes everything down — the header line says «изменена после отправки» */}
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}
       {drafts.writeFailed ? (
@@ -2728,6 +2707,44 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
           )}
         </View>
       </Grid>
+      </KeptPane>
+  );
+
+  return (
+    <Screen onScrollBegin={() => {
+      if (home?.other) return; // another tab is scrolled: the open line under it stays
+      swipes.closeOpen();
+      // the finger that starts this scroll went down a moment ago; an older touch (a tap on a field) does not count
+      const inOpen = Date.now() - touchInOpen.current < motion.durSlow * 3;
+      touchInOpen.current = 0;
+      // the page scrolls from a finger on the open row (to its lower fields): the row stays open; anywhere else it folds
+      if (!inOpen) void leaveRow(true, () => latest.current.closeRow());
+    }}
+      // the Editor template's places (EditorScreen keeps no `onScrollBegin` — the open row must fold on a scroll, DS §8.3: the screen
+      // stands them itself): «‹» left, «⋯» the last on the right, the step pinned at the bottom in one compact row
+      testID={home?.tabs ? undefined : "estimate-editor"}
+      // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
+      // #4589 (audit v5 «статус без значка»): the state line's status word gets its icon — «◌ Черновик · сохранено 8:19»
+      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, exit: home ? "back" : undefined, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
+      title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
+      // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
+      subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : unsaved && savedWord ? [t(estimateStatusView("draft").l), savedWord].join(" · ") : t("proto.est.autosave")}
+      back={back}
+      onLeave={(proceed) => void close(proceed)}
+      hintKey="estimate-builder"
+      // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
+      // bottom bar — the header keeps only «⋯» (one place for one action)
+      help={home ? help : undefined}
+      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
+      footer={barShown && stepRow && !home?.other ? stepRow : undefined}
+      // #5639: the sticky row of every card; the editor under it is never taken off
+      tabs={home?.tabs}
+      below={home?.tabs ? <>{page}{home.other}</> : undefined}
+    >
+      <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
+      <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
+      <ClientView visible={clientScreen} estimateId={estimateId} existing={existing} doc={doc} title={title} customer={customer} property={property} leadId={leadOf} onClose={() => setClientScreen(false)} />
+      {home?.tabs ? null : page}
 
       <Sheet visible={picker !== null && db.catalog.length === 0} onClose={() => setPicker(null)} title={t("est.row.pickTitle")}>
         <View testID="est-catalog-empty" style={{ gap: space[3] }}>

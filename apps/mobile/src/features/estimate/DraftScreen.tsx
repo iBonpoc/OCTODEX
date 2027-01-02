@@ -20,6 +20,7 @@ import { EstimateBuilderScreen, type DraftHome } from "@/features/estimate/Estim
 import { EstimateHere, type HereAt } from "@/features/estimate/here";
 import { ModuleNoteCard } from "@/features/estimate/card/ModuleNoteCard";
 import { SignNow } from "@/features/estimate/sign/SignNow";
+import { EstimateTabsRow, useEstimateTabs } from "@/features/estimate/tabs/useEstimateTabs";
 import { useEstimateActions, type EstAction } from "@/features/estimate/useEstimateActions";
 import { useI18n } from "@/i18n";
 import { draftOpen, holdsEdits } from "@/nav/openDrafts";
@@ -56,6 +57,8 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   });
   // the editor says when nothing typed waits; while the client signs, the screen does not change under the phone in his hands
   const typed = useRef<() => boolean>(() => true);
+  const rest = useRef<() => void>(() => {});
+  const { tab, items, onTab, body } = useEstimateTabs(e);
   free.current = () => !signing && !facts && !pickDir && typed.current();
   // the same draft asked for again, at another line or variant (`sameDraft`): this screen goes there
   const at = useLocalSearchParams<{ line?: string; option?: string }>();
@@ -81,6 +84,9 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       ...actions.filter((x) => x.key === "pdf").map(({ key, label, icon, testID }) => ({ key, label, icon, testID })),
       { key: "sign", label: t("as5571.signNow"), icon: "signature", testID: "est-act-sign" },
     ],
+    tabs: items.length ? <EstimateTabsRow tab={tab} items={items} onTab={(k) => { rest.current(); onTab(k); }} /> : undefined,
+    other: body,
+    rest,
     sending: sendOpen,
     closeSend: () => setSendOpen(false),
     // «Как видит клиент» is the editor's own item: what stands on the screen, not the link

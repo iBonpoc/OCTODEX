@@ -64,6 +64,8 @@ import { CountersignCard, ReasonSheets } from "@/features/estimate/sign/Counters
 import { LegacyBody } from "@/features/estimate/sign/LegacyBody";
 import { SignedVisits, ApprovedCard, DeclinedCard } from "@/features/estimate/card/SignedParts";
 import { ModuleNoteCard } from "@/features/estimate/card/ModuleNoteCard";
+import { useEstimateTabs } from "@/features/estimate/tabs/useEstimateTabs";
+import type { EstimateTab } from "@/features/estimate/tabs/estimateTab";
 import { useEstimateActions, type EstAction } from "@/features/estimate/useEstimateActions";
 
 /** under the estimate's title (its screen and the panel on 1280): «client · address, city» */
@@ -279,6 +281,7 @@ type EstMore = EstAction | "reopen" | "decline" | "copyLink" | "changeOrder";
  */
 export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: boolean; back: () => void }) {
   const { foreign, office, hidden, hiddenWords, closed, openSign, signOpen, store, db, t, tn, money, day, toast, setSendOpen, maySend, customer, property, st, q, universal, margin, job, notes, pdf, canEdit, canSend, actions, act, sheets } = useEstimateActions(e, { openSend });
+  const { tab, items, onTab, body: other } = useEstimateTabs(e);
   const help = useHelp("estimate");
   const { moneyWhole } = useI18n();
   // #4692: the card's bottom bar stands on a phone (a route with no tab bar); 820/1280 keep the step in the content
@@ -682,7 +685,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
 
   return (
     <>
-      <ObjectScreen<never>
+      <ObjectScreen<EstimateTab>
         testID="estimate-screen"
         help={help}
         back={back}
@@ -716,14 +719,14 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         contact={footerOn && customer ? undefined : contact}
         cardBar={cardBar}
         summary={summary}
-        sections={[]}
-        section={undefined as never}
-        onSection={() => {}}
-        sectionsLabel=""
+        sections={items}
+        section={tab}
+        onSection={onTab}
+        sectionsLabel={t("est.detail")}
         more={moreList}
         onMore={onMore}
       >
-        {body}
+        {other ?? body}
       </ObjectScreen>
       {sheets}
       <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} onExited={() => setRelOpen(true)} />
