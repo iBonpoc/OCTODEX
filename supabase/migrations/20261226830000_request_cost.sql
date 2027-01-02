@@ -62,7 +62,8 @@ begin
             from (select c.id, c.cost, row_number() over (order by c.empty desc, c.received_at desc, c.id = v_first, c.id desc) as up,
                          coalesce(sum(c.cost) over (order by c.received_at desc, c.id = v_first, c.id desc rows between unbounded preceding and 1 preceding), 0)::bigint as before
                     from (select id, coalesce(cost_cents, 0) as cost, cost_cents is null as empty, received_at from public.lead_provider_requests where company_id = p_company and lead_id = p_lead) c) q) x
-   where r.id = x.id and coalesce(r.cost_cents, 0) <> x.now;
+   -- more: the sum is the price of every request that had none, so a price the service names later is not added (0, not empty)
+   where r.id = x.id and (coalesce(r.cost_cents, 0) <> x.now or (v_diff > 0 and r.cost_cents is null));
 end;
 $$;
 revoke all on function app.lead_cost_spread(uuid, uuid, bigint) from public, anon, authenticated;
@@ -135,7 +136,8 @@ begin
                    order by q.cost_cents is null desc, q.id = v_first desc, q.received_at desc, q.id desc limit 1);
     end if;
     if rec.want > rec.total and v_first is not null then
-      update public.lead_provider_requests set cost_cents = coalesce(cost_cents, 0) + rec.want - rec.total where id = v_first;
+      update public.lead_provider_requests set cost_cents = coalesce(cost_cents, 0) + case when id = v_first then rec.want - rec.total else 0 end
+       where company_id = rec.company_id and lead_id = rec.lead_id and (id = v_first or cost_cents is null);
     else
       perform app.lead_cost_spread(rec.company_id, rec.lead_id, rec.want);
     end if;

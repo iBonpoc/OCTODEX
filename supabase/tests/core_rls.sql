@@ -33200,6 +33200,11 @@ select tst.t840_is(tst.t840_lead('(747) 555-0120'), 'Angi 3500, Thumbtack 3000 =
 select tst.t840_add('ba', '(747) 555-0121', '71'), tst.t840_in('angi', 'n3', '(747) 555-0121', 'a21', '3500');
 select tst.t840_phone(tst.co_id('840', 'ba'), 6500); select tst.t840_in('tt', 'n4', '(747) 555-0121', 'x21', '3000');
 select tst.t840_is(tst.co_id('840', 'ba'), 'Angi 3500, Thumbtack 3000 = 6500', 'С14 …and to the one by hand');
+-- two without a price and the office's sum: it is the price of both of them, whichever the service names later adds nothing
+select tst.t840_in('tt', 'n2w', '(747) 555-0129', 'x29'); select tst.t840_in('angi', 'n2x', '(747) 555-0129', 'y29');
+select tst.t840_phone(tst.t840_lead('(747) 555-0129'), 6500); select tst.t840_in('tt', 'n2y', '(747) 555-0129', 'x29', '3000'); select tst.t840_in('angi', 'n2z', '(747) 555-0129', 'y29', '3500');
+select tst.ok((select sum(cost_cents) = 6500 and sum(sent_cents) = 6500 and count(*) = 2 from public.lead_provider_requests where lead_id = tst.t840_lead('(747) 555-0129'))
+               and (select cost_cents = 6500 from public.lead_costs where lead_id = tst.t840_lead('(747) 555-0129')), 'T840 С14 two without a price: the office''s sum is not added to: ' || tst.t840(tst.t840_lead('(747) 555-0129')));
 -- …nor does the holder of the link take the office's price away: a number with a price of nothing, the Trash, by hand again
 select tst.t840_in('angi', 'n5', '(747) 555-0122', 'a22', '0');
 update public.leads set deleted_at = now() where id = tst.t840_lead('(747) 555-0122');
