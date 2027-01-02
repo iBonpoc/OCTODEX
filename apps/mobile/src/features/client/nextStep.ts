@@ -12,6 +12,8 @@ import { contractStatement, D, dec, sumCents } from "@octo/estimating-engine";
 import type { CreditNote, DB, Estimate, Invoice, Job, Role } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { isAssigned, isOpenVisit } from "@/features/schedule";
+import { draftWentOut, sentOnceAt } from "@/features/estimateStatus";
+import { leadDraftOf } from "@/features/leads";
 import { backRows, contractInvoices, contractStarted, contractToInvoiceCents, creditsAhead, jobMoney, missingCredit, restInvoiceKind, type JobMoney, type JobMoneyDb, type MoneyBack } from "@/features/contractKind";
 import { invoiceBalance } from "@/features/invoiceStatus";
 import { paymentRight } from "@/features/moneyLists";
@@ -77,7 +79,11 @@ export function clientNextStep({ estimates, jobs, invoices, creditNotes, role, o
   }
 
   // 3) a draft to send: the estimate opens with its send sheet (`?send=1`, the estimate's own screen)
-  const draft = estimates.filter((e) => e.status === "draft" && (!maySend || maySend(e))).sort(newest)[0];
+  // #5632: the lead's rule — while an estimate of a lead waits for an answer, its new one goes; an older or empty draft
+  // never sent is a forgotten one (then «Remind», as on the lead's card)
+  const waiting = new Set(estimates.filter((e) => e.leadId && (e.status === "sent" || draftWentOut(e))).map((e) => e.leadId!));
+  const fresh = [...waiting].map((id) => leadDraftOf({ estimates }, { id }, maySend)).filter((r) => r.other).map((r) => r.draft!).sort(newest)[0];
+  const draft = fresh ?? estimates.filter((e) => e.status === "draft" && (!maySend || maySend(e)) && (!!sentOnceAt(e) || !e.leadId || !waiting.has(e.leadId))).sort(newest)[0];
   if (draft) return { kind: "send", estimate: draft, href: `/estimate/${draft.id}?send=1` };
 
   // 4) nothing to move: a new estimate (when this role may make one for this client)
