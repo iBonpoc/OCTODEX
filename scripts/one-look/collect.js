@@ -2,6 +2,7 @@
 (() => {
   const NAMES = window.__OL_NAMES__;
   const seen = new Set();
+  const NAVPARTS = new Set(["TabBar", "SideNav", "Drawer", "MenuRow", "Fab", "FabSheet", "HomeHeader", "SearchEntry"]);
   const px = (s) => (s && s !== "0px" && s !== "normal" && s !== "auto" ? s : "");
   const fiberOf = (el) => { const k = Object.keys(el).find((x) => x.startsWith("__reactFiber$")); return k ? el[k] : null; };
   function who(el) {
@@ -15,6 +16,7 @@
         if (chain[chain.length - 1] !== n) chain.push(n);
         if (n === "T" && !v) v = f.memoizedProps.v || "body";
       } else if (!file.startsWith("nav/")) { owner = n; ownerFile = file; break; } // nav/ only wraps a screen
+      else if (NAVPARTS.has(n) && chain[chain.length - 1] !== n) chain.push(n); // the bars and menus of the shell
     }
     return { chain: chain.slice(0, 5), v, owner, ownerFile };
   }

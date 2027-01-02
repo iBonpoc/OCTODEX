@@ -116,6 +116,39 @@ for (const v of ["display", "title", "heading", "body", "caption", "micro", "fig
 }
 table(["роль", "один источник?", "по своему токену", "расчётом из токенов", "мимо"], roleRows);
 
+/** the roles by part: every property of every part of the role → the sources it reads */
+// [role, parts, whole]: «whole» — everything the part draws (a bar, a menu); else only what this part is the nearest to
+const GROUPS = [
+  ["Шапка экрана и окна", "HeaderBar HeaderBig HeaderPlate HeaderStill SheetHead HomeHeader", true],
+  ["Кнопки шапки", "HeaderButton HeaderIcon HeaderBack HeaderClose HeaderIcons MoreButton MenuButton"],
+  ["Нижняя полоса вкладок", "TabBar", true],
+  ["Боковое меню (820 и 1280)", "SideNav", true],
+  ["Вкладки записи", "ViewTabs Tabs ViewSteps", true],
+  ["Переключатель", "Segmented ViewSwitch", true],
+  ["Фильтры", "FilterBar FilterRow", true],
+  ["Чипы", "ChipsRow ChoiceChips MultiChips ChipStrip", true],
+  ["Меню (☰, «⋯», статус, действия)", "Drawer MenuRow Menu StatusMenu ActionList ButtonMenu ActionRow", true],
+  ["Уведомления: плашка, тост, строка", "Banner OneToast ToastView StatusNote GuideNote WaitNote", true],
+  ["Галочки", "CheckMark SelectedCheck DoneCircle DoneMark", true],
+  ["Строки выбора с галочкой", "ChoiceRow CheckList"],
+  ["Выключатели", "Toggle ModeToggle", true],
+  ["Строка с выключателем", "ToggleRow"],
+  ["«＋»", "Fab FabSheet CreateButton", true],
+  ["Диалоги-вопросы", "ConfirmDialog UnsavedAskSheet WhyNotSheet", true],
+  ["Нижняя панель кнопок", "CardBar ActionBar SheetFooter FooterArea", true],
+];
+md += "\n## Роли по частям: что откуда читают\n";
+table(["роль", "свойство", "источники (элементов)"], GROUPS.flatMap(([name, parts, whole]) => {
+  const set = new Set(parts.split(" "));
+  const mine = uses.filter((u) => u.prop !== "цвет" && (whole ? u.r.chain.some((c) => set.has(c)) : set.has(u.r.ui)));
+  if (!mine.length) return [[name, "—", "обход не встретил"]];
+  return ["скругление", "мин. высота", "внутренний отступ", "зазор", "кегль", "размер значка"].map((p) => {
+    const list = mine.filter((u) => u.prop === p);
+    const srcs = count(list, (u) => (u.src.startsWith("расчёт") ? "расчёт" : u.src));
+    return [name, p, srcs.slice(0, 6).map(([k, n]) => `${k} (${n})`).join(", ") + (srcs.length > 6 ? ` …ещё ${srcs.length - 6}` : "")];
+  }).filter((r) => r[2]);
+}));
+
 md += "\n## Цвета: токен темы → сколько элементов\n";
 const colours = uses.filter((u) => u.prop === "цвет");
 table(["цвет темы", "элементов"], count(colours.filter((u) => !u.src.startsWith("мимо")), (u) => u.src.replace("цвет ", "")));
