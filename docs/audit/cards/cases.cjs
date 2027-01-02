@@ -118,4 +118,6 @@ module.exports = {
   "w-move": { url: "/visit/v1", trails: [["Ещё"], ["Ещё", "Перенести"], ["Ещё", "Перенести", "Перенести"]] },
   "w-cancel": { url: "/visit/v1", trails: [["Ещё", "Отменить выезд"], ["Ещё", "Отменить выезд", "Другое"], ["Ещё", "Отменить выезд", "Отменить выезд"]] },
   "w-move-plan": { url: "/plan", trails: [[]] },
+  "visit-inspection": { url: "/visit/v6" },
+  "invoice-deposit": { url: "/invoice/i5" },
 };

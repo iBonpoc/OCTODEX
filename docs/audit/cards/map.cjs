@@ -134,7 +134,7 @@ async function main() {
         // как вернуться: первая кнопка «Назад» / «Закрыть» открывшегося экрана — и куда она привела
         let back;
         if (after.kind === "экран" && url.split("?")[0] !== beforeUrl.split("?")[0]) {
-          const i = after.press.findIndex((p) => /^(Назад|Закрыть|‹)/.test(p.name) || /back|close/.test(p.tid));
+          const i = after.press.findIndex((p) => !/^toast/.test(p.tid) && p.name !== "Скрыть" && (/^(Назад|Закрыть|‹)/.test(p.name) || /back|close/.test(p.tid)));
           if (i >= 0) {
             await page.locator(`[data-audit="${i}"]`).first().click({ timeout: 2000 }).catch(() => {});
             await calm(page);

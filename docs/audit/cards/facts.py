@@ -3,7 +3,7 @@ import json,glob,os,re,csv,sys
 from collections import OrderedDict,defaultdict
 src,dst=sys.argv[1:3];os.makedirs(dst,exist_ok=True)
 CARDS=OrderedDict([('lead','Лид'),('client','Клиент'),('property','Адрес'),('measure','Замер (Gutters)'),('est','Смета'),('change-order','Изменение заказа'),('job','Работа'),('visit','Выезд'),('invoice','Счёт'),('receipt','Оплата и чек'),('credit-note','Кредит-нота (возврат)'),('expense','Расход'),('po','Заказ поставщику'),('supplier','Поставщик'),('catalog-item','Позиция каталога'),('templates','Шаблоны смет'),('checklist','Чек-лист (шаблон)'),('tasks','Задача'),('messages','Переписка'),('calls','Звонок'),('team','Сотрудник'),('files','Фото и файлы'),('portal','Страница клиента /p/'),('g','Экраны Gutters'),('new','Формы «новый…»')])
-STATE={'lead-new':'новый','lead-mid':'смета отправлена','lead-booked':'записан на оценку','lead-closed':'проигран','client-new':'новый, пустой','client-mid':'в работе','client-two':'просроченный счёт и ещё одна работа','client-done':'работа закончена, долг','client-archived':'в архиве','client-noservice':'не обслуживаем','measure-draft':'пустой, без клиента','measure-mid':'чертёж есть, сметы нет','measure-est':'смета — черновик','measure-signed':'смета подписана','measure-resend':'смета изменена после отправки','measure-countersign':'смета ждёт подписи компании','measure-after':'чертёж изменён после подписи','est-draft':'черновик','est-sent':'отправлена','est-signed':'подписана','est-countersign':'ждёт подписи компании','est-declined':'отклонена','est-expired':'срок вышел','est-measured':'отправлена, сделана из замера','lead-measured':'с замером','client-linked':'есть лид, задача, звонок, кредит-нота','job-measured':'смета из замера','job-new':'запланирована (JOB-0006)','job-mid':'запланирована, есть выезды и оплата','job-done':'завершена','change-order':'согласовано','change-order-sent':'отправлено','visit':'запланирован','visit-working':'идёт работа','visit-done':'завершён','invoice-unpaid':'ждёт оплаты','invoice-paid':'оплачен','invoice-overdue':'просрочен','credit-note':'закрыта','credit-note-open':'открыта','po-draft':'черновик','client-dup':'есть возможный дубль','g-start':'Э93 Замер gutter','g-new':'Э85 Новый замер','g-settings':'Э86 Настройки Gutters','g-settings-gutter':'Э89 Gutter','g-settings-downspout':'Э87 Downspout','g-settings-hangers':'Э90 Крепления','g-settings-measure':'Э91 Замер','g-settings-estimate':'Э88 Смета и закупка','g-settings-more':'Э92 Дополнительно','new-catalog':'Э84 Новая позиция','new-po':'Э94 Новый заказ','new-supplier':'Э95 Новый поставщик','po-sent':'отправлен'}
+STATE={'lead-new':'новый','lead-mid':'смета отправлена','lead-booked':'записан на оценку','lead-closed':'проигран','client-new':'новый, пустой','client-mid':'в работе','client-two':'просроченный счёт и ещё одна работа','client-done':'работа закончена, долг','client-archived':'в архиве','client-noservice':'не обслуживаем','measure-draft':'пустой, без клиента','measure-mid':'чертёж есть, сметы нет','measure-est':'смета — черновик','measure-signed':'смета подписана','measure-resend':'смета изменена после отправки','measure-countersign':'смета ждёт подписи компании','measure-after':'чертёж изменён после подписи','est-draft':'черновик','est-sent':'отправлена','est-signed':'подписана','est-countersign':'ждёт подписи компании','est-declined':'отклонена','est-expired':'срок вышел','est-measured':'отправлена, сделана из замера','lead-measured':'с замером','client-linked':'есть лид, задача, звонок, кредит-нота','job-measured':'смета из замера','job-new':'запланирована (JOB-0006)','job-mid':'запланирована, есть выезды и оплата','job-done':'завершена','change-order':'согласовано','change-order-sent':'отправлено','visit':'запланирован','visit-working':'идёт работа','visit-done':'завершён','visit-inspection':'выезд на оценку','invoice-deposit':'депозит, оплачен','invoice-unpaid':'ждёт оплаты','invoice-paid':'оплачен','invoice-overdue':'просрочен','credit-note':'закрыта','credit-note-open':'открыта','po-draft':'черновик','client-dup':'есть возможный дубль','g-start':'Э93 Замер gutter','g-new':'Э85 Новый замер','g-settings':'Э86 Настройки Gutters','g-settings-gutter':'Э89 Gutter','g-settings-downspout':'Э87 Downspout','g-settings-hangers':'Э90 Крепления','g-settings-measure':'Э91 Замер','g-settings-estimate':'Э88 Смета и закупка','g-settings-more':'Э92 Дополнительно','new-catalog':'Э84 Новая позиция','new-po':'Э94 Новый заказ','new-supplier':'Э95 Новый поставщик','po-sent':'отправлен'}
 ROUTES=[(r'^/lead/new','форма: новый лид'),(r'^/lead/','Лид'),(r'^/client/edit','форма: данные клиента'),(r'^/client/files','Фото и файлы'),(r'^/client/import','импорт клиентов'),(r'^/client/','Клиент'),(r'^/property/','Адрес'),(r'^/module/gutters/view','Замер (Gutters)'),(r'^/module/gutters/draw','холст чертежа'),(r'^/module/','раздел модуля Gutters'),(r'^/estimate/templates','Шаблоны смет'),(r'^/estimate/new','редактор сметы'),(r'^/estimate/','Смета'),(r'^/change-order/','Изменение заказа'),(r'^/job/new','форма: новая работа'),(r'^/job/(schedule|plan)','форма: выезд, план'),(r'^/job/','Работа'),(r'^/visit/','Выезд'),(r'^/invoice/','Счёт'),(r'^/receipt/','Оплата и чек'),(r'^/credit-note/','Кредит-нота (возврат)'),(r'^/expense/new','форма: новый расход'),(r'^/expense/','Расход'),(r'^/purchase-order/','Заказ поставщику'),(r'^/suppliers/','Поставщик'),(r'^/catalog/','Позиция каталога'),(r'^/company/checklist/','Чек-лист (шаблон)'),(r'^/messages/','Переписка'),(r'^/p/','Страница клиента /p/')]
 def where(u):
     p=u.split('?')[0]
@@ -29,7 +29,10 @@ for f in sorted(glob.glob(src+'/*.json')):
 links=defaultdict(set);missing=[c for c in CARDS if c not in by]
 for c,title in CARDS.items():
     if c not in by: continue
-    ds=sorted(by[c],key=ORDER);rows=OrderedDict()
+    # роль без доступа перекидывает на главный экран: строки там чужие, карточку роль не видит
+    shut=lambda d:2*sum('Нет доступа' in (r['after'].get('toast') or '') for r in d['rows'] if 'after' in r)>len(d['rows'])
+    DENY=[R for R,t in(('офис','dispatcher'),('мастер','tech')) if any(d['role']==t and shut(d) for d in by[c])]
+    ds=sorted([d for d in by[c] if not shut(d)],key=ORDER);rows=OrderedDict()
     for d in ds:
         for r in d['rows']:
             for q in r['trail']: q['name']=anon(q['name'],title)
@@ -61,6 +64,7 @@ for c,title in CARDS.items():
             b=r.get('back')
             if a['kind'] in('меню','окно','просмотр') and same: back='× или мимо окна' if a['kind']!='просмотр' else '×'
             elif b is None: back='—' if same else 'не проверено'
+            elif b['by']=='Скрыть': back='не проверено'
             elif not b['by']: back='кнопки нет'
             else:
                 to='туда же' if b['url'].split('?')[0]==r['beforeUrl'].split('?')[0] else where(b['url'])
@@ -79,6 +83,7 @@ for c,title in CARDS.items():
         o=[]
         for R in('владелец','офис','мастер'):
             if R in x['who']: o.append(R)
+            elif R in DENY: pass
             elif R in snapped and (not any(z in x['st'] and v>=x['lv'] for z,v in snapped[R].items())): o.append(R+' ?')
             elif R not in snapped: o.append(R+' ?')
         return 'все' if o==['владелец','офис','мастер'] else ', '.join(o)
@@ -98,7 +103,7 @@ for c,title in CARDS.items():
         o=x['out'].split(' + тост')[0]
         if o not in('на месте','вкладка этой карточки') and not o.startswith('меню'): target[o].append((x['frm'],x['name']))
     L=[f'# {title}: как сейчас','',f'Статус: факты, без предложений · #5151, #5689 · снято нажатием `map.cjs`, `main` febfb86, демо, веб 390.','',
-       f"Состояния: {', '.join(dict.fromkeys(states))}. Роли: {', '.join(R+' ('+', '.join(v)+')' for R,v in snapped.items() if R!='владелец') or 'только владелец'}. «?» — роль в этом состоянии или на этой глубине не снималась. Строк: {len(rows)}.",'']
+       f"Состояния: {', '.join(dict.fromkeys(states))}. Роли: {', '.join(R+' ('+', '.join(v)+')' for R,v in snapped.items() if R!='владелец') or 'только владелец'}. «?» — роль в этом состоянии или на этой глубине не снималась.{' Карточка закрыта, открывается главный экран: '+', '.join(DENY)+'.' if DENY else ''} Строк: {len(rows)}.",'']
     def table(t,sel):
         xs=[(k,x) for k,x in rows.items() if sel(x)]
         if not xs: return
