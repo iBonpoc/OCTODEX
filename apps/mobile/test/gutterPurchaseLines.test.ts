@@ -3,9 +3,12 @@
  * Gutters lines of a job's supplier order — the engine's purchase parts on the estimate's own items, so they replace its gutter and
  * downspout lines (the core's rule, draftsForJob); the client's estimate is not touched.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeGutterParts, type MeasurementInput } from "@octo/estimating-engine";
+import { linesToSend } from "../src/features/itemName";
 import { draftsForJob } from "../src/features/purchaseOrders";
+import gutters from "../src/modules/gutters/module";
+import { moduleDef, registerModule } from "../src/modules/registry";
 import { linesFromParts } from "../src/modules/gutters/estimate";
 import { matchKey, materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 import { purchaseLinesOf } from "../src/modules/gutters/purchase";
@@ -14,6 +17,13 @@ import { toRulesOverride } from "../src/modules/gutters/settings";
 import { tFor } from "../src/i18n/translate";
 import type { DB } from "../src/data/types";
 
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+if (!moduleDef("gutters")) registerModule(gutters);
 const en = tFor("en");
 const name: Parameters<typeof missingItems>[3] = (p) => partName(en, p);
 const catalog = missingItems("co-4301", materialRows(undefined), [], name);
@@ -66,6 +76,37 @@ describe("#4301: the supplier order's gutter lines", () => {
     expect(rows).toHaveLength(1);
     expect(Number(rows[0]!.bomQty ?? rows[0]!.qty)).toBe(Number(parts.find((p) => p.key.startsWith("coil."))!.qty));
     expect(rows[0]!.note).toMatch(/runs 34′ · 22′/);
+  });
+
+  describe("#5483: the supplier reads the coil he sells", () => {
+    const plain = (s: string | undefined) => (s ?? "").replace(/\u00a0/g, " ");
+    /** the job with its second run of another style or size: the order's lines of the gutter stock */
+    const orderOf = (r1: object, r2: object, rename?: (it: (typeof catalog)[number]) => string) => {
+      const m0 = job();
+      const m = { ...m0, corners: [], runs: [{ ...m0.runs[0]!, ...r1 }, { ...m0.runs[1]!, ...r2 }] } as MeasurementInput;
+      const parts = partsOf(m);
+      const made = missingItems("co-5483", parts.map((p) => ({ key: matchKey(p), part: p })), [], name).map((it) => (rename && it.attributes?.part === "gutter" ? { ...it, name: rename(it) } : it));
+      const est = linesFromParts(parts, made, name, () => "x");
+      const db = { jobs: [{ id: "j1", estimateId: "e1" }], estimates: [{ id: "e1", doc: { options: [{ id: "o1", lines: est }] } }], catalog: made, jobLines: [], suppliers: [] } as unknown as DB;
+      const ids = new Set(made.filter((it) => it.attributes?.part === "gutter").map((it) => it.id));
+      const lines = draftsForJob(db, "j1", purchaseLinesOf(parts, m, made), false).flatMap((g) => g.lines).filter((l) => ids.has(l.catalogItemId!)).map((l, i) => ({ ...l, id: `l${i}`, position: i }));
+      return { lines, sent: linesToSend({ status: "draft", lines }, made) };
+    };
+    it("K-Style and Fascia of one size — two lines of one coil, no word of the style, sent neither (red before)", () => {
+      const { lines, sent } = orderOf({ profile: "k" }, { profile: "fascia" });
+      expect(lines.map((l) => plain(l.name))).toEqual(["Coil 11 7/8″ · Aluminum · 0.027″ · White", "Coil 11 7/8″ · Aluminum · 0.027″ · White"]);
+      for (const l of sent) expect(`${l.name} ${l.note}`).not.toMatch(/K-Style|Fascia/);
+      for (const l of lines) expect(Number.isInteger(Number(l.qty))).toBe(true);
+    });
+    it("6″ — the 15″ coil; 7″ — no width made up", () => {
+      expect(orderOf({ size: "6" }, { size: "7" }).lines.map((l) => [plain(l.name), plain(l.note).split(" · runs")[0]])).toEqual([
+        ["Coil 15″ · Aluminum · 0.027″ · White", "for 6″ gutter"], ["Coil · 7″ · Aluminum · 0.027″ · White", "Coil · 7″"],
+      ]);
+    });
+    it("an item a person named keeps his name; the note says the coil", () => {
+      const [l] = orderOf({}, {}, () => "My seamless").lines;
+      expect([l!.name, plain(l!.note).split(" · runs")[0]]).toEqual(["My seamless · white", "Coil 11 7/8″ for 5″ gutter"]);
+    });
   });
 
   it("С2: two colours — two coil lines, each with its own 10 ft waste", () => {

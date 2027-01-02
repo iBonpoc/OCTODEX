@@ -25,6 +25,7 @@ import { ABOUT, fmtLen } from "./canvas/format";
 import { drawingOf, drawingSigned, rowsIn } from "./canvas/readDrawing";
 import { anyOpen, countable, openInSize, openOf, openWord, withChoiceOf } from "./canvas/undecided";
 import { billQty, handChanges, kindOfKey, linesFromParts, openKey, settleLots, waitedForChoice, type DrawingCount, type LineSource, type LotMemo, type ModuleLine } from "./estimate";
+import { nameKey } from "@/features/itemName";
 import { autoItemNames } from "./autoNames";
 import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
 import { countOfDrawing } from "./drawingCount";
@@ -79,6 +80,8 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     let noteAny: string | undefined;
     // #5483: the supplier reads what he sells — the coil, never the gutter made of it (an item a person named himself keeps his name)
     let called: string | undefined;
+    /** …and of such an item the note says the coil */
+    let noteOwn: string | undefined;
     if (head === "coil" || head === "section") {
       // the estimate's gutter item: the stock's properties without the buying ones
       const { buy: _b, lengthIn: secIn, ...attrs } = p.attrs;
@@ -97,7 +100,11 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
         mine.some((r) => byPhoto.has(r.id)) ? en("mod.gutters.pdf.byPhoto") : "",
       ].filter(Boolean);
       note = bits.join(" · ");
-      if (head === "coil") { noteAny = bits[0]; called = partName(en, p, "ftin", { width: true }); }
+      if (head === "coil") {
+        noteAny = bits[0];
+        called = partName(en, p, "ftin", { width: true });
+        noteOwn = coilWidth(p.attrs.size) ? `${partView(en, p, "ftin", { width: true }).short} ` : "";
+      }
       if (head === "section") qty *= (Number(secIn) || 120) / 12;
     } else if (head === "dsstick") {
       // the estimate's downspout item; the sticks in its feet
@@ -109,7 +116,9 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     }
     const { it, variant } = findPriced(catalog, lookup);
     if (!it || !(qty > 0)) continue;
-    out.push({ catalogItemId: it.id, qty: q4(qty), ...(variant ? { variant } : {}), ...(called && autoItemNames(it).includes(it.name) ? { name: called } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
+    const own = called !== undefined && !autoItemNames(it).some((n) => nameKey(n) === nameKey(it.name));
+    if (own) { note = `${noteOwn}${note}`; noteAny = `${noteOwn}${noteAny}`; }
+    out.push({ catalogItemId: it.id, qty: q4(qty), ...(variant ? { variant } : {}), ...(called && !own ? { name: called } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
   }
   return out;
 }
