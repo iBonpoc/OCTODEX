@@ -310,13 +310,13 @@ export function StatusSheet({ visible, customer, onClose, preset }: { visible: b
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
-  const cur = statusOf(customer);
   const st = preset;
   const [reason, setReason] = useState(customer.statusReason ?? "");
   useEffect(() => {
     if (visible) setReason(customer.statusReason ?? "");
   }, [visible, customer]);
-  const dirty = st !== cur || (st === "do_not_service" && reason !== (customer.statusReason ?? ""));
+  // #5671 follow-up (rule 5): the status is chosen at the chip, not typed here — only a written reason is lost by closing
+  const dirty = st === "do_not_service" && reason.trim() !== (customer.statusReason ?? "").trim();
   const ok = st !== "do_not_service" || reason.trim().length >= 2;
   const save = () => {
     if (!ok) return;
