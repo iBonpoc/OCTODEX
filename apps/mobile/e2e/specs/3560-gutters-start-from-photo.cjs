@@ -49,7 +49,7 @@ exports.run = async (h) => {
   h.expect((await els()).length === 0, "no gutter of its own");
   await waitFor(async () => (await row())?.newDefaults?.run?.size === "6", "the size picked before is the measurement's");
   h.expect((await tid("draw-empty").count()) === 0 && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "nothing lies over the photo: no help, no line of its own");
-  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Коснитесь первого конца|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.", "the one thing to do is said");
+  h.expect((await tid("draw-hint").innerText()).trim().split(/\n+/).join("|") === "Двигайте фото: первый конец — под прицел|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.", "the one thing to do is said");
   for (const id of ["draw-toolbar", "draw-done", "draw-estimate-make", "draw-to-lead", "draw-float", "draw-panel"]) h.expect((await tid(id).count()) === 0, `while the photo waits for its ruler there is no ${id}`);
   h.expect((await tid("draw-back").count()) === 1 && (await tid("draw-who").count()) === 1, "back and «⋯» are");
   await h.shot("2-picture");
@@ -88,7 +88,6 @@ exports.run = async (h) => {
   await winGone();
   await waitFor(async () => (await p.getByTestId("draw-ruler").count()) === 0 && (await els()).length === 0 && (await row())?.underlay?.scale === null, "«Отмена»: nothing is left");
   await stands();
-  const before = await where(190, 200);
   // a line too short: its end is moved to the corner of the roof in the window
   await trace([50, 90], [150, 90]);
   await win();
@@ -115,8 +114,9 @@ exports.run = async (h) => {
   await waitFor(async () => (await row())?.underlay?.scale?.lengthIn === 720, "the picture has its scale");
   await waitFor(async () => /Линейка 60′/.test(await labels()), "the ruler says its length");
   await stands();
-  const after = await where(190, 200);
-  h.expect(Math.hypot(after[0] - before[0], after[1] - before[1]) <= 2, `nothing moved on the screen: ${before} → ${after}`);
+  // its points were put by moving the photo (#5523): the whole of it is in sight again, over the tools
+  const [c0, c1] = [await where(0, 0), await where(240, 520)], scr = await p.getByTestId("draw-surface").boundingBox(), tools = await tid("draw-toolbar").boundingBox();
+  h.expect(c0[0] >= scr.x && c0[1] >= scr.y && c1[0] <= scr.x + scr.width && c1[1] <= tools.y, `the whole photo is in sight: ${[c0, c1]} over ${tools.y}`);
   h.expect((await els()).length === 0, "the ruler is no gutter, no downspout");
   h.expect((await tid("draw-estimate-make").count()) === 0 && (await tid("draw-toolbar").count()) === 1, "no estimate of a ruler; the tools are back");
   h.expect((await tid("draw-hint").innerText()).trim() === "Ведите по краю крыши, где будет gutter", "what is next is said");

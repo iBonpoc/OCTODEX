@@ -1,4 +1,4 @@
-/** #5523: tracing with the aim — the steps the specs 55233 and 55234 share. The aim stands still, the sheet is moved under it */
+/** #5523: tracing with the aim — the steps the specs 55233–55236 share. The aim stands still, the sheet is moved under it */
 const { settle } = require("./settle.cjs");
 
 exports.aimKit = (h) => {

@@ -79,6 +79,8 @@ exports.run = async (h) => {
     await newCanvas();
     await choose(() => tid("draw-plan-start").getByRole("button").click(), map(bar));
     await crop();
+    await tid("plan-ruler-check-yes").waitFor({ timeout: 8000 });
+    await tid("plan-ruler-check-yes").click();
     await tid("bar-number").waitFor({ timeout: 8000 });
     await tid(`bar-number-unit-${unit}`).click();
     await tid("bar-number-field").locator("input").fill(n);
