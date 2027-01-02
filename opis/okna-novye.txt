@@ -1,0 +1,24 @@
+apps/mobile/src/features/estimate/DrawingPagePick.tsx:57 — Чертёж для клиента — «Готово» primary (по умолчанию), в footer=
+apps/mobile/src/features/estimate/EstimateBuilder.tsx:2577 — Из каталога — нет главной; в теле «Открыть каталог» secondary
+apps/mobile/src/features/estimate/EstimateBuilder.tsx:2635 — Налог будет считаться на всю сумму — ButtonPair main (вариант не задан, по умолчанию primary) + second secondary; в footer (SheetFooter)
+apps/mobile/src/features/estimate/EstimateBuilder.tsx:2657 — Удалить черновик? — «Удалить» danger full; в теле (+ «Отмена» secondary)
+apps/mobile/src/features/estimate/EstimateBuilder.tsx:2670 — С чего начать? — нет кнопки главной; в теле список ListRow
+apps/mobile/src/features/estimate/card/SaveTemplateSheet.tsx:36 — Сохранить как шаблон — primary (по умолчанию) full; в footer (SheetFooter)
+apps/mobile/src/features/estimate/send/SendSheet.tsx:168 — Отправить клиенту — своей кнопки нет; в теле компонент SendCheck (его кнопки не смотрел)
+apps/mobile/src/features/estimate/useEstimateActions.tsx:138 — PDF — своей кнопки нет; в теле компонент SendCheck (pdf-check)
+apps/mobile/src/features/ServiceCategoryPicker.tsx:89 — Направление — нет кнопки; в теле список строк
+apps/mobile/src/features/ServiceCategoryPicker.tsx:193 — (заглушка visible=false, без заголовка) — нет кнопки
+apps/mobile/src/features/ServiceCategoryPicker.tsx:209 — название направления (title={original}) — «Сохранить» primary full в footer; в теле «Вверх»/«Вниз» secondary и «Архивировать» ghost full
+apps/mobile/src/features/VisitForm.tsx:276 — заголовок из props (title) — saveLabel primary full в footer
+apps/mobile/src/features/VisitForm.tsx:304 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/VisitForm.tsx:330 — Сообщить клиенту? — нет главной; в теле строки канала и «Не сейчас» ghost full
+apps/mobile/src/features/VisitForm.tsx:358 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/VisitForm.tsx:368 — Сообщить клиенту об отмене? — нет главной; в теле строки канала и «Не сейчас» ghost full
+apps/mobile/src/features/VisitForm.tsx:390 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/VisitForm.tsx:401 — Отменить выезд — «Отменить выезд» secondary full (disabled без причины) в теле; «Оставить» ghost full в теле
+apps/mobile/src/features/client/PropertySheets.tsx:61 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/client/PropertySheets.tsx:79 — Изменить объект / Новый объект / Новый адрес (по ветке) — «Сохранить» primary full в footer
+apps/mobile/src/features/client/PropertySheets.tsx:129 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/client/PropertySheets.tsx:139 — Доступ — «Сохранить» primary full в footer
+apps/mobile/src/features/client/PropertySheets.tsx:163 — (заглушка visible=false) — нет кнопки
+apps/mobile/src/features/client/PropertySheets.tsx:172 — Люди объекта — «Сохранить» primary full в footer
