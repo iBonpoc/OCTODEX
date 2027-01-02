@@ -60,6 +60,8 @@ exports.run = async (h, { seed, admin }) => {
   // a draft is one screen, /estimate/<id> (#5655)
   await p.waitForURL(/\/estimate\/[0-9a-f-]{36}/, { timeout: 15000 });
   const copyId = new URL(p.url()).pathname.split("/").pop();
+  // the editor holds the edits: the kept line is in it
+  await tid("estimate-editor").getByText("Nightly 2715 line", { exact: false }).first().waitFor({ timeout: 15000 });
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
 
