@@ -8,7 +8,7 @@ begin
      or (select contact_name || phone || status from public.leads where company_id = v_co and provider_ref = 'up-844') <> 'Was Here+13235558441new' then
     raise exception 'T844 upgrade: the kept messages: %', (select jsonb_agg(to_jsonb(l)) from public.leads l where company_id = v_co);
   end if;
-  if app.lead_messages_replay() <> 0 or (select count(*) from public.lead_messages where company_id = v_co) <> 2 then raise exception 'T844 upgrade: read twice'; end if;
+  if app.lead_messages_replay(interval '14 days') <> 0 or (select count(*) from public.lead_messages where company_id = v_co) <> 2 then raise exception 'T844 upgrade: read twice'; end if;
 end $$;
 do $$
 declare r record;

@@ -162,11 +162,18 @@ SQL
     select public.change_order_save(tst.co_id('897', 'a1'), tst.co_id('897', '31'), tst.co_doc(tst.co_line('a', '1', 500)), null, 500);
     select public.change_order_approve(tst.co_id('897', 'a1'), 'on_site', '<svg>s</svg>', true, 500); reset role; reset request.jwt.claim.sub;"
   # T843 (#5594): a webhook a race, each of its own company — the lock of the intake is the company's
-  for k in 843 943 844; do
+  for k in 843 943 844 944 845 945; do
     echo "select tst.co_fix('$k', false, 0);
       insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('$k', '71'), tst.co_id('$k', '01'), 'T843 Thumbtack', 'marketplace');
       insert into public.intake_endpoints (company_id, kind, token_hash, token_hint, source_id) values (tst.co_id('$k', '01'), 'webhook', app.sha256_hex('T$k'), 'hint', tst.co_id('$k', '71'));"
   done
+  # …a message that is held, a lead of a message, a link just changed
+  cat <<'SQL'
+update public.intake_endpoints set daily_limit = 1 where token_hash = app.sha256_hex('T944');
+select public.intake_submit('webhook', app.sha256_hex('T944'), 'e:tt:x944', app.sha256_hex('x944'), null, '{"name":"X","phone":"(747) 555-0199","provider":"thumbtack","provider_ref":"x944"}', '{}');
+select public.intake_message(app.sha256_hex('T' || k), jsonb_build_object('negotiationID', 't' || k, 'messageID', 'a', 'from', 'Customer', 'text', 'a', 'customer', '{"displayName":"Race P."}'::jsonb)) from unnest(array['944', '845']) k;
+update public.intake_endpoints set prev_token_hash = app.sha256_hex('T945old'), prev_valid_until = now() + interval '30 days', rotated_at = now() where token_hash = app.sha256_hex('T945');
+SQL
   # T836 (#5588): a webhook whose link «K1» was changed to «K2», the old one is kept
   cat <<'SQL'
 insert into public.intake_endpoints (id, company_id, kind, token_hash, token_hint, source_id, prev_token_hash, prev_valid_until, rotated_at)
@@ -206,6 +213,7 @@ race() {
 link() { echo "select public.link_lead_to_client('$(le "$1")', '$(cu "$2")', '$(pr "$2")', null, true);"; }
 sign() { echo "select public.countersign_estimate(id, 'M1 1 L7 7') from public.estimates where title = 'race$1';"; }
 hold() { echo "select tst.hold('$1');"; }
+hold_through() { echo "select tst.hold_through('$1');"; }
 at_write() { echo "set local tst.hold_at = '$1';"; }
 signed() { echo "(select l.status = 'won' and c.status = 'active' from public.leads l join public.customers c on c.id = l.customer_id where l.id = '$(le "$1")')"; }
 
@@ -358,6 +366,15 @@ req() { echo "select public.intake_submit('webhook', app.sha256_hex('T$1'), 'e:t
 one() { echo "(select count(*) = 1 and bool_and(l.status = 'new' and coalesce(l.phone, '-') = '$2') from public.leads l where l.provider_ref = 't$1') and (select count(*) = $3 and count(distinct m.lead_id) = 1 and count(m.lead_id) = $3 from public.lead_messages m where m.provider_ref = 't$1')"; }
 race message-then-request "$(msg 843 a) $(hold message-then-request)" "$(req 843)" ok ok "$(one 843 '(747) 555-0843' 1)" & pids+=($!)
 race request-then-message "$(req 943) $(hold request-then-message)" "$(msg 943 a)" ok ok "$(one 943 '(747) 555-0943' 1)" & pids+=($!)
+# …«Reject» of a held message while its request comes: the company's lock first, then the line — the message is the lead's
+lock() { echo "select pg_advisory_xact_lock(hashtextextended('intake:' || tst.co_id('$1', '01'), 0));"; }
+race reject-while-request "$(lock 944) $(hold reject-while-request) update public.intake_endpoints set daily_limit = 50 where token_hash = app.sha256_hex('T944'); $(req 944)" \
+  "select public.intake_event_decide(id, false) from public.intake_events where event_key = 'm:t944';" ok ok "$(one 944 '(747) 555-0944' 1)" "$("${P[@]}" -At -c "select tst.co_id('944', '11')")" & pids+=($!)
+# …a visit is added to the lead and moves it while the request fills it: nobody waits in a circle, nothing of the request is lost
+race visit-while-request "insert into public.visits (company_id, lead_id, property_id, kind, starts_at) select l.company_id, l.id, tst.co_id('845', '22'), 'inspection', now() + interval '1 day' from public.leads l where l.provider_ref = 't845'; $(hold_through visit-while-request) update public.leads set service_requested = service_requested where provider_ref = 't845';" \
+  "$(req 845)" ok ok "$(one 845 '(747) 555-0845' 1) and (select contact_name = 'Race Person' from public.leads where provider_ref = 't845')" & pids+=($!)
+# …a request and a message, the first by a new link: both end the old one
+race first-by-new-link "$(lock 945) $(hold first-by-new-link) $(req 945)" "$(msg 945 a)" ok ok "$(one 945 '(747) 555-0945' 1)" & pids+=($!)
 race two-messages "$(msg 844 a) $(hold two-messages)" "$(msg 844 b)" ok ok "$(one 844 - 2)" & pids+=($!)
 bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
 [[ $bad == 0 ]] || exit 1

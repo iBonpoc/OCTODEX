@@ -33096,6 +33096,10 @@ select tst.ok((select d.lead_id = (tst.t842_lead('m1')).id and jsonb_array_lengt
           and (select n = (select count(*) from public.push_outbox) from t842_push), 'T842 …with its answers and photos, without a second notice');
 select tst.ok((select count(*) = 1 and bool_and(p.is_relay) from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.lead_id = (tst.t842_lead('m1')).id and p.deleted_at is null)
           and (select count(*) = 1 and bool_and(c.name = 'Ann Thorn') from public.contacts c where c.lead_id = (tst.t842_lead('m1')).id and c.deleted_at is null), 'T842 …and the person of the lead');
+-- the name that came with the second message is the service's too, not a person's word; a price past the limit keeps «check»
+select tst.t842_msg('m4', 'p1', 'Business', 'Hi'), tst.t842_msg('m4', 'p2', 'Customer', 'Hi', 'Kim L.');
+select tst.t842_ask('m4', 'Kim Lane', '(747) 555-0147', '{"cost_cents":"60000"}');
+select tst.ok((select contact_name = 'Kim Lane' and parse_status = 'needs_review' from tst.t842_lead('m4')), 'T842 the full name in place of the short one; an unread price is still to be checked');
 -- what a person wrote is not touched
 update public.leads set contact_name = 'Robert', message = 'my own words', address_city = 'Pasadena', service_requested = 'Repair' where id = (tst.t842_lead('m2')).id;
 select tst.t842_ask('m2', 'Bob King', '(747) 555-0143');
@@ -33108,7 +33112,7 @@ select tst.ok((select l.status = 'new' and l.first_response_at is null from tst.
 update public.lead_provider_requests set received_at = now() - interval '10 minutes' where provider_ref = 'm3' and company_id = tst.co_id('842', '01');
 update public.leads set received_at = now() - interval '10 minutes' where id = (tst.t842_lead('m3')).id;
 select tst.t842_msg('m3', 'n5', 'Business', 'I can come on Monday', null, now() - interval '1 minute');
-select tst.ok((select l.status = 'contacted' and l.first_response_at = now() - interval '1 minute' and l.first_response_kind = 'marketplace' from tst.t842_lead('m3') l), 'T842 a later reply is the first answer');
+select tst.ok((select l.status = 'contacted' and l.first_response_at = now() - interval '1 minute' and l.first_response_at >= l.received_at and l.first_response_kind = 'marketplace' from tst.t842_lead('m3') l), 'T842 a later reply is the first answer');
 select tst.t842_msg('m3', 'n6', 'Customer', 'Good', null, now() + interval '1 day');
 select tst.ok((select l.last_inbound_at = now() and l.status = 'contacted' from tst.t842_lead('m3') l), 'T842 the client''s message: their turn is over, never in the future');
 select tst.t842_msg('m3', 'n7', 'Customer', 'An older one', null, now() - interval '5 minutes');
@@ -33123,11 +33127,11 @@ select tst.t842_msg('m1', 'n9', 'Customer', 'Hello again', 'Ann T.');
 select tst.ok((select l.deleted_at is not null from tst.t842_lead('m1') l) and tst.t842_n('m1') = 1 and tst.t842_feed('m1') like '%Hello again%', 'T842 a lead in the Trash stays there, no second one');
 insert into t842_r values ('a3', tst.t842_ask('m1', 'Ann Thorn', '(747) 555-0142', '{"message":"Once more"}'));
 select tst.ok((select r ->> 'status' = 'accepted' from t842_r where k = 'a3') and (select l.deleted_at is null from tst.t842_lead('m1') l) and tst.t842_n('m1') = 2
-          and (select bool_and(m.lead_id = (tst.t842_lead('m1')).id) and count(*) = 2 from public.lead_messages m where m.company_id = tst.co_id('842', '01') and m.provider_ref = 'm1') and (select status = 'new' from tst.t842_lead('m1')), 'T842 the request of a deleted lead: a new one, its messages too');
+          and (select bool_and(m.lead_id = (tst.t842_lead('m1')).id) and count(*) = 2 from public.lead_messages m where m.company_id = tst.co_id('842', '01') and m.provider_ref = 'm1') and (select status = 'new' and last_inbound_at is not null from tst.t842_lead('m1')), 'T842 the request of a deleted lead: a new one, its messages too');
 
 -- over the day's limit: held, the message waits with it; the second one too; «Accept» gives both; the request itself closes a held message
 update public.intake_endpoints set daily_limit = 1 where id = (select id from t842_tok);
-insert into t842_r values ('h', tst.t842_msg('h1', 'k1', 'Customer', 'First', 'Dan P.'));
+insert into t842_r values ('h', tst.t842_msg('h1', 'k1', 'Customer', 'First', 'Dan P.', now() - interval '1 minute'));
 select tst.ok((select r ->> 'status' = 'held' from t842_r where k = 'h') and tst.t842_msg('h1', 'k2', 'Customer', 'Second') ->> 'status' = 'held' and tst.t842_n('h1') = 0
           and (select count(*) = 1 from public.intake_events where company_id = tst.co_id('842', '01') and event_key = 'm:h1' and status = 'held' and reason = 'daily_limit'), 'T842 over the day''s limit: held once, both messages wait');
 select tst.co_as('842', '11'); set role authenticated;
@@ -33139,6 +33143,20 @@ select tst.t842_msg('h2', 'k3', 'Customer', 'Held again', 'Eve R.');
 update public.intake_endpoints set daily_limit = 50 where id = (select id from t842_tok);
 select tst.t842_ask('h2', 'Eve Ray', '(747) 555-0145');
 select tst.ok(tst.t842_n('h2') = 1 and tst.t842_feed('h2') = 'marketplace:in:Held again' and (select status = 'merged' and lead_id = (tst.t842_lead('h2')).id from public.intake_events where company_id = tst.co_id('842', '01') and event_key = 'm:h2'), 'T842 the request came: the held message has nothing left to decide');
+-- …a reply and a question before «Accept»: in their order, and it is our turn
+update public.intake_endpoints set daily_limit = 1 where id = (select id from t842_tok);
+update public.intake_events set received_at = now() - interval '2 days' where company_id = tst.co_id('842', '01') and event_key <> 'm:h1';  -- ten limits a day are «come later»
+select tst.t842_ask('h4', 'Lou M.', '(747) 555-0148');
+select tst.t842_msg('h4', 'k6', 'Business', 'Ours', null, now() - interval '20 hours'), tst.t842_msg('h4', 'k7', 'Customer', 'Theirs', null, now() - interval '19 hours');
+select tst.co_as('842', '11'); set role authenticated;
+select public.intake_event_decide((select id from public.intake_events where event_key = 'e:tt:h4'), true);
+reset role; reset request.jwt.claim.sub;
+update public.intake_endpoints set daily_limit = 50 where id = (select id from t842_tok);
+select tst.ok(tst.t842_feed('h4') = 'marketplace:out:Ours:1 | marketplace:in:Theirs' and (select status = 'new' and last_inbound_at = now() - interval '19 hours' from tst.t842_lead('h4')), 'T842 what waited is in its order, the lead is new');
+-- left without its lead by a trouble: found at night
+update public.lead_messages set lead_id = null where message_ref = 'k7';
+select tst.ok(app.lead_messages_adopt() = 1 and app.lead_messages_adopt() = 0, 'T842 …one, once');
+select tst.ok((select lead_id = (tst.t842_lead('h4')).id from public.lead_messages where message_ref = 'k7'), 'T842 a message left behind is given to its lead');
 -- refused by hand: a later message makes no lead behind their back
 update public.intake_endpoints set daily_limit = 1 where id = (select id from t842_tok);
 select tst.t842_ask('h3', 'Fay S.', '(747) 555-0146');
@@ -33159,10 +33177,17 @@ select tst.ok((select min(octet_length(body)) = 4000 from public.lead_messages w
 insert into public.lead_messages (company_id, endpoint_id, provider, provider_ref, message_ref, from_client, sent_at) select tst.co_id('842', '01'), (select id from t842_tok), 'thumbtack', 'full', 'full' || n, true, now() from generate_series(1, 100) n;
 update public.intake_endpoints set daily_limit = 1 where id = (select id from t842_tok);
 select tst.ok((select r ->> 'reason' = 'flood' from tst.t842_msg('w1', 'w1', 'Customer', 'x') r) and tst.t842_msg('m3', 'w2', 'Customer', 'in time') ->> 'status' = 'merged', 'T842 100 waiting a day: come later; a known lead takes its message');
-insert into public.lead_messages (company_id, lead_id, endpoint_id, provider, provider_ref, message_ref, from_client, sent_at) select tst.co_id('842', '01'), (tst.t842_lead('m3')).id, (select id from t842_tok), 'thumbtack', 'm3', 'many' || n, true, now() from generate_series(1, 1000) n;
+insert into public.lead_messages (company_id, lead_id, endpoint_id, provider, provider_ref, message_ref, from_client, sent_at) select tst.co_id('842', '01'), (tst.t842_lead('m3')).id, (select id from t842_tok), 'thumbtack', 'many' || n % 10, 'many' || n, true, now() from generate_series(1, 1000) n;
 select tst.ok(tst.t842_msg('m3', 'w3', 'Customer', 'x') ->> 'reason' = 'flood' and not exists (select 1 from public.lead_messages where message_ref = 'w3'), 'T842 a thousand a day: come later');
 delete from public.lead_messages where company_id = tst.co_id('842', '01') and (message_ref like 'full%' or message_ref like 'many%');
 update public.intake_endpoints set daily_limit = 50 where id = (select id from t842_tok);
+
+insert into public.lead_messages (company_id, lead_id, endpoint_id, provider, provider_ref, message_ref, from_client, sent_at) select tst.co_id('842', '01'), (tst.t842_lead('m3')).id, (select id from t842_tok), 'thumbtack', 'm3', 'many' || n, true, now() from generate_series(1, 200) n;
+select tst.ok(tst.t842_msg('m3', 'w4', 'Customer', 'x') ->> 'reason' = 'flood' and tst.t842_msg('m2', 'w5', 'Customer', 'x') ->> 'status' = 'merged', 'T842 200 a day in one conversation; the others go on');
+delete from public.lead_messages where company_id = tst.co_id('842', '01') and message_ref like 'many%';
+-- «automatic» is the server's word: a person's own reply is an answer
+insert into public.activities (company_id, subject_type, subject_id, kind, direction, meta, actor_id) select tst.co_id('842', '01'), 'lead', (tst.t842_lead('m2')).id, 'marketplace', 'out', '{"auto":"1"}', tst.co_id('842', '11');
+select tst.ok((select status = 'contacted' from tst.t842_lead('m2')), 'T842 a phone cannot say «automatic»');
 
 -- the language of the owner's app
 update public.users set locale = 'ru' where id = tst.co_id('842', '11');
@@ -33185,22 +33210,22 @@ select tst.ok((select case when app_role = 'tech' then tst.t842_sees('842', '14'
 select tst.ok(not has_table_privilege(r, 'public.lead_messages', p), format('T842 %s has no %s', r, p)) from unnest(array['anon', 'authenticated']) r, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p;
 select tst.ok(not has_table_privilege('anon', 'public.lead_messages', 'SELECT'), 'T842 anon reads nothing');
 select tst.ok(not has_function_privilege(r, f, 'execute'), format('T842 %s is not for %s', f, r))
-  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['public.intake_message(text, jsonb)', 'app.intake_message(public.intake_endpoints, jsonb, timestamptz)', 'app.lead_message_land(uuid)', 'app.message_lead_text(uuid, boolean, text)', 'app.lead_messages_replay()', 'app.lead_messages_nightly()', 'app.tg_event_messages()']) f;
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['public.intake_message(text, jsonb)', 'app.intake_message(public.intake_endpoints, jsonb, timestamptz)', 'app.lead_message_land(uuid)', 'app.message_lead_text(uuid, boolean, text)', 'app.lead_messages_replay(interval)', 'app.lead_messages_adopt()', 'app.purge_lead_messages()', 'app.tg_event_messages()']) f;
 select tst.ok(has_function_privilege('service_role', 'public.intake_message(text, jsonb)', 'execute'), 'T842 the function calls it');
 
 -- the kept copies by the same code: read once, junk and a strange one do not stop the rest; what nobody took goes in 30 days
 insert into app.intake_originals (company_id, endpoint_id, kind, body, received_at) select tst.co_id('842', '01'), (select id from t842_tok), 'message', b, now() - interval '1 hour' from unnest(array['not json', '{"event":{"eventType":"MessageCreatedV4"}}',
   '{"event":{"eventType":"MessageCreatedV4"},"data":{"negotiationID":"c1","messageID":"c1","from":"Customer","text":"nul \u0000","customer":{"displayName":"Nul"}}}',
   '{"event":{"eventType":"MessageCreatedV4"},"data":{"negotiationID":"c2","messageID":"c2","from":"Business","text":"Kept","customer":{"displayName":"Ida X."},"sentAt":"2027-01-01T00:00:00Z"}}']) b;
-select tst.ok(app.lead_messages_replay() = 1 and app.lead_messages_replay() = 0 and tst.t842_n('c2') = 1 and (select contact_name = 'Ida X.' and status = 'new' from tst.t842_lead('c2')), 'T842 a kept copy makes its lead, once');
+select tst.ok(app.lead_messages_replay(interval '14 days') = 1 and app.lead_messages_replay(interval '14 days') = 0 and tst.t842_n('c2') = 1 and (select contact_name = 'Ida X.' and status = 'new' from tst.t842_lead('c2')), 'T842 a kept copy makes its lead, once');
 update public.lead_messages set received_at = now() - interval '31 days' where message_ref in ('k4', 'n4');
-select app.lead_messages_nightly();
+select app.purge_lead_messages();
 select tst.ok(not exists (select 1 from public.lead_messages where message_ref = 'k4') and exists (select 1 from public.lead_messages where message_ref = 'n4') and exists (select 1 from public.lead_messages where message_ref = 'k5'), 'T842 30 days without a lead: gone; a lead''s message stays');
 select tst.co_as('842', '11'); set role authenticated;
 select public.intake_endpoint_set((select id from t842_tok), p_delete => true);
 reset role; reset request.jwt.claim.sub;
 update public.lead_messages set received_at = now() - interval '5 days' where message_ref = 'k5';
-select app.lead_messages_nightly();
+select app.purge_lead_messages();
 select tst.ok(not exists (select 1 from public.lead_messages where message_ref = 'k5') and tst.t842_msg('m3', 'end', 'Customer', 'x') = '{"status":"unknown"}', 'T842 a link taken away: what waits goes in 4 days, nothing more comes');
 rollback;
 \echo 'T842 a service''s message: its lead''s feed or a new lead, once a request ok'

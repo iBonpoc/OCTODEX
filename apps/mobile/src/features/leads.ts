@@ -327,6 +327,8 @@ export const isOverdueTask = (t: Task, now = Date.now()) => !t.doneAt && !!t.due
 
 /* ---------- our last talk, the client's missed calls (#4530) ---------- */
 const TALK_KINDS = ["call", "sms", "email", "marketplace", "reply"];
+/** #5594: a reply the service may have sent by itself (within two minutes of the request, the server's mark): in the history, not our talk */
+const isAutoReply = (a: Pick<Activity, "kind" | "meta">) => a.kind === "marketplace" && a.meta?.auto === "1";
 const isMissedOutcome = (o: string | undefined) => o === "no_answer" || o === "voicemail";
 /**
  * When we last talked to the lead's client: our call that went through, an SMS / email / marketplace message, «Я ответил».
@@ -336,7 +338,7 @@ const isMissedOutcome = (o: string | undefined) => o === "no_answer" || o === "v
 export function lastTalkAt(db: Pick<DB, "activities">, l: Pick<Lead, "id" | "lastOutboundAt">): string | undefined {
   let at: string | undefined;
   for (const a of leadEvents(db, l.id)) {
-    if (a.direction === "in" || !TALK_KINDS.includes(a.kind)) continue;
+    if (a.direction === "in" || !TALK_KINDS.includes(a.kind) || isAutoReply(a)) continue;
     if (a.kind === "call" && isMissedOutcome(a.meta?.outcome)) continue;
     if (!at || a.at > at) at = a.at;
   }
@@ -420,7 +422,7 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
   const sentAt = sent ? sentOnceAt(sent) : undefined;
   // we wrote last: the last thing we did was a message (SMS / email / marketplace / "I replied"), not a conversation
   const lastOut = db.activities
-    .filter((a) => a.subjectType === "lead" && a.subjectId === l.id && ["call", "sms", "email", "marketplace", "reply"].includes(a.kind))
+    .filter((a) => a.subjectType === "lead" && a.subjectId === l.id && ["call", "sms", "email", "marketplace", "reply"].includes(a.kind) && !isAutoReply(a))
     .sort((a, b) => b.at.localeCompare(a.at))[0];
   const wroteLast = !!lastOut && lastOut.kind !== "call" && (!l.lastInboundAt || lastOut.at > l.lastInboundAt);
   if (l.status === "estimate_sent" || sentAt || wroteLast) {
