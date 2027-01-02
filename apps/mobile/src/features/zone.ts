@@ -43,13 +43,20 @@ export function zonedFormat(tz: string, opts: Intl.DateTimeFormatOptions, locale
   return f;
 }
 
+/** checked once per zone: `companyTz` asks for every lead and visit of every render, and a new formatter is slow («зависло», 01.01) */
+const zoneKnown = new Map<string, boolean>();
 export function validZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
+  let ok = zoneKnown.get(tz);
+  if (ok === undefined) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: tz });
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    zoneKnown.set(tz, ok);
   }
+  return ok;
 }
 
 const PARTS_OPTS: Intl.DateTimeFormatOptions = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" };
