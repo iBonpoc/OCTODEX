@@ -3,7 +3,7 @@ import json,glob,os,re,csv,sys
 from collections import OrderedDict,defaultdict
 src,dst=sys.argv[1:3];os.makedirs(dst,exist_ok=True)
 CARDS=OrderedDict([('lead','Лид'),('client','Клиент'),('property','Адрес'),('measure','Замер (Gutters)'),('est','Смета'),('change-order','Изменение заказа'),('job','Работа'),('visit','Выезд'),('invoice','Счёт'),('receipt','Оплата и чек'),('credit-note','Кредит-нота (возврат)'),('expense','Расход'),('po','Заказ поставщику'),('supplier','Поставщик'),('catalog-item','Позиция каталога'),('templates','Шаблоны смет'),('checklist','Чек-лист (шаблон)'),('tasks','Задача'),('messages','Переписка'),('calls','Звонок'),('team','Сотрудник'),('files','Фото и файлы'),('portal','Страница клиента /p/')])
-STATE={'lead-new':'новый','lead-mid':'смета отправлена','lead-booked':'записан на оценку','lead-closed':'проигран','client-new':'новый, пустой','client-mid':'в работе','client-done':'работа закончена, долг','client-archived':'в архиве','client-noservice':'не обслуживаем','measure-draft':'пустой, без клиента','measure-mid':'чертёж есть, сметы нет','measure-est':'смета — черновик','measure-signed':'смета подписана','est-draft':'черновик','est-sent':'отправлена','est-signed':'подписана','est-countersign':'ждёт подписи компании','est-declined':'отклонена','est-expired':'срок вышел','job-new':'запланирована (JOB-0006)','job-mid':'запланирована, есть выезды и оплата','job-done':'завершена','change-order':'согласовано','change-order-sent':'отправлено','visit':'запланирован','visit-working':'идёт работа','visit-done':'завершён','invoice-unpaid':'ждёт оплаты','invoice-paid':'оплачен','invoice-overdue':'просрочен','credit-note':'закрыта','credit-note-open':'открыта','po-draft':'черновик','po-sent':'отправлен'}
+STATE={'lead-new':'новый','lead-mid':'смета отправлена','lead-booked':'записан на оценку','lead-closed':'проигран','client-new':'новый, пустой','client-mid':'в работе','client-two':'просроченный счёт и ещё одна работа','client-done':'работа закончена, долг','client-archived':'в архиве','client-noservice':'не обслуживаем','measure-draft':'пустой, без клиента','measure-mid':'чертёж есть, сметы нет','measure-est':'смета — черновик','measure-signed':'смета подписана','est-draft':'черновик','est-sent':'отправлена','est-signed':'подписана','est-countersign':'ждёт подписи компании','est-declined':'отклонена','est-expired':'срок вышел','job-new':'запланирована (JOB-0006)','job-mid':'запланирована, есть выезды и оплата','job-done':'завершена','change-order':'согласовано','change-order-sent':'отправлено','visit':'запланирован','visit-working':'идёт работа','visit-done':'завершён','invoice-unpaid':'ждёт оплаты','invoice-paid':'оплачен','invoice-overdue':'просрочен','credit-note':'закрыта','credit-note-open':'открыта','po-draft':'черновик','po-sent':'отправлен'}
 ROUTES=[(r'^/lead/new','форма: новый лид'),(r'^/lead/','Лид'),(r'^/client/edit','форма: данные клиента'),(r'^/client/files','Фото и файлы'),(r'^/client/import','импорт клиентов'),(r'^/client/','Клиент'),(r'^/property/','Адрес'),(r'^/module/gutters/view','Замер (Gutters)'),(r'^/module/gutters/draw','холст чертежа'),(r'^/module/','раздел модуля Gutters'),(r'^/estimate/templates','Шаблоны смет'),(r'^/estimate/new','редактор сметы'),(r'^/estimate/','Смета'),(r'^/change-order/','Изменение заказа'),(r'^/job/new','форма: новая работа'),(r'^/job/(schedule|plan)','форма: выезд, план'),(r'^/job/','Работа'),(r'^/visit/','Выезд'),(r'^/invoice/','Счёт'),(r'^/receipt/','Оплата и чек'),(r'^/credit-note/','Кредит-нота (возврат)'),(r'^/expense/new','форма: новый расход'),(r'^/expense/','Расход'),(r'^/purchase-order/','Заказ поставщику'),(r'^/suppliers/','Поставщик'),(r'^/catalog/','Позиция каталога'),(r'^/company/checklist/','Чек-лист (шаблон)'),(r'^/messages/','Переписка'),(r'^/p/','Страница клиента /p/')]
 def where(u):
     p=u.split('?')[0]
@@ -13,6 +13,12 @@ def where(u):
 uid=re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|\b(?:[clejvixp]|pay)\d+b?\b|(?:co|cn|po|gm)-demo-\d+')
 def short(n,l=70):
     n=n.replace('|','/');return n if len(n)<=l else n[:l].rsplit(' ',1)[0]+'…'
+NAMES=['Sarah Mitchell','David Kim','Linda Alvarez','Robert Chen','Maria Gonzalez',"James O'Connor",'Emily Park','Olivia Grant','Kevin Brooks','Angela Rossi','Tom Becker','Nina Patel']
+def anon(n,title):
+    if title=='Клиент' or title=='Лид' or title.startswith('Замер'):
+        for x in NAMES: n=n.replace(x,'имя')
+    return re.sub(r'^Маршрут: .*','Маршрут: адрес',n)
+ORDER=lambda d:(d['role']=='tech',{'mid':0,'est':0,'sent':0}.get(d['name'].split('-')[-1],1))
 def kname(n):  # имя без дат, сумм и номеров — чтобы одна кнопка в разных состояниях была одной строкой
     return re.sub(r'[\d$.,:#%+-]+','',n.split(' · ')[0])[:40].strip().lower()
 DAYS=r'^(пн|вт|ср|чт|пт|сб|вс)'
@@ -23,12 +29,19 @@ for f in sorted(glob.glob(src+'/*.json')):
 links=defaultdict(set);missing=[c for c in CARDS if c not in by]
 for c,title in CARDS.items():
     if c not in by: continue
-    ds=by[c];rows=OrderedDict()
+    ds=sorted(by[c],key=ORDER);rows=OrderedDict()
+    for d in ds:
+        for r in d['rows']:
+            for q in r['trail']: q['name']=anon(q['name'],title)
+            if 'after' in r: r['after']['title']=anon(r['after']['title'],title)
+            if 'after' in r:
+                for q in r['after']['press']: q['name']=anon(q['name'],title)
     for d in ds:
         tech=d['role']=='tech';st=STATE.get(d['name'],'') or ('мастер' if tech else 'обычное')
         for r in d['rows']:
             if not r['trail'] or 'error' in r: continue
             t=r['trail'];a=r['after'];last=t[-1];frm=' → '.join(short(p['name'] or p['tid'],45) for p in t[:-1]) or 'карточка'
+            if last['tid'].startswith('hdr-bar'): continue  # свёрнутая шапка, до прокрутки не видна
             same=r['url'].split('?')[0]==r['beforeUrl'].split('?')[0]
             ext=[u for u in a['opened']+r['ext'] if not u.startswith('http://127')]
             if r['chooser']: out='выбор файла или камера'
@@ -42,7 +55,7 @@ for c,title in CARDS.items():
             if a['toast']: out+=' + тост «'+short(a['toast'].replace(' · ',' / '),60)+'»'
             b=r.get('back')
             if a['kind'] in('меню','окно','просмотр') and same: back='× или мимо окна' if a['kind']!='просмотр' else '×'
-            elif b is None: back='—'
+            elif b is None: back='—' if same else 'не проверено'
             elif not b['by']: back='кнопки нет'
             else:
                 to='туда же' if b['url'].split('?')[0]==r['beforeUrl'].split('?')[0] else where(b['url'])
@@ -51,6 +64,8 @@ for c,title in CARDS.items():
             k=(kname(frm),uid.sub('',last['tid']),kname(last['name']),out.split(' + тост')[0].split(':')[0])
             x=rows.setdefault(k,{'frm':frm,'name':short(last['name'] or last['tid']),'out':out,'back':back,'st':[],'who':set(),'n':0})
             x['n']+=1
+            if out.startswith('меню: ') and x['out'].startswith('меню: '):
+                have=x['out'][6:].split(' · ');x['out']='меню: '+' · '.join(have+[z for z in out[6:].split(' · ') if z not in have])
             if not tech and st not in x['st']: x['st'].append(st)
             x['who'].add('мастер' if tech else 'владелец')
             if not same: links[(title,where(r['url']))].add((frm,short(last['name'],50),back))
