@@ -74,7 +74,7 @@ describe("unit:gutterExitEstimate — what leaving the canvas does (#4472)", () 
   });
   it("С5: one address — the editor while it may be changed (a sent one: a new version), else the card", () => {
     const db = { estimates: [own("draft"), { ...own("approved"), id: "e2" }, { ...own("sent"), id: "e3" }] };
-    expect(estimateHref(db, "e1")).toBe("/estimate/new?id=e1");
+    expect(estimateHref(db, "e1")).toBe("/estimate/e1"); // a draft: its own screen is the editor (#5571)
     expect(estimateHref(db, "e3")).toBe("/estimate/new?id=e3");
     expect(estimateHref(db, "e2")).toBe("/estimate/e2"); // signed by both: read only
     expect(estimateHref({ estimates: [] }, "gone")).toBe("/estimate/new?id=gone");

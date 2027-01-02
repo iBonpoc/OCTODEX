@@ -68,7 +68,7 @@ exports.run = async (h) => {
   await line.save(h);
   await p.waitForURL((u) => /^\/estimate\/(?!new)/.test(u.pathname), { timeout: 8000 });
   const made = async () => ((await h.db())?.estimates ?? []).find((e) => !before.includes(e.id));
-  await tid("est-send").click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-copy").click();
   await p.waitForFunction((ids) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).some((e) => !ids.includes(e.id) && e.status === "sent" && e.token), before, { timeout: 8000 });
   const est = await made();

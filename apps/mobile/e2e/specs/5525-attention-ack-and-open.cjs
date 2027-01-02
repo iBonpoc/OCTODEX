@@ -7,6 +7,7 @@
  * С4. ДАНО карточка о цене КОГДА «Открыть цену» на «Разобрать» или карточка «Главной» ТОГДА открыта эта позиция.
  * С6. ДАНО iPhone (шторка уходит раньше владельца) КОГДА открывают смету ТОГДА «Сведения» сами не открываются.
  * С7. ДАНО смета в 36 строк КОГДА жмут строку внизу ТОГДА редактор сразу стоит на ней, без прокрутки всей сметы сверху.
+ * #5571: черновик — сам редактор, строка раскрывается на месте; С6 смотрится и на нём, а нажатие на строку просмотра (С7) — на отправленной смете.
  */
 const DB_KEY = "octo.db.v5";
 
@@ -90,6 +91,13 @@ exports.run = async (h) => {
   opt.lines = Array.from({ length: 36 }, (_, i) => ({ ...opt.lines[0], id: `r${i}`, name: `Line ${i}`, sectionId: undefined }));
   e4.doc.options = [opt];
   e4.status = "draft";
+  await h.go("/today");
+  await h.seed(DB_KEY, long);
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await h.go("/estimate/e4");
+  await tid("est-line-r30").waitFor({ timeout: 8000 });
+  h.expect((await p.locator('[aria-modal="true"]').count()) === 0, "no sheet over the draft just opened");
+  Object.assign(e4, { status: "sent", sentAt: new Date(now).toISOString() });
   await h.go("/today");
   await h.seed(DB_KEY, long);
   await p.emulateMedia({ reducedMotion: "no-preference" });

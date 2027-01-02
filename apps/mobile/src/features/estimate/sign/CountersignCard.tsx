@@ -1,7 +1,7 @@
 /** The client signed — the company signs, or changes it, or declines (each with a reason). Moved out of features/EstimateCard.tsx as it was (#5571, spec 93 §3). */
 import { APP_NAME } from "@/config/product";
 import { useState } from "react";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { useStore } from "@/data/store";
 import type { Estimate } from "@/data/types";
@@ -109,6 +109,7 @@ export function CountersignCard({ e, onAsk, savedInStep }: { e: Estimate; onAsk?
 
 /** «Не подписывать — изменить» (back to a draft, then the editor) and «Отказать» — both with a reason (the director and the office) */
 export function ReasonSheets({ e, sheet, onClose }: { e: Estimate; sheet: "reopen" | "decline" | null; onClose: () => void }) {
+  const path = usePathname();
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
@@ -122,7 +123,8 @@ export function ReasonSheets({ e, sheet, onClose }: { e: Estimate; sheet: "reope
         confirmLabel={t("est.reopen.button")}
         onConfirm={(reason) => {
           toast.show(t("est.reopen.done"), store.reopenEstimate(e.id, reason));
-          router.push(`/estimate/new?id=${e.id}`);
+          // on its own address the card turns into the draft's screen by itself (#5571); beside the list (1280) — it is opened
+          if (path !== `/estimate/${e.id}`) router.push(`/estimate/${e.id}`);
         }}
       />
       <EstimateReasonSheet
