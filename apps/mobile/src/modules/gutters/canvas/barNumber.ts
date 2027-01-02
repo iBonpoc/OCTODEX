@@ -30,10 +30,10 @@ const SURER_ANY = 0.05;
 const ROUND = /^[125]0{0,3}$/;
 const ANY = /^[1-9]\d{0,2}$/;
 const DIGIT = /^\d$/;
-/** the gaps of a number, of a digit's height: between two digits; before the unit — a space, but not a digit more; inside the unit; inside «pies», its «i» left out */
-const GAP = { digit: 0.5, space: 0.15, unit: 0.72, letter: 0.35, stick: 0.65 };
-/** where Google Earth's number begins, from the line's left end */
-const FROM = [0.05, 0.72] as const;
+/** the gaps of a number, of a digit's height: between two digits; before the unit — a space, but not a digit more (0.73 on an iPhone); more after a narrow «1»; inside the unit; inside «pies», its «i» left out */
+const GAP = { digit: 0.5, space: 0.15, unit: 0.8, one: 0.12, letter: 0.35, stick: 0.65 };
+/** where Google Earth's number begins, from the line's left end, of its height: 0.9–1.06 on the founder's iPhone; a house's number runs up to 0.3, a second digit begins at 1.4 */
+const FROM = [0.6, 1.15] as const;
 
 /** more shapes than this round one bar — a ground of letters' colour and size: not read */
 const MOST = 700;
@@ -185,8 +185,7 @@ export function* readBar(strips: readonly Strip[], b: Bar): Generator<void, BarR
       if (gap < 0) continue;
       if (digit && !DIGIT.test(last.c)) break; // past the unit — a house's number
       if (!DIGIT.test(last.c)) { if (gap < (last.c === "p" ? GAP.stick : GAP.letter)) word.push(g); else break; }
-      // (a «1» is narrow in its place)
-      else if (digit ? gap < GAP.digit : gap > GAP.space && gap < GAP.unit + (last.c === "1" ? 0.12 : 0)) word.push(g);
+      else if (gap < (digit ? GAP.digit : GAP.unit) + (last.c === "1" ? GAP.one : 0) && (digit || gap > GAP.space)) word.push(g);
       else break;
     }
     // («pies»: an «i» is a plain stick, like nothing and everything — its place is left between its neighbours)
@@ -205,8 +204,10 @@ export function* readBar(strips: readonly Strip[], b: Bar): Generator<void, BarR
     if (beside.some((k) => k.x0 > d.x1 && k.x1 < unit.x0 && point(k))) continue;
     const after = seen.marks.some((k) => k.x0 > last.x1 && (k.x0 - last.x1) / h < 0.34 && k.y1 >= last.y1 - h * 0.15 && k.y0 <= last.y1 - h * 0.5 && tall(k) >= h * 0.5 && k.x1 - k.x0 < h * 0.3);
     if (after) continue;
-    // a lone digit before the bar may be the end of another number: nothing may stand before it at all
-    if (maps && digits.length === 1 && seen.marks.some((k) => k.x1 < d.x0 && (d.x0 - k.x1) / h < 0.6 && tall(k) >= h * 0.4 && tall(k) <= h * 1.3 && k.y1 > d.y0 + h * 0.4 && k.y0 < d.y1 - h * 0.1)) continue;
+    // a digit before it half seen: then it is the end of another number. Before the bar — asked of a lone digit; over it — of any, past where a house's number may reach
+    const trace = (k: Box) => k.x1 < d.x0 && (d.x0 - k.x1) / h < 0.6 && tall(k) >= h * 0.4 && tall(k) <= h * 1.3 && k.y1 > d.y0 + h * 0.4 && k.y0 < d.y1 - h * 0.1;
+    if (maps && digits.length === 1 && seen.marks.some(trace)) continue;
+    if (earth && seen.marks.some((k) => trace(k) && (k.x1 - b.a[0]) / h > 0.35 && k.x1 - k.x0 >= h * 0.15)) continue;
     found.push({ n: Number(m[1]), unit: m[2] === "m" || m[2] === "м" ? "m" : "ft", x: d.x0, weak: digits.length === 1 && d.s < (earth ? LIKE_FROM : LIKE_ONE) });
   }
   const ft = found.filter((r) => r.unit === "ft"), m = found.filter((r) => r.unit === "m");
