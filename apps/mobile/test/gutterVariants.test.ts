@@ -23,7 +23,7 @@ import { tFor } from "../src/i18n/translate";
 import { linesFromParts, resyncLines, type LineSource, type ModuleLine } from "../src/modules/gutters/estimate";
 import gutters from "../src/modules/gutters/module";
 import { priceGroupKey } from "../src/modules/gutters/prices/groups";
-import { colourlessPart, findPriced, matchKey, missingItems, priceFromOtherDegree, stableItemId } from "../src/modules/gutters/prices";
+import { bindItem, colourlessPart, findPriced, matchKey, missingItems, priceFromOtherDegree, stableItemId } from "../src/modules/gutters/prices";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const gutterPart = (color: string, qty = "100"): PartQty =>
@@ -263,6 +263,26 @@ describe("unit:gutterVariants — test 16 (#2262, founder №48): sealant and to
     const brown = order.find((l) => l.name.endsWith("brown"))!;
     expect(brown.supplierSku).toBeUndefined();
     expect(brown.note).toBe(en("po.variantSkuNotSet", { what: "Color" }));
+  });
+});
+
+describe("unit:gutterVariants — #5701: «Привязать» makes one price for every colour", () => {
+  it("С1: an item bound to a white gutter prices every colour, the one not chosen too; sealant the same", () => {
+    const free = { ...perColour("f", "White", 900), name: "My gutter", attributes: {}, placeholder: false } as CatalogItem;
+    const bound = bindItem(free, gutterPart("White"));
+    for (const c of ["White", "Brown", "TBD"]) expect(findPriced([bound], gutterPart(c)), c).toEqual({ it: bound, variant: { attr: "color", value: c.toLowerCase() } });
+    expect([bound.id, bound.name, bound.priceCents, bound.attributes?.color, bound.attributes?.finish]).toEqual(["f", "My gutter", 900, undefined, "painted"]);
+    // nothing is left to make for another colour
+    expect(missingItems(C, [{ key: "gutter.brown", part: gutterPart("Brown") }], [bound], name)).toEqual([]);
+    // the parts with a way of their own: a round elbow, an extension without a finish, a screw of a metal
+    for (const attrs of [{ part: "elbow", shape: "round", size: "3", material: "aluminum", style: "75" }, { part: "extension", shape: "rect", size: "2x3" }, { part: "screw", metal: "copper" }]) {
+      const of = (color: string) => ({ ...sealantPart(color), attrs: { ...attrs, color } }) as unknown as PartQty;
+      const it1 = bindItem({ id: "x", kind: "material", name: "My part", unit: "ea", priceCents: 300, placeholder: false } as CatalogItem, of("White"));
+      for (const c of ["White", "Brown"]) expect(findPriced([it1], of(c)).it, `${attrs.part} ${c}`).toEqual(it1);
+    }
+    const seal = bindItem({ id: "s", kind: "material", name: "My sealant", unit: "ea", priceCents: 700, placeholder: false } as CatalogItem, sealantPart("White"));
+    expect(seal.attributes?.finish).toBeUndefined();
+    for (const c of ["White", "Brown"]) expect(findPriced([seal], sealantPart(c)).it, c).toEqual(seal);
   });
 });
 
