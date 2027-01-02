@@ -16,8 +16,10 @@ import { gutterData } from "./data";
 import { colourMarks, KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
+import { linesVersion } from "./estimateVersion";
 import { bandKeyOf } from "./prices";
 import { counts, isByFoot, isOf, isServiceKey, ownService, rememberServices, REMOVAL, SERVICES, type Service } from "./removalLine";
+import { COUNTS_5457, readRules, rulesOfVersion, WASTE_SIX } from "./settings";
 import { estimatePages } from "./view/clientPage";
 import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view/estimateInput";
 
@@ -25,7 +27,17 @@ import { estimateFromDrawing, partsOfElements, type EstimateStore } from "./view
 const notOurs = (e: Estimate) => e.status !== "draft" || !e.doc || isForeign(e) || !!e.pricesHidden;
 /** the measurements of this draft to count again now */
 export const toRecount = (db: DB, e: Estimate) =>
-  notOurs(e) ? [] : engineStaleMeasurements(db, e).filter((m) => m.status === "ready");
+  notOurs(e) ? [] : [...new Set([...engineStaleMeasurements(db, e), ...wasteBehind(db, e)])].filter((m) => m.status === "ready");
+/** #5712: the coil's waste is bought and is no line of the estimate, so nothing is said of it (#1776) — but the order goes by the version of the lines: a
+ *  draft of 3 ft goes over to the 6 of now in silence. Not where the company has its own feet, nor an emptied drawing */
+function wasteBehind(db: DB, e: Estimate) {
+  const settings = db.company?.modules?.[KEY]?.settings, g = gutterData(db);
+  return measurementsOfEstimate(db.moduleData?.[KEY], e).filter((m) => {
+    const v = Number(linesVersion(e, m.id));
+    return v >= COUNTS_5457 && v < WASTE_SIX && rulesOfVersion(settings, v).wasteFt !== readRules(settings).wasteFt
+      && estimateOfMeasurement(db, m.id)?.id === e.id && g.elements.some((x) => x.measurementId === m.id && x.kind === "run");
+  });
+}
 
 /** what the document says, not when it was counted: the same — nothing to write (a line kept as it was with its old version never writes twice) */
 const said = (doc: DB["estimates"][number]["doc"]) => JSON.stringify(ordered(doc), (k, v) => (k === "at" || k === "revisionId" ? undefined : v));

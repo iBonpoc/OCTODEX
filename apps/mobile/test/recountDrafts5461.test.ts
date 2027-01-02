@@ -190,6 +190,29 @@ describe("a draft of an older rule is counted again by itself", () => {
   });
 });
 
+describe("#5712: only what is bought is counted otherwise (6 ft of the coil on top, not 3)", () => {
+  const version = (h: ReturnType<typeof make>, v: string) => h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => ((l as ModuleLine).source ? { ...l, source: { ...(l as ModuleLine).source, engineVersion: v } } : l)) as CustomLine[] })) } }));
+  const of = (h: ReturnType<typeof make>) => [...new Set(h.lines().map((l) => l.source!.engineVersion))];
+  it("С19: a draft of version 19 goes over to the rule of now by itself, the client's sum and lines the same; again — nothing; a sent one stays; the company's own feet — nothing to do", () => {
+    const h = make([row("m1")], [50]);
+    version(h, "19");
+    const was = h.lines().map((l) => [l.id, l.quantity, l.unitPriceCents]), total = h.est().totalCents;
+    // (no word of it: the client's sum is the same, #1776)
+    expect(engineChangedFor(h.est(), "m1", GUTTER_PARTS_VERSION, h.store.db)).toBe(false);
+    const said = recountDraft(h.store, none);
+    expect(said.every((x) => !x.cents || x.cents.was === x.cents.now)).toBe(true);
+    expect([of(h), h.saves.length, h.est().totalCents, h.lines().map((l) => [l.id, l.quantity, l.unitPriceCents])]).toEqual([[GUTTER_PARTS_VERSION], 1, total, was]);
+    expect(engineChangedFor(h.est(), "m1", GUTTER_PARTS_VERSION, h.store.db)).toBe(false);
+    expect([recountDraft(h.store, none), h.saves.length]).toEqual([[], 1]);
+    version(h, "19");
+    h.edit((e) => ({ ...e, status: "sent" }) as Estimate);
+    expect([recountDraft(h.store, none), of(h), h.saves.length]).toEqual([[], ["19"], 1]);
+    const own = make([row("m1")], [50], { rules: { wasteFt: 7 } });
+    version(own, "19");
+    expect([recountDraft(own.store, none), of(own), own.saves.length]).toEqual([[], ["19"], 0]);
+  });
+});
+
 describe("a setting of the company that changes the count", () => {
   // the founder's own case: the hanger's step
   const closer = Object.keys(DEFAULT_HANGER_KITS).reduce<object>((r, kit) => withHangerStep(r, kit, 12), {});

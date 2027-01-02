@@ -238,7 +238,7 @@ describe("M7c: правила и расходники компании → дв�
   it("чужие и вне диапазона значения — умолчание", () => {
     const r = readRules({ rules: { storyFt: 99, wastePct: -1, hangerSpacingIn: 24.5, dsStickFt: 11, corner: "glue", rainBasis: "x" } });
     expect(r).not.toHaveProperty("rainBasis"); // #4463: nothing read it
-    expect(r).toMatchObject({ storyFt: 10, wasteFt: 3, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
+    expect(r).toMatchObject({ storyFt: 10, wasteFt: 6, cutCornerOutIn: 14, cutCornerIn: 6, hangerSpacingIn: 24, dsStickFt: 10, corner: "cut" });
     const u = readUse({ use: { joints: { endcap: { rivets: 99 } }, pointsPerTube: 0 } });
     expect(u.joints.endcap).toEqual({ rivets: 0, sealant: 1, solder: 1 }); // #5149: a clip, no fasteners
     expect(u.pointsPerTube).toBe(20);
@@ -379,33 +379,41 @@ describe("#1355: запас на угол по виду", () => {
 });
 
 
-describe("#1355, #4704: запас на отход — фиксированные футы на каждый вид желоба; по умолчанию 3 ft на подрезку coil (#5445, основатель 26.12; было 0 с #4704)", () => {
+describe("#1355, #4704: запас на отход — фиксированные футы на каждый вид желоба; по умолчанию 6 ft coil (#5712, основатель 02.01; было 3 с #5445, 0 с #4704)", () => {
   const one: Drawing = { runs: [{ id: "r1", a: [0, 0], b: [3600, 0], lengthIn: 3600, attrs: { ...DEFAULT_RUN_ATTRS } }], downspouts: [] }; // 300 ft
   const coil = (raw: unknown) => Number(computeGutterParts(toMeasurement(one), toRulesOverride(raw)).parts.find((p) => p.key.startsWith("coil."))!.qty);
-  it("по умолчанию — 3 ft coil (#5445): на 300 ft это 303; своё у компании — своё; готовые секции — без запаса; прежние версии — 0", () => {
-    expect(readRules({})).toMatchObject({ wasteFt: 3 });
-    expect(toRulesOverride({})).toMatchObject({ wasteFt: 3 });
-    expect(coil({})).toBe(303);
+  it("по умолчанию — 6 ft coil (#5712): на 300 ft это 306; своё у компании — своё; готовые секции — без запаса; прежние версии — как были: до 17 — 0, 17–19 — 3", () => {
+    expect(readRules({})).toMatchObject({ wasteFt: 6 });
+    expect(toRulesOverride({})).toMatchObject({ wasteFt: 6 });
+    expect(coil({})).toBe(306);
     expect(readRules({ rules: { seamless: false } }).wasteFt).toBe(0);
     expect(readRules({ rules: { seamless: false, wasteFt: 10 } }).wasteFt).toBe(10);
     for (const v of ["14", "15", "16"]) expect([rulesOfVersion({}, v).wasteFt, rulesOfVersion({ rules: { wasteFt: 7 } }, v).wasteFt], v).toEqual([0, 7]);
+    for (const v of ["17", "18", "19"]) expect([{}, { rules: { wasteFt: 7 } }, { rules: { wastePct: 0 } }, { rules: { wasteFt: 0 } }, { rules: { seamless: false } }].map((x) => rulesOfVersion(x, v).wasteFt), v).toEqual([3, 7, 0, 0, 0]);
+    expect(rulesOfVersion({}, "20").wasteFt).toBe(6);
     expect(coil({ rules: { wasteFt: 10 } })).toBe(310);
-    // «Запас» включают снова — 3 ft, если своих футов не было (переключатель не даёт 0)
-    expect(WASTE_ON_FT).toBe(3);
+    // «Запас» включают снова — 6 ft, если своих футов не было (переключатель не даёт 0)
+    expect(WASTE_ON_FT).toBe(6);
+  });
+  it("С1 #5712: два отрезка по 25 ft — 50 ft и один запас 6 на вид gutter, не на отрезок; другой цвет — свой рулон и свой запас", () => {
+    const two = (color?: string): Drawing => ({ runs: [0, 1].map((i) => ({ id: `r${i}`, a: [0, i * 600] as [number, number], b: [300, i * 600] as [number, number], lengthIn: 300, attrs: { ...DEFAULT_RUN_ATTRS, ...(i && color ? { color } : {}) } })), downspouts: [] });
+    const coils = (d: Drawing) => computeGutterParts(toMeasurement(d), toRulesOverride({})).parts.filter((p) => p.key.startsWith("coil.")).map((p) => p.qty).sort();
+    expect(coils(two())).toEqual(["56"]);
+    expect(coils(two("brown"))).toEqual(["31", "31"]);
   });
   it("футы 0–100, меняется; 0 — «без запаса»", () => {
     expect(readRules({ rules: { wasteFt: 100 } }).wasteFt).toBe(100);
-    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(3);
+    expect(readRules({ rules: { wasteFt: 101 } }).wasteFt).toBe(6);
     expect(readRules({ rules: { wasteFt: 0 } }).wasteFt).toBe(0);
     expect(coil({ rules: { wasteFt: 0 } })).toBe(300);
     expect(coil({ rules: { wasteFt: 25 } })).toBe(325);
-    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 3 });
+    expect(RULE_NUMS.wasteFt).toMatchObject({ min: 0, max: 100, def: 6 });
   });
-  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает умолчание, как все (3 ft с #5445)", () => {
+  it("процент прежних настроек (`wastePct`) остаётся в данных (правило 16), но не считается: компания, сохранившая 8 %, получает умолчание, как все (6 ft с #5712)", () => {
     const saved = { v: 2, rules: { storyFt: 11, wastePct: 8 } };
-    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 3 });
-    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 3 });
-    expect(coil(saved)).toBe(303);
+    expect(readRules(saved)).toMatchObject({ storyFt: 11, wasteFt: 6 });
+    expect(toRulesOverride(saved)).toMatchObject({ wasteFt: 6 });
+    expect(coil(saved)).toBe(306);
     // …and the saved data itself is not touched by reading
     expect(JSON.stringify(saved)).toContain('"wastePct":8');
     // «без запаса», выбранный по-старому (`wastePct: 0`), остаётся выбором компании: не отменяется молча (ревью #1399)

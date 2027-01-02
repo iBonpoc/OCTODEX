@@ -120,8 +120,10 @@ describe("unit:gutterWholeFeet5457 — the supplier's order of a signed job", ()
       for (const l of order(elementsOf(...runs), elementsOf(...grown), "18", agreed).ft) whole(l, JSON.stringify([runs, grown, agreed]));
     }
   }, 60_000);
-  it("signed by version 18: the order is the one of now — version 19 changed only the removal, nothing that is bought", () => {
-    for (const [was, now] of [[[1000], [1000]], [[971], [1213]], [[1000, guard], [1010, guard]]] as [Run, Run][]) expect(order(elementsOf(was), elementsOf(now), "18", 20)).toEqual(order(elementsOf(was), elementsOf(now), GUTTER_PARTS_VERSION, 20));
+  it("С2 #5712: signed by version 18 — the order is the one of 19 (it changed only the removal), the coil with its 3 ft; signed now — the same with 6", () => {
+    for (const [was, now] of [[[1000], [1000]], [[971], [1213]], [[1000, guard], [1010, guard]]] as [Run, Run][]) expect(order(elementsOf(was), elementsOf(now), "18", 20)).toEqual(order(elementsOf(was), elementsOf(now), "19", 20));
+    const ft = (v: string) => order(elementsOf([1000]), elementsOf([1000]), v, 0).ft;
+    expect([ft("17"), ft("18"), ft("19"), ft(GUTTER_PARTS_VERSION)]).toEqual([[["gutter", "87"]], [["gutter", "87"]], [["gutter", "87"]], [["gutter", "90"]]]); // 83′ 4″ + 3′ / + 6′
   });
   it("signed by version 18 with the old system off, a change order to it: the removal by the storey does not come up — nothing of it is needed, grown or ordered", () => {
     const off = (story: number) => ({ story, tearOff: true });

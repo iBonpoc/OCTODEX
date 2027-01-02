@@ -4666,7 +4666,7 @@ export const es: Dict = {
   "mod.gutters.set.r.wasteOff": "Sin desperdicio: el gutter se compra por la longitud medida y el margen de esquinas.",
   "mod.gutters.set.r.cutCornerOutIn": "Una esquina exterior usa gutter",
   "mod.gutters.set.r.cutCornerIn": "Una esquina interior (y un mirador) usa gutter",
-  "mod.gutters.set.r.wasteFtHint": "Por cada tipo de gutter (una bobina: tipo, tamaño, metal, color) se compran tantos pies de más: 3 pies en 40 y en 300 pies por igual.",
+  "mod.gutters.set.r.wasteFtHint": "Por cada tipo de gutter (una bobina: tipo, tamaño, metal, color) se compran tantos pies de más: 6 pies en 40 y en 300 pies por igual.",
   "mod.gutters.set.r.wasteFt": "Desperdicio",
   "mod.gutters.set.r.corner": "Esquinas por defecto",
   "mod.gutters.set.splash": "Splash guard",
