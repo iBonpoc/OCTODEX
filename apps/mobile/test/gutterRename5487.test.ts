@@ -77,6 +77,18 @@ describe("unit:gutterRename5487", () => {
     expect(plain(planJobOrders(db, "jM", [{ ...need[0]!, note: "Coil · 5″ · runs 40′" }], O).change[0]!.order.lines[0]!.note!)).toBe("Coil · 5″ · runs 40′");
   });
 
+  it("#5483: a draft of before is written once with the coil's name — its quantity, price and id stay; then nothing; a line changed by hand and a sent order stay", () => {
+    const coil = oldItem(COIL, "coil", { unit: "ft" });
+    const line = { catalogItemId: "coil", name: coil.name, unit: "ft", itemUnit: "ft", checkPack: true, note: "Coil · 5″ · runs 34′", bomQty: "10", costCents: 168 };
+    const need = [{ catalogItemId: "coil", qty: "10", name: "Coil 11 7/8″ · White", note: "for 5″ gutter · runs 34′" }];
+    const [c] = planJobOrders(company([coil], [], [line]), "jM", need, O).change;
+    expect(c!.order.lines[0]).toMatchObject({ id: "l0", name: "Coil 11 7/8″ · White", qty: "10", costCents: 168, note: "for 5″ gutter · runs 34′" });
+    expect(planJobOrders({ ...company([coil], [], [line]), purchaseOrders: [c!.order] }, "jM", need, O).change).toEqual([]);
+    expect(planJobOrders(company([coil], [], [{ ...line, qty: "12" }]), "jM", need, O).change.flatMap((x) => x.order.lines.map((l) => [l.name, l.qty]))).toEqual([]);
+    const db = company([coil], [], [line]);
+    expect(planJobOrders({ ...db, purchaseOrders: db.purchaseOrders!.map((o) => ({ ...o, status: "sent" as const })) }, "jM", need, O).change).toEqual([]);
+  });
+
   it("two items alike for a property search: the one taken is the one taken before the renaming", () => {
     const list = [oldItem(thick(CAP, ".032"), "b", { priceCents: 900 }), oldItem(thick(CAP, ".027"), "a", { priceCents: 500 })];
     const want = { part: "end_cap", size: "5" };

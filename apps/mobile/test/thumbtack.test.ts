@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/intake", () => ({ INTAKE_URL: "https://x.test/functions/v1/lead-intake" }));
 
 import {
-  brokenWays, connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, liveWays, needsLink, newLinkAsk, phaseOf, staleDays, thumbtackSource, WAIT_MS, webhookLink, type Way,
+  brokenWays, connectionOf, isPageWay, linkFits, spareWay, mayMakeLink, refusalKey, linkSpent, liveWays, needsLink, newLinkAsk, phaseOf, staleDays, THUMBTACK_PAGES, thumbtackSource, WAIT_MS, webhookLink, type Way,
 } from "@/features/thumbtack";
 import { endpointFromRow, type IntakeSignal } from "@/features/intakeSettings";
 
@@ -173,6 +173,9 @@ describe("the rest", () => {
     expect(staleDays(undefined, now)).toBeNull();
     expect(staleDays(new Date(now - 13 * 86_400_000).toISOString(), now)).toBeNull();
     expect(staleDays(new Date(now - 23 * 86_400_000).toISOString(), now)).toBe(23);
+  });
+  it("connecting opens «Create a webhook»; the check and another link — their list, without the number of anybody's profile", () => {
+    expect(THUMBTACK_PAGES).toEqual({ create: "https://www.thumbtack.com/pro/webhooks/create", hooks: "https://www.thumbtack.com/pro/webhooks/list" });
   });
   it("the source is found by its name", () => {
     expect(thumbtackSource([{ id: "a", name: "Google" }, { id: "b", name: "Thumbtack" }])?.id).toBe("b");

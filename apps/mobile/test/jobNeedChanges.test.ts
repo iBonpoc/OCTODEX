@@ -379,7 +379,7 @@ describe("unit:jobNeedChanges — what the supplier reads", () => {
   it("the walk: all of it — the runs; 40 of our own — «Coil 5″ K-Style», no runs", () => {
     expect(note(company())).toContain("runs 34′ · 22′");
     const n18 = note(own(company(), "40"));
-    expect(n18).toMatch(/^Coil /);
+    expect(n18).toMatch(/^for 5″ gutter/);
     expect(n18).not.toMatch(/runs|corner|waste/);
   });
   it("the rest after an order, a change on top of the drawing: no runs in the new line, the sent one as it was", () => {
@@ -404,7 +404,7 @@ describe("unit:jobNeedChanges — what the supplier reads", () => {
     const o = db.purchaseOrders![0]!;
     const words = (q: string) => honestNotes(db, "jM", mod(db), o.lines.map((l) => (l.catalogItemId === GUTTER.id ? { ...l, qty: q } : l))).find((l) => l.catalogItemId === GUTTER.id)!.note!;
     expect(words("18")).not.toContain("runs");
-    expect(words("18")).toMatch(/^Coil /);
+    expect(words("18")).toMatch(/^for 5″ gutter/);
     expect(words(String(BASE + 4))).toContain("runs");
     expect(honestNotes(db, "jM", mod(db), o.lines)).toBe(o.lines);
   });

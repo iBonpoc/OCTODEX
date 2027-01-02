@@ -7,16 +7,17 @@ import { INTAKE_URL } from "@/cloud/intake";
 import { getZone, zonedFormat } from "./zone";
 import type { IntakeEndpoint, IntakeEvent, IntakeSignal, OldLink } from "./intakeSettings";
 
-/** Thumbtack's pages, in one place. `hooks` — where an existing webhook is changed: its address is not known yet, so the same page */
+/** Thumbtack's pages, in one place. `create` — connecting; `hooks` — the list of webhooks (opens without the number of a profile): there one is opened to
+ *  change its link, and there, once a business is chosen, is «Test your webhooks» (#5663) */
 export const THUMBTACK_PAGES = {
   create: "https://www.thumbtack.com/pro/webhooks/create",
-  hooks: "https://www.thumbtack.com/pro/webhooks/create",
+  hooks: "https://www.thumbtack.com/pro/webhooks/list",
 } as const;
 /** after this long without anything: «Лид пока не пришёл» with what to check (the checking goes on) */
 export const WAIT_MS = 2 * 60_000;
 /** how often the screen asks the server while it waits */
 export const POLL_MS = 4_000;
-/** this many days without a lead — «Последний лид N дней назад», «Не приходят? Проверить» */
+/** this many days without a lead — «Последний лид N дней назад» */
 export const STALE_DAYS = 14;
 
 /** what stays on the phone until the first request comes by the new link */

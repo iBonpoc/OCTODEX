@@ -5,7 +5,7 @@
  * (app.valid_schedule_settings / app.valid_business_hours, migration 20261105370000). Pure — tested in test/scheduleSettings.test.ts.
  */
 import type { Company, VisitKind } from "@/data/types";
-import { DEFAULT_ZONE, validZone, weekdayOf, type DayKey } from "./zone";
+import { DEFAULT_ZONE, timeLabel, validZone, zonedFormat, weekdayOf, type DayKey } from "./zone";
 
 export interface ScheduleSettings {
   /** default length of a visit by kind, minutes (15–720, a multiple of 15) */
@@ -108,25 +108,11 @@ export const tzLabel = (z: string) => (z.split("/")[1] ?? z).replace(/_/g, " ");
 export const companyTz = (company: Pick<Company, "timezone"> | null | undefined) =>
   company?.timezone && validZone(company.timezone) ? company.timezone : DEFAULT_ZONE; // the same rule as zone.ts setZone
 
-/** «3:05 PM» of a moment on the company's clock (en-US); an unknown zone — Los Angeles */
-export function companyTime(iso: string, tz: string): string {
-  const o: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
-  try {
-    return new Intl.DateTimeFormat("en-US", { ...o, timeZone: tz }).format(new Date(iso));
-  } catch {
-    return new Intl.DateTimeFormat("en-US", { ...o, timeZone: "America/Los_Angeles" }).format(new Date(iso));
-  }
-}
+/** «3:05 PM» of a moment on the company's clock (en-US); an unknown zone — Los Angeles (zonedFormat: one formatter per zone) */
+export const companyTime = (iso: string, tz: string): string => timeLabel(iso, tz);
 
 /** «Wed, Nov 6» of a moment on the company's calendar (what the client reads); an unknown zone — Los Angeles */
-export function clientDate(iso: string, tz: string): string {
-  const o: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
-  try {
-    return new Intl.DateTimeFormat("en-US", { ...o, timeZone: tz }).format(new Date(iso));
-  } catch {
-    return new Intl.DateTimeFormat("en-US", { ...o, timeZone: "America/Los_Angeles" }).format(new Date(iso));
-  }
-}
+export const clientDate = (iso: string, tz: string): string => zonedFormat(tz, { weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
 
 /** Calendar day number of a moment in a time zone — one rule for the app (features/zone.ts) */
 export { dayIn } from "./zone";
