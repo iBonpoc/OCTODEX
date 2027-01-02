@@ -697,6 +697,21 @@ export interface Activity {
   direction?: "in" | "out";
 }
 
+/** #5646 (docs/specs/98): a person opened a way to write or call a lead. Not a contact event — nothing says it went. */
+export type OpenChannel = "sms" | "email" | "call" | "marketplace";
+export interface LeadOpen {
+  id: ID;
+  leadId: ID;
+  memberId: ID;
+  channel: OpenChannel;
+  openedAt: string;
+  /** whom of the lead's people, and the words — they go into the event once it is confirmed */
+  contactId?: ID;
+  body?: string;
+  /** opened as a reminder: confirming marks it */
+  remind?: boolean;
+}
+
 /** awaiting_countersign: the client signed remotely, an employee has not signed for the company yet (docs/specs/07 §4, S8b) */
 export const ESTIMATE_STATUSES = ["draft", "sent", "awaiting_countersign", "approved", "declined"] as const;
 export type EstimateStatus = (typeof ESTIMATE_STATUSES)[number];
@@ -1471,6 +1486,8 @@ export interface ServiceCategory {
 export interface AttentionSnooze {
   itemId: string;
   until: string;
+  /** when it was put off (#5646: «Позже» after an opening ends its question; the client coming back later ends «Позже») */
+  at?: string;
 }
 
 export interface MemberPrefs {
@@ -1586,6 +1603,8 @@ export interface DB {
   /** #2097: reasons of «Разбор дел» put off by the office until a day, for the whole company (public.attention_snoozes;
    *  absent in old saved data → none). Only the ones still put off; a lifted one is not kept */
   attentionSnoozes?: AttentionSnooze[];
+  /** #5646: what was opened for a lead and not yet confirmed (public.lead_opens); absent — none */
+  leadOpens?: LeadOpen[];
   /** step 18 P4b: my push switches by group here (absent in old saved data → the defaults) */
   pushPrefs?: PushPrefs;
   /** wave 7б-2: my location consent here (absent in old saved data → off) */

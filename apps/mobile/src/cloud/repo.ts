@@ -15,7 +15,7 @@ import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/r
 import { planFromRow } from "@/data/plan";
 import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentDated, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
-import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
+import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type OpenChannel, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
 import { TECH_PRICES } from "@/data/techCache";
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
@@ -448,8 +448,14 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
   const prefRows = await pages<Row>(() => supabase.from("member_prefs").select("plan_show_done").eq("company_id", companyId).eq("user_id", userId), key("user_id")).catch(() => [] as Row[]);
   const prefs: MemberPrefs = { planShowDone: prefRows[0]?.plan_show_done === true };
   // #2097: reasons the office put off (RLS: the office of the company; a tech reads none); no table yet → none
-  const snoozeRows = await every<Row>("attention_snoozes", "item_id, until", key("item_id")).catch(() => [] as Row[]);
-  const attentionSnoozes = snoozeRows.filter((r) => typeof r.until === "string").map((r) => ({ itemId: String(r.item_id), until: String(r.until) }));
+  const snoozeRows = await every<Row>("attention_snoozes", "item_id, until, updated_at", key("item_id")).catch(() => [] as Row[]);
+  const attentionSnoozes = snoozeRows.filter((r) => typeof r.until === "string").map((r) => ({ itemId: String(r.item_id), until: String(r.until), ...(typeof r.updated_at === "string" ? { at: r.updated_at } : {}) }));
+  // #5646: what was opened for a lead (RLS: whoever sees the lead); no table yet → none
+  const openRows = await every<Row>("lead_opens", "id, lead_id, member_id, channel, opened_at, contact_id, body, remind").catch(() => [] as Row[]);
+  const leadOpens = openRows.map((r) => ({
+    id: String(r.id), leadId: String(r.lead_id), memberId: String(r.member_id), channel: r.channel as OpenChannel, openedAt: String(r.opened_at),
+    ...(r.contact_id ? { contactId: String(r.contact_id) } : {}), ...(r.body ? { body: String(r.body) } : {}), ...(r.remind ? { remind: true } : {}),
+  }));
   // step 18 P4b: my push switches (RLS: only my own rows); no rows or no table yet → the defaults
   const pushRows = await pages<Row>(() => supabase.from("push_prefs").select("kind, enabled").eq("company_id", companyId).eq("user_id", userId), key("kind")).catch(() => [] as Row[]);
   const pushPrefs = pushPrefsFromRows(pushRows);
@@ -1174,6 +1180,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     calendarEvents,
     prefs,
     attentionSnoozes,
+    leadOpens,
     pushPrefs,
     location,
     visitPoints,

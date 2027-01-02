@@ -278,6 +278,8 @@ export type Op =
   | { k: "lead.update"; id: string; cols: Record<string, unknown>; was?: Record<string, unknown> }
   // wave 6-2: a call carries its outcome, and may carry the person, minutes and a note (the app never sends a call without an outcome)
   | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
+  | { k: "lead.open"; id: string; leadId: string; channel: "sms" | "email" | "call" | "marketplace"; at: string; contactId?: string; note?: string; remind?: boolean }
+  | { k: "lead.openRemove"; id: string; leadId: string }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
   | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email" | "call"; at: string }
@@ -1152,6 +1154,11 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       // the server sets first_response_at and moves new → contacted (trigger on activities)
       // an unanswered call / voicemail only counts an attempt (meta.outcome, migration 20261104130000)
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "lead", subject_id: op.leadId, kind: op.kind, ...callCols(op) }));
+    case "lead.open":
+      // #5646: only «a window was opened» — no activity, so the server counts no reply
+      return run(ins("lead_opens", { id: op.id, company_id: c, lead_id: op.leadId, channel: op.channel, opened_at: op.at, contact_id: op.contactId ?? null, body: op.note?.slice(0, 4000) ?? null, remind: op.remind ?? false }));
+    case "lead.openRemove":
+      return run(supabase.from("lead_opens").delete().eq("id", op.id).eq("company_id", c));
     case "activity.message":
       // wave 6-3: an SMS / email opened in the phone's app, on a client or a job (RLS: like a call); the text is the body
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: op.subjectType, subject_id: op.subjectId, kind: op.channel, ...callCols({ at: op.at, contactId: op.contactId, note: op.text }) }));
