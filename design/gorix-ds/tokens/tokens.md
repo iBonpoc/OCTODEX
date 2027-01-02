@@ -409,7 +409,7 @@
 | `component.sheetFormMax` | 560 |
 | `component.qtyFieldW` | 72 |
 | `component.countRowLabelW` | 92 |
-| `component.stepperValueW` | 56 |
+| `component.stepperValueW` | 64 |
 | `component.stepperValueCompactW` | 28 |
 | `component.pair.labelMax` | 16 |
 | `component.pair.charEm` | 0.62 |

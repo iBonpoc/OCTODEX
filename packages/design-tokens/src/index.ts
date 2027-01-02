@@ -304,7 +304,7 @@ export const component = {
   /** the name column of a part's count row «Elbow A · 75° ⌄ · − n +» (a module window, v43): the row's fields stand in one column */
   countRowLabelW: 92,
   /** value column of a stepper */
-  stepperValueW: 56,
+  stepperValueW: 64,
   /** the same, in a row that has the room of a field beside it (a part's count row) */
   stepperValueCompactW: 28,
   /** two side by side (founder 21.11.2026, #2350: «две кнопки в столбик — две кнопки в ряд… селекторы… в ряд, если помещаются»; DS §7.4):
