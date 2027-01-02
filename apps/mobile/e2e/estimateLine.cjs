@@ -19,9 +19,11 @@ exports.press = async (h, kind) => {
   const add = h.page.getByTestId("est-add").locator("visible=true");
   await under.or(add).first().waitFor({ timeout: 8000 });
   if (await under.count()) {
-    // to the middle first: at the edge of the window a toast («Вернуть») lies over it, and the press would wait for the toast to go
-    await exports.toMiddle(h, under.first());
-    return under.first().click(); // a tile's box or the quiet button itself
+    const b = under.first();
+    await exports.toMiddle(h, b);
+    // the last thing of a long page on a wide screen: a toast («Вернуть») lies over it for its five seconds — then the bar's «＋», as a person would
+    const free = await b.evaluate((el) => { const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!at && (el.contains(at) || at.contains(el)); });
+    if (free || !(await add.count())) return b.click(); // a tile's box or the quiet button itself
   }
   await add.first().click();
   await h.page.getByTestId(`est-add-menu-${kind}`).locator("visible=true").first().click();
