@@ -7,7 +7,7 @@ out=[];bad=0
 for f in sorted(glob.glob(D+'src/*.md')):
     name=os.path.basename(f)[:-3];src=open(f).read();m=re.search(r'```сверка\n(.*?)```',src,re.S)
     if not m: open(D+name+'.md','w').write(src);continue
-    fm=re.search(r'^Факты: (\w+)$',src,re.M).group(1);rows=[];g=''
+    fm=re.search(r'^Факты: ([\w-]+)$',src,re.M).group(1);rows=[];g=''
     for ln in m.group(1).strip().split('\n'):
         if ln.startswith('== '): g=ln[3:];continue
         if not ln.strip(): continue
