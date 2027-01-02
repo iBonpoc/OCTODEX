@@ -48,7 +48,7 @@ exports.run = async (h) => {
   const why = async (what) => {
     const said = p.getByTestId("toast-text").filter({ hasText: "Скрыть можно позицию с ценой $0" });
     await said.first().waitFor({ timeout: 10000 }).catch(() => h.expect(false, `${what}: said why`));
-    h.expect((await p.locator('[data-testid^="sort-frame-l:"]').count()) === 0, `${what}: a priced line is not hidden`);
+    h.expect((await p.locator('[data-testid^="sort-frame-l:"]').count()) === 0 && (await p.getByRole("button", { name: "Видно клиенту" }).count()) === 0, `${what}: a priced line is not hidden`);
     await said.first().waitFor({ state: "hidden", timeout: 15000 });
   };
   await tid(`est-line-${screws}`).click();
@@ -75,14 +75,16 @@ exports.run = async (h) => {
   await settle(p);
   h.expect(!(await pale(eye(gift))), "the eye of a $0 line");
   await eye(gift).click();
-  await tid(`sort-frame-l:${gift}`).waitFor({ timeout: 4000 });
+  await line.hidden(h, gift, true, 4000);
   h.expect(await line.undo(h), "«Вернуть» of the eye");
-  await gone(`sort-frame-l:${gift}`);
+  await line.hidden(h, gift, false);
   await eye(gift).click();
-  await tid(`sort-frame-l:${gift}`).waitFor({ timeout: 4000 });
+  await line.hidden(h, gift, true, 4000);
+  // one sign of it while it is open: the eye, no mark beside it (founder 01.01)
+  h.expect((await vis(`[data-testid="est-hidden-${gift}"]`).count()) === 0, "an open hidden line: the eye alone says it");
   await h.shot("open-hidden");
   await vis(`[data-testid="est-price-${gift}"] input`).first().fill("5");
-  await gone(`sort-frame-l:${gift}`);
+  await line.hidden(h, gift, false);
   await p.getByText(/снова видна клиенту/i).locator("visible=true").first().waitFor({ timeout: 12000 });
   await tid(`est-trash-${gift}`).getByRole("button").click();
   await gone(`est-line-${gift}`);
@@ -98,7 +100,7 @@ exports.run = async (h) => {
   await h.seed(KEY, old);
   await line.open(h, was.id);
   await line.ready(h);
-  await tid(`sort-frame-l:${screws}`).waitFor({ timeout: 8000 });
+  await line.hidden(h, screws, true, 8000);
   h.expect(/Скрыто от клиента/.test(await flat(tid(`est-hidden-${screws}`))) && /\$37\.50/.test(await flat(tid(`est-sum-${screws}`))), "kept hidden: the mark and its own sum");
   h.expect((await tid(`sort-frame-l:${screws}`).evaluate((x) => getComputedStyle(x).borderTopStyle)) === "dashed", "the one frame of a hidden line");
   await tid(`est-line-${crew}`).click();
@@ -106,13 +108,13 @@ exports.run = async (h) => {
   h.expect(!(await pale(eye(crew))) && /Видно клиенту/.test((await eye(crew).getAttribute("aria-label")) ?? ""), "hidden before: the eye shows it");
   // С4
   await eye(crew).click();
-  await gone(`sort-frame-l:${crew}`);
+  await line.hidden(h, crew, false);
   h.expect(await line.undo(h), "«Вернуть» of «Показать»");
-  await tid(`sort-frame-l:${crew}`).waitFor({ timeout: 4000 });
+  await line.hidden(h, crew, true, 4000);
   // another edit of it leaves it hidden
   await vis(`[data-testid="est-qty-${crew}"] input`).first().fill("2");
   await line.fold(h);
-  await tid(`sort-frame-l:${crew}`).waitFor({ timeout: 4000 });
+  await line.hidden(h, crew, true, 4000);
   h.expect(/\$737\.50/.test(await total()), `hidden lines stay in the total: ${await total()}`);
   await settle(p);
   await h.shot("rows");

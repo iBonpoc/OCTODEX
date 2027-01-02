@@ -23,6 +23,8 @@ export interface QueueItem {
   name: string;
   /** «адрес или сумма» */
   line?: string;
+  /** two lines for a line that names the document and why (#5632): cut, it says nothing */
+  lineLines?: 2;
   /** the frame: something waits on us and time runs */
   urgent?: "warn" | "bad";
   /** what VoiceOver says before «i из N»: «Лид, Angela Rossi, ждёт 22 мин» */
@@ -67,7 +69,7 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
               <T v="body" w="semibold" numberOfLines={1}>
                 {item.name}
               </T>
-              <T v="caption" tone="mut" numberOfLines={1}>
+              <T v="caption" tone="mut" numberOfLines={item.lineLines ?? 1}>
                 {item.line ?? "\u00a0"}
               </T>
             </View>

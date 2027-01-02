@@ -13,7 +13,7 @@ exports.run = async (h) => {
     const last = await vis("showcase-rows-last").innerText();
     h.expect(last.includes(name), `${id}: the last response is «${name}» (${last.replace(/\n/g, " ")})`);
   }
-  // the estimate line is live (#1307 «а»): «Кратко» by default, the trash, «Подробно» adds «$12 × 86 LF», the hidden line's «расход»
+  // the estimate line is live (#1307 «а»): «Подробно» by default with «$12 × 86 LF», the trash, the hidden line's «расход»
   await vis("showcase-rows-line").waitFor({ timeout: 3000 });
   h.expect((await p.getByTestId("showcase-rows-row-soon").count()) === 0 && (await p.getByTestId("showcase-rows-compact-soon").count()) === 0, "line and «Кратко / Подробно»: no stub any more");
   // DS §12.12 №5 (#2344): a folded row has no trash (its actions are the swipe / long press / «⋯» of the open row); «120 × $1.50»

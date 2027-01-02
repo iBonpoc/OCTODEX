@@ -32752,4 +32752,282 @@ select tst.ok(has_column_privilege('authenticated', 'public.intake_endpoints', '
 rollback;
 \echo 'T837 who a way in was made for: given once, by the owner and the admin ok'
 
+-- ---------------------------------------------------------------- T838 (#5633, spec 94, migration 20261226800000): what a service's request says — the answers, the times, the photos, its own phone number
+begin;
+select tst.co_fix('838', false, 0), tst.co_fix('938', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values (tst.co_id('838', '71'), tst.co_id('838', '01'), 'T838 Thumbtack', 'marketplace'), (tst.co_id('938', '71'), tst.co_id('938', '01'), 'T938', 'marketplace');
+set local session_replication_role = origin;
+insert into auth.users (id, email, raw_user_meta_data) values (tst.co_id('838', '17'), 'co83817@t.test', '{"full_name":"T838 sub"}');
+insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('838', '01'), tst.co_id('838', '17'), 'subcontractor', 'active');
+create temp table t838_tok (k text primary key, id uuid, token text) on commit drop;
+grant all on t838_tok to authenticated;
+select tst.co_as('838', '11'); set role authenticated;
+insert into t838_tok select 'k', (r ->> 'id')::uuid, r ->> 'token' from public.intake_endpoint_create(tst.co_id('838', '01'), 'webhook', tst.co_id('838', '71')) r;
+reset role; reset request.jwt.claim.sub;
+insert into public.service_categories (company_id, name, position) values (tst.co_id('838', '01'), 'Gutters', 0), (tst.co_id('838', '01'), 'Roofing', 1), (tst.co_id('838', '01'), 'Roof Repair', 2);
+
+-- the Edge Function's calls: a request of Thumbtack with its details
+create function tst.t838_in(p_ref text, p_name text, p_phone text, p_more jsonb default '{}', p_details jsonb default '{}', p_key text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v jsonb := jsonb_strip_nulls(jsonb_build_object('name', p_name, 'phone', p_phone, 'provider', 'thumbtack', 'provider_ref', p_ref, 'city', 'Glendale', 'state', 'CA', 'zip', '91205')) || p_more;
+begin
+  return public.intake_submit('webhook', app.sha256_hex((select token from pg_temp.t838_tok where k = 'k')), coalesce(p_key, 'e:tt:' || p_ref), app.sha256_hex(v::text || p_details::text), null, v, jsonb_build_object('details', p_details));
+end $$;
+create function tst.t838_lead(p_ref text) returns uuid language sql security definer set search_path = '' as $$
+  select lead_id from public.lead_provider_requests where company_id = tst.co_id('838', '01') and provider_ref = p_ref;
+$$;
+create function tst.t838_d(p_ref text) returns public.lead_request_details language sql security definer set search_path = '' as $$
+  select * from public.lead_request_details where company_id = tst.co_id('838', '01') and provider_ref = p_ref;
+$$;
+create function tst.t838_copy(p_event uuid, p_mime text default 'image/jpeg') returns text language plpgsql security definer set search_path = '' as $$
+declare c jsonb := public.intake_photo_claim(p_event); v text;
+begin
+  if c is null then return 'none'; end if;
+  v := public.intake_photo_path((c ->> 'id')::uuid, (c ->> 'try')::int, p_mime, 1000);
+  insert into storage.objects (bucket_id, name) values ('files', v) on conflict do nothing;
+  return public.intake_photo_stored((c ->> 'id')::uuid, (c ->> 'try')::int)::text;
+end $$;
+create temp table t838_r (k text primary key, r jsonb) on commit drop;
+
+-- С1: everything the request says is there; С19: its phone is known for the service's own at once; the town without a street; the kind of work
+insert into t838_r values ('a', tst.t838_in('a1', 'Maria Lopez', '(747) 555-0134', '{"service":"Gutter Installation or Replacement"}', '{"text":"Need new gutters","answers":[{"q":"How many stories?","a":"1 story"},{"q":"Empty","a":" "},{"q":"Material","a":"Aluminum"}],
+  "times":[{"start":"2027-01-10T17:00:00Z","end":"2027-01-10T19:00:00Z"},{"start":"2027-01-09T16:00:00Z","end":"2027-01-09T19:00:00Z"},{"start":"2027-01-09T16:00:00Z","end":"2027-01-09T15:00:00Z"},{"start":"soon","end":"later"}],
+  "booking":{"start":"2027-01-09T17:00:00Z","minutes":"60"},"travel":["ProviderTravelToCustomer","Mars"],"access_code":"1234567","charge":"Pending","asked_at":"2027-01-01T20:00:00Z","photos":"3"}'));
+select tst.ok((select r ->> 'status' = 'accepted' and (r ->> 'details')::boolean from t838_r where k = 'a'), 'T838 С1 taken with its details');
+select tst.ok((select d.body = 'Need new gutters' and d.answers = '[{"a": "1 story", "q": "How many stories?"}, {"a": "Aluminum", "q": "Material"}]' and jsonb_array_length(d.times) = 2
+                 and (d.times -> 0 ->> 'start')::timestamptz = '2027-01-09T16:00:00Z' and (d.booking ->> 'minutes')::int = 60 and d.travel = array['ProviderTravelToCustomer'] and d.access_code = '1234567' and d.charge_state = 'Pending'
+                 and d.photos = 3 and d.asked_at = '2027-01-01T20:00:00Z' and d.lead_id = tst.t838_lead('a1') from tst.t838_d('a1') d), 'T838 С1 the answers, the times in order, the booking; what is not one — left out');
+select tst.ok((select l.phone_is_relay and l.geo_status = 'approx' and c.name = 'Gutters' from public.leads l left join public.service_categories c on c.id = l.service_category_id where l.id = tst.t838_lead('a1')), 'T838 С19, С10 the service''s number, the approximate place, the kind of work by its words');
+select tst.ok((select bool_and(p.is_relay) and count(*) = 1 from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.lead_id = tst.t838_lead('a1')), 'T838 С19 the person''s phone is marked too');
+select tst.ok(app.intake_category(tst.co_id('838', '01'), 'Roof Repair and Roofing') is null and app.intake_category(tst.co_id('838', '01'), 'Guttersnipe control') is null and app.intake_category(tst.co_id('838', '01'), 'Плитка') is null
+          and app.intake_category(tst.co_id('838', '01'), 'roofing / new') is not null, 'T838 two kinds of work, a part of a word, other letters: none is guessed');
+update public.leads set address_line1 = '1423 Oak St' where id = tst.t838_lead('a1');
+select tst.ok((select geo_status is null from public.leads where id = tst.t838_lead('a1')), 'T838 a street ends «approximate»');
+
+-- the photos: one set a request, copied one by one, files of the lead
+select tst.ok(public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'a'), '["https://a.test/1","https://a.test/2","https://a.test/3"]') = 3
+          and public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'a'), '["https://a.test/4"]') = 0 and public.intake_photos_add(gen_random_uuid(), '["https://a.test/4"]') = 0, 'T838 one set a request, by its own event only');
+select tst.ok(tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'a')) = 'true' and tst.t838_copy(null, 'image/png') = 'true', 'T838 copied one by one');
+select tst.ok((select count(*) = 2 and bool_and(f.kind = 'photo' and not f.client_visible and f.created_by is null and f.upload_status = 'uploaded' and f.storage_key in (f.company_id || '/' || f.id || '.jpg', f.company_id || '/' || f.id || '.png'))
+                 from public.files f where f.lead_id = tst.t838_lead('a1')), 'T838 С1 two files of the lead, not for the client''s page, nobody''s own');
+select tst.ok((select count(*) = 2 from public.lead_photos p where p.state = 'done' and p.url is null and p.company_id = tst.co_id('838', '01')), 'T838 the link goes once the photo is ours');
+-- a failure, another try, the last one; a late worker changes nothing
+do $$
+declare c jsonb; c2 jsonb; v_id uuid;
+begin
+  c := public.intake_photo_claim(null);
+  v_id := (c ->> 'id')::uuid;
+  perform tst.ok(c ->> 'url' = 'https://a.test/3' and public.intake_photo_claim(null) is null, 'T838 taken by one worker, nobody else has it');
+  update public.lead_photos set next_at = now() where id = v_id;
+  c2 := public.intake_photo_claim(null);
+  perform tst.ok((c2 ->> 'try')::int = 2, 'T838 the worker stopped: another takes it');
+  perform public.intake_photo_failed(v_id, 1, 'gone', false);
+  perform tst.ok(public.intake_photo_stored(v_id, 1) is null and public.intake_photo_path(v_id, 1, 'image/jpeg', 10) is null and (select state = 'wait' from public.lead_photos where id = v_id), 'T838 the late one changes nothing');
+  perform tst.ok(public.intake_photo_path(v_id, 2, 'image/jpeg', 10) like '%.jpg' and public.intake_photo_path(v_id, 2, 'image/png', 10) like '%.png' and public.intake_photo_path(v_id, 2, 'text/html', 10) is null
+             and public.intake_photo_path(v_id, 2, 'image/png', 10485761) is null, 'T838 the path by the kind; no other kind, no bigger one');
+  perform tst.ok((select count(*) = 1 from app.storage_erase_queue q, public.lead_photos p where p.id = v_id and q.path like p.company_id || '/' || p.file_id || '.jpg' and q.done_at is null), 'T838 С7 the object under another name goes to the eraser');
+  perform tst.ok(public.intake_photo_path(v_id, 2, 'image/jpeg', 10) like '%.jpg' and not exists (select 1 from app.storage_erase_queue q, public.lead_photos p where p.id = v_id and q.path = p.path), 'T838 wanted again: off the eraser''s list');
+  perform public.intake_photo_failed(v_id, 2, 'timeout', true);
+  perform tst.ok((select state = 'wait' and next_at = now() + interval '10 minutes' from public.lead_photos where id = v_id), 'T838 once more, later');
+  for i in 3..5 loop
+    update public.lead_photos set next_at = now() where id = v_id;
+    c := public.intake_photo_claim(null);
+    perform public.intake_photo_failed(v_id, (c ->> 'try')::int, 'timeout', true);
+  end loop;
+  perform tst.ok((select state = 'failed' and reason = 'timeout' and tries = 5 from public.lead_photos where id = v_id)
+             and exists (select 1 from app.storage_erase_queue q, public.lead_photos p where p.id = v_id and q.path = p.path), 'T838 five tries: said so, nothing is left behind');
+  perform tst.ok(public.intake_photo_stored(v_id, 5) = false and public.intake_photo_stored(gen_random_uuid(), 1) = false, 'T838 given up or gone: the object is not needed');
+end $$;
+-- 12 photos: ten and a line
+insert into t838_r values ('many', tst.t838_in('a2', 'Ten Photos', '(747) 555-0135'));
+select tst.ok(public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'many'), (select jsonb_agg('https://m.test/' || i) from generate_series(1, 12) i)) = 10, 'T838 С5 twelve sent, ten taken');
+select tst.ok((select count(*) filter (where state = 'wait') = 10 and count(*) filter (where n = 11 and state = 'failed' and reason = 'many') = 1 from public.lead_photos where details_id = (select (tst.t838_d('a2')).id)), 'T838 С5 ten at most, the rest is said');
+
+-- who reads (С9)
+update public.leads set assigned_to = tst.co_id('838', '13') where id = tst.t838_lead('a1');
+do $$
+declare r record; v_lead uuid := tst.t838_lead('a1'); v_path text := (select storage_key from public.files where lead_id = tst.t838_lead('a1') limit 1);
+begin
+  for r in select * from (values ('838', '11', true), ('838', '12', true), ('838', '15', true), ('838', '13', true), ('838', '14', false), ('838', '17', false), ('938', '11', false)) v(co, who, sees) loop
+    perform tst.co_as(r.co, r.who);
+    set local role authenticated;
+    perform tst.ok((select count(*) > 0 from public.lead_request_details where lead_id = v_lead) = r.sees and (select count(*) > 0 from public.files where lead_id = v_lead) = r.sees
+               and (select count(*) > 0 from storage.objects where name = v_path) = r.sees
+               and (select count(*) > 0 from public.lead_photos p where p.details_id in (select id from public.lead_request_details where lead_id = v_lead)) = r.sees, format('T838 С9 %s/%s sees the answers and the photos: %s', r.co, r.who, r.sees));
+    perform tst.fails('select url from public.lead_photos', format('T838 С9 %s/%s reads no link', r.co, r.who));
+    perform tst.fails('select file_id from public.lead_photos', format('T838 С9 %s/%s reads no id beforehand', r.co, r.who));
+    reset role;
+  end loop;
+end $$;
+-- a person gives no file to a lead and takes none; the office may still remove one
+select tst.co_as('838', '11'); set role authenticated;
+select tst.fails_like(format('insert into public.files (company_id, kind, lead_id) values (%L, %L, %L)', tst.co_id('838', '01'), 'photo', tst.t838_lead('a1')), '%given to a lead by the server%', 'T838 С9 the owner gives no file to a lead');
+select tst.fails_like(format('update public.files set lead_id = null where lead_id = %L', tst.t838_lead('a1')), '%given to a lead by the server%', 'T838 С9 …and takes none');
+select tst.fails(format('insert into public.lead_request_details (company_id, endpoint_id, intake_event_id) select company_id, endpoint_id, intake_event_id from public.lead_request_details limit 1'), 'T838 the details are the server''s');
+update public.files set deleted_at = now() where id = (select id from public.files where lead_id = tst.t838_lead('a1') order by id desc limit 1);
+select tst.ok((select count(*) = 1 from public.files where lead_id = tst.t838_lead('a1') and deleted_at is not null), 'T838 the office removes a photo');
+reset role; reset request.jwt.claim.sub;
+-- a tech changes the phone of his lead: the mark follows, he is not refused; С16: an old app saves the people
+select tst.co_as('838', '13'); set role authenticated;
+update public.leads set phone = '(818) 555-0162' where id = tst.t838_lead('a1');
+select tst.ok((select not phone_is_relay from public.leads where id = tst.t838_lead('a1')), 'T838 another phone is not the service''s');
+update public.leads set phone = '747.555.0134' where id = tst.t838_lead('a1');
+select tst.ok((select phone_is_relay from public.leads where id = tst.t838_lead('a1')), 'T838 the same number written another way is');
+reset role; reset request.jwt.claim.sub;
+select tst.co_as('838', '12'); set role authenticated;
+select public.save_lead_people(tst.t838_lead('a1'), jsonb_build_array(jsonb_build_object('id', (select id from public.contacts where lead_id = tst.t838_lead('a1') limit 1), 'name', 'Maria Lopez',
+  'phones', '[{"number":"(818) 555-0162","label":"mobile","primary":true},{"number":"(747) 555-0134","label":"other"}]'::jsonb, 'emails', '[]'::jsonb)));
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select string_agg(p.number || '=' || p.is_relay, ' ' order by p.position) = '(818) 555-0162=false (747) 555-0134=true' from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.lead_id = tst.t838_lead('a1') and p.deleted_at is null)
+          and (select phone = '(818) 555-0162' and not phone_is_relay from public.leads where id = tst.t838_lead('a1')), 'T838 С16 saved by an old app: the mark is there, the real number is the main one');
+
+-- С15: the real number is the main one, the second request comes by the service's: the same lead, its own row; С3: the fourth in a day too
+select tst.ok(tst.t838_in('a3', 'maria  LOPEZ', '(747) 555-0134', '{}', '{"answers":[{"q":"Q","a":"second"}]}') ->> 'status' = 'merged' and tst.t838_in('a4', 'Maria Lopez', '(747) 555-0134', '{}', '{"answers":[{"q":"Q","a":"third"}]}') ->> 'status' = 'merged'
+          and tst.t838_in('a5', 'Maria Lopez', '(747) 555-0134', '{}', '{"answers":[{"q":"Q","a":"fourth"}]}') ->> 'status' = 'merged' and tst.t838_in('a6', 'Maria Lopez', '(747) 555-0134', '{}', '{"answers":[{"q":"Q","a":"fifth"}]}') ->> 'status' = 'merged', 'T838 С3 four more requests of the person');
+select tst.ok((select count(*) = 5 and count(distinct d.answers -> 0 ->> 'a') = 5 from public.lead_request_details d where d.lead_id = tst.t838_lead('a1')), 'T838 С3, С15 one lead, each request with its own answers');
+-- another person by the same number of the service: not the same lead, not the same client
+select tst.ok(tst.t838_in('b1', 'Other Person', '(747) 555-0134') ->> 'status' = 'accepted' and tst.t838_lead('b1') <> tst.t838_lead('a1'), 'T838 the service''s number joins no strangers');
+-- the same request with other answers: its row is the newest; the same event again — nothing
+select tst.ok(tst.t838_in('a3', 'Maria Lopez', '(747) 555-0134', '{}', '{"answers":[{"q":"Q","a":"changed"}]}') ->> 'status' = 'merged', 'T838 the same request again');
+select tst.ok((select d.answers -> 0 ->> 'a' = 'changed' from tst.t838_d('a3') d)
+          and (select count(*) = 1 from public.lead_request_details where provider_ref = 'a3' and company_id = tst.co_id('838', '01')), 'T838 other answers of the same request');
+
+-- С18: a stranger with the link sends a «Thumbtack lead» with a client's own phone
+insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone) values (tst.co_id('838', '61'), tst.co_id('838', '01'), tst.co_id('838', '21'), 'Real Client', 'main', true, '(626) 555-0838');
+insert into public.contact_phones (company_id, contact_id, number, is_primary) values (tst.co_id('838', '01'), tst.co_id('838', '61'), '(626) 555-0838', true);
+select tst.t838_in('x1', 'Real Client', '(626) 555-0838');
+select tst.ok((select not is_relay from public.contact_phones where contact_id = tst.co_id('838', '61')) and not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0838') and (select not phone_is_relay from public.leads where id = tst.t838_lead('x1')), 'T838 С18 a client''s phone never becomes the service''s');
+insert into public.leads (id, company_id, source_id, contact_name, phone) values (tst.co_id('838', '81'), tst.co_id('838', '01'), tst.co_id('838', '71'), 'Own Lead', '(626) 555-0839');
+select tst.t838_in('x2', 'Own Lead', '(626) 555-0839');
+select tst.ok(tst.t838_lead('x2') = tst.co_id('838', '81') and (select not phone_is_relay from public.leads where id = tst.co_id('838', '81')), 'T838 С18 …nor the phone of a lead written by hand');
+select tst.ok(tst.t838_in('n1', null, '(747) 555-0188') ->> 'status' = 'accepted' and tst.t838_in('n2', null, '(747) 555-0188') ->> 'status' = 'accepted' and tst.t838_lead('n1') <> tst.t838_lead('n2'), 'T838 §5.1 no name, the service''s number alone: two leads');
+-- С18 by another way: a lead found by its email, the stranger names a second phone of its person; and the same request sent again with another phone
+insert into public.leads (id, company_id, source_id, contact_name, phone, email) values (tst.co_id('838', '82'), tst.co_id('838', '01'), tst.co_id('838', '71'), 'By Email', '(626) 555-0840', 'by@email.test');
+insert into public.contact_phones (company_id, contact_id, number) select c.company_id, c.id, '(626) 555-0841' from public.contacts c where c.lead_id = tst.co_id('838', '82');
+select tst.t838_in('x3', 'By Email', '(626) 555-0841', '{"email":"by@email.test"}'), tst.t838_in('x3', 'By Email', '(626) 555-0840', '{"email":"by@email.test"}');
+select tst.ok(tst.t838_lead('x3') = tst.co_id('838', '82') and not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0841') and not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0840'), 'T838 С18 …nor another phone of that lead''s person');
+insert into public.contact_phones (company_id, contact_id, number) select c.company_id, c.id, '(626) 555-0842' from public.contacts c where c.lead_id = tst.t838_lead('a2');
+select tst.t838_in('a2', 'Ten Photos', '(626) 555-0842');
+select tst.ok(not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0842') and app.is_relay_phone(tst.co_id('838', '01'), '(747) 555-0135'), 'T838 С18 …nor by sending the same request again');
+
+-- the lead becomes a client: its person is there once, the service's number too (the app makes the client with the lead's own person, then links it)
+insert into public.customers (id, company_id, display_name) values (tst.co_id('838', '62'), tst.co_id('838', '01'), 'Other Person');
+insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone) values (tst.co_id('838', '63'), tst.co_id('838', '01'), tst.co_id('838', '62'), 'Other Person', 'main', true, '(747) 555-0134');
+insert into public.contact_phones (company_id, contact_id, number, is_primary) values (tst.co_id('838', '01'), tst.co_id('838', '63'), '(747) 555-0134', true), (tst.co_id('838', '01'), tst.co_id('838', '63'), '(626) 555-0777', false);
+update public.leads set customer_id = tst.co_id('838', '62') where id = tst.t838_lead('b1');
+select tst.ok((select count(*) = 1 from public.contacts where customer_id = tst.co_id('838', '62') and deleted_at is null)
+          and (select string_agg(p.number || '=' || p.is_relay, ' ' order by p.number) = '(626) 555-0777=false (747) 555-0134=true' from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.customer_id = tst.co_id('838', '62') and p.deleted_at is null), 'T838 the lead becomes a client: one person, each number once, the mark stays');
+select tst.ok(app.intake_customer(tst.co_id('838', '01'), '(747) 555-0134', null) is null and app.intake_customer(tst.co_id('838', '01'), '626-555-0777', null) = tst.co_id('838', '62')
+          and app.intake_customer(tst.co_id('838', '01'), null, null) is null, 'T838 a client is found by his own number, not by the service''s');
+select tst.t838_in('e1', 'With Extension', '(747) 555-0199 ext. 1234');
+select tst.ok((select phone_is_relay from public.leads where id = tst.t838_lead('e1')) and app.is_relay_phone(tst.co_id('838', '01'), '747-555-0199') and not app.is_relay_phone(tst.co_id('838', '01'), '(550) 199-1234'), 'T838 the number with an extension is the number');
+
+-- С2: long answers in other letters, every field at its most
+insert into t838_r values ('long', tst.t838_in('l1', repeat('長', 120), '(747) 555-0140', jsonb_build_object('message', repeat('長', 2000), 'address', repeat('長', 200), 'service', repeat('長', 120)),
+  jsonb_build_object('text', repeat('長', 4000), 'answers', (select jsonb_agg(jsonb_build_object('q', repeat('長', 300), 'a', repeat('長', 600))) from generate_series(1, 55)), 'photos', 'many')));
+select tst.ok((select r ->> 'status' = 'accepted' from t838_r where k = 'long'), 'T838 С2 never too big for a paid lead');
+select tst.ok((select jsonb_array_length(d.answers) = 40 and d.cut = 15 and d.photos = 0 and char_length(d.answers -> 0 ->> 'a') = 500 from tst.t838_d('l1') d), 'T838 С2 what did not fit is cut and counted');
+-- broken details of every shape: the lead is there
+do $$
+declare v text; i int := 0;
+begin
+  foreach v in array array['[]', '"x"', '5', '{"answers":5}', '{"answers":[1,null,{"a":5}],"times":{},"booking":[],"travel":"x"}', '{"booking":{"start":"2027-01-09T17:00:00Z","minutes":"-5"}}', '{"times":[{"start":"2027-13-45T99:99","end":"x"}]}', '{"asked_at":"0001-01-01T00:00:00Z","photos":"-1"}'] loop
+    i := i + 1;
+    perform tst.ok(tst.t838_in('br' || i, 'Broken ' || i, '(747) 555-02' || (10 + i), '{}', v::jsonb) ->> 'status' = 'accepted', 'T838 broken details, the lead is taken: ' || v);
+  end loop;
+end $$;
+
+-- С6, С20: held, copied before and after «Принять»; two events of one held request
+update public.intake_endpoints set daily_limit = 5 where id = (select id from t838_tok);
+insert into t838_r values ('h1', tst.t838_in('h1', 'Held One', '(747) 555-0150', '{}', '{"answers":[{"q":"Q","a":"held"}]}'));
+select tst.ok((select r ->> 'status' = 'held' from t838_r where k = 'h1') and public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'h1'), '["https://h.test/1","https://h.test/2"]') = 2, 'T838 С6 held with its photos');
+select tst.ok(tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'h1')) = 'true', 'T838 С6 copied while held');
+select tst.ok((select lead_id is null from tst.t838_d('h1')) and not exists (select 1 from public.files f join public.lead_photos p on p.file_id = f.id where p.details_id = (select (tst.t838_d('h1')).id)), 'T838 С6 copied, no lead yet: no file');
+insert into t838_r values ('h2', tst.t838_in('h1', 'Held One', '(747) 555-0150', '{}', '{"answers":[{"q":"Q","a":"held again"}]}'));
+select tst.ok((select count(*) = 1 from public.lead_request_details where company_id = tst.co_id('838', '01') and provider_ref = 'h1') and (select answers -> 0 ->> 'a' = 'held again' from tst.t838_d('h1')), 'T838 С20 two events of one held request: one row');
+do $$
+declare r record;
+begin
+  for r in select * from (values ('12', true), ('15', false), ('13', false)) v(who, sees) loop
+    perform tst.co_as('838', r.who); set local role authenticated;
+    perform tst.ok((select count(*) > 0 from public.lead_request_details where provider_ref = 'h1') = r.sees, 'T838 a held request is the office''s: ' || r.who);
+    reset role;
+  end loop;
+end $$;
+create function tst.t838_decide(p_k text, p_yes boolean) returns void language plpgsql as $$
+declare v uuid := (select (r ->> 'event_id')::uuid from pg_temp.t838_r where k = p_k);
+begin
+  perform tst.co_as('838', '12'); set local role authenticated;
+  perform public.intake_event_decide(v, p_yes);
+  reset role; perform set_config('request.jwt.claim.sub', '', false);
+end $$;
+select tst.t838_decide('h1', true);
+select tst.ok((select lead_id is not null and lead_id = tst.t838_lead('h1') from tst.t838_d('h1')) and (select count(*) = 1 and bool_and(created_by is null) from public.files where lead_id = tst.t838_lead('h1')), 'T838 С6 «Принять»: the details and the copied photo are the lead''s, not the one''s who pressed');
+select tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'h1')) from generate_series(1, 12) \g /dev/null
+select tst.ok((select count(*) = 2 from public.files where lead_id = tst.t838_lead('h1')), 'T838 С6 …the one copied after it too');
+select tst.ok((select phone_is_relay from public.leads where id = tst.t838_lead('h1')), 'T838 a held request taken by hand: its number is the service''s');
+update public.intake_endpoints set daily_limit = 100 where id = (select id from t838_tok);
+
+-- С8: the lead is gone, the request comes again: a new lead with the same photos, no error
+update public.leads set deleted_at = now() where id = tst.t838_lead('h1');
+select tst.ok(tst.t838_in('h1', 'Held One', '(747) 555-0150', '{}', '{"answers":[{"q":"Q","a":"third time"}]}') ->> 'status' = 'accepted', 'T838 С8 a deleted lead''s request makes a new one');
+select tst.ok((select deleted_at is null from public.leads where id = tst.t838_lead('h1')) and (select lead_id = tst.t838_lead('h1') from tst.t838_d('h1')) and (select count(*) >= 1 from public.files where lead_id = tst.t838_lead('h1')), 'T838 С8 its details and photos go with it');
+
+-- the spare copy: by a right key, nobody reads it
+select tst.ok(public.intake_keep_original(app.sha256_hex((select token from t838_tok)), 'lead', '{"a":1}') and public.intake_keep_original(app.sha256_hex((select token from t838_tok)), 'junk', 'x') and not public.intake_keep_original(app.sha256_hex('gxk_0'), 'lead', '{"a":1}')
+          and not public.intake_keep_original(app.sha256_hex((select token from t838_tok)), 'lead', repeat('x', 70001)), 'T838 kept by a right key, of a sane size');
+select tst.ok((select string_agg(kind, ',' order by kind) = 'lead,other' from app.intake_originals where company_id = tst.co_id('838', '01')), 'T838 the copy of what came, by a right key');
+insert into app.intake_originals (company_id, endpoint_id, kind, body) select tst.co_id('838', '01'), (select id from t838_tok), 'other', 'x' from generate_series(1, 498);
+select tst.ok(not public.intake_keep_original(app.sha256_hex((select token from t838_tok)), 'lead', '{"a":1}'), 'T838 500 copies a day at most');
+select tst.ok(not has_table_privilege(r, 'app.intake_originals', p), format('T838 %s has no %s on the copies', r, p)) from unnest(array['anon', 'authenticated']) r, unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p;
+
+-- keeping: 90 and 30 days; a request nobody took
+update app.intake_originals set received_at = now() - interval '91 days' where company_id = tst.co_id('838', '01') and kind = 'lead';
+update app.intake_originals set received_at = now() - interval '31 days', kind = 'unknown' where id = (select id from app.intake_originals where company_id = tst.co_id('838', '01') and kind = 'other' limit 1);
+update public.intake_endpoints set daily_limit = 5 where id = (select id from t838_tok);
+insert into t838_r values ('h9', tst.t838_in('h9', 'Nobody Took', '(747) 555-0159'));
+select public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'h9'), '["https://h9.test/1","https://h9.test/2"]');
+select tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'h9'));
+create temp table t838_gone on commit drop as select p.path from public.lead_photos p where p.details_id = (select (tst.t838_d('h9')).id) and p.path is not null;
+update public.lead_request_details set received_at = now() - interval '31 days' where provider_ref = 'h9' and company_id = tst.co_id('838', '01');
+select app.purge_intake_events();
+select tst.ok((select count(*) = 498 from app.intake_originals where company_id = tst.co_id('838', '01')) and not exists (select 1 from public.lead_request_details where provider_ref = 'h9' and company_id = tst.co_id('838', '01'))
+          and (select count(*) = 1 from t838_gone g join app.storage_erase_queue q on q.path = g.path and q.done_at is null), 'T838 С9 what nobody took goes after 30 days with its photo');
+
+-- a held request of a link taken away: its words and photos go after 4 days, not 30
+insert into t838_r values ('h10', tst.t838_in('h10', 'Held Long', '(747) 555-0160', '{}', '{"text":"secret words"}'));
+select public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'h10'), '["https://h10.test/1"]');
+select tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'h10'));
+insert into t838_gone select p.path from public.lead_photos p where p.details_id = (select (tst.t838_d('h10')).id);
+update public.lead_request_details set received_at = now() - interval '5 days' where provider_ref = 'h10' and company_id = tst.co_id('838', '01');
+update public.intake_events set received_at = now() - interval '5 days' where id = (select (r ->> 'event_id')::uuid from t838_r where k = 'h10');
+select app.purge_intake_events();
+select tst.ok((select body = 'secret words' from tst.t838_d('h10')), 'T838 a held request of a living link waits');
+
+-- С17: the link is switched off — nothing goes; taken away — the copies go at once, the leads stay
+select tst.co_as('838', '11'); set role authenticated;
+select public.intake_endpoint_set((select id from t838_tok), p_enabled => false);
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select count(*) = 498 from app.intake_originals where company_id = tst.co_id('838', '01')) and (select access_code is not null from tst.t838_d('a1')), 'T838 С17 switched off: nothing goes');
+select tst.co_as('838', '11'); set role authenticated;
+select public.intake_endpoint_set((select id from t838_tok), p_delete => true);
+reset role; reset request.jwt.claim.sub;
+select tst.ok(not exists (select 1 from app.intake_originals where company_id = tst.co_id('838', '01')) and (select access_code is null and jsonb_array_length(answers) = 2 from tst.t838_d('a1')) and not exists (select 1 from public.lead_photos where company_id = tst.co_id('838', '01') and (url is not null or state = 'wait'))
+          and not exists (select 1 from public.intake_events where company_id = tst.co_id('838', '01') and payload is not null and status <> 'held') and (select deleted_at is null from public.leads where id = tst.t838_lead('a1')), 'T838 С17 taken away: the copies, the codes and the links go, the leads stay');
+
+select tst.ok(not exists (select 1 from public.lead_request_details where provider_ref = 'h10' and company_id = tst.co_id('838', '01')) and not exists (select 1 from public.intake_events where id = (select (r ->> 'event_id')::uuid from t838_r where k = 'h10') and payload is not null)
+          and (select count(*) = 2 from t838_gone g join app.storage_erase_queue q on q.path = g.path and q.done_at is null), 'T838 С17 …the old held request goes with the link, its photo too');
+-- the schedule's call and the rights
+select tst.ok(app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/lead-intake/photos', repeat('k', 40)) and not app.lead_photos_kick_ok('https://evil.test/functions/v1/lead-intake/photos', repeat('k', 40))
+          and not app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/erase-storage', repeat('k', 40)) and not app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/lead-intake/photos', 'short') and not app.lead_photos_kick(), 'T838 the schedule calls our function only, and only with a key');
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T838 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['public.intake_keep_original(text, text, text)', 'public.intake_photos_add(uuid, jsonb)', 'public.intake_photo_claim(uuid)', 'public.intake_photo_path(uuid, int, text, bigint)', 'public.intake_photo_stored(uuid, int)',
+    'public.intake_photo_failed(uuid, int, text, boolean)', 'public.intake_submit(text, text, text, text, text, jsonb, jsonb)', 'app.intake_save_details(public.intake_events, text, text, jsonb)', 'app.intake_set_relay(uuid, uuid, text, text, text)', 'app.lead_photos_attach(uuid)', 'app.is_relay_phone(uuid, text)', 'app.intake_forget(uuid)',
+    'app.purge_request_data()', 'app.lead_photos_kick()', 'app.photo_path_erase(text)', 'app.intake_open_lead(uuid, text, text, text)', 'app.intake_category(uuid, text)']) f;
+select tst.ok(has_function_privilege('service_role', f, 'execute'), 'T838 the function calls ' || f)
+  from unnest(array['public.intake_keep_original(text, text, text)', 'public.intake_photos_add(uuid, jsonb)', 'public.intake_photo_claim(uuid)', 'public.intake_photo_path(uuid, int, text, bigint)', 'public.intake_photo_stored(uuid, int)', 'public.intake_photo_failed(uuid, int, text, boolean)']) f;
+select tst.ok(not has_table_privilege(r, t, p), format('T838 %s has no %s on %s', r, p, t)) from unnest(array['anon', 'authenticated']) r, unnest(array['public.lead_request_details', 'public.lead_photos']) t, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p;
+rollback;
+\echo 'T838 what a service''s request says: the answers, the times, the photos, its own number ok'
+
 \echo 'ALL TESTS PASSED'

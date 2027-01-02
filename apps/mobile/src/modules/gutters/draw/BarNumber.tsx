@@ -19,7 +19,7 @@ export type BarUnit = "ft" | "m";
 /** the drawing's own unit of each */
 const UNIT: Record<BarUnit, LenUnit> = { ft: "ftin", m: "m" };
 
-export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, onClose }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** the number may be the other unit's: said once, with that unit to press; the second «Готово» takes it as it is */ other: (n: number, unit: BarUnit) => { text: string; to: BarUnit } | null; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; onClose: () => void }) {
+export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, onDone, onCancel, onAgain }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** the number may be the other unit's: said once, with that unit to press; the second «Готово» takes it as it is */ other: (n: number, unit: BarUnit) => { text: string; to: BarUnit } | null; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; /** the number is taken */ onDone: () => void; /** back to the ends of the bar */ onCancel: () => void; /** both points by hand */ onAgain: () => void }) {
   const { t } = useI18n();
   const [unit, setUnit] = useState<BarUnit | null>(null);
   const [text, setText] = useState("");
@@ -38,7 +38,7 @@ export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, 
     if (!ready || !unit) return;
     if (next) return setAsked((x) => [...x, next]);
     onLength(len, UNIT[unit]);
-    onClose();
+    onDone();
   };
   const pick = (u: BarUnit) => { setUnit(u); setAsked([]); onUnit(u); setFocus((n) => n + 1); };
   // (before the unit is picked the map is looked at: no keyboard over it)
@@ -54,12 +54,12 @@ export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, 
           <TextField type="number" float value={text} label={t("mod.gutters.plan.bar.number")} placeholder={t("mod.gutters.plan.bar.number")} onChangeText={setText} onSubmit={apply} focusNow={focus} invalid={wrong} selectOnFocus />
         </View>
         {wrong ? <View testID="bar-number-bad"><FieldError text={t("mod.gutters.attr.len.bad.len")} /></View> : null}
-        {stop ? <StatusNote testID="bar-number-stop" tone="warn" action={{ label: stop.label, testID: "bar-number-again", onPress: onClose }}>{stop.text}</StatusNote> : null}
+        {stop ? <StatusNote testID="bar-number-stop" tone="warn" action={{ label: stop.label, testID: "bar-number-again", onPress: onAgain }}>{stop.text}</StatusNote> : null}
         {!stop && odd ? <StatusNote testID="bar-number-doubt" tone="warn" action={{ label: t(wrongUnit ? `mod.gutters.plan.unit.its.${wrongUnit}` : "mod.gutters.plan.ruler.fix"), testID: "bar-number-fix", onPress: () => (wrongUnit ? (setSure(`${wrongUnit} ${text}`), pick(wrongUnit)) : setFocus((n) => n + 1)) }}>{odd}</StatusNote> : null}
         <T v="caption" tone="mut">{t("mod.gutters.plan.bar.note")}</T>
       </ScrollView>
       <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
-        <View testID="bar-number-cancel"><Button label={t("common.cancel")} variant="ghost" onPress={onClose} /></View>
+        <View testID="bar-number-cancel"><Button label={t("common.cancel")} variant="ghost" onPress={onCancel} /></View>
         <View testID="bar-number-apply"><Button label={t(wrongUnit && unit ? `mod.gutters.plan.unit.keep.${unit}` : "mod.gutters.view.done")} onPress={apply} disabled={!ready} /></View>
       </RowView>
     </View>

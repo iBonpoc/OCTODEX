@@ -273,22 +273,44 @@ export function needsNextStep(db: DB, l: Lead, now = Date.now()): boolean {
   const hasVisit = l.status === "booked" || db.visits.some((v) => isOpenVisit(v) && (isInspectionOf(db, v, l) || (!!l.propertyId && visitPropertyId(db, v) === l.propertyId)));
   return openTasks(db, l.id).length === 0 && !hasVisit && !hasEstimateWork(db, l, now);
 }
+/** the number of an estimate («EST-0012» → 12) — the order they were made in */
+const madeNo = (e: Pick<Estimate, "number">): number | undefined => {
+  const n = /(\d+)\D*$/.exec(e.number ?? "")?.[1];
+  return n ? Number(n) : undefined;
+};
 /**
- * The draft the lead's card offers to send: the newest one. #5509: after an estimate went out, a draft of ANOTHER thing of a module (a second
- * measurement has its own estimate) goes first and is `other`: it was never sent, it has a price, none of what it is made of is in what
- * went out. A second draft made of nothing (or of the same thing) is as before — a forgotten one, it hides no reminder. `may` — which drafts the person may send.
+ * The draft the lead's card offers to send. `other` — it goes before «Remind» about what went out. A new one (never sent, priced) that:
+ * #5632: was made after every estimate that went out (by the number; none yet — made on this phone just now), or
+ * #5509 (`thing`): is of ANOTHER thing of a module (a second measurement) — none of what it is made of is in what went out.
+ * Else the waiting estimate itself when it was changed after the send. Else the newest saved one: an older or an empty draft is a forgotten one, it hides no reminder. `may` — which drafts the person may send.
  */
-export function leadDraftOf(db: Pick<DB, "estimates">, l: Pick<Lead, "id">, may: (e: Estimate) => boolean = () => true): { draft?: Estimate; other: boolean } {
+export function leadDraftOf(db: Pick<DB, "estimates">, l: Pick<Lead, "id">, may: (e: Estimate) => boolean = () => true): { draft?: Estimate; other: boolean; thing?: boolean } {
   const own = db.estimates.filter((e) => e.leadId === l.id);
   const drafts = own.filter((e) => e.status === "draft" && may(e)).sort((a, b) => (b.savedAt ?? "").localeCompare(a.savedAt ?? ""));
   const out = own.filter((e) => e.status !== "draft" || !!e.lastSentAt);
   if (!drafts.length || !out.length) return { draft: drafts[0], other: false };
+  const fresh = drafts.filter((e) => !e.lastSentAt && e.totalCents > 0);
   const gone = new Set(out.flatMap(estimateThingsOf));
-  const other = drafts.find((e) => {
-    const of = !e.lastSentAt && e.totalCents > 0 ? estimateThingsOf(e) : [];
+  const thing = fresh.find((e) => {
+    const of = estimateThingsOf(e);
     return of.length > 0 && !of.some((x) => gone.has(x));
   });
-  return { draft: other ?? drafts[0], other: !!other };
+  if (thing) return { draft: thing, other: true, thing: true };
+  const newer = fresh.find((e) => {
+    const n = madeNo(e);
+    return out.every((x) => (madeNo(x) ?? Infinity) < (n ?? Infinity));
+  });
+  if (newer) return { draft: newer, other: true };
+  // #5632 (manager 02.01): the sent one was changed and not sent — the client cannot sign it, so its send goes before «Remind»
+  const sent = leadSentEstimate(db, l.id);
+  if (sent && sent.status === "draft" && sent.totalCents > 0 && may(sent)) return { draft: sent, other: true };
+  return { draft: drafts[0], other: false };
+}
+/** the estimate the lead waits an answer on: the last that went out and is not answered (#3059: also one edited after — a draft again) */
+export function leadSentEstimate(db: Pick<DB, "estimates">, leadId: string): Estimate | undefined {
+  return db.estimates
+    .filter((e) => e.leadId === leadId && (e.status === "sent" || (e.status === "draft" && !!e.lastSentAt)) && !!sentOnceAt(e))
+    .sort((a, b) => sentOnceAt(b)!.localeCompare(sentOnceAt(a)!))[0];
 }
 /**
  * #4529: the estimate is the lead's step — a draft of its own (to finish and send), or a module's step from its thing
@@ -394,7 +416,8 @@ export function leadTurn(db: DB, l: Lead, st: LeadSettings = LEAD_SETTINGS_DEFAU
     return { kind: "step", dueAt: visit.start, status: overdue ? "bad" : "warn" };
   }
   // #3059: an estimate edited after it went out (a draft again) — the client still has the sent one: the lead waits on it
-  const sentAt = db.estimates.filter((e) => e.leadId === l.id && (e.status === "sent" || (e.status === "draft" && !!e.lastSentAt))).map((e) => sentOnceAt(e)).filter((x): x is string => !!x).sort().pop();
+  const sent = leadSentEstimate(db, l.id);
+  const sentAt = sent ? sentOnceAt(sent) : undefined;
   // we wrote last: the last thing we did was a message (SMS / email / marketplace / "I replied"), not a conversation
   const lastOut = db.activities
     .filter((a) => a.subjectType === "lead" && a.subjectId === l.id && ["call", "sms", "email", "marketplace", "reply"].includes(a.kind))

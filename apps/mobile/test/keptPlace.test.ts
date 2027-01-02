@@ -41,4 +41,9 @@ describe("keptPlace", () => {
     m.usedPress("/invoice");
     expect(m.placeFor("a:", "/invoice")).toEqual({ q: "", y: 0 });
   });
+
+  it("the «0» of a list a tab has taken off is not a place; on the screen the top is", async () => {
+    const m = await load();
+    expect([m.isPlace(0, false), m.isPlace(400, false), m.isPlace(0, true), m.isPlace(400, true)]).toEqual([false, true, true, true]);
+  });
 });

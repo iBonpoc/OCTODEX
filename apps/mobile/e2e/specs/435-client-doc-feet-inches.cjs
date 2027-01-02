@@ -67,5 +67,5 @@ exports.run = async (h) => {
   await tid("est-times-l1").waitFor({ timeout: 8000 });
   const row = flat(await tid("est-times-l1").innerText()).trim();
   await h.shot("editor");
-  h.expect(row === "40′ 5″ × $12.00/ft", `the editor: «40′ 5″ × $12.00/ft» (${row})`);
+  h.expect(row === "$12.00/ft × 40′ 5″", `the editor: «$12.00/ft × 40′ 5″» (${row})`);
 };

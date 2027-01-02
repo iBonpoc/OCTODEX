@@ -65,7 +65,7 @@ exports.run = async (h) => {
   h.expect(!/скрытие позиции пока не сохраняется/i.test(await h.text()), "С4: the old wrong words are gone"); // i18n-old: ok — these words must be gone
   await line.menu(h, "w");
   await tid("est-act-hide-w").click();
-  await hiddenAre(1, "С4: hidden in the editor");
+  await line.hidden(h, "w").catch(() => h.expect(false, "С4: hidden in the editor"));
   await h.shot("template-editor");
   await tid("est-tpl-save").getByRole("button").click();
   await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).db.estimateTemplates.find((x) => x.id === "t-5530b").doc.options[0].lines.some((l) => l.id === "w" && l.clientVisible === false), KEY, { timeout: 8000 }).catch(() => h.expect(false, "С4: the template keeps the line hidden"));

@@ -10,6 +10,7 @@ import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
 import { daysOverdue, daysSince, isOverdue, minutesSince, visitContext } from "@/data/selectors";
 import type { CancelledVisit, DB, ID, Role, Task } from "@/data/types";
 import { canSeeLead, isBackFromSnooze, leadTurn } from "./leads";
+import { leadDocWhy, leadNow } from "./lead/leadNow";
 import { leadSettingsOf } from "./leadSettings";
 import { canCountersign } from "./estimateSign";
 import { canPlan, inspectionsNoEstimate, liveAssignees, dayDiffIn, isOpenVisit, lateToday, unassignedSoon, visitWho } from "./schedule";
@@ -210,6 +211,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const out: AttentionItem[] = [];
   /** leads whose estimate has its own «без ответа» card (#2802: one card for the pair lead + estimate) */
   const pairedLeads = new Set<string>();
+  /** #5632: leads whose step is not «remind» about what went out (a new estimate to send): the card of that step, never the old estimate's */
+  const insteadOfRemind = new Map<string, AttentionItem>();
   // a money change the server refused (the store's list — the signed-in person's own): first, the phone showed it as done
   for (const r of extra.rejected ?? []) {
     // #5505: who changed the estimate, as far as it is known
@@ -281,10 +284,25 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       });
     } else if (turn.kind === "wait" && turn.action !== "none" && !clientSignedLead.has(l.id)) {
       const lost = turn.action === "lostOrWait";
-      out.push({
-        id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label: lost ? "att.leadLostOrWait" : "att.leadRemind", params: { d: turn.days, name: l.name },
-        chip: "att.noReplyDays", status: turn.status, score: (lost ? 640 : 620) + turn.days,
-      });
+      // #5632: the words of the card's own bar — the same step about the same estimate
+      const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
+      const why = leadDocWhy(x, turn);
+      const todo = !lost && x.step === "module" ? x.modStep?.reasonKey : undefined;
+      const todoChip = x.modStep?.kind === "update" ? "c5632.chip.update" : "c5632.chip.estimate";
+      const item: AttentionItem = {
+        id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name,
+        label: lost ? "att.leadLostOrWait" : (todo ?? why?.att ?? "att.leadRemind"), params: { d: turn.days, name: l.name, ...(lost || todo ? {} : why?.params) },
+        chip: lost ? "att.noReplyDays" : todo ? todoChip : (why?.chip ?? "att.noReplyDays"), status: turn.status, score: (lost ? 640 : 620) + turn.days,
+      };
+      if (!lost && (x.step === "send" || todo)) insteadOfRemind.set(l.id, item);
+      out.push(item);
+    } else if (turn.kind === "wait" && !clientSignedLead.has(l.id)) {
+      // not due yet, but the old estimate may have its own card: it must not say «remind» over a new one
+      const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
+      const why = x.step === "send" ? leadDocWhy(x, turn) : undefined;
+      const todo = x.step === "module" ? x.modStep?.reasonKey : undefined;
+      const label = why?.att ?? todo;
+      if (label) insteadOfRemind.set(l.id, { id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label, params: { d: turn.days, name: l.name, ...why?.params }, chip: why?.chip ?? (x.modStep?.kind === "update" ? "c5632.chip.update" : "c5632.chip.estimate"), status: "warn", score: 620 + turn.days });
     } else if (turn.kind === "noStep") {
       out.push({ id: `nostep-${l.id}`, kind: "leadNoStep", refId: l.id, name: l.name, label: "att.leadNoStep", params: { name: l.name }, chip: "lead.noNextStepShort", status: "warn", score: 610 });
     }
@@ -441,6 +459,12 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (draftWentOut(e)) {
       const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
       const since = changedAfterSend(e) ? Date.parse((e.doc?.savedAt ?? e.savedAt)!) : now;
+      // #5632: a new estimate after it — that one is the step (the lead's button), not this one's changes
+      const newer = e.leadId ? insteadOfRemind.get(e.leadId) : undefined;
+      if (newer?.label === "c5632.att.sendNew") {
+        if (!out.includes(newer)) out.push(newer);
+        continue;
+      }
       if (office3 && now - since >= UNSENT_AFTER_MS && !(lead && (["won", "lost", "declined"].includes(lead.status) || lead.archivedAt))) {
         if (e.leadId) pairedLeads.add(e.leadId);
         out.push({ id: `uns-${e.id}`, kind: "estimateUnsent", refId: e.id, name: who, label: "c5381.att", params: { name: who }, chip: "c5381.attChip", status: "warn", amountCents: e.pricesHidden ? undefined : estimateCents(e), score: 690 });
@@ -466,11 +490,17 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // and the sign in the lists (listSigns.estimateSigns), counted from the last reminder of THIS estimate, else from the send
     const sign = estimateSigns({ ...e, sentAt }, now, estimateWaitOf(db, { id: e.id, sentAt }, st))[0];
     if (!sign) continue;
+    const instead = e.leadId ? insteadOfRemind.get(e.leadId) : undefined;
+    if (instead) {
+      if (!out.includes(instead)) out.push(instead);
+      continue;
+    }
     const d = sign.params?.d ?? 0;
     const c = db.customers.find((x) => x.id === e.customerId);
     // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes
     if (e.leadId) pairedLeads.add(e.leadId);
-    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: estimateCents(e), score: 700 + d });
+    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", // #5632: a lead's estimate is named with the day it went, as on the lead's bar
+      ...(e.leadId ? { label: "c5632.att.remind" as const, params: { d, name: c?.name ?? "", n: e.number || e.title, sentAt } } : { label: "att.estimate" as const, params: { d, name: c?.name ?? "" } }), chip: "att.noReplyDays", status: sign.tone, amountCents: estimateCents(e), score: 700 + d });
   }
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first

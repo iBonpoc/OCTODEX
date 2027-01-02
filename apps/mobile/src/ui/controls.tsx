@@ -276,7 +276,10 @@ export function IconButton({
   onAccessibilityAction,
   badge,
   dim,
+  raised,
 }: {
+  /** on a card that is a cell itself (`surf2` — the open estimate line, #5571): the plate one layer up, `surf3` */
+  raised?: boolean;
   /** why it cannot be done now: the icon is pale (`dimOpacity`), the button is still pressed and the press says this too (as a menu item's and a swipe
    *  button's `dim`); the screen reader says it after the label */
   dim?: string;
@@ -355,7 +358,7 @@ export function IconButton({
         alignItems: "center",
         justifyContent: "center",
         // DS: a round button is a cell on its card, no frame
-        backgroundColor: filled ? c.acc : c.surf2,
+        backgroundColor: filled ? c.acc : raised ? c.surf3 : c.surf2,
         ...(filled ? accEdgeFrame(c, highContrast) : { borderWidth: 0 }),
         // a toggle: off — no plate, `mut` icon; on — «Заливка» (the same as a chosen chip or tab)
         ...(active === false ? { backgroundColor: "transparent", borderWidth: 0 } : null),
@@ -970,6 +973,9 @@ export function TextField({
     const id = setTimeout(() => input.current?.focus(), plan.focusAfterMs);
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
+  const opened = useRef(value);
+  const now = useRef(value);
+  now.current = value;
   // #3928 web: the field in a window that fades in was hidden at its autoFocus — the focus went to the backdrop; take it once the window is up
   useEffect(() => {
     if (plan.retryAfterMs === null || typeof document === "undefined") return;
@@ -977,7 +983,7 @@ export function TextField({
       const a = document.activeElement as HTMLElement | null;
       const r = a?.getBoundingClientRect?.();
       const seen = a ? { tag: a.tagName, role: a.getAttribute("role") ?? (a.tagName === "BUTTON" ? "button" : null), text: (a.textContent ?? "").trim(), coversWindow: !!r && r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1 } : null;
-      if (isFocused() || !autoFocusLost(seen)) return;
+      if (isFocused() || !autoFocusLost(seen, now.current !== opened.current)) return;
       input.current?.focus();
       if (selectOnFocus) selectNow();
     }, plan.retryAfterMs);
@@ -1042,10 +1048,11 @@ export function TextField({
         gap: space[2],
       }}
       onLayout={isFloat ? (e: LayoutChangeEvent) => setFrameBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
+      // (#5571: a one-line field with no unit too — «Цена, $» has its sign in the label)
       // #5146 п.3: the unit and the frame's padding are the field too — in a narrow totals field (80) the input itself is ~31, a press
       // beside the number did nothing. The input and the field's buttons take their own presses first (the deepest responder)
-      onStartShouldSetResponder={prefix || suffix ? () => !ro : undefined}
-      onResponderRelease={prefix || suffix ? () => input.current?.focus() : undefined}
+      onStartShouldSetResponder={prefix || suffix || !multi ? () => !ro : undefined}
+      onResponderRelease={prefix || suffix || !multi ? () => input.current?.focus() : undefined}
     >
       {isFloat && frameBox.w > 0 ? (
         <Svg
@@ -1165,7 +1172,7 @@ export function TextField({
           // the browser's textarea does not grow by itself; a phone's multi-line field does (minHeight is enough there)
           height: multi && Platform.OS === "web" ? Math.max(minH, textH) : undefined,
           color: c.ink,
-          fontFamily: big ? font.families.bold : font.families.regular,
+          fontFamily: big ? font.families.bold : wrap ? font.families.semibold : font.families.regular,
           fontSize: big ? font.size.title : font.size.input,
           lineHeight: one ? textLine : undefined,
           textAlignVertical: multi ? "top" : "center",
