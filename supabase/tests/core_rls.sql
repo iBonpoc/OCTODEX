@@ -33033,6 +33033,10 @@ rollback;
 -- ---------------------------------------------------------------- T839 (#5639, migration 20261226900000): the history of a record — what was changed, opened, sent again
 begin;
 select tst.co_fix('839', false, 50000);
+-- an old client: what comes in the first 5 minutes is his making
+set local session_replication_role = replica;
+update public.customers set created_at = now() - interval '1 day' where id = tst.co_id('839', '21');
+set local session_replication_role = origin;
 -- the estimate of the test: made and saved as the app does; «was → is» is counted at the end of the transaction — here by hand (t839_end)
 create function tst.t839_end() returns void language plpgsql as $$ begin set constraints all immediate; set constraints all deferred; end $$;
 create function tst.t839_save(p_title text, p_total bigint, p_lines int, p_mark text default 'a', p_auto boolean default false) returns void language plpgsql set search_path = '' as $$
@@ -33044,7 +33048,7 @@ begin
     v := tst.co_id('839', '64');
   end if;
   perform public.save_estimate_version(tst.co_id('839', '61'), v, p_title,
-    jsonb_build_object('calc_inputs', jsonb_build_object('mark', p_mark, 'options', jsonb_build_array(jsonb_build_object('id', case when v = tst.co_id('839', '64') then tst.co_id('839', '65') else tst.co_id('839', '63') end, 'name', 'A', 'lines', '[]'::jsonb)), 'savedOn', jsonb_build_object('at', clock_timestamp(), 'on', 'app') || case when p_auto then '{"auto": true}'::jsonb else '{}' end),
+    jsonb_build_object('calc_inputs', jsonb_build_object('mark', p_mark, 'savedAt', clock_timestamp(), 'options', jsonb_build_array(jsonb_build_object('id', case when v = tst.co_id('839', '64') then tst.co_id('839', '65') else tst.co_id('839', '63') end, 'name', 'A', 'lines', '[]'::jsonb)), 'savedOn', jsonb_build_object('at', clock_timestamp(), 'on', 'app') || case when p_auto then '{"auto": true}'::jsonb else '{}' end),
                        'engine_version', 't', 'tax_enabled', false, 'totals', jsonb_build_object('total', p_total, 'deposit', 0, 'marginPct', 41)),
     jsonb_build_array(jsonb_build_object('id', case when v = tst.co_id('839', '64') then tst.co_id('839', '65') else tst.co_id('839', '63') end, 'name', 'A', 'position', 0)),
     (select coalesce(jsonb_agg(jsonb_build_object('id', public.uuid_generate_v7(), 'option_id', case when v = tst.co_id('839', '64') then tst.co_id('839', '65') else tst.co_id('839', '63') end,
@@ -33052,19 +33056,25 @@ begin
        from generate_series(1, p_lines) i), '[]'::jsonb);
   perform tst.t839_end();
 end $$;
-create function tst.t839_h(p_type text, p_x text, p_kind text default 'changed') returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('who', right(h.actor_id::text, 2), 'money', h.money, 'c', h.changes, 'auto', h.auto) order by h.started_at, h.id), '[]')
-    from public.history_entries h where h.entity_type = p_type and h.entity_id = tst.co_id('839', p_x) and h.kind = p_kind
-$$;
+create function tst.t839_h(p_type text, p_x text, p_kind text default 'changed') returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform tst.t839_end();
+  return (select coalesce(jsonb_agg(jsonb_build_object('who', right(h.actor_id::text, 2), 'money', h.money, 'c', h.changes, 'auto', h.auto) order by h.started_at, h.id), '[]')
+    from public.history_entries h where h.entity_type = p_type and h.entity_id = tst.co_id('839', p_x) and h.kind = p_kind);
+end $$;
 -- a field of all the rows, oldest first: «was>is»
-create function tst.t839_one(p_type text, p_x text, p_money boolean, p_key text) returns text language sql stable security definer set search_path = '' as $$
-  select string_agg(coalesce(h.changes -> p_key ->> 'o', '-') || '>' || coalesce(h.changes -> p_key ->> 'n', '-'), ' ' order by h.started_at, h.id)
-    from public.history_entries h where h.entity_type = p_type and h.entity_id = tst.co_id('839', p_x) and h.kind = 'changed' and h.money = p_money and h.changes ? p_key
-$$;
+create function tst.t839_one(p_type text, p_x text, p_money boolean, p_key text) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  perform tst.t839_end();
+  return (select string_agg(coalesce(h.changes -> p_key ->> 'o', '-') || '>' || coalesce(h.changes -> p_key ->> 'n', '-'), ' ' order by h.started_at, h.id)
+    from public.history_entries h where h.entity_type = p_type and h.entity_id = tst.co_id('839', p_x) and h.kind = 'changed' and h.money = p_money and h.changes ? p_key);
+end $$;
 -- the time passes: the test's transaction has one now()
-create function tst.t839_age(p_by interval) returns void language sql security definer set search_path = '' as $$
-  update public.history_entries set started_at = started_at - p_by, at = at - p_by where company_id = tst.co_id('839', '01')
-$$;
+create function tst.t839_age(p_by interval) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform tst.t839_end();
+  update public.history_entries set started_at = started_at - p_by, at = at - p_by where company_id = tst.co_id('839', '01');
+end $$;
 grant execute on all functions in schema tst to authenticated, anon, service_role;
 
 insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (tst.co_id('839', '61'), tst.co_id('839', '01'), tst.co_id('839', '21'), tst.co_id('839', '22'), 'Carpet', tst.co_id('839', '15'));
@@ -33085,7 +33095,13 @@ select tst.t839_save('Carpet', 69800, 3, 'a');
 select tst.ok(tst.t839_h('estimate', '61') = '[]', 'T839 С4 put back as it was: no row: ' || tst.t839_h('estimate', '61')::text);
 -- only the words of a line: «changed», with no sum
 select tst.t839_save('Carpet', 69800, 3, 'other words');
-select tst.ok(jsonb_array_length(tst.t839_h('estimate', '61')) = 1 and tst.t839_h('estimate', '61') #> '{0,c}' ? 'content' and not (tst.t839_h('estimate', '61') #> '{0,c}') ? 'items', 'T839 words changed, the sum is the same: one row');
+select tst.ok(jsonb_array_length(tst.t839_h('estimate', '61')) = 1 and tst.t839_h('estimate', '61') #> '{0,c}' = '{"content": {}}', 'T839 words changed, the sum is the same: one row');
+-- the recount of the app: no new sum — nothing, and the person's row goes on; a new sum — a row of its own
+select tst.t839_save('Carpet', 69800, 3, 'other words', true);
+select tst.t839_save('Carpet', 69800, 3, 'other words 2');
+select tst.ok(jsonb_array_length(tst.t839_h('estimate', '61')) = 1, 'T839 a recount with the same sum is not history: ' || tst.t839_h('estimate', '61')::text);
+select tst.t839_save('Carpet', 69900, 3, 'other words 2', true);
+select tst.ok(tst.t839_one('estimate', '61', true, 'total_cents') = '69800>69900' and tst.t839_h('estimate', '61')::text like '%"auto": true%', 'T839 a recount with another sum: told as the app''s');
 -- С3: changed, sent, changed: two rows, not one
 select tst.t839_save('Carpet', 70000, 3, 'b');
 select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
@@ -33099,6 +33115,7 @@ reset role;
 alter table public.status_events disable trigger t01_append_only;
 update public.status_events set at = at - interval '2 hours' where entity_id = tst.co_id('839', '61');
 alter table public.status_events enable trigger t01_append_only;
+select tst.t839_age('2 hours');
 select tst.co_as('839', '12'); set role authenticated;
 select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
 select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
@@ -33135,29 +33152,56 @@ select tst.ok(tst.t839_one('customer', '21', false, 'display_name') like '%Linda
 -- what nobody reads on the card is not written
 update public.customers set synced_at = now(), match_key = 'x' where id = tst.co_id('839', '21');
 select tst.ok(jsonb_array_length(tst.t839_h('customer', '21')) = 4, 'T839 a service field is not history');
--- the main person: the name is the client's own, the phone kept in two places is one line
+-- the people of the client as the app saves them: all the numbers go and come back with new ids. The same people — nothing
 reset role;
-insert into public.contacts (id, company_id, customer_id, name, phone, is_primary, created_at) values (tst.co_id('839', '71'), tst.co_id('839', '01'), tst.co_id('839', '21'), 'Linda C.', '(310) 555-0101', true, now() - interval '1 day');
-insert into public.contact_phones (id, company_id, contact_id, number, is_primary, position, created_at) values (tst.co_id('839', '72'), tst.co_id('839', '01'), tst.co_id('839', '71'), '(310) 555-0101', true, 0, now() - interval '1 day');
+create function tst.t839_people(p_name text, p_phones text[], p_second text default null) returns void language sql set search_path = '' as $$
+  select public.save_customer_people(tst.co_id('839', '21'), jsonb_build_array(jsonb_build_object('id', tst.co_id('839', '71'), 'name', p_name, 'role', 'owner', 'language', 'en',
+      'emails', '[{"address": "linda@t.test", "primary": true}]'::jsonb,
+      'phones', (select jsonb_agg(jsonb_build_object('number', x, 'primary', o = 1) order by o) from unnest(p_phones) with ordinality a(x, o))))
+    || case when p_second is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('id', tst.co_id('839', '72'), 'name', p_second, 'role', 'spouse', 'phones', '[]'::jsonb, 'emails', '[]'::jsonb)) end)
+$$;
+grant execute on function tst.t839_people(text, text[], text) to authenticated;
+select tst.co_as('839', '12'); set role authenticated;
+select tst.t839_people('Linda C.', array['(310) 555-0101', '(310) 555-0102']);
+select tst.t839_end();
+reset role;
 delete from public.history_entries where entity_id = tst.co_id('839', '21');
 select tst.co_as('839', '12'); set role authenticated;
+select tst.t839_people('Linda C.', array['(310) 555-0101', '(310) 555-0102']);
+select tst.ok(tst.t839_h('customer', '21') = '[]', 'T839 the same people saved again: nothing: ' || tst.t839_h('customer', '21')::text);
 update public.customers set display_name = 'Linda D.' where id = tst.co_id('839', '21');
-update public.contacts set name = 'Linda D.', phone = '(310) 555-0162' where id = tst.co_id('839', '71');
-update public.contact_phones set number = '(310) 555-0162' where id = tst.co_id('839', '72');
-select tst.ok(tst.t839_h('customer', '21') #> '{0,c}' = '{"display_name": {"o": "Linda C.", "n": "Linda D."}, "phone": {"o": "(310) 555-0101", "n": "(310) 555-0162"}}' and jsonb_array_length(tst.t839_h('customer', '21')) = 1,
-              'T839 one line for a name and a phone: ' || tst.t839_h('customer', '21')::text);
-insert into public.contact_phones (company_id, contact_id, number, is_primary, position) values (tst.co_id('839', '01'), tst.co_id('839', '71'), '(310) 555-0199', false, 1);
-select tst.ok(tst.t839_h('customer', '21')::text like '%phone:%(310) 555-0199%', 'T839 a second number is added: told apart');
+select tst.t839_people('Linda D.', array['(310) 555-0101', '(310) 555-0162'], 'Tom D.');
+select tst.ok(tst.t839_h('customer', '21') #> '{0,c}' = '{"display_name": {"o": "Linda C.", "n": "Linda D."}, "people": {"o": null, "n": ["Tom D."]}, "phones": {"o": ["(310) 555-0101", "(310) 555-0102"], "n": ["(310) 555-0101", "(310) 555-0162"]}}'
+          and jsonb_array_length(tst.t839_h('customer', '21')) = 1, 'T839 a name, a number, a person: one row: ' || tst.t839_h('customer', '21')::text);
+update public.customers set display_name = 'Linda C.' where id = tst.co_id('839', '21');
+select tst.t839_people('Linda C.', array['(310) 555-0101', '(310) 555-0102']);
+select tst.ok(tst.t839_h('customer', '21') = '[]', 'T839 С4 put back: no row: ' || tst.t839_h('customer', '21')::text);
+update public.customers set display_name = 'Linda D.' where id = tst.co_id('839', '21');
+-- a client just made by several requests: «client added», no history of his numbers; his name changed — told
+insert into public.customers (id, company_id, display_name) values (tst.co_id('839', '23'), tst.co_id('839', '01'), 'Brand New');
+insert into public.contacts (id, company_id, customer_id, name, is_primary) values (tst.co_id('839', '73'), tst.co_id('839', '01'), tst.co_id('839', '23'), 'Brand New', true);
+update public.contacts set phone = '(310) 555-0177' where id = tst.co_id('839', '73');
+select tst.ok(tst.t839_h('customer', '23') = '[]', 'T839 a client being made: nothing: ' || tst.t839_h('customer', '23')::text);
 
 -- С11: the gate code changed — only that; the address in one line
-update public.properties set access_notes = 'Gate 4512', address_zip = '91101' where id = tst.co_id('839', '22');
-select tst.ok(tst.t839_h('property', '22')::text not like '%4512%' and tst.t839_h('property', '22') #> '{0,c,access}' = '{}'
+select public.set_gate_code(tst.co_id('839', '22'), '4512');
+update public.properties set access_notes = 'Dog in the yard', address_zip = '91101' where id = tst.co_id('839', '22');
+select tst.ok(tst.t839_h('property', '22')::text !~ '4512|Dog' and tst.t839_h('property', '22') #> '{0,c,access}' = '{}'
           and tst.t839_one('property', '22', false, 'address') = '839 Main St, Pasadena, CA>839 Main St, Pasadena, CA 91101', 'T839 С11 no gate code in the history: ' || tst.t839_h('property', '22')::text);
-update public.properties set access_notes = null where id = tst.co_id('839', '22');
+select public.set_gate_code(tst.co_id('839', '22'), null);
 select tst.ok(tst.t839_h('property', '22') #> '{0,c,access}' = '{}', 'T839 С11 …changed back: that it was touched stays');
+
+reset role;
+select tst.ok(not exists (select 1 from public.history_entries where entity_id = tst.co_id('839', '22') and (was::text ~ '4512' or last::text ~ '4512')), 'T839 С11 …nor in the server''s own copy');
+set role authenticated;
 
 -- a visit moved, a job renamed; who reads (§5.6)
 update public.jobs set title = 'Renamed job' where id = tst.co_id('839', '31');
+reset role; reset request.jwt.claim.sub;
+select tst.co_inv('839', 'final', 1000) as inv \gset t839_
+select tst.co_as('839', '12'); set role authenticated;
+update public.invoices set due_date = current_date + 9 where id = :'t839_inv';
+select tst.t839_end();
 reset role; reset request.jwt.claim.sub;
 update public.visits set starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day' where id = tst.co_id('839', '41');
 select tst.ok(tst.t839_h('visit', '41') #> '{0,c}' ?& array['starts_at', 'ends_at'] and tst.t839_h('visit', '41') #> '{0,who}' = 'null', 'T839 a visit moved by the server: no person');
@@ -33167,13 +33211,13 @@ create function tst.t839_seen() returns text language sql stable as $$
 $$;
 grant execute on function tst.t839_seen() to authenticated;
 select tst.co_as('839', '11'); set role authenticated;
-select tst.ok(tst.t839_seen() = 'customer estimate estimate+$ estimate:resent estimate:viewed job property visit', 'T839 the owner reads all: ' || tst.t839_seen());
+select tst.ok(tst.t839_seen() = 'customer estimate estimate+$ estimate:resent estimate:viewed invoice job property visit', 'T839 the owner reads all: ' || tst.t839_seen());
 select tst.co_as('839', '13');
 select tst.ok(tst.t839_seen() = 'job visit', 'T839 С9 a tech reads his job and visit only: ' || tst.t839_seen());
 select tst.co_as('839', '14');
 select tst.ok(tst.t839_seen() = '-', 'T839 С9 a tech of another visit: nothing');
 select tst.co_as('839', '16');
-select tst.ok(tst.t839_seen() = 'customer estimate estimate:resent estimate:viewed job property visit', 'T839 С10 sales, another''s deal: no sums: ' || tst.t839_seen());
+select tst.ok(tst.t839_seen() = 'customer estimate estimate:resent estimate:viewed job property visit', 'T839 С10 sales, another''s deal: no sums, no invoice: ' || tst.t839_seen());
 reset role; reset request.jwt.claim.sub;
 insert into auth.users (id, email, raw_user_meta_data) values (tst.co_id('839', '17'), 'co83917@t.test', '{"full_name":"T839 sub"}');
 insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('839', '01'), tst.co_id('839', '17'), 'subcontractor', 'active');
@@ -33189,21 +33233,43 @@ select tst.co_as('839', '11'); set role authenticated;
 select tst.fails(format($q$insert into public.history_entries (company_id, entity_type, entity_id, kind, actor_type) values (%L, 'job', %L, 'viewed', 'system')$q$, tst.co_id('839', '01'), tst.co_id('839', '31')), 'T839 the owner adds no row');
 select tst.fails('update public.history_entries set at = now()', 'T839 the owner changes no row');
 select tst.fails('delete from public.history_entries', 'T839 the owner deletes no row');
+select tst.fails('select was from public.history_entries', 'T839 the server''s own copy is not read');
+select tst.fails('select last from public.history_entries', 'T839 the server''s own copy is not read (2)');
 reset role;
 select tst.ok(not has_table_privilege('anon', 'public.history_entries', 'select'), 'T839 nobody signed in reads nothing');
 select tst.ok(not has_function_privilege(r, p.oid, 'execute'), format('T839 %s does not call %s', r, p.proname))
   from unnest(array['anon', 'authenticated']) r, pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname like 'history\_%' or p.proname like 'tg\_history\_%');
 
+-- signed on the spot: the app sends first, then signs — no «sent again» before the signature
+select tst.co_as('839', '12'); set role authenticated;
+select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
+select tst.ok(jsonb_array_length(tst.t839_h('estimate', '61', 'resent')) = 2, 'T839 sent again just now');
+reset role;
+select set_config('app.signing_estimate', tst.co_id('839', '61')::text, true) is not null as t839_s \gset
+insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id)
+values (tst.co_id('839', '01'), 'estimate', tst.co_id('839', '61'), 'viewed', 'awaiting_countersign', 'user', tst.co_id('839', '12'));
+select set_config('app.signing_estimate', '', true) is not null as t839_s \gset
+select tst.ok(jsonb_array_length(tst.t839_h('estimate', '61', 'resent')) = 1, 'T839 …and signed on the same phone: the sending was a step of the signing');
+-- a draft with an open row, for the next one
+insert into public.estimates (id, company_id, customer_id, property_id, title, created_by) values (tst.co_id('839', '81'), tst.co_id('839', '01'), tst.co_id('839', '21'), tst.co_id('839', '22'), 'Draft', tst.co_id('839', '15'));
+insert into public.estimate_versions (id, company_id, estimate_id, version_no, totals, calc_inputs) values (tst.co_id('839', '82'), tst.co_id('839', '01'), tst.co_id('839', '81'), 1, '{"total": 100}', '{"mark": 1}');
+update public.estimates set current_version_id = tst.co_id('839', '82') where id = tst.co_id('839', '81');
+select tst.co_as('839', '12'); set role authenticated;
+update public.estimates set title = 'Draft two' where id = tst.co_id('839', '81');
+select tst.ok(tst.t839_one('estimate', '81', false, 'title') = 'Draft>Draft two', 'T839 a draft renamed');
+reset role;
 -- С13: the history breaks — the records are saved all the same
 create function tst.t839_boom() returns trigger language plpgsql as $$ begin raise exception 'history is down'; end $$;
 create trigger t00_boom before insert or update on public.history_entries for each row execute function tst.t839_boom();
 set local client_min_messages = error;
 select tst.co_as('839', '12'); set role authenticated;
+select public.send_estimate(tst.co_id('839', '81')) is not null as t839_sent \gset
 update public.customers set display_name = 'Saved anyway' where id = tst.co_id('839', '21');
 select tst.t839_save('Saved anyway', 71000, 2, 'boom');
 select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
 reset role; reset request.jwt.claim.sub;
 update public.estimates set viewed_count = viewed_count + 1 where id = tst.co_id('839', '61');
+select tst.ok((select status from public.estimates where id = tst.co_id('839', '81')) = 'sent', 'T839 С13 the first sending goes too, with an open row');
 select tst.ok((select display_name from public.customers where id = tst.co_id('839', '21')) = 'Saved anyway' and (select title from public.estimates where id = tst.co_id('839', '61')) = 'Saved anyway', 'T839 С13 no history — the client and the estimate are saved');
 rollback;
 \echo 'T839 the history of a record: changed, opened, sent again, who reads it ok'
