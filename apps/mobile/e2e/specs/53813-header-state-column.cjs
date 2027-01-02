@@ -24,7 +24,8 @@ exports.run = async (h) => {
       const head = [...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent);
       const b = box.getBoundingClientRect();
       const mid = (b.left + b.right) / 2;
-      const buttons = [...head.querySelectorAll('[role="button"], button')].filter((n) => !box.contains(n) && n !== box && n.getClientRects().length).map((n) => n.getBoundingClientRect());
+      // the buttons beside the line: those in its row (#5571: a draft's «?» stands by the title, above it)
+      const buttons = [...head.querySelectorAll('[role="button"], button')].filter((n) => !box.contains(n) && n !== box && n.getClientRects().length).map((n) => n.getBoundingClientRect()).filter((r) => r.bottom > b.top + 1 && r.top < b.bottom - 1);
       const left = Math.max(0, ...buttons.filter((r) => r.right <= mid).map((r) => r.right));
       const right = Math.min(window.innerWidth, ...buttons.filter((r) => r.left >= mid).map((r) => r.left));
       // what is drawn: on the box's one line (a part with no room is on a line below it, cut away)

@@ -53,6 +53,6 @@ exports.run = async (h) => {
 
   // the press makes it
   await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await p.waitForURL((u) => /^\/estimate\/(?!new$)[^/]+$/.test(u.pathname), { timeout: 8000 }); // a draft opens on its own address (#5571)
   await p.waitForFunction(([k, m]) => ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.estimates ?? []).some((e) => (e.doc?.options ?? []).some((o) => o.lines.some((l) => l.source && l.source.measurementId === m))), [DB_KEY, mid], { timeout: 8000 });
 };

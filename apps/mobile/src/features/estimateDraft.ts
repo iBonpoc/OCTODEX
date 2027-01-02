@@ -207,7 +207,14 @@ export const readDrafts = (key: string, s: Pick<Kv, "getItem"> = AsyncStorage as
   s.getItem(key).then((raw) => (raw ? cleanDrafts(JSON.parse(raw)) : [])).catch(() => []);
 let waiting: (() => Promise<unknown>)[] = [];
 /** #5461: an editor is on this phone's screen or under it — an untouched one keeps no draft, and its «Готово» is checked against the version it opened on */
-export const isEditorOpen = () => openEditors > 0;
+export const isEditorOpen = () => openEditors > [...resting].filter((f) => f()).length;
+/** #5571: a draft's own screen is its editor: while nothing typed waits on it and no line or field of it is in hand, it reads as the card it took the place of —
+ *  the app may count the draft again, the screen shows the version of now (`follow`) */
+const resting = new Set<() => boolean>();
+export function draftRests(atRest: () => boolean): () => void {
+  resting.add(atRest);
+  return () => void resting.delete(atRest);
+}
 /** an estimate editor is open (it owns the drafts list until it closes) */
 export function markEditorOpen(): () => void {
   openEditors += 1;
