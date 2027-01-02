@@ -13,7 +13,7 @@ import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { partOfKey } from "./colourLines";
 import { gutterData } from "./data";
-import { colourMarks, KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { colourMarks, KEY, KEYS_MAX, keysIn, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
@@ -116,7 +116,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     const x = sectionOf(out, id);
     if (!x) continue;
     if (waits.has(id)) {
-      const mine = asRemembered(x, sectionOf(o0, id), lines.filter(off), id);
+      const mine = asRemembered(x, (o0.sections as ModuleSection[] | undefined)?.find((s) => s.id === x.id), lines, id);
       out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
       continue;
     }
@@ -129,7 +129,8 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   if (putBack.length) out = rememberServices(out, undefined, putBack);
   return out;
 }
-/** #5700: a part (in any colour) that is there before and after has another quantity: its feet went into another line, or came out of one */
+/** #5700: a part (in any colour) that is there before and after has another quantity: it may have gone into another line, or come out of one — the
+ *  measurement waits then, a colour too (the sum is right either way) */
 function moved(old: readonly Ours[], next: readonly Ours[]): boolean {
   const sums = (ls: readonly Ours[]) => {
     const m = new Map<string, number>();
@@ -141,12 +142,15 @@ function moved(old: readonly Ours[], next: readonly Ours[]): boolean {
 }
 type Marked = ModuleSection & { w?: unknown };
 /** #5700: the section of a measurement that waits: its memory of before; what is of the services (they do not wait with it) is of now */
-function asRemembered(x: ModuleSection, was: ModuleSection | undefined, services: readonly ModuleLine[], id: string): ModuleSection {
+function asRemembered(x: ModuleSection, was: ModuleSection | undefined, lines: readonly ModuleLine[], id: string): ModuleSection {
   const { keys: _k, pins: _p, hq: _h, colours: _c, w: _w, cw: _cw, rules: _r, ...now } = x as Marked;
-  if (!was) return now;
+  // it remembered no parts (an older build): they are the lines it has — one deleted from now on does not come back
+  const had = [...keysIn(lines, id)];
+  if (!was) return { ...now, keys: had };
+  const services = lines.filter((l) => isOurs(l) && isServiceKey(l.source.key));
   const { keys, pins, hq, colours, w, cw, rules } = was as Marked;
   const all = (a: unknown, b: readonly string[]) => (Array.isArray(a) ? [...new Set([...(a as string[]), ...b])].slice(0, KEYS_MAX) : a);
-  const mine = { keys: keys === undefined ? undefined : [...new Set([...keysOf(was).filter((k) => !isServiceKey(k)), ...keysOf(x).filter((k) => isServiceKey(k))])], pins, hq, colours, w: all(w, writtenMarks(services, id)), cw: all(cw, colourMarks(services, id)), rules };
+  const mine = { keys: keys === undefined ? had : [...new Set([...keysOf(was).filter((k) => !isServiceKey(k)), ...keysOf(x).filter((k) => isServiceKey(k))])], pins, hq, colours, w: all(w, writtenMarks(services, id)), cw: all(cw, colourMarks(services, id)), rules };
   return { ...now, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)) };
 }
 type Option = EstimateDoc["options"][number];

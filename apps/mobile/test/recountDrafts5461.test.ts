@@ -636,6 +636,36 @@ describe("#5700: another size beside a part with no price, counted by itself", (
     expect([now.quantity, now.unitPriceCents]).toEqual([priced.quantity, h.store.db.catalog.find((c) => c.id === priced.catalogItemId)!.priceCents]);
     again(h, "waits");
   });
+  it("С3: a draft of an older build, its section with no memory, or no section: a line deleted while it waits does not come back with the price", () => {
+    for (const memory of ["none", "no keys"]) {
+      const h = start([five]), list0 = h.store.db.catalog;
+      h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, sections: (memory === "none" ? undefined : o.sections?.map((x) => { const { keys: _k, w: _w, cw: _c, colours: _o, pins: _p, hq: _h, rules: _r, ...y } = x as unknown as Record<string, unknown>; return y; })) as never, lines: o.lines.map((l) => { const { sectionId, ...y } = l; return memory === "none" ? y : { ...y, sectionId }; }) as CustomLine[] })) } }));
+      old(h);
+      capOff(h, "6");
+      draw(h, [six]);
+      recountDraft(h.store, none);
+      expect(gutter(h), memory).toEqual([["5", "30", 1234]]);
+      again(h, memory);
+      const work = h.lines().find((l) => l.source!.key.includes("work=install"))!.source!.key;
+      h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.filter((l) => (l as ModuleLine).source?.key !== work) })) } }));
+      h.change((d) => ({ ...d, catalog: list0 }));
+      recountDraft(h.store, none);
+      expect(gutter(h), memory).toEqual([["6", "30", 1234]]);
+      expect(h.lines().some((l) => l.source!.key === work), memory).toBe(false);
+      again(h, `${memory}, priced`);
+    }
+  });
+  it("С4: two options — each waits whole", () => {
+    const h = start([five]);
+    h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.flatMap((o) => [o, { ...structuredClone(o), id: "better", name: "Better", lines: structuredClone(o.lines).map((l) => ({ ...l, id: `b-${l.id}` })) }]) } }));
+    const was = h.est().doc!.options.map((o) => o.lines.map((l) => [l.id, l.quantity, l.unitPriceCents]));
+    old(h);
+    capOff(h, "6");
+    draw(h, [six]);
+    recountDraft(h.store, none);
+    expect(h.est().doc!.options.map((o) => o.lines.map((l) => [l.id, l.quantity, l.unitPriceCents]))).toEqual(was);
+    again(h, "two options");
+  });
 });
 describe("#5590: an expense the person put in the place of a line of the drawing", () => {
   it("by itself — a new rule, a price that came, the cost of another item: the expense stays, no word of new prices; its quantity is the drawing's", () => {
