@@ -1,0 +1,11 @@
+tabbar	меню	Нижнее меню телефона	nav/TabBar.tsx:34
+moregroups	меню	Ещё: группы пунктов («Документы», «Деньги» и другие)	app/(tabs)/more.tsx:142
+account	раздел настроек	Профиль и настройки · блок «Аккаунт» (обновить данные, выйти, создать ещё компанию)	app/settings/profile.tsx:67
+about	раздел настроек	Профиль и настройки · блок «О приложении»	app/settings/index.tsx:110
+terms	раздел настроек	Сметы и оплата · блок «Условия для клиента»	app/company/[section].tsx:400
+invoicedue	раздел настроек	Сметы и оплата · «Срок оплаты счёта»	app/company/[section].tsx:408
+schtz	раздел настроек	Расписание (настройки) · часовой пояс	app/company/schedule.tsx:79
+schhours	раздел настроек	Расписание (настройки) · рабочие часы по дням недели	app/company/schedule.tsx:91
+schdur	раздел настроек	Расписание (настройки) · длительность по умолчанию	app/company/schedule.tsx:119
+schstep	раздел настроек	Расписание (настройки) · шаг времени	app/company/schedule.tsx:127
+schwindow	раздел настроек	Расписание (настройки) · окно прибытия	app/company/schedule.tsx:132

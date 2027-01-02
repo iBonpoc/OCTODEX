@@ -637,3 +637,14 @@
 С,ui/templates/ListScreen.tsx,С244
 С,ui/templates/ModulePage.tsx,С245
 С,ui/templates/OverviewScreen.tsx,С246
+Ф,tabbar,Ф1
+Ф,moregroups,Ф2
+Ф,account,Ф3
+Ф,about,Ф4
+Ф,terms,Ф5
+Ф,invoicedue,Ф6
+Ф,schtz,Ф7
+Ф,schhours,Ф8
+Ф,schdur,Ф9
+Ф,schstep,Ф10
+Ф,schwindow,Ф11

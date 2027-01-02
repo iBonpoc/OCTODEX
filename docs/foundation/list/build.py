@@ -123,6 +123,9 @@ for w in sorted(ent):
 # --- состояния: тосты, пусто, ошибки — по файлу
 st=collections.Counter(re.match(r'(.+\.tsx?):',x[A])[1] for x in {y[A]:y for y in ix}.values() if x['раздел'].startswith('states') and re.match(r'.+\.tsx?:\d+$',x[A]) and x[A] not in used)
 for f,n in sorted(st.items()): add(nid('С',f),'состояния файла',f'тосты, пусто, ошибки, подсказки: {n}',f,'есть','есть','не сверяли','')
+# --- чего в списке не нашлось по замечаниям основателя: src/founder.tsv (ключ, вид, название, где) — номера Ф в ids.csv
+for l in (rd('founder.tsv').split('\n') if os.path.exists(SRC+'founder.tsv') else []):
+    if l.strip(): key,kind,name,where=l.split('\t');add(nid('Ф',key),kind,name,where,'не сверяли','не сверяли','не сверяли')
 # --- сохранить прежние отметки
 old={}
 if os.path.exists(HERE+'list.csv'): old={r['№']:r for r in csv.DictReader(open(HERE+'list.csv'))}
