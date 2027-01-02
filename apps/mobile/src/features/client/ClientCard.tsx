@@ -364,7 +364,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
-      <ClientOverview c={c} f={f} onSection={onSection} onRoute={route} />
+      <ClientOverview c={c} f={f} onSection={onSection} onRoute={route} onAddPhone={() => { setAddFocus("phone"); setSheet("people"); }} />
     );
   // the header's status: «◷ Активный» (DS) — not «Клиент» on a client's own card; the others say their own word
   // #4692: the bottom bar on a phone — why this step (hint), Call · Text · Route of the client, the one step
@@ -384,7 +384,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason && step?.kind !== "pay" ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",

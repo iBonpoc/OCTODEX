@@ -74,7 +74,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   const status = !linkedAny ? { name: "neutral" as const, label: "Без клиента", draft: true }
     : v.changed || v.engineChanged ? { name: "warn" as const, label: "Изменён после сметы" }
     : v.estimate ? undefined
-    : { name: "neutral" as const, label: "Без сметы", draft: true };
+    : store.role === "tech" ? undefined : { name: "neutral" as const, label: "Без сметы", draft: true };
   const mday = m.updatedAt ? day(m.updatedAt).replace(/^[^,]+, /, "") : "";
   // what changed since the estimate — in «⌄» (one line of state on top, not a row of chips)
   const flags = [

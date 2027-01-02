@@ -164,7 +164,8 @@ function shortRow<R extends { subtitle?: string; lines?: { text: string }[] }>(r
 
 /* ============================== Обзор ============================== */
 
-export function ClientOverview({ c, f, onSection, onRoute, places }: {
+export function ClientOverview({ c, f, onSection, onRoute, places, onAddPhone }: {
+  onAddPhone?: () => void;
   /** #5124: the addresses stand in the card's «⌄», not here; the 1280 panel has no «⌄» and keeps them */
   places?: boolean;
   c: Customer;
@@ -214,13 +215,19 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
   return (
     <View style={{ gap: space[4] }} testID="client-overview">
       {plate}
+      {office && f.state !== "noService" && f.state !== "archived" && (!c.phone && !peopleOf(c).some((p) => p.phones.length) || !r.properties.length) ? (
+        <ListGroup separate title="Чего не хватает" testID="client-missing">
+          {!c.phone && !peopleOf(c).some((p) => p.phones.length) ? <GroupRow testID="client-missing-phone" lead={{ icon: "plus" }} title="Телефон" onPress={onAddPhone} /> : null}
+          {!r.properties.length && addProperty ? <GroupRow testID="client-missing-address" lead={{ icon: "plus" }} title="Адрес" onPress={addProperty} /> : null}
+        </ListGroup>
+      ) : null}
       <ListGroup separate testID="client-pinned">
         {pinned.map((x) => (
           <GroupRow key={x.id} testID={`client-pinned-${x.id}`} lead={{ icon: "pushpin" }} title={x.body} wrap onPress={() => onSection("log")} />
         ))}
       </ListGroup>
       {/* #3060: every record is its own frame (#3017, #3022) */}
-      <GroupedList testID="client-top">
+      {needStep.length || ahead.length || open.rows.length || lead ? <GroupedList testID="client-top">
         <ListGroup separate title={t("today.attention")} testID="client-need-step">
           {needStep.map((v) => visitRow(v, `client-need-step-${v.id}`, true))}
         </ListGroup>
@@ -255,7 +262,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
             />
           ) : null}
         </ListGroup>
-      </GroupedList>
+      </GroupedList> : null}
       <ClientDupCards c={c} />
       {debt && places ? (
         <GroupedList>
@@ -466,7 +473,7 @@ export function ClientWork({ c, f, measure }: { c: Customer; f: ClientFacts; mea
   return (
     <View style={{ gap: space[4] }} testID="client-work">
       {r.jobs.length === 0 && r.leads.length === 0 && !f.visits.length ? <Empty icon="wrench" title={t("client.empty.jobs")} hint={t("proto.client.noJobsHint")} /> : null}
-      {planner && !live.length && canServe(db, c.id) ? <ActionRow testID="client-visit-plan" label={t("c3072.plan")} icon="plusCircle" onPress={newJob} /> : null}
+      {false as boolean ? <ActionRow testID="client-visit-plan" label={t("c3072.plan")} icon="plusCircle" onPress={newJob} /> : null}
       <GroupedList>
         <ListGroup separate title={t("today.attention")} count={needStep.length || undefined} testID="client-visits-need-step">
           {needStep.map((v) => visitRowOf(v, `client-visit-${v.id}`, true))}
