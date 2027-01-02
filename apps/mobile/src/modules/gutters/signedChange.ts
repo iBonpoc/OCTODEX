@@ -3,18 +3,18 @@
  * engine: the drawing is counted before the edit and after it, by the rules version the estimate's lines were written with. Unlike #5517 it is known which
  * one went, so nothing is guessed. The prices and the money are the core's (features/changeOrder/signedChange.ts). Pure: the drawing is not changed.
  */
-import { computeGutterParts, dec } from "@octo/estimating-engine";
+import { computeGutterParts, dec, type PartQty } from "@octo/estimating-engine";
 import type { DB, Estimate, ID } from "@/data/types";
 import { docLanguageFor } from "@/data/people";
 import { agreedThings, signedChangeDoc, type SignedChangeDoc, type SignedEdit, type SignedPart } from "@/features/changeOrder/signedChange";
 import { tFor } from "@/i18n/translate";
 import { drawingSigned } from "./canvas/readDrawing";
-import { withChoiceOf } from "./canvas/undecided";
+import { dsOpen, runOpen, withChoiceOf } from "./canvas/undecided";
 import type { GutterData } from "./data";
 import { isRemovalKey, linesFromParts, linesOfAll, type LineSource } from "./estimate";
 import { linesVersion } from "./estimateVersion";
 import { toMeasurement, type Drawing } from "./geometry";
-import { partName } from "./prices";
+import { matchKey, partName } from "./prices";
 import { chosenEstimate, signedRevision } from "./purchase";
 import { readLenFormat, readRules, rulesOfVersion } from "./settings";
 import { uuidV5 } from "./uuid5";
@@ -33,6 +33,42 @@ export interface GutterSignedChange extends SignedChangeDoc {
 
 const idsOf = (d: Drawing) => [...d.runs, ...d.downspouts].map((x) => x.id);
 const without = (d: Drawing, ids: ReadonlySet<ID>): Drawing => ({ ...d, runs: d.runs.filter((r) => !ids.has(r.id)), downspouts: d.downspouts.filter((x) => !ids.has(x.id) && !ids.has(x.runId)) });
+/**
+ * #5701 (the founder 01.01: «цвет у гаттерса это спецификация только… у него цена одинаковая»): another colour of what the client signed is nothing to agree on, and
+ * its money is the signed line's. Two steps, both only for the count — the drawing and what is ordered from the supplier are in the colours of now:
+ * - a gutter or a downspout that was signed is counted in its signed colour (two colours may be signed at two prices);
+ * - a part in a colour that is in no line of the estimate goes by the line of the same part in another colour (`asAgreed`): one drawn since, one signed
+ *   while its colour was not chosen, and everything when the signed drawing is not on this phone.
+ */
+function inColoursOf(d: Drawing, was: Drawing | undefined): Drawing {
+  if (!was) return d;
+  type Paint = { material?: string; color?: string; finish?: string };
+  const paint = new Map<ID, Paint>();
+  for (const r of was.runs) if (!runOpen(r.attrs).includes("color")) paint.set(r.id, r.attrs);
+  for (const x of was.downspouts) if (!dsOpen(x).includes("color")) paint.set(x.id, x);
+  const as = <A extends Paint>(a: A, id: ID): A => {
+    const p = paint.get(id);
+    // (another metal is another part: its colour is its own)
+    if (!p || p.material !== a.material || (p.color === a.color && p.finish === a.finish)) return a;
+    const { color: _c, finish: _f, ...rest } = a;
+    return { ...rest, ...(p.color !== undefined ? { color: p.color } : {}), ...(p.finish !== undefined ? { finish: p.finish } : {}) } as A;
+  };
+  return { ...d, runs: d.runs.map((r) => ({ ...r, attrs: as(r.attrs, r.id) })), downspouts: d.downspouts.map((x) => as(x, x.id)) };
+}
+const PAINT = ["color", "finish"];
+const noPaint = (key: string) => key.split("|").filter((x) => !PAINT.some((k) => x.startsWith(`${k}=`))).join("|");
+/** `keys` — the lines a part may go by, the first of its part wins. Bare metal («mill») is one of the colours a gutter is offered in: no other part either */
+function asAgreed(parts: readonly PartQty[], keys: readonly string[]): PartQty[] {
+  const has = new Set(keys), line = new Map<string, string>();
+  for (const k of keys) if (!line.has(noPaint(k))) line.set(noPaint(k), k);
+  return parts.map((p) => {
+    const key = matchKey(p), to = has.has(key) ? undefined : line.get(noPaint(key));
+    if (!to) return p;
+    const { color: _c, finish: _f, ...attrs } = p.attrs;
+    for (const x of to.split("|")) for (const k of PAINT) if (x.startsWith(`${k}=`)) attrs[k] = x.slice(k.length + 1);
+    return { ...p, attrs };
+  });
+}
 const NS = "0f0f3b0e-5522-4c51-9a51-000000005522";
 
 /**
@@ -47,10 +83,20 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
   const t = tFor(docLanguageFor(db, { customerId: job.customerId })), fmt = readLenFormat((settings as { lenFormat?: unknown } | undefined)?.lenFormat);
   const g = (db.moduleData?.gutters as Partial<GutterData> | undefined) ?? {};
   const edit: SignedEdit = { module: KEY, parts: [], out: [], in: [] };
+  const lines = (est.doc?.options.find((x) => x.id === est.approval?.optionId) ?? est.doc!.options[0]!).lines;
   let drifted = false;
-  for (const { measurementId: of, before, now } of edits) {
+  for (const { measurementId: of, before: before0, now: now0 } of edits) {
+    const rev = signedRevision(g, written, of), signed0 = rev && drawingSigned(rev);
+    const before = inColoursOf(before0, signed0), now = inColoursOf(now0, signed0);
     const version = linesVersion(written, of), over = rulesOfVersion(settings, version ?? 0), ver = String(version ?? 0);
-    const partsOf = (d: Drawing) => (d.runs.length ? computeGutterParts(toMeasurement(d, { method }), over).parts : []);
+    const counted = (d: Drawing) => (d.runs.length ? computeGutterParts(toMeasurement(d, { method }), over).parts : []);
+    // the lines a part in a new colour may go by: what the client took, what he agreed to since, an extra he did not take, and a part that was drawn then and has no line
+    const mine = (taken: boolean) => lines.filter((l) => taken === (!l.optional || (est.approval?.addonIds ?? []).includes(l.id))).map((l) => l.source as Partial<LineSource> | undefined)
+      .flatMap((x) => (x?.module === KEY && x.measurementId === of && x.key && !x.gone ? [x.key] : []));
+    const since = (db.changeOrders ?? []).filter((c) => c.jobId === jobId && c.status === "approved").flatMap((c) => c.lines).flatMap((l) => (l.made?.role === "part" && l.made.module === KEY && l.made.of === of ? [l.made.key] : []));
+    const own = [...mine(true), ...since, ...mine(false)], parts0 = new Set(own.map(noPaint));
+    const keys = [...own, ...(signed0 ? counted(withChoiceOf(signed0, now)).map(matchKey).filter((k) => !parts0.has(noPaint(k))) : [])];
+    const partsOf = (d: Drawing) => asAgreed(counted(d), keys);
     const count = (d: Drawing) => new Map(linesOfAll(partsOf(d), [], () => "", () => "", undefined, undefined, undefined, ver).map((l) => [l.source!.key, dec(l.quantity)]));
     const same = (a: ReturnType<typeof count>, b: ReturnType<typeof count>) => [...new Set([...a.keys(), ...b.keys()])].every((k) => (a.get(k) ?? dec(0)).eq(b.get(k) ?? 0));
     const was = new Set(idsOf(before)), is = new Set(idsOf(now));
@@ -61,7 +107,7 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
     const a = count(before), b = count(now);
 
     // the signed drawing: does it still give what was signed, and is the one before the edit still it
-    const rev = signedRevision(g, written, of), signed = rev && withChoiceOf(drawingSigned(rev), before), s = signed && count(signed);
+    const signed = signed0 && withChoiceOf(signed0, before), s = signed && count(signed);
     if (signed) drifted ||= !same(count(without(before, agreed.in)), count(without(signed, agreed.out)));
 
     // whose the difference is, one after another: added things go, signed ones go, what stays is changed, signed ones come back, added ones come back, new ones come
@@ -80,7 +126,6 @@ export function gutterSignedChange(db: DB, jobId: ID, edits: readonly DrawingEdi
     for (const id of gone.signed) still.out.add(id);
     for (const id of [...come.again, ...come.fresh]) still.in.add(id);
     const asSigned = !still.in.size && !still.out.size;
-    const lines = (est.doc?.options.find((x) => x.id === est.approval?.optionId) ?? est.doc!.options[0]!).lines;
     const wrote = new Map<string, Map<string, ReturnType<typeof dec>>>();
     // (a copy of a line has the same `source`: the part was counted once)
     for (const l of lines) {

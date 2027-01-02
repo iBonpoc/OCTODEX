@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { type CustomSettings } from "@octo/estimating-engine";
 import type { CatalogItem, ChangeOrder, ChangeOrderLine, DB, Estimate } from "../src/data/types";
 import { boughtAlready } from "../src/features/changeOrder/signedChange";
+import { toElements } from "../src/modules/gutters/canvas/model";
 import { type Drawing } from "../src/modules/gutters/geometry";
 import { gutterSignedChange, type DrawingEdit } from "../src/modules/gutters/signedChange";
 import { drain, house, less, NINE, catalogOf, CATALOG, make, key, word, TAX, NO_LABOR, TEN, world, edit, D3, said, run, agree, total, type Got } from "./support/signedHouse";
@@ -147,6 +148,59 @@ describe("unit:gutterSignedChange5522 — several, added, again", () => {
     expect(g.lines[0]!.made).toMatchObject({ out: ["d3"], in: ["d9"] });
     const other = less(house(10, { 9: drain }), "d3"), o = run(world(), [edit(other)]);
     expect(said(o)).toMatchObject({ elbow: [-1, 900] });
+  });
+  it("#5701: another colour after the signature is no change for the client (the founder 01.01: the colour is only a specification) — alone no document, beside a real change only that one, at the signed price", () => {
+    const paint = (d: Drawing, color: string, on: (id: string) => boolean = () => true): Drawing => ({ ...d, runs: d.runs.map((r) => (on(r.id) ? { ...r, attrs: { ...r.attrs, color } } : r)), downspouts: d.downspouts.map((x) => (on(x.id) ? { ...x, color } : x)) }) as Drawing;
+    const typed = world({ settings: { tax: TAX }, lines: make(NINE).map((l) => (/part=gutter\|/.test(`${key(l)}|`) ? { ...l, unitPriceCents: 5000 } : l)) });
+    for (const on of [undefined, (id: string) => ["r1", "r2", "d1"].includes(id)]) for (const color of ["brown", "black"]) {
+      expect(gutterSignedChange(typed, "J", [edit(paint(NINE, color, on))])).toBeNull();
+      // taken off as well: what it was without the colour, to the cent, nothing to look at
+      const plain = run(typed, D3), g = run(typed, [edit(paint(less(NINE, "d3"), color, on))]);
+      expect([g.amountCents, g.taxCents, g.checks, g.left, g.ready, g.drifted]).toEqual([plain.amountCents, plain.taxCents, plain.checks, plain.left, plain.ready, plain.drifted]);
+      // changed before this edit, without the client: not the signed drawing's change either
+      const later = run(typed, [edit(paint(less(NINE, "d3"), color, on), paint(NINE, color, on))]);
+      expect([later.amountCents, later.drifted]).toEqual([plain.amountCents, false]);
+      // longer and of another colour: the signed line's price
+      const long = (d: Drawing): Drawing => ({ ...d, runs: d.runs.map((r) => (r.id === "r1" ? { ...r, b: [600, 600] } : r)) }) as Drawing;
+      const longer = run(typed, [edit(paint(long(NINE), color, on))]);
+      expect(longer.lines.filter((l) => l.unit === "ft" && Math.abs(l.unitPriceCents) === 5000).map((l) => Number(l.quantity))).toEqual([10]);
+      expect(longer.amountCents).toBe(run(typed, [edit(long(NINE))]).amountCents);
+    }
+    // the signed drawing is not on this phone: by the signed lines — now and at the next edit
+    const gone = { ...typed, moduleData: world({ revisions: false }).moduleData! }, brown = paint(NINE, "brown");
+    expect(gutterSignedChange(gone, "J", [edit(brown)])).toBeNull();
+    expect(run(gone, [edit(less(brown, "d3"), brown)]).amountCents).toBe(run(gone, D3).amountCents);
+  });
+  it("#5701: what is drawn since is of the new colour and at the signed price; agreed, in a third colour and taken off — the same back", () => {
+    const paint = (d: Drawing, color: string, on: (id: string) => boolean = () => true): Drawing => ({ ...d, runs: d.runs.map((r) => (on(r.id) ? { ...r, attrs: { ...r.attrs, color } } : r)), downspouts: d.downspouts.map((x) => (on(x.id) ? { ...x, color } : x)) }) as Drawing;
+    const db = world(), ten = house(10), white = run(db, [edit(ten)]), brown = paint(ten, "brown"), added = run(db, [edit(brown, paint(NINE, "brown"))]);
+    expect(white.amountCents).toBe(14800);
+    expect([added.amountCents, added.checks, added.ready]).toEqual([white.amountCents, white.checks, white.ready]);
+    const after = agree(db, added), black = paint(ten, "black", (id) => id === "d9");
+    expect(gutterSignedChange(after, "J", [edit(black, brown)])).toBeNull();
+    expect(run(after, [edit(less(black, "d9"), black)]).amountCents).toBe(-14800);
+    // an extra in a third colour the client did not take is nobody's price, wherever it stands; a part with no line has none in another colour either
+    const extra = make(NINE).map((l) => ({ ...l, id: `x-${l.id}`, optional: true, unitPriceCents: 1, source: { ...l.source!, key: l.source!.key.replace(/color=[^|]*/, "color=gray") } }));
+    const own = make(NINE);
+    for (const ls of [[...extra, ...own], [...own, ...extra]]) expect(run(world({ lines: ls as never }), [edit(brown, paint(NINE, "brown"))]).amountCents).toBe(14800);
+    const noElbow = world({ lines: own.filter((l) => !/part=elbow/.test(key(l))) });
+    expect(run(noElbow, [edit(brown, paint(NINE, "brown"))]).amountCents).toBe(run(noElbow, [edit(ten)]).amountCents);
+    // the signed one taken off and back in another colour
+    const off = agree(db, run(db, D3));
+    expect(run(off, [edit(paint(NINE, "brown", (id) => id === "d3"), less(NINE, "d3"))]).amountCents).toBe(14800);
+    // signed while the colour was not chosen: the choice is no change
+    const open = { ...NINE, runs: NINE.runs.map((r) => ({ ...r, attrs: { ...r.attrs, tbd: "color" } })), downspouts: NINE.downspouts.map((x) => ({ ...x, tbd: "color" })) } as Drawing;
+    const was = world({ lines: make(open), signed: { m: open } });
+    const sums = ["white", "brown"].map((color) => {
+      const chosen = paint(NINE, color), saved = { ...was, moduleData: { gutters: { ...(was.moduleData!.gutters as object), elements: toElements(chosen, "m") } } } as unknown as DB;
+      expect(gutterSignedChange(saved, "J", [edit(chosen, open)]), color).toBeNull();
+      return run(saved, [edit(less(chosen, "d3"), chosen)]).amountCents;
+    });
+    expect(sums[0]).toBeLessThan(0);
+    expect(sums[1]).toBe(sums[0]);
+    // another metal is another part: as before this rule
+    const copper = { ...NINE, downspouts: NINE.downspouts.map((x) => (x.id === "d3" ? { ...x, material: "copper", color: undefined, finish: "natural" } : x)) } as Drawing;
+    expect(run(db, [edit(copper)]).lines.length).toBeGreaterThan(0);
   });
   it("С17: moved, the quantities are the same — no document", () => {
     const moved: Drawing = { ...NINE, downspouts: NINE.downspouts.map((x) => (x.id === "d3" ? { ...x, atIn: 90 } : x)) };

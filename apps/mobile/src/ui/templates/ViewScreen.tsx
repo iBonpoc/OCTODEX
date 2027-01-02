@@ -11,6 +11,7 @@ import { layout, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { FullscreenOverlay } from "../overlays";
 import { Background, Card } from "../surfaces";
+import { sheetTakesBack } from "../sheetBackHold";
 import { SheetHead } from "./screenHeader";
 
 export function ViewScreen({ visible, title, sub, onClose, testID, preview, children }: { /** not said in the showcase frame */ visible?: boolean; title: string; sub?: string; onClose: () => void; testID: string; /** the showcase frame instead of the full screen */ preview?: boolean; children: ReactNode }) {
@@ -18,7 +19,9 @@ export function ViewScreen({ visible, title, sub, onClose, testID, preview, chil
   const insets = useSafeAreaInsets();
   // the screen under the window is not removed while it is open: that «back» closes the window (the same hold as a form's, ./useLeaveGuard)
   const focused = useIsFocused();
-  usePreventRemove(!!visible && focused && !preview, () => onClose());
+  usePreventRemove(!!visible && focused && !preview, ({ data }) => {
+    if (!sheetTakesBack(data.action)) onClose(); // #5674: a sheet with typed input over the window asks first
+  });
   const column = { width: "100%" as const, maxWidth: layout.formMax, alignSelf: "center" as const };
   const head = <SheetHead title={title} sub={sub} onClose={onClose} closeLabel={t("common.close")} />;
   if (preview)
