@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Шесть карточек GoRix словами</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"><style>
+:root{color-scheme:light dark;--bg:light-dark(#D6D7D1,#26282C);--ink:light-dark(#17181B,#EEEFF1);--mut:light-dark(#42454B,#B3B6BE);--surf:light-dark(#E3E4DE,#303237);--surf2:light-dark(#CDCEC8,#3A3C42);--line:light-dark(#B4B6AF,#4A4D54);--acc:#E2C15E;--on:#1C1A12;--link:light-dark(#5E4C0C,#E2C15E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,60px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+.alt{background:var(--surf)}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.07;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(25px,4vw,34px);line-height:1.15;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:4px}
+.hero{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.tower{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tower li{background:var(--surf2);border-radius:12px;padding:11px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.tower b{display:block;line-height:1.3}
+.tower span{color:var(--mut);font-size:15px;line-height:1.4}
+.yes{flex:none;background:var(--acc);color:var(--on)!important;font-weight:700;font-size:14px!important;border-radius:8px;padding:4px 10px;white-space:nowrap}
+.up{font-weight:600;margin:10px 0 0;font-size:15px}
+.ideas{margin-top:26px;display:grid;gap:22px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.ideas p{margin-bottom:6px}
+.src{font-size:15px}
+.step{display:grid;gap:4px 32px;padding:22px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0;padding-top:0}
+dl{margin:0;display:grid;gap:8px}
+dt{font-weight:600;font-size:15px;color:var(--mut)}
+dd{margin:0 0 4px;max-width:66ch}
+.ask{background:var(--acc);color:var(--on);border-radius:12px;padding:12px 14px;margin-top:6px;max-width:66ch}
+ol.tips{margin:0;padding-left:1.3em;display:grid;gap:16px}
+ol.tips li{max-width:66ch;padding-left:4px}
+ol.tips li::marker{font-weight:700}
+.now{background:var(--acc);color:var(--on)}
+.now p:last-child{margin:0}
+@media(min-width:820px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:48px}.step{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-weight:600}
+.two{display:grid;gap:28px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+ol.top{margin:0;padding-left:1.4em;display:grid;gap:8px;max-width:60ch}ol.top li::marker{font-weight:700}
+ul.ch{margin:0;padding-left:1.1em;display:grid;gap:10px;max-width:60ch}
+.btn{margin-top:22px;max-width:66ch}.q{padding:20px 0;border-top:1px solid rgba(28,26,18,.3)}.q:first-of-type{border:0}.q p:last-child{margin:0}
+</style></head><body>
+<section class="band"><div class="in"><h1>Что должно быть на шести карточках</h1>
+<p>Есть 3 вопроса, они в конце. Это слова, а не дизайн: что стоит на карточке и в каком порядке. Вид будет позже. В приложении пока ничего не меняли.</p>
+<p><b>У всех шести одинаково:</b> имя и состояние с датой, под ними клиент и адрес, потом что мешает, потом главное. Внизу звонок, SMS, маршрут и одна жёлтая кнопка. «⌄» у имени — только люди и телефоны. «⋯» — только редкое.</p>
+<nav><a href="#klient">Клиент</a><a href="#lid">Лид</a><a href="#zamer">Замер</a><a href="#smeta">Смета</a><a href="#rabota">Работа</a><a href="#schet">Счёт</a><a href="#voprosy">Вопросы</a></nav></div></section>
+<section class="band alt" id="klient"><div class="in"><h2>Клиент</h2><p><b>Кто это и что у него сейчас происходит?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Имя. Если людей несколько — кто решает и кто платит</li><li>Предупреждение: «не звонить после 18:00», собака</li><li>Ждёт ответа: когда написал и кнопка «Ответить»</li><li>Ближайший выезд и адрес</li><li>Открытые дела: заявка, смета, работа, счёт — каждое один раз</li><li>Долг, одной суммой</li><li>Записать: заметка или фото</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>Старого клиента можно будет записать на оценку сразу отсюда. Сейчас только через адрес.</li><li>Одна и та же сумма больше не стоит в четырёх местах.</li><li>«Назад» вернёт туда, откуда вы пришли, а не в список клиентов.</li><li>Фото и файлы — своей вкладкой, как у лида и работы.</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Сначала ответить, если человек ждёт. Потом ваш выезд сегодня. Потом деньги.</p></div></section>
+<section class="band" id="lid"><div class="in"><h2>Лид</h2><p><b>Кто это, что ему надо и что дальше?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Имя и сколько ждёт</li><li>Адрес</li><li>Что нужно: его словами, целиком, с фото</li><li>Что дальше: когда и кто. Не назначено — так и написано</li><li>Последний разговор</li><li>Замер и сметы</li><li>Откуда пришёл и кто ведёт</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>Клиент ответил вам в Thumbtack или по телефону — нажмёте «Уже ответил», и красное погаснет.</li><li>Запись на оценку простыми строками: когда, во сколько, кто едет, сколько времени, заметка. Перенос и отмена — такое же окно.</li><li>Внизу больше не появится «Выезжаю» от другой работы этого человека.</li><li>ZIP просим перед сметой, а не раньше первого звонка.</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Позвонить → записать на оценку → сделать смету → отправить → напомнить.</p></div></section>
+<section class="band alt" id="zamer"><div class="in"><h2>Замер</h2><p><b>Всё ли измерено и можно ли считать?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Чей дом и адрес</li><li>Чего не хватает, одной строкой</li><li>Чертёж</li><li>Итоги: сколько чего</li><li>Смета по нему и совпадает ли</li><li>Фото</li><li>Кто и чем мерил</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>Чертёж первым. Сейчас он ниже предупреждений и цены.</li><li>Смета появляется сама, как вы решили. Поменяли чертёж — видно «было» и «стало».</li><li>Нажали на замечание — попали прямо в это место чертежа.</li><li>«Цена-образец» ведёт туда, где поставить свою цену.</li><li>Мастер сможет сказать офису «готово». Сейчас ему нечем.</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Нарисовать → открыть смету → изменили после подписи: оформить изменение.</p></div></section>
+<section class="band" id="smeta"><div class="in"><h2>Смета</h2><p><b>Что предложили, за сколько и что с этим у клиента?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Название: «Отправлена вчера, открыл сегодня в 14:10»</li><li>Клиент и адрес</li><li>Сумма, депозит, до какого числа</li><li>Что мешает: нет цены, некуда отправить</li><li>Состав — как видит клиент</li><li>Подпись: кто и когда</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>Видно, открывал ли клиент смету.</li><li>После подписи выезды и счета живут в работе. На смете остаётся одна строка «Работа».</li><li>«Внести изменения» в подписанную — на виду, а не в трёх точках.</li><li>Подпись на месте — отдельный чистый экран: даёте телефон клиенту, и лишнего там нет.</li><li>Три способа отправить собраны в одной кнопке.</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Отправить → напомнить → принять депозит → открыть работу.</p></div></section>
+<section class="band alt" id="rabota"><div class="in"><h2>Работа</h2><p><b>Когда едем, что делать и что мешает?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Название: «Выезд сегодня в 8:30, не выехал»</li><li>Клиент и адрес</li><li>Что мешает: нет даты, нет мастера, материал не заказан</li><li>Ближайший выезд</li><li>Что делать, списком без цен</li><li>Осталось получить, одной строкой</li><li>Изменения заказа и фото</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>«Что делать» видно всегда. Сейчас список появляется, только когда работа закончена.</li><li>«Добавить фото» открывает камеру, а «Принять оплату» — оплату. Сейчас обе открывают выезд.</li><li>Не даёт завершить или отменить — скажет почему и даст кнопку, а не просто отказ.</li><li>После звонка выбираете из людей этой работы, а не из всех клиентов.</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Назначить → выезжаю → закончить → выставить остаток → принять.</p></div></section>
+<section class="band" id="schet"><div class="in"><h2>Счёт</h2><p><b>Сколько ещё должны и как получить?</b></p><div class="two"><div><h3>Сверху вниз</h3><ol class="top"><li>Осталось оплатить, крупно</li><li>«Просрочен 13 дней»</li><li>Клиент, работа, адрес</li><li>Из чего сумма</li><li>Оплаты</li><li>Когда отправлен, видел ли, когда напоминали</li></ol></div><div><h3>Что изменится</h3><ul class="ch"><li>Просрочен — главная кнопка «Напомнить», рядом «Принять». Сейчас «Напомнить» в середине экрана.</li><li>После звонка запишете, когда обещал заплатить.</li><li>Оплатил — одна кнопка «Отправить чек».</li></ul></div></div><p class="btn"><b>Главная кнопка по ходу дела:</b> Отправить → принять → напомнить, если просрочен → отправить чек.</p></div></section>
+<section class="band now" id="voprosy"><div class="in"><h2>Три вопроса</h2>
+<div class="q"><h3>1. Новый лид: что нажать первым?</h3><p><b>А.</b> «Позвонить», а после разговора — «Записать на оценку».<br><b>Б.</b> Сразу «Записать на оценку», как сейчас.</p><p><b>Совет: А.</b> Пока не поговорили, время не назначить. Записать сразу всё равно можно через «＋».</p></div>
+<div class="q"><h3>2. Где показывать прибыль?</h3><p><b>А.</b> В смете — внизу, в «Только для вас». В работе — на вкладке «Деньги».<br><b>Б.</b> Оставить и наверху, как сейчас.</p><p><b>Совет: А.</b> Вы показываете телефон клиенту, а там сверху «Прибыль 35%».</p></div>
+<div class="q"><h3>3. Кнопка «Замер» у клиента</h3><p><b>А.</b> Убрать. Замер начинать с выезда на оценку, из лида или с адреса.<br><b>Б.</b> Оставить в «＋».</p><p><b>Совет: А.</b> Вы говорили, что здесь она вам не нравится. Дом у клиента может быть не один, а на адресе сразу понятно, какой.</p></div>
+<p style="margin-top:20px">Ответить можно коротко: «1А, 2А, 3А». Если в каком-то списке не хватает важного, скажите, чего вы там ищете.</p></div></section>
+</body></html>
