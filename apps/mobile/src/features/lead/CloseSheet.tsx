@@ -30,7 +30,7 @@ export function CloseSheet({ l, visible, onClose }: { l: Lead; visible: boolean;
     ...(r === "other" && text.trim().length <= 2 ? [{ id: "closeReasonText", text: t("form.req.reasonText") }] : []),
   ];
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.closeTitle")}>
+    <Sheet visible={visible} onClose={() => { setClose("lost"); setReason(null); setText(""); onClose(); }} title={t("lead.closeTitle")} dirty={close !== "lost" || reason !== null || text.trim() !== ""}>
       <Segmented
         full
         value={close}

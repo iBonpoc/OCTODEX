@@ -14,6 +14,7 @@ import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, Screen } from "@/ui/surfaces";
 import { jobServable } from "@/features/jobs";
+import { useLeaveGuard } from "@/ui/templates";
 
 /**
  * The client signed → the job waits for a date (S9). The same visit form as an inspection (docs/specs/03 §7.1):
@@ -33,9 +34,14 @@ export default function ScheduleJob() {
   // #5092: the visit just booked does not count as busy — the form behind «Сообщить клиенту?» keeps its time
   const f = useVisitForm({ exceptId: notifyId ?? undefined, durationMin: scheduleSettingsOf(db.company).jobMin, allowAllDay: true, day: onDay && /^\d{4}-\d{2}-\d{2}$/.test(onDay) ? onDay : undefined });
 
+  /** booked: nothing of the form is lost by leaving any more (#5671) */
+  const [booked, setBooked] = useState(false);
   const job = db.jobs.find((j) => j.id === jobId);
   const property = db.properties.find((p) => p.id === job?.propertyId);
   const customer = db.customers.find((c) => c.id === property?.customerId);
+  // #5671 (rule 5): «назад» over a changed day, person, time or note asks first
+  const open = !!job && job.status !== "done" && jobServable(db, job);
+  const guard = useLeaveGuard({ dirty: open && !booked && f.dirty, back, save: f.past ? undefined : () => save() });
   if (!job) {
     return (
       <Screen title={t("sch.title")} back={back}>
@@ -64,6 +70,7 @@ export default function ScheduleJob() {
   const save = () => {
     if (f.past) return;
     haptics.success();
+    setBooked(true);
     const visitId = uid();
     const undo = store.scheduleJob(job.id, { ...f.value, visitId });
     toast.show(store.online ? (f.value.allDay ? t("job5.allDaySaved", { date: day(f.value.start) }) : t("sch.saved", { date: day(f.value.start), time: time(f.value.start) })) : t("offline.queued"), undo);
@@ -71,7 +78,8 @@ export default function ScheduleJob() {
   };
 
   return (
-    <Screen form title={t("sch.title")} help={help} back={back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
+    <>
+    <Screen form title={t("sch.title")} help={help} back={guard.back} subtitle={[customer?.name, property?.address].filter(Boolean).join(" · ")}>
       <Card>
         <T v="heading">{job.title}</T>
         <T v="title" tabular>
@@ -89,5 +97,7 @@ export default function ScheduleJob() {
       </View>
       <NotifySheet visitId={notifyId} onClose={() => { setNotifyId(null); back(); }} />
     </Screen>
+    {guard.sheet}
+    </>
   );
 }
