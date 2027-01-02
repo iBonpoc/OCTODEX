@@ -14,7 +14,7 @@ for a in C:
     for b in C:
         if a!=b and (a,b) in L: T+=f'| {a} | {b} | {via(L[(a,b)])} | {back(L[(a,b)])} | {"есть" if (b,a) in L else "не найден"} |\n'
 T+='\n## 3. Переходы в формы, разделы и холст\n\n| Из | Куда | Через что | «Назад» ведёт |\n|---|---|---|---|\n'
-for a in C:
+for a in C+['Экраны Gutters','Формы «новый…»']:
     for (x,b),s in L.items():
         if x==a and b not in C: T+=f'| {a} | {b} | {via(s)} | {back(s)} |\n'
 T+='\n## 4. Та же карточка, другая запись\n\n| Карточка | Через что |\n|---|---|\n'

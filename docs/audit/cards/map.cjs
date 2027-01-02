@@ -46,7 +46,7 @@ const readTop = (page) => page.evaluate(() => {
   const modal = [...document.querySelectorAll('[aria-modal="true"],[role="alertdialog"]')].filter(shown).pop();
   const root = doc || menu || modal || document.body;
   const kind = doc ? "просмотр" : menu ? "меню" : modal ? "окно" : "экран";
-  const q = '[role="button"],button,[role="link"],a[href],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="combobox"],input,textarea';
+  const q = '[role="button"],button,[role="link"],a[href],[role="tab"],[role="menuitem"],[role="menuitemradio"],[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="combobox"],[role="group"][tabindex="0"],input,textarea';
   const seen = {};
   document.querySelectorAll("[data-audit]").forEach((e) => e.removeAttribute("data-audit"));
   const press = [...root.querySelectorAll(q)].filter(shown).map((e, i) => {
@@ -116,11 +116,12 @@ async function main() {
       let chooser = false; page.on("filechooser", () => { chooser = true; });
       try {
         await page.goto(srv.base + href); await calm(page); await grow(page);
+        if (c.offline) { await ctx.setOffline(true); await calm(page); }
         let before = await readTop(page), beforeUrl = where(page);
         for (const t of trail) {
           before = await readTop(page); beforeUrl = where(page);
-          const i = before.press.findIndex((p) => key(p) === key(t));
-          if (i < 0) throw new Error(`не нашёл: ${t.name}`);
+          const i = typeof t === "string" ? before.press.findLastIndex((p) => p.name.startsWith(t)) : before.press.findIndex((p) => key(p) === key(t));
+          if (i < 0) throw new Error(`не нашёл: ${t.name || t} среди: ${before.press.map((p) => p.name.slice(0, 30)).join(" · ")}`);
           const el = page.locator(`[data-audit="${i}"]`).first();
           await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
           const b = await el.boundingBox();
@@ -143,6 +144,13 @@ async function main() {
         return { back, before, beforeUrl, after, url, file, ext, chooser };
       } finally { await ctx.close(); }
     };
+    if (c.trails) { // только заданные пути, по словам на кнопках
+      for (const t of c.trails) {
+        try { rows.push({ trail: t.map((name) => ({ name, tid: "", role: "" })), ...(await visit(t)) }); } catch (e) { rows.push({ trail: t.map((name) => ({ name })), error: String(e.message).split("\n")[0] }); }
+      }
+      fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify({ name, href, role: c.role || "director", rows }, null, 1));
+      continue;
+    }
     const root = await visit([]);
     rows.push({ trail: [], ...root });
     let level = [{ trail: [], r: root, known: new Set() }];

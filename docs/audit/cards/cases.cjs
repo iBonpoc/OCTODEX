@@ -97,4 +97,25 @@ module.exports = {
   "lead-measured": { url: "/lead/l3", prep: (h) => edit(h, (d) => { const m = d.moduleData.gutters.measurements[0]; m.leadId = "l3"; m.propertyId = null; }) },
   "client-linked": { url: "/client/c6", prep: (h) => edit(h, (d) => { d.leads.find((x) => x.id === "l2").customerId = "c6"; d.tasks.push({ ...d.tasks[0], id: "t-c6", subjectType: "customer", subjectId: "c6", title: "Call about the panel" }); d.activities.push({ ...d.activities[0], id: "a-c6", subjectType: "customer", subjectId: "c6" }); }) },
   "job-measured": { url: "/job/j1", prep: async (h) => { await withEstimate(h, true, (e, d) => { d.jobs.find((j) => j.id === "j1").estimateId = e.id; }); } },
+  // девять экранов Gutters и три формы «новый…», которых нет среди карточек
+  "g-start": { url: "/module/gutters/start" },
+  "g-new": { url: "/module/gutters/new" },
+  "g-settings": { url: "/module/gutters/settings" },
+  "g-settings-gutter": { url: "/module/gutters/settings-gutter" },
+  "g-settings-downspout": { url: "/module/gutters/settings-downspout" },
+  "g-settings-hangers": { url: "/module/gutters/settings-hangers" },
+  "g-settings-measure": { url: "/module/gutters/settings-measure" },
+  "g-settings-estimate": { url: "/module/gutters/settings-estimate" },
+  "g-settings-more": { url: "/module/gutters/settings-more" },
+  "new-catalog": { url: "/catalog/new" },
+  "new-po": { url: "/purchase-order/new" },
+  "new-supplier": { url: "/suppliers/new" },
+  // дыры паспорта клиента
+  "client-dup": { url: "/client/c6", prep: (h) => edit(h, (d) => { const a = d.customers.find((x) => x.id === "c6"); d.customers.push({ ...a, id: "c-dup", number: "CLT-0009", name: "Jim O'Connor" }); }) },
+  // окна выезда до конца: запись, перенос, отмена
+  "w-book": { url: "/lead/l3", trails: [["Создать", "Записать на оценку"], ["Создать", "Записать на оценку", "Записать"]] },
+  "w-book-property": { url: "/property/p1", trails: [["Записать на оценку"], ["Осмотр"], ["Записать на оценку", "Записать"]] },
+  "w-move": { url: "/visit/v1", trails: [["Ещё"], ["Ещё", "Перенести"], ["Ещё", "Перенести", "Перенести"]] },
+  "w-cancel": { url: "/visit/v1", trails: [["Ещё", "Отменить выезд"], ["Ещё", "Отменить выезд", "Другое"], ["Ещё", "Отменить выезд", "Отменить выезд"]] },
+  "w-move-plan": { url: "/plan", trails: [[]] },
 };

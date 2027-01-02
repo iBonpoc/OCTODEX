@@ -1,0 +1,382 @@
+[
+ [
+  "/",
+  "переадресация на /today"
+ ],
+ [
+  "/auth/callback",
+  "Вход в GoRix"
+ ],
+ [
+  "/auth/company",
+  "Ваша компания"
+ ],
+ [
+  "/auth/invite",
+  "Приглашение в команду"
+ ],
+ [
+  "/auth/sign-in",
+  "Вход в GoRix"
+ ],
+ [
+  "/auth/terms",
+  "Условия"
+ ],
+ [
+  "/auth/trade",
+  "Чем вы занимаетесь?"
+ ],
+ [
+  "/calls",
+  "переадресация на /messages"
+ ],
+ [
+  "/catalog",
+  "Каталог"
+ ],
+ [
+  "/catalog/[id]",
+  "Позиция каталога"
+ ],
+ [
+  "/change-order/[id]",
+  "Изменение заказа №1"
+ ],
+ [
+  "/client/[id]",
+  "Sarah Mitchell"
+ ],
+ [
+  "/client/edit",
+  "Новый клиент"
+ ],
+ [
+  "/client/files/[id]",
+  "Фото и файлы"
+ ],
+ [
+  "/client/import",
+  "Импорт из CSV"
+ ],
+ [
+  "/client/imports",
+  "Импорты"
+ ],
+ [
+  "/clients",
+  "Клиенты"
+ ],
+ [
+  "/company",
+  "Настройки компании"
+ ],
+ [
+  "/company/[section]",
+  "Название и реквизиты"
+ ],
+ [
+  "/company/checklist/[id]",
+  "Каждый выезд на работу"
+ ],
+ [
+  "/company/checklists",
+  "Чек-листы"
+ ],
+ [
+  "/company/intake",
+  "Приём заявок"
+ ],
+ [
+  "/company/intake/[provider]",
+  "Thumbtack"
+ ],
+ [
+  "/company/leads",
+  "Лиды"
+ ],
+ [
+  "/company/modules",
+  "Модули"
+ ],
+ [
+  "/company/modules/[key]",
+  "Gutters"
+ ],
+ [
+  "/company/payments",
+  "Онлайн-оплата"
+ ],
+ [
+  "/company/schedule",
+  "Расписание"
+ ],
+ [
+  "/credit-note/[id]",
+  "James O'Connor"
+ ],
+ [
+  "/estimate/[id]",
+  "Bathroom remodel"
+ ],
+ [
+  "/estimate/new",
+  "Новая смета"
+ ],
+ [
+  "/estimate/signature",
+  "Моя подпись"
+ ],
+ [
+  "/estimate/templates",
+  "Шаблоны смет"
+ ],
+ [
+  "/estimates",
+  "Деньги"
+ ],
+ [
+  "/expense/[id]",
+  "Расход"
+ ],
+ [
+  "/expense/new",
+  "Расход по чеку"
+ ],
+ [
+  "/f/[token]",
+  "Request a quote"
+ ],
+ [
+  "/figures/[metric]",
+  "Новые лиды"
+ ],
+ [
+  "/finance",
+  "переадресация на /invoice"
+ ],
+ [
+  "/help",
+  "Помощь и поддержка"
+ ],
+ [
+  "/inbox",
+  "переадресация на /leads"
+ ],
+ [
+  "/invoice",
+  "Деньги"
+ ],
+ [
+  "/invoice/[id]",
+  "Interior painting, 2 bedrooms"
+ ],
+ [
+  "/job/[id]",
+  "Bathroom remodel"
+ ],
+ [
+  "/job/new",
+  "Новая работа"
+ ],
+ [
+  "/job/plan",
+  "Материалы"
+ ],
+ [
+  "/job/schedule",
+  "Запланировать работу"
+ ],
+ [
+  "/jobs",
+  "Работы"
+ ],
+ [
+  "/lead/[id]",
+  "Kevin Brooks"
+ ],
+ [
+  "/lead/new",
+  "Новый лид"
+ ],
+ [
+  "/leads",
+  "Лиды"
+ ],
+ [
+  "/legal/[doc]",
+  "Политика конфиденциальности"
+ ],
+ [
+  "/messages",
+  "Сообщения"
+ ],
+ [
+  "/messages/[key]",
+  "Переписка"
+ ],
+ [
+  "/module/gutters/draw",
+  ""
+ ],
+ [
+  "/module/gutters/list",
+  "Gutters"
+ ],
+ [
+  "/module/gutters/prices",
+  "Цены и прайс"
+ ],
+ [
+  "/module/gutters/view",
+  "Sarah Mitchell"
+ ],
+ [
+  "/money",
+  "Расходы"
+ ],
+ [
+  "/more",
+  "Ещё"
+ ],
+ [
+  "/notifications",
+  "Уведомления"
+ ],
+ [
+  "/p/[token]",
+  "GoRix Demo Home Services"
+ ],
+ [
+  "/payments",
+  "Деньги"
+ ],
+ [
+  "/plan",
+  "Январь"
+ ],
+ [
+  "/property/[id]",
+  "1420 Oak Grove Ave"
+ ],
+ [
+  "/purchase-order/[id]",
+  "Заказ PO-0001"
+ ],
+ [
+  "/purchase-orders",
+  "Закупки и поставщики"
+ ],
+ [
+  "/receipt/[id]",
+  "Sarah Mitchell"
+ ],
+ [
+  "/reports",
+  "Отчёты"
+ ],
+ [
+  "/reports/[id]",
+  "Продажи"
+ ],
+ [
+  "/search",
+  "Поиск"
+ ],
+ [
+  "/settings",
+  "переадресация на /settings/profile"
+ ],
+ [
+  "/settings/delete-account",
+  "Удалить учётную запись"
+ ],
+ [
+  "/settings/profile",
+  "Профиль и настройки"
+ ],
+ [
+  "/settings/trash",
+  "Корзина"
+ ],
+ [
+  "/suppliers",
+  "переадресация на /purchase-orders"
+ ],
+ [
+  "/suppliers/[id]",
+  "Поставщик"
+ ],
+ [
+  "/tasks",
+  "Задачи"
+ ],
+ [
+  "/team",
+  "Команда"
+ ],
+ [
+  "/today",
+  "Главная"
+ ],
+ [
+  "/triage",
+  "Требует действия"
+ ],
+ [
+  "/visit/[id]",
+  "Bathroom remodel"
+ ],
+ [
+  "/visits",
+  "Главная"
+ ],
+ [
+  "/catalog/new",
+  "Новая позиция"
+ ],
+ [
+  "/module/gutters/new",
+  "Новый замер"
+ ],
+ [
+  "/module/gutters/settings",
+  "Настройки Gutters"
+ ],
+ [
+  "/module/gutters/settings-downspout",
+  "Downspout"
+ ],
+ [
+  "/module/gutters/settings-estimate",
+  "Смета и закупка"
+ ],
+ [
+  "/module/gutters/settings-gutter",
+  "Gutter"
+ ],
+ [
+  "/module/gutters/settings-hangers",
+  "Крепления"
+ ],
+ [
+  "/module/gutters/settings-measure",
+  "Замер"
+ ],
+ [
+  "/module/gutters/settings-more",
+  "Дополнительно"
+ ],
+ [
+  "/module/gutters/start",
+  "Замер gutter"
+ ],
+ [
+  "/purchase-order/new",
+  "Новый заказ"
+ ],
+ [
+  "/suppliers/new",
+  "Новый поставщик"
+ ]
+]
