@@ -68,7 +68,7 @@ export type HeadSpec =
       /** a client's «⌄»: the contacts panel (ObjectHeader `details` in place; `panel` over the page from the folded row) */
       expand?: { open: boolean; onToggle: (open: boolean) => void; expandLabel: string; collapseLabel: string; testID?: string; panel?: ReactNode; /** #5105: `onToggle(true)` opens the screen's own sheet — from the folded row too */ sheet?: boolean; /** #4822 п.Б: the screen opens the panel from its row of actions («Связано») — no «⌄» beside the big title (the folded row keeps it) */ inRow?: boolean };
     }
-  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus; /** how many of the state's first parts («Отправлена · изменена после отправки») are never cut; 1 — the status word alone */ stateKeep?: number };
+  | { kind: "editor"; /** «Черновик · сохранено 8:19» */ state?: string; /** #4589: the state line starts with this status — its icon before it (DS §3.1 п.10) */ stateStatus?: StateStatus; /** how many of the state's first parts («Отправлена · изменена после отправки») are never cut; 1 — the status word alone */ stateKeep?: number; /** #5571: nothing waits to be saved on the way out (a draft saves itself) — «‹», not «×» */ exit?: "back" };
 
 /** #4589 (audit v5 «статус без значка»): the editor's state line starts with a status word — its icon of the tone before the line */
 export type StateStatus = { status: StatusName; draft?: boolean };
@@ -436,6 +436,21 @@ export function HeaderBar({
         )}
       </View>
       {right ? <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], flexShrink: 0 }}>{right}</View> : null}
+    </View>
+  );
+}
+
+/** #5571: an editor that is the record's own screen (`exit: "back"`) on 820/1280 — «◌ Черновик · сохранено 8:19» over the big title, as on an object */
+export function EditorKicker({ state, status }: { state: string; status?: StateStatus }) {
+  const { c } = useTheme();
+  const word = status ? state.split(" · ")[0]! : "";
+  return (
+    <View testID="head-state" accessible accessibilityLabel={state} style={{ flexDirection: "row", alignItems: "center", gap: spaceHalf.tight, flexShrink: 1 }}>
+      {status ? <Icon name={statusGlyph(status.status, status.draft)} s={size.iconXs} color={c.status[status.status].text} /> : null}
+      <T v="caption" w="semibold" tone="mut" numberOfLines={1}>
+        {word ? <T v="caption" w="semibold" style={{ color: c.status[status!.status].text }}>{word}</T> : null}
+        {state.slice(word.length)}
+      </T>
     </View>
   );
 }

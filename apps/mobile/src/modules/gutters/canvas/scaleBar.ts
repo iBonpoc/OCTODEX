@@ -1,6 +1,6 @@
 /**
  * The scale bar of a map's screenshot found by the program itself (#3557, founder 25.12: «чтобы хотя бы он распознавал… что туда нужно поставить точки»).
- * Pure: pixels in, the two ends out — no AI, no network, nothing leaves the device. The number beside the bar is NOT read: a person enters it.
+ * Pure: pixels in, the two ends out — no AI, no network, nothing leaves the device. The number beside it is read by canvas/barNumber.ts, a person confirms it.
  * Three shapes are known, each from a real screenshot:
  *  - a line with a tick at each end — Google Earth. Its phone app draws it white with a thin dark edge all round, over the map's lower panel, so higher than the
  *    others: with that edge it is known over anything, a white wall as well (`outlined`, #5634).

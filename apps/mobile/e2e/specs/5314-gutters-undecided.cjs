@@ -5,6 +5,8 @@
  * the check of the send leads to the choice; «Как у gutter» alone is not an answer; the colour alone — the toast says what is left, «Вернуть»
  * gives the measurement's state back; chosen in «Не выбрано» → the estimate is counted again: a sum, «Отправить», no mark on any line.
  * A sent estimate whose colour is chosen later stays sent.
+ * #5571: a draft's screen is its editor — the module's plate over the lines, `est-open` in the bar without a button, the main step `est-choose`;
+ * the signature is «⋯ → Подписать сейчас», the send sheet asked by the address (`?send=1`).
  * Finds things by testID / stored data; waits on what it checks.
  */
 const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters, pickAttr, pressUndo, toggle3 } = require("../gutters.cjs");
@@ -64,7 +66,10 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await tid("est-choose").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText("Сумма не посчитана", { exact: true }).locator("visible=true").count()) >= 1, "the estimate says «Сумма не посчитана»");
-  h.expect((await tid("est-send").count()) === 0, "no «Отправить»: the main action is the choice");
+  h.expect((await p.getByTestId(line.SEND).locator("visible=true").count()) === 0, "no «Отправить»: the main action is the choice");
+  await tid("module-gutters-open").first().waitFor({ timeout: 8000 });
+  await tid("est-open").first().waitFor({ timeout: 8000 });
+  h.expect((await tid("est-open").first().getByRole("button").count()) === 0, "the line in the bar has no button of its own: the main one is the choice");
   await h.shot("estimate-open");
 
   // #5381 (merge of the new editor): the phone's bar says the words alone — no «Итого» cut to «И..» beside them
@@ -83,7 +88,10 @@ exports.run = async (h) => {
   await h.seed(KEY, st);
   await h.go(`/estimate/${eid}`);
   await tid("est-choose").first().waitFor({ timeout: 8000 });
-  h.expect((await tid("est-send").count()) === 0 && (await tid("sign-check-force").count()) === 0, "a price by hand opens neither the sending nor the signature");
+  h.expect((await p.getByTestId(line.SEND).locator("visible=true").count()) === 0, "a price by hand opens no sending");
+  await line.signNow(h);
+  await tid("sign-choose").first().waitFor({ timeout: 8000 });
+  h.expect((await tid("sign-check-force").count()) === 0, "a price by hand opens no signature");
   await h.go("/estimates");
   await p.getByText("Без суммы", { exact: true }).locator("visible=true").first().waitFor({ timeout: 8000 });
   // a phone: the line of sums is whole, the client's name too — on 390 and on the narrow 375
@@ -123,7 +131,8 @@ exports.run = async (h) => {
   await tid("est-client-view").getByTestId("sheet-close").click();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
   // «Отправить» there: refused, «Всё равно» is not offered — the estimate stays a draft
-  await tid("est-bar-send").first().click();
+  h.expect((await tid("est-bar-send").count()) === 0, "the draft has no «Отправить» while something is not chosen");
+  await h.go(`/estimate/${eid}?send=1`);
   await tid("send-check").first().waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-force").count()) === 0, "the check offers no «Всё равно»");
   h.expect((await db()).estimates.find((e) => e.id === eid).status === "draft", "the estimate is not sent");
@@ -175,7 +184,7 @@ exports.run = async (h) => {
   await tid("open-save").getByRole("button").click();
   await waitDb((db, id) => db.estimates.find((e) => e.id === id).doc.options.every((o) => o.lines.every((l) => !l.source?.open)), eid, "chosen: no line waits");
   await h.go(`/estimate/${eid}`);
-  await tid("est-send").first().waitFor({ timeout: 8000 });
+  await p.getByTestId(line.SEND).locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByText("Сумма не посчитана", { exact: true }).locator("visible=true").count()) === 0, "the sum is counted");
   h.expect((await lines(eid)).every((l) => !l.source?.gone), "nothing is «нет в замере»");
   await h.shot("estimate-chosen");

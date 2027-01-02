@@ -4,6 +4,7 @@
  * (draw/phoneStrips.ts, #5634); the search is the same. A picture that cannot be read: the answer is null and the two points are put by hand.
  */
 import { PHOTO_LONG_SIDE } from "@/data/photoShrink";
+import { readBar, type BarRead } from "../canvas/barNumber";
 import { findScaleBar, stripsOfHeight, type Strip } from "../canvas/scaleBar";
 import type { Pt } from "../canvas/underlay";
 import { inSlices, rest } from "./inSlices";
@@ -38,15 +39,18 @@ async function stripsOf(uri: string, on: () => boolean): Promise<{ w: number; h:
   }
 }
 
-/** the bar's ends as parts of the photo, and where feet and metres begin when both are on it (0..1 across and down — `planSide.photoPoint`); null — none, not sure, or not read. `on` — is it still wanted */
-export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt; from?: { ft: Pt; m: Pt; mPerFt: number }; last?: true } | null> {
+/** the bar's ends as parts of the photo, and where feet and metres begin when both are on it (0..1 across and down — `planSide.photoPoint`); null — none, not sure, or not read. `read` — the numbers beside it, none when not sure of them (canvas/barNumber.ts, #5634); `side` — where the one before the bar begins. `on` — is it still wanted */
+export async function photoBar(uri: string, on: () => boolean): Promise<{ a: Pt; b: Pt; from?: { ft: Pt; m: Pt; mPerFt: number }; last?: true; read?: BarRead[]; side?: Pt } | null> {
   try {
     const p = await stripsOf(uri, on);
     if (!p) return null;
     const b = await inSlices(findScaleBar(p.strips), on);
     if (!b) return null;
+    // (a number that cannot be read takes nothing from the bar)
+    const read = await inSlices(readBar(p.strips, b), on).catch(() => []);
+    if (!read) return null;
     const at = (q: readonly [number, number]): Pt => [q[0] / p.w, q[1] / p.h];
-    return { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } } : null), ...(b.last ? { last: b.last } : null) };
+    return { a: at(b.a), b: at(b.b), ...(b.from ? { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } } : null), ...(b.last ? { last: b.last } : null), ...(read.length ? { read } : null), ...(read.some((r) => r.x < b.a[0] - 1) ? { side: at([Math.min(...read.map((r) => r.x)), b.a[1]]) } : null) };
   } catch {
     return null; // a picture this device cannot read: the points by hand, as before
   }

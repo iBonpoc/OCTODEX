@@ -4,6 +4,7 @@
  * document language is Spanish while the app is Russian:
  * - the priced line is shown; the hidden $0 line and the quantity-0 line are not;
  * - the section's subtotal reads in the client's language («Subtotal: …»), not the app's («Итого: …»).
+ * #5571: a draft's screen is its editor — the client signs in the window of «⋯ → Подписать сейчас» (`est-sign-now`).
  * By testID; waits on what it checks.
  */
 const DB_KEY = "octo.db.v5";
@@ -31,7 +32,10 @@ exports.run = async (h) => {
   }
   await h.seed(DB_KEY, s);
   await h.go(`/estimate/${EID}`);
-  // DS (#2350): signing on site is the estimate's section «Подпись на месте»
+  // #5571: signing on site is «⋯ → Подписать сейчас» of the draft
+  const line = require("../estimateLine.cjs");
+  await line.ready(h);
+  await line.signNow(h);
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   // #4822 п.Б: the document is the client's — the caption over it says so in the app's language
   h.expect(/Документ клиенту · испанский/.test(await tid("est-sheet-head").first().innerText()), "the caption names the client's language");
@@ -63,6 +67,11 @@ exports.run = async (h) => {
   // signed: the card shows the same document — still no hidden / zero line
   const status = async () => ((await h.db()).estimates.find((e) => e.id === EID) ?? {}).status;
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates?.find((e) => e.id === id)?.status === "awaiting_countersign", EID, { timeout: 8000 });
+  // «Подпись получена»: the document stays, still the client's; «Готово» — the estimate as it is read
+  await tid("est-sign-done").waitFor({ timeout: 8000 });
+  await tid("est-client-line-l-shown").waitFor({ timeout: 5000 });
+  h.expect((await tid("est-client-line-l-hidden").count()) === 0 && (await tid("est-client-line-l-zero").count()) === 0, "after the signature: no hidden or quantity-0 line");
+  await tid("est-sign-done-ok").click();
   // the company signs too (the estimate screen, in the app's language) → the signed card
   const cpad = await require("../estimateMenu.cjs").countersignPad(p);
   await cpad.scrollIntoViewIfNeeded();

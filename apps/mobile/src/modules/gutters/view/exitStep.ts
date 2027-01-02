@@ -23,5 +23,6 @@ export function exitStep(
 /** #4472: one address of «the estimate» from the measurement — its editor while it may be changed, else its card (signed: read only) */
 export function estimateHref(db: Pick<DB, "estimates">, estimateId: string): string {
   const e = db.estimates.find((x) => x.id === estimateId);
-  return !e || isEstimateEditable(e.status) ? `/estimate/new?id=${encodeURIComponent(estimateId)}` : `/estimate/${estimateId}`;
+  // a draft's own screen is its editor (#5571)
+  return !e || (isEstimateEditable(e.status) && e.status !== "draft") ? `/estimate/new?id=${encodeURIComponent(estimateId)}` : `/estimate/${estimateId}`;
 }

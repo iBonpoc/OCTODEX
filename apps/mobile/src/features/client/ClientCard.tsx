@@ -20,7 +20,7 @@ import { visitPropertyId } from "@/data/selectors";
 import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
-import { archiveOwes, canArchive, canServe, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
+import { archiveOwes, canArchive, canServe, clientHistory, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -338,11 +338,17 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   /* ---------- the strip ---------- */
   const keys = clientSectionKeys(role, f.hasMoney);
   const current: ClientSectionKey = keys.includes(section) ? section : "overview";
-  // #5105: no counts on the tabs — five words must be seen whole at 390; how many jobs and addresses says the line under the name
+  // #5644: how many are inside, on every tab that is a list (the row scrolls — five words need not be seen at once)
+  const counts: Partial<Record<ClientSectionKey, number>> = {
+    work: office ? r.jobs.length : f.visits.length,
+    estimates: r.estimates.length,
+    money: r.invoices.length,
+    log: clientHistory(db, c.id, role).length,
+  };
   const sections = useMemo(
-    () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]) })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words of the strip
-    [keys.join(), office, t],
+    () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]), count: counts[k] })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the words and the numbers of the strip
+    [keys.join(), Object.values(counts).join(), office, t],
   );
 
   const body =
@@ -450,7 +456,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         section={current}
         onSection={onSection}
         sectionsLabel={t("cl6.tabs")}
-        sectionsLook="fit"
         create={create}
         onCreate={onCreate}
         more={more}

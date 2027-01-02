@@ -1,6 +1,6 @@
 /**
  * #2897 (rule 7): «Язык клиента» right in the new client's form. A client added as Spanish gets a Spanish document at once —
- * the estimate made for them reads in Spanish on the sign-on-site sheet, though the app is Russian and the company is English.
+ * the estimate made for them reads in Spanish on the sign-on-site sheet («⋯ → Подписать сейчас» of the draft, #5571), though the app is Russian and the company is English.
  */
 const line = require("../estimateLine.cjs");
 
@@ -33,6 +33,8 @@ exports.run = async (h) => {
   await line.addCustom(h, "Gutter cleaning", "150");
   await line.save(h);
   await p.waitForURL(/\/estimate\/(?!new)/, { timeout: 8000 });
+  await line.ready(h);
+  await line.signNow(h);
   await tid("sign-client-doc").waitFor({ timeout: 8000 });
   h.expect(/Документ клиенту · испанский/.test(await tid("est-sheet-head").innerText()), "the document is the client's, in Spanish");
   h.expect(/Subtotal|Total/.test(await tid("sign-client-doc").innerText()) && !/Итого/.test(await tid("sign-client-doc").innerText()), "no Russian on the client's sheet");

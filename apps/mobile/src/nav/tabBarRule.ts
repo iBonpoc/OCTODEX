@@ -135,12 +135,12 @@ export function tabLeave(routes: readonly string[]): "dismissTo" | "navigate" {
   return tabsAt >= 0 && tabsAt < routes.length - 1 ? "dismissTo" : "navigate";
 }
 
-export type NavState = { routeNames?: readonly string[]; routes?: readonly { name: string; params?: object; state?: NavState }[]; index?: number } | undefined;
+export type NavState = { routeNames?: readonly string[]; routes?: readonly { name: string; key?: string; params?: object; state?: NavState }[]; index?: number } | undefined;
 /** the route names of the app's own stack (app/_layout: the one that has «(tabs)»), bottom first; expo-router wraps it
- *  in its «__root» navigator */
-export function appStackRoutes(state: NavState): string[] {
+ *  in its «__root» navigator. `unsaved` — the cards that hold edits not saved (nav/openDrafts, #5571): each counts as the editor it is */
+export function appStackRoutes(state: NavState, unsaved?: ReadonlySet<string>): string[] {
   for (let s = state, depth = 0; s && depth < 4; depth++) {
-    if (s.routeNames?.includes("(tabs)")) return (s.routes ?? []).map((r) => r.name);
+    if (s.routeNames?.includes("(tabs)")) return (s.routes ?? []).map((r) => (r.key && unsaved?.has(r.key) ? "estimate/new" : r.name));
     s = s.routes?.[s.index ?? 0]?.state;
   }
   return [];

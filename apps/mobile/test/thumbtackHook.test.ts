@@ -22,10 +22,19 @@ const lead = (over: Record<string, unknown> = {}, ask: Record<string, unknown> =
     leadPrice: "$45.50", ...over,
   },
 });
-function run(body: unknown, o: { auth?: string; status?: string; reason?: string; raw?: string; signal?: string; origin?: string; at?: string; method?: string } = {}) {
+const message = (over: Record<string, unknown> = {}) => ({
+  event: { eventType: "MessageCreatedV4", description: "", webhookID: "1", triggeredAt: "2027-01-01T20:01:00Z" },
+  data: {
+    messageID: "71", negotiationID: "5343987659230309812", from: "Business", messageOrigin: "THUMBTACK_MESSENGER", text: "We can come on Monday", sentAt: "2027-01-01T20:01:00Z",
+    customer: { customerID: "2", displayName: "Maria L." }, business: { businessID: "3", displayName: "Acme Gutters" }, ...over,
+  },
+});
+function run(body: unknown, o: { auth?: string; status?: string; reason?: string; raw?: string; signal?: string; message?: string; origin?: string; at?: string; method?: string } = {}) {
   const calls: IntakeCall[] = [];
   const logs: string[] = [];
   const signals: [string, string][] = [];
+  const messages: [string, unknown][] = [];
+  const kept: string[] = [];
   const h: Record<string, string> = { authorization: o.auth ?? basic(`gorix:${KEY}`), ...(o.origin ? { origin: o.origin } : {}) };
   const req: Req = { method: o.method ?? "POST", url: `https://x.supabase.co/functions/v1/lead-intake${o.at ?? ""}`, header: (n) => h[n.toLowerCase()] ?? null, text: async () => o.raw ?? JSON.stringify(body) };
   const d = {
@@ -35,10 +44,16 @@ function run(body: unknown, o: { auth?: string; status?: string; reason?: string
       signals.push([hash, kind]);
       return { status: o.signal ?? "ok" };
     },
+    message: async (hash: string, m: unknown) => {
+      if (o.message === "throws") throw new Error("busy");
+      messages.push([hash, m]);
+      return { status: o.message ?? "merged", reason: o.reason ?? null };
+    },
+    keep: async (_h: string, kind: string) => (kept.push(kind), true),
     formInfo: async () => ({}), verifyCaptcha: null,
     sha256: async (s: string) => sha(s), hmac: null, allowedOrigin: () => false, ipHeaders: [], now: () => 0, wait: async () => {}, log: (m: string) => logs.push(m),
   } as unknown as IntakeDeps;
-  return handleIntake(req, d).then((res) => ({ res, calls, logs, signals }));
+  return handleIntake(req, d).then((res) => ({ res, calls, logs, signals, messages, kept }));
 }
 
 describe("Thumbtack's webhook (#5582)", () => {
@@ -66,15 +81,42 @@ describe("Thumbtack's webhook (#5582)", () => {
     expect(photoHosts([1, 2, 3, 4].map((n) => ({ url: `https://h${n}.test/` })))).toBe("h1.test,h2.test,h3.test");
     expect(photoHosts(undefined)).toBe("-");
   });
-  it("a message and a review are taken and make no lead", async () => {
-    for (const eventType of ["MessageCreatedV4", "ReviewCreatedV4"]) {
-      const { res, calls } = await run({ event: { eventType }, data: { messageID: "9", text: "1423 Oak St, 818-555-0162" } });
-      expect([res.status, calls.length]).toEqual([200, 0]);
+  it("a review is taken and makes no lead", async () => {
+    const { res, calls, messages } = await run({ event: { eventType: "ReviewCreatedV4" }, data: { messageID: "9", text: "1423 Oak St, 818-555-0162" } });
+    expect([res.status, calls.length, messages.length]).toEqual([200, 0, 0]);
+  });
+  it("#5594 a message goes to the base with its request's number, who wrote it and the client's name; the copy is kept after the answer", async () => {
+    const { res, calls, signals, messages, kept } = await run(message());
+    expect([res.status, calls, signals, kept]).toEqual([200, [], [], []]);
+    expect(messages).toEqual([[sha(KEY), {
+      negotiationID: "5343987659230309812", messageID: "71", from: "Business", text: "We can come on Monday", sentAt: "2027-01-01T20:01:00Z", messageOrigin: "THUMBTACK_MESSENGER", customer: { displayName: "Maria L." },
+    }]]);
+    await res.after?.();
+    expect(kept).toEqual(["message"]);
+    const bare = (await run(message({ from: "Customer", customer: undefined, business: undefined, text: "a\u0000b\u202e", messageOrigin: undefined }))).messages[0][1];
+    expect(bare).toMatchObject({ from: "Customer", text: "a b" });
+    expect(bare).not.toHaveProperty("customer");
+  });
+  it("#5594 200 only when it is written down: a busy base and the day's limit — 503, a wrong key — 401, not read — 422", async () => {
+    for (const s of ["accepted", "merged", "held"]) expect((await run(message(), { message: s })).res.status).toBe(200);
+    const busy = await run(message(), { message: "throws" });
+    expect([busy.res.status, busy.res.headers["Retry-After"]]).toEqual([503, String(RETRY_BUSY_S)]);
+    const flood = await run(message(), { message: "rejected", reason: "flood" });
+    expect([flood.res.status, flood.res.headers["Retry-After"]]).toEqual([503, String(RETRY_FLOOD_S)]);
+    expect((await run(message(), { message: "rejected" })).res.status).toBe(503);
+    expect((await run(message(), { message: "unknown" })).res.status).toBe(401);
+    expect((await run(message(), { message: "invalid" })).res.status).toBe(422);
+    expect([...busy.logs, ...flood.logs].join()).not.toMatch(/Maria|Monday|534398|gxk_/);
+  });
+  it("#5594 a message without its numbers, with a number for one (its last digits are lost) or from nobody: a line in the journal and 422, not «taken»", async () => {
+    for (const over of [{ negotiationID: undefined }, { messageID: "" }, { negotiationID: 5343987659230309 }, { from: "Robot" }]) {
+      const { res, calls, messages } = await run(message(over), { status: "invalid" });
+      expect([res.status, calls[0]?.checks.unread, messages.length]).toEqual([422, "unknown_event", 0]);
     }
   });
-  it("#5588 a message, a review, another known event, an empty body mark the link, no lead and no line; a lead is marked by the base", async () => {
+  it("#5588 a review, another known event, an empty body mark the link, no lead and no line; a lead is marked by the base", async () => {
     const kinds: [unknown, string][] = [
-      [{ event: { eventType: "MessageCreatedV4" }, data: { text: "x" } }, "message"], [{ event: { eventType: "ReviewCreatedV4" }, data: {} }, "review"],
+      [{ event: { eventType: "ReviewCreatedV4" }, data: {} }, "review"],
       [{ event: { eventType: "IncentiveUsedV4" }, data: {} }, "other"], [{}, "other"],
     ];
     for (const [body, kind] of kinds) {
@@ -111,13 +153,13 @@ describe("Thumbtack's webhook (#5582)", () => {
   it("#5588 the day's limit and a base that does not answer (or has no such function yet) — 503 and when to come again; a request held or refused by hand — 200", async () => {
     const flood = await run(lead(), { status: "rejected", reason: "flood" });
     expect([flood.res.status, flood.res.headers["Retry-After"]]).toEqual([503, String(RETRY_FLOOD_S)]);
-    const none = await run({ event: { eventType: "MessageCreatedV4" }, data: {} }, { signal: "throws" });
+    const none = await run({ event: { eventType: "ReviewCreatedV4" }, data: {} }, { signal: "throws" });
     expect([none.res.status, none.res.headers["Retry-After"]]).toEqual([503, String(RETRY_BUSY_S)]);
     for (const o of [{ status: "held", reason: "daily_limit" }, { status: "rejected" }, { status: "merged" }]) expect((await run(lead(), o)).res.status).toBe(200);
     expect([...flood.logs, ...none.logs].join()).not.toMatch(/gxk_|Maria|0134/);
   });
   it("the log never has a word of the client's", async () => {
-    const all = (await run(lead())).logs.concat((await run({ event: { eventType: "MessageCreatedV4" }, data: { text: "1423 Oak St" } })).logs).join("\n");
+    const all = (await run(lead())).logs.concat((await run(message({ text: "1423 Oak St" }))).logs).join("\n");
     expect(all).toContain("photos:2");
     expect(all).not.toMatch(/Maria|Lopez|0134|Glendale|91205|rain|Oak|1234567|534398/);
   });
@@ -196,7 +238,7 @@ describe("what the request says beside the fields (#5633, spec 94)", () => {
     const h: Record<string, string> = { ...(o.url ? {} : { authorization: `Bearer ${KEY}` }), ...(o.header ? { "x-photos-key": o.header } : {}) };
     const req: Req = { method: "POST", url: o.url ?? "https://x.supabase.co/functions/v1/lead-intake", header: (n) => h[n.toLowerCase()] ?? null, text: async () => JSON.stringify(body) };
     const d = {
-      submit: async (c: IntakeCall) => (calls.push(c), did.push("lead"), { status: o.status ?? "accepted", event_id: "ev1" }), signal: async () => ({ status: "ok" }),
+      submit: async (c: IntakeCall) => (calls.push(c), did.push("lead"), { status: o.status ?? "accepted", event_id: "ev1" }), signal: async () => ({ status: "ok" }), message: async () => ({ status: "merged" }),
       addPhotos: async (e: string, urls: string[]) => (did.push(`add ${e} ${urls.length}`), (o.add ?? (async () => urls.length))(++adds)),
       copyPhotos: async (e: string | null) => void did.push(`copy ${e}`), keep: async (_: string, kind: string, raw: string) => void kept.push([kind, raw]), photosKey: o.key ?? null,
       formInfo: async () => ({}), verifyCaptcha: null, sha256: async (s: string) => sha(s), hmac: null, allowedOrigin: () => false, ipHeaders: [], now: () => 0,
@@ -246,7 +288,7 @@ describe("what the request says beside the fields (#5633, spec 94)", () => {
     expect(late.logs.join()).not.toContain("x.test/");
   });
   it("a copy of every event by a right key: a message, one not understood", async () => {
-    const msg = await hook({ event: { eventType: "MessageSentV4" }, data: { messageID: "1", text: "hi" } });
+    const msg = await hook(message());
     await msg.res.after!();
     const odd = await hook({ event: { eventType: "NegotiationArchivedV9" }, data: { a: 1 } });
     await odd.res.after!();

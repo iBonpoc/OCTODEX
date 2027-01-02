@@ -17,7 +17,7 @@ import { markUndo, NO_UNDO } from "../src/data/undo";
 import { autoKey, autoRefused, rejectedOf } from "../src/data/outboxRejected";
 import { catalogUnitCost, catalogUnitPrice, optionTotals, summarize } from "../src/features/estimateDoc";
 import { applyPatch } from "../src/features/estimateRows";
-import { isEditorOpen, markEditorOpen, onDraftsWritten } from "../src/features/estimateDraft";
+import { draftRests, isEditorOpen, markEditorOpen, onDraftsWritten } from "../src/features/estimateDraft";
 import { holdRecount, isRecountHeld, onRecountFree } from "../src/features/recountHold";
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "../src/features/recountRule";
 import { tFor } from "../src/i18n/translate";
@@ -1042,5 +1042,20 @@ describe("a draft under the parts' names of before", () => {
     expect(Math.abs(h.est().totalCents - right)).toBeLessThanOrEqual(first!.unitPriceCents);
     expect(recountDraft(h.store, none)).toEqual([]);
     expect(h.saves).toHaveLength(1);
+  });
+
+  it("#5571: a draft's own screen at rest is no open editor; something typed on it, or another editor — is", () => {
+    let rest = true;
+    const off = draftRests(() => rest), close = markEditorOpen();
+    expect(isEditorOpen()).toBe(false);
+    rest = false;
+    expect(isEditorOpen()).toBe(true);
+    rest = true;
+    const other = markEditorOpen();
+    expect(isEditorOpen()).toBe(true);
+    other();
+    close();
+    expect(isEditorOpen()).toBe(false);
+    off();
   });
 });

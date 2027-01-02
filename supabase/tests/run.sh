@@ -74,8 +74,9 @@ cleanup() {
 trap cleanup EXIT
 
 "${RUN_AS[@]}" "$PGBIN/initdb" -D "$DATA" -U "$PGUSER_DB" -A trust -E UTF8 --locale=C >/dev/null
+# lead_link_races.sh starts every race at once, two sessions each: over 50 races do not fit in the default 100 («too many clients», #5668)
 "${RUN_AS[@]}" "${FAKE[@]}" "$PGBIN/pg_ctl" -D "$DATA" -l "$TMP/server.log" -w \
-  -o "-p $PGPORT -k $SOCK -c listen_addresses=''" start >/dev/null
+  -o "-p $PGPORT -k $SOCK -c listen_addresses='' -c max_connections=300" start >/dev/null
 
 PSQL=("${RUN_AS[@]}" psql -X -q -v ON_ERROR_STOP=1 -h "$SOCK" -p "$PGPORT" -U "$PGUSER_DB" -d postgres)
 # the clock really moved (a missing preload would run the tests at the real hour and look green)
