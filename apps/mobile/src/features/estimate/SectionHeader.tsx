@@ -73,7 +73,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.renaming]);
   const isModule = s.kind === "module";
-  // #5571 (the founder 31.12: «сумма за материалы, потом 3 точки, потом 6 точек»): «Материалы / Работа / Другое» — the word and the sum, nothing else; what
+  // #5571 (the founder 31.12: «сумма за материалы, потом 3 точки, потом 6 точек»): «Материалы / Работа / Услуги» — the word and the sum, nothing else; what
   // can be done with the group is in its menu: a hold, a right click (the context-menu key too), the screen reader's actions
   const plain = !!s.kind && !isModule;
   const items: MenuItem<SectionAction>[] = [

@@ -6,7 +6,7 @@ const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
 
 /**
  * The four ways to add (#5381): in the empty estimate and the template editor — its tiles; else every group ends with a quiet
- * «＋ Позиция · Каталог» (#5571; the last one is `est-add-new` / `est-add-catalog`), and «Раздел», «Шаблон» are in the bar's «＋»
+ * «＋ Позиция · Каталог», the last one with three buttons, «Раздел» too (#5571; `est-add-new` / `-catalog` / `-section`), and «Шаблон» is in the bar's «＋»
  * (`est-add`) and its menu. `kind`: "new" | "catalog" | "section" | "template".
  */
 /** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */

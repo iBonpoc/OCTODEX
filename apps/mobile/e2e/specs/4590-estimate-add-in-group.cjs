@@ -38,7 +38,7 @@ exports.run = async (h) => {
   // #5571: on every width — the group's quiet pair under its lines and «＋» of the bar
   await require("../estimateLine.cjs").ready(h);
   h.expect((await count('[data-testid="est-add-grid"]')) === 0, "С1 with a line: the tiles of the empty card are gone");
-  h.expect((await count('[data-testid^="est-add-row-"]')) === 1 && (await count('[data-testid="est-add"]')) === 1 && (await count('[data-testid="est-add-section"]')) === 0, "С1 one group: its pair under the lines, «＋» in the bar");
+  h.expect((await count('[data-testid^="est-add-row-"]')) === 1 && (await count('[data-testid="est-add"]')) === 1 && (await count('[data-testid="est-add-section"]')) === 1, "С1 one group: the three under the lines, «＋» in the bar");
   await h.shot("4590-one-line");
 
   // a section «Крыша» (typed in its heading); the loose line stays «Без раздела»

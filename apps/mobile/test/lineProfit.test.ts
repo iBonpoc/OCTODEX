@@ -98,7 +98,7 @@ describe("the client never gets a cost, a profit, a markup or a margin (#5146)",
         expect(out).not.toMatch(/7731|77\.31|5269|52\.69|68\.2|40\.5|unitCost|profit|markup/i);
         for (const k of ["est5146.pf.profit", "est5146.pf.loss"] as const) expect(out).not.toContain(translate(lang, k, { v: "", p: "" }).replace("%", "").trim());
         // «Только для вас» of the totals (#5146 А1): not its name, its cost, its «По разделам»
-        for (const k of ["est.tot.own", "est.tot.cost", "est5146.own.bySection", "est5146.own.missing", "est5146.own.how", "est5516.revenue", "est5516.noCost"] as const) expect(out).not.toContain(translate(lang, k, { n: "" }).trim());
+        for (const k of ["est.tot.own", "est.tot.cost", "est5146.own.how", "est5516.revenue", "est5516.noCost"] as const) expect(out).not.toContain(translate(lang, k, { n: "" }).trim());
       }
     });
 });

@@ -43,7 +43,7 @@ exports.run = async (h) => {
   h.expect(stored.join() === "g1,g2,g3", `the data keeps its order: ${stored.join()}`);
   // Б (#5571: the same on every width — the group ends with its quiet pair, the four ways are in «＋» of the bar)
   await tid("est-add-new").waitFor({ timeout: 3000 });
-  h.expect((await count('[data-testid^="est-add-row-"]')) === 1 && (await count('[data-testid="est-add-section"]')) === 0 && (await count('[data-testid="est-from-template"]')) === 0, "one group: only «＋ Позиция · Каталог» under the lines");
+  h.expect((await count('[data-testid^="est-add-row-"]')) === 1 && (await count('[data-testid="est-add-section"]')) === 1 && (await count('[data-testid="est-from-template"]')) === 0, "one group: «Позиция · Каталог · Раздел» under the lines");
   h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", "«Отправить снова»");
   // one look at the page (the pressed line scrolls into view meanwhile): the lowest line, the pair, the totals
   const at = await p.evaluate(() => {

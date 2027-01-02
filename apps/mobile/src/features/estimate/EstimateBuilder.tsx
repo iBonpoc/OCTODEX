@@ -961,7 +961,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   };
   /* ---- sections (DS §8.5): every change undoes itself only (the layout it changed), never the whole document ---- */
   /** the kinds as the prototype calls them: «Услуги» is «Другое» here (#5571); the client's paper keeps its own words */
-  const kindName = (k: LineGroup) => t(k === "service" ? "lk5571.service" : `est.sec.${k}`);
+  const kindName = (k: LineGroup) => t(`est.sec.${k}`);
   const secTitle = (x: EstimateSection) => x.title ?? (x.kind && x.kind !== "module" ? kindName(x.kind) : t("est.sec.untitled"));
   // «Вернуть» takes back this change only (what the person did to the layout meanwhile stays — #1227, #1231, #1241)
   const showUndo = (text: DictKey, before: Opt, after: Opt) => {
@@ -2245,14 +2245,15 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   // founder 23.11 (audit MAP wave 1 п.6, picture n09): the ways to add are four buttons over the lines, two by two — [«＋ Позиция» ·
   // «＋ Раздел»] / [«Каталог» · «Шаблон»] — one press each, no «˅» menu (a hidden way is not found); «＋ Вариант» is in «⋯»
   // #4892 (founder 20.12 on #4833, variant «Б»): all four in ONE row of quiet buttons — «＋ Позиция · Каталог · ＋ Раздел · Шаблон»
-  const addRowFour = (opts: { newLine: () => void; catalog: () => void; newLabel?: string; catalogLabel?: string; grid?: boolean }) => (
+  /** `three` — under the lines of an estimate (#5571, the founder 01.01: «добавить позицию, добавить каталог и добавить раздел»); «Шаблон» is there in the bar's «＋» */
+  const addRowFour = (opts: { newLine: () => void; catalog: () => void; newLabel?: string; catalogLabel?: string; grid?: boolean; three?: boolean }) => (
     <ButtonRow
       testID={opts.grid ? "est-add-grid" : undefined}
       items={[
         { id: "est-add-new", props: { label: t("est.row.addShort"), icon: "plus", variant: "secondary", accessibilityLabel: opts.newLabel ?? t("px3.est.newLine"), onPress: opts.newLine } },
         { id: "est-add-catalog", props: { label: t("cat.title"), icon: "catalog", variant: "secondary", accessibilityLabel: opts.catalogLabel ?? t("px3.est.fromCatalog"), onPress: opts.catalog } },
         { id: "est-add-section", props: { label: t("est2.add.section"), icon: "sections", variant: "secondary", accessibilityLabel: t("est.sec.addSectionMenu"), onPress: () => onAdd("section") } },
-        ...(tplEdit ? [] : [{ id: "est-from-template", props: { label: t("px3.est.template"), icon: "template" as const, variant: "secondary" as const, accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates } }]),
+        ...(tplEdit || opts.three ? [] : [{ id: "est-from-template", props: { label: t("px3.est.template"), icon: "template" as const, variant: "secondary" as const, accessibilityLabel: t("ds.rows.fromTemplate"), onPress: openTemplates } }]),
       ]}
     />
   );
@@ -2273,18 +2274,17 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     // #4590 (crm review): VoiceOver names the group the line goes to — «Новая позиция в «Крыша»»
     const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
     const name = sec ? secTitle(sec) : "";
-    // #5571 (the prototype): the quiet pair stands at the end of every group, on the left in the line of the names; the rest of the ways to add is the bar's «＋».
-    // No bar (the template editor) — the four, right under the lines
+    // #5571: the quiet pair stands at the end of every group, on the left in the line of the names; under the last one — the three as buttons, «Раздел» too
     if (signed) return null;
     const go = { newLine: () => addHere(sectionId), catalog: () => catalogHere(sectionId), newLabel: name ? t("e4590.newIn", { name }) : undefined, catalogLabel: name ? t("e4590.catalogIn", { name }) : undefined };
     return (
-      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: last && tplEdit ? space[3] : 0 }}>
-        {last && tplEdit ? (
-          addRowFour(go)
+      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: last ? space[3] : 0 }}>
+        {last ? (
+          addRowFour({ ...go, three: true })
         ) : (
           <RowView gap={space[1]} style={{ flexWrap: "wrap" }}>
-            <Button testID={last ? "est-add-new" : `est-add-here-${at}`} label={t("est.row.addShort")} icon="plus" variant="ghost" accessibilityLabel={go.newLabel ?? t("px3.est.newLine")} onPress={go.newLine} />
-            <Button testID={last ? "est-add-catalog" : `est-cat-here-${at}`} label={t("cat.title")} icon="catalog" variant="ghost" accessibilityLabel={go.catalogLabel ?? t("px3.est.fromCatalog")} onPress={go.catalog} />
+            <Button testID={`est-add-here-${at}`} label={t("est.row.addShort")} icon="plus" variant="ghost" accessibilityLabel={go.newLabel ?? t("px3.est.newLine")} onPress={go.newLine} />
+            <Button testID={`est-cat-here-${at}`} label={t("cat.title")} icon="catalog" variant="ghost" accessibilityLabel={go.catalogLabel ?? t("px3.est.fromCatalog")} onPress={go.catalog} />
           </RowView>
         )}
       </View>

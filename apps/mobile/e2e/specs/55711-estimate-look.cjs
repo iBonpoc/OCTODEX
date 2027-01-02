@@ -35,7 +35,13 @@ exports.run = async (h) => {
   const [m, w, o] = [await head(1), await head(2), await head(3)];
   h.expect(m.includes("Материалы") && m.includes("$845.43") && !m.includes("−"), `the materials: the client's sum alone (${m})`);
   h.expect(w.includes("$2,005.00") && w.includes("−$800.00"), `the work: the client's sum and its expenses apart (${w})`);
-  h.expect(o.includes("Другое") && o.includes("−$325.00") && !o.includes("$0.00"), `nothing sold: the expenses alone (${o})`);
+  h.expect(o.includes("Услуги") && o.includes("−$325.00") && !o.includes("$0.00"), `nothing sold: the expenses alone (${o})`);
+
+  // «Только для вас»: a row for each group by its name, in their order (#5571, the founder 01.01)
+  const costs = (await p.locator('[data-testid^="est-own-sec-"]').locator("visible=true").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  h.expect(costs.join(" | ") === "Материалы −$659.15 | Работа −$800.00 | Услуги −$325.00", `what goes on each group (${costs.join(" | ")})`);
+  // the ways to add: buttons under the lines, «Раздел» too
+  for (const id of ["est-add-new", "est-add-catalog", "est-add-section"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
 
   // the bar: whole in the screen, on every width
   const bar = await tid("ue-save-bar").boundingBox(), view = p.viewportSize();

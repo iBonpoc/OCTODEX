@@ -521,7 +521,7 @@ function LineRowView(p: LineRowProps) {
           </View>
         ) : null}
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(g === "service" ? "lk5571.service" : `ue.group.${g}`) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
+          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}`) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
         </View>
       </RowView>
       {l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (

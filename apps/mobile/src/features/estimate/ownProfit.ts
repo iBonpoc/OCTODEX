@@ -1,20 +1,19 @@
 /**
  * «Только для вас» under the estimate's totals (#5146 А1): what the office earns — by the engine (`optionProfit`, #5156): after the
- * discount, without tax: revenue − cost = profit (#5516, founder 30.12); a section — only the lines whose cost is known. Pure: test/ownProfit5146.test.ts. Never in the document: the
+ * discount, without tax: revenue − cost = profit (#5516, founder 30.12), the cost by the person's own sections (#5571). Pure: test/ownProfit5146.test.ts. Never in the document: the
  * screen counts it only for who sees costs and not on «Как увидит клиент» (`show`).
  */
-import { countedSections, isSubsection, wholePct, type CustomLine, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart, type WholeProfit } from "@octo/estimating-engine";
+import { countedSections, isSubsection, type CustomOption, type CustomSettings, type EstimateSection, type WholeProfit } from "@octo/estimating-engine";
 import { optionResult, type ProfitResult } from "../estimateDoc";
-import { profitFacts } from "./lineProfitWords";
 
 export interface OwnProfit {
   whole: WholeProfit;
   /** what stands on the last line (`optionResult`, the estimate's card the same) */
   result: ProfitResult;
-  /** what the cost is made of, by the lines' groups (#5571, the founder 31.12: «по группам разбить: материалы, зарплаты, другие расходы»); together they are the cost */
-  groups: Record<CustomLine["group"], number>;
-  /** the top sections with lines, then «Без раздела»; empty when one part holds everything */
-  sections: { id: string; title: string; part: ProfitPart }[];
+  /** what goes on each of the person's sections, by the section's own name and in the estimate's order, $0 too (#5571, the founder 01.01: «по группам потом расписываются…
+   *  сколько в услуге себестоимость. Или 0»); a subsection is in its section. Lines of no section — one more row (`id` ""), `title` null when the estimate has no
+   *  sections at all. Together they are the cost */
+  sections: { id: string; title: string | null; costCents: number }[];
   /** an add-on not taken is out of the figures (`addOnsOut`) — said under them */
   addOns: boolean;
 }
@@ -24,38 +23,21 @@ export function ownProfit(x: { option: CustomOption; settings: CustomSettings; s
   const r = optionResult(x.option, x.settings);
   if (!r) return null;
   const { profit: p, result } = r;
-  const parts = [
-    ...countedSections(x.option).filter((s) => !isSubsection(s)).map((s) => ({ id: s.id, title: x.title(s), part: p.bySection[s.id]! })),
-    { id: "", title: x.loose, part: p.unsectioned },
-  ].filter((r) => r.part.counted > 0);
-  const w = p.whole;
-  const groups = { material: 0, labor: 0, service: 0 };
-  for (const c of w.costs) groups[c.group] += c.costCents;
+  const all = countedSections(x.option), tops = all.filter((s) => !isSubsection(s));
+  const topOf = new Map(all.map((s) => [s.id, isSubsection(s) ? s.parentId! : s.id]));
+  const at = new Map(x.option.lines.map((l) => [l.id, topOf.get(l.sectionId ?? "") ?? ""]));
+  const sums = new Map<string, number>();
+  for (const c of p.whole.costs) sums.set(at.get(c.id) ?? "", (sums.get(at.get(c.id) ?? "") ?? 0) + c.costCents);
   return {
-    whole: w,
+    whole: p.whole,
     result,
-    groups,
-    sections: parts.length > 1 ? parts : [], addOns: addOnsOut(x.option),
+    sections: [
+      ...tops.map((s) => ({ id: s.id, title: x.title(s), costCents: sums.get(s.id) ?? 0 })),
+      ...(p.unsectioned.counted > 0 || !tops.length ? [{ id: "", title: tops.length ? x.loose : null, costCents: sums.get("") ?? 0 }] : []),
+    ],
+    addOns: addOnsOut(x.option),
   };
 }
 
-type Words = "est5146.pf.profit" | "est5146.pf.loss" | "est5146.own.of" | "est5146.own.cost" | "est5146.own.missing" | "est5146.own.off" | "est5146.own.spend";
-type Tr = (k: Words, p?: Record<string, string | number>) => string;
-type Money = (cents: number) => string;
-
-const full = (p: ProfitPart) => p.known === p.counted;
-export const ofN = (p: ProfitPart, t: Tr) => t("est5146.own.of", { k: p.known, n: p.counted });
-
 /** what the figures leave out besides the lines with no cost: an add-on the client has not taken */
 export const addOnsOut = (o: Pick<CustomOption, "lines">): boolean => o.lines.some((l) => !!l.optional && !l.selected);
-
-/** the facts of a section: «Прибыль $70.00 (50%)», «себестоимость $70.00»; partly known — no percent, «по N из M» */
-export function ownPartFacts(p: ProfitPart, t: Tr, money: Money): { facts: string[]; loss: boolean } {
-  if (!p.known) return { facts: [t("est5146.own.missing")], loss: false };
-  // a section of a discount and lines with no cost yet: the discount is no loss of it
-  if (p.discountOnly) return { facts: [t("est5146.own.off", { v: money(-p.netCents) }), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
-  // expenses with no price (salaries, ads): what is spent, not a loss
-  if (p.expenseOnly) return { facts: [t("est5146.own.spend", { v: money(p.costCents) }), ...(p.netCents < 0 ? [t("est5146.own.off", { v: money(-p.netCents) })] : []), ...(full(p) ? [] : [ofN(p, t)])], loss: false };
-  const { facts, loss } = profitFacts({ profit: p.profitCents, pct: full(p) ? wholePct(p.profitCents, p.netCents) : null }, t, money)!;
-  return { facts: [...facts, t("est5146.own.cost", { v: money(p.costCents) }), ...(full(p) ? [] : [ofN(p, t)])], loss };
-}

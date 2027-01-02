@@ -1,7 +1,7 @@
 /**
  * e2e 5519 — #5146, the founder's words of 26.12 («если я вписал себестоимость… оно сразу уже должно пересчитывать всю смету»):
  * a position with a cost and no price (salaries, ads) is an expense and is taken from the profit AT ONCE — the client sees the line or
- * not, the field still has the focus; its section says «Расходы $…», never «Убыток»; the line says «расход».
+ * not, the field still has the focus; its section says what it costs; the line says «расход».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -37,11 +37,9 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").fold(h);
 
   await says("est-tot-revenue", /Выручка \$1,835\.93/, "what the client pays");
-  await says("est-own-service", /^Другие расходы −\$1,754\.33$/, "all the costs");
-  await tid("est-own-sections").click();
+  await says("est-own-sec-g", /^Gutters −\$704\.33$/, "the cost of the first section, by its own name");
   await says("est-tot-profit", /\$81\.60/, "what is left");
-  const sec = await flat("est-own-sec-x");
-  h.expect(/Расходы \$1,050\.00/.test(sec) && !/Убыток|наценка|маржа/i.test(sec), `a section of expenses (${sec})`); // i18n-old: ok — these words must be gone
+  await says("est-own-sec-x", /^Office −\$1,050\.00$/, "a section of expenses: what it costs");
   await tid("est-own-sec-x").scrollIntoViewIfNeeded();
   await h.shot("own");
 };

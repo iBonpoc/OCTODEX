@@ -1,7 +1,7 @@
 /**
  * e2e 5529 — #5516, the founder's words of 30.12 («выручка минус себестоимость, получается прибыль», «прибыль, да, 48%»). Every view:
- * С1. ДАНО смета на $1,842.00 с налогом клиента, себестоимость $956.00 КОГДА открыт низ сметы ТОГДА «Выручка $1,842.00», расходы по группам («Материалы −$506.00»,
- *     «Другие расходы −$450.00», пустой группы нет; #5571), «Прибыль $886.00 (48%)», слов «маржа» и «наценка» нет;
+ * С1. ДАНО смета на $1,842.00 с налогом клиента, себестоимость $956.00 КОГДА открыт низ сметы ТОГДА «Выручка $1,842.00», расходы по группам сметы («Материалы −$506.00», «Работа $0.00»,
+ *     «Услуги −$450.00»; #5571), «Прибыль $886.00 (48%)», слов «маржа» и «наценка» нет;
  * С3. ДАНО позиция без себестоимости КОГДА нажато «Нет себестоимости: 1 ›» ТОГДА открыто её поле; вписали — процент появился;
  * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
  * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
@@ -42,9 +42,9 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").open(h, "e5529");
   await tid("est-tot-own").waitFor({ timeout: 10000 });
   await says("est-tot-revenue", "Выручка $1,842.00", "С1: what the client pays without his tax");
-  await says("est-own-material", "Материалы −$506.00", "С1: the materials in one sum");
-  await says("est-own-service", "Другие расходы −$450.00", "С1: the wages and the ads");
-  h.expect((await count("est-own-labor")) === 0, "С1: a group that costs $0 has no row");
+  await says("est-own-sec-auto-1", "Материалы −$506.00", "С1: the materials in one sum");
+  await says("est-own-sec-auto-3", "Услуги −$450.00", "С1: the wages and the ads");
+  await says("est-own-sec-auto-2", "Работа $0.00", "С1: a group that costs nothing says $0.00");
   await says("est-tot-profit", "Прибыль $886.00 (48%)", "С1: the profit");
   h.expect(!/маржа|наценка/i.test(await flat("est-tot-own")), "С1: no «маржа», no «наценка»"); // i18n-old: ok — these words must be gone
   h.expect((await count("est-own-missing")) === 0, "С1: every cost is written — nothing is asked");

@@ -68,8 +68,8 @@ exports.run = async (h) => {
   // wave 1 п.6: «Каталог» is one of the four add buttons over the lines (no «˅» menu any more)
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu beside «＋ Позиция»");
   // #5571: on every width «＋ Позиция · Каталог» under the lines, all four in «＋» of the bar
-  for (const id of ["est-add-new", "est-add-catalog"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
-  for (const id of ["est-add-section", "est-from-template"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `not under the lines: ${id}`);
+  for (const id of ["est-add-new", "est-add-catalog", "est-add-section"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
+  for (const id of ["est-from-template"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `not under the lines: ${id}`);
   await tid("est-add").click();
   await tid("est-add-menu-new").waitFor({ timeout: 3000 });
   for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
