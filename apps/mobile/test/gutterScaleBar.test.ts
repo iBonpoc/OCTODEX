@@ -66,6 +66,10 @@ describe("white with a dark edge, over the panel of a place (Google Earth on a p
     at(edged(photo().box(0, Y - 30, 944, Y - 17, [245, 245, 245]), 37, 372, Y), 37, 372, Y);
   });
   it("another light line on its row, a few points from its end", () => at(edged(photo().box(378, Y - 1, 520, Y + 1, [245, 245, 245]), 37, 372, Y), 37, 372, Y));
+  it("it is Google Earth's (#5707: a camera's picture — the height of the storey counts); a bar at the top, a dark one, feet and metres on one line — not", () => {
+    expect(find(edged(photo(), 38, 345, Y))!.earth).toBe(true);
+    for (const p of [new Pic().bar(500, 800, 60), new Pic(900, 1600, [236, 234, 228], 2).bar(600, 840, 1540, { c: DARK, rim: WHITE }), two(600, 643, 840, 1500), strip(330, 80, 3, 128)]) { const b = find(p); expect(b).not.toBeNull(); expect(b!.earth).toBeUndefined(); }
+  });
   it("a thin edge", () => at(edged(photo([240, 240, 238]), 37, 372, Y, { rim: 1 }), 37, 372, Y));
   it("surer than what only looks like a bar", () => at(edged(photo().bar(500, 800, 200, { c: [185, 185, 185], rim: null }), 37, 372, Y), 37, 372, Y));
   it("nothing dark round it, higher than 40 %, or not a bar — none", () => {

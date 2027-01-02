@@ -331,5 +331,6 @@ export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | n
   const white = middle(same.filter((b) => b.edged)), black = middle(same.filter((b) => !b.edged && b.dark));
   const chosen = white && black ? (len(white) <= len(black) ? white : black) : middle(same)!;
   const { edged, dark: _d, ...bar } = chosen;
-  return edged && !bar.from && !bar.last ? { ...bar, earth: true } : bar;
+  const last = strips[strips.length - 1]!; // (Google Earth writes it at the bottom)
+  return edged && !bar.from && !bar.last && bar.a[1] > (last.y0 + last.h) / 2 ? { ...bar, earth: true } : bar;
 }

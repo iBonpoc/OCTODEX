@@ -23,7 +23,7 @@ import { feetResetsRest } from "./lengthEntry";
 import { MM_SCALE, SIXTEENTHS_SCALE, SIXTEENTHS_SCALE_IN, SPAN, Tape as TapeStrip } from "./Tape";
 import { MAX_RUN_IN } from "../canvas/attrs";
 import { DENOM, LEN_UNITS, MM_PER_IN, type LenFormat, type LenUnit } from "../canvas/format";
-import { drawnLengthIn, type DrawnRun } from "../geometry";
+import { drawnLengthIn, runLengthIn, type DrawnRun } from "../geometry";
 
 const k = (s: string) => `mod.gutters.attr.${s}` as DictKey;
 
@@ -250,7 +250,7 @@ const barOf = (pre: string, runId: string) => `${pre}-${runId.replace(/[^a-zA-Z0
  */
 export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt = "ftin", onMore, onTyped, onUnit }: { /** #3557: the window asks the length of the picture's ruler — its own title, the line under the fields; `blank` — no length yet */ ask?: { title: string; note: string; need: string; blank: boolean; /** the length is not believable — what it makes, asked in the same window; the second «Готово» takes it */ doubt: (lengthIn: number) => string | null; /** grows — the fields take the focus again (an end of the line let go) */ focusN: number; /** the line can not be measured as it stands: said, «Готово» waits */ stop: { text: string; /** the points put anew */ label: string } | null; /** …by this; none — as «Отмена» */ again?: () => void }; /** #3919: the unit picked in this window — the canvas opens its next length windows in it */ onUnit?: (u: LenUnit) => void; /** crm-review #3319 №1: the good length typed so far (null — none or wrong); a tap outside keeps it for «Вернуть» */ onTyped?: (lengthIn: number | null) => void; /** spec 72 §4 (#3300): «Ещё свойства ›» — the length typed is kept, then the gutter's whole window opens */ onMore?: () => void; run: DrawnRun; /** the company's format of lengths (#1092): the unit typed in starts there */ fmt?: LenFormat; onLength: (lengthIn: number) => void; onDone: () => void; onCancel: () => void; /** the length the fields start from (a label tapped: its length now); none — the drawn one */ start?: number }) {
   const { t } = useI18n();
-  const drawn = ask?.blank ? 0 : (start ?? drawnLengthIn(run));
+  const drawn = ask?.blank ? 0 : (start ?? (run.byPhoto ? runLengthIn(run) : drawnLengthIn(run))); // (read off the photo: as it is said on the canvas, with the height of its storey, #5707)
   const e = useLenEntry({ start: drawn, unit0: fmt, firstOpen: start === undefined, onUnit, blank0: ask?.blank });
   // #3929: a unit picked after typing moves the typed length into `canon` — it is still the one typed, not the drawn one
   const typedNow = e.edited ? e.read.len : e.canon !== drawn ? e.canon : null;
@@ -303,8 +303,9 @@ export function QuickLength({ ask, run, onLength, onDone, onCancel, start, fmt =
 }
 
 /** the column's fields: written at once — a good length that is not the run's goes in (v43: no «Применить», the window's «Сохранить» keeps it) */
-function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRun; cur: number; unit0: LenUnit; onUnit?: (u: LenUnit) => void; onLength: (lengthIn: number | null) => void; own: React.MutableRefObject<number | null> }) {
+function ColumnFields({ run, cur, unit0, onUnit, onLength, own, photoLen }: { run: DrawnRun; /** its length when the one by hand is taken off */ photoLen?: number; cur: number; unit0: LenUnit; onUnit?: (u: LenUnit) => void; onLength: (lengthIn: number | null) => void; own: React.MutableRefObject<number | null> }) {
   const { t } = useI18n();
+  const byHand = run.lengthIn !== undefined && !run.byPhoto;
   const e = useLenEntry({ start: cur, unit0, firstOpen: false, onUnit, blankOk: true });
   useEffect(() => {
     if (e.blank || e.good === null || e.good === cur) return;
@@ -314,13 +315,13 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
   // #4163 (the button «По рисунку» is gone — its way back): the fields emptied take the length by hand away — the line's own length
   // again; the fields stay empty under the finger (refilled, they would fight the next number typed), the line under them says it
   useEffect(() => {
-    if (!e.blank || run.lengthIn === undefined) return;
-    own.current = drawnLengthIn(run);
+    if (!e.blank || !byHand) return;
+    own.current = photoLen ?? drawnLengthIn(run);
     onLength(null);
   }, [e.blank]); // eslint-disable-line react-hooks/exhaustive-deps -- answers the fields emptied only
-  const fromDrawing = run.lengthIn === undefined && (!e.edited || e.blank);
+  const fromDrawing = !byHand && (!e.edited || e.blank);
   // crm-review #4163: a length by hand — the way back is said under the fields (no button: the fields emptied give the drawing's length)
-  const note = fromDrawing ? t(k("drawnNote")) : run.lengthIn !== undefined && !e.blank ? t(k("clearNote")) : undefined;
+  const note = fromDrawing ? t(k("drawnNote")) : byHand && !e.blank ? t(k("clearNote")) : undefined;
   const barID = barOf("alen", run.id);
   const done = () => Keyboard.dismiss();
   return (
@@ -342,7 +343,7 @@ function ColumnFields({ run, cur, unit0, onUnit, onLength, own }: { run: DrawnRu
  * The unit is the canvas's (#3919): picked here or in the length window, the other opens in it. Another length from outside («Назад»,
  * a dragged end) — the fields start again from it.
  */
-export function ColumnLength({ run, onLength, fmt = "ftin", unit, onUnit }: { run: DrawnRun; onLength: (lengthIn: number | null) => void; /** the company's format of lengths */ fmt?: LenFormat; /** #3919: the unit picked on this canvas (none — the company's) */ unit?: LenUnit | null; onUnit?: (u: LenUnit) => void }) {
+export function ColumnLength({ run, photoLen, onLength, fmt = "ftin", unit, onUnit }: { run: DrawnRun; photoLen?: number; onLength: (lengthIn: number | null) => void; /** the company's format of lengths */ fmt?: LenFormat; /** #3919: the unit picked on this canvas (none — the company's) */ unit?: LenUnit | null; onUnit?: (u: LenUnit) => void }) {
   const cur = run.lengthIn ?? drawnLengthIn(run);
   // the length this column just wrote: the fields already show it (retyping must not start them again)
   const own = useRef<number | null>(null);
@@ -357,7 +358,7 @@ export function ColumnLength({ run, onLength, fmt = "ftin", unit, onUnit }: { ru
   }, [cur]);
   return (
     <View style={{ gap: space[2] }} testID="attr-length">
-      <ColumnFields key={`${run.id}.${gen}`} run={run} cur={cur} unit0={unit ?? fmt} onUnit={onUnit} onLength={onLength} own={own} />
+      <ColumnFields key={`${run.id}.${gen}`} run={run} cur={cur} unit0={unit ?? fmt} onUnit={onUnit} onLength={onLength} own={own} photoLen={photoLen} />
     </View>
   );
 }

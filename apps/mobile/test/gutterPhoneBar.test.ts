@@ -92,7 +92,7 @@ describe("the phone finds what the site finds", () => {
     Object.assign(phone, { pic: p, ways });
     const at = (q: readonly [number, number]) => [q[0] / p.w, q[1] / p.h];
     const r = await photoBar("file:///photo.jpg", () => true);
-    expect(r).toEqual(b && { a: at(b.a), b: at(b.b), ...(b.from && { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } }), ...(b.last && { last: true }) });
+    expect(r).toEqual(b && { a: at(b.a), b: at(b.b), ...(b.from && { from: { ft: at(b.from.ft), m: at(b.from.m), mPerFt: b.from.mPerFt } }), ...(b.last && { last: true }), ...(b.earth && { earth: true }) });
     expect(phone.wrote).toBe(2);
     expect(phone.asked).toEqual({ maxWidth: 2048, maxHeight: 2048 });
     clean();

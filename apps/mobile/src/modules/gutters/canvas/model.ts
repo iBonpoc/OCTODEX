@@ -68,7 +68,7 @@ export function toElements(d: Drawing, measurementId: string): ElementRow[] {
     geom: { a: pt(r.a), b: pt(r.b), ...(r.lengthIn !== undefined ? { lengthIn: Math.round(r.lengthIn * DENOM) / DENOM } : {}), ...(r.houseSide ? { houseSide: r.houseSide } : {}), ...(r.noCap ? { noCap: r.noCap } : {}), ...(r.unit ? { unit: r.unit } : {}), ...(r.byPhoto ? { byPhoto: true } : {}), ...(r.ph ? { ph: r.ph } : {}) },
     // #4230 Б: the ordinal goes with the element's attrs (none — an old drawing not yet numbered: nothing written for it)
     attrs: { ...toStored(r.attrs), ...(r.seq !== undefined ? { seq: r.seq } : {}) },
-    confidence: r.lengthIn !== undefined && !r.byPhoto ? "taped" : "drawn",
+    confidence: r.lengthIn !== undefined ? "taped" : "drawn",
   }));
   const ds: ElementRow[] = d.downspouts.map(({ id, runId, atIn, ...attrs }) => ({ id, measurementId, kind: "downspout", geom: { runId, atIn: int(atIn) }, attrs: { ...toStored(attrs) }, confidence: "drawn" }));
   return [...runs, ...ds];
