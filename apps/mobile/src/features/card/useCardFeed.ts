@@ -2,10 +2,10 @@
  * The feed of an open card (#5639): read when «История» opens, read again when the records on the phone change (my own action reached the
  * server, somebody else's came) — quietly, the lines stay. The last answer is kept while the app runs: a second visit shows it at once.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { readCardHistory } from "@/cloud/cardHistory";
 import { useStore } from "@/data/store";
-import { joinPages, type CardKind, type CardPage } from "@/features/card/historyLines";
+import { feedCount, joinPages, type CardKind, type CardPage } from "@/features/card/historyLines";
 
 /** local — the phone's own history (the demo, a server before the feed); loading — the first answer is on its way; offline / failed — no network / no answer: what was read last, else the phone's own */
 export type FeedState = "local" | "loading" | "ready" | "offline" | "failed";
@@ -16,7 +16,24 @@ const keep = (k: string, p: CardPage) => {
   kept.delete(k);
   kept.set(k, p);
   if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
+  told();
 };
+/** the server has no feed yet (PGRST202): the phone's own history is all there is */
+let before = false;
+/** the tab's number listens: the feed is read by the tab's body, the number stands in the row above it */
+const ears = new Set<() => void>();
+const told = () => ears.forEach((f) => f());
+const listen = (f: () => void) => (ears.add(f), () => void ears.delete(f));
+const keyOf = (co: string | undefined, me: string, type: CardKind, id: string, notes: boolean) => [co ?? "", me, type, id, notes ? "n" : ""].join("|");
+
+/** the number on «История»: of the lines the tab shows (`feedCount`); `own` — how many the phone's own history has */
+export function useFeedCount(type: CardKind, id: string, own: number): number | undefined {
+  const { db, mode, online } = useStore();
+  const key = keyOf(db.company?.id, db.me, type, id, false);
+  const total = useSyncExternalStore(listen, () => kept.get(key)?.total ?? undefined, () => undefined);
+  const old = useSyncExternalStore(listen, () => before, () => false);
+  return feedCount({ cloud: mode === "cloud" && !old, online, total, own });
+}
 
 /** a note deleted on this phone leaves every answer kept — it must not come back with the next visit to the card */
 export function forgetNote(id: string) {
@@ -28,7 +45,7 @@ export function forgetNote(id: string) {
 
 export function useCardFeed(type: CardKind, id: string, notes: boolean) {
   const { db, mode, online } = useStore();
-  const key = [db.company?.id ?? "", db.me, type, id, notes ? "n" : ""].join("|");
+  const key = keyOf(db.company?.id, db.me, type, id, notes);
   const cloud = mode === "cloud";
   const [, draw] = useState(0);
   const [lost, setLost] = useState<string | null>(null);
@@ -47,9 +64,10 @@ export function useCardFeed(type: CardKind, id: string, notes: boolean) {
     // another card, another lane or a later read took over
     if (now.current !== key || turn.current !== n) return;
     if (a.ok) {
+      before = false;
       keep(key, joinPages(a.page, kept.get(key), (note) => notesNow.current.some((x) => x.id === note)));
       setLost(null);
-    } else if (a.old) setOld(true);
+    } else if (a.old) { before = true; told(); setOld(true); }
     else setLost(key);
     draw((x) => x + 1);
   }, [key, type, id, notes]);

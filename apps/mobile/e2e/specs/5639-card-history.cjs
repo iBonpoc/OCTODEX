@@ -102,6 +102,9 @@ exports.run = async (h) => {
   h.expect((await tid("card-event-hist:10").evaluate((e) => e.getAttribute("role"))) !== "button", "the client's own event leads nowhere");
   h.expect((await count("client-h-filter")) === 0 && (await tid("client-feed").locator('[role="radio"]').count()) === 0, "no filters");
   h.expect(!/h5639|undefined|null/.test(await h.text()), "words only");
+  // the number on the tab is the feed's (62 events and the pinned note), not of what the phone knows itself
+  const tab = async (id) => (await tid(id).innerText()).replace(/\s+/g, " ").trim();
+  h.expect((await tab("client-screen-sections-log")) === `История ${all.length + 1}`, `the tab's number: ${await tab("client-screen-sections-log")}`);
 
   // 2. more, and the notes only
   h.expect((await count("card-event-cu:end")) === 0, "the first 50 only");

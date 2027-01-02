@@ -102,6 +102,7 @@ const SAY: Record<string, [IconKey, DictKey]> = {
   "change_order.created": ["pencil", "h5639.co.created"],
   "change_order.sent": ["send", "h5639.co.sent"],
   "change_order.approved": ["signature", "h5639.co.approved"],
+  "change_order.signed": ["signature", "h5639.co.signed"],
   "change_order.declined": ["close", "h5639.co.declined"],
   "purchase_order.created": ["box", "h5639.po.created"],
   "purchase_order.sent": ["send", "h5639.po.sent"],
@@ -289,6 +290,10 @@ export function eventLine(e: CardEvent, x: FeedCtx): FeedLine | null {
     title = t(d.direction === "in" ? "h5639.callIn" : "h5639.callOut");
     if (d.outcome === "no_answer") lines.push(t(d.direction === "in" ? "h5639.missed" : "h5639.noAnswer"));
     if (d.outcome === "voicemail") lines.push(t("h5639.voicemail"));
+  } else if (e.event === "marketplace" && d.direction === "in") {
+    // a service's message (#5594): the client wrote, not we
+    icon = "sms";
+    title = t("h5639.marketplaceIn");
   } else if (e.event === "stage") {
     const to = str(d.to) as LeadStatus | undefined;
     const closed = to === "lost" || to === "declined";
@@ -343,6 +348,8 @@ export function eventLine(e: CardEvent, x: FeedCtx): FeedLine | null {
   if (text && text !== reason) lines.push(text);
   const body = SPOKEN.has(e.event) || (e.et === "lead" && e.event === "created") ? str(d.body) : undefined;
   if (body) lines.push(...body.split("\n").filter((s) => s.trim()));
+  // the same client asked again: for what and where this time (features/leads repeatRequestText)
+  if (e.event === "intake") lines.push(...[str(d.service), joinAddress(str(d.address), str(d.city), [str(d.state), str(d.zip)].filter(Boolean).join(" "))].filter((v): v is string => !!v));
   // the same name is not said twice
   if (who && title?.includes(who)) who = undefined;
   if (!title && !lines.length) return null;
@@ -405,6 +412,11 @@ function older(a: { at: string; id: string }, b: { at: string; id: string }): nu
   const cmp = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
   return Date.parse(a.at) - Date.parse(b.at) || (a.at.length === b.at.length ? cmp(a.at, b.at) : 0) || cmp(a.id, b.id);
 }
+
+/** how many lines «История» has, for the number on its tab: the server's word when it was read; not read yet — no number (the phone's own history is
+ *  shorter, and a number that is not the feed's is wrong); the phone's own — only where the tab shows it: the demo, an old server, no network */
+export const feedCount = (o: { cloud: boolean; online: boolean; total: number | undefined; own: number }): number | undefined =>
+  !o.cloud ? o.own : (o.total ?? (o.online ? undefined : o.own));
 
 /** the first page read again: what was read below it stays under it — when the two meet (else there is a gap: read on from the new page) and
  *  without the notes deleted since (`noteLives` — the phone still has it) */

@@ -1,6 +1,6 @@
 /** #5639: the feed of a card — an event of public.card_history in words, the notes of the phone laid over, the pages put together. */
 import { describe, expect, it } from "vitest";
-import { cardNotes, eventLine as lineOf, joinPages, localLines, underLine, withNotes, type CardEvent, type FeedCtx } from "../src/features/card/historyLines";
+import { cardNotes, eventLine as lineOf, feedCount, joinPages, localLines, underLine, withNotes, type CardEvent, type FeedCtx } from "../src/features/card/historyLines";
 import { clientHistory } from "../src/features/clients";
 import { makeSeed } from "../src/data/seed";
 import { moneyText, plural, translate, type Lang } from "../src/i18n/translate";
@@ -88,6 +88,15 @@ describe("eventLine: what happened, who, when", () => {
     expect(eventLine(ev({ et: "customer", event: "call", data: { direction: "out", outcome: "no_answer" } }), ctx()).lines).toEqual(["Не ответили"]);
     expect(eventLine(ev({ et: "customer", event: "call", data: { outcome: "answered" } }), ctx()).lines).toEqual([]);
   });
+  it("#5594: a service's message — the client wrote it, or we replied", () => {
+    const m = { et: "lead", eid: "L", number: "LEA-0003", event: "marketplace", actor_id: null };
+    expect(eventLine(ev({ ...m, actor_type: "customer", data: { direction: "in", body: "Are you free?" } }), ctx())).toMatchObject({ title: "Клиент написал на площадке", who: undefined, lines: ["Are you free?"] });
+    expect(eventLine(ev({ ...m, actor_type: "system", data: { direction: "out", body: "Hello" } }), ctx())).toMatchObject({ title: "Ответили на площадке", who: undefined, lines: ["Hello"] });
+  });
+  it("asked again: the words, for what and where; a change order signed after it was agreed — by whom", () => {
+    expect(eventLine(ev({ et: "lead", eid: "L", number: "LEA-0003", event: "intake", actor_type: "system", actor_id: null, data: { body: "Once more", service: "Repair", address: "9 Elm St", city: "Glendale", state: "CA", zip: "91205" } }), ctx()).lines).toEqual(["Once more", "Repair", "9 Elm St, Glendale, CA 91205"]);
+    expect(eventLine(ev({ et: "change_order", eid: "C", number: "CO-2", event: "signed", actor_type: "customer", actor_id: null, data: { name: "Linda A." } }), ctx())).toMatchObject({ title: "CO-2: клиент подписал", who: "Linda A.", icon: "signature" });
+  });
   it("on a client a lead is its number: whose status it is", () => {
     const l = { et: "lead", eid: "L", number: "LEA-0003", event: "stage" };
     expect(eventLine(ev({ ...l, data: { to: "won" } }), ctx()).title).toBe("LEA-0003: стал клиентом");
@@ -114,7 +123,7 @@ describe("eventLine: what happened, who, when", () => {
   it("every event the server writes has words in three languages", () => {
     const all: Record<string, string[]> = {
       estimate: ["created", "sent", "resent", "viewed", "changed", "approved", "countersigned", "declined", "expired", "cancelled_by_customer", "declined_by_company", "reopened", "link_revoked", "link_reissued", "signed_copy_link", "deleted", "restored", "sms", "email", "call"],
-      invoice: ["created", "sent", "changed", "void"], change_order: ["created", "sent", "approved", "declined"],
+      invoice: ["created", "sent", "changed", "void"], change_order: ["created", "sent", "approved", "signed", "declined"],
       purchase_order: ["created", "sent", "partially_received", "received", "cancelled"], payment: ["paid", "voided", "returned", "failed", "refunded"],
       job: ["created", "completed", "closed", "cancelled", "on_hold", "reopened", "changed", "assigned", "call", "sms", "email", "task_done"],
       visit: ["created", "en_route", "on_site", "started", "completed", "cancelled", "no_show", "assigned", "unassigned", "changed"],
@@ -157,6 +166,17 @@ describe("the notes of the phone over the server's lines", () => {
   });
 });
 
+describe("feedCount: the number on the tab is the feed's", () => {
+  const o = { cloud: true, online: true, total: undefined, own: 3 };
+  it("the server's word; not read yet — none; the phone's own only where the tab shows it", () => {
+    expect(feedCount({ ...o, total: 62 })).toBe(62);
+    expect(feedCount({ ...o, total: 0 })).toBe(0);
+    expect(feedCount(o)).toBeUndefined();
+    expect(feedCount({ ...o, online: false })).toBe(3);
+    expect(feedCount({ ...o, online: false, total: 62 })).toBe(62);
+    expect(feedCount({ ...o, cloud: false })).toBe(3);
+  });
+});
 describe("joinPages", () => {
   const e = (id: string, at: string) => ev({ id, at });
   it("the first page again keeps what was read below it, without a repeat", () => {
