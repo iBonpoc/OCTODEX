@@ -14,3 +14,7 @@ for k,v in G.items():
 ok=[k for k,v in G.items() if all(r['вердикт']=='оставить' for r in v)]
 t+='\n**Всё по правилу, менять нечего:** '+' · '.join(ok)+'.\n'
 open(D+'states.md','w').write(t);print(len(R),'мест,',len(bad),'исправить,',len(G),'файлов')
+# --- справки «?»: src/help.csv → help.md
+H=list(csv.DictReader(open(D+'src/help.csv')));t=open(D+'src/help-head.txt').read()+'| № | Где | О чём | Строк | Ссылки сейчас | Вердикт | Что исправить |\n|---|---|---|---|---|---|---|\n'
+for r in H: t+='| '+' | '.join(r[k].replace('|','/') for k in('№','заголовок','о чём','строк','ссылки'))+f" | **{r['вердикт']}** | {r['что исправить'] or '—'} |\n"
+open(D+'help.md','w').write(t);print(len(H),'справок, исправить',sum(r['вердикт']=='исправить' for r in H))
