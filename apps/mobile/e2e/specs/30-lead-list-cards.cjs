@@ -1,8 +1,8 @@
 /**
  * The leads list in the DS List template (#2350; was the list cards of step 10а, PR3), every view (3 widths × 2 themes), by testID.
  * - a row `lead-row-<id>`: the name and ONE line «где · что · город» — no phone, no number, no lead price on the row;
- * - its one quick action — SMS for whoever asked for SMS, else a call — writes exactly what the LEAD PAGE writes (touchLead /
- *   call result): same lead fields, same history;
+ * - its one quick action — SMS for whoever asked for SMS, else a call — writes what the lead page writes: an SMS only the opening (#5646),
+ *   a call its outcome — same lead fields, same history;
  * - «No answer» twice → the counter grows; the next call's sheet says how many tries there were;
  * - a technician never sees the lead's price: «Продажи» send him to his visits, and neither they nor «Клиенты» show it.
  */
@@ -37,9 +37,10 @@ exports.run = async (h) => {
   // SMS from the row vs from the lead page: the same
   const before = shape(kevin);
   await tid("lead-row-sms-l1").click();
-  await p.waitForFunction(() => !!JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leads.find((l) => l.id === "l1")?.firstResponseAt, null, { timeout: 5000 });
+  // #5646: opening is not sending — the opening is written, the lead still waits
+  await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db.leadOpens ?? []).some((o) => o.leadId === "l1" && o.channel === "sms"), null, { timeout: 5000 });
   const viaCard = await lead("l1");
-  h.expect(before.replied === false && viaCard.firstResponseAt && viaCard.status === "replied", `SMS from the row stops the timer (${JSON.stringify(shape(viaCard))})`);
+  h.expect(!viaCard.firstResponseAt && viaCard.status === before.status, `SMS from the row marks nothing (${JSON.stringify(shape(viaCard))})`);
   await h.go("/lead/l2");
   await noOpen();
   // #4692 (rule 7): «Text» on the lead page opens the reply sheet (templates, the client's language) — the timer stops when it is SENT

@@ -17,6 +17,8 @@ import { canPlan, inspectionsNoEstimate, liveAssignees, dayDiffIn, isOpenVisit, 
 import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettings";
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
+import { colleagueOpen, pendingOpen } from "@/features/comms/openAsk";
+import { sourceName } from "@/features/leads";
 import { jobAwaitingClose } from "@/features/jobDone";
 import { jobOfEstimate } from "@/data/jobs";
 import { isContractKind, jobCreditCents } from "@/features/contractKind";
@@ -39,7 +41,7 @@ export const CREDIT_STALE_DAYS = 30;
 /** #1431: photos the cloud did not take are only on one phone — just under a lead waiting for a reply, above the rest */
 export const PHOTO_FAILED_SCORE = 990;
 
-export type AttentionKind = "lead" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
+export type AttentionKind = "lead" | /* #5646: a window was opened for a lead and not confirmed */ "leadAsk" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
   /* E2b-2 (docs/specs/07 «E2b — экраны подписи» §3, §7, §8) */
   | "estimateSign" | "estimateExpired" | "estimateDeclined"
   /* #5381: a sent estimate changed and not sent again for a day: the client's page says «being updated», he cannot sign */
@@ -178,7 +180,9 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
  * 0 money the server refused → 1 the client waits for our reply → 2 today's visit late or without a tech → 3 deposit and overdue
  * → 4 estimates → 5 the rest; inside a tier — `score`.
  */
-export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number {
+export function attentionTier(it: Pick<AttentionItem, "kind" | "label"> & { chip?: string }): number {
+  // #5646: an opening of a lead that still waits for a reply stands where «Ответить» stood
+  if (it.kind === "leadAsk") return it.chip === "inbox.waiting" ? 1 : 5;
   switch (it.kind) {
     case "rejected": return 0;
     case "lead": return 1;
@@ -205,6 +209,14 @@ export function pinFirst(items: AttentionItem[], id: string | undefined): Attent
 /** "Требует внимания" / triage queue: everything that needs a human decision now, most urgent first. */
 /** #5381: how long a changed estimate may wait for its send before it is a reason */
 const UNSENT_AFTER_MS = 24 * 3600_000;
+/** #5646: «Позже» does not outlast the client coming back — a call or a message after it was pressed */
+function clientCameBack(db: DB, x: AttentionItem): boolean {
+  if (x.kind !== "lead" && x.kind !== "leadAsk") return false;
+  const at = db.attentionSnoozes?.find((s) => s.itemId === x.id)?.at;
+  const back = db.leads.find((l) => l.id === x.refId)?.lastInboundAt;
+  return !!at && !!back && back > at;
+}
+
 /** a refused money change is always first: above every other score (a lead waiting N minutes is 1000 + N, review #263 №1) */
 export const REJECTED_SCORE = Number.MAX_SAFE_INTEGER;
 export function buildAttention(db: DB, role: Role = "director", now: number = Date.now(), extra: { rejected?: readonly RejectedOp[]; mode?: Mode } = {}): AttentionItem[] {
@@ -257,6 +269,19 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (!canSeeLead(role, db.me, l)) continue;
     const turn = leadTurn(db, l, st, now);
     const before = out.length;
+    // #5646: a question hangs — «Отправили?» is the lead's one card, whatever else would stand there
+    const asked = turn.kind !== "done" && turn.kind !== "snoozed" && !l.archivedAt ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
+    if (asked) {
+      const m = turn.kind === "reply" ? turn.minutes : 0;
+      // a colleague's opening says whose it is — never «Отправили?» to one who did not send
+      const mine = asked.memberId === db.me;
+      const peer = db.members.find((x) => x.id === asked.memberId)?.name.split(" ")[0] ?? "—";
+      out.push({
+        id: `lead-${l.id}`, kind: "leadAsk", refId: l.id, name: l.name, label: mine ? `c5646.ask.${asked.channel}` : `c5646.peer.${asked.channel}`, params: { m, name: mine ? l.name : peer, d: 0, source: sourceName(db, l.sourceId) },
+        chip: turn.kind === "reply" ? "inbox.waiting" : "c5646.chip", status: turn.kind === "reply" ? turn.status : "warn", score: turn.kind === "reply" ? 1000 + m : 660,
+      });
+      continue;
+    }
     // open, not snoozed (leadTurn: done / snoozed), not archived; one card per lead
     if (office3 && goneId(db, l.assigneeId) && turn.kind !== "done" && turn.kind !== "snoozed" && !l.archivedAt) {
       if (turn.kind === "reply") {
@@ -541,7 +566,10 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
   // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
   const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
-  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && !isSnoozed(db, x.id, now)).sort(byUrgency);
+  // #5646 §3: while the question hangs it is the lead's one card — its estimates' cards wait (today's late visit stays)
+  const askedLeads = new Set(shown.filter((x) => x.kind === "leadAsk").map((x) => x.refId));
+  const askedEstimates = new Set(db.estimates.filter((e) => e.leadId && askedLeads.has(e.leadId)).map((e) => e.id));
+  return shown.filter((x) => !(x.kind !== "leadAsk" && x.kind !== "late" && (askedEstimates.has(x.refId) || askedLeads.has(x.refId)))).filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && (!isSnoozed(db, x.id, now) || clientCameBack(db, x))).sort(byUrgency);
 }
 
 /** the kinds whose refId is a job */

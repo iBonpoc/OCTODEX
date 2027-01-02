@@ -132,7 +132,7 @@ function NavPill({
   const items: Item[] = core.flatMap((s, i) => (i === 1 && modItems.length ? [...modItems, coreItem(s)] : [coreItem(s)]));
   // #2363 q78 (founder 21.11: «А, красное»): the count of leads with no answer on the «Лиды» tab — the same count as the Home tile
   // «Лиды без ответа»; the tab says it with its icon AND word, VoiceOver hears «Лиды, 2 без ответа»
-  const leadsN = useMemo(() => buildAttention(db, role).filter((x) => x.kind === "lead").length, [db, role]);
+  const leadsN = useMemo(() => buildAttention(db, role).filter((x) => x.kind === "lead" || (x.kind === "leadAsk" && x.chip === "inbox.waiting")).length, [db, role]);
   const modNow = mods.find((m) => path === m.href || path.startsWith(`${m.href}/`));
   const current: string | undefined = modNow ? modNow.tabId : (modUnder ?? sectionNow);
 

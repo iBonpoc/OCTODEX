@@ -32,7 +32,7 @@ import { movesEstimateVersion, rebaseEstimateSaves, savesWaiting, versionSeen, w
 import { leadWorkNext } from "./leadWork";
 import { leavesOrphans } from "./undoRefs";
 import { reminderMeta } from "@/features/invoiceReminders";
-import { callNext, callOp, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
+import { callNext, callOp, contactRowId, leadTouchNext, leadTouchOp, messageNext, messageOp, type LeadTouch } from "@/features/comms/contactEvents";
 import { defaultLeadAssignee } from "@/features/leadAssignee";
 import { keepLast, stepPending } from "@/features/location";
 import { canArchive, canServe, sameClient } from "@/features/clients";
@@ -191,6 +191,8 @@ import {
   type CallInput,
   type MessageInput,
   type LeadTouchKind,
+  type LeadOpen,
+  type OpenChannel,
   type LeadInterest,
   type CustomerStatus,
   type Person,
@@ -503,6 +505,12 @@ interface StoreCtx {
   touchLead: (id: ID, kind: LeadTouchKind) => Undo;
   /** after a call from the card: answered = in touch; no answer / voicemail = one more attempt, the reply timer keeps going */
   callResult: (id: ID, outcome: CallOutcome) => Undo;
+  /** #5646: a window was opened for a lead — nothing says it went; returns the opening's id ("" — no such lead) */
+  openContact: (leadId: ID, channel: OpenChannel, extra?: { contactId?: ID; body?: string; remind?: boolean }) => ID;
+  /** #5646: the window did not open at all — the opening never was */
+  dropOpen: (openId: ID) => void;
+  /** #5646: «Уже отправил» / the call's outcome — the event with the opening's id and time; «Вернуть» asks again */
+  confirmOpen: (openId: ID, outcome?: CallOutcome) => Undo;
   /** wave 6-2: a call on a lead, a client or a job, with its outcome, person, minutes and a note */
   logCall: (c: CallInput) => Undo;
   /** wave 6-3: an SMS / email opened in the phone's app — the event, written at «Отправить» */
@@ -2630,6 +2638,17 @@ export function StoreProvider({
     return mutate("lead.touch", (d) => leadTouchNext(d, id, t, ids), leadTouchOp(dbRef.current, id, t, ids));
   };
 
+  const openContact = (leadId: ID, channel: OpenChannel, extra: { contactId?: ID; body?: string; remind?: boolean } = {}): ID => {
+    if (!dbRef.current.leads.some((l) => l.id === leadId)) return "";
+    const o: LeadOpen = { id: uid(), leadId, memberId: dbRef.current.me, channel, openedAt: new Date().toISOString(), ...(extra.contactId ? { contactId: contactRowId(dbRef.current, extra.contactId) } : {}), ...(extra.body?.trim() ? { body: extra.body.trim() } : {}), ...(extra.remind ? { remind: true } : {}) };
+    mutate("lead.open", (d) => ({ ...d, leadOpens: [...(d.leadOpens ?? []), o] }), { k: "lead.open", id: o.id, leadId, channel, at: o.openedAt, contactId: o.contactId, note: o.body, remind: o.remind });
+    return o.id;
+  };
+  const dropOpen = (openId: ID) => {
+    const o = dbRef.current.leadOpens?.find((x) => x.id === openId);
+    if (o) mutate("lead.openRemove", (d) => ({ ...d, leadOpens: (d.leadOpens ?? []).filter((x) => x.id !== openId) }), { k: "lead.openRemove", id: openId, leadId: o.leadId });
+  };
+
   /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
   const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
     customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", createdAt: new Date().toISOString(), people: clientPeopleFromLead(l, ids.contactId) } as Customer,
@@ -3450,6 +3469,17 @@ export function StoreProvider({
       replyLead: (id) => touchLead(id, { kind: "reply" }),
       touchLead: (id, kind) => touchLead(id, { kind }),
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),
+      openContact,
+      dropOpen,
+      confirmOpen: (openId, outcome) => {
+        const o = dbRef.current.leadOpens?.find((x) => x.id === openId);
+        // already confirmed (a second phone, «История»): nothing more
+        if (!o || dbRef.current.activities.some((a) => a.id === openId)) return NO_UNDO;
+        const t: LeadTouch = o.channel === "call" ? { kind: "call", call: { outcome: outcome ?? "answered", contactId: o.contactId } } : { kind: o.channel, contactId: o.contactId, text: o.body };
+        const ids = { activityId: o.id, statusId: uid(), at: o.openedAt, confirmedAt: new Date().toISOString() };
+        const undo = mutate("lead.touch", (d) => leadTouchNext(d, o.leadId, t, ids), leadTouchOp(dbRef.current, o.leadId, t, ids));
+        return o.remind ? undoTogether([undo, patchLead(o.leadId, { remindedAt: o.openedAt, askAgainAt: undefined })]) : undo;
+      },
       logMessage: (m) => {
         const ids = { activityId: uid(), statusId: uid(), at: new Date().toISOString() };
         return mutate(m.subjectType === "lead" ? "lead.touch" : "activity.message", (d) => messageNext(d, m, ids), messageOp(dbRef.current, m, ids));
@@ -3577,7 +3607,7 @@ export function StoreProvider({
         );
         return { id, undo };
       },
-      snoozeAttention: (itemId, until) => mutate("attention.snooze", (d) => withSnooze(d, itemId, until), { k: "attention.snooze", itemId, until }),
+      snoozeAttention: (itemId, until) => mutate("attention.snooze", (d) => withSnooze(d, itemId, until, new Date().toISOString()), { k: "attention.snooze", itemId, until }),
       setPrefs: (patch) => {
         const prefs: MemberPrefs = { ...MEMBER_PREFS_DEFAULT, ...dbRef.current.prefs, ...patch };
         return mutate("me.prefs", (d) => ({ ...d, prefs }), { k: "me.prefs", prefs });

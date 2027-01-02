@@ -28,7 +28,8 @@ import { Sheet, useToast } from "@/ui/overlays";
 import { ListGroup } from "@/ui/groupedList";
 import { ListRow, RowView, SectionTitle } from "@/ui/surfaces";
 import { openSms } from "@/features/sendEstimate";
-import { openThen } from "@/features/sendOrder";
+import { pendingOpen } from "@/features/comms/openAsk";
+import { useOpenContact } from "@/features/comms/useOpenContact";
 import { SheetFooter } from "@/ui/sheetFooter";
 
 const useQ = () => {
@@ -43,21 +44,26 @@ export function CallResultSheet({ l, visible, onClose, onAnswered, onExited }: {
   const { t } = useI18n();
   const toast = useToast();
   const q = useQ();
+  const { note } = useOpenContact();
+  // #5646: the outcome of the call that was opened — with the call's own time
+  const asked = pendingOpen(store.db, l, store.db.me);
+  const opened = asked?.channel === "call" ? asked : undefined;
+  const record = (o: CallOutcome) => (opened ? store.confirmOpen(opened.id, o) : store.callResult(l.id, o));
   const done = (o: CallOutcome) => {
-    toast.show(q(t(o === "answered" ? "lead.call.savedYes" : "lead.call.savedNo")), store.callResult(l.id, o));
+    toast.show(q(t(o === "answered" ? "lead.call.savedYes" : "lead.call.savedNo")), record(o));
     onClose();
     if (o === "answered") onAnswered();
   };
   const sms = () => {
-    store.callResult(l.id, "no_answer");
-    // #5142: the SMS goes into the lead's history only when it opened; else it says so
-    void openThen(openSms(l.phone, t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name })), () => store.touchLead(l.id, "sms"), () => toast.show(t("w6.msg.noApp"), undefined, { tone: "bad" }));
+    record("no_answer");
+    // #5142: nothing opened — it says so; #5646: opened is not sent, the card asks
+    const text = t("lead.call.missedText", { name: l.name.split(" ")[0] ?? l.name });
+    note(l.id, "sms", () => openSms(l.phone, text), { body: text, failed: () => toast.show(t("w6.msg.noApp"), undefined, { tone: "bad" }) });
     onClose();
   };
-  // closed without an answer: the call still counts as an attempt (never lost from the history)
-  const dismiss = () => done("no_answer");
+  // #5646: closed without an answer — nothing is written, the card keeps asking «Дозвонились?»
   return (
-    <Sheet visible={visible} onExited={onExited} onClose={dismiss} title={t("lead.call.title")}>
+    <Sheet visible={visible} onExited={onExited} onClose={onClose} title={t("lead.call.title")}>
       {/* two answers at the bottom; the rarer ways are rows above them (never a column of buttons, DS §7.3) */}
       <ActionRow label={t("lead.call.vm")} icon="phone" onPress={() => done("voicemail")} />
       <ActionRow label={t("lead.call.sms")} icon="sms" onPress={sms} />

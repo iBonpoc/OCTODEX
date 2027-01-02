@@ -4095,7 +4095,8 @@ begin
    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p', 'f')
      and has_table_privilege('authenticated', c.oid, 'DELETE')
      and c.relname not in ('customer_tags', 'job_tags', 'visit_assignees',
-                           'estimate_options', 'estimate_line_items', 'estimate_line_costs');
+                           'estimate_options', 'estimate_line_items', 'estimate_line_costs',
+                           'lead_opens');   -- #5646: the author takes back his own row when the window did not open (T845)
   perform tst.ok(bad is null, 'authenticated deletes only where it is meant to (links, estimate draft lines): ' || coalesce(bad, ''));
 
   select string_agg(c.relname, ', ') into bad
@@ -33772,6 +33773,84 @@ begin
 end $$;
 rollback;
 \echo 'T840 a request is the unit of spending: its channel, day and price; the lead''s price is their sum ok'
+-- ---------------------------------------------------------------- T845 (#5646, spec 98, migration 20261226850000): «открыл окно» — не «отправил» (lead_opens)
+begin;
+select tst.co_fix('845', false, 0), tst.co_fix('945', false, 0);
+insert into public.leads (id, company_id, contact_name, phone) values (tst.co_id('845', '61'), tst.co_id('845', '01'), 'T845 Lead', '(626) 555-0145'), (tst.co_id('945', '61'), tst.co_id('945', '01'), 'T945 Lead', '(626) 555-0945');
+select tst.co_as('845', '12'); set role authenticated;
+-- С1: the office writes what it opened; the lead itself does not change (no reply, no attempt)
+insert into public.lead_opens (id, company_id, lead_id, channel, body) values (tst.co_id('845', '71'), tst.co_id('845', '01'), tst.co_id('845', '61'), 'sms', 'Hi');
+select tst.ok((select status = 'new' and first_response_at is null and call_attempts = 0 and last_outbound_at is null from public.leads where id = tst.co_id('845', '61')), 'T845 С1 an opening is not a reply');
+select tst.ok((select member_id = tst.co_id('845', '12') and not remind from public.lead_opens where id = tst.co_id('845', '71')), 'T845 the author is who wrote it');
+-- a phone whose clock runs ahead
+insert into public.lead_opens (id, company_id, lead_id, channel, opened_at) values (tst.co_id('845', '72'), tst.co_id('845', '01'), tst.co_id('845', '61'), 'call', now() + interval '3 hours');
+select tst.ok((select opened_at <= now() from public.lead_opens where id = tst.co_id('845', '72')), 'T845 opened_at is never ahead of the server');
+-- С24: not as another person, not for another company's lead, never changed
+select tst.fails_like(format($q$insert into public.lead_opens (company_id, lead_id, channel, member_id) values (%L, %L, 'sms', %L)$q$, tst.co_id('845', '01'), tst.co_id('845', '61'), tst.co_id('845', '11')), '%permission denied%', 'T845 С24 the author cannot be named');
+select tst.fails_like(format($q$insert into public.lead_opens (company_id, lead_id, channel) values (%L, %L, 'sms')$q$, tst.co_id('945', '01'), tst.co_id('945', '61')), '%row-level security%', 'T845 С24 another company''s lead');
+select tst.fails_like(format($q$insert into public.lead_opens (company_id, lead_id, channel) values (%L, %L, 'sms')$q$, tst.co_id('845', '01'), tst.co_id('945', '61')), '%row-level security%', 'T845 С24 my company, their lead');
+select tst.fails_like(format($q$insert into public.lead_opens (company_id, lead_id, channel) values (%L, %L, 'pigeon')$q$, tst.co_id('845', '01'), tst.co_id('845', '61')), '%lead_opens_channel_check%', 'T845 only the four ways');
+select tst.fails_like($q$update public.lead_opens set channel = 'email'$q$, '%permission denied%', 'T845 С24 nobody changes a row');
+reset role; reset request.jwt.claim.sub;
+-- the owner sees a colleague's opening, and does not take it away
+select tst.co_as('845', '11'); set role authenticated;
+select tst.ok((select count(*) = 2 from public.lead_opens where lead_id = tst.co_id('845', '61')), 'T845 С14 a colleague sees it');
+delete from public.lead_opens where id = tst.co_id('845', '71');
+select tst.ok(exists (select 1 from public.lead_opens where id = tst.co_id('845', '71')), 'T845 С24 only the author takes it back');
+reset role; reset request.jwt.claim.sub;
+-- the other company reads nothing; a tech who does not see the lead neither
+select tst.co_as('945', '11'); set role authenticated;
+select tst.ok((select count(*) = 0 from public.lead_opens), 'T845 С24 another company reads none');
+reset role; reset request.jwt.claim.sub;
+select tst.co_as('845', '13'); set role authenticated;
+select tst.ok((select count(*) = 0 from public.lead_opens), 'T845 С24 a tech with no such lead reads none');
+reset role; reset request.jwt.claim.sub;
+-- a repeat of the same opening (the queue sends it again) is one row, and another's row is never rewritten
+select tst.co_as('845', '12'); set role authenticated;
+insert into public.lead_opens (id, company_id, lead_id, channel) values (tst.co_id('845', '71'), tst.co_id('845', '01'), tst.co_id('845', '61'), 'email') on conflict (id) do nothing;
+select tst.ok((select count(*) = 1 and bool_and(channel = 'sms') from public.lead_opens where id = tst.co_id('845', '71')), 'T845 a repeat changes nothing');
+select tst.fails_like(format($q$insert into public.lead_opens (id, company_id, lead_id, channel) values (%L, %L, %L, 'email') on conflict (id) do update set channel = excluded.channel$q$, tst.co_id('845', '71'), tst.co_id('845', '01'), tst.co_id('845', '61')), '%permission denied%', 'T845 no upsert over a row');
+reset role; reset request.jwt.claim.sub;
+-- a tech with the lead given to him: writes, sees, takes back his own
+set local session_replication_role = replica;
+update public.leads set assigned_to = tst.co_id('845', '14') where id = tst.co_id('845', '61');
+set local session_replication_role = origin;
+select tst.co_as('845', '14'); set role authenticated;
+insert into public.lead_opens (id, company_id, lead_id, channel) values (tst.co_id('845', '74'), tst.co_id('845', '01'), tst.co_id('845', '61'), 'call');
+select tst.ok(exists (select 1 from public.lead_opens where id = tst.co_id('845', '74')), 'T845 the lead''s tech writes and sees');
+delete from public.lead_opens where id = tst.co_id('845', '74');
+select tst.ok(not exists (select 1 from public.lead_opens where id = tst.co_id('845', '74')), 'T845 …and takes his own back');
+reset role; reset request.jwt.claim.sub;
+-- С22: the window did not open — the author takes his row back
+select tst.co_as('845', '12'); set role authenticated;
+delete from public.lead_opens where id = tst.co_id('845', '72');
+select tst.ok(not exists (select 1 from public.lead_opens where id = tst.co_id('845', '72')), 'T845 С22 taken back');
+reset role; reset request.jwt.claim.sub;
+-- С17: the lead goes to the Trash — nothing asks, now or after it is brought back
+update public.leads set deleted_at = now() where id = tst.co_id('845', '61');
+select tst.ok(not exists (select 1 from public.lead_opens where lead_id = tst.co_id('845', '61')), 'T845 С17 a trashed lead keeps no openings');
+-- an unpaid company: a lead still goes to the Trash with its openings (the guard of the plan lets a trigger's own delete pass)
+select tst.co_as('845', '12'); set role authenticated;
+insert into public.leads (id, company_id, contact_name, phone) values (tst.co_id('845', '62'), tst.co_id('845', '01'), 'T845 Second', '(626) 555-0146');
+insert into public.leads (id, company_id, contact_name, phone) values (tst.co_id('845', '63'), tst.co_id('845', '01'), 'T845 Third', '(626) 555-0147');
+insert into public.lead_opens (id, company_id, lead_id, channel) values (tst.co_id('845', '73'), tst.co_id('845', '01'), tst.co_id('845', '62'), 'sms');
+reset role; reset request.jwt.claim.sub;
+update public.company_plans set status = 'read_only', read_only_since = now() where company_id = tst.co_id('845', '01');
+select tst.ok(app.company_write_state(tst.co_id('845', '01')) = 'tariff', 'T845 the plan is not paid');
+select tst.co_as('845', '11'); set role authenticated;
+select tst.fails_like(format($q$insert into public.lead_opens (company_id, lead_id, channel) values (%L, %L, 'sms')$q$, tst.co_id('845', '01'), tst.co_id('845', '62')), '%plan is not paid%', 'T845 unpaid: no new openings, as no new contacts');
+-- the plan itself refuses «Удалить», with openings or without — the same answer, not another failure of this table
+select tst.ok((select reason from public.trash_items('lead', array[tst.co_id('845', '62')])) = (select reason from public.trash_items('lead', array[tst.co_id('845', '63')])), 'T845 unpaid: the same answer with openings and without');
+reset role; reset request.jwt.claim.sub;
+-- …and what is trashed by the server takes its openings with it
+update public.leads set deleted_at = now() where id = tst.co_id('845', '62');
+select tst.ok(not exists (select 1 from public.lead_opens where lead_id = tst.co_id('845', '62')), 'T845 unpaid: the server''s removal takes the openings');
+-- a company removed whole takes its openings (the cascade passes the guard too)
+select tst.ok((select confdeltype = 'c' from pg_constraint where conrelid = 'public.lead_opens'::regclass and contype = 'f' and confrelid = 'public.companies'::regclass), 'T845 the openings go with their company');
+select tst.ok(not has_table_privilege('anon', 'public.lead_opens', 'SELECT') and not has_any_column_privilege('authenticated', 'public.lead_opens', 'UPDATE')
+          and not has_function_privilege('authenticated', 'app.tg_lead_opens_trashed()', 'execute') and not has_function_privilege('authenticated', 'app.tg_lead_open_clock()', 'execute'), 'T845 rights');
+rollback;
+\echo 'T845 lead_opens: an opening is not a reply; who sees, who writes ok'
 
 -- ---------------------------------------------------------------- T841 (#5639, migration 20261226840100): one feed for every card
 begin;

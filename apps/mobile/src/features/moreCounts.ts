@@ -18,7 +18,7 @@ export interface MoreCount {
   bad?: boolean;
 }
 
-const LEAD_KINDS = new Set<AttentionItem["kind"]>(["lead", "leadBack", "leadNoStep", "leadIdle", "leadOrphan"]);
+const LEAD_KINDS = new Set<AttentionItem["kind"]>(["lead", "leadAsk", "leadBack", "leadNoStep", "leadIdle", "leadOrphan"]);
 /** «Работы»: what is to schedule, and what is done and waits for the office (#2060) */
 const JOB_PLAN_KINDS = new Set<AttentionItem["kind"]>(["schedule"]);
 // #2048: a done job with part of its price on no invoice is the office's to check too

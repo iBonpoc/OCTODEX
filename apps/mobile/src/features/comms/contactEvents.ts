@@ -9,6 +9,8 @@ import type { Activity, CallInput, DB, ID, LeadTouchKind, MessageInput } from "@
 /** a contact on a lead; an SMS / email (6-3) may carry its person and its text */
 export type LeadTouch = { kind: LeadTouchKind; contactId?: ID; text?: string } | { kind: "call"; call: Omit<CallInput, "subjectType" | "subjectId"> };
 export interface EventIds {
+  /** #5646: a confirmation of an opening — when it was said (`at` is when the window was opened) */
+  confirmedAt?: string;
   activityId: ID;
   /** the «new → replied» line of a lead (S2) */
   statusId: ID;
@@ -33,6 +35,7 @@ export function contactRowId(d: Pick<DB, "customers" | "leads">, id: ID | undefi
   return known ? real : undefined;
 }
 
+const later = (a: string | undefined, b: string) => (a && a > b ? a : b);
 const metaOf = (c: { outcome: string; durationMin?: number }) => ({ outcome: c.outcome, ...(c.durationMin && c.durationMin > 0 ? { duration_min: String(Math.round(c.durationMin)) } : {}) });
 
 /** a call or a contact on a lead: missed calls count an attempt; anything else is the first answer (S2: new → replied) */
@@ -60,14 +63,15 @@ export function leadTouchNext(d: DB, leadId: ID, t: LeadTouch, ids: EventIds): D
   const body = (call ? call.note : t.kind !== "call" ? t.text : undefined)?.trim();
   const event: Activity = {
     id: ids.activityId, subjectType: "lead", subjectId: leadId, kind: t.kind, at, actorId: d.me, direction: "out",
-    ...(call ? { meta: metaOf(call) } : {}), ...(contactId ? { contactId } : {}), ...(body ? { body } : {}),
+    ...(call || ids.confirmedAt ? { meta: { ...(call ? metaOf(call) : {}), ...(ids.confirmedAt ? { confirmed_at: ids.confirmedAt } : {}) } } : {}), ...(contactId ? { contactId } : {}), ...(body ? { body } : {}),
   };
   return {
     ...d,
     leads: d.leads.map((x) =>
       x.id !== leadId ? x
-      : missed ? { ...x, callAttempts: (x.callAttempts ?? 0) + 1, lastOutboundAt: at, lastActivityAt: at }
-      : { ...x, firstResponseAt: x.firstResponseAt ?? at, status: toReplied ? "replied" : x.status, callAttempts: 0, lastOutboundAt: at, lastActivityAt: at },
+      : missed ? { ...x, callAttempts: (x.callAttempts ?? 0) + 1, lastOutboundAt: later(x.lastOutboundAt, at), lastActivityAt: later(x.lastActivityAt, at) }
+      // #5646: a confirmed opening writes a past time — the lead's dates only go forward (as the server's greatest())
+      : { ...x, firstResponseAt: x.firstResponseAt ?? at, status: toReplied ? "replied" : x.status, callAttempts: 0, lastOutboundAt: later(x.lastOutboundAt, at), lastActivityAt: later(x.lastActivityAt, at) },
     ),
     activities: [
       event,
@@ -80,7 +84,7 @@ export function leadTouchNext(d: DB, leadId: ID, t: LeadTouch, ids: EventIds): D
 export function leadTouchOp(d: Pick<DB, "customers" | "leads">, leadId: ID, t: LeadTouch, ids: EventIds): Op {
   const call = t.kind === "call" ? t.call : undefined;
   return {
-    k: "lead.touch", activityId: ids.activityId, leadId, kind: t.kind, at: ids.at,
+    k: "lead.touch", activityId: ids.activityId, leadId, kind: t.kind, at: ids.at, ...(ids.confirmedAt ? { confirmedAt: ids.confirmedAt } : {}),
     ...(call ? { outcome: call.outcome, contactId: contactRowId(d, call.contactId), durationMin: call.durationMin, note: call.note, ...(call.direction === "in" ? { direction: "in" as const } : {}) } : {}),
     ...(t.kind !== "call" && (t.contactId || t.text) ? { contactId: contactRowId(d, t.contactId), note: t.text } : {}),
   };

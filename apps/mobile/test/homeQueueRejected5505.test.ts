@@ -13,6 +13,7 @@ vi.mock("expo-router", () => ({ router: { push: (h: string) => pushed.push(h) } 
 vi.mock("@/ui/queueCard", () => ({ QueueCard: "QueueCard" }));
 vi.mock("../src/features/attention", () => ({ attentionHref: () => "/estimate/e4" }));
 vi.mock("../src/features/attentionRemind", () => ({ remindHref: () => undefined }));
+vi.mock("../src/features/later", () => ({ useLater: () => ({ openLater: () => {}, later: null }) }));
 vi.mock("../src/features/invoiceRemind", () => ({ remindedToday: () => false }));
 vi.mock("@/data/store", async () => {
   const { makeSeed } = await import("../src/data/seed");

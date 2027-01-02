@@ -11,7 +11,7 @@ import { NotFound } from "@/ui/emptyStates";
  * The open section is `/lead/<id>?tab=<history|tasks|estimates|files>`; «назад» leaves the lead, not the section.
  */
 export default function LeadScreen() {
-  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const { id, tab, next } = useLocalSearchParams<{ id: string; tab?: string; next?: string }>();
   const { db, role } = useStore();
   const { t } = useI18n();
   const back = () => (router.canGoBack() ? router.back() : router.replace("/leads"));
@@ -24,5 +24,5 @@ export default function LeadScreen() {
     );
   }
   const onSection = (k: LeadSectionKey) => router.setParams({ tab: k === "overview" ? undefined : k });
-  return <LeadObject key={l.id} l={l} section={leadSectionOf(tab)} onSection={onSection} back={back} />;
+  return <LeadObject key={l.id} l={l} section={leadSectionOf(tab)} onSection={onSection} back={back} next={next === "1"} onNextShown={() => router.setParams({ next: undefined })} />;
 }

@@ -12,6 +12,8 @@ import { Linking, View } from "react-native";
 import { router } from "expo-router";
 import { size, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { useOpenContact } from "@/features/comms/useOpenContact";
+import { unconfirmedOpens } from "@/features/comms/openAsk";
 import type { ContactWay, Lead, Person, Task, Timeframe } from "@/data/types";
 import { peopleForLead } from "@/data/people";
 import { PeopleEditSheet, type PeopleFocus } from "@/features/client/ClientSheets";
@@ -63,9 +65,10 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
   const src = sourceOf(store.db, l.sourceId);
   const place = leadPlace(l);
   const addr = place.full;
-  const touch = (kind: "sms" | "email" | "marketplace", url?: string) => {
-    if (url) Linking.openURL(url).catch(() => {});
-    store.touchLead(l.id, kind);
+  // #5646: opening is not sending — only the opening is written
+  const { note } = useOpenContact();
+  const touch = (kind: "sms" | "email", url: string | undefined) => {
+    if (url) note(l.id, kind, () => Linking.openURL(url));
   };
   return (
     <RowView style={{ flexWrap: "wrap" }}>
@@ -73,13 +76,16 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
         icon="phone"
         label={t("visit.call")}
         // a call always asks «Чем кончился?» — after the call, not under the system dialer (20 §3)
-        onPress={() => dial(tel(l.phone), onCall)}
+        onPress={() => {
+          const id = store.openContact(l.id, "call");
+          dial(tel(l.phone), onCall, () => store.dropOpen(id));
+        }}
       />
       <IconButton icon="sms" label={t("visit.message")} onPress={() => touch("sms", smsHref(l.phone) ?? undefined)} />
       {mailtoHref(l.email) ? <IconButton icon="mail" label={t("lead.emailTo")} onPress={() => touch("email", mailtoHref(l.email) ?? undefined)} /> : null}
       {addr ? <IconButton icon="navigate" label={t("visit.navigate")} onPress={() => Linking.openURL(`https://maps.apple.com/?daddr=${encodeURIComponent(addr)}`).catch(() => {})} /> : null}
       {src?.kind === "marketplace" ? (
-        <Button label={t("lead.answeredIn", { source: src.name })} icon="send" size="sm" variant="secondary" onPress={() => touch("marketplace")} />
+        <Button label={t("lead.answeredIn", { source: src.name })} icon="send" size="sm" variant="secondary" onPress={() => store.touchLead(l.id, "marketplace")} />
       ) : null}
     </RowView>
   );
@@ -489,7 +495,10 @@ export function LeadHistory({ l }: { l: Lead }) {
   const { t, day, time } = useI18n();
   const ago = useAgo();
   const notes = useNoteActions();
-  const items = leadTimeline(db, l, db.me, t("acct.deletedName"));
+  // #5646: what was opened and never confirmed stays in «История», with «Отправил»
+  const { confirm } = useOpenContact();
+  const opens = new Map(unconfirmedOpens(db, l.id).map((o) => [`open-${o.id}`, o]));
+  const items = [...leadTimeline(db, l, db.me, t("acct.deletedName")), ...[...opens].map(([id, o]): TimelineEntry => ({ id, at: o.openedAt, icon: o.channel === "call" ? "phone" : o.channel === "email" ? "mail" : o.channel === "sms" ? "sms" : "send", key: `c5646.tl.${o.channel}`, actorId: o.memberId }))].sort((a, b) => b.at.localeCompare(a.at));
   if (!items.length) return <Empty icon="clock" title={t("tl.empty")} />;
   // #5381: the pinned notes first, then the events by day: «Сегодня», «18 нояб.»
   const days: [string, TimelineEntry[]][] = [];
@@ -516,6 +525,8 @@ export function LeadHistory({ l }: { l: Lead }) {
         whole
         chevron={!!href}
         onPress={href ? () => router.push(href as never) : undefined}
+        // only the one who opened it says it went; a call's outcome is asked on the card
+        verb={opens.get(e.id)?.memberId === db.me && opens.get(e.id)?.channel !== "call" ? { label: t("c5646.tl.done"), onPress: () => confirm(opens.get(e.id)!), testID: `lead-open-sent-${opens.get(e.id)!.id}` } : undefined}
         actions={note ? [{ icon: "more", a11y: `${t("lead.more")}: ${(e.body ?? "").slice(0, 40)}`, testID: `note-more-${e.id}`, onPress: () => notes.open(e.id) }] : undefined}
       />
     );

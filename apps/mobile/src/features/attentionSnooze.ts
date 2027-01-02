@@ -36,7 +36,7 @@ export function isSnoozed(db: Pick<DB, "attentionSnoozes">, itemId: string, now:
 }
 
 /** the list after putting `itemId` off until `until` (null — back now): one entry per reason */
-export function withSnooze<T extends Pick<DB, "attentionSnoozes">>(d: T, itemId: string, until: string | null): T {
+export function withSnooze<T extends Pick<DB, "attentionSnoozes">>(d: T, itemId: string, until: string | null, at?: string): T {
   const rest = (d.attentionSnoozes ?? []).filter((x) => x.itemId !== itemId);
-  return { ...d, attentionSnoozes: until ? [...rest, { itemId, until }] : rest };
+  return { ...d, attentionSnoozes: until ? [...rest, { itemId, until, ...(at ? { at } : {}) }] : rest };
 }

@@ -15,7 +15,7 @@ import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode, useEffect } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
@@ -24,6 +24,8 @@ import { component, radius, rhythm, size, space } from "@octo/design-tokens";
 import { visitPropertyId } from "@/data/selectors";
 import { peopleForLead } from "@/data/people";
 import { useStore } from "@/data/store";
+import { useOpenContact } from "@/features/comms/useOpenContact";
+import { colleagueOpen, pendingOpen } from "@/features/comms/openAsk";
 import type { Customer, Estimate, Lead, Photo, Task, Visit } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
@@ -99,7 +101,7 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
 /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
 export type LeadFrame = (parts: { more: ReactNode; now: ReactNode; tabs: ReactNode; body: ReactNode }) => ReactElement;
 
-export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; section: LeadSectionKey; onSection: (k: LeadSectionKey) => void; back: () => void; frame?: LeadFrame }) {
+export function LeadObject({ l, section, onSection, back, frame, next, onNextShown }: { l: Lead; section: LeadSectionKey; onSection: (k: LeadSectionKey) => void; back: () => void; frame?: LeadFrame; /** #5646: «Да, поговорили» on the queue's card — «Что дальше?» opens */ next?: boolean; /** …once: the address forgets it */ onNextShown?: () => void }) {
   useTick();
   const store = useStore();
   const { db, role } = store;
@@ -107,7 +109,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const help = useHelp("lead");
   const toast = useToast();
   const dial = useDialThenAsk();
-  const [sheet, setSheet] = useState<SheetName>(null);
+  const [sheet, setSheet] = useState<SheetName>(next && isOpenLead(l) ? "next" : null);
+  useEffect(() => {
+    if (next) onNextShown?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the screen opens
+  }, []);
   // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
   const own = db.customers.find((c) => c.id === l.customerId);
   const hiddenClient = !!own && !!leadOfProspect(db, own);
@@ -162,15 +168,17 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const events = leadTimeline(db, l, db.me, t("acct.deletedName"));
 
   /* ---------- contact ---------- */
-  const touch = (kind: "sms" | "email" | "marketplace", url?: string | null) => {
-    if (url) Linking.openURL(url).catch(() => {});
-    store.touchLead(l.id, kind);
+  // #5646: opening is not sending — only the opening is written
+  const { note } = useOpenContact();
+  const dialLead = (number: string) => {
+    const id = store.openContact(l.id, "call");
+    dial(number, () => setSheet("call"), () => store.dropOpen(id));
   };
-  const call = () => tel && dial(tel, () => setSheet("call"));
+  const call = () => tel && dialLead(tel);
   const route = () => addr && Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});
   // #4259 (founder via #4093 «на экране оставить только значки»): the row of four words-and-icons became the contact row, as the
   // client's — the phone (the name is the big title) and the circles ☎ · SMS · route; the mail, the people and the address are in «⌄»
-  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? setSheet("reply") : a.kind === "email" ? touch("email", a.url) : route());
+  const onContact = (a: ContactAction) => (a.kind === "call" ? call() : a.kind === "sms" ? setSheet("reply") : a.kind === "email" ? note(l.id, "email", () => Linking.openURL(a.url)) : route());
   // #5105: «⌄» is a sheet over the page. One sheet at a time: a form (or another screen) opens once it has left; a form opened from
   // it to add gives the sheet back on the way out
   const [info, setInfoState] = useState(false);
@@ -225,7 +233,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   // the address, «Связано» (the client), «Сведения» (`LeadFacts`: who works it, the source and its price, the feeling, the direction)
   const people = peopleForLead(db, l);
   const onFoldContact = (a: ContactAction) => {
-    if (a.kind === "call") return leaveInfo(() => dial(a.value, () => setSheet("call")));
+    if (a.kind === "call") return leaveInfo(() => dialLead(a.value));
     if (a.kind === "sms") return leaveInfo(() => setSheet("reply"));
   };
   const fold = (
@@ -237,7 +245,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       onPlace={() => open_({ kind: "address" })}
       related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
       onContact={onFoldContact}
-      onMail={(url) => touch("email", url)}
+      onMail={(url) => note(l.id, "email", () => Linking.openURL(url))}
       onEditPeople={canEditPeople ? () => open_({ kind: "people" }) : undefined}
       onAdd={canEditPeople ? (what) => { backToInfo.current = true; open_({ kind: "people", people: what }); } : undefined}
       facts={<LeadFacts l={l} inFold onEdit={open_} />}
@@ -367,7 +375,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     }
   };
   const bookFirst = main0?.key === "book_visit";
-  const main: MainAction | undefined = main0 ? mainFor(main0) : undefined;
+  // #5646: while «Отправили?» hangs (mine or a colleague's), «Ответить» is the step — writing again is never a dead end
+  const asked = isOpenLead(l) ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
+  const main: MainAction | undefined = asked ? { testID: "lead-next-reply", label: t("inbox.reply"), onPress: () => setSheet("reply") } : main0 ? mainFor(main0) : undefined;
   // #2995 (crm + design review 27.11): the ONE step stands alone — «Потерян?» is in «⋯» (a rare, dangerous step)
   const second: MainAction | undefined = undefined;
 
@@ -397,6 +407,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ...(frame && open ? [isSnoozed(l) ? { key: "unsnooze", label: t("lead.unsnooze"), icon: "refresh" as const, testID: "lead-act-unsnooze" } : { key: "snooze", label: t("s5381.snooze"), icon: "clock" as const, testID: "lead-act-snooze" }] : []),
     // #4530: the client's call we missed — a mark (the phone's own call log is out of reach); «Ответить» comes first again
     { key: "missedIn", label: t("lead.call.inMissed"), icon: "phone" as const, testID: "lead-act-missed-call" },
+    // #5646: talked in person or another way — while the lead waits for us
+    ...(open && (turn.kind === "reply" || asked) ? [{ key: "otherWay", label: t("c5646.otherWay"), icon: "check" as const, testID: "lead-act-other-way" }] : []),
     // #2995: «Ответил» (a mark, not a contact) left the icon row — beside «Ответить» it read as the same verb
     ...(src?.kind === "marketplace" ? [{ key: "answered", label: t("proto.leads.answered"), icon: "check" as const, testID: "lead-answered" }] : []),
     ...(main0?.key === "remind" ? [{ key: "low", label: t("proto.leads.lost"), icon: "close" as const, testID: "lead-next-lost" }] : []),
@@ -407,8 +419,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ...trash.items,
   ];
   const onMore = (k: string) => {
+    if (k === "otherWay") return toast.show(q(t("proto.leads.answeredToast", { source: t("c5646.otherWay") })), store.replyLead(l.id));
     if (k === "answered" && src?.kind === "marketplace") {
-      touch("marketplace");
+      // a mark by a person, nothing is opened: the reply at once
+      store.touchLead(l.id, "marketplace");
       return toast.show(q(t("proto.leads.answeredToast", { source: src.name })));
     }
     if (k === "unsnooze") return toast.show(q(t("lead.unsnoozed")), store.unsnoozeLead(l.id));

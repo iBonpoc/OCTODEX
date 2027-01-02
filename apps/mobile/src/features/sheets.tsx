@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { useOpenContact } from "@/features/comms/useOpenContact";
 import { leadWords } from "@/features/lead/leadWords";
 import { assigneesOf, canPlan, dayVisits, hiddenAssignees, keepableAssignees } from "@/features/schedule";
 import { memberName } from "@/features/team";
 import { isoDayKey, todayKey } from "@/features/calendar";
 import { leadRemindDraft, leadReplyDraft, leadLetterSubject, leadSourceWord } from "@/features/leads";
 import { copyText, openEmail, openSms } from "@/features/sendEstimate";
-import { openThen } from "@/features/sendOrder";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
@@ -73,7 +73,8 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
  * not open logs nothing, and the sheet stays with the reason and «Copy the text».
  */
 export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onClose: () => void; /** the title of the estimate to remind about */ remind?: string }) {
-  const { db, touchLead, markReminded, undoTogether, online } = useStore();
+  const { db, online } = useStore();
+  const { note } = useOpenContact();
   const { t } = useI18n();
   const toast = useToast();
   const lead = db.leads.find((l) => l.id === leadId);
@@ -93,19 +94,20 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
     busy.current = true;
     const channel = lead.phone ? "sms" : "email";
     setFailed(false);
-    void openThen(channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", leadLetterSubject(db, lead.id), text),
-      () => {
+    // #5646: opening is not sending — only the opening is written; «Отправили?» asks on the card
+    note(lead.id, channel, () => (channel === "sms" ? openSms(lead.phone, text) : openEmail(lead.email ?? "", leadLetterSubject(db, lead.id), text)), {
+      body: text,
+      remind: remind !== undefined,
+      opened: () => {
         busy.current = false;
-        const undo = touchLead(lead.id, channel);
-        const all = remind === undefined ? undo : undoTogether([undo, markReminded(lead.id)]);
         onClose();
-        toast.show(online ? t("w6.msg.opened") : t("offline.queued"), all);
+        toast.show(online ? t("w6.msg.opened") : t("offline.queued"));
       },
-      () => {
+      failed: () => {
         busy.current = false;
         setFailed(true);
       },
-    );
+    });
   };
   return (
     <Sheet visible={!!lead} onClose={() => { setText(draft()); onClose(); }} dirty={!!lead && text !== draft()} title={lead ? `${remind === undefined ? t("inbox.reply") : t("lead.remind")}: ${lead.name}` : ""}>

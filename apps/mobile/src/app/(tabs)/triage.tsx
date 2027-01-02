@@ -21,8 +21,7 @@ import { T } from "@/ui/primitives";
 import { Menu, useToast } from "@/ui/overlays";
 import { Card, CardList, Divider, Empty, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { View } from "react-native";
-import { SNOOZE_DAYS, canSnoozeTo, snoozeDay, snoozeUntil } from "@/features/attentionSnooze";
-import { PickDaySheet } from "@/features/PickDaySheet";
+import { useLater } from "@/features/later";
 import type { DayKey } from "@/features/zone";
 import { waitParams } from "@/features/shortTime";
 import { useHelp } from "@/features/help/useHelp";
@@ -35,7 +34,7 @@ export default function Triage() {
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
   const rejChoice = useRejectedEstimateChoice();
-  const { verb } = useAttentionVerbs();
+  const { verb, askedOf, confirm } = useAttentionVerbs();
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
   // #5505: the reason whose card on the Home was pressed stands on top, with its own buttons
@@ -55,20 +54,24 @@ export default function Triage() {
   const curWho = cur && (curC || curL) ? { phone: curC?.phone ?? curL?.phone, addr: curProp ? joinAddress(curProp.address, curProp.city) : curL?.address } : undefined;
   const curMore = cur ? all.filter((x) => x !== cur && JSON.stringify(subjectOf(db, x)) === JSON.stringify(curSubject) && (curSubject.customerId || curSubject.leadId)).length : 0;
 
-  // #2097: «Позже» — put the reason off until a day, for the whole company (the server keeps it; back by itself that day)
+  // #2097: «Позже» — put the reason off until a day (features/later)
   const laterRef = useRef<ComponentRef<typeof View>>(null);
-  const [laterAt, setLaterAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  // #2123: «Выбрать дату…» — a day of one's own in a sheet (DateField, DS А7); only a day after the company's today
-  const [pickFor, setPickFor] = useState<AttentionItem | null>(null);
-  const later = (it: AttentionItem, day: DayKey) => {
-    if (!canSnoozeTo(day)) return;
-    const undo = snoozeAttention(it.id, snoozeUntil(day));
-    toast.show(online ? t("triage.laterSaved", { date: dayOf(day) }) : t("offline.queued"), undo);
-  };
+  const { openLater, later } = useLater();
   const actions = (it: AttentionItem) => {
     switch (it.kind) {
       case "lead":
-        return <Button label={t("inbox.reply")} icon="reply" onPress={() => setReply(it.refId)} />;
+      case "leadAsk": {
+        // #5646: an opening of mine is confirmed by the verb; a call has the quiet «Не ответил» beside it
+        const o = it.kind === "leadAsk" ? askedOf(it) : undefined;
+        const v = verb(it);
+        const mine = o?.memberId === db.me;
+        return (
+          <>
+            {mine && o?.channel === "call" ? <Button label={t("lead.call.no")} variant="secondary" onPress={() => confirm(o, "no_answer")} /> : null}
+            <Button label={v?.label ?? t("inbox.reply")} icon={mine ? "check" : "reply"} onPress={v?.onPress ?? (() => setReply(it.refId))} />
+          </>
+        );
+      }
       case "leadIdle":
         return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(`/lead/${it.refId}`)} />;
       case "leadOrphan":
@@ -203,7 +206,7 @@ export default function Triage() {
               <Button
                 label={t("triage.later")}
                 variant="secondary"
-                onPress={() => laterRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setLaterAt({ x, y, w, h }))}
+                onPress={() => laterRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => openLater(cur.id, { x, y, w, h }))}
               />
             </View>
           </RowView>
@@ -216,33 +219,7 @@ export default function Triage() {
           <AttentionRows items={all.slice(1)} />
         </>
       ) : null}
-      <Menu
-        visible={!!laterAt && !!cur}
-        anchor={laterAt}
-        title={t("triage.laterTitle")}
-        items={[
-          ...SNOOZE_DAYS.map((x) => ({ key: x.key as string, label: t(`triage.later.${x.key}`, { date: dayOf(snoozeDay(x.days)) }), testID: `triage-later-${x.key}` })),
-          { key: "pick", label: t("triage.later.pick"), testID: "triage-later-pick" },
-        ]}
-        onSelect={(k) => {
-          setLaterAt(null);
-          if (!cur) return;
-          if (k === "pick") {
-            setPickFor(cur);
-            return;
-          }
-          later(cur, snoozeDay(SNOOZE_DAYS.find((x) => x.key === k)!.days));
-        }}
-        onClose={() => setLaterAt(null)}
-      />
-      <PickDaySheet
-        open={!!pickFor}
-        onClose={() => setPickFor(null)}
-        onPick={(day) => {
-          if (pickFor) later(pickFor, day);
-          setPickFor(null);
-        }}
-      />
+      {later}
       <ReplySheet leadId={reply} onClose={() => setReply(null)} />
       <AssignSheet visitId={assign} onClose={() => setAssign(null)} />
     </Screen>

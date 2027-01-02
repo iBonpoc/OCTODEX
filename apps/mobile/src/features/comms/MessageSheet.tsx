@@ -3,6 +3,7 @@ import { useHeldSheet } from "@/ui/heldSheet";
 import { Linking, View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
+import { useOpenContact } from "@/features/comms/useOpenContact";
 import type { Person } from "@/data/types";
 import { CaptionField as Field } from "@/features/fields";
 import { useI18n } from "@/i18n";
@@ -37,6 +38,7 @@ export function MessageSheet({ preset, onClose }: { preset: MessagePreset | null
 
 function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: MessagePreset; onClose: () => void; visible: boolean; onExited: () => void }) {
   const store = useStore();
+  const { note } = useOpenContact();
   const { db, role } = store;
   const { t } = useI18n();
   const toast = useToast();
@@ -79,8 +81,13 @@ function MessageSheetBody({ preset, onClose, visible, onExited }: { preset: Mess
       return;
     }
     sent.current = true;
-    Linking.openURL(url).catch(() => {});
-    const undo = store.logMessage({ ...subject, contactId: to.person.id, channel: ch, text: body });
+    // #5646: a lead — only the opening, the card asks «Отправили?»; a client or a job — the message in its feed, as before
+    let undo: ReturnType<typeof store.logMessage> | undefined;
+    if (subject.subjectType === "lead") note(subject.subjectId, ch, () => Linking.openURL(url), { contactId: to.person.id, body });
+    else {
+      Linking.openURL(url).catch(() => {});
+      undo = store.logMessage({ ...subject, contactId: to.person.id, channel: ch, text: body });
+    }
     toast.show(store.online ? t("w6.msg.opened") : t("offline.queued"), undo);
     onClose();
   };
