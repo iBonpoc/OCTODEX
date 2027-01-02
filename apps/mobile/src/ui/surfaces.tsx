@@ -765,9 +765,11 @@ export function Screen({
   useEffect(() => rememberScreen(routeKey, { title, path: pathname }), [routeKey, title, pathname]);
   const navigation = useNavigation() as unknown as { getState?: () => StackLike; goBack?: () => void };
   const { wide, device } = useDevice();
+  // redesign #2348: the three money lists are the «Деньги» tab — no «‹ Ещё» on them
+  const moneyTab = ["finance", "estimates", "invoice", "invoice/index", "payments", "payments/index"].includes(routeName) && params.from !== "more";
   // a section of «Ещё» opened over a card (the «?» «Открыть „Работы“», a link of its text): «‹» goes back to the card, not to «Ещё»
   const sectionFrom = menuRoot && !wide ? shownScreen(prevKey(navigation.getState?.(), routeKey)) : undefined;
-  const returns = !!sectionFrom && sectionFrom.path.split("?")[0] !== "/more";
+  const returns = !moneyTab && !!sectionFrom && sectionFrom.path.split("?")[0] !== "/more";
   const hasUp = !!(up || (back && !menuRoot) || returns);
   // read as the screen renders: the stack under a screen does not change while it is shown; a title the screen under says later
   // (a name that loads) reaches this label on its next render — the way back itself (goBack) is always the live one
@@ -798,8 +800,6 @@ export function Screen({
   // a tab opened from «More» (Plan, Triage…) has a parent too, but it lives in the tab navigator that already draws the pill
   const pinned = wide && !!up && !isTabScreen(routeName);
   /** phone, a section opened from «Ещё» (Jobs, Money, Catalog…; Leads with from=more): «‹ Ещё» — no ☰ any more (variant Б) */
-  // redesign #2348: the three money lists are the «Деньги» tab — no «‹ Ещё» on them
-  const moneyTab = ["finance", "estimates", "invoice", "invoice/index", "payments", "payments/index"].includes(routeName) && params.from !== "more";
   const backMore = !wide && menuRoot && !returns && !moneyTab && (!isTabScreen(routeName) || params.from === "more");
   const toMore = () => go("/more");
   /** a tab screen with a header «back» swipes back from the left edge too, by the same handler (nav/backSwipe.ts) */

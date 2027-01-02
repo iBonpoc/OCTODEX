@@ -8,7 +8,7 @@ import * as Crypto from "expo-crypto";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { peopleOf } from "@/data/people";
-import { clientStatusChip, statusOf, tagLabel } from "@/features/clients";
+import { clientStatusChip, tagLabel } from "@/features/clients";
 import { markPrimaryFirst, primaryFirst } from "@/features/clientForm";
 import type { Customer, CustomerStatus, Person, PersonRole, PhoneLabel } from "@/data/types";
 import { useI18n, type DictKey, type DocLang } from "@/i18n";

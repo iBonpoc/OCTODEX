@@ -33,6 +33,11 @@ exports.run = async (h) => {
     await onPath("/jobs", "С2: «Работы» from «Ещё»");
     await headBack();
     await onPath("/more", "С2: «‹» to «Ещё»");
+    // the «Деньги» tab is a tab, not a section opened from a card: no «‹» on it
+    await h.go("/today");
+    await p.getByRole("tab", { name: /^Деньги/ }).or(p.getByRole("button", { name: /^Деньги/ })).locator("visible=true").last().click();
+    await waited(p.waitForFunction(() => /^\/(invoice|estimates|payments)$/.test(location.pathname), null, { timeout: 8000 }));
+    h.expect((await p.locator('[data-testid="hdr-back"], [data-testid="back-more"]').locator("visible=true").count()) === 0, `«Деньги» has no «‹» (${path()})`);
   }
 
   // С3
