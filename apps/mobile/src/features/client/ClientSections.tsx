@@ -187,6 +187,9 @@ export function ClientOverview({ c, f, onSection, onRoute, places, onAddPhone }:
   const ahead = split.ahead.slice(0, 2);
   const needStep = split.needStep.slice(0, 2);
   const visitRow = useClientVisitRow(f);
+  const addrOf = (v: Visit) => rowAddress(db.properties.find((p) => p.id === visitPropertyId(db, v)));
+  const shared = ahead.length > 1 && ahead.every((v) => v.jobId && v.jobId === ahead[0]!.jobId && addrOf(v) === addrOf(ahead[0]!)) ? [findJob(db, ahead[0]!.jobId)?.title, addrOf(ahead[0]!)].filter(Boolean).join(" · ") : undefined;
+  const oneAddress = r.properties.length < 2;
   // the jobs going on that no row above speaks of (no visit ahead) — never lost from the overview
   const shownJobs = new Set([...ahead, ...needStep].map((v) => v.jobId));
   const nowJobs = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt && !shownJobs.has(j.id));
@@ -231,8 +234,8 @@ export function ClientOverview({ c, f, onSection, onRoute, places, onAddPhone }:
         <ListGroup separate title={t("today.attention")} testID="client-need-step">
           {needStep.map((v) => visitRow(v, `client-need-step-${v.id}`, true))}
         </ListGroup>
-        <ListGroup separate title={t("ov3061.ahead")} testID="client-ahead">
-          {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`))}
+        <ListGroup separate title={t("ov3061.ahead")} note={shared} testID="client-ahead">
+          {ahead.map((v) => visitRow(v, `client-ahead-${v.id}`, false, !!shared, oneAddress))}
         </ListGroup>
         <ListGroup
           separate
@@ -365,25 +368,39 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
   return t("proto.client.visitOf", { n: Math.min(doneN + 1, mine.length), m: mine.length });
 }
 
-/** proto #5151: деньги клиента один раз — долг, иначе невыставленное, иначе оплаченное; открывает то, что считает */
-export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; showOverdue?: boolean }) {
-  const { t, money, moneyWhole: whole } = useI18n();
+/** proto #5151: сколько клиент ещё заплатит — по всем его работам, один раз; открывает то, что посчитано */
+export function ClientSum({ f, main, onMoney }: { f: ClientFacts; main?: MainAction; onMoney?: () => void }) {
+  const { t, money, moneyWhole: whole, day } = useI18n();
   const m = (cents: number) => (cents > 0 && cents < 100 ? money : whole)(cents);
   const { db, r, office } = f;
   const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
-  const owes = office ? f.m.owesCents : 0, toBill = f.toBillCents, paid = office ? f.m.paidTotalCents : 0;
-  const hidden = !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
-  const unpaid = unpaidInvoices(r.invoices).map((u) => u.invoice);
-  const live = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt);
-  const one = owes > 0 && unpaid.length === 1 ? unpaid[0]! : undefined;
-  const job = !owes && toBill > 0 && live.length === 1 ? live[0]! : undefined;
-  const label = owes > 0 ? "Долг" : toBill > 0 ? "Ещё не выставлено" : paid > 0 ? "Оплачено всего" : undefined;
-  const figure = owes > 0 ? cashOr(hidden, owes, m) : toBill > 0 ? m(toBill) : paid > 0 ? m(paid) : undefined;
-  const aside = [owes > 0 && toBill > 0 ? `Не выставлено ${m(toBill)}` : null, (owes > 0 || toBill > 0) && paid > 0 ? `Оплачено ${m(paid)}` : null].filter(Boolean) as string[];
-  const note = one ? [one.number, findJob(db, one.jobId)?.title].filter(Boolean).join(" · ") : owes > 0 ? `Счетов без оплаты: ${unpaid.length}` : job ? r.estimates.find((e) => e.id === job.estimateId)?.title || job.title : undefined;
-  const open = one ? { onPress: () => router.push(`/invoice/${one.id}`), testID: "client-sum-open" } : job ? { onPress: () => router.push(`/job/${job.id}`), testID: "client-sum-open" } : undefined;
-  const late = showOverdue && office && f.overdue && figure ? t("card.sign.overdueDays", { d: f.overdue.days }) : undefined;
-  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} row={late && unpaid[0] ? { label: late, tone: "bad", onPress: () => router.push(`/invoice/${unpaid[0]!.id}`), testID: "client-sum-late" } : undefined} />;
+  if (!office) return <HeadSummary testID="client-sum" main={step} />;
+  const d = { ...db, invoices: r.invoices };
+  const jobs = r.jobs.filter((j) => !j.cancelledAt);
+  const hidden = jobs.some((j) => foreignJob(db, j.id)) || !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
+  const left = jobs.map((j) => ({ j, cents: Math.max(0, jobFigures(j, d)?.remaining ?? 0) })).filter((x) => x.cents > 0);
+  const counted = new Set(jobs.filter((j) => jobFigures(j, d)).map((j) => j.id));
+  const unpaid = unpaidInvoices(r.invoices);
+  const loose = unpaid.filter((u) => !counted.has(u.invoice.jobId ?? ""));
+  const total = [...left.map((x) => x.cents), ...loose.map((u) => u.owesCents)].reduce((x, y) => x + y, 0);
+  const owes = f.m.owesCents, paid = f.m.paidTotalCents;
+  const back = jobs.map((j) => owedByJob(d, j)).filter((x) => x.cents > 0);
+  const backCents = back.reduce((x, y) => x + y.cents, 0);
+  const label = total > 0 ? "Осталось получить" : paid > 0 ? "Оплачено всего" : undefined;
+  const figure = total > 0 ? cashOr(hidden, total, m) : paid > 0 ? cashOr(hidden, paid, m) : undefined;
+  const aside = total > 0 && !hidden ? ([owes > 0 && owes !== total ? `Из них в счетах ${m(owes)}` : null, paid > 0 ? `Оплачено ${m(paid)}` : null].filter(Boolean) as string[]) : [];
+  const inv = unpaid.length === 1 && left.length + loose.length === 1 && owes === total ? unpaid[0]!.invoice : undefined;
+  const job = !inv && left.length === 1 && !loose.length ? left[0]!.j : undefined;
+  const note = inv ? [inv.number, findJob(db, inv.jobId)?.title].filter(Boolean).join(" · ") : job ? r.estimates.find((e) => e.id === job.estimateId)?.title || job.title : left.length > 1 ? `Работ: ${left.length}` : undefined;
+  const open = !total ? undefined : inv ? { onPress: () => router.push(`/invoice/${inv.id}`), testID: "client-sum-open" } : job ? { onPress: () => router.push(`/job/${job.id}`), testID: "client-sum-open" } : onMoney ? { onPress: onMoney, testID: "client-sum-open" } : undefined;
+  const lateInv = f.overdue ? unpaid[0]?.invoice : undefined;
+  const rem = lateInv ? remindersOf(db, lateInv.id)[0] : undefined;
+  const said = rem ? remindedWords(-dayOffsetOf(isoDayKey(rem.at))) : undefined;
+  void day;
+  const row = lateInv
+    ? { label: [t("card.sign.overdueDays", { d: f.overdue!.days }), said ? t(said.key, said.params) : null].filter(Boolean).join(" · "), tone: "bad" as const, onPress: () => router.push(`/invoice/${lateInv.id}`), testID: "client-sum-late" }
+    : backCents > 0 ? { label: `${t(back[0]!.word)} ${m(backCents)}`, tone: "warn" as const, testID: "client-sum-back" } : undefined;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} reason={main?.reason} row={row} />;
 }
 
 /* ============================== Работы ============================== */
@@ -394,11 +411,11 @@ export function useClientVisitRow(f: ClientFacts) {
   const { t } = useI18n();
   const words = useRowWords();
   const { db } = f;
-  return (v: Visit, testID = `client-visit-${v.id}`, step = false, inJob = false) => (
+  return (v: Visit, testID = `client-visit-${v.id}`, step = false, inJob = false, noAddress = false) => (
     <GroupRow
       key={v.id}
       testID={testID}
-      {...(inJob ? shortRow(visitRow(db, v, words), [findJob(db, v.jobId)?.title, rowAddress(db.properties.find((p) => p.id === visitPropertyId(db, v)))]) : visitRow(db, v, words))}
+      {...(inJob || noAddress ? shortRow(visitRow(db, v, words), [inJob ? findJob(db, v.jobId)?.title : undefined, rowAddress(db.properties.find((p) => p.id === visitPropertyId(db, v)))]) : visitRow(db, v, words))}
       // a missed visit's one step (DS §5.5): «Перенести» opens the visit, whose main step it is; only who can plan moves a visit
       verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
       onPress={() => router.push(`/visit/${v.id}`)}
@@ -440,7 +457,7 @@ export function ClientVisits({ f }: { f: ClientFacts }) {
   );
 }
 
-export function ClientWork({ c, f, measure }: { c: Customer; f: ClientFacts; measure?: { label: string; icon: string; onPress: () => void } }) {
+export function ClientWork({ c, f, measure }: { c: Customer; f: ClientFacts; measure?: { key: string; where?: string; when?: string; href: string }[] }) {
   const { t, day, moneyWhole } = useI18n();
   const words = useRowWords();
   const { db, r, office } = f;
@@ -485,11 +502,11 @@ export function ClientWork({ c, f, measure }: { c: Customer; f: ClientFacts; mea
             {planner ? <GroupRow testID={`client-visit-plan-${j.id}`} lead={{ icon: "plus" }} title={t("c5105.addVisit")} onPress={() => router.push(`/job/schedule?jobId=${j.id}` as Href)} /> : null}
           </ListGroup>
         ))}
-        {measure ? (
-          <ListGroup separate title="Замеры" testID="client-measures">
-            <GroupRow testID="client-measure-open" lead={{ icon: measure.icon as never }} title={measure.label} subtitle={r.properties[0] ? propertyTitle(r.properties[0]) : undefined} chevron onPress={measure.onPress} />
-          </ListGroup>
-        ) : null}
+        <ListGroup separate title="Замеры" testID="client-measures">
+          {(measure ?? []).map((x) => (
+            <GroupRow key={x.key} testID={`client-measure-${x.key}`} lead={{ icon: "measure" as never }} title={["Замер", x.when].filter(Boolean).join(" · ")} subtitle={x.where} chevron onPress={() => router.push(x.href as Href)} />
+          ))}
+        </ListGroup>
         <ListGroup separate title={t("c5105.noJob")} testID="client-visits-ahead">
           {loose.map((v) => visitRowOf(v))}
         </ListGroup>

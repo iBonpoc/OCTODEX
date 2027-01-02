@@ -71,8 +71,9 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   void statusOld;
   // proto #5151: статус самого замера, а не его сметы
   const linkedAny = !!(client || lead);
-  const status = !linkedAny ? { name: "neutral" as const, label: "Без клиента", draft: true }
-    : v.changed || v.engineChanged ? { name: "warn" as const, label: "Изменён после сметы" }
+  const status = !linkedAny ? (where ? { name: "neutral" as const, label: "Без клиента", draft: true } : undefined)
+    : v.changed ? { name: "warn" as const, label: "Изменён после сметы" }
+    : v.engineChanged ? { name: "warn" as const, label: "Расчёт обновился" }
     : v.estimate ? undefined
     : store.role === "tech" ? undefined : { name: "neutral" as const, label: "Без сметы", draft: true };
   const mday = m.updatedAt ? day(m.updatedAt).replace(/^[^,]+, /, "") : "";
@@ -102,7 +103,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         help={viewHelp(t, store.role)}
         header={{
           testID: "view-head",
-          title,
+          title: linkedAny || where ? title : "Замер без клиента",
           ...(status ? { status } : {}),
           record: `Замер ${mday}`.trim(),
           ...(parent ? { titleOpen: { label: parent.label, onPress: () => router.push(parent.href as Href), testID: "view-open-who" } } : {}),
@@ -121,7 +122,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         ) : null}
         subtitle=""
         edit={{ icon: "pencil", a11y: t("mod.gutters.view.edit"), onPress: onEdit, testID: "view-edit" }}
-        main={step && !barOn ? { label: step.label, onPress: step.onPress, testID: step.testID } : undefined}
+        main={step && !barOn ? { label: step.label, onPress: step.onPress, testID: step.testID, reason: step.hint } : undefined}
         cardBar={barOn && step ? <CardBar testID="view-bar" hint={step.hint ? (step.tone === "warn" ? { strong: step.hint, tone: "warn" } : { text: step.hint, tone: "info" }) : undefined} side={[]} main={{ label: step.label, onPress: step.onPress, testID: step.testID }} /> : undefined}
         sections={sections}
         section={section}

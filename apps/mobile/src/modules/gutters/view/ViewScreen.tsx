@@ -42,7 +42,8 @@ import { autoEstimate as autoEstimateNow, clientLangOf, estimateAction, estimate
 import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepState } from "./autoStep";
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
-import { estimateView } from "@/features/estimateStatus";
+import { draftWentOut, estimateView } from "@/features/estimateStatus";
+import { measurementState } from "../measurements";
 import { estimateRow } from "@/features/recordRows";
 import { estimateSum } from "@/features/estimate/sumText";
 import { useRowWords } from "@/features/client/ClientSections";
@@ -778,13 +779,20 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
   void reason; void pencil;
-  const ready = action.kind === "open" && clientEst && estimateView(clientEst).d ? clientEst : undefined;
+  const mine = action.kind === "open" ? clientEst : undefined;
+  const ready = mine?.status === "draft" ? mine : undefined;
+  const again = !!ready && draftWentOut(ready);
+  const sign = mine?.status === "awaiting_countersign" ? mine : undefined;
+  const after = mine?.status === "approved" && measurementState(store.db, m, drawing.runs.length > 0).changed ? mine : undefined;
+  const afterJob = after ? store.db.jobs.find((j) => j.estimateId === after.id) : undefined;
   const step = !drawing.runs.length ? { label: "Начертить", onPress: edit, testID: "view-edit-main"}
     : !money$ ? undefined
     : action.kind === "needLead" ? { label: "Выбрать клиента", onPress: () => setLinkOpen(true), testID: "view-action-link", hint: "Без клиента сметы не сделать", tone: "info" as const }
     : action.kind === "make" ? { label: joinTo ? addToLabel(t, joinTo.number) : "Сделать смету", onPress: () => doEstimate(), testID: "view-action-make", hint: other ? `${other.number ?? "Смета"} — без этого чертежа` : "Чертёж готов", tone: "info" as const }
     : action.kind === "update" ? { label: "Обновить смету", onPress: () => doEstimate(), testID: "view-action-update", hint: "Чертёж изменён после сметы", tone: "warn" as const }
-    : ready ? { label: "Отправить смету", onPress: () => router.push(`/estimate/${ready.id}?send=1` as Href), testID: "view-action-send", hint: hints.length ? "Сначала проверьте чертёж" : "Смета ещё не отправлена", tone: hints.length ? "warn" as const : "info" as const }
+    : sign ? { label: "Подписать", onPress: () => router.push(`/estimate/${sign.id}` as Href), testID: "view-action-sign", hint: "Клиент подписал, ждёт вас", tone: "info" as const }
+    : afterJob ? { label: "Изменить заказ", onPress: () => router.push(`/job/${afterJob.id}` as Href), testID: "view-action-change", hint: "Чертёж изменён после подписи", tone: "warn" as const }
+    : ready ? { label: again ? "Отправить изменения" : "Отправить смету", onPress: () => router.push(`/estimate/${ready.id}?send=1` as Href), testID: "view-action-send", hint: hints.length ? "Сначала проверьте чертёж" : again ? "У клиента старая смета" : "Смета ещё не отправлена", tone: hints.length ? "warn" as const : "info" as const }
     : undefined;
   void main;
   const now = priceTop;

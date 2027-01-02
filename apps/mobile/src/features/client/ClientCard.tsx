@@ -157,7 +157,8 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       title={c.phone || main?.phones[0]?.number || c.email || t("w2b.client.noPhone")}
       initials={initials(c.name)}
       kind="person"
-      contact={{ phone: tel || undefined, addr: routeTo }}
+      contact={{ phone: tel || undefined }}
+      route={false}
       onContact={onContact}
       onAddPhone={office ? () => router.push(`/client/edit?id=${c.id}`) : undefined}
     />
@@ -350,11 +351,15 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     [keys.join(), Object.values(counts).join(), office, t],
   );
 
+  // proto #5151: в коде список даёт модуль (место «client»), а не ядро
+  const measures = measureAct ? ((db as never as { moduleData?: { gutters?: { measurements?: { id: string; propertyId: string | null; leadId: string | null; updatedAt?: string }[] } } }).moduleData?.gutters?.measurements ?? [])
+    .filter((x) => (x.propertyId && r.properties.some((p) => p.id === x.propertyId)) || (x.leadId && r.leadIds.includes(x.leadId)))
+    .map((x) => ({ key: x.id, where: (() => { const p = r.properties.find((y) => y.id === x.propertyId); return p ? propertyTitle(p) : undefined; })(), when: x.updatedAt ? day(x.updatedAt).replace(/^[^,]+, /, "") : undefined, href: `/module/gutters/view?m=${x.id}` })) : [];
   const body =
     look === "line" ? (
       <ClientLine c={c} f={f} panel={panel} onPanel={setPanel} onRoute={route} />
     ) : current === "work" ? (
-      <ClientWork c={c} f={f} measure={measureAct?.opens ? { label: "Замер", icon: measureAct.icon, onPress: () => measure.press(measureAct) } : undefined} />
+      <ClientWork c={c} f={f} measure={measures} />
     ) : current === "estimates" ? (
       <ClientEstimates f={f} />
     ) : current === "money" ? (
@@ -384,7 +389,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (step?.kind === "pay" ? (step.invoice.dueDate ? { text: `Оплатить до ${day(step.invoice.dueDate)}`, tone: "info" as const } : undefined) : mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={(step?.kind === "pay" && f.overdue ? undefined : payHint) ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (step?.kind === "pay" ? (step.invoice.dueDate && !f.overdue ? { text: `Оплатить до ${day(step.invoice.dueDate)}`, tone: "info" as const } : undefined) : mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",
@@ -453,7 +458,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         edit={office ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" } : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line
         // #3247: the «Замер» icon's line («add an address») and its sheet of addresses stand right under the header
-        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} showOverdue={!barOn} /></>}
+        now={look === "line" ? (measureAct ? <>{measure.ui}</> : undefined) : <>{measure.ui}<ClientSum f={f} main={barOn ? undefined : mainStep} onMoney={() => onSection("money")} /></>}
         sections={look === "line" ? [] : sections}
         section={current}
         onSection={onSection}
