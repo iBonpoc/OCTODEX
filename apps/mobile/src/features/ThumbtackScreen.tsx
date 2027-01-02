@@ -434,9 +434,8 @@ export function ThumbtackScreen() {
   const stateCard = badProbe ? (
     <Card>
       <View testID={`tt-check-${badProbe.bad}`} style={{ gap: space[3] }}>
-        <StatusNote tone="bad" v="heading">{t("tt.checkDown")}</StatusNote>
+        <GuideNote bare tone="bad" title={t("tt.checkDown")} text={t(badProbe.bad === "gone" ? "tt.checkGoneText" : "tt.checkDownText")} />
         {nameOf(badProbe.id)}
-        <T tone="mut">{t(badProbe.bad === "gone" ? "tt.checkGoneText" : "tt.checkDownText")}</T>
         {checkButton(() => (badProbe.bad === "gone" ? askCheck() : void runCheck(badProbe.id)))}
       </View>
     </Card>
@@ -584,10 +583,7 @@ export function ThumbtackScreen() {
         {disabled || offWay ? (
           <>
             <Card>
-              <View testID="tt-disabled" style={{ gap: space[3] }}>
-                <StatusNote tone="bad" v="heading">{t("tt.disabledTitle")}</StatusNote>
-                <T tone="mut">{offWay && several ? t("tt.brokenOff", { tail: linkEnd(offWay) }) : t("tt.disabled")}</T>
-              </View>
+              <GuideNote bare testID="tt-disabled" tone="bad" title={t("tt.disabledTitle")} text={offWay && several ? t("tt.brokenOff", { tail: linkEnd(offWay) }) : t("tt.disabled")} />
             </Card>
             <ListGroup testID="tt-menu" inset={space[4]}>{newRow}</ListGroup>
           </>

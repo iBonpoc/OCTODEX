@@ -231,7 +231,7 @@ exports.run = async (h) => {
     await open();
     await seen("tt-check").click();
     await seen("tt-check-down").waitFor({ timeout: 10000 });
-    await h.expectText(/Проверить не получилось/, how);
+    await h.expectText(/Пока не проверено/, how);
     await h.expectText(/В Thumbtack ничего менять не нужно/, how);
     await none(["tt-working", "tt-check-ready"], `${how}: no answer`);
   }

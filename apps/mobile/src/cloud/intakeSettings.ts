@@ -60,7 +60,7 @@ export const setEndpoint = (id: string, o: { enabled?: boolean; smsConsent?: boo
   call<void>("intake_endpoint_set", {
     p_endpoint_id: id, p_enabled: o.enabled ?? null, p_sms_consent_enabled: o.smsConsent ?? null, p_captcha_required: o.captcha ?? null,
   });
-/** no answer of …/lead-intake/check for this long — «Проверить не получилось» */
+/** no answer of …/lead-intake/check for this long — «Пока не проверено» */
 const CHECK_CALL_MS = 15_000;
 /** «Проверить» (#5663): is GoRix ready to take what comes by this way in. Asked with the person's own sign-in; writes nothing. Never throws */
 export async function checkEndpoint(id: string): Promise<SelfAnswer> {

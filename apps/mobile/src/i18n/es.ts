@@ -5851,7 +5851,7 @@ export const es: Dict = {
   "tt.checkNoneText": "Revise allí: arriba está elegida su empresa, **Lead details** y **Messages** están marcadas, dice **Enabled**. Luego pulse otra vez **Test your webhooks**. Si no ayuda, cree un enlace nuevo.",
   "tt.checkCame": "La prueba de Thumbtack llegó {when}",
   "tt.checkCameOther": "La señal de Thumbtack llegó {when}",
-  "tt.checkDown": "No se pudo comprobar",
+  "tt.checkDown": "Aún sin comprobar",
   "tt.checkDownText": "No hay conexión o GoRix no respondió. No cambie nada en Thumbtack.",
   "tt.checkGoneText": "Este enlace no está disponible para usted: se eliminó o cambiaron sus permisos. Si lo necesita, inicie sesión de nuevo o pregunte al dueño.",
   "tt.checkWhich": "¿Qué enlace comprobar?",

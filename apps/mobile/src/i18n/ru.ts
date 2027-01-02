@@ -5851,7 +5851,7 @@ export const ru = {
   "tt.checkNoneText": "Проверьте там: вверху выбран ваш бизнес, отмечены **Lead details** и **Messages**, стоит **Enabled**. Потом снова нажмите **Test your webhooks**. Не помогло — сделайте новую ссылку.",
   "tt.checkCame": "Проверка от Thumbtack пришла {when}",
   "tt.checkCameOther": "Сигнал от Thumbtack пришёл {when}",
-  "tt.checkDown": "Проверить не получилось",
+  "tt.checkDown": "Пока не проверено",
   "tt.checkDownText": "Нет связи или GoRix не ответил. В Thumbtack ничего менять не нужно.",
   "tt.checkGoneText": "Эта ссылка вам недоступна: её удалили или изменились ваши права. Если она нужна, войдите заново или спросите владельца.",
   "tt.checkWhich": "Какую ссылку проверить?",
