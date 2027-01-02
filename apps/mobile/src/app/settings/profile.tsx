@@ -89,8 +89,6 @@ export default function Profile() {
             {/* #1673 (founder's check 18.11): a person with one company had no way to a second one — the switcher and its
                 «＋ Создать компанию» show only with two or more */}
             {auth.memberships.length >= 1 ? (
-              <>
-                <Divider />
               <Button
                 testID="account-create-company"
                 label={t("account.createAnother")}
@@ -98,7 +96,6 @@ export default function Profile() {
                 variant="secondary"
                 onPress={() => router.push("/auth/company?new=1")}
               />
-              </>
             ) : null}
           </>
         ) : auth.session ? (

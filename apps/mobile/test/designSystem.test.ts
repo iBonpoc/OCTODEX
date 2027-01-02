@@ -703,9 +703,9 @@ describe("design system: no curve, animation time or layer written in place (Ш 
 
 /**
  * DS §7.5 (founder 27.11.2026, #3064, #3065): no column of buttons. In one JSX container (a card, a sheet, a block) at most one
- * main and one second button one after another: ≥ 3 `Button`s in a run there is red (a field or a text between them ends the run —
- * since #5151 two buttons stand in a `ButtonPair`, and a pair apart from a lone button is not a column) — the sections are GroupRows «›» of a ListGroup, the rare actions «⋯».
- * Counted as a button: `<Button>`, a `<View>`/fragment around one, `cond ? <Button/> : …`, `cond && <Button/>`; `<ButtonPair>` = 2;
+ * main and one second button: ≥ 3 rows of buttons there is red. Since #5151 two buttons stand side by side in a `ButtonPair` —
+ * one row — the sections are GroupRows «›» of a ListGroup, the rare actions «⋯».
+ * Counted as a button: `<Button>`, a `<View>`/fragment around one, `cond ? <Button/> : …`, `cond && <Button/>`; `<ButtonPair>` = one row;
  * `.map(…)` returning a button = 3 (a column of them). The old places are listed by file with their number of such containers;
  * the list only goes down (rule 29) — the waves of #3065 take them away.
  */
@@ -720,15 +720,13 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
   };
   type N = import("typescript").Node;
   const tagOf = (n: N) => (ts.isJsxElement(n) ? n.openingElement.tagName.getText() : ts.isJsxSelfClosingElement(n) ? n.tagName.getText() : null);
-  const kids = (n: N) => (ts.isJsxElement(n) || ts.isJsxFragment(n) ? n.children.filter((c) => !(ts.isJsxText(c) && !c.text.trim()) && !(ts.isJsxExpression(c) && !c.expression)) : []);
-  /** the longest run of buttons standing one after another */
-  const run = (list: readonly N[]) => list.reduce((r, x) => { const b = btn(x); const now = b ? r.now + b : 0; return { now, max: Math.max(r.max, now) }; }, { now: 0, max: 0 }).max;
+  const kids = (n: N) => (ts.isJsxElement(n) || ts.isJsxFragment(n) ? n.children.filter((c) => !(ts.isJsxText(c) && !c.text.trim())) : []);
   const btn = (n: N | undefined): number => {
     if (!n) return 0;
     if (ts.isParenthesizedExpression(n)) return btn(n.expression);
     const t = tagOf(n);
     if (t === "Button") return 1;
-    if (t === "ButtonPair") return 2;
+    if (t === "ButtonPair") return 1;
     if (t === "View" || ts.isJsxFragment(n)) { const k = kids(n); return k.length === 1 ? btn(k[0]) : 0; }
     if (ts.isJsxExpression(n)) return btn(n.expression);
     if (ts.isConditionalExpression(n)) return Math.max(btn(n.whenTrue), btn(n.whenFalse));
@@ -747,7 +745,7 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const at: number[] = [];
     const visit = (n: N) => {
-      if ((ts.isJsxElement(n) || ts.isJsxFragment(n)) && run(kids(n)) >= 3) at.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
+      if ((ts.isJsxElement(n) || ts.isJsxFragment(n)) && kids(n).reduce((s, x) => s + btn(x), 0) >= 3) at.push(sf.getLineAndCharacterOfPosition(n.getStart()).line + 1);
       ts.forEachChild(n, visit);
     };
     visit(sf);
@@ -771,7 +769,9 @@ describe("design system: no column of buttons (DS §7.5, #3065)", () => {
     expect(columns("a.tsx", `const x = <View>${B}${B}${B}</View>;`)).toHaveLength(1);
     expect(columns("a.tsx", `const x = <Card><View testID="w">${B}</View>{ok ? ${B} : null}{on && ${B}}</Card>;`)).toHaveLength(1);
     expect(columns("a.tsx", `const x = <View>{xs.map((a) => <View key={a}>${B}</View>)}</View>;`)).toHaveLength(1);
-    expect(columns("a.tsx", `const x = <View><ButtonPair main={m} second={s} />${B}</View>;`)).toHaveLength(1);
+    // a pair is one row (#5151): with one button under it — two rows, with two — a column
+    expect(columns("a.tsx", `const x = <View><ButtonPair main={m} second={s} />${B}</View>;`)).toHaveLength(0);
+    expect(columns("a.tsx", `const x = <View><ButtonPair main={m} second={s} />${B}${B}</View>;`)).toHaveLength(1);
     expect(columns("a.tsx", `const x = <View>${B}${B}<ListGroup><GroupRow title="a" /></ListGroup></View>;`)).toHaveLength(0);
     expect(columns("a.tsx", `const x = <View><View>${B}<T>a</T></View>${B}</View>;`)).toHaveLength(0);
   });

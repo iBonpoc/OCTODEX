@@ -45,6 +45,8 @@ export function ButtonPair({ main, second: secondProp, first, icon, equal = fals
   equal?: boolean;
   testID?: string; /** the testIDs of each button's place (the tests find a button inside its place) */ ids?: { main?: string; second?: string } }) {
   const [w, setW] = useState(0);
+  // by words (a wide column): both as wide as the wider one (founder 01.01.2027, #5151) — measured, per set of words
+  const [widest, setWidest] = useState<{ of: string; w: number }>({ of: "", w: 0 });
   const second = secondProp || first;
   const third = secondProp && first ? first : null;
   const both = second ? [main, second, ...(third ? [third] : [])] : [main];
@@ -79,20 +81,28 @@ export function ButtonPair({ main, second: secondProp, first, icon, equal = fals
   const square = icon ? <IconButton icon={icon.icon} glyph={icon.glyph} label={icon.a11y} onPress={icon.onPress} testID={icon.testID} size={big && !(how === "column" && second) ? "bar" : undefined} /> : null;
   // #3647 (DS §7.3, §7.4): in a row the second on the LEFT, the main on the RIGHT, the square at the end (`pairOrder`)
   const mainFirst = pairOrder(how, equal && !!second)[0] === "main";
+  const words = labels.map((l) => l.label).join("|");
+  const cell = {
+    onLayout: (e: { nativeEvent: { layout: { width: number } } }) => {
+      const now = Math.ceil(e.nativeEvent.layout.width);
+      setWidest((x) => (x.of !== words ? { of: words, w: now } : now > x.w ? { of: words, w: now } : x));
+    },
+    style: widest.of === words ? { minWidth: widest.w } : null,
+  };
   const byWords = {
     main: (
-      <View testID={ids?.main}>
-        <Button size={big ? "bar" : undefined} {...main} />
+      <View testID={ids?.main} {...cell}>
+        <Button size={big ? "bar" : undefined} {...main} full />
       </View>
     ),
     second: second ? (
-      <View testID={ids?.second}>
-        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} />
+      <View testID={ids?.second} {...cell}>
+        <Button size={big ? "bar" : undefined} {...second} variant={second.variant ?? "secondary"} full />
       </View>
     ) : null,
     third: third ? (
-      <View>
-        <Button size={big ? "bar" : undefined} {...third} variant={third.variant ?? "secondary"} />
+      <View {...cell}>
+        <Button size={big ? "bar" : undefined} {...third} variant={third.variant ?? "secondary"} full />
       </View>
     ) : null,
   };

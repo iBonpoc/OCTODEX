@@ -448,7 +448,7 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
                                     : null;
                           const pdf = !view && inv.money ? { id: `portal-invoice-pdf-${inv.id}`, props: { label: t("portal.invoicePdf"), icon: "invoice" as const, variant: "secondary" as const, onPress: () => invoicePdf(inv) } } : null;
                           const main = pay ?? pdf;
-                          return main ? <ButtonPair equal={payVariant === "secondary"} ids={{ main: main.id, second: pay ? pdf?.id : undefined }} main={main.props} second={pay ? pdf?.props : null} /> : null;
+                          return main ? <ButtonPair ids={{ main: main.id, second: pay ? pdf?.id : undefined }} main={main.props} second={pay ? pdf?.props : null} /> : null;
                         })()}
                       </Card>
                       {online === inv.id ? (

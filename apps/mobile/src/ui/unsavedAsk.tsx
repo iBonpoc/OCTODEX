@@ -50,7 +50,6 @@ export function UnsavedAsk({ text, onSave, onToForm, onDiscard, onKeep, title = 
         />
       ) : (
         <ButtonPair
-          equal
           main={{ testID: "unsaved-discard", label: t("sheet.discard"), variant: "secondary", tone: "bad", size: "bar", onPress: onDiscard }}
           second={{ testID: "unsaved-keep", label: t("sheet.keepEditing"), variant: "ghost", size: "bar", onPress: onKeep }}
         />

@@ -1,3 +1,4 @@
+import { component } from "@octo/design-tokens";
 import { View } from "react-native";
 import { useRef, useState } from "react";
 import { Linking } from "react-native";
@@ -266,14 +267,18 @@ function LeadsList() {
             // the tech sees only his own (13 §2.3): say which, not «from Thumbtack and the website»
             hint={t(office ? "inbox.emptyHint" : "leads.empty.tech")}
             action={
-              <View style={{ alignSelf: "stretch" }}>
-                {/* #5582: no lead at all yet — the way to get them by themselves (the owner / admin connects) */}
-                <ButtonPair
-                  main={{ testID: "leads-empty-new", label: t("quick.lead"), icon: "plus", variant: "secondary", onPress: newLead }}
-                  second={role === "director" && !visible.length ? { testID: "leads-empty-thumbtack", label: t("tt.connect"), icon: "link", variant: "secondary", onPress: () => router.push("/company/intake/thumbtack") } : null}
-                  equal
-                />
-              </View>
+              // #5582: no lead at all yet — the way to get them by themselves (the owner / admin connects)
+              role === "director" && !visible.length ? (
+                <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
+                  <ButtonPair
+                    equal
+                    main={{ testID: "leads-empty-new", label: t("quick.lead"), icon: "plus", variant: "secondary", onPress: newLead }}
+                    second={{ testID: "leads-empty-thumbtack", label: t("tt.connect"), icon: "link", variant: "secondary", onPress: () => router.push("/company/intake/thumbtack") }}
+                  />
+                </View>
+              ) : (
+                <Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />
+              )
             }
           />
         }

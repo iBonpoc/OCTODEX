@@ -397,16 +397,18 @@ export default function SignIn() {
         {/* the quiet ways of the step (DS §7.5: at most two): the code — «Отправить ещё раз» and «Не пришло письмо»; the password — «Войти по коду» */}
         {step === "code" ? (
           <>
+            {/* «Не пришло письмо» stands in the right half both ways — nothing under the finger jumps when the countdown ends (§14.4) */}
             {ticking ? (
-              <>
-                <View style={{ minHeight: component.button.hit, justifyContent: "center" }}>{countdown}</View>
-                <Button label={t("auth.noMail")} variant="ghost" onPress={() => setNoMail(true)} testID="auth-no-mail" />
-              </>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                <View style={{ flex: 1, minHeight: component.button.hit, justifyContent: "center" }}>{countdown}</View>
+                <View style={{ flex: 1 }}>
+                  <Button label={t("auth.noMail")} variant="ghost" size="bar" full onPress={() => setNoMail(true)} testID="auth-no-mail" />
+                </View>
+              </View>
             ) : (
               <ButtonPair
-                equal
-                main={{ label: t("auth.resend"), variant: "ghost", icon: "send", onPress: sendCode, testID: "auth-resend" }}
-                second={{ label: t("auth.noMail"), variant: "ghost", onPress: () => setNoMail(true), testID: "auth-no-mail" }}
+                main={{ label: t("auth.noMail"), variant: "ghost", size: "bar", onPress: () => setNoMail(true), testID: "auth-no-mail" }}
+                second={{ label: t("auth.resend"), variant: "ghost", size: "bar", icon: "send", onPress: sendCode, testID: "auth-resend" }}
               />
             )}
           </>

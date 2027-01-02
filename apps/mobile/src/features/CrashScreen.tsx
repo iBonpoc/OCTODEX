@@ -7,7 +7,7 @@
  */
 import { useEffect } from "react";
 import { useColorScheme, View } from "react-native";
-import { layout, size, space } from "@octo/design-tokens";
+import { component, layout, size, space } from "@octo/design-tokens";
 import type { DictKey } from "@/i18n";
 import { tFor } from "@/i18n/translate";
 import { StaticThemeProvider, useTheme } from "@/theme/ThemeProvider";
@@ -31,7 +31,7 @@ export function CrashView({ t, onRetry, onRestart }: { t: Say; onRetry: () => vo
       <T v="body" tone="mut" center>
         {t("crash.body")}
       </T>
-      <View style={{ alignSelf: "stretch" }}>
+      <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
         <ButtonPair ids={{ main: "crash-retry", second: "crash-restart" }} main={{ label: t("crash.retry"), onPress: onRetry }} second={{ label: t("crash.restart"), onPress: onRestart }} />
       </View>
     </View>

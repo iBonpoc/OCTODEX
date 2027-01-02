@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { layout, size, space } from "@octo/design-tokens";
+import { component, layout, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Icon, T } from "@/ui/primitives";
@@ -41,7 +41,7 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
                 </T>
               </View>
             ) : null}
-            <View style={{ alignSelf: "stretch" }}>
+            <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
               <ButtonPair
                 ids={{ main: "storage-salvage-yes", second: "storage-salvage-cancel" }}
                 main={{ label: t("storage.corrupt.confirmYes"), variant: "danger", onPress: onSalvage }}
@@ -50,7 +50,7 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
             </View>
           </View>
         ) : (
-          <View style={{ alignSelf: "stretch" }}>
+          <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
             <ButtonPair
               ids={{ main: "storage-read-retry", second: "storage-salvage" }}
               main={{ label: t("storage.readFailed.retry"), variant: onSalvage ? "secondary" : "primary", onPress: onRetry }}
