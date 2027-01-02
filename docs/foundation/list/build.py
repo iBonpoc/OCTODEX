@@ -107,9 +107,9 @@ S=lambda w:re.sub(r'(?<!^)([A-Z])',r'_\1',w).lower()
 def pl(w): return w[:-1]+'ies' if w.endswith('y') and not w.endswith(('ay','ey')) else w+('es' if w.endswith(('s','x','ch')) else 's')
 same={'Person':'contacts','Member':'memberships','Source':'lead_sources','Notice':'notifications','Photo':'files','FileItem':'files','TemplateItem':'visit_checklist_items','Contact':'contacts','Membership':'memberships','LeadSource':'lead_sources','Notification':'notifications','File':'files','EstimateDoc':'estimate_versions'}
 ent=collections.defaultdict(lambda:[0,0,0]);key=lambda w:same.get(w) or pl(S(w))
-for w in ty:ent[key(w)][0]=w
-for w in tables:ent[w][1]=w
-for w in doc:ent[key(w)][2]=w
+for w in sorted(ty):ent[key(w)][0]=w
+for w in sorted(tables):ent[w][1]=w
+for w in sorted(doc):ent[key(w)][2]=w
 for i,w in enumerate(sorted(ent),1):
     a,b,c=ent[w];nt=['только в одном источнике'] if sum(map(bool,(a,b,c)))==1 else []
     add(f'Д-{i}','вещь в данных',a or c or b,w,yn(a),'база: '+yn(b),'словарь: '+yn(c),'; '.join(nt))
