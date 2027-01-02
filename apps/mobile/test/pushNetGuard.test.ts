@@ -5,7 +5,8 @@
  * 1. the API never exposes the schemas net and cron (supabase/config.toml [api].schemas);
  * 2. net.* is called by named functions only, each security definer, revoked from every API role, with the key read from Vault inside it:
  *    app.push_kick (send-push, spec 27) and app.erase_kick (erase-storage, spec 50 §6: the schedule of the erasure; its address is
- *    checked by app.erase_kick_ok, a project host only). A new caller is a new line here, with the reason.
+ *    checked by app.erase_kick_ok, a project host only), app.lead_photos_kick (lead-intake/photos, spec 94 §4.3: the photos of a lead that
+ *    could not be copied at once; its address and key are checked by app.lead_photos_kick_ok, nothing of a lead goes in the call). A new caller is a new line here, with the reason.
  * Each guard has a fixture that must fail, so it never passes silently.
  */
 import { describe, expect, it } from "vitest";
@@ -41,7 +42,7 @@ export function netCalls(sql: string): { fn: string | null; definer: boolean }[]
 }
 
 /** the functions that may call net.* — each is security definer; why each is here is in the header above */
-export const NET_CALLERS = ["app.push_kick", "app.erase_kick"];
+export const NET_CALLERS = ["app.push_kick", "app.erase_kick", "app.lead_photos_kick"];
 
 /** a call is allowed only from a named caller that is security definer */
 export function netCallAllowed(c: { fn: string | null; definer: boolean }): boolean {
@@ -59,13 +60,13 @@ describe("pg_net stays behind the named functions", () => {
     expect(apiSchemas('[api]\nenabled = true\nschemas = ["public", "net"]\n')).toContain("net");
     expect(apiSchemas("[db]\nport = 1\n")).toEqual(["public", "graphql_public"]);
   });
-  it("only app.push_kick and app.erase_kick (security definer) call net.*", () => {
+  it("only app.push_kick, app.erase_kick and app.lead_photos_kick (security definer) call net.*", () => {
     const calls = migrations.flatMap((f) => netCalls(read(`supabase/migrations/${f}`)).map((c) => ({ ...c, f })));
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) {
       expect(netCallAllowed(c), `${c.f}: net.* called outside ${NET_CALLERS.join(" and ")} (${c.fn ?? "outside a function"})`).toBe(true);
     }
-    // both named callers really exist in the migrations (a rename would leave the list empty and the guard silent)
+    // the named callers really exist in the migrations (a rename would leave the list empty and the guard silent)
     for (const name of NET_CALLERS) expect(calls.some((c) => c.fn === name), `${name} not found`).toBe(true);
     // the fixtures: an invoker function, another definer, a bare call — each is caught
     expect(netCalls("create function public.x() returns void language sql as $$ select net.http_get('https://a') $$;")).toEqual([{ fn: "public.x", definer: false }]);
