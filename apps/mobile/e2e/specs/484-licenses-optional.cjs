@@ -45,8 +45,8 @@ exports.run = async (h) => {
 
   // С2: sending an estimate — no license warning
   await h.go(`/estimate/${draft.id}`);
-  // DS: «Отправить» is the estimate's main step — the MainStep button itself (`est-send`)
-  await tid("est-send").click();
+  // DS: «Отправить» is the main step — of the view (`est-send`) or of the draft's own screen (`est-bar-send`, #5571)
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await p.locator('[aria-modal="true"]').last().waitFor({ timeout: 8000 });
   const sheet = await p.locator('[aria-modal="true"]').last().innerText();
   h.expect(!/CSLB|лиценз/i.test(sheet), "С2 no license warning when sending an estimate");

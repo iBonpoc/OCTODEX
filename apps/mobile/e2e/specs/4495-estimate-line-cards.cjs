@@ -5,6 +5,8 @@
  *   in place (`aria-expanded`), the details in full; a second tap on another closes the first (one open);
  * - one section: its subtotal is not said (the total is), no «Сумма» without a discount or tax;
  * - «Подпись на месте»: the same cards in the CLIENT's language (es: «Detalles»);
+ * - #5571: a draft is its editor — the screen with the document is looked at on a SENT estimate; a draft with the same lines shows
+ *   the same cards in «⋯ → Подписать сейчас»;
  * - Gutters: a drawn run → the estimate made by itself: no «Materials» page, the end cap's line says «1 left + 1 right», the title is not
  *   its lines' names.
  */
@@ -39,8 +41,9 @@ exports.run = async (h) => {
     delete doc.pages;
     const c = s.db.customers.find((x) => x.id === base.customerId);
     c.people = [{ id: `${c.id}-main`, name: c.name, role: "main", phones: [], emails: [], language: "es" }];
-    s.db.estimates.push({ ...base, id: EID, title: "Gutters — 4495", totalCents: 6800, number: "EST-4495", status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, doc });
+    s.db.estimates.push({ ...base, id: EID, title: "Gutters — 4495", totalCents: 6800, number: "EST-4495", status: "sent", token: undefined, sentAt: new Date().toISOString(), viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, doc });
   }
+  s.db.estimates.push({ ...s.db.estimates.find((e) => e.id === EID), id: `${EID}-draft`, number: "EST-4496", status: "draft", sentAt: undefined });
   await h.seed(KEY, s);
   await h.go(`/estimate/${EID}`);
   await tid("est-client-line-cap").waitFor({ timeout: 8000 });
@@ -94,6 +97,16 @@ exports.run = async (h) => {
   await p.getByTestId("sign-client-doc").locator("visible=true").getByTestId("est-client-line-cap-open").waitFor({ timeout: 3000 });
   h.expect(/Detalles/.test(await p.getByTestId("sign-client-doc").locator("visible=true").getByTestId("est-client-line-cap-open").innerText()), "on site: in the client's language");
   await h.shot("cards-sign");
+
+  // the draft: the client's document of «⋯ → Подписать сейчас» has the same cards
+  const line5571 = require("../estimateLine.cjs");
+  await h.go(`/estimate/${EID}-draft`);
+  await line5571.ready(h);
+  await line5571.signNow(h);
+  const inWindow = p.getByTestId("est-sign-now").locator("visible=true");
+  await inWindow.getByTestId("est-client-line-cap").getByRole("button").first().click();
+  await inWindow.getByTestId("est-client-line-cap-open").waitFor({ timeout: 3000 });
+  h.expect(/Detalles/.test(await inWindow.getByTestId("est-client-line-cap-open").innerText()), "the draft, on site: in the client's language");
 
   // Gutters: the estimate made by itself — no «Materials» page; the end cap says its sides; the title is not the lines' names
   await h.go("/today");

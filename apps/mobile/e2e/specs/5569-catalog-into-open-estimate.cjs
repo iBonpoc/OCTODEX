@@ -100,8 +100,10 @@ exports.run = async (h) => {
   const mid = raw.db.moduleData.gutters.measurements[0].id;
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await tid("view-action-make").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  const eid = new URL(p.url()).searchParams.get("id");
+  // #5571: a draft's own screen (`/estimate/<id>`), also by the address «Сделать смету» gives
+  await p.waitForURL(/\/estimate\/(new\?id=|(?!new)[^/?]+)/, { timeout: 8000 });
+  const made = new URL(p.url());
+  const eid = made.searchParams.get("id") ?? made.pathname.split("/").pop();
   await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, eid], { timeout: 8000 });
   const st = await read();
   const e = st.db.estimates.find((x) => x.id === eid);

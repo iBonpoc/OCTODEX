@@ -18,6 +18,7 @@ import { contactPress, contactRowActions, contactStreet, type ContactRowKind } f
 export function ContactRow({
   title,
   subtitle,
+  city,
   initials,
   contact,
   kind,
@@ -30,6 +31,8 @@ export function ContactRow({
 }: {
   title: string;
   subtitle?: string;
+  /** the town stays after the street (#5571: a draft of an estimate, the only place of its address); else the street alone (#4141) */
+  city?: boolean;
   initials?: string;
   contact: Contact;
   kind: ContactRowKind;
@@ -61,7 +64,7 @@ export function ContactRow({
       <GroupRow
         testID={testID}
         title={title}
-        subtitle={contactStreet(subtitle)}
+        subtitle={city ? subtitle : contactStreet(subtitle)}
         // #4141: the street is never cut — a long one (or a job's row beside three circles at 1280) takes a second line, never a third;
         // the name stays one line: 3 lines at most (DS §8 «имя 1 + подзаголовок 2»)
         subtitleLines={2}

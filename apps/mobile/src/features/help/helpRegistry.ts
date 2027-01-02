@@ -187,7 +187,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "settings/profile.tsx": { ids: ["profileSettings"] },
   "(tabs)/triage.tsx": { ids: ["triage"] },
   "(tabs)/plan.tsx": { ids: ["plan"] },
-  "estimate/[id].tsx": { ids: ["estimate"], at: ["src/features/EstimateCard.tsx"] },
+  "estimate/[id].tsx": { ids: ["estimate"], at: ["src/features/EstimateCard.tsx", "src/features/estimate/EstimateBuilder.tsx"] },
   "job/[id].tsx": { ids: ["job"] },
   "expense/[id].tsx": { ids: ["expense"] },
   "visit/[id].tsx": { ids: ["visit"] },
