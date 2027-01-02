@@ -32900,6 +32900,16 @@ select tst.ok((select not is_relay from public.contact_phones where contact_id =
 insert into public.leads (id, company_id, source_id, contact_name, phone) values (tst.co_id('838', '81'), tst.co_id('838', '01'), tst.co_id('838', '71'), 'Own Lead', '(626) 555-0839');
 select tst.t838_in('x2', 'Own Lead', '(626) 555-0839');
 select tst.ok(tst.t838_lead('x2') = tst.co_id('838', '81') and (select not phone_is_relay from public.leads where id = tst.co_id('838', '81')), 'T838 С18 …nor the phone of a lead written by hand');
+select tst.ok(tst.t838_in('n1', null, '(747) 555-0188') ->> 'status' = 'accepted' and tst.t838_in('n2', null, '(747) 555-0188') ->> 'status' = 'accepted' and tst.t838_lead('n1') <> tst.t838_lead('n2'), 'T838 §5.1 no name, the service''s number alone: two leads');
+-- С18 by another way: a lead found by its email, the stranger names a second phone of its person; and the same request sent again with another phone
+insert into public.leads (id, company_id, source_id, contact_name, phone, email) values (tst.co_id('838', '82'), tst.co_id('838', '01'), tst.co_id('838', '71'), 'By Email', '(626) 555-0840', 'by@email.test');
+insert into public.contact_phones (company_id, contact_id, number) select c.company_id, c.id, '(626) 555-0841' from public.contacts c where c.lead_id = tst.co_id('838', '82');
+select tst.t838_in('x3', 'By Email', '(626) 555-0841', '{"email":"by@email.test"}'), tst.t838_in('x3', 'By Email', '(626) 555-0840', '{"email":"by@email.test"}');
+select tst.ok(tst.t838_lead('x3') = tst.co_id('838', '82') and not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0841') and not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0840'), 'T838 С18 …nor another phone of that lead''s person');
+insert into public.contact_phones (company_id, contact_id, number) select c.company_id, c.id, '(626) 555-0842' from public.contacts c where c.lead_id = tst.t838_lead('a2');
+select tst.t838_in('a2', 'Ten Photos', '(626) 555-0842');
+select tst.ok(not app.is_relay_phone(tst.co_id('838', '01'), '(626) 555-0842') and app.is_relay_phone(tst.co_id('838', '01'), '(747) 555-0135'), 'T838 С18 …nor by sending the same request again');
+
 -- the lead becomes a client: its person is there once, the service's number too (the app makes the client with the lead's own person, then links it)
 insert into public.customers (id, company_id, display_name) values (tst.co_id('838', '62'), tst.co_id('838', '01'), 'Other Person');
 insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone) values (tst.co_id('838', '63'), tst.co_id('838', '01'), tst.co_id('838', '62'), 'Other Person', 'main', true, '(747) 555-0134');
@@ -32984,6 +32994,16 @@ select app.purge_intake_events();
 select tst.ok((select count(*) = 498 from app.intake_originals where company_id = tst.co_id('838', '01')) and not exists (select 1 from public.lead_request_details where provider_ref = 'h9' and company_id = tst.co_id('838', '01'))
           and (select count(*) = 1 from t838_gone g join app.storage_erase_queue q on q.path = g.path and q.done_at is null), 'T838 С9 what nobody took goes after 30 days with its photo');
 
+-- a held request of a link taken away: its words and photos go after 4 days, not 30
+insert into t838_r values ('h10', tst.t838_in('h10', 'Held Long', '(747) 555-0160', '{}', '{"text":"secret words"}'));
+select public.intake_photos_add((select (r ->> 'event_id')::uuid from t838_r where k = 'h10'), '["https://h10.test/1"]');
+select tst.t838_copy((select (r ->> 'event_id')::uuid from t838_r where k = 'h10'));
+insert into t838_gone select p.path from public.lead_photos p where p.details_id = (select (tst.t838_d('h10')).id);
+update public.lead_request_details set received_at = now() - interval '5 days' where provider_ref = 'h10' and company_id = tst.co_id('838', '01');
+update public.intake_events set received_at = now() - interval '5 days' where id = (select (r ->> 'event_id')::uuid from t838_r where k = 'h10');
+select app.purge_intake_events();
+select tst.ok((select body = 'secret words' from tst.t838_d('h10')), 'T838 a held request of a living link waits');
+
 -- С17: the link is switched off — nothing goes; taken away — the copies go at once, the leads stay
 select tst.co_as('838', '11'); set role authenticated;
 select public.intake_endpoint_set((select id from t838_tok), p_enabled => false);
@@ -32995,6 +33015,8 @@ reset role; reset request.jwt.claim.sub;
 select tst.ok(not exists (select 1 from app.intake_originals where company_id = tst.co_id('838', '01')) and (select access_code is null and jsonb_array_length(answers) = 2 from tst.t838_d('a1')) and not exists (select 1 from public.lead_photos where company_id = tst.co_id('838', '01') and (url is not null or state = 'wait'))
           and not exists (select 1 from public.intake_events where company_id = tst.co_id('838', '01') and payload is not null and status <> 'held') and (select deleted_at is null from public.leads where id = tst.t838_lead('a1')), 'T838 С17 taken away: the copies, the codes and the links go, the leads stay');
 
+select tst.ok(not exists (select 1 from public.lead_request_details where provider_ref = 'h10' and company_id = tst.co_id('838', '01')) and not exists (select 1 from public.intake_events where id = (select (r ->> 'event_id')::uuid from t838_r where k = 'h10') and payload is not null)
+          and (select count(*) = 2 from t838_gone g join app.storage_erase_queue q on q.path = g.path and q.done_at is null), 'T838 С17 …the old held request goes with the link, its photo too');
 -- the schedule's call and the rights
 select tst.ok(app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/lead-intake/photos', repeat('k', 40)) and not app.lead_photos_kick_ok('https://evil.test/functions/v1/lead-intake/photos', repeat('k', 40))
           and not app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/erase-storage', repeat('k', 40)) and not app.lead_photos_kick_ok('https://abcdefghijklmnopqrst.supabase.co/functions/v1/lead-intake/photos', 'short') and not app.lead_photos_kick(), 'T838 the schedule calls our function only, and only with a key');

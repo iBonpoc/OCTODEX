@@ -219,21 +219,21 @@ create trigger t14_phone_relay before insert or update of phone, phone_is_relay 
 -- phone into «Thumbtack's number»
 create function app.intake_set_relay(p_company uuid, p_lead uuid, p_provider text, p_ref text, p_phone text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare v_key text := app.plain_phone_key(p_phone);
+declare v_key text := app.plain_phone_key(p_phone); v_own boolean;
 begin
   if p_provider is distinct from 'thumbtack' or v_key is null then return; end if;
+  -- the lead this very request made: its phone came with the request. Any other lead's people had their numbers before it
+  select l.provider = p_provider and l.provider_ref = p_ref and l.intake_event_id is not null into v_own from public.leads l where l.company_id = p_company and l.id = p_lead;
   if not app.is_relay_phone(p_company, p_phone) and (
-       exists (select 1 from public.leads l where l.company_id = p_company and l.id <> p_lead and app.plain_phone_key(l.phone) = v_key)
-    or exists (select 1 from public.leads l join public.intake_events e on e.id = l.intake_event_id and e.company_id = l.company_id
-                where l.company_id = p_company and l.id = p_lead and app.plain_phone_key(l.phone) = v_key and l.provider_ref is distinct from p_ref)
-    or exists (select 1 from public.leads l where l.company_id = p_company and l.id = p_lead and l.intake_event_id is null)
-    or exists (select 1 from public.contacts c where c.company_id = p_company and c.lead_id is distinct from p_lead and app.plain_phone_key(c.phone) = v_key)
+       exists (select 1 from public.leads l where l.company_id = p_company and (l.id <> p_lead or v_own is not true) and app.plain_phone_key(l.phone) = v_key)
+    or exists (select 1 from public.contacts c where c.company_id = p_company and (c.lead_id is distinct from p_lead or v_own is not true) and app.plain_phone_key(c.phone) = v_key)
     or exists (select 1 from public.contact_phones p join public.contacts c on c.id = p.contact_id
-                where p.company_id = p_company and c.lead_id is distinct from p_lead and app.plain_phone_key(p.number) = v_key)) then
+                where p.company_id = p_company and (c.lead_id is distinct from p_lead or v_own is not true) and app.plain_phone_key(p.number) = v_key)) then
     return;
   end if;
   update public.lead_provider_requests set relay_key = v_key
-   where company_id = p_company and provider = p_provider and provider_ref = p_ref and lead_id = p_lead and relay_key is distinct from v_key;
+   where company_id = p_company and provider = p_provider and provider_ref = p_ref and lead_id = p_lead and relay_key is null;  -- told once: the same request sent again renames nothing
+  if not app.is_relay_phone(p_company, p_phone) then return; end if;
   -- the lead and its person were made a moment before the request was written
   update public.contact_phones set is_relay = true where company_id = p_company and not is_relay and app.plain_phone_key(number) = v_key;
   update public.leads set phone_is_relay = true where company_id = p_company and not phone_is_relay and app.plain_phone_key(phone) = v_key;
@@ -522,7 +522,11 @@ begin
          photos = case when p ->> 'photos' ~ '^\d{1,4}$' then (p ->> 'photos')::int else 0 end,
          cut = case when p ->> 'cut' ~ '^\d{1,4}$' then (p ->> 'cut')::int else 0 end + greatest(0, v_all - 40)
    where id = v_id;
-  perform app.lead_photos_attach(v_id);
+  begin
+    perform app.lead_photos_attach(v_id);
+  exception when others then
+    raise warning 'intake: the photos of a request: %', sqlstate;
+  end;
 end;
 $$;
 revoke all on function app.intake_save_details(public.intake_events, text, text, jsonb) from public, anon, authenticated;
@@ -530,20 +534,31 @@ revoke all on function app.intake_save_details(public.intake_events, text, text,
 -- a held request was taken by a person, or a deleted lead's request makes a new lead: what the request said goes with it
 create function app.tg_intake_event_lead()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare v_provider text; v_ref text; v_id uuid;
+declare v_provider text := lower(app.intake_text(new.payload, 'provider', 30)); v_ref text := app.intake_text(new.payload, 'provider_ref', 120); v_ids uuid[]; v_id uuid;
 begin
+  -- each part apart: a trouble of one is not the other's, and never the request's
   begin
-    v_provider := lower(app.intake_text(new.payload, 'provider', 30));
-    v_ref := app.intake_text(new.payload, 'provider_ref', 120);
-    if v_ref is not null then perform app.intake_set_relay(new.company_id, new.lead_id, v_provider, v_ref, app.intake_text(new.payload, 'phone', 40)); end if;
-    for v_id in select d.id from public.lead_request_details d
-                 where d.company_id = new.company_id and (d.intake_event_id = new.id or (d.provider = v_provider and d.provider_ref = v_ref)) loop
-      update public.lead_request_details set lead_id = new.lead_id where id = v_id and lead_id is distinct from new.lead_id;
-      perform app.lead_photos_attach(v_id);
-    end loop;
+    update public.lead_request_details d set lead_id = new.lead_id
+     where d.company_id = new.company_id and (d.intake_event_id = new.id or (d.provider = v_provider and d.provider_ref = v_ref)) and d.lead_id is distinct from new.lead_id;
   exception when others then
     raise warning 'intake: the details of a request: %', sqlstate;
+    update public.leads set parse_status = 'needs_review' where id = new.lead_id;
   end;
+  begin
+    if v_ref is not null then perform app.intake_set_relay(new.company_id, new.lead_id, v_provider, v_ref, app.intake_text(new.payload, 'phone', 40)); end if;
+  exception when others then
+    raise warning 'intake: the number of a service: %', sqlstate;
+  end;
+  select array_agg(d.id) into v_ids from public.lead_request_details d
+   where d.company_id = new.company_id and (d.intake_event_id = new.id or (d.provider = v_provider and d.provider_ref = v_ref));
+  foreach v_id in array coalesce(v_ids, '{}') loop
+    begin
+      perform app.lead_photos_attach(v_id);
+    exception when others then
+      raise warning 'intake: the photos of a request: %', sqlstate;
+      update public.leads set parse_status = 'needs_review' where id = new.lead_id;
+    end;
+  end loop;
   return null;
 end;
 $$;
@@ -620,6 +635,7 @@ begin
       perform app.photo_path_erase(p.path);
     elsif (select coalesce(sum(s.size), 0) from public.lead_photos s where s.company_id = p.company_id and s.created_at > now() - interval '1 day') >= 524288000 then
       update public.lead_photos set state = 'failed', reason = 'many' where id = p.id;
+      perform app.photo_path_erase(p.path);
     else
       update public.lead_photos set tries = tries + 1, next_at = now() + interval '2 minutes' where id = p.id returning * into p;
       return jsonb_build_object('id', p.id, 'try', p.tries, 'url', p.url, 'company', p.company_id, 'file', p.file_id);
@@ -697,7 +713,7 @@ grant execute on function public.intake_photo_failed(uuid, int, text, boolean) t
 
 -- ---- 8. Keeping and forgetting ------------------------------------------------------------------------------------------------------------
 -- a link taken away: what came by it and is not the lead's own goes the same day (Thumbtack's API terms give 5 business days). A switched-off link may be
--- switched on again: nothing goes. A held request keeps its fields for 4 days more — a person may still take it
+-- switched on again: nothing goes. A held request keeps its fields, words and photos for 4 days more — a person may still take it
 create function app.intake_forget(p_endpoint uuid)
 returns void language sql security definer set search_path = '' as $$
   select app.photo_path_erase(p.path) from public.lead_photos p join public.lead_request_details d on d.id = p.details_id
@@ -708,6 +724,9 @@ returns void language sql security definer set search_path = '' as $$
     from public.lead_request_details d where d.id = p.details_id and d.endpoint_id = p_endpoint and p.url is not null;
   update public.intake_events set payload = null where endpoint_id = p_endpoint and payload is not null
     and (status <> 'held' or received_at < now() - interval '4 days');
+  select app.photo_path_erase(p.path) from public.lead_photos p join public.lead_request_details d on d.id = p.details_id
+   where d.endpoint_id = p_endpoint and d.lead_id is null and d.received_at < now() - interval '4 days' and p.path is not null;
+  delete from public.lead_request_details where endpoint_id = p_endpoint and lead_id is null and received_at < now() - interval '4 days';
 $$;
 revoke all on function app.intake_forget(uuid) from public, anon, authenticated;
 create function app.tg_endpoint_forget()
