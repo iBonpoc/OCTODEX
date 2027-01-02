@@ -15,8 +15,8 @@ import type { CatalogItem, CostHistoryEntry, DB, Estimate, EstimateDoc } from ".
 import { makeSeed } from "../src/data/seed";
 import { markUndo, NO_UNDO } from "../src/data/undo";
 import { autoKey, autoRefused, rejectedOf } from "../src/data/outboxRejected";
-import { catalogUnitCost, catalogUnitPrice, optionTotals, summarize } from "../src/features/estimateDoc";
-import { applyPatch } from "../src/features/estimateRows";
+import { catalogUnitCost, catalogUnitPrice, linesFromCatalog, optionTotals, summarize } from "../src/features/estimateDoc";
+import { applyPatch, replaceLine } from "../src/features/estimateRows";
 import { isEditorOpen, markEditorOpen, onDraftsWritten } from "../src/features/estimateDraft";
 import { holdRecount, isRecountHeld, onRecountFree } from "../src/features/recountHold";
 import { editedEstimates, mayRecount, recountHere, recountSaid } from "../src/features/recountRule";
@@ -547,6 +547,28 @@ describe("nothing of the client's sum changes in silence (К1 third review)", ()
   });
 });
 
+describe("#5590: an expense the person put in the place of a line of the drawing", () => {
+  it("by itself — a new rule, a price that came, the cost of another item: the expense stays, no word of new prices; its quantity is the drawing's", () => {
+    for (const how of ["rule", "price"] as const) {
+      const h = make([row("m1")], [40]);
+      const a = h.lines().find((l) => l.source!.section === "gutter")!, qty = a.quantity;
+      const it = h.store.db.catalog.find((c) => c.id === a.catalogItemId)!;
+      const ads = { ...it, id: "ads", kind: "service", name: "Ads", attributes: undefined, priceCents: 0, costCents: 5000 } as unknown as CatalogItem;
+      if (how === "rule") h.age();
+      h.change((d) => ({ ...d, catalog: [...d.catalog, ads] }));
+      const was = { ...h.lines().find((l) => l.id === a.id)!, unitPriceCents: 0 } as ModuleLine;
+      const put = replaceLine({ ...was, source: { ...was.source!, priceCents: 0, noPrice: true } } as CustomLine, linesFromCatalog(ads, [ads])[0]!);
+      h.edit((e) => { const doc = { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((l) => (l.id === a.id ? put : l)) })) }; return { ...e, doc, ...summarize(doc) }; });
+      expect(stalePriceCount(h.store.db, h.est()), how).toBe(0);
+      recountDraft(h.store, none);
+      const l = h.lines().find((x) => x.id === a.id)!;
+      expect([l.name, l.quantity, l.unitPriceCents, l.unitCostCents, l.catalogItemId, l.source!.priceCents], how).toEqual(["Ads", qty, 0, 5000, "ads", 0]);
+      const n = h.saves.length;
+      expect(recountDraft(h.store, none), how).toEqual([]);
+      expect(h.saves, how).toHaveLength(n);
+    }
+  });
+});
 describe("while somebody edits, sends or signs (К1 review №1, №4)", () => {
   it("an open editor and a held screen are known; the last one gone — asked again", async () => {
     const asked: string[] = [];

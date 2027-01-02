@@ -8,7 +8,7 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry, EstimateDoc } from "@/data/types";
 import { KEY, KEYS_MAX, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
-import { costOfList, handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, handChanges, isPut, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { LABOR_STORIES, laborRows, matchKey, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { hiddenAtZero } from "@/features/estimateRows";
@@ -90,6 +90,8 @@ function noStorey<O extends Option>(o: O, catalog: readonly CatalogItem[], word?
   const item = linesFromParts([partOf(REMOVAL)], catalog, () => "", () => "")[0]?.catalogItemId;
   return { ...o, lines: o.lines.map((x) => {
     if (!old(x)) return x;
+    // (#5590: an expense the person put in its place — of no storey, and theirs)
+    if (isPut(x)) return { ...x, source: { ...(x as Ours).source, key: matchKey(partOf(REMOVAL)) } } as Line;
     const { catalogItemId: _i, ...l } = x as Ours;
     const { noPrice, testPrice: _t, ...source } = l.source;
     const name = word || withoutStorey(source.name);
