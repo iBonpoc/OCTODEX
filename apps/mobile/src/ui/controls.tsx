@@ -19,6 +19,7 @@ import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { fillStyle, selectedFrame } from "./fill";
 import { useInSheetFooter } from "./sheetFooter";
 import { accEdgeFrame } from "./accEdge";
+import { buttonHeight, buttonLook, type BtnVariant } from "./buttonLook";
 import { useI18nOrNull } from "@/i18n";
 import { buttonPhase, buttonPressable, buttonSlow, buttonSpinner, isPending } from "./buttonBusy";
 import { Icon, Press, T, type IconKey } from "./primitives";
@@ -45,10 +46,6 @@ export { fieldSpec, type FieldType } from "./fieldTypes";
 const BRAND_MARKS = { google: require("../../assets/brand/google-g.png") } as const;
 
 /* ---------- Button (DS: visible ≤ 36, hit 44) ---------- */
-/** `outline` (review 27.11, #2935 п.3): no fill, a `hairline` edge in `dash` (≥ 3:1 on the bar's cell `surf2` and on the screen, contrast.test.ts),
- *  `ink` words — the second step beside the yellow one where the ground is itself `surf2` (the estimate bar's «Готово» by «Отправить»):
- *  a `secondary` there is the bar's own colour and reads as a bare word */
-type BtnVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "over";
 export function Button({
   label,
   onPress,
@@ -82,9 +79,8 @@ export function Button({
    *  «Да, …» in place of the first word): no press for `motion.stepArmMs`, the look unchanged */
   armLate?: boolean;
   /** #4661 PR-3 (DS Б1): «bad» — a `secondary` whose words are `status.bad.text` (the cell stays `surf2`): work goes, but nothing is
-   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete). #5105: «acc» — a `ghost` whose words are
-   *  `accText` («＋ Смета» at a section's title) */
-  tone?: "bad" | "acc";
+   *  deleted — «Не сохранять» of the one question; no red fill (that is `danger`, a delete) */
+  tone?: "bad";
   /** #4661 PR-3 (DS §7.4 «Загрузка»): the screen says its work is going — the same look as a press that returns a Promise */
   loading?: boolean;
   /** a brand's own mark in place of the icon, as the brand draws it (DS §8.0: only the sign-in screen — «Продолжить с Google», #1822) */
@@ -136,17 +132,12 @@ export function Button({
   // the main button of a window's bottom: 44 high and the window's whole width (#5562, rule 3)
   const footMain = useInSheetFooter() && variant === "primary";
   const bar = size === "bar" || footMain;
-  const h = bar ? component.mainBar : component.button[size ?? (wide ? "md" : "phone")];
-  // DS §12.12 («Кнопки»): a capsule 40, 15/700, the icon 18; the pair — the filled yellow + the dark cell `surf2` with yellow words
-  // (`accText`, ≥ 4.5:1 in both themes, contrast.test.ts) + a round icon 40; no frames
+  const h = buttonHeight(variant, bar ? "bar" : size, wide);
   // DS §7.4 (#4120): the main one with nothing to do yet (`idle`, «Сохранить» before an edit) is the cell `surf2` with `mut` words in
   // both themes — the yellow under `dimOpacity` read as off in the light theme and as on (a dull gold) in the dark one. A main one
   // switched off while busy (sending) keeps its yellow — only `idle` greys it
   const off = !!idle && variant === "primary";
-  const bg = off
-    ? c.surf2
-    : variant === "primary" ? c.acc : variant === "over" ? c.ov : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
+  const { bg, fg, frame } = buttonLook(c, variant, { idle, tone });
   return (
     <Press
       testID={testID}
@@ -167,14 +158,13 @@ export function Button({
           borderRadius: radius.button,
           ...(bar ? { paddingVertical: space[1] } : null),
           backgroundColor: saved ? c.surf2 : bg,
-          // DS: no frame on any button — the words identify it (WCAG 1.4.11 asks no edge of a control told by its label); the one
-          // exception is `outline` (no fill of its own on a `surf2` ground — its edge is what shows it, Д-кнопка-7);
-          // #4661 (founder 18.12, «Дизайн-аудит GoRix» п.5): the yellow fill has its dark `accEdge` 1 in both themes, 2 under the
-          // system's «Повышение контраста» (#2935 п.2); was #2363 F36 — no edge but under that setting
+          // the frame is the quiet button's look (`buttonLook`); the filled ones have none — the words identify them (WCAG 1.4.11 asks
+          // no edge of a control told by its label). The yellow fill has its dark `accEdge` 1 in both themes, 2 under the system's
+          // «Повышение контраста» (#4661, #2935 п.2)
           ...(variant === "primary" && !off
             ? { ...accEdgeFrame(c, highContrast), ...(saved ? { borderColor: c.surf2 } : null) /* the edge keeps its room: the same width */ }
-            : variant === "outline" || variant === "over"
-              ? { borderWidth: component.hairline, borderColor: variant === "over" ? c.bd : c.dash }
+            : frame
+              ? { borderWidth: component.hairline, borderColor: frame }
               : { borderWidth: 0, borderColor: "transparent" }),
           flexDirection: "row",
           alignItems: "center",

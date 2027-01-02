@@ -236,7 +236,7 @@ export function MissingBlock({ l, onAdd }: { l: Lead; onAdd: (what: "contact" | 
       <ListGroup testID="lead-missing">
         {missing.map((m) => (
           <View key={m} testID={`lead-missing-${m}`}>
-            <ActionRow label={t(MISSING_KEYS[m])} icon="plus" tone="acc" inGroup onPress={() => onAdd(sheetOf(m), m)} />
+            <ActionRow label={t(MISSING_KEYS[m])} icon="plus" inGroup onPress={() => onAdd(sheetOf(m), m)} />
           </View>
         ))}
       </ListGroup>

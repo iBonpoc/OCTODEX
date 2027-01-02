@@ -3,7 +3,7 @@
  * - the outbox on the device is not JSON: the app is not loaded, the screen «Откройте данные с устройства ещё раз»
  *   with «Повторить»; the record on the device is never overwritten; once it can be read, «Повторить» opens the app;
  *   «Сохранить копию и продолжить» (after a confirmation) keeps the broken record aside and opens the app (review of #910);
- * - the device refuses a write (full storage): «Не сохранено на устройстве» in «Ещё», never «Онлайн · всё сохранено».
+ * - the device refuses a write (full storage): «Не сохранено на устройстве» in «Ещё», never «Онлайн».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -60,7 +60,7 @@ exports.run = async (h) => {
   h.expect(copies.length === 1 && copies[0] === '[{"id":"op2"},', `the broken record is kept aside (${JSON.stringify(copies)})`);
   h.expect((await outbox()) === "[]", `the outbox starts empty (${await outbox()})`);
 
-  // 2. the device refuses writes of the role (full storage): «Не сохранено на устройстве», not «всё сохранено»
+  // 2. the device refuses writes of the role (full storage): «Не сохранено на устройстве», not «Онлайн»
   await p.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
@@ -72,6 +72,6 @@ exports.run = async (h) => {
   const sync = p.locator('[data-testid="more-sync"]:visible');
   await sync.waitFor({ timeout: 5000 });
   await sync.locator('[data-testid="storage-not-saved"]').waitFor({ timeout: 5000 });
-  h.expect((await sync.locator('[data-testid="more-sync-ok"]').count()) === 0, "never «Онлайн · всё сохранено»");
+  h.expect((await sync.locator('[data-testid="more-sync-ok"]').count()) === 0, "never «Онлайн»");
   await h.shot("not-saved");
 };

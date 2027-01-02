@@ -27,7 +27,7 @@ const COMPANY: ReadonlySet<SectionId> = new Set<SectionId>(["team", "company"]);
  * «Ещё» — the fifth tab (founder 06.11, variant Б; docs/specs/13 v2 §2.3). Founder 07.11 «очень некрасивое меню» →
  * spec 25: grouped ROWS like iOS «Настройки» (as the «Наряд» prototype and rule 12: choice menus are rows), not tiles.
  * Row = icon · word · counter · chevron, 44 high. Counters from moreCounts (the same numbers as «Требует внимания»).
- * «Онлайн · всё сохранено» is quiet (no colour); colour only when there is something to say (SyncBadge).
+ * «Онлайн» is green with the check in a circle (founder 01.01.2027, #5151); a change not sent yet stays quiet (SyncBadge).
  * On 820/1280 the same list in one column (component.menuListMax), like the side menu.
  */
 export default function More() {
@@ -127,10 +127,10 @@ export default function More() {
             {showsSyncLine(syncSay, notSavedOnDevice) ? (
               <SyncBadge />
             ) : (
-              // all is well — quiet, no colour (rule 2: colour is for a status that asks for something)
+              // all is well — the green «✓ Онлайн» (#5151); a change on its way — «on the phone», quiet, as before
               <View testID="more-sync-ok" style={{ flexDirection: "row", alignItems: "center", gap: space[1] }} accessible accessibilityLabel={okWords}>
-                <Icon name="check" s={size.iconSm} color={c.mut} />
-                <T v="caption" tone="mut">
+                <Icon name={queued > 0 ? "check" : "ok"} s={size.iconSm} color={queued > 0 ? c.mut : c.status.ok.text} />
+                <T v="caption" w={queued > 0 ? undefined : "semibold"} tone={queued > 0 ? "mut" : undefined} style={queued > 0 ? undefined : { color: c.status.ok.text }}>
                   {okWords}
                 </T>
               </View>

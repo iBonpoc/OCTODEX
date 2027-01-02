@@ -587,7 +587,7 @@ export default function JobScreen() {
     coView.kind === "add" ? (
       // none yet: one quiet button under «Позиции» — never a second main step (the tech's main one is «Начать выезд»; crm review)
       <ListGroup testID="job-ov-co-add">
-        <ActionRow label={t("chg.ov.add")} icon="plus" tone="acc" inGroup onPress={() => setChangeOrderOpen(true)} />
+        <ActionRow label={t("chg.ov.add")} icon="plus" inGroup onPress={() => setChangeOrderOpen(true)} />
       </ListGroup>
     ) : coView.kind === "list" ? (
       <View testID="job-ov-co" style={{ gap: space[2] }}>
@@ -639,7 +639,7 @@ export default function JobScreen() {
         ) : null}
         {canAddChangeOrder ? (
           <ListGroup testID="job-ov-co-more">
-            <ActionRow label={t("chg.ov.add")} icon="plus" tone="acc" inGroup onPress={() => setChangeOrderOpen(true)} />
+            <ActionRow label={t("chg.ov.add")} icon="plus" inGroup onPress={() => setChangeOrderOpen(true)} />
           </ListGroup>
         ) : null}
       </View>
@@ -723,7 +723,7 @@ export default function JobScreen() {
   };
   const newEstimate = office && estimateHref && !j.estimateId && makes.some((m) => m.id === "estimate") ? () => router.push(estimateHref as never) : undefined;
   const ordersShown = (canEditOrders(store.role) && !db.purchaseOrdersLegacy) || orders.length > 0;
-  const titleAdd = (testID: string, label: string, onPress: () => void) => <Button testID={testID} label={label} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onPress} />;
+  const titleAdd = (testID: string, label: string, onPress: () => void) => <Button testID={testID} label={label} icon="plus" size="sm" variant="ghost" onPress={onPress} />;
   const moneySection = (
     <>
       {/* #4986 PR-3: another person's deal — its sums and invoices are not the salesman's (the server gives none; never «К оплате $0») */}

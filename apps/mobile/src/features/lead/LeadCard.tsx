@@ -752,7 +752,7 @@ function LeadTasks({ tasks, visitsOf, onEdit, onNew, first }: { tasks: Task[]; v
     <GroupedList testID="lead-tasks">
       {/* #5105 (lead1): «Задачи · ＋ Задача», each task its own card; no open task — one quiet row (#4763) */}
       <View style={{ gap: rhythm.headGap }}>
-        <SectionTitle under={first} title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={onNew} />} />
+        <SectionTitle under={first} title={t("task.title")} right={<Button testID="lead-task-new" label={t("c5105.lead.task")} accessibilityLabel={t("task.new")} icon="plus" size="sm" variant="ghost" onPress={onNew} />} />
         <ListGroup separate testID="lead-tasks-open">
           {open.length ? open.map(row) : <GroupRow testID="lead-task-none" lead={{ icon: "check" }} title={t("task.none")} />}
         </ListGroup>

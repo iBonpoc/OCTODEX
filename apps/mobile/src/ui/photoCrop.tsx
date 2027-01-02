@@ -127,7 +127,7 @@ export function PhotoCrop({ uri, title, hint, onCancel, onDone, onBroken, busy, 
         </View>
         {fail ? <StatusNote testID="photo-crop-fail" tone="warn" v="body" action={{ label: fail.label, onPress: fail.onPress, testID: "photo-crop-again" }}>{fail.text}</StatusNote> : null}
         <RowView style={{ gap: space[2], justifyContent: "space-between" }}>
-          <View testID="photo-crop-cancel"><Button label={t("common.cancel")} variant="ghost" onPress={onCancel} disabled={busy} /></View>
+          <View testID="photo-crop-cancel"><Button label={t("common.cancel")} variant="ghost" size="bar" onPress={onCancel} disabled={busy} /></View>
           <View testID="photo-crop-done"><Button label={t("crop.done")} onPress={() => { if (p.w > 0) onDone(r); }} loading={busy} disabled={!(p.w > 0)} /></View>
         </RowView>
       </GestureHandlerRootView>

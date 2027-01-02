@@ -427,7 +427,7 @@ export default function CompanySection() {
         <RowView>
           {prev ? (
             <View testID="co-wizard-back">
-              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" onPress={toPrev} />
+              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" size="bar" onPress={toPrev} />
             </View>
           ) : null}
           <View style={{ flex: 1 }} testID={listSection ? "co-next" : "co-save"}>
@@ -534,7 +534,7 @@ function ContactsEditor() {
                 }}
               />
             ) : (
-              <Button label={t("common.close")} variant="ghost" size="sm" onPress={() => setEdit(null)} />
+              <Button label={t("common.close")} variant="ghost" size="bar" onPress={() => setEdit(null)} />
             )}
             {ro ? null : <Button
               testID="co-contact-save"
@@ -618,7 +618,7 @@ function LicensesEditor() {
                 }}
               />
             ) : (
-              <Button label={t("common.close")} variant="ghost" size="sm" onPress={() => setEdit(null)} />
+              <Button label={t("common.close")} variant="ghost" size="bar" onPress={() => setEdit(null)} />
             )}
             {ro ? null : <Button
               testID="co-license-save"

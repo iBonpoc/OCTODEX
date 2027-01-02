@@ -3,7 +3,7 @@
  * - rows in one column, 44 high, groups Работа · Документы · Деньги · Компания (director) and the rest without a title;
  * - no tiles, no «Все разделы приложения»;
  * - counters: «Счета · Просрочено: N» is the only status (bad), the others are quiet text; zero → nothing;
- * - «Онлайн · всё сохранено» is quiet (no green); no yellow on the screen besides the shell «＋»;
+ * - «Онлайн» is green words, no fill (#5151); no yellow on the screen besides the shell «＋»;
  * - 820/1280: one column not wider than component.menuListMax (560);
  * - the tech: no «Компания», no money rows, no counters of sections he does not have.
  */
@@ -57,13 +57,13 @@ exports.run = async (h) => {
   h.expect(!!chipColor, "the overdue counter is a status chip (icon + word)");
   h.expect(!/\d/.test(await row("catalog").innerText()), "no counter on «Каталог»");
 
-  // quiet «all saved»: same grey as the profile's role line, no green fill
+  // «Онлайн» (#5151): green words and the check, no green fill
   const quiet = await p.evaluate(() => {
     const s = document.querySelector('[data-testid="more-sync"]');
     const filled = s && [...s.querySelectorAll("*")].some((e) => { const bg = getComputedStyle(e).backgroundColor; return bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"; });
     return { text: s?.innerText ?? "", filled };
   });
-  h.expect(/Онлайн · всё сохранено/.test(quiet.text) && !quiet.filled, `«Онлайн · всё сохранено» without a colour fill (${JSON.stringify(quiet)})`);
+  h.expect(quiet.text.trim() === "Онлайн" && !quiet.filled, `«Онлайн» without a colour fill (${JSON.stringify(quiet)})`);
   await expectOneAccent(h, "«Ещё»");
   await h.shot("director");
 

@@ -42,7 +42,7 @@ export function StatusNote({ tone, children, facts, ids, v = "caption", action, 
       {/* under the words, not in a narrow column beside them (#5331): the words keep the whole width */}
       {action ? (
         <View style={{ alignSelf: "flex-start", paddingLeft: size.iconSm + space[1] }}>
-          <Button testID={action.testID} label={action.label} size="sm" variant="ghost" tone="acc" onPress={action.onPress} />
+          <Button testID={action.testID} label={action.label} size="sm" variant="ghost" onPress={action.onPress} />
         </View>
       ) : null}
     </View>

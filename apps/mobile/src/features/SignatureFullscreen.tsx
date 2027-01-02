@@ -151,10 +151,10 @@ export function SignatureFullscreen({
             </Svg>
           </View>
           <RowView style={{ minHeight: bar, justifyContent: "space-between" }}>
-            <Button label={t("common.cancel")} variant="ghost" onPress={onCancel} />
+            <Button label={t("common.cancel")} variant="ghost" size="bar" onPress={onCancel} />
             <RowView>
               {path ? <IconButton icon="undo" label={t("sig.undoStroke")} onPress={undo} testID="sig-full-undo" /> : null}
-              <Button label={t("visit.clear")} variant="secondary" onPress={clear} disabled={!path} />
+              <Button label={t("visit.clear")} variant="secondary" size="bar" onPress={clear} disabled={!path} />
               <Button label={t("fix.sign.done")} icon="check" onPress={() => onDone(pathRef.current && k > 0 ? scale(pathRef.current, 1 / k) : "")} />
             </RowView>
           </RowView>

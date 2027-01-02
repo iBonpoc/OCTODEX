@@ -75,7 +75,7 @@ export function JobOrdersBlock({ job }: { job: Job }) {
     <View style={{ gap: space[2] }} testID="job-orders">
       <SectionTitle
         title={t("po.jobBlock")}
-        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" tone="acc" onPress={order} /></View> : undefined}
+        right={office && job.status !== "done" ? <View testID="job-orders-make"><Button label={t("c5105.order")} icon="plus" size="sm" variant="ghost" onPress={order} /></View> : undefined}
       />
       {rows.length ? (
         <ListGroup separate>
