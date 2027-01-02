@@ -5,6 +5,7 @@
 -- Rights: public.card_history is SECURITY INVOKER — every source answers by its own policy, nobody reads here more than in the table itself.
 -- What a technician and sales on another's deal read without sums comes from the functions the app uses already (tech_*, sales_foreign_*).
 -- app.card_scope only says which records belong to the card; it is asked first and gives nothing to who may not open the card.
+-- It answers wider than the tables do (ids and numbers): never to be wrapped in public.
 -- Words are the app's: a row is an event and its facts (ids, numbers, times), never a sentence.
 
 -- Which records stand behind a card: a client — his leads, estimates, jobs, visits, invoices, addresses (and of the clients merged into him);
@@ -90,6 +91,13 @@ $$;
 revoke all on function app.card_activities(uuid, text, uuid) from public, anon;
 grant execute on function app.card_activities(uuid, text, uuid) to authenticated;
 
+-- a sum kept in a document: a whole number of cents; anything else there must not take the whole feed down
+create function app.card_cents(p jsonb) returns bigint language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(p) = 'number' and abs(p::numeric) < 1e15 then round(p::numeric)::bigint end
+$$;
+revoke all on function app.card_cents(jsonb) from public, anon;
+grant execute on function app.card_cents(jsonb) to authenticated;
+
 -- The feed, newest first. p_before / p_before_id — the last row the phone has; the first page also gives the pinned notes and how many rows
 -- there are. p_notes — only the notes, over the whole feed.
 create function public.card_history(p_type text, p_id uuid, p_before timestamptz default null, p_before_id text default null, p_limit int default 50, p_notes boolean default false)
@@ -121,7 +129,7 @@ begin
   -- the signatures as this person may read them
   ap as materialized (
     select a.id, a.estimate_id, a.decision, a.party, a.channel, a.signer_name, a.signer_user_id, a.signed_at,
-           case when not v_tech then (a.selection ->> 'total')::bigint end as cents
+           case when not v_tech then app.card_cents(a.selection -> 'total') end as cents
       from public.estimate_approvals a join s on s.et = 'estimate' and s.eid = a.estimate_id where a.company_id = v_co and a.deleted_at is null
     union
     select (f.doc ->> 'id')::uuid, (f.doc ->> 'estimate_id')::uuid, f.doc ->> 'decision', f.doc ->> 'party', f.doc ->> 'channel', f.doc ->> 'signer_name',
@@ -178,7 +186,7 @@ begin
     union all
     -- the estimate: made, sent, opened the first time; signed and declined — only when no signature row tells it
     select 'st:' || e.id, e.at, case when e.from_status is null then 'created' else e.to_status end, 'estimate', e.entity_id, e.number,
-           case when e.to_status = 'viewed' then 'customer' else e.actor_type end, e.actor_id, case when e.to_status = 'sent' then (v.totals ->> 'total')::bigint end,
+           case when e.to_status = 'viewed' then 'customer' else e.actor_type end, e.actor_id, case when e.to_status = 'sent' then app.card_cents(v.totals -> 'total') end,
            jsonb_strip_nulls(jsonb_build_object('reason', e.reason)), false
       from st e left join public.estimates x on x.id = e.entity_id and e.to_status = 'sent' and not (v_sales and app.sales_foreign_estimate(e.entity_id))
            left join lateral (select w.totals from public.estimate_versions w where w.estimate_id = x.id and w.sent_at is not null and w.sent_at <= e.at + interval '5 seconds' order by w.version_no desc limit 1) v on true
@@ -243,7 +251,9 @@ begin
                                                                             and x.created_at between e.at - interval '1 minute' and e.at + interval '1 minute'))))
     union all
     select 'st:' || e.id, e.at, case when e.to_status = 'draft' then 'created' else e.to_status end, e.entity_type, e.entity_id, e.number, e.actor_type, e.actor_id,
-           case when e.to_status = 'sent' then i.total_cents end, jsonb_strip_nulls(jsonb_build_object('reason', e.reason)), false
+           -- the sum it was sent with: what the first change after the sending says it was, else it is the same still
+           case when e.to_status = 'sent' and i.id is not null then coalesce((select app.card_cents(h.sums #> '{total_cents,o}') from hi h where h.entity_type = 'invoice' and h.entity_id = e.entity_id
+                                                                                and h.started_at >= e.at and h.sums ? 'total_cents' order by h.started_at, h.id limit 1), i.total_cents) end, jsonb_strip_nulls(jsonb_build_object('reason', e.reason)), false
       from st e left join public.invoices i on i.id = e.entity_id
      where e.entity_type = 'invoice' and (e.to_status in ('sent', 'void') or p_type = 'invoice')
     union all
@@ -265,6 +275,8 @@ begin
            case when e.to_status = 'succeeded' then coalesce(p.received_by, e.actor_id) else e.actor_id end, p.amount_cents,
            jsonb_strip_nulls(jsonb_build_object('method', p.method, 'text', case e.to_status when 'voided' then p.void_reason when 'returned' then p.return_reason end)), false
       from st e left join public.payments p on p.id = e.entity_id where e.entity_type = 'payment' and e.to_status in ('succeeded', 'voided', 'returned', 'failed')
+       -- a refund that failed gives the payment its status back (app.refund_unwind): nothing was paid again
+       and not (e.to_status = 'succeeded' and coalesce(e.from_status, '') in ('partially_refunded', 'refunded'))
     union all
     select 'rf:' || r.id, r.created_at, 'refunded', 'payment', r.payment_id, s.number, 'user', r.created_by, r.amount_cents, jsonb_strip_nulls(jsonb_build_object('reason', r.reason)), false
       from public.refunds r join s on s.et = 'payment' and s.eid = r.payment_id where r.company_id = v_co and r.status = 'succeeded' and not p_notes
@@ -289,10 +301,21 @@ begin
            jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'from', a.meta ->> 'from', 'reason', a.meta ->> 'reason', 'outcome', a.meta ->> 'outcome',
              -- the words of a lead lost: kept at the lead, so only for the loss that stands now
              'text', case when a.subject_type = 'lead' and a.meta ->> 'to' in ('lost', 'declined') then (select l.lost_reason_text from public.leads l where l.id = a.subject_id and l.lost_reason = a.meta ->> 'reason') end,
+             'auto', case when a.kind = 'marketplace' then a.meta ->> 'auto' end,
+             -- the same client asked again: where and what this time
+             'service', case when a.kind = 'intake' then a.meta ->> 'service' end, 'address', case when a.kind = 'intake' then a.meta ->> 'address' end, 'city', case when a.kind = 'intake' then a.meta ->> 'city' end,
+             'state', case when a.kind = 'intake' then a.meta ->> 'state' end, 'zip', case when a.kind = 'intake' then a.meta ->> 'zip' end,
              'other_address', a.meta ->> 'other_address')), false
       from ac a join s on s.et = a.subject_type and s.eid = a.subject_id
      where not (a.kind = 'edited' and coalesce(a.body, '') in ('change_order_sent', 'change_order_signed', 'change_order_approved', 'change_order_declined'))
        and not (a.kind = 'status' and a.meta ? 'via')
+    union all
+    -- a change order agreed by word and signed by the client later: no status moves, this row of the server is all that tells it
+    select 'as:' || a.id, a.at, 'signed', 'change_order', s.eid, s.number, 'customer', null, case when not v_tech then c.amount_cents end, jsonb_strip_nulls(jsonb_build_object('name', p.signer_name)), false
+      from ac a join s on s.et = 'change_order' and s.eid::text = a.meta ->> 'change_order_id'
+           left join public.change_orders c on c.id = s.eid
+           left join lateral (select x.signer_name from public.change_order_approvals x where x.change_order_id = s.eid and x.channel <> 'manual' and x.decision = 'approved' order by x.signed_at desc limit 1) p on true
+     where a.kind = 'edited' and a.body = 'change_order_signed'
     union all
     select 'fi:' || min(f.id::text), max(f.created_at), 'files', f.et, f.eid, max(f.number), case when f.created_by is null then 'customer' else 'user' end, f.created_by, null,
            jsonb_build_object('photos', count(*) filter (where f.kind = 'photo'), 'documents', count(*) filter (where f.kind = 'document')), false
