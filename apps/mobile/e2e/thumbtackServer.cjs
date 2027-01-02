@@ -29,7 +29,7 @@ const realStamps = (clock) => {
 exports.cloud = async (h) => {
   const p = h.page;
   realStamps(p.clock);
-  const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "" };
+  const server = { up: true, role: "owner", endpoints: [], signals: [], events: [], prev: {}, made: [], rotated: [], set: [], refuse: "", /** «Проверить» (#5663): what was asked, and how the function answers: "" by the row, "busy", "gone", "cut"; `hold` — a promise it waits for */ checks: [], check: "", hold: null };
   const hint = (token) => token.slice(-4);
   const now = () => p.evaluate(() => Date.now());
   const iso = (ms) => new Date(ms).toISOString();
@@ -52,6 +52,15 @@ exports.cloud = async (h) => {
     if (u.pathname === "/auth/v1/token") return json(session);
     if (u.pathname.startsWith("/auth/v1/")) return json(user);
     if (table === "legal_status") return json({ ok: true });
+    if (u.pathname.endsWith("/functions/v1/lead-intake/check")) {
+      const { id } = req.postDataJSON();
+      server.checks.push({ id, auth: req.headers().authorization ?? "" });
+      if (server.hold) await server.hold;
+      if (server.check === "cut") return route.abort("internetdisconnected");
+      const e = server.check === "gone" ? undefined : server.endpoints.find((x) => x.id === id);
+      const say = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      return server.check === "busy" ? say(503, { ok: false, code: "busy" }) : e ? say(200, { ok: true, state: e.enabled ? "ready" : "off" }) : say(404, { ok: false, code: "not_found" });
+    }
     if (table === "intake_endpoint_create") {
       const body = req.postDataJSON();
       server.made.push(body);
@@ -101,6 +110,8 @@ exports.cloud = async (h) => {
     server.signals = [{ endpoint_id: server.endpoints[0].id, kind, at: iso((await now()) - ago), by_old_link: false, ...more }];
   };
   const open = () => h.go("/company/intake/thumbtack");
+  /** the person comes back from Thumbtack: the tab is shown again, or (`focus`) two windows stood side by side */
+  const back = (how = "tab") => p.evaluate((k) => void (k === "tab" ? document.dispatchEvent(new Event("visibilitychange")) : window.dispatchEvent(new Event("focus"))), how);
 
-  return { server, now, iso, signal, open };
+  return { server, now, iso, signal, open, back };
 };

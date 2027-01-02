@@ -15,7 +15,7 @@ exports.run = async (h) => {
   const seen = (id) => p.getByTestId(id).locator("visible=true").first();
   const count = (id) => p.getByTestId(id).locator("visible=true").count();
   await h.go("/company/leads");
-  const { server, now, iso, signal, open } = await cloud(h);
+  const { server, now, iso, signal, open, back } = await cloud(h);
   const untouched = (where) => h.expect(server.rotated.length === 0, `${where}: no key was changed (${JSON.stringify(server.rotated)})`);
   const forget = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.tt.")).forEach((k) => localStorage.removeItem(k)));
   const way = async (more = {}) => ({ id: "ee582000-0000-4000-8000-0000000000a1", kind: "webhook", source_id: SRC, enabled: true, token_hint: "abcd", sms_consent_enabled: false, made_for: "thumbtack", daily_limit: 100, rotated_at: null, created_at: iso((await now()) - 40 * DAY), ...more });
@@ -240,6 +240,33 @@ exports.run = async (h) => {
   await seen("tt-enable").click();
   await seen("tt-working").waitFor({ timeout: 10000 });
   h.expect(server.set.length === 1 && server.set[0].p_endpoint_id === A2 && server.set[0].p_enabled === true && (await count("tt-broken")) === 0, "switched on again");
+  await clean();
+
+  // «Проверить» with two profiles (#5663): which link; the other one's signal is not its answer
+  server.endpoints = await pair();
+  server.signals = [await mark(A1, 60_000), await mark(A2, DAY)];
+  server.checks = [];
+  await open();
+  await seen("tt-check").click();
+  await seen("tt-pick").waitFor({ timeout: 5000 });
+  await h.expectText(/Какую ссылку проверить/, "asked which one");
+  h.expect(server.checks.length === 0, "nothing is asked before the choice");
+  await shotIn("check-which");
+  await seen(`tt-pick-${A2}`).click();
+  await seen("tt-check-ready").waitFor({ timeout: 10000 });
+  h.expect(server.checks.length === 1 && server.checks[0].id === A2 && /Ссылка …c3d4/.test(await words("tt-check-ready")), "the chosen one is asked about and named");
+  await seen("tt-open").click();
+  await back();
+  server.signals = [await mark(A1, 0, { kind: "other" }), server.signals[1]];
+  await p.clock.runFor(9000);
+  await seen("tt-waiting").waitFor({ timeout: 5000 });
+  h.expect((await count("tt-came")) === 0, "the other profile's signal is not this one's");
+  server.signals = [server.signals[0], await mark(A2, 0, { kind: "other" })];
+  await p.clock.runFor(5000);
+  await seen("tt-came").waitFor({ timeout: 10000 });
+  h.expect(/…c3d4/.test(await words("tt-came")), "which link it came by");
+  await h.shot("check-came-which");
+  untouched("the check");
   await clean();
 
   // the server refuses: named, asked once, again by a press
