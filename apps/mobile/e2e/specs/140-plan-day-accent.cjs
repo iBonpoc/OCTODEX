@@ -1,10 +1,9 @@
 const { atMinute, todayKey } = require("../companyTime.cjs");
-const { accentCount } = require("../accent.cjs");
+const { ACC, accentCount } = require("../accent.cjs");
 /**
  * Rule 2 on the Plan's Day (director 07.11, step 10в): one yellow on the screen (DS: the picked day of the strip). «Назначить» under a visit nobody is on
  * is a secondary button: two such visits gave two (three with «＋») yellow buttons before. Every view (3 widths × 2 themes).
  */
-const ACC = "rgb(251, 255, 0)";
 
 exports.run = async (h) => {
   const p = h.page;

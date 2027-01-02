@@ -7,7 +7,7 @@
  * rewrites the list (it never adds).
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { baseRef } from "./gitBase";
@@ -107,5 +107,37 @@ describe("#5151 one look: the app", () => {
       return; // the list is new
     }
     expect(lines(debt).filter((l) => l.n > Math.max(at(base, l), at(base, { ...l, file: MOVED_FROM[l.file] ?? l.file }))).map((l) => `${l.file} «${l.text}»`)).toEqual([]);
+  });
+});
+
+/** a check of the look that compares with a colour the app no longer has is green whatever the screen shows (`e2e/accent.cjs`, #5151) */
+describe("#5151 one look: the e2e checks compare with today's colours", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { load, leaves, rgb } = require("../../../scripts/one-look/tokens.cjs") as {
+    load: () => Record<string, object>;
+    leaves: (o: object, prefix: string) => [string, unknown][];
+    rgb: (s: string) => number[] | null;
+  };
+  const tokens = load();
+  const today = new Set(["255,255,255", "0,0,0"]);
+  for (const name of ["themes", "accents", "pastels", "highContrast"])
+    for (const [, v] of leaves(tokens[name]!, name)) {
+      const c = typeof v === "string" && rgb(v);
+      if (c) today.add(c.slice(0, 3).join(","));
+    }
+  /** written on purpose: a colour that must NOT be on the screen any more */
+  const GONE: Record<string, string[]> = { "specs/3319-gutters-tape-value.cjs": ["255,69,58", "215,0,21"] };
+  const stale = (source: string, file: string) =>
+    [...source.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)].map((m) => m.slice(1, 4).join(",")).filter((c) => !today.has(c) && !GONE[file]?.includes(c));
+
+  it("reds on the old accent", () => expect(stale('const ACC = "rgb(251, 255, 0)";', "accent.cjs")).toEqual(["251,255,0"]));
+  it("no stale colour in e2e", () => {
+    const root = join(__dirname, "..", "e2e");
+    const bad = ["", "specs", "cloud"].flatMap((d) =>
+      readdirSync(join(root, d))
+        .filter((f) => f.endsWith(".cjs"))
+        .flatMap((f) => stale(readFileSync(join(root, d, f), "utf8"), d ? `${d}/${f}` : f).map((c) => `e2e/${d}/${f}: rgb(${c}) — no token has it`)),
+    );
+    expect(bad, bad.join("\n")).toEqual([]);
   });
 });
