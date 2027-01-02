@@ -24,7 +24,8 @@ function hangs(db: Db, l: Lead, o: LeadOpen, events: Activity[]): boolean {
   if (after(l.lastInboundAt)) return false;
   for (const a of events) {
     if (a.id === o.id) return false; // confirmed
-    if (!after(a.at)) continue;
+    // a confirmation carries the opening's time; what counts for another person's question is when it was said
+    if (!after(a.meta?.confirmed_at ?? a.at)) continue;
     if (a.direction === "in" || a.kind === "intake" || OURS.includes(a.kind)) return false; // the client came in, or we talked
     if (a.subjectType !== "lead") continue;
     if (a.kind === "assigned" && a.meta?.to !== o.memberId) return false;

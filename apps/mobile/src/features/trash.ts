@@ -86,6 +86,8 @@ export function moveToTrash(db: DB, kind: TrashKind, ids: readonly ID[], at: str
     const gone = new Set(Object.values(entry.kept!).flatMap((list) => (list as { id: ID }[]).map((x) => x.id)));
     const next: DB = { ...out, trash: [entry, ...(out.trash ?? []).filter((x) => x.id !== entry.id)] };
     for (const key of Object.keys(entry.kept!) as (keyof NonNullable<TrashEntry["kept"]>)[]) (next as unknown as Record<string, unknown>)[key] = (out[key] as { id: ID }[]).filter((x) => !gone.has(x.id));
+    // #5646: a lead in «Корзина» keeps no openings (as the server's trigger) — brought back, it asks nothing old
+    if (kind === "lead" && next.leadOpens) next.leadOpens = next.leadOpens.filter((o) => o.leadId !== id);
     out = next;
   }
   return out;

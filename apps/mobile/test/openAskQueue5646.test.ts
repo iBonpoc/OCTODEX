@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
 import type { Activity, DB, Lead, LeadOpen } from "../src/data/types";
-import { buildAttention } from "../src/features/attention";
+import { attentionTier, buildAttention } from "../src/features/attention";
+import { moveToTrash } from "../src/features/trash";
 import { openWords, type OpenFormat } from "../src/features/comms/openWords";
 import { leadTouchNext } from "../src/features/comms/contactEvents";
 
@@ -33,6 +34,38 @@ describe("the queue around an opening", () => {
   it("С11: a missed call after the opening — «Ответить» with the calls, not the question", () => {
     const d = db({ leads: [{ ...lead, lastInboundAt: at(5) }], activities: [act({ kind: "call", direction: "in", at: at(5) })] });
     expect(ofLead(d).map((x) => x.kind)).toEqual(["lead"]);
+  });
+});
+
+describe("what the review found", () => {
+  it("С1: the asking lead keeps the place and the count of one waiting for a reply", () => {
+    const other: Lead = { ...lead, id: "M", name: "Other", receivedAt: at(5) };
+    const [ask] = ofLead(db({ leads: [lead, other] }));
+    expect(attentionTier(ask!)).toBe(1);
+    expect(attentionTier({ ...ask!, chip: "c5646.chip" })).toBe(5);
+  });
+  it("С8: the client came back after «Позже», then another SMS was opened — the lead is not hidden", () => {
+    const d = db({ leads: [{ ...lead, lastInboundAt: at(15) }], attentionSnoozes: [{ itemId: "lead-L", until: new Date(NOW + 86_400_000).toISOString(), at: at(20) }], leadOpens: [open({ openedAt: at(10) })] });
+    expect(ofLead(d).map((x) => x.kind)).toEqual(["leadAsk"]);
+  });
+  it("§3: a reminder about an estimate — one card, not the estimate's beside it", () => {
+    const seed = makeSeed();
+    const est = { ...seed.estimates[0]!, id: "E", leadId: "L", status: "sent" as const, sentAt: at(60 * 24 * 10) };
+    const d = db({ leads: [{ ...lead, status: "estimate_sent", firstResponseAt: at(60 * 24 * 10) }], estimates: [est], leadOpens: [open({ remind: true })] });
+    const all = buildAttention(d, "director", NOW);
+    expect(all.filter((x) => x.refId === "L" || x.refId === "E").map((x) => x.kind)).toEqual(["leadAsk"]);
+  });
+  it("С16: Alex confirms an opening older than Maria's — Maria's question goes too", () => {
+    const opens = [open({ id: "o-alex", memberId: "alex", openedAt: at(30) }), open({ id: "o1", openedAt: at(25) })];
+    const said = act({ id: "o-alex", actorId: "alex", at: at(30), meta: { confirmed_at: at(2) } });
+    expect(ofLead(db({ leadOpens: opens, activities: [said] })).filter((x) => x.kind === "leadAsk")).toEqual([]);
+  });
+  it("С14: a colleague's opening is said with their name, never «Отправили?»", () => {
+    const [card] = ofLead(db({ leadOpens: [open({ memberId: "other" })] }));
+    expect(card!.label).toBe("c5646.peer.sms");
+  });
+  it("С17 (демо): a lead in «Корзина» keeps no openings", () => {
+    expect(moveToTrash(db(), "lead", ["L"], at(1), "director").leadOpens).toEqual([]);
   });
 });
 

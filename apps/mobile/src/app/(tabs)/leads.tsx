@@ -132,8 +132,8 @@ function LeadsList() {
   const { note } = useOpenContact();
   // #5646: only the opening is written — the question stays on the lead's card
   const call = (l: Lead) => {
-    store.openContact(l.id, "call");
-    dial(cleanPhone(l.phone), () => setCalling(l));
+    const id = store.openContact(l.id, "call");
+    dial(cleanPhone(l.phone), () => setCalling(l), () => store.dropOpen(id));
   };
   const sms = (l: Lead) => {
     const href = smsHref(l.phone);

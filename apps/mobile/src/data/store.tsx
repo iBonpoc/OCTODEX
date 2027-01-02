@@ -3476,7 +3476,7 @@ export function StoreProvider({
         // already confirmed (a second phone, «История»): nothing more
         if (!o || dbRef.current.activities.some((a) => a.id === openId)) return NO_UNDO;
         const t: LeadTouch = o.channel === "call" ? { kind: "call", call: { outcome: outcome ?? "answered", contactId: o.contactId } } : { kind: o.channel, contactId: o.contactId, text: o.body };
-        const ids = { activityId: o.id, statusId: uid(), at: o.openedAt };
+        const ids = { activityId: o.id, statusId: uid(), at: o.openedAt, confirmedAt: new Date().toISOString() };
         const undo = mutate("lead.touch", (d) => leadTouchNext(d, o.leadId, t, ids), leadTouchOp(dbRef.current, o.leadId, t, ids));
         return o.remind ? undoTogether([undo, patchLead(o.leadId, { remindedAt: o.openedAt, askAgainAt: undefined })]) : undo;
       },

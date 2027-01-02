@@ -263,7 +263,11 @@ export default function VisitScreen() {
     Linking.openURL(href).catch(() => {});
     // wave 6: the call is written on the visit's job (an inspection — on its lead), the sheet asks the outcome
     if (v.jobId) setCalling({ subjectType: "job", subjectId: v.jobId, contactId: main?.id });
-    else if (v.leadId) setCalling({ subjectType: "lead", subjectId: v.leadId });
+    else if (v.leadId) {
+      // #5646: closed without an outcome, the lead's card asks «Дозвонились?»
+      store.openContact(v.leadId, "call");
+      setCalling({ subjectType: "lead", subjectId: v.leadId });
+    }
   };
   const sms = () => {
     if (customer && main) return setWriting({ owner: { type: "customer", id: customer.id }, person: main });

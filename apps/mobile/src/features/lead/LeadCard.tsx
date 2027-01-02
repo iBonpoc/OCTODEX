@@ -15,7 +15,7 @@ import { NO_UNDO } from "@/data/undo";
 import { leadPlace } from "@/features/addressLine";
 import { leadUrgency } from "@/features/urgency";
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement, type ReactNode, useEffect } from "react";
 import { MoreButton } from "@/ui/templates/parts";
 import { ViewTabs } from "@/ui/viewTabs";
 import { Image, Linking, Platform, View } from "react-native";
@@ -104,7 +104,7 @@ const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).
 /** the panel beside the list on 1280 (spec 06): the lead's own content — «⋯» in the panel's header row, then «Сейчас», the sections strip and the open section */
 export type LeadFrame = (parts: { more: ReactNode; now: ReactNode; tabs: ReactNode; body: ReactNode }) => ReactElement;
 
-export function LeadObject({ l, section, onSection, back, frame, next }: { l: Lead; section: LeadSectionKey; onSection: (k: LeadSectionKey) => void; back: () => void; frame?: LeadFrame; /** #5646: «Да, поговорили» on the queue's card — «Что дальше?» opens */ next?: boolean }) {
+export function LeadObject({ l, section, onSection, back, frame, next, onNextShown }: { l: Lead; section: LeadSectionKey; onSection: (k: LeadSectionKey) => void; back: () => void; frame?: LeadFrame; /** #5646: «Да, поговорили» on the queue's card — «Что дальше?» opens */ next?: boolean; /** …once: the address forgets it */ onNextShown?: () => void }) {
   useTick();
   const store = useStore();
   const { db, role } = store;
@@ -113,6 +113,10 @@ export function LeadObject({ l, section, onSection, back, frame, next }: { l: Le
   const toast = useToast();
   const dial = useDialThenAsk();
   const [sheet, setSheet] = useState<SheetName>(next && isOpenLead(l) ? "next" : null);
+  useEffect(() => {
+    if (next) onNextShown?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the screen opens
+  }, []);
   // #4841: the lead's client is a hidden «prospect» (its card is this one): no «Open client» — nothing to open
   const own = db.customers.find((c) => c.id === l.customerId);
   const hiddenClient = !!own && !!leadOfProspect(db, own);
@@ -170,8 +174,8 @@ export function LeadObject({ l, section, onSection, back, frame, next }: { l: Le
   // #5646: opening is not sending — only the opening is written
   const { note } = useOpenContact();
   const dialLead = (number: string) => {
-    store.openContact(l.id, "call");
-    dial(number, () => setSheet("call"));
+    const id = store.openContact(l.id, "call");
+    dial(number, () => setSheet("call"), () => store.dropOpen(id));
   };
   const call = () => tel && dialLead(tel);
   const route = () => addr && Linking.openURL(mapsUrl(addr, Platform.OS as OS)).catch(() => {});

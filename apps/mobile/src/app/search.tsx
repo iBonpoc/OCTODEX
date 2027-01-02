@@ -38,7 +38,7 @@ type Scope = "all" | SearchGroup;
  */
 export default function Search() {
   const { t } = useI18n();
-  const { db, role, mode, openContact } = useStore();
+  const { db, role, mode, openContact, dropOpen } = useStore();
   const dial = useDialThenAsk();
   const help = useHelp("search");
   const params = useLocalSearchParams<{ q?: string }>();
@@ -79,8 +79,8 @@ export default function Search() {
       status: h.state ? { status: h.state.status, label: t(h.state.label) } : undefined,
       actions: phone && !h.closed ? [{ icon: "phone", a11y: `${t("client.call")} ${h.title}`, onPress: () => {
           // #5646: a lead's call is an opening — its card asks how it went
-          if (h.href.startsWith("/lead/")) openContact(h.href.slice("/lead/".length).split("?")[0]!, "call");
-          dial(phone, () => router.push(h.href as Href));
+          const id = h.href.startsWith("/lead/") ? openContact(h.href.slice("/lead/".length).split("?")[0]!, "call") : "";
+          dial(phone, () => router.push(h.href as Href), () => { if (id) dropOpen(id); });
         }, testID: `search-call-${h.id}` }] : undefined,
       onPress: () => router.push(h.href as Href),
     };

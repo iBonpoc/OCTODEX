@@ -24,5 +24,5 @@ export default function LeadScreen() {
     );
   }
   const onSection = (k: LeadSectionKey) => router.setParams({ tab: k === "overview" ? undefined : k });
-  return <LeadObject key={l.id} l={l} section={leadSectionOf(tab)} onSection={onSection} back={back} next={next === "1"} />;
+  return <LeadObject key={l.id} l={l} section={leadSectionOf(tab)} onSection={onSection} back={back} next={next === "1"} onNextShown={() => router.setParams({ next: undefined })} />;
 }

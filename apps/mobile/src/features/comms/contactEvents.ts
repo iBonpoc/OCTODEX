@@ -9,6 +9,8 @@ import type { Activity, CallInput, DB, ID, LeadTouchKind, MessageInput } from "@
 /** a contact on a lead; an SMS / email (6-3) may carry its person and its text */
 export type LeadTouch = { kind: LeadTouchKind; contactId?: ID; text?: string } | { kind: "call"; call: Omit<CallInput, "subjectType" | "subjectId"> };
 export interface EventIds {
+  /** #5646: a confirmation of an opening — when it was said (`at` is when the window was opened) */
+  confirmedAt?: string;
   activityId: ID;
   /** the «new → replied» line of a lead (S2) */
   statusId: ID;
@@ -61,7 +63,7 @@ export function leadTouchNext(d: DB, leadId: ID, t: LeadTouch, ids: EventIds): D
   const body = (call ? call.note : t.kind !== "call" ? t.text : undefined)?.trim();
   const event: Activity = {
     id: ids.activityId, subjectType: "lead", subjectId: leadId, kind: t.kind, at, actorId: d.me, direction: "out",
-    ...(call ? { meta: metaOf(call) } : {}), ...(contactId ? { contactId } : {}), ...(body ? { body } : {}),
+    ...(call || ids.confirmedAt ? { meta: { ...(call ? metaOf(call) : {}), ...(ids.confirmedAt ? { confirmed_at: ids.confirmedAt } : {}) } } : {}), ...(contactId ? { contactId } : {}), ...(body ? { body } : {}),
   };
   return {
     ...d,
@@ -82,7 +84,7 @@ export function leadTouchNext(d: DB, leadId: ID, t: LeadTouch, ids: EventIds): D
 export function leadTouchOp(d: Pick<DB, "customers" | "leads">, leadId: ID, t: LeadTouch, ids: EventIds): Op {
   const call = t.kind === "call" ? t.call : undefined;
   return {
-    k: "lead.touch", activityId: ids.activityId, leadId, kind: t.kind, at: ids.at,
+    k: "lead.touch", activityId: ids.activityId, leadId, kind: t.kind, at: ids.at, ...(ids.confirmedAt ? { confirmedAt: ids.confirmedAt } : {}),
     ...(call ? { outcome: call.outcome, contactId: contactRowId(d, call.contactId), durationMin: call.durationMin, note: call.note, ...(call.direction === "in" ? { direction: "in" as const } : {}) } : {}),
     ...(t.kind !== "call" && (t.contactId || t.text) ? { contactId: contactRowId(d, t.contactId), note: t.text } : {}),
   };

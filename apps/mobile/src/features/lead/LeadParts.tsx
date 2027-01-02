@@ -77,8 +77,8 @@ export function ContactActions({ l, onCall }: { l: Lead; onCall: () => void }) {
         label={t("visit.call")}
         // a call always asks «Чем кончился?» — after the call, not under the system dialer (20 §3)
         onPress={() => {
-          store.openContact(l.id, "call");
-          dial(tel(l.phone), onCall);
+          const id = store.openContact(l.id, "call");
+          dial(tel(l.phone), onCall, () => store.dropOpen(id));
         }}
       />
       <IconButton icon="sms" label={t("visit.message")} onPress={() => touch("sms", smsHref(l.phone) ?? undefined)} />

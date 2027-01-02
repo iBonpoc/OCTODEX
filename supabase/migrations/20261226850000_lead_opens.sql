@@ -34,6 +34,10 @@ create policy lead_opens_insert on public.lead_opens for insert to authenticated
 create policy lead_opens_delete on public.lead_opens for delete to authenticated
   using (member_id = auth.uid() and app.can_see_lead(lead_id));
 
+-- under FORCE RLS the server's own functions (the Trash trigger) pass by these — also where the owner has no BYPASSRLS
+create policy lead_opens_select_server on public.lead_opens for select to postgres using (current_user not in ('authenticated', 'anon'));
+create policy lead_opens_delete_server on public.lead_opens for delete to postgres using (current_user not in ('authenticated', 'anon'));
+
 -- a phone's clock may run ahead: «after the opening» is compared with the server's events
 create function app.tg_lead_open_clock() returns trigger language plpgsql set search_path = '' as $$
 begin

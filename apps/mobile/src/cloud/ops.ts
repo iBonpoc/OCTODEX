@@ -277,7 +277,7 @@ export type Op =
   /** #5387 `was`: the same columns before the edit — only for the card of a refusal (data/rejectedForm.ts), never sent */
   | { k: "lead.update"; id: string; cols: Record<string, unknown>; was?: Record<string, unknown> }
   // wave 6-2: a call carries its outcome, and may carry the person, minutes and a note (the app never sends a call without an outcome)
-  | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
+  | { k: "lead.touch"; activityId: string; leadId: string; kind: "call" | "sms" | "email" | "marketplace" | "reply"; at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in"; confirmedAt?: string }
   | { k: "lead.open"; id: string; leadId: string; channel: "sms" | "email" | "call" | "marketplace"; at: string; contactId?: string; note?: string; remind?: boolean }
   | { k: "lead.openRemove"; id: string; leadId: string }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
@@ -748,9 +748,10 @@ export async function uploadPhoto(companyId: string, fileId: string, uri: string
 /** task.save → the time columns (wave П-2b); an end without a start is not sent (the server refuses it) */
 /** the columns of an outgoing event: the outcome and minutes of a call in meta, the person, the note as the body (20 §3).
  *  No key of money in meta: a technician does not read such an entry (#5146), so the server would refuse his insert */
-export function callCols(op: { at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }): Record<string, unknown> {
+export function callCols(op: { at: string; outcome?: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in"; confirmedAt?: string }): Record<string, unknown> {
   const meta: Record<string, string> = {};
   if (op.outcome) meta.outcome = op.outcome;
+  if (op.confirmedAt) meta.confirmed_at = op.confirmedAt;
   if (op.durationMin && op.durationMin > 0) meta.duration_min = String(Math.round(op.durationMin));
   return {
     // #4530: the client's call we missed comes in (the server moves the lead's last_inbound_at, t61); anything else is ours

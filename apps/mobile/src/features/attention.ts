@@ -180,7 +180,9 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
  * 0 money the server refused → 1 the client waits for our reply → 2 today's visit late or without a tech → 3 deposit and overdue
  * → 4 estimates → 5 the rest; inside a tier — `score`.
  */
-export function attentionTier(it: Pick<AttentionItem, "kind" | "label">): number {
+export function attentionTier(it: Pick<AttentionItem, "kind" | "label"> & { chip?: string }): number {
+  // #5646: an opening of a lead that still waits for a reply stands where «Ответить» stood
+  if (it.kind === "leadAsk") return it.chip === "inbox.waiting" ? 1 : 5;
   switch (it.kind) {
     case "rejected": return 0;
     case "lead": return 1;
@@ -209,7 +211,7 @@ export function pinFirst(items: AttentionItem[], id: string | undefined): Attent
 const UNSENT_AFTER_MS = 24 * 3600_000;
 /** #5646: «Позже» does not outlast the client coming back — a call or a message after it was pressed */
 function clientCameBack(db: DB, x: AttentionItem): boolean {
-  if (x.kind !== "lead") return false;
+  if (x.kind !== "lead" && x.kind !== "leadAsk") return false;
   const at = db.attentionSnoozes?.find((s) => s.itemId === x.id)?.at;
   const back = db.leads.find((l) => l.id === x.refId)?.lastInboundAt;
   return !!at && !!back && back > at;
@@ -267,6 +269,19 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (!canSeeLead(role, db.me, l)) continue;
     const turn = leadTurn(db, l, st, now);
     const before = out.length;
+    // #5646: a question hangs — «Отправили?» is the lead's one card, whatever else would stand there
+    const asked = turn.kind !== "done" && turn.kind !== "snoozed" && !l.archivedAt ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
+    if (asked) {
+      const m = turn.kind === "reply" ? turn.minutes : 0;
+      // a colleague's opening says whose it is — never «Отправили?» to one who did not send
+      const mine = asked.memberId === db.me;
+      const peer = db.members.find((x) => x.id === asked.memberId)?.name.split(" ")[0] ?? "—";
+      out.push({
+        id: `lead-${l.id}`, kind: "leadAsk", refId: l.id, name: l.name, label: mine ? `c5646.ask.${asked.channel}` : `c5646.peer.${asked.channel}`, params: { m, name: mine ? l.name : peer, d: 0, source: sourceName(db, l.sourceId) },
+        chip: turn.kind === "reply" ? "inbox.waiting" : "c5646.chip", status: turn.kind === "reply" ? turn.status : "warn", score: turn.kind === "reply" ? 1000 + m : 660,
+      });
+      continue;
+    }
     // open, not snoozed (leadTurn: done / snoozed), not archived; one card per lead
     if (office3 && goneId(db, l.assigneeId) && turn.kind !== "done" && turn.kind !== "snoozed" && !l.archivedAt) {
       if (turn.kind === "reply") {
@@ -276,16 +291,6 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       } else {
         out.push({ id: `orph-${l.id}`, kind: "leadOrphan", refId: l.id, name: l.name, label: "fr7.leadOrphan", params: { name: l.name }, chip: "fr7.noOwnerChip", status: "warn", score: 870 });
       }
-      continue;
-    }
-    // #5646: a question hangs — «Отправили?» is the lead's one card, whatever else would stand there
-    const asked = turn.kind !== "done" && turn.kind !== "snoozed" && !l.archivedAt ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
-    if (asked) {
-      const m = turn.kind === "reply" ? turn.minutes : 0;
-      out.push({
-        id: `lead-${l.id}`, kind: "leadAsk", refId: l.id, name: l.name, label: `c5646.ask.${asked.channel}`, params: { m, name: l.name, d: 0, source: sourceName(db, l.sourceId) },
-        chip: turn.kind === "reply" ? "inbox.waiting" : "c5646.chip", status: turn.kind === "reply" ? turn.status : "warn", score: turn.kind === "reply" ? 1000 + m : 660,
-      });
       continue;
     }
     // #2066: the no-show card is this lead's one card (a new message from the client comes instead; snoozed — none)
@@ -561,7 +566,10 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
   // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
   const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
-  return shown.filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && (!isSnoozed(db, x.id, now) || clientCameBack(db, x))).sort(byUrgency);
+  // #5646 §3: while the question hangs it is the lead's one card — its estimates' cards wait (today's late visit stays)
+  const askedLeads = new Set(shown.filter((x) => x.kind === "leadAsk").map((x) => x.refId));
+  const askedEstimates = new Set(db.estimates.filter((e) => e.leadId && askedLeads.has(e.leadId)).map((e) => e.id));
+  return shown.filter((x) => !(x.kind !== "leadAsk" && x.kind !== "late" && (askedEstimates.has(x.refId) || askedLeads.has(x.refId)))).filter((x) => !(x.kind === "leadIdle" && pairedLeads.has(x.refId)) && (!isSnoozed(db, x.id, now) || clientCameBack(db, x))).sort(byUrgency);
 }
 
 /** the kinds whose refId is a job */
