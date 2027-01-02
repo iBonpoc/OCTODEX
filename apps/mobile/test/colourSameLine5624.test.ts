@@ -295,9 +295,9 @@ describe("#5624: another colour is the same line", () => {
       for (const next of [R([30, BROWN], [20, BROWN]), R([30, BROWN], [20, WHITE])]) {
         const now = go(was, next, list), ls = linesOf(now).filter(isGutter);
         expect(sum(now), `${brown}`).toBe(sum(was));
-        // a name and a price typed: the item is the new colour's all the same
-        if (brown !== null) for (const l of linesOf(go(edit(was, isGutter, { name: "My gutter", unitPriceCents: 1500 }), next, list)).filter((x) => isGutter(x) && prop(x, "color") === "brown")) expect([l.name, l.unitPriceCents, l.catalogItemId]).toEqual(["My gutter", 1500, "b"]);
-        for (const l of ls.filter((x) => prop(x, "color") === "brown")) expect([l.unitPriceCents, l.catalogItemId, sendIssues(now).noPrice.some((x) => x.lineId === l.id)], `${brown}`).toEqual([1200, brown === null ? "w" : "b", false]);
+        // a name and a price typed: the item is the new colour's all the same (one with no price yet is passed by, #5701)
+        if (brown !== null) for (const l of linesOf(go(edit(was, isGutter, { name: "My gutter", unitPriceCents: 1500 }), next, list)).filter((x) => isGutter(x) && prop(x, "color") === "brown")) expect([l.name, l.unitPriceCents, l.catalogItemId]).toEqual(["My gutter", 1500, brown ? "b" : "w"]);
+        for (const l of ls.filter((x) => prop(x, "color") === "brown")) expect([l.unitPriceCents, l.catalogItemId, sendIssues(now).noPrice.some((x) => x.lineId === l.id)], `${brown}`).toEqual([1200, brown ? "b" : "w", false]);
       }
     }
   });

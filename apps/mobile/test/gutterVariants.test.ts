@@ -210,22 +210,33 @@ describe("unit:gutterVariants — test 16 (#2262, founder №48): sealant and to
     expect(made).toHaveLength(1);
     expect(made[0]!.attributes?.finish).toBeUndefined();
   });
-  it("before the transition nothing moves: an item of that colour wins over the one without colour", () => {
+  it("#5701: one price for every colour — the item without colour wins over the one of that colour", () => {
     const white = sealPer("sw", "White", 800);
-    expect(findPriced([plainSeal, white], sealantPart("White"))).toEqual({ it: white });
+    expect(findPriced([plainSeal, white], sealantPart("White"))).toEqual({ it: plainSeal, variant: { attr: "color", value: "white" } });
   });
-  it("second review №1: per-colour items of a group and a plain «Sealant» outside it — a new colour never takes the plain item's other price", () => {
+  it("#5701: a list of before, an item a colour: a colour with no price of its own takes the one another has, the same whatever the order; not chosen yet — too", () => {
+    const white = perColour("w", "White", 900), black = perColour("bl", "Black", 950), stub = { ...perColour("stubB", "Brown", 300), placeholder: true };
+    for (const list of [[white, black], [black, white], [stub, white, black]]) expect(findPriced(list, gutterPart("Brown"))).toEqual({ it: black, variant: { attr: "color", value: "brown" } });
+    expect(findPriced([white, black], gutterPart("White"))).toEqual({ it: white });
+    expect(findPriced([white], gutterPart("TBD")).it?.id).toBe("w");
+    // $0 of the company is its choice, not «no price»: nobody else's price stands in its place
+    const free = { ...white, id: "w0", priceCents: 0, placeholder: false } as CatalogItem, one0 = { ...transition([white])[0]!, id: "one0", priceCents: 0, placeholder: false } as CatalogItem;
+    expect(findPriced([free, black], gutterPart("White")).it?.id).toBe("w0");
+    expect(findPriced([one0, black], gutterPart("White")).it?.id).toBe("one0");
+    // the person's own line on White's item holds back White alone: Brown, priced by it, is in the estimate
+    const own = { id: "own", name: "My white", group: "material", quantity: "5", unit: "ft", unitPriceCents: 900, catalogItemId: "w" } as never;
+    const lines = linesFromParts([gutterPart("White"), gutterPart("Brown")], [white], (p) => String(p.attrs.color), () => `n${Math.random()}`);
+    expect(resyncLines([own], lines, undefined, [white]).map((l) => l.source?.variant?.value ?? l.id)).toEqual(["own", "brown"]);
+    // no colour has a price: the part's own stub, as before
+    expect(findPriced([stub], gutterPart("Brown"))).toEqual({ it: stub });
+  });
+  it("#5701: per-colour items of a group and a plain «Sealant» outside it — the plain one prices every colour, no item a colour is made", () => {
     const w0 = sealPer("sw", "White", 800);
     const white = { ...w0, attributes: { ...w0.attributes!, priceGroup: priceGroupKey(w0) } }; // in its group (PR3 of #1913)
-    // Brown: no price, as before #2262 (it never silently takes $7 next to White's $8)
-    expect(findPriced([plainSeal, white], sealantPart("Brown"))).toEqual({});
-    // «Создать позиции сразу» makes Brown's own item in White's price group — one price for the product
-    const made = missingItems(C, [{ key: "sealant.brown", part: sealantPart("Brown") }], [plainSeal, white], sname);
-    expect(made).toHaveLength(1);
-    expect(made[0]!.attributes?.color).toBe("Brown");
-    expect(made[0]!.priceCents).toBe(800);
-    // an item without colour in the group (the transition's): one item for every colour again
-    const one: CatalogItem = { ...plainSeal, id: "s1", priceCents: 800, attributes: { part: "sealant", priceGroup: made[0]!.attributes!.priceGroup! } };
+    for (const c of ["Brown", "White"]) expect(findPriced([plainSeal, white], sealantPart(c)).it).toEqual(plainSeal);
+    expect(missingItems(C, [{ key: "sealant.brown", part: sealantPart("Brown") }], [plainSeal, white], sname)).toEqual([]);
+    // an item without colour in the group (the transition's) goes first
+    const one: CatalogItem = { ...plainSeal, id: "s1", priceCents: 800, attributes: { part: "sealant", priceGroup: priceGroupKey(w0) } };
     expect(findPriced([plainSeal, white, one], sealantPart("Brown"))).toEqual({ it: one, variant: { attr: "color", value: "brown" } });
     // every coloured item merged: the plain item is the one item
     expect(findPriced([plainSeal, { ...white, attributes: { ...white.attributes!, mergedInto: "s0" } }], sealantPart("Brown"))).toEqual({ it: plainSeal, variant: { attr: "color", value: "brown" } });
@@ -275,9 +286,9 @@ describe("unit:gutterVariants — review #2249", () => {
     const one = { ...transition([perColour("w", "White", 900)])[0]!, id: "one", placeholder: false };
     const stub = { ...perColour("stubB", "Brown", 300), placeholder: true };
     expect(findPriced([one, stub], gutterPart("Brown"))).toEqual({ it: one, variant: { attr: "color", value: "brown" } });
-    // a priced item of that colour still wins (before the transition nothing moves)
+    // …and a priced one too: one price for every colour (#5701)
     const real = perColour("realB", "Brown", 950);
-    expect(findPriced([one, real], gutterPart("Brown"))).toEqual({ it: real });
+    expect(findPriced([one, real], gutterPart("Brown"))).toEqual({ it: one, variant: { attr: "color", value: "brown" } });
   });
   it("№3: a round elbow of the default degree (75°) takes the exact item without colour before the white 45° through the fallback", () => {
     const one75 = item("one75", { part: "elbow", shape: "round", size: "3", material: "aluminum", style: "75", finish: "painted" });

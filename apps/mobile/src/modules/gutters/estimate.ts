@@ -15,7 +15,7 @@
 import { dec, jobLineQty, lineTotal, wholeFt, type CustomLine, type LineSource as CoreLineSource, type PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry } from "@/data/types";
 import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
-import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
+import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, VARIANT_ATTR } from "./prices";
 import { colourOf, underColours, type ColourRules, type Colours } from "./colourLines";
 import { uuidV5 } from "./uuid5";
 import { wholeFeet } from "./settings";
@@ -138,8 +138,8 @@ export function linesOfAll(parts: readonly PartQty[], catalog: readonly CatalogI
     // #2227: an item for every colour — the part's own name, colour included (the client reads «… · White»)
     // #4468 (rule 7): an item named by the module («создать» names it in the APP's language) — the part's name in the client's
     const lineName = it && !variant && !priceFromOtherDegree(catalog, part) && !autoNamed?.(it, part) ? it.name : name(part);
-    // #5314: the colour alone is open — the item for every colour prices it; a company with a price for each colour has none until it is chosen
-    const open = openInPart(part).length ? openInPart(part) : noPrice && pricedByColour(catalog, part) ? ["color"] : [];
+    // #5314: what the price waits for; the colour alone is not it — one price for every colour (#5701)
+    const open = openInPart(part);
     const cost = partCost(catalog, part, it, parts);
     const description = openInPart(part).length ? undefined : describe?.(members, parts) || undefined;
     return {
@@ -784,12 +784,15 @@ export function heldByOwn(lines: readonly ModuleLine[], catalog: readonly Catalo
       const to = it ? mergedInto(it) : undefined;
       const colour = it?.attributes?.[VARIANT_ATTR]?.trim().toLowerCase();
       if (to && colour) return [pairOf(to, { attr: VARIANT_ATTR, value: colour }), l.catalogItemId!];
+      // (an item of one colour, in a list of before, is that colour's: it prices the others too, #5701, and holds back its own alone)
+      if (!to && colour) return [pairOf(l.catalogItemId!, { attr: VARIANT_ATTR, value: colour })];
       // an item with no variants (a work) merged into another is that one
       return to && catalog.some((c) => c.id === to && !Object.keys(c.variants ?? {}).length) ? [to, l.catalogItemId!] : [l.catalogItemId!];
     }),
   );
   // an own line on the item itself names no colour (picked by hand, or by an old phone): it holds back every colour of it, as before
-  return (n) => !!n.catalogItemId && (own.has(pairOf(n.catalogItemId, n.source?.variant)) || own.has(n.catalogItemId));
+  const ofItem = (id: string) => { const c = catalog.find((x) => x.id === id)?.attributes?.[VARIANT_ATTR]?.trim().toLowerCase(); return c ? { attr: VARIANT_ATTR, value: c } : undefined; };
+  return (n) => !!n.catalogItemId && (own.has(pairOf(n.catalogItemId, n.source?.variant ?? ofItem(n.catalogItemId))) || own.has(n.catalogItemId));
 }
 
 /**
