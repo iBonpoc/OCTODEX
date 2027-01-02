@@ -10,6 +10,16 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "");
 
+/** a message for public.intake_message (#5594), in Thumbtack's own names: the base reads a kept copy by the same code */
+export interface Message {
+  negotiationID: string;
+  messageID: string;
+  from: "Customer" | "Business";
+  text?: string;
+  sentAt?: string;
+  messageOrigin?: string;
+  customer?: { displayName: string };
+}
 /** what came, as the company's link remembers it (public.intake_signals) */
 export type Signal = "message" | "review" | "other";
 /** what the client said, for public.lead_request_details (#5633, spec 94 §4.1); the base checks and cuts it again */
@@ -30,9 +40,9 @@ export interface Details {
 }
 export const MAX_ANSWERS = 40;
 export const MAX_PHOTOS = 30; // the base takes ten and says «many»
-/** null — not Thumbtack's event; lead — a new lead; other — a message, a review…: taken, nothing to make of it yet; unknown — an event
+/** null — not Thumbtack's event; lead — a new lead; message — of a request, known or not; other — a review…: taken, nothing to make of it yet; unknown — an event
  *  of a name or a shape we do not know: it may be a paid lead, so it is never taken in silence (handler.ts) */
-export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string; details: Details; photos: string[] } | { kind: "other"; signal: Signal; type: string } | { kind: "unknown"; type: string } | null;
+export type Thumbtack = { kind: "lead"; fields: Obj; eventId: string; shape: string; details: Details; photos: string[] } | { kind: "message"; message: Message } | { kind: "other"; signal: Signal; type: string } | { kind: "unknown"; type: string } | null;
 
 /** «$25.00», «$1,025.5» → whole cents as text; anything else → absent (never a guess: a lead without a price is still a lead) */
 export function priceCents(v: unknown): string | undefined {
@@ -65,6 +75,21 @@ export function thumbtack(body: Obj): Thumbtack {
   if (!other && !(has && /^NegotiationCreatedV\d{1,2}$/.test(type))) {
     if (str(body.phone) || str(body.email) || str(body.provider_ref)) return null;
     return { kind: "unknown", type: /^[A-Za-z][A-Za-z0-9_.]{0,39}$/.test(type) ? type : "?" }; // a name only: it goes to the log
+  }
+  if (/^Message(Created|Sent)V\d{1,2}$/.test(type)) {
+    const m = obj(body.data);
+    const ref = typeof m.negotiationID === "string" ? field(m.negotiationID, 120) : undefined; // a number would lose its last digits
+    const num = typeof m.messageID === "string" ? field(m.messageID, 120) : undefined;
+    // without its numbers it is nobody's: said so, never taken in silence
+    if (!ref || !num || (m.from !== "Customer" && m.from !== "Business")) return { kind: "unknown", type };
+    const name = field(obj(m.customer).displayName, 120); // the schema has it in the client's messages only; it comes in the company's too
+    return {
+      kind: "message",
+      message: {
+        negotiationID: ref, messageID: num, from: m.from, text: field(m.text, 4000), sentAt: field(m.sentAt, 40), messageOrigin: field(m.messageOrigin, 30),
+        ...(name ? { customer: { displayName: name } } : {}),
+      },
+    };
   }
   if (other) return { kind: "other", signal: /^Message/.test(type) ? "message" : /^Review/.test(type) ? "review" : "other", type };
   const data = obj(body.data);

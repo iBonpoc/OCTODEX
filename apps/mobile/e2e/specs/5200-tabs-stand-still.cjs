@@ -1,8 +1,8 @@
 /**
- * e2e 5200 — the tabs of a card stand still. Every view. On a phone a client's sections share the screen's width. Where the words of
+ * e2e 5200 — the tabs of a card stand still. Every view. On a phone a client's sections once shared the screen's width (#5644: a plain scrolled row now). Where the words of
  * the last tab ended half a pixel off, the row looked a pixel longer than the screen: room was added after it, the tabs shrank, the
  * room was not needed, they grew — some sixty times a second, and no tab could be pressed. Here the last word is made wider by parts of
- * a pixel (as another phone's font draws it), and at every part the tabs stay in place and fill the row.
+ * a pixel (as another phone's font draws it), and at every part the tabs stay in place.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -28,10 +28,6 @@ exports.run = async (h) => {
     return bad;
   }, phone ? 64 : 8);
   h.expect(moved.length === 0, `the tabs stand still (moved at ${moved.join("; ")})`);
-  if (phone) {
-    const end = await p.evaluate(() => { const t = [...document.querySelectorAll('[data-testid="client-screen-sections"] [role="tab"]')]; return innerWidth - t[t.length - 1].getBoundingClientRect().right; });
-    h.expect(Math.abs(end - 16) < 2, `the tabs share the whole row (${end.toFixed(1)} left at its end)`);
-  }
   await p.getByTestId("client-screen-sections-work").locator("visible=true").first().click();
   await p.getByTestId("client-work").locator("visible=true").first().waitFor({ timeout: 4000 });
 };

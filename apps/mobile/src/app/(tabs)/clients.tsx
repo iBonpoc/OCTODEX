@@ -75,11 +75,11 @@ export default function Clients() {
   const label = (f: Filter) => {
     if (f.startsWith("tag:")) {
       const tag = tags.find((x) => `tag:${x.id}` === f);
-      return tag ? tagLabel(tag, t) : f;
+      return { label: tag ? tagLabel(tag, t) : f };
     }
     const n = count(f);
     const word = t(`clients.f.${f as "all" | "owes" | "estimate" | "archived"}`);
-    return f === "archived" || !n ? word : `${word} ${n}`;
+    return { label: word, count: f === "archived" ? undefined : n };
   };
   const list = clients
     .filter(pass(tab))
@@ -169,7 +169,7 @@ export default function Clients() {
       create={{ a11y: t("clients.new"), items: [{ key: "new", label: t("path.clientNew"), icon: "user", testID: "clients-create-new" }] }}
       onCreate={() => router.push("/client/edit")}
       search={{ placeholder: t("clients.search"), value: q, onChange: setQ }}
-      chips={office ? { items: filters.map((f) => ({ key: f, label: label(f) })), value: tab, onChange: (k) => setKept(k as Filter) } : undefined}
+      chips={office ? { items: filters.map((f) => ({ key: f, ...label(f) })), value: tab, onChange: (k) => setKept(k as Filter) } : undefined}
       groups={groups}
       row={row}
       // «⋯» — import from CSV: the office's (owner, admin, office), not sales (04 §14.4)
