@@ -8,7 +8,7 @@
 import type { PartQty } from "@octo/estimating-engine";
 import type { CatalogItem, CostHistoryEntry, EstimateDoc } from "@/data/types";
 import { KEY, KEYS_MAX, keysOf, type ModuleSection, ofMeasurement, sectionIdOf, sectionOf, sourceOf } from "./deletedLines";
-import { costOfList, handChanges, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, handChanges, isPut, linesFromParts, resyncLines, touched, type AutoNamed, type LineSource, type ModuleLine } from "./estimate";
 import { LABOR_STORIES, laborRows, matchKey, partName } from "./prices";
 import { mergedInto } from "@/features/catalogMatch";
 import { hiddenAtZero } from "@/features/estimateRows";
@@ -90,6 +90,8 @@ function noStorey<O extends Option>(o: O, catalog: readonly CatalogItem[], word?
   const item = linesFromParts([partOf(REMOVAL)], catalog, () => "", () => "")[0]?.catalogItemId;
   return { ...o, lines: o.lines.map((x) => {
     if (!old(x)) return x;
+    // (#5590: an expense the person put in its place — of no storey, and theirs)
+    if (isPut(x)) return { ...x, source: { ...(x as Ours).source, key: matchKey(partOf(REMOVAL)) } } as Line;
     const { catalogItemId: _i, ...l } = x as Ours;
     const { noPrice, testPrice: _t, ...source } = l.source;
     const name = word || withoutStorey(source.name);
@@ -199,17 +201,22 @@ function asOurs(v: Service, own: Own, measurementId: string | undefined, engineV
 function asPlain(l: Ours, catalog: readonly CatalogItem[], sections: Option["sections"]): Line {
   const { source, ...rest } = l;
   const { sectionId, mark, ...was } = source.was!;
+  const home = sectionId && (sections ?? []).some((s) => s?.id === sectionId) ? sectionId : (sections ?? []).some((s) => s?.id === rest.sectionId && (s as ModuleSection).module !== KEY) ? rest.sectionId : undefined;
+  // #5590: they put an expense in its place: that one is theirs, as it is
+  if (isPut(l)) {
+    const { sectionId: _s, ...line } = rest;
+    return { ...line, ...(home ? { sectionId: home } : {}) } as Line;
+  }
   const ch = handChanges(l);
   const it = was.catalogItemId ? catalog.find((c) => c.id === was.catalogItemId) : undefined;
-  const { catalogItemId: _i, unitCostCents, description, sectionId: at, ...line } = rest;
+  const { catalogItemId: _i, unitCostCents, description, sectionId: _at, ...line } = rest;
   const cost = was.catalogItemId === l.catalogItemId ? unitCostCents : it && unitCostCents !== undefined ? catalogUnitCost(it) : undefined;
   const desc = ch.desc ? description : was.description;
-  const back = sectionId && (sections ?? []).some((s) => s?.id === sectionId) ? sectionId : (sections ?? []).some((s) => s?.id === at && (s as ModuleSection).module !== KEY) ? at : undefined;
   const price = ch.price ? l.unitPriceCents : was.unitPriceCents;
   return {
     ...line, group: was.group, unit: ch.other && l.unit !== source.unit ? l.unit : was.unit,
     name: ch.name ? l.name : was.name, quantity: ch.qty ? l.quantity : was.quantity, unitPriceCents: price,
-    ...(desc ? { description: desc } : {}), ...(was.catalogItemId ? { catalogItemId: was.catalogItemId } : {}), ...(cost !== undefined ? { unitCostCents: cost } : {}), ...(back ? { sectionId: back } : {}),
+    ...(desc ? { description: desc } : {}), ...(was.catalogItemId ? { catalogItemId: was.catalogItemId } : {}), ...(cost !== undefined ? { unitCostCents: cost } : {}), ...(home ? { sectionId: home } : {}),
     ...(mark && price === 0 ? { source: noPriceMark() } : {}),
   } as Line;
 }
