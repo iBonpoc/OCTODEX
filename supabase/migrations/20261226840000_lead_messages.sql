@@ -323,9 +323,13 @@ declare r record; v_n int := 0;
 begin
   for r in select m.id, q.lead_id from public.lead_messages m join public.lead_provider_requests q on q.company_id = m.company_id and q.provider = m.provider and q.provider_ref = m.provider_ref
             where m.lead_id is null order by m.sent_at, m.id limit 500 for update of m skip locked loop
-    update public.lead_messages set lead_id = r.lead_id where id = r.id;
-    perform app.lead_message_land(r.id);
-    v_n := v_n + 1;
+    begin
+      update public.lead_messages set lead_id = r.lead_id where id = r.id;
+      perform app.lead_message_land(r.id);
+      v_n := v_n + 1;
+    exception when others then
+      raise warning 'intake: a message was not given to its lead: %', sqlstate;  -- the others, and the terms after them, go on
+    end;
   end loop;
   return v_n;
 end;
