@@ -36,8 +36,11 @@ export interface ActiveSeen {
 /**
  * #3928: the autoFocus was lost — the focus is nowhere (the page) or on the window's backdrop (a button with no words over the whole
  * window). Anything else is the person's own choice (another field, a button) — never taken from them.
+ * `typed` — something was typed here meanwhile: the field had its focus and the person has left it (the browser would bring it into view again,
+ * the page jumps up under the scroll, #5571).
  */
-export function autoFocusLost(a: ActiveSeen | null): boolean {
+export function autoFocusLost(a: ActiveSeen | null, typed = false): boolean {
+  if (typed) return false;
   if (!a || a.tag === "BODY" || a.tag === "HTML") return true;
   return a.role === "button" && a.text === "" && a.coversWindow;
 }

@@ -973,6 +973,9 @@ export function TextField({
     const id = setTimeout(() => input.current?.focus(), plan.focusAfterMs);
     return () => clearTimeout(id);
   }, [plan.focusAfterMs]);
+  const opened = useRef(value);
+  const now = useRef(value);
+  now.current = value;
   // #3928 web: the field in a window that fades in was hidden at its autoFocus — the focus went to the backdrop; take it once the window is up
   useEffect(() => {
     if (plan.retryAfterMs === null || typeof document === "undefined") return;
@@ -980,7 +983,7 @@ export function TextField({
       const a = document.activeElement as HTMLElement | null;
       const r = a?.getBoundingClientRect?.();
       const seen = a ? { tag: a.tagName, role: a.getAttribute("role") ?? (a.tagName === "BUTTON" ? "button" : null), text: (a.textContent ?? "").trim(), coversWindow: !!r && r.width >= window.innerWidth - 1 && r.height >= window.innerHeight - 1 } : null;
-      if (isFocused() || !autoFocusLost(seen)) return;
+      if (isFocused() || !autoFocusLost(seen, now.current !== opened.current)) return;
       input.current?.focus();
       if (selectOnFocus) selectNow();
     }, plan.retryAfterMs);
