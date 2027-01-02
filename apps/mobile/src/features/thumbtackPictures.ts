@@ -1,6 +1,6 @@
 /**
  * #5582: pieces of Thumbtack's «Create a webhook» page, cut from the founder's own screenshots (no names, no logo), in the
- * order of the page. `rings` — what to press there, per cent of the picture; `marks` — our word in the picture's empty right side.
+ * order of the page; `test` and `sent` (#5633, the list of webhooks) are drawn in the same look: no real link, no company. `rings` — what to press there, per cent of the picture; `marks` — our word in the picture's empty right side.
  */
 import type { GuideMark, GuideRing } from "@/ui/guideStep";
 
@@ -18,6 +18,8 @@ export const PICTURES = {
   checks: { source: require("../../assets/thumbtack/checks.png"), ratio: 780 / 656, rings: [{ x: 0, y: 18.21, w: 6.41, h: 7.47, shape: "tick" }, { x: 0, y: 54.89, w: 6.41, h: 7.47, shape: "tick" }] },
   status: { source: require("../../assets/thumbtack/status.png"), ratio: 780 / 346 },
   create: { source: require("../../assets/thumbtack/create.png"), ratio: 780 / 132, rings: [{ x: 47.25, y: 1.35, w: 52.52, h: 97.3, shape: "round" }] },
+  test: { source: require("../../assets/thumbtack/test.png"), ratio: 780 / 382, rings: [{ x: 0.11, y: 65.97, w: 62.56, h: 33.51, shape: "round" }] },
+  sent: { source: require("../../assets/thumbtack/sent.png"), ratio: 780 / 120 },
 } satisfies Record<string, PagePicture>;
 
 /** where the words stand beside the three checkboxes (the middle of each title line) */
