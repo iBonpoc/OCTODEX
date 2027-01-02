@@ -15,6 +15,7 @@ import { canImportClients, importActions, type ImportJobRow } from "@/features/c
 import { useI18n } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { Button, StatusChip } from "@/ui/controls";
+import { SheetFooter } from "@/ui/sheetFooter";
 import { ButtonPair } from "@/ui/pairs";
 import { Sheet, useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -120,10 +121,12 @@ export default function Imports() {
 
       <Sheet visible={asking !== null} onClose={() => setAsking(null)} title={t("client.imports.undo")}>
         <T v="body">{t("client.imports.confirm", { file: asking?.fileName ?? "" })}</T>
-        <ButtonPair
-          second={{ label: t("common.cancel"), onPress: () => setAsking(null) }}
-          main={{ label: t("client.imports.confirmYes"), icon: "check", variant: "danger", disabled: busy, onPress: () => void undo() }}
-        />
+        <SheetFooter>
+          <ButtonPair
+            second={{ label: t("common.cancel"), onPress: () => setAsking(null) }}
+            main={{ label: t("client.imports.confirmYes"), variant: "danger", disabled: busy, onPress: () => void undo() }}
+          />
+        </SheetFooter>
       </Sheet>
     </Screen>
   );

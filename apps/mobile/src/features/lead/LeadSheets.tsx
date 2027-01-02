@@ -105,11 +105,13 @@ export function NextStepSheet({
           ))}
         </View>
       </Labeled>
-      <ButtonPair
-        equal
-        main={{ label: t("lead.next.close"), icon: "close", variant: "ghost", onPress: () => { onClose(); onCloseLead(); } }}
-        second={{ label: t("lead.next.skip"), variant: "ghost", onPress: onClose }}
-      />
+      <SheetFooter>
+        <ButtonPair
+          equal
+          main={{ label: t("lead.next.close"), icon: "close", variant: "ghost", onPress: () => { onClose(); onCloseLead(); } }}
+          second={{ label: t("lead.next.skip"), variant: "ghost", onPress: onClose }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }

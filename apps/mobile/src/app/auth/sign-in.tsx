@@ -14,6 +14,7 @@ import { SocialButtons } from "@/features/SocialButtons";
 import { codeAfterFail, codeDigits, CODE_LENGTH, CODE_MIN, errPlace, needsSupport, nextReadyAt, resendLeft, signInError, type SignInErr } from "@/features/signIn";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
+import { SheetFooter } from "@/ui/sheetFooter";
 import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -450,12 +451,14 @@ export default function SignIn() {
             }}
           />
           {countdown}
-          {(() => {
-            const again = !ticking ? { label: t("auth.resend"), variant: "secondary" as const, icon: "send" as const, onPress: () => { setNoMail(false); void sendCode(); }, testID: "auth-no-mail-resend" } : null;
-            const help = resends >= 2 && canSupport ? { label: t("auth.support"), variant: "ghost" as const, icon: "mail" as const, onPress: support, testID: "auth-no-mail-support" } : null;
-            const one = again ?? help;
-            return one ? <ButtonPair equal main={one} second={again ? help : null} /> : null;
-          })()}
+          <SheetFooter>
+            {(() => {
+              const again = !ticking ? { label: t("auth.resend"), variant: "secondary" as const, icon: "send" as const, onPress: () => { setNoMail(false); void sendCode(); }, testID: "auth-no-mail-resend" } : null;
+              const help = resends >= 2 && canSupport ? { label: t("auth.support"), variant: "ghost" as const, icon: "mail" as const, onPress: support, testID: "auth-no-mail-support" } : null;
+              const one = again ?? help;
+              return one ? <ButtonPair equal main={one} second={again ? help : null} /> : null;
+            })()}
+          </SheetFooter>
         </View>
       </Sheet>
     </Screen>

@@ -412,10 +412,12 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
       <Divider />
       {leadBack ? <T v="caption" tone="mut">{t("vc.leadBack")}</T> : null}
       {jobBack ? <T v="caption" tone="mut">{t("vc.jobBack")}</T> : null}
-      <ButtonPair
-        second={{ label: t("vc.keep"), variant: "ghost", onPress: onClose }}
-        main={{ label: t("vc.title"), variant: "secondary", disabled: !ok, onPress: cancel }}
-      />
+      <SheetFooter>
+        <ButtonPair
+          second={{ label: t("vc.keep"), variant: "ghost", onPress: onClose }}
+          main={{ label: t("vc.title"), variant: "secondary", disabled: !ok, onPress: cancel }}
+        />
+      </SheetFooter>
     </Sheet>
   );
 }

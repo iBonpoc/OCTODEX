@@ -117,6 +117,7 @@ const DEBT: Record<string, number> = {};
 
 /** pairs that are answers of one block inside the window, not the window's own buttons — by file, each with why */
 const IN_BLOCK: Record<string, number> = {
+  "app/estimate/templates.tsx": 2, // the template's own actions around its name field, none is the window's main one (#5151)
   "features/JobMaterialSheet.tsx": 1, // «count the earlier one?» — a question in the middle of the window
   "features/lead/LeadSheets.tsx": 1, // «Что дальше?» — its first choices, the reminder's terms stand under them
   "modules/gutters/draw/LinkSheet.tsx": 1, // «Создать заявку и привязать» — the button of the new lead's own block, under its fields
