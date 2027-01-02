@@ -22,8 +22,8 @@ export function laneFilters<K extends string>(items: FilterItem<K>[], value: K):
   return shown.length > 1 ? shown : [];
 }
 
-/** label on the chip: «Должны 2», no «·» (#5562, DS «Счётчик»); without a count — just the word */
-export const filterLabel = (it: FilterItem<string>): string => (it.count === undefined ? it.label : `${it.label} ${it.count}`);
+/** what a chip is called aloud: «Должны 2», no «·» (#5562); the eye sees the word and the count in its circle (#5644) */
+export const filterLabel = (it: FilterItem<string>): string => (it.count ? `${it.label} ${it.count}` : it.label);
 
 /* ---------- the «Фильтр» sheet (spec 31 §6 п.5–п.7) ---------- */
 
