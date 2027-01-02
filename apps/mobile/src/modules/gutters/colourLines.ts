@@ -9,7 +9,7 @@
  * - a part a person deleted is deleted in its new colour. Pure.
  */
 import { dec } from "@octo/estimating-engine";
-import { billQty, elsOf, kindOfKey, openKey, type DrawingCount, type HandQty, type LineSource, type LotMemo, type ModuleLine, type Pin } from "./estimate";
+import { billQty, handChanges, elsOf, kindOfKey, openKey, typedPieces, type DrawingCount, type HandQty, type LineSource, type LotMemo, type ModuleLine, type Pin } from "./estimate";
 
 type Ours = ModuleLine & { source: LineSource };
 type Dec = ReturnType<typeof dec>;
@@ -48,6 +48,11 @@ const num = (q: unknown): Dec | undefined => {
   }
 };
 const ZERO = dec(0);
+/** a number of pieces typed by hand (#5407) moved with its gutters: it is the person's in the new number too */
+function remark(l: Ours, was: Ours) {
+  const { typed: _t, ...src } = l.source;
+  l.source = typedPieces(was) === undefined ? src : { ...src, typed: String(l.quantity) };
+}
 const least = (a: Dec, b: Dec) => (a.lt(b) ? a : b);
 
 /** what the step asks of the estimate's lines */
@@ -142,13 +147,15 @@ export function underColours(was: readonly ModuleLine[], next: readonly Ours[], 
       for (const k of [...by.keys()].filter((x) => x !== home).sort()) {
         const q = dec(billQty(feet(k).toString(), l.unit, l.source.engineVersion)), part1 = typed && least(typed, q);
         // (a quantity that is the drawing's stays so; a typed one is divided: what is over stays with the line, no more is billed than was typed)
-        const same = !!typed && typed.eq(drawn);
+        const same = !!typed && !handChanges(l).qty;
         drawn = drawn.gt(q) ? drawn.sub(q) : ZERO;
         typed = typed && (same ? drawn : typed.sub(part1!));
         const piece = { ...l, id: r.partId(l, k), quantity: same || !part1 ? q.toString() : part1.toString(), source: { ...l.source, qty: q.toString() } };
+        remark(piece, l);
         put(k, { from: l, line: r.under(piece, n(k)), els: by.get(k)!, rank: 2, copies: [] });
       }
       const rest = { ...l, quantity: typed ? typed.toString() : l.quantity, source: { ...l.source, qty: drawn.toString() } };
+      remark(rest, l);
       put(home, { from: l, line: home === key ? rest : r.under(rest, n(home)), els: by.get(home)!, rank: home === key ? 0 : 1, copies: home === key ? its : its.map((c) => r.under(c, n(home))) });
     }
 
@@ -162,8 +169,9 @@ export function underColours(was: readonly ModuleLine[], next: readonly Ours[], 
           left.push(p);
           continue;
         }
-        const q = num(into.line.quantity), more = num(p.line.quantity);
+        const q = num(into.line.quantity), more = num(p.line.quantity), hand = handChanges(into.line).qty ? into.line : p.line;
         into.line = { ...into.line, ...(q && more ? { quantity: q.add(more).toString() } : {}), source: { ...into.line.source, qty: (num(into.line.source.qty) ?? ZERO).add(num(p.line.source.qty) ?? ZERO).toString() } };
+        remark(into.line, hand);
         into.els = [...into.els, ...p.els];
         into.copies = [...into.copies, ...p.copies];
       }
