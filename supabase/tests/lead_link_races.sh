@@ -457,5 +457,4 @@ got="$("${P[@]}" -At -c "select count(*) filter (where c ->> 'customer_name' = '
   from (select signed_copy c from public.estimate_approvals where estimate_id = tst.co_id('896', '51') and signer_name = 't811'
         union all select signed_copy || jsonb_build_object('customer_name', signed_copy -> 'job_title') from public.change_order_approvals where change_order_id = tst.co_id('896', 'a1') and signer_name = 't811') x")"
 [[ "$got" == t ]] || { echo "FAILED: T811 С6 a signed copy of two moments of the cards (or the cards did not change)" >&2; exit 1; }
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836, T843 the races of a lead, its client, its visits, of a credit note, of a signed copy and its link: no deadlock ok"
-echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836, T840 the races of a lead, its client, its visits, its price, of a credit note, of a signed copy and its link: no deadlock ok"
+echo "T4841, T5118, T789, T790, T791, T798, T799, T800, T802, T811, T836, T840, T843 the races of a lead, its client, its visits, its price, its messages, of a credit note, of a signed copy and its link: no deadlock ok"
