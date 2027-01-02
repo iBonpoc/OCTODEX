@@ -332,7 +332,7 @@ export interface GroupRowProps {
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean; /** where the row's press goes, in the link's colour (#5571) */ link?: boolean };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean; /** where the row's press goes: the words and «›» right after them, both `mut` (#5571) */ link?: boolean };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -519,8 +519,17 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                   {x.text}
                 </T>
               </RowView>
+            ) : x.link ? (
+              <RowView gap={spaceHalf.tight}>
+                <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {x.text}
+                </T>
+                <View style={{ flexShrink: 0 }}>
+                  <Icon name="chevronRight" s={size.iconXs} color={c.mut} />
+                </View>
+              </RowView>
             ) : (
-              <T v="caption" tone="mut" style={x.link ? { color: c.accText } : undefined} tabular numberOfLines={x.wrap || whole ? undefined : 1}>
+              <T v="caption" tone="mut" tabular numberOfLines={x.wrap || whole ? undefined : 1}>
                 {x.text}
               </T>
             )}
