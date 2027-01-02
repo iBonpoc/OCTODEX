@@ -92,8 +92,9 @@ $$;
 
 -- The record as the person sees it: only these fields get into the history (a new column never gets here by itself).
 -- An estimate: `content` — a sign of its words, quantities and pages; what exactly changed in them — the versions (#2384). `savedOn`, `savedAt` —
--- the marks of a save, new every time.
-create function app.history_now(p_type text, p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+-- the marks of a save, new every time. Only a record of that company (a trigger runs before the foreign key is checked) and one that is not deleted:
+-- deleting takes the people of a client along, and has its own row.
+create function app.history_now(p_company uuid, p_type text, p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare r jsonb;
 begin
   case p_type
@@ -102,7 +103,8 @@ begin
                'address', app.history_address(concat_ws(' ', c.billing_address_line1, c.billing_address_line2), c.billing_address_unit, c.billing_address_city, c.billing_address_state, c.billing_address_zip),
                -- «prospect → active» follows a job by itself; «do not service» has its own row with the reason (t92_customer_dns_trace)
                'status', case when c.status = 'archived' then 'archived' else 'active' end,
-               'people', (select jsonb_agg(k.name order by k.name) from public.contacts k where k.customer_id = c.id and k.deleted_at is null and k.name <> c.display_name),
+               'contact_name', (select k.name from public.contacts k where k.customer_id = c.id and k.deleted_at is null and k.is_primary order by k.created_at, k.id limit 1),
+               'people', (select jsonb_agg(k.name order by k.name) from public.contacts k where k.customer_id = c.id and k.deleted_at is null and not k.is_primary),
                'phones', (select jsonb_agg(x.v order by x.v) from (
                             select p.number as v from public.contact_phones p join public.contacts k on k.id = p.contact_id where k.customer_id = c.id and k.deleted_at is null and p.deleted_at is null
                             union select k.phone from public.contacts k where k.customer_id = c.id and k.deleted_at is null and coalesce(k.phone, '') <> ''
@@ -111,26 +113,26 @@ begin
                             select m.address as v from public.contact_emails m join public.contacts k on k.id = m.contact_id where k.customer_id = c.id and k.deleted_at is null and m.deleted_at is null
                             union select k.email from public.contacts k where k.customer_id = c.id and k.deleted_at is null and coalesce(k.email, '') <> ''
                                      and not exists (select 1 from public.contact_emails m where m.contact_id = k.id and m.deleted_at is null)) x))
-        into r from public.customers c where c.id = p_id;
+        into r from public.customers c where c.id = p_id and c.company_id = p_company and c.deleted_at is null;
     when 'lead' then
       select jsonb_build_object('contact_name', l.contact_name, 'phone', l.phone, 'phone2', l.phone2, 'email', l.email, 'address_text', l.address_text,
-                                'source_id', l.source_id, 'service_category_id', l.service_category_id) into r from public.leads l where l.id = p_id;
+                                'source_id', l.source_id, 'service_category_id', l.service_category_id) into r from public.leads l where l.id = p_id and l.company_id = p_company and l.deleted_at is null;
     when 'property' then
       select jsonb_build_object('label', p.label, 'address', app.history_address(concat_ws(' ', p.address_line1, p.address_line2), p.address_unit, p.address_city, p.address_state, p.address_zip))
-        into r from public.properties p where p.id = p_id;
+        into r from public.properties p where p.id = p_id and p.company_id = p_company and p.deleted_at is null;
     when 'job' then
       select jsonb_build_object('title', j.title, 'description', j.description, 'property_id', j.property_id, 'service_category_id', j.service_category_id)
-        into r from public.jobs j where j.id = p_id;
+        into r from public.jobs j where j.id = p_id and j.company_id = p_company and j.deleted_at is null;
     when 'visit' then
-      select jsonb_build_object('starts_at', v.starts_at, 'ends_at', v.ends_at, 'all_day', v.all_day) into r from public.visits v where v.id = p_id;
+      select jsonb_build_object('starts_at', v.starts_at, 'ends_at', v.ends_at, 'all_day', v.all_day) into r from public.visits v where v.id = p_id and v.company_id = p_company and v.deleted_at is null;
     when 'invoice' then
-      select jsonb_build_object('title', i.title, 'due_date', i.due_date, 'total_cents', i.total_cents) into r from public.invoices i where i.id = p_id;
+      select jsonb_build_object('title', i.title, 'due_date', i.due_date, 'total_cents', i.total_cents) into r from public.invoices i where i.id = p_id and i.company_id = p_company and i.deleted_at is null;
     when 'estimate' then
       select jsonb_build_object('title', e.title, 'customer_id', e.customer_id, 'property_id', e.property_id, 'service_category_id', e.service_category_id,
                'total_cents', v.totals -> 'total', 'content', md5((v.calc_inputs - 'savedOn' - 'savedAt')::text),
                'items', (select count(*) from public.estimate_line_items l join public.estimate_options o on o.id = l.option_id where o.version_id = v.id))
         into r from public.estimates e join public.estimate_versions v on v.id = e.current_version_id
-       where e.id = p_id and v.totals is not null;                           -- the first save makes the estimate, it changes nothing
+       where e.id = p_id and e.company_id = p_company and e.deleted_at is null and v.totals is not null;                           -- the first save makes the estimate, it changes nothing
   end case;
   if r is null then return null; end if;
   return (select jsonb_object_agg(x.key, app.history_value(x.value)) from jsonb_each(r) x);
@@ -144,26 +146,37 @@ create function app.history_mine(p_type text, p_id uuid) returns boolean languag
 $$;
 
 -- Before the first change of a record in the transaction: its «was». p_fact — a change whose value is never told.
+-- More than 50 records in one transaction is not a person at a card (an import undone, a migration, a night job): no history of them — one lock
+-- for each would fill the lock table, which all sessions share (security-check).
 create function app.history_touch(p_company uuid, p_type text, p_id uuid, p_auto boolean default false, p_fact text default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid := auth.uid();
   v_seen text := coalesce(current_setting('app.history_seen', true), '');
+  v_count int := coalesce(nullif(current_setting('app.history_count', true), '')::int, 0);
   v_key text := p_type || ':' || p_id || ';';
   v_fact jsonb := case when p_fact is null then '{}'::jsonb else jsonb_build_object(p_fact, '{}'::jsonb) end;
+  v_mine boolean;
   v_now jsonb;
   v_id uuid;
 begin
-  if p_id is null or (p_fact is null and position(v_key in v_seen) > 0)
-     or coalesce(current_setting('app.merging_customer', true), '') <> ''    -- two clients become one: the rows move, nobody changed them
-     or (p_type = 'estimate' and (current_setting('app.signing_estimate', true) = p_id::text        -- sending and signing have their own rows
-                                  or coalesce(current_setting('app.moving_lead', true), '') <> '')) then   -- so has a lead given to another client
+  if p_id is null or v_count >= 50 or (p_fact is null and position(v_key in v_seen) > 0)
+     or (p_type = 'estimate' and current_setting('app.signing_estimate', true) = p_id::text) then    -- sending and signing have their own rows
     return;
   end if;
-  v_now := app.history_now(p_type, p_id);
+  v_now := app.history_now(p_company, p_type, p_id);
   if v_now is null then return; end if;
-  perform set_config('app.history_seen', v_seen || v_key, true);
-  if not p_auto and app.history_mine(p_type, p_id) then
+  perform set_config('app.history_seen', v_seen || v_key, true), set_config('app.history_count', (v_count + 1)::text, true);
+  v_mine := app.history_mine(p_type, p_id);
+  -- two clients become one, a lead goes to another client: told by their own rows. What the person was changing ends here, so that the next
+  -- change does not take this one along
+  if coalesce(current_setting('app.merging_customer', true), '') <> '' or (p_type = 'estimate' and coalesce(current_setting('app.moving_lead', true), '') <> '') then
+    if v_mine then
+      update public.history_entries set closed_at = now() where entity_type = p_type and entity_id = p_id and kind = 'changed' and not money and closed_at is null;
+    end if;
+    return;
+  end if;
+  if v_mine and not p_auto then
     update public.history_entries set closed_at = now()
      where entity_type = p_type and entity_id = p_id and kind = 'changed' and not money and closed_at is null
        and (actor_id is distinct from v_actor or at < now() - interval '30 minutes');
@@ -174,7 +187,7 @@ begin
   insert into public.history_entries (company_id, entity_type, entity_id, kind, actor_type, actor_id, auto, pending, changes, was, last, closed_at)
   values (p_company, p_type, p_id, 'changed', case when v_actor is null then 'system' else 'user' end, v_actor, p_auto, true, v_fact, v_now, v_now,
           -- the recount of the app, and a change while another transaction writes this history: a row of its own
-          case when p_auto or not app.history_mine(p_type, p_id) then now() end);
+          case when p_auto or not v_mine then now() end);
 end;
 $$;
 
@@ -192,14 +205,22 @@ begin
     perform set_config('app.history_seen', replace(coalesce(current_setting('app.history_seen', true), ''), new.entity_type || ':' || new.entity_id || ';', ''), true);
     select * into h from public.history_entries x where x.id = new.id and x.pending;
     if not found then return null; end if;
-    v_now := app.history_now(h.entity_type, h.entity_id);
+    v_now := app.history_now(h.company_id, h.entity_type, h.entity_id);
+    -- deleted meanwhile (its people with it): nothing was changed by hand; what was told before stays
+    if v_now is null then
+      if h.changes = '{}'::jsonb and h.was = h.last then delete from public.history_entries where id = h.id;
+      else update public.history_entries set pending = false, closed_at = now() where id = h.id; end if;
+      return null;
+    end if;
     select coalesce(jsonb_object_agg(k.key, case when k.key = 'content' then '{}'::jsonb else jsonb_build_object('o', k.value, 'n', v_now -> k.key) end), '{}') into v_diff
-      from jsonb_each(h.was) k where v_now is not null and k.value is distinct from v_now -> k.key
+      from jsonb_each(h.was) k where k.value is distinct from v_now -> k.key
        -- a client is made by several requests: what comes to a new one within 5 minutes is «client added»
        and not (h.entity_type = 'customer' and k.value = 'null'::jsonb
                 and exists (select 1 from public.customers c where c.id = h.entity_id and c.created_at > h.started_at - interval '5 minutes'));
+    -- the main person is the client himself: one line for both
+    if v_diff -> 'contact_name' -> 'n' = v_now -> 'display_name' then v_diff := v_diff - 'contact_name'; end if;
     -- the recount of the app that left the sum as it was is not history (spec 96 §5.1)
-    if h.auto and not v_diff ? 'total_cents' then delete from public.history_entries where id = h.id; return null; end if;
+    if h.auto and v_diff - 'content' = '{}'::jsonb then delete from public.history_entries where id = h.id; return null; end if;
     v_money := case when v_diff ? 'total_cents' then jsonb_build_object('total_cents', v_diff -> 'total_cents') else '{}'::jsonb end;
     -- what was only touched (the gate code) stays told
     v_plain := (v_diff - 'total_cents') || (select coalesce(jsonb_object_agg(k.key, k.value), '{}') from jsonb_each(h.changes) k where k.value = '{}'::jsonb and k.key <> 'content');
@@ -250,7 +271,11 @@ begin
       when 'estimate_versions' then
         perform app.history_touch(v_co, 'estimate', (n ->> 'estimate_id')::uuid, coalesce(n #>> '{calc_inputs,savedOn,auto}', '') = 'true');
       else
-        perform app.history_touch(v_co, tg_argv[0], (n ->> 'id')::uuid);
+        if tg_table_name = 'customers' and old.deleted_at is distinct from new.deleted_at then    -- to the trash and back: its own row; the people go along
+          perform set_config('app.history_seen', coalesce(current_setting('app.history_seen', true), '') || 'customer:' || new.id || ';', true);
+        else
+          perform app.history_touch(v_co, tg_argv[0], (n ->> 'id')::uuid);
+        end if;
     end case;
   exception when others then
     raise warning 'history_entries: % of % not written (%)', tg_op, tg_table_name, sqlstate;
@@ -260,7 +285,7 @@ end;
 $$;
 
 -- t98: after the triggers that set the row right; only when a field of the history is written differently
-create trigger t98_history before update on public.customers for each row when (
+create trigger t98_history before update on public.customers for each row when (old.deleted_at is distinct from new.deleted_at or
     (old.display_name, old.company_name, old.lead_source_id, old.status, old.billing_address_line1, old.billing_address_line2, old.billing_address_unit, old.billing_address_city, old.billing_address_state, old.billing_address_zip)
       is distinct from (new.display_name, new.company_name, new.lead_source_id, new.status, new.billing_address_line1, new.billing_address_line2, new.billing_address_unit, new.billing_address_city, new.billing_address_state, new.billing_address_zip))
   execute function app.tg_history_touch('customer');
@@ -421,7 +446,7 @@ $$;
 revoke all on function public.send_estimate(uuid, text) from public, anon;
 grant execute on function public.send_estimate(uuid, text) to authenticated;
 
-revoke all on function app.history_value(jsonb), app.history_address(text, text, text, text, text), app.history_now(text, uuid), app.history_mine(text, uuid),
+revoke all on function app.history_value(jsonb), app.history_address(text, text, text, text, text), app.history_now(uuid, text, uuid), app.history_mine(text, uuid),
   app.history_touch(uuid, text, uuid, boolean, text), app.tg_history_settle(), app.tg_history_touch(), app.tg_history_close(), app.tg_history_viewed(),
   app.history_resent(uuid, uuid), app.tariff_exempt_tables()
   from public, anon, authenticated;

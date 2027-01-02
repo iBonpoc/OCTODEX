@@ -33038,7 +33038,7 @@ set local session_replication_role = replica;
 update public.customers set created_at = now() - interval '1 day' where id = tst.co_id('839', '21');
 set local session_replication_role = origin;
 -- the estimate of the test: made and saved as the app does; «was → is» is counted at the end of the transaction — here by hand (t839_end)
-create function tst.t839_end() returns void language plpgsql as $$ begin set constraints all immediate; set constraints all deferred; end $$;
+create function tst.t839_end() returns void language plpgsql as $$ begin set constraints all immediate; set constraints all deferred; perform set_config('app.history_seen', '', true), set_config('app.history_count', '', true); end $$;
 create function tst.t839_save(p_title text, p_total bigint, p_lines int, p_mark text default 'a', p_auto boolean default false) returns void language plpgsql set search_path = '' as $$
 declare v uuid := (select current_version_id from public.estimates where id = tst.co_id('839', '61'));
 begin
@@ -33177,6 +33177,23 @@ update public.customers set display_name = 'Linda C.' where id = tst.co_id('839'
 select tst.t839_people('Linda C.', array['(310) 555-0101', '(310) 555-0102']);
 select tst.ok(tst.t839_h('customer', '21') = '[]', 'T839 С4 put back: no row: ' || tst.t839_h('customer', '21')::text);
 update public.customers set display_name = 'Linda D.' where id = tst.co_id('839', '21');
+-- only the client is renamed, his person stays: one field
+update public.customers set display_name = 'Linda E.' where id = tst.co_id('839', '21');
+select tst.ok(tst.t839_h('customer', '21') #> '{0,c}' = '{"display_name": {"o": "Linda C.", "n": "Linda E."}}', 'T839 renamed: no person comes or goes: ' || tst.t839_h('customer', '21')::text);
+-- to the trash and back with his people: nobody changed his numbers; what was told before stays
+reset role;
+update public.contact_phones set deleted_at = now() where contact_id = tst.co_id('839', '71') and deleted_at is null;
+update public.contacts set deleted_at = now() where customer_id = tst.co_id('839', '21') and deleted_at is null;
+set local session_replication_role = replica;
+update public.customers set deleted_at = now() where id = tst.co_id('839', '21');
+set local session_replication_role = origin;
+select tst.ok(tst.t839_h('customer', '21') #> '{0,c}' = '{"display_name": {"o": "Linda C.", "n": "Linda E."}}' and jsonb_array_length(tst.t839_h('customer', '21')) = 1, 'T839 to the trash: no «numbers gone»: ' || tst.t839_h('customer', '21')::text);
+set local session_replication_role = replica;
+update public.contact_phones set deleted_at = null where id in (select id from public.contact_phones where contact_id = tst.co_id('839', '71') order by created_at desc, id desc limit 2);
+update public.contacts set deleted_at = null where id = tst.co_id('839', '71');
+update public.customers set deleted_at = null where id = tst.co_id('839', '21');
+set local session_replication_role = origin;
+select tst.co_as('839', '12'); set role authenticated;
 -- a client just made by several requests: «client added», no history of his numbers; his name changed — told
 insert into public.customers (id, company_id, display_name) values (tst.co_id('839', '23'), tst.co_id('839', '01'), 'Brand New');
 insert into public.contacts (id, company_id, customer_id, name, is_primary) values (tst.co_id('839', '73'), tst.co_id('839', '01'), tst.co_id('839', '23'), 'Brand New', true);
@@ -33240,6 +33257,28 @@ select tst.ok(not has_table_privilege('anon', 'public.history_entries', 'select'
 select tst.ok(not has_function_privilege(r, p.oid, 'execute'), format('T839 %s does not call %s', r, p.proname))
   from unnest(array['anon', 'authenticated']) r, pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname like 'history\_%' or p.proname like 'tg\_history\_%');
 
+-- another company's client: his row is not read into a history of theirs (security-check: the trigger runs before the foreign key)
+reset role;
+select app.history_touch('cb000000-0000-0000-0000-000000000000', 'customer', tst.co_id('839', '21'));
+select tst.ok(not exists (select 1 from public.history_entries where entity_id = tst.co_id('839', '21') and company_id <> tst.co_id('839', '01')), 'T839 a record of another company gives nothing');
+-- a thousand records at once is not a person at a card: 50 locks at most
+select tst.t839_end();
+insert into public.leads (id, company_id, source_id, contact_name) select public.uuid_generate_v7(), tst.co_id('839', '01'), (select id from public.lead_sources where company_id = tst.co_id('839', '01') limit 1), 'bulk ' || i from generate_series(1, 300) i;
+update public.leads set contact_name = contact_name || ' x' where company_id = tst.co_id('839', '01') and contact_name like 'bulk %';
+select tst.t839_end();
+select tst.ok((select count(*) = 50 from public.history_entries where company_id = tst.co_id('839', '01') and entity_type = 'lead'), 'T839 a bulk write: 50 at most');
+delete from public.history_entries where company_id = tst.co_id('839', '01') and entity_type = 'lead';
+-- a lead given to another client ends the row of the person: the next change does not take the new client along
+select tst.co_as('839', '12'); set role authenticated;
+update public.estimates set title = 'Before the move' where id = tst.co_id('839', '61');
+select tst.t839_end();
+reset role;
+select set_config('app.moving_lead', 'x', true) is not null as t839_s \gset
+update public.estimates set service_category_id = null, title = 'Moved' where id = tst.co_id('839', '61');
+select tst.t839_end();
+select set_config('app.moving_lead', '', true) is not null as t839_s \gset
+select tst.ok(not exists (select 1 from public.history_entries where entity_id = tst.co_id('839', '61') and kind = 'changed' and not money and closed_at is null)
+          and tst.t839_one('estimate', '61', false, 'title') not like '%Moved%', 'T839 a move ends the row and is not told here: ' || tst.t839_one('estimate', '61', false, 'title'));
 -- signed on the spot: the app sends first, then signs — no «sent again» before the signature
 select tst.co_as('839', '12'); set role authenticated;
 select public.send_estimate(tst.co_id('839', '61')) is not null as t839_sent \gset
