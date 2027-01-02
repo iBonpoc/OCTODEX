@@ -15,7 +15,7 @@ import { companyModulesFromRows, loadModuleData, withoutTerm } from "@/modules/r
 import { planFromRow } from "@/data/plan";
 import { creditNoteStatus, customerStatus, estimateStatus, jobDbCancelled, jobStatus, leadStatusFromDb, paymentDated, paymentMethodFromDb, paymentShown, visitDbStatus } from "./statusMap";
 import { peopleByCustomer } from "@/data/people";
-import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type OpenChannel, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
+import { PROPERTY_KINDS, PUSH_GROUPS, type PushGroup, type PushPrefs, type CatalogItem, type DB, type Note, type Payment, type Advance, type PendingPayment, type Estimate, type EstimateDoc, type EstimateTemplate, type Notice, type Expense, type ExpenseCategory, type Invoice, type Job, type JobType, type JobLineItem, type CalendarEvent, type MemberPrefs, type LocationState, type VisitPoint, type CustomField, type CustomFieldValue, type FileItem, type BillingAddress, type Lead, type Property, type Source, type Task, type Activity, type Member, type Role, type OpenChannel, type OpenOutcome, type Visit, type VisitStep, type CancelledVisit, type CancelReason } from "@/data/types";
 import { TECH_PRICES } from "@/data/techCache";
 import type { DbRole } from "./auth";
 import { supabase } from "./client";
@@ -452,6 +452,12 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
   const attentionSnoozes = snoozeRows.filter((r) => typeof r.until === "string").map((r) => ({ itemId: String(r.item_id), until: String(r.until), ...(typeof r.updated_at === "string" ? { at: r.updated_at } : {}) }));
   // #5646: what was opened for a lead (RLS: whoever sees the lead); no table yet → none
   const openRows = await every<Row>("lead_opens", "id, lead_id, member_id, channel, opened_at, contact_id, body, remind").catch(() => [] as Row[]);
+  // #5646 PR 2: the same for an invoice and a sent estimate (RLS: whoever sees the document); no table yet → none
+  const docRows = await every<Row>("doc_opens", "id, invoice_id, estimate_id, member_id, channel, opened_at, outcome").catch(() => [] as Row[]);
+  const docOpens = docRows.map((r) => ({
+    id: String(r.id), docType: r.invoice_id ? ("invoice" as const) : ("estimate" as const), docId: String(r.invoice_id ?? r.estimate_id),
+    memberId: String(r.member_id), channel: r.channel as "sms" | "email" | "call", openedAt: String(r.opened_at), ...(r.outcome ? { outcome: r.outcome as OpenOutcome } : {}),
+  }));
   const leadOpens = openRows.map((r) => ({
     id: String(r.id), leadId: String(r.lead_id), memberId: String(r.member_id), channel: r.channel as OpenChannel, openedAt: String(r.opened_at),
     ...(r.contact_id ? { contactId: String(r.contact_id) } : {}), ...(r.body ? { body: String(r.body) } : {}), ...(r.remind ? { remind: true } : {}),
@@ -1181,6 +1187,7 @@ export async function loadCompanyDB(companyId: string, userId: string, /** the m
     prefs,
     attentionSnoozes,
     leadOpens,
+    docOpens,
     pushPrefs,
     location,
     visitPoints,

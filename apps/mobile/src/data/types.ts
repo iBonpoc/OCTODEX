@@ -712,6 +712,20 @@ export interface LeadOpen {
   remind?: boolean;
 }
 
+/** #5646 PR 2 (public.doc_opens): a reminder of an invoice or a sent estimate whose window was opened */
+export type DocType = "invoice" | "estimate";
+export type OpenOutcome = "sent" | "later" | "talked" | "no_answer" | "other";
+export interface DocOpen {
+  id: ID;
+  docType: DocType;
+  docId: ID;
+  memberId: ID;
+  channel: Exclude<OpenChannel, "marketplace">;
+  openedAt: string;
+  /** what the author said of it; absent — not decided */
+  outcome?: OpenOutcome;
+}
+
 /** awaiting_countersign: the client signed remotely, an employee has not signed for the company yet (docs/specs/07 §4, S8b) */
 export const ESTIMATE_STATUSES = ["draft", "sent", "awaiting_countersign", "approved", "declined"] as const;
 export type EstimateStatus = (typeof ESTIMATE_STATUSES)[number];
@@ -1605,6 +1619,7 @@ export interface DB {
   attentionSnoozes?: AttentionSnooze[];
   /** #5646: what was opened for a lead and not yet confirmed (public.lead_opens); absent — none */
   leadOpens?: LeadOpen[];
+  docOpens?: DocOpen[];
   /** step 18 P4b: my push switches by group here (absent in old saved data → the defaults) */
   pushPrefs?: PushPrefs;
   /** wave 7б-2: my location consent here (absent in old saved data → off) */

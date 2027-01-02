@@ -192,6 +192,8 @@ import {
   type MessageInput,
   type LeadTouchKind,
   type LeadOpen,
+  type DocOpen,
+  type DocType,
   type OpenChannel,
   type LeadInterest,
   type CustomerStatus,
@@ -336,6 +338,9 @@ const isOpenLeadStatus = (s: LeadStatus) => s !== "won" && s !== "lost" && s !==
 /** #5318: why the drafts are left as they are: not the office; an older server; the need cannot be told now (the estimate has no chosen
  *  option, a module's data is not here); the job is done */
 export type DraftsRefusal = "role" | "old_server" | "need_unknown" | "job_closed" | "not_chosen";
+/** #5646: a reminder confirmed after its window was only opened — the opening's id and time */
+type Confirmed = { id: ID; at: string };
+
 interface StoreCtx {
   db: DB;
   mode: Mode;
@@ -522,9 +527,15 @@ interface StoreCtx {
   /** a reminder went to the client: starts the "lost or wait?" countdown */
   markReminded: (id: ID) => Undo;
   /** S20 (wave 8): «Напомнить» about an invoice — an outgoing SMS / email in the client's feed, linked to the invoice */
-  remindInvoice: (invoiceId: ID, channel: "sms" | "email" | "call") => Undo;
+  remindInvoice: (invoiceId: ID, channel: "sms" | "email" | "call", confirmed?: Confirmed) => Undo;
+  /** #5646 PR 2: a reminder's window was opened — nothing says it went; returns the opening's id ("" — no such document) */
+  openDoc: (docType: DocType, docId: ID, channel: DocOpen["channel"]) => ID;
+  /** the window did not open, or «Нет, не отправил» */
+  dropDocOpen: (openId: ID) => void;
+  /** «Уже отправил»: the reminder with the opening's id and time; «Вернуть» asks again */
+  confirmDocOpen: (openId: ID) => Undo;
   /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
-  remindEstimate: (estimateId: ID, channel: "sms" | "email") => Undo;
+  remindEstimate: (estimateId: ID, channel: "sms" | "email", confirmed?: Confirmed) => Undo;
   /** answer "wait" to "lost or wait?": ask again in N days */
   waitMore: (id: ID, days: number) => Undo;
   updateLead: (id: ID, patch: LeadPatch) => Undo;
@@ -2649,6 +2660,33 @@ export function StoreProvider({
     if (o) mutate("lead.openRemove", (d) => ({ ...d, leadOpens: (d.leadOpens ?? []).filter((x) => x.id !== openId) }), { k: "lead.openRemove", id: openId, leadId: o.leadId });
   };
 
+  // #5646 PR 2: also the confirmation of an opening writes these
+  const remindInvoice: StoreCtx["remindInvoice"] = (invoiceId, channel, confirmed) => {
+        const inv = dbRef.current.invoices.find((i) => i.id === invoiceId);
+        if (!inv) return NO_UNDO;
+        const activityId = confirmed?.id ?? uid();
+        const at = confirmed?.at ?? new Date().toISOString();
+        const said = confirmed ? new Date().toISOString() : undefined;
+        return mutate(
+          "invoice.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: { ...reminderMeta(invoiceId, channel), ...(said ? { confirmed_at: said } : {}) }, at, actorId: d.me }, ...d.activities] }),
+          { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at, confirmedAt: said },
+        );
+      };
+  const remindEstimate: StoreCtx["remindEstimate"] = (estimateId, channel, confirmed) => {
+        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
+        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
+        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
+        const activityId = confirmed?.id ?? uid();
+        const at = confirmed?.at ?? new Date().toISOString();
+        const said = confirmed ? new Date().toISOString() : undefined;
+        return mutate(
+          "estimate.remind",
+          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1", ...(said ? { confirmed_at: said } : {}) }, at, actorId: d.me }, ...d.activities] }),
+          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at, confirmedAt: said },
+        );
+      };
+
   /** #1112: the prospect client + property a lead's estimate would get — built, not written (the ids given keep a draft's) */
   const leadProspect = (l: Lead, ids: { customerId: ID; contactId: ID; propertyId: ID }, d: DB) => ({
     customer: { id: ids.customerId, number: modeRef.current === "demo" ? nextClientNumber(d) : undefined, name: l.name, phone: l.phone, email: l.email, sourceId: l.sourceId, balanceCents: 0, status: "prospect", createdAt: new Date().toISOString(), people: clientPeopleFromLead(l, ids.contactId) } as Customer,
@@ -3471,6 +3509,25 @@ export function StoreProvider({
       callResult: (id, outcome) => touchLead(id, { kind: "call", call: { outcome } }),
       openContact,
       dropOpen,
+      openDoc: (docType, docId, channel) => {
+        const d0 = dbRef.current;
+        if (!(docType === "invoice" ? d0.invoices : d0.estimates).some((x) => x.id === docId)) return "";
+        const o: DocOpen = { id: uid(), docType, docId, memberId: d0.me, channel, openedAt: new Date().toISOString() };
+        mutate("doc.open", (d) => ({ ...d, docOpens: [...(d.docOpens ?? []), o] }), { k: "doc.open", id: o.id, docType, docId, channel, at: o.openedAt });
+        return o.id;
+      },
+      dropDocOpen: (openId) => {
+        if (dbRef.current.docOpens?.some((x) => x.id === openId)) mutate("doc.openRemove", (d) => ({ ...d, docOpens: (d.docOpens ?? []).filter((x) => x.id !== openId) }), { k: "doc.openRemove", id: openId });
+      },
+      confirmDocOpen: (openId) => {
+        const o = dbRef.current.docOpens?.find((x) => x.id === openId);
+        if (!o || dbRef.current.activities.some((a) => a.id === openId)) return NO_UNDO;
+        const confirmed = { id: o.id, at: o.openedAt };
+        const done = o.docType === "invoice" ? remindInvoice(o.docId, o.channel, confirmed) : o.channel === "call" ? NO_UNDO : remindEstimate(o.docId, o.channel, confirmed);
+        if (done === NO_UNDO) return done;
+        const said = mutate("doc.openResolve", (d) => ({ ...d, docOpens: (d.docOpens ?? []).map((x) => (x.id === openId ? { ...x, outcome: "sent" as const } : x)) }), { k: "doc.openResolve", id: openId, outcome: "sent" });
+        return undoTogether([done, said]);
+      },
       confirmOpen: (openId, outcome) => {
         const o = dbRef.current.leadOpens?.find((x) => x.id === openId);
         // already confirmed (a second phone, «История»): nothing more
@@ -3492,29 +3549,8 @@ export function StoreProvider({
       snoozeLead: (id, until, reason) => patchLead(id, { snoozedUntil: until, snoozeReason: reason?.trim() || undefined }),
       unsnoozeLead: (id) => patchLead(id, { snoozedUntil: undefined, snoozeReason: undefined }),
       markReminded: (id) => patchLead(id, { remindedAt: new Date().toISOString(), askAgainAt: undefined }),
-      remindInvoice: (invoiceId, channel) => {
-        const inv = dbRef.current.invoices.find((i) => i.id === invoiceId);
-        if (!inv) return NO_UNDO;
-        const activityId = uid();
-        const at = new Date().toISOString();
-        return mutate(
-          "invoice.remind",
-          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: inv.customerId, kind: channel, direction: "out", meta: reminderMeta(invoiceId, channel), at, actorId: d.me }, ...d.activities] }),
-          { k: "invoice.remind", activityId, customerId: inv.customerId, invoiceId, channel, at },
-        );
-      },
-      remindEstimate: (estimateId, channel) => {
-        const e = dbRef.current.estimates.find((x) => x.id === estimateId);
-        // only a sent one is reminded (a draft is sent, an answered one is not asked again); a tech never sends (#1113)
-        if (!e || e.status !== "sent" || role === "tech") return NO_UNDO;
-        const activityId = uid();
-        const at = new Date().toISOString();
-        return mutate(
-          "estimate.remind",
-          (d) => ({ ...d, activities: [{ id: activityId, subjectType: "customer", subjectId: e.customerId, kind: channel, direction: "out", meta: { estimateId, reminder: "1" }, at, actorId: d.me }, ...d.activities] }),
-          { k: "estimate.remind", activityId, customerId: e.customerId, estimateId, channel, at },
-        );
-      },
+      remindInvoice,
+      remindEstimate,
       waitMore: (id, days) => patchLead(id, { askAgainAt: new Date(Date.now() + days * 86_400_000).toISOString() }),
       updateLead: (id, patch) => {
         const l0 = dbRef.current.leads.find((x) => x.id === id);

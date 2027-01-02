@@ -1,8 +1,8 @@
 /** #5646 PR 2: «открыл окно» — не «отправил», for a reminder of an invoice or of an estimate already sent. */
 import { describe, expect, it } from "vitest";
 import { makeSeed } from "../src/data/seed";
-import type { Activity, DB, Estimate, Invoice } from "../src/data/types";
-import { pendingDocOpen, type DocOpen } from "../src/features/comms/docAsk";
+import type { Activity, DB, DocOpen, Estimate, Invoice } from "../src/data/types";
+import { pendingDocOpen } from "../src/features/comms/docAsk";
 
 const T = (h: number) => `2026-11-04T${String(h).padStart(2, "0")}:00:00.000Z`;
 const seed = makeSeed();
@@ -10,11 +10,12 @@ const inv: Invoice = { ...seed.invoices[0]!, id: "I", sentAt: T(5), totalCents: 
 const est: Estimate = { ...seed.estimates[0]!, id: "E", status: "sent", sentAt: T(5) };
 const open = (o: Partial<DocOpen> = {}): DocOpen => ({ id: "o1", docType: "invoice", docId: "I", memberId: "me", channel: "sms", openedAt: T(10), ...o });
 const act = (a: Partial<Activity>): Activity => ({ id: "a1", subjectType: "customer", subjectId: inv.customerId, kind: "sms", at: T(11), actorId: "me", direction: "out", meta: { invoiceId: "I" }, ...a });
-type D = Pick<DB, "invoices" | "estimates" | "activities" | "attentionSnoozes"> & { docOpens?: DocOpen[] };
+type D = Pick<DB, "invoices" | "estimates" | "activities" | "attentionSnoozes" | "docOpens">;
 const db = (p: Partial<D> = {}): D => ({ invoices: [inv], estimates: [est], activities: [], attentionSnoozes: [], docOpens: [open()], ...p });
 const ask = (p: Partial<D> = {}) => pendingDocOpen(db(p), "invoice", "I", "me")?.id;
 
 describe("pendingDocOpen", () => {
+  it("said already on another phone (outcome) — no question", () => expect(ask({ docOpens: [open({ outcome: "sent" })] })).toBeUndefined());
   it("hangs after an opening", () => expect(ask()).toBe("o1"));
   it("the event with the opening's id answers it", () => expect(ask({ activities: [act({ id: "o1", at: T(10) })] })).toBeUndefined());
   it("a later reminder of this document by anyone answers it; of another document does not", () => {

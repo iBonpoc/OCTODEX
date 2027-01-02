@@ -449,7 +449,7 @@ function cardOf(item: OwnedItem, error: string, now: number, who: Owner | null, 
  * #787: the device's own writes the person did not make as an edit (where they are, a notice read, a snoozed item, a
  * «client notified» mark, a push switch, a lead's contact time) — a refusal of these is no card: nothing they typed is lost
  */
-export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "lead.open", "lead.openRemove", "visit.notified", "me.pushKind", "me.locale"]);
+export const QUIET_REJECTED: ReadonlySet<Op["k"]> = new Set<Op["k"]>(["me.location", "notice.read", "attention.snooze", "lead.open", "lead.openRemove", "doc.open", "doc.openRemove", "doc.openResolve", "visit.notified", "me.pushKind", "me.locale"]);
 /** a lead's contact time is quiet; the call's outcome or a note the person wrote is not (review №4) */
 const quiet = (op: Op): boolean => QUIET_REJECTED.has(op.k) || (op.k === "lead.touch" && !op.outcome && !op.note);
 /** #5432: the page of a record of «Корзина» */
@@ -500,6 +500,7 @@ export function changeHref(op: Op): string {
     case "estimate.save": case "estimate.send": case "estimate.sign": case "estimate.countersign": case "estimate.revoke": case "estimate.decline":
     case "estimate.reopen": case "estimate.category": case "estimate.approve": case "estimate.deposit":
       return `/estimate/${op.id}`;
+    case "doc.open": return op.docType === "invoice" ? `/invoice/${op.docId}` : `/estimate/${op.docId}`;
     case "estimate.remind": return `/estimate/${op.estimateId}`;
     case "invoice.remind": return `/invoice/${op.invoiceId}`;
     case "property.update": case "property.gate": return `/property/${op.id}`;

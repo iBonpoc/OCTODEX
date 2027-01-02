@@ -282,8 +282,11 @@ export type Op =
   | { k: "lead.openRemove"; id: string; leadId: string }
   | { k: "activity.message"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; channel: "sms" | "email"; text: string; contactId?: string }
   | { k: "activity.call"; activityId: string; subjectType: "customer" | "job"; subjectId: string; at: string; outcome: CallOutcome; contactId?: string; durationMin?: number; note?: string; direction?: "in" }
-  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email" | "call"; at: string }
-  | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string }
+  | { k: "invoice.remind"; activityId: string; customerId: string; invoiceId: string; channel: "sms" | "email" | "call"; at: string; confirmedAt?: string }
+  | { k: "estimate.remind"; activityId: string; customerId: string; estimateId: string; channel: "sms" | "email"; at: string; confirmedAt?: string }
+  | { k: "doc.open"; id: string; docType: "invoice" | "estimate"; docId: string; channel: "sms" | "email" | "call"; at: string }
+  | { k: "doc.openRemove"; id: string }
+  | { k: "doc.openResolve"; id: string; outcome: "sent" | "later" | "talked" | "no_answer" | "other" | null }
   | { k: "lead.close"; leadId: string; status: "lost" | "declined"; reason: string; text?: string; activityId: string; from: string }
   | { k: "lead.reopen"; leadId: string; activityId: string; from: string }
   | { k: "lead.assign"; leadId: string; userId: string; activityId: string }
@@ -1168,11 +1171,18 @@ export async function applyOp(op: Op, companyId: string, userId: string, later: 
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: op.subjectType, subject_id: op.subjectId, kind: "call", ...callCols(op) }));
     case "invoice.remind":
       // S20 (wave 8): a reminder is an outgoing event in the client's feed, linked to the invoice by meta (no migration: check and RLS allow it)
-      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: reminderMeta(op.invoiceId, op.channel) }));
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { ...reminderMeta(op.invoiceId, op.channel), ...(op.confirmedAt ? { confirmed_at: op.confirmedAt } : {}) } }));
     case "estimate.remind":
       // #2802: «Напомнить» of a sent estimate — the same outgoing event in the client's feed, linked to the estimate by meta (no
       // migration: the activities check and RLS take it as the invoice's); «Без ответа N дн» counts from it (features/estimateRemind.ts)
-      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { estimateId: op.estimateId, reminder: "1" } }));
+      return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "customer", subject_id: op.customerId, kind: op.channel, direction: "out", at: op.at, meta: { estimateId: op.estimateId, reminder: "1", ...(op.confirmedAt ? { confirmed_at: op.confirmedAt } : {}) } }));
+    // #5646 PR 2: «only a window was opened» of a document; the server sets the author and the time of the answer
+    case "doc.open":
+      return run(ins("doc_opens", { id: op.id, company_id: c, invoice_id: op.docType === "invoice" ? op.docId : null, estimate_id: op.docType === "estimate" ? op.docId : null, channel: op.channel, opened_at: op.at }));
+    case "doc.openRemove":
+      return run(supabase.from("doc_opens").delete().eq("id", op.id).eq("company_id", c));
+    case "doc.openResolve":
+      return run(supabase.from("doc_opens").update({ outcome: op.outcome }).eq("id", op.id).eq("company_id", c));
     case "lead.close":
       await run(supabase.from("leads").update({ status: op.status, lost_reason: op.reason, lost_reason_text: op.text ?? null }).eq("id", op.leadId));
       return run(ins("activities", { id: op.activityId, company_id: c, subject_type: "lead", subject_id: op.leadId, kind: "status", meta: { from: op.from, to: op.status, reason: op.reason } }));
