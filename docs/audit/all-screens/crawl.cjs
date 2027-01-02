@@ -2,6 +2,7 @@
  * Автоматический обход демо-приложения: нажимает всё нажимаемое от каждого раздела и снимает новые экраны и окна.
  * Сборка: cd apps/mobile && npx expo export -p web
  *   node docs/audit/all-screens/crawl.cjs [--minutes=9.5] [--workers=2]   # куском; повторный запуск продолжает
+ *   node docs/audit/all-screens/crawl.cjs --role=tech|dispatcher          # после владельца: только отличия мастера / офиса
  *   node docs/audit/all-screens/crawl.cjs --report                        # map.csv, coverage.md, inventory-match.csv
  * Итог — crawl/ (снимки NNNN.png, map.csv, coverage.md, inventory-match.csv). Состояние — crawl/state.json.
  * Опись для сверки читается из git: origin/claude/5151-inventory:docs/audit/one-look/*.csv

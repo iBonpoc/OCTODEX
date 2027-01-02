@@ -4723,3 +4723,67 @@
 офис,270,/lead/:id?tab=estimates,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,уже снятое состояние,dispatcher-0267.png,3,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi / окно Linda Alvarez)
 офис,271,/lead/:id?tab=files,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,уже снятое состояние,dispatcher-0267.png,3,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi)
 офис,274,/lead/:id · Клиент звонил — не взяли > Клиент звонил — не взяли,Удалить,lead-act-delete,293,/triage,новое состояние,,3,glavnaya,ведёт в другое место (у владельца: /today)
+офис,310,/estimate/:id,"Drywall patch, up to 2×2 ft, 1 ea × $180.00, $180.00",,319,/estimate/new,новое состояние,dispatcher-0319.png,2,glavnaya,"только у роли: Отправлена · сохранено вс, # дек.. Демо · данные только на э"
+офис,318,/estimate/:id · Отправить клиенту,Как увидит клиент,send-look-look,323,/estimate/:id · Как увидит клиент,новое состояние,dispatcher-0323.png,3,glavnaya,только у роли: Deep clean after work
+офис,321,/estimate/:id · Client signs here,Done,,321,/estimate/:id · Client signs here,ничего не изменилось,,4,glavnaya,ведёт в другое место (у владельца: /estimate/:id)
+офис,323,/estimate/:id · Как увидит клиент,"Debris haul-away (pickup load), 1 flat × $150.00, $150.00",,326,/estimate/:id · Как увидит клиент,новое состояние,dispatcher-0326.png,4,glavnaya,только у роли: Deep clean after work
+офис,323,/estimate/:id · Как увидит клиент,"Deep clean after work, Optional extras, 1 room × $90.00, + $90.00",,327,/estimate/:id · Как увидит клиент,новое состояние,dispatcher-0327.png,4,glavnaya,только у роли: Deep clean after work
+офис,1,/triage,Поиск,hdr-search,329,/search,новое состояние,dispatcher-0329.png,1,glavnaya,нет: Назад: Главная; только у роли: Назад: Требует действия
+офис,1,/triage,Уведомления: новых 2,home-bell,330,/notifications,новое состояние,dispatcher-0330.png,1,glavnaya,нет: Назад: Главная; только у роли: Назад: Требует действия
+офис,2,/plan,Главная,tab-home,1,/triage,уже снятое состояние,,1,kalendar,ведёт в другое место (у владельца: /today)
+офис,3,/leads?tab=leads,Ещё действия,,361,/leads?tab=leads · Выбрать > Выбрать,новое состояние,dispatcher-0361.png,1,lidy,нет: Настройки лидов
+офис,388,/job/:id?tab=money,Раскрыть,job-head-toggle,393,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0393.png,3,raboty,только у роли: David Kim
+офис,388,/job/:id?tab=money,"Выезды, 1",job-screen-sections-visits,394,/job/:id?tab=visits,новое состояние,dispatcher-0394.png,3,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,388,/job/:id?tab=money,Файлы,job-screen-sections-files,395,/job/:id?tab=files,новое состояние,dispatcher-0395.png,3,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,388,/job/:id?tab=money,История,job-screen-sections-history,396,/job/:id?tab=history,новое состояние,dispatcher-0396.png,3,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,388,/job/:id?tab=money,Заказ,,398,/job/plan,новое состояние,dispatcher-0398.png,3,raboty,только у роли: Назад: Работа
+офис,388,/job/:id?tab=money,Расход по чеку,job-add-expense-btn,399,/expense/new,новое состояние,dispatcher-0399.png,3,raboty,только у роли: Назад: Работа
+офис,393,/job/:id?tab=money · Контакты и адрес,David Kim,related-customer,405,/client/:id,новое состояние,dispatcher-0405.png,4,raboty,только у роли: Назад: Работа
+офис,394,/job/:id?tab=visits,Ниже · Защитить пол и мебель,chk-edit-0-down,410,/job/:id?tab=visits,новое состояние,dispatcher-0410.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,394,/job/:id?tab=visits,"Согласовать объём работ с клиентом, обязательный · из «Каждый выезд на работу»",chk-edit-1-open,411,/job/:id?tab=visits · Пункт чек-листа,новое состояние,dispatcher-0411.png,4,raboty,"нет: Обязательный, Убрать пункт"
+офис,394,/job/:id?tab=visits,Ниже · Согласовать объём работ с клиентом,chk-edit-1-down,412,/job/:id?tab=visits,новое состояние,dispatcher-0412.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,394,/job/:id?tab=visits,Ниже · Убрать рабочее место,chk-edit-2-down,413,/job/:id?tab=visits,новое состояние,dispatcher-0413.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,394,/job/:id?tab=visits,Обязательный,chk-extra-required,414,/job/:id?tab=visits,новое состояние,dispatcher-0414.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,394,/job/:id?tab=visits,Ещё действия,,259,/job/:id · Принять оплату > Принять оплату,уже снятое состояние,,4,raboty,ведёт в другое место (у владельца: окно Вид: линия работы > Вид: линия работы)
+офис,394,/job/:id?tab=visits,Выезжаю,job-next-start,416,/job/:id?tab=visits,новое состояние (открыть sms:8185550187?body=Hi%20David!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%201%3A30%),dispatcher-0416.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,395,/job/:id?tab=files,Выезжаю,job-next-start,417,/job/:id?tab=files,новое состояние (открыть sms:8185550187?body=Hi%20David!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%201%3A30%),dispatcher-0417.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,396,/job/:id?tab=history,Заметки,filter-lane-note,418,/job/:id?tab=history,новое состояние,dispatcher-0418.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,396,/job/:id?tab=history,Действия,filter-lane-action,419,/job/:id?tab=history,новое состояние,dispatcher-0419.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,396,/job/:id?tab=history,Звонки,filter-lane-call,420,/job/:id?tab=history,новое состояние,dispatcher-0420.png,4,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,396,/job/:id?tab=history,Выезжаю,job-next-start,421,/job/:id?tab=history,новое состояние (открыть sms:8185550187?body=Hi%20David!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%201%3A30%),dispatcher-0421.png,4,raboty,"только у роли: Справка: N + N, Открыть, В пути, сб, # янв., Создать от работы: N + N, SMS: David Kim"
+офис,406,/job/:id?tab=money · Тип работы,Установка,job-type-options-jt-install,428,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0428.png,5,raboty,только у роли: David Kim
+офис,406,/job/:id?tab=money · Тип работы,Обслуживание,job-type-options-jt-service,429,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0429.png,5,raboty,только у роли: David Kim
+офис,406,/job/:id?tab=money · Тип работы,Гарантия,job-type-options-jt-warranty,430,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0430.png,5,raboty,только у роли: David Kim
+офис,406,/job/:id?tab=money · Тип работы,Другое,job-type-options-jt-other,431,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0431.png,5,raboty,только у роли: David Kim
+офис,406,/job/:id?tab=money · Тип работы,Не указан,job-type-options-__none,432,/job/:id?tab=money · Контакты и адрес,новое состояние,dispatcher-0432.png,5,raboty,только у роли: David Kim
+офис,409,/job/:id?tab=visits · Пункт чек-листа,Убрать пункт,,438,/job/:id?tab=visits,новое состояние,dispatcher-0438.png,5,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,422,/job/:id?tab=money · Записать звонок,Клиент звонил — не взяли,,439,/job/:id?tab=money · Записать звонок,новое состояние,dispatcher-0439.png,5,raboty,"нет: Поговорили, Не ответил, Автоответчик, Длительность −#, Длительность +#"
+офис,437,/job/:id?tab=visits · Пункт чек-листа,Сохранить,,443,/job/:id?tab=visits,новое состояние,dispatcher-0443.png,6,raboty,"только у роли: Справка: N + N, Открыть, Создать от работы: N + N, SMS: David Kim"
+офис,6,/more,Alex Petrov · Диспетчер,more-profile,447,/settings/profile,новое состояние,dispatcher-0447.png,1,eshche,"только у роли: Роль, Диспетчер"
+офис,6,/more,Настройки компании,more-company,456,/company,новое состояние,dispatcher-0456.png,1,eshche,нет: Продолжить настройку
+офис,9,/auth/sign-in,Я принимаю Условия использования и Политику конфиденциальности,legal-agree,466,/auth/sign-in,новое состояние,dispatcher-0466.png,2,glavnaya,только у роли: Назад: Требует действия
+офис,9,/auth/sign-in,Посмотреть без входа,auth-demo,1,/triage,уже снятое состояние,,2,glavnaya,ведёт в другое место (у владельца: /today)
+офис,9,/auth/sign-in,Войти с паролем,auth-use-password,469,/auth/sign-in,новое состояние,dispatcher-0469.png,2,glavnaya,только у роли: Назад: Требует действия
+офис,308,/invoice/:id,Напомнить,invoice-remind-row,480,/invoice/:id · Напомнить клиенту,новое состояние,dispatcher-0480.png,2,glavnaya,нет: Заполнить способы оплаты
+офис,308,/invoice/:id,Ещё действия,,481,/invoice/:id · Отправить по SMS > Отправить по SMS,новое состояние,dispatcher-0481.png,2,glavnaya,нет: Аннулировать…
+офис,333,/plan · Январь,Рабочие часы и окно прибытия,,501,/company/schedule,новое состояние,dispatcher-0501.png,2,kalendar,нет: Сохранить
+офис,458,/auth/sign-in,Назад: Деньги,hdr-back,7,/estimates,уже снятое состояние,,2,smety,ведёт в другое место (у владельца: /invoice)
+офис,458,/auth/sign-in,Деньги,hdr-parent,7,/estimates,уже снятое состояние,,2,smety,ведёт в другое место (у владельца: /invoice)
+офис,18,/estimate/new,"Sarah Mitchell, 1420 Oak Grove Ave, Pasadena",est-client-card,542,/client/:id,новое состояние,dispatcher-0542.png,3,gutters,только у роли: Все сметы · #
+офис,18,/estimate/new,Действия с разделом,,544,/estimate/new · Переименовать > Переименовать,новое состояние,dispatcher-0544.png,3,gutters,"нет: Переименовать, Добавить подраздел, Удалить раздел; только у роли: Переименовать, Удалить раздел, Вернуть"
+офис,18,/estimate/new,"Gutter · 5″ · K-Style · Aluminum · 0.027″ · White, $108.08, Прибыль $14.00 (13%)",est-line-cc1db2da-8041-4cc3-9a21-c2ac15d03e5f,545,/estimate/new,новое состояние,dispatcher-0545.png,3,gutters,"только у роли: Перетащить, Перетащить"
+офис,501,/company/schedule,Назад: Январь,hdr-back,2,/plan,уже снятое состояние,,3,kalendar,ведёт в другое место (у владельца: окно Сохранить изменения?)
+офис,398,/job/plan,"Garbage disposal 3/4 HP, Заказать 1 ea",mat-row-cat-disposal-unit,583,/job/plan · Garbage disposal 3/4 HP,новое состояние,dispatcher-0583.png,4,raboty,такого экрана или окна у владельца не снято
+офис,398,/job/plan,"Supply lines and fittings, Заказать 1 set",mat-row-cat-supply-lines,584,/job/plan · Supply lines and fittings,новое состояние,dispatcher-0584.png,4,raboty,такого экрана или окна у владельца не снято
+офис,398,/job/plan,Сделать заказы (1),mat-make,585,/job/plan,новое состояние,dispatcher-0585.png,4,raboty,только у роли: Назад: Работа
+офис,583,/job/plan · Garbage disposal 3/4 HP,"Со склада, Своё, не заказываем. Остатки пока не списываются",mat-choice-own,594,/job/plan · Garbage disposal 3/4 HP,новое состояние,dispatcher-0594.png,5,raboty,такого экрана или окна у владельца не снято
+офис,583,/job/plan · Garbage disposal 3/4 HP,"Не заказывать, Поставщику не отправим. Работа и смета не меняются",mat-choice-skip,595,/job/plan · Garbage disposal 3/4 HP,новое состояние,dispatcher-0595.png,5,raboty,такого экрана или окна у владельца не снято
+офис,584,/job/plan · Supply lines and fittings,"Со склада, Своё, не заказываем. Остатки пока не списываются",mat-choice-own,596,/job/plan · Supply lines and fittings,новое состояние,dispatcher-0596.png,5,raboty,такого экрана или окна у владельца не снято
+офис,584,/job/plan · Supply lines and fittings,"Не заказывать, Поставщику не отправим. Работа и смета не меняются",mat-choice-skip,597,/job/plan · Supply lines and fittings,новое состояние,dispatcher-0597.png,5,raboty,такого экрана или окна у владельца не снято
+офис,585,/job/plan,Черновик,mat-group-draft-sup-abc,598,/purchase-order/:id,новое состояние,dispatcher-0598.png,5,raboty,"только у роли: Kitchen faucet + garbage disposal, Supply lines and fittings"
+офис,136,/invoice/:id,Раскрыть,invoice-head-toggle,599,/invoice/:id · Контакты и адреса,новое состояние,dispatcher-0599.png,6,gutters,"только у роли: Sarah Mitchell, Смета N-#"
+офис,598,/purchase-order/:id,Самовывоз,,607,/purchase-order/:id,новое состояние,dispatcher-0607.png,6,raboty,"только у роли: Kitchen faucet + garbage disposal, Supply lines and fittings"
+офис,598,/purchase-order/:id,Garbage disposal 3/4 HP,po-line-0-open,608,/purchase-order/:id · Garbage disposal 3/4 HP,новое состояние,dispatcher-0608.png,6,raboty,такого экрана или окна у владельца не снято
+офис,598,/purchase-order/:id,Убрать позицию,,609,/purchase-order/:id,новое состояние,dispatcher-0609.png,6,raboty,"только у роли: Kitchen faucet + garbage disposal, Supply lines and fittings"
+офис,598,/purchase-order/:id,Supply lines and fittings,po-line-1-open,610,/purchase-order/:id · Supply lines and fittings,новое состояние,dispatcher-0610.png,6,raboty,такого экрана или окна у владельца не снято
+офис,598,/purchase-order/:id,Добавить позицию,,611,/purchase-order/:id · Из каталога,новое состояние,dispatcher-0611.png,6,raboty,только у роли: Вернуть
