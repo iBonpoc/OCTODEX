@@ -1,0 +1,210 @@
+вид,файл,строка,зона,экран_или_окно,компонент,вариант_размер,общий_свой,токены,числа_руками,надпись,осмотрено,снимок
+шапки,app/(tabs)/clients.tsx,161,экраны,/clients,ListScreen,separate=true,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/leads.tsx,229,экраны,/leads,ListScreen,separate=true,общий (src/ui),,,«Лиды»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/more.tsx,98,экраны,/more,Screen,по умолчанию,общий (src/ui),,,«Ещё»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/plan.tsx,133,экраны,/plan,CalendarScreen,по умолчанию,общий (src/ui),,,«Календарь»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/today.tsx,297,экраны,/today,OverviewScreen,по умолчанию,общий (src/ui),,,«Главная»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/triage.tsx,152,экраны,/triage,Screen,по умолчанию,общий (src/ui),,,«Требует действия»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/(tabs)/visits.tsx,137,экраны,/visits,OverviewScreen,по умолчанию,общий (src/ui),,,«Главная»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/+not-found.tsx,10,экраны,/+not-found,Screen,по умолчанию,общий (src/ui),,,«Страницы нет»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/callback.tsx,62,экраны,/auth/callback,Screen,по умолчанию,общий (src/ui),,,«Вход в GoRix»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/company.tsx,47,экраны,/auth/company,Screen,по умолчанию,общий (src/ui),,,«Ваша компания»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/invite.tsx,75,экраны,/auth/invite,Screen,по умолчанию,общий (src/ui),,,«Приглашение в команду»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/invite.tsx,80,экраны,/auth/invite,Screen,по умолчанию,общий (src/ui),,,«Приглашение в команду»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/sign-in.tsx,278,экраны,/auth/sign-in,Screen,по умолчанию,общий (src/ui),,,«Вход в GoRix»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/terms.tsx,28,экраны,/auth/terms,Screen,по умолчанию,общий (src/ui),,,«Условия изменились» / «Условия»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/auth/trade.tsx,45,экраны,/auth/trade,Screen,по умолчанию,общий (src/ui),,,«Чем вы занимаетесь?»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/catalog/[id].tsx,181,экраны,/catalog/[id],Screen,по умолчанию,общий (src/ui),,,«Позиция каталога»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/catalog/[id].tsx,187,экраны,/catalog/[id],EditorScreen,big=true,общий (src/ui),,,«Позиция каталога» / «Новая позиция»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/catalog/index.tsx,90,экраны,/catalog,Screen,по умолчанию,общий (src/ui),,,«Каталог»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/change-order/[id].tsx,70,экраны,/change-order/[id],Screen,по умолчанию,общий (src/ui),,,«Изменение заказа»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/change-order/[id].tsx,183,экраны,/change-order/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/[id].tsx,35,экраны,/client/[id],Screen,по умолчанию,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/[id].tsx,44,экраны,/client/[id],Screen,по умолчанию,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/[id].tsx,55,экраны,/client/[id],Screen,по умолчанию,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/edit.tsx,106,экраны,/client/edit,Screen,по умолчанию,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/edit.tsx,206,экраны,/client/edit,EditorScreen,по умолчанию,общий (src/ui),,,«Новый клиент» / «Данные клиента»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/files/[id].tsx,33,экраны,/client/files/[id],Screen,по умолчанию,общий (src/ui),,,«Фото и файлы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/import.tsx,122,экраны,/client/import,Screen,по умолчанию,общий (src/ui),,,«Импорт из CSV»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/import.tsx,252,экраны,/client/import,Screen,по умолчанию,общий (src/ui),,,«Импорт из CSV»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/imports.tsx,53,экраны,/client/imports,Screen,по умолчанию,общий (src/ui),,,«Импорты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/client/imports.tsx,76,экраны,/client/imports,Screen,по умолчанию,общий (src/ui),,,«Импорты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/[section].tsx,130,экраны,/company/[section],Screen,по умолчанию,общий (src/ui),,,«Настройки компании»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/[section].tsx,206,экраны,/company/[section],Screen,по умолчанию,общий (src/ui),,,t(stepTitle(step)),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/checklist/[id].tsx,42,экраны,/company/checklist/[id],Screen,по умолчанию,общий (src/ui),,,«Шаблон»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/checklist/[id].tsx,108,экраны,/company/checklist/[id],Screen,по умолчанию,общий (src/ui),,,«Новый шаблон» / «Шаблон»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/checklists.tsx,87,экраны,/company/checklists,Screen,по умолчанию,общий (src/ui),,,«Чек-листы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/index.tsx,23,экраны,/company,Screen,по умолчанию,общий (src/ui),,,«Настройки компании»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/index.tsx,30,экраны,/company,Screen,по умолчанию,общий (src/ui),,,«Настройки компании»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/intake.tsx,75,экраны,/company/intake,Screen,по умолчанию,общий (src/ui),,,«Приём заявок»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/intake.tsx,109,экраны,/company/intake,Screen,по умолчанию,общий (src/ui),,,«Приём заявок»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/leads.tsx,34,экраны,/company/leads,Screen,по умолчанию,общий (src/ui),,,«Лиды»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/leads.tsx,59,экраны,/company/leads,Screen,по умолчанию,общий (src/ui),,,«Лиды»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/modules.tsx,26,экраны,/company/modules,Screen,по умолчанию,общий (src/ui),,,«Модули»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/modules.tsx,54,экраны,/company/modules,Screen,по умолчанию,общий (src/ui),,,«Модули»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/modules/[key].tsx,36,экраны,/company/modules/[key],Screen,по умолчанию,общий (src/ui),,,«Модули»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/modules/[key].tsx,83,экраны,/company/modules/[key],ModulePage,"status={ status: v.status, label: t(v.label, { n: v.n ?? 0 }) }",общий (src/ui),,,name,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/payments.tsx,60,экраны,/company/payments,Screen,по умолчанию,общий (src/ui),,,«Онлайн-оплата»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/payments.tsx,90,экраны,/company/payments,Screen,по умолчанию,общий (src/ui),,,«Онлайн-оплата»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/schedule.tsx,50,экраны,/company/schedule,Screen,по умолчанию,общий (src/ui),,,«Расписание»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/company/schedule.tsx,75,экраны,/company/schedule,Screen,по умолчанию,общий (src/ui),,,«Расписание»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/credit-note/[id].tsx,47,экраны,/credit-note/[id],Screen,по умолчанию,общий (src/ui),,,«Возврат клиенту»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/credit-note/[id].tsx,89,экраны,/credit-note/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/estimate/[id].tsx,19,экраны,/estimate/[id],Screen,по умолчанию,общий (src/ui),,,«Смета»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/estimate/[id].tsx,26,экраны,/estimate/[id],Screen,по умолчанию,общий (src/ui),,,«Смета»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/estimate/signature.tsx,31,экраны,/estimate/signature,Screen,по умолчанию,общий (src/ui),,,«Моя подпись»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/estimate/templates.tsx,115,экраны,/estimate/templates,Screen,по умолчанию,общий (src/ui),,,«Шаблоны смет»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/estimates.tsx,51,экраны,/estimates,ListScreen,separate=true,общий (src/ui),,,«Деньги»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/expense/[id].tsx,45,экраны,/expense/[id],Screen,по умолчанию,общий (src/ui),,,«Расход»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/expense/[id].tsx,112,экраны,/expense/[id],EditorScreen,по умолчанию,общий (src/ui),,,«Расход»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/expense/new.tsx,90,экраны,/expense/new,Screen,по умолчанию,общий (src/ui),,,«Расход по чеку»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/expense/new.tsx,96,экраны,/expense/new,Screen,по умолчанию,общий (src/ui),,,«Расход по чеку»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/f/[token].tsx,69,"клиенту (страницы, PDF)",/f/[token],Screen,по умолчанию,общий (src/ui),,,«Заявка на расчёт»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/f/[token].tsx,125,"клиенту (страницы, PDF)",/f/[token],Screen,по умолчанию,общий (src/ui),,,«Заявка на расчёт»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/f/[token].tsx,161,"клиенту (страницы, PDF)",/f/[token],Screen,по умолчанию,общий (src/ui),,,«Заявка на расчёт»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/figures/[metric].tsx,44,экраны,/figures/[metric],Screen,по умолчанию,общий (src/ui),,,t(TITLE[f]),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/help.tsx,27,экраны,/help,Screen,по умолчанию,общий (src/ui),,,«Помощь и поддержка»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/invoice/[id].tsx,28,экраны,/invoice/[id],Screen,по умолчанию,общий (src/ui),,,«Счёт»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/invoice/[id].tsx,35,экраны,/invoice/[id],Screen,по умолчанию,общий (src/ui),,,«Счёт»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/invoice/[id].tsx,42,экраны,/invoice/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/invoice/index.tsx,167,экраны,/invoice,Screen,по умолчанию,общий (src/ui),,,«Деньги»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/invoice/index.tsx,173,экраны,/invoice,ListScreen,separate=true,общий (src/ui),,,«Деньги»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/[id].tsx,212,экраны,/job/[id],Screen,по умолчанию,общий (src/ui),,,«Работы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/[id].tsx,219,экраны,/job/[id],Screen,по умолчанию,общий (src/ui),,,«Работы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/[id].tsx,226,экраны,/job/[id],Screen,по умолчанию,общий (src/ui),,,j.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/[id].tsx,531,экраны,/job/[id],HeadSummary,по умолчанию,общий (src/ui),,,«Осталось получить»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/[id].tsx,912,экраны,/job/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/new.tsx,102,экраны,/job/new,Screen,по умолчанию,общий (src/ui),,,«Новая работа»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/new.tsx,185,экраны,/job/new,Screen,по умолчанию,общий (src/ui),,,«Новая работа»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/plan.tsx,41,экраны,/job/plan,Screen,по умолчанию,общий (src/ui),,,«Материалы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/plan.tsx,162,экраны,/job/plan,EditorScreen,big=true,общий (src/ui),,,«Материалы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/schedule.tsx,41,экраны,/job/schedule,Screen,по умолчанию,общий (src/ui),,,«Запланировать работу»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/schedule.tsx,49,экраны,/job/schedule,Screen,по умолчанию,общий (src/ui),,,«Запланировать работу»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/schedule.tsx,57,экраны,/job/schedule,Screen,по умолчанию,общий (src/ui),,,«Запланировать работу»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/job/schedule.tsx,74,экраны,/job/schedule,Screen,по умолчанию,общий (src/ui),,,«Запланировать работу»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/jobs.tsx,141,экраны,/jobs,Screen,по умолчанию,общий (src/ui),,,«Работы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/lead/[id].tsx,21,экраны,/lead/[id],Screen,по умолчанию,общий (src/ui),,,«Лид»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/lead/new.tsx,155,экраны,/lead/new,EditorScreen,по умолчанию,общий (src/ui),,,«Новый лид»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/legal/[doc].tsx,25,экраны,/legal/[doc],Screen,по умолчанию,общий (src/ui),,,«Документы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/legal/[doc].tsx,31,экраны,/legal/[doc],Screen,по умолчанию,общий (src/ui),,,t(`legal.${doc}.title`),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/messages/[key].tsx,26,экраны,/messages/[key],Screen,по умолчанию,общий (src/ui),,,«Переписка»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/module/[key]/[screen].tsx,21,экраны,/module/[key]/[screen],Screen,по умолчанию,общий (src/ui),,,«Модули»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/money.tsx,80,экраны,/money,Screen,по умолчанию,общий (src/ui),,,«Расходы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/notifications.tsx,21,экраны,/notifications,Screen,по умолчанию,общий (src/ui),,,«Уведомления»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/p/[token].tsx,173,"клиенту (страницы, PDF)",/p/[token],Screen,по умолчанию,общий (src/ui),,,«Документ»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/p/[token].tsx,184,"клиенту (страницы, PDF)",/p/[token],Screen,по умолчанию,общий (src/ui),,,«Документ»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/p/[token].tsx,200,"клиенту (страницы, PDF)",/p/[token],Screen,по умолчанию,общий (src/ui),,,p.data.company.name || APP_NAME,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/p/[token].tsx,528,"клиенту (страницы, PDF)",/p/[token],Screen,по умолчанию,общий (src/ui),,,company,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/p/[token].tsx,556,"клиенту (страницы, PDF)",/p/[token],Screen,по умолчанию,общий (src/ui),,,company,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/payments/index.tsx,48,экраны,/payments,Screen,по умолчанию,общий (src/ui),,,«Деньги»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/payments/index.tsx,95,экраны,/payments,ListScreen,separate=true,общий (src/ui),,,«Деньги»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/property/[id].tsx,69,экраны,/property/[id],Screen,по умолчанию,общий (src/ui),,,«Объект»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/property/[id].tsx,76,экраны,/property/[id],Screen,по умолчанию,общий (src/ui),,,«Объект»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/property/[id].tsx,97,экраны,/property/[id],Screen,по умолчанию,общий (src/ui),,,t(propertyRowLabel(sec)),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/property/[id].tsx,255,экраны,/property/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/purchase-order/[id].tsx,164,экраны,/purchase-order/[id],Screen,по умолчанию,общий (src/ui),,,«Заказ поставщику»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/purchase-order/[id].tsx,464,экраны,/purchase-order/[id],Screen,по умолчанию,общий (src/ui),,,title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/purchase-orders/index.tsx,89,экраны,/purchase-orders,Screen,по умолчанию,общий (src/ui),,,«Закупки и поставщики»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/purchase-orders/index.tsx,162,экраны,/purchase-orders,Screen,по умолчанию,общий (src/ui),,,«Закупки и поставщики»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/receipt/[id].tsx,49,экраны,/receipt/[id],Screen,по умолчанию,общий (src/ui),,,«Квитанция»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/receipt/[id].tsx,105,экраны,/receipt/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/reports/[id].tsx,34,экраны,/reports/[id],Screen,по умолчанию,общий (src/ui),,,«Отчёты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/reports/[id].tsx,185,экраны,/reports/[id],Screen,по умолчанию,общий (src/ui),,,t(TITLE[r]),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/reports/index.tsx,21,экраны,/reports,Screen,по умолчанию,общий (src/ui),,,«Отчёты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/reports/index.tsx,65,экраны,/reports,Screen,по умолчанию,общий (src/ui),,,«Отчёты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/search.tsx,97,экраны,/search,ListScreen,по умолчанию,общий (src/ui),,,«Поиск»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/delete-account.tsx,133,экраны,/settings/delete-account,Screen,по умолчанию,общий (src/ui),,,«Удалить учётную запись»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/design-system/[section].tsx,39,витрина,/settings/design-system/[section],Screen,по умолчанию,общий (src/ui),,,«Страницы нет»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/design-system/[section].tsx,48,витрина,/settings/design-system/[section],Screen,по умолчанию,общий (src/ui),,,t(s.title),разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/design-system/index.tsx,32,витрина,/settings/design-system,Screen,по умолчанию,общий (src/ui),,,«Страницы нет»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/design-system/index.tsx,37,витрина,/settings/design-system,Screen,по умолчанию,общий (src/ui),,,«Дизайн-система»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/profile.tsx,53,экраны,/settings/profile,Screen,по умолчанию,общий (src/ui),,,«Профиль и настройки»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/settings/trash.tsx,66,экраны,/settings/trash,ListScreen,separate=true,общий (src/ui),,,«Корзина»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/suppliers/[id].tsx,120,экраны,/suppliers/[id],Screen,по умолчанию,общий (src/ui),,,«Поставщик»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/suppliers/[id].tsx,129,экраны,/suppliers/[id],Screen,по умолчанию,общий (src/ui),,,«Поставщик» / «Новый поставщик»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/tasks.tsx,86,экраны,/tasks,ListScreen,separate=true,общий (src/ui),,,«Задачи»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/team.tsx,131,экраны,/team,Screen,по умолчанию,общий (src/ui),,,«Команда»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/visit/[id].tsx,159,экраны,/visit/[id],Screen,по умолчанию,общий (src/ui),,,«Выезд»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/visit/[id].tsx,167,экраны,/visit/[id],Screen,по умолчанию,общий (src/ui),,,«Выезд»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,app/visit/[id].tsx,557,экраны,/visit/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/changeOrder/ChangeOrderPortal.tsx,116,экраны,/p/[token],Screen,по умолчанию,общий (src/ui),,,«Изменение заказа»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/changeOrder/ChangeOrderPortal.tsx,342,экраны,/p/[token],Screen,по умолчанию,общий (src/ui),,,«Изменение заказа»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/client/ClientCard.tsx,404,экраны,/client/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/client/ClientSections.tsx,392,экраны,/client/[id] /client/files/[id] /clients (+6),HeadSummary,по умолчанию,общий (src/ui),,,label,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/comms/CommsScreen.tsx,47,экраны,/messages,Screen,по умолчанию,общий (src/ui),,,«Сообщения»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/comms/MessagesScreen.tsx,24,экраны,/messages,Screen,по умолчанию,общий (src/ui),,,«Сообщения»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/estimate/ClientView.tsx,77,"клиенту (страницы, PDF)",/estimate/[id] /estimate/new /estimates,ViewScreen,"sub=t(""est.client.viewSub"", { lang: t(`est.sheet.lang.${data.lan",общий (src/ui),,,«Как увидит клиент»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/estimate/EstimateBuilder.tsx,125,экраны,/estimate/new,Screen,по умолчанию,общий (src/ui),,,«Новая смета»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/estimate/EstimateBuilder.tsx,129,экраны,/estimate/new,Screen,по умолчанию,общий (src/ui),,,«Новая смета»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/estimate/EstimateBuilder.tsx,2158,экраны,/estimate/new,Screen,по умолчанию,общий (src/ui),,,«Шаблон сметы» / «Смета» / «Новая смета»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/EstimateCard.tsx,506,экраны,/estimate/[id] /estimates,HeadSummary,по умолчанию,общий (src/ui),,,«Осталось получить»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/EstimateCard.tsx,521,экраны,/estimate/[id] /estimates,HeadSummary,по умолчанию,общий (src/ui),,,«Депозит»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/EstimateCard.tsx,529,экраны,/estimate/[id] /estimates,HeadSummary,по умолчанию,общий (src/ui),,,«Сумма сметы»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/EstimateCard.tsx,684,экраны,/estimate/[id] /estimates,ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/invoice/InvoiceCard.tsx,295,экраны,/invoice /invoice/[id],HeadSummary,по умолчанию,общий (src/ui),,,«К оплате» / «Оплачено полностью»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/invoice/InvoiceCard.tsx,520,экраны,/invoice /invoice/[id],ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/lead/LeadCard.tsx,591,экраны,/lead/[id] /leads,ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsLists.tsx,61,витрина,без адреса: features/showcase/PartsLists.tsx,HeaderIcons,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,78,витрина,без адреса: features/showcase/PartsObject.tsx,ObjectHeader,"status={ name: ""bad"", label: t(""ds.proto.owes""), onPress: said(t(""d",общий (src/ui),,,NAME,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,119,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,«К оплате»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,138,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,«{job} · осталось получить»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,153,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,«Новая цена»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,161,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,«Итого»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,171,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,«Итого»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,173,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,175,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsObject.tsx,182,витрина,без адреса: features/showcase/PartsObject.tsx,HeadSummary,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,69,витрина,без адреса: features/showcase/PartsTemplates.tsx,OverviewScreen,по умолчанию,общий (src/ui),,,«Главная»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,99,витрина,без адреса: features/showcase/PartsTemplates.tsx,ListScreen,по умолчанию,общий (src/ui),,,«Клиенты»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,137,витрина,без адреса: features/showcase/PartsTemplates.tsx,ListScreen,по умолчанию,общий (src/ui),,,«Должны»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,150,витрина,без адреса: features/showcase/PartsTemplates.tsx,ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,196,витрина,без адреса: features/showcase/PartsTemplates.tsx,EditorScreen,по умолчанию,общий (src/ui),,,«Новый клиент»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,214,витрина,без адреса: features/showcase/PartsTemplates.tsx,GuideScreen,по умолчанию,общий (src/ui),,,«Thumbtack»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,217,витрина,без адреса: features/showcase/PartsTemplates.tsx,ViewScreen,"sub=t(""est.client.viewSub"", { lang: t(""est.sheet.lang.en"") })",общий (src/ui),,,«Как увидит клиент»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,224,витрина,без адреса: features/showcase/PartsTemplates.tsx,CalendarScreen,по умолчанию,общий (src/ui),,,«Календарь»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/PartsTemplates.tsx,250,витрина,без адреса: features/showcase/PartsTemplates.tsx,ModulePage,"status=st === ""on"" ? { status: ""info"", label: t(""mod.st.trial"", { n",общий (src/ui),,,«Roofing»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/showcase/ThemeSwitch.tsx,40,витрина,без адреса: features/showcase/ThemeSwitch.tsx,HeaderButton,по умолчанию,общий (src/ui),,,«Включить тему: {name}» / «Светлая» / «Тёмная»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/ThumbtackScreen.tsx,220,экраны,/company/intake/[provider],GuideScreen,по умолчанию,общий (src/ui),,,«Thumbtack»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,features/ThumbtackScreen.tsx,442,экраны,/company/intake/[provider],GuideScreen,по умолчанию,общий (src/ui),,,«Thumbtack»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/bench/BenchScreen.tsx,200,модуль Gutters,без адреса: modules/gutters/bench/BenchScreen.tsx,Screen,по умолчанию,общий (src/ui),,,«Проверка скорости холста»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/draw/DrawScreen.tsx,3194,модуль Gutters,без адреса: modules/gutters/draw/DrawScreen.tsx,Stack.Screen,по умолчанию,системный (expo-router),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/list/MeasurementsScreen.tsx,163,модуль Gutters,без адреса: modules/gutters/list/MeasurementsScreen.tsx,Screen,по умолчанию,общий (src/ui),,,«Gutters»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/list/NewScreen.tsx,96,модуль Gutters,без адреса: modules/gutters/list/NewScreen.tsx,Screen,по умолчанию,общий (src/ui),,,«Новый замер»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/list/StartScreen.tsx,36,модуль Gutters,без адреса: modules/gutters/list/StartScreen.tsx,Screen,по умолчанию,общий (src/ui),,,«Замер gutter»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/prices/PricesScreen.tsx,246,модуль Gutters,без адреса: modules/gutters/prices/PricesScreen.tsx,Screen,по умолчанию,общий (src/ui),,,"t(k(""title""))",разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/settings/SettingsScreen.tsx,33,модуль Gutters,без адреса: modules/gutters/settings/SettingsScreen.tsx,Screen,по умолчанию,общий (src/ui),,,"t(k(""title""))",разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/settings/useGutterSettings.tsx,271,модуль Gutters,без адреса: modules/gutters/settings/useGutterSettings.tsx,Screen,по умолчанию,общий (src/ui),,,title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/view/MeasurementObject.tsx,84,модуль Gutters,без адреса: modules/gutters/view/MeasurementObject.tsx,ObjectScreen,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/view/ViewScreen.tsx,97,модуль Gutters,без адреса: modules/gutters/view/ViewScreen.tsx,Screen,по умолчанию,общий (src/ui),,,«Просмотр замера»,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,modules/gutters/view/ViewScreen.tsx,541,модуль Gutters,без адреса: modules/gutters/view/ViewScreen.tsx,CardHead,по умолчанию,свой (modules/gutters/view/CardHead.tsx),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,nav/Fab.tsx,134,оболочка,/_layout /more /today (+2),HeaderButton,по умолчанию,общий (src/ui),,,label,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,nav/HeaderIcons.tsx,21,оболочка,/today /triage /visits,HeaderButton,по умолчанию,общий (src/ui),,,a.a11y,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,nav/HomeHeader.tsx,28,оболочка,оболочка (навигация),HeaderIcon,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,nav/RootStack.tsx,16,оболочка,/_layout,Stack,по умолчанию,системный (expo-router),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/headerIcon.tsx,68,src/ui,"общий компонент (везде, где вызван)",HeaderButton,по умолчанию,общий (src/ui),,,action.a11y,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/surfaces.tsx,849,src/ui,"общий компонент (везде, где вызван)",HeaderIcon,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/surfaces.tsx,969,src/ui,"общий компонент (везде, где вызван)",HomeHeader,по умолчанию,общий (nav),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/CalendarScreen.tsx,137,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=root,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/CalendarScreen.tsx,144,src/ui,"общий компонент (везде, где вызван)",HeaderIcons,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/CalendarScreen.tsx,154,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,month.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/EditorScreen.tsx,87,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=editor,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/EditorScreen.tsx,91,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/GuideScreen.tsx,56,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=object,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/GuideScreen.tsx,61,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ListScreen.tsx,179,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,"kind=p.back ? ""object"" : ""root""",общий (src/ui),,,title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ListScreen.tsx,186,src/ui,"общий компонент (везде, где вызван)",HeaderIcons,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ListScreen.tsx,203,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ModulePage.tsx,100,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=object sub=p.subtitle ? { line1: p.subtitle } : undefined,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ModulePage.tsx,105,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,p.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ObjectScreen.tsx,193,src/ui,"общий компонент (везде, где вызван)",ObjectHeader,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ObjectScreen.tsx,209,src/ui,"общий компонент (везде, где вызван)",ObjectHeader,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ObjectScreen.tsx,261,src/ui,"общий компонент (везде, где вызван)",HeaderIcons,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ObjectScreen.tsx,270,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,p.header.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/ObjectScreen.tsx,294,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=object sub=head.sub,общий (src/ui),,,p.header.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/OverviewScreen.tsx,134,src/ui,"общий компонент (везде, где вызван)",TemplateFrame,kind=root,общий (src/ui),,,head.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/OverviewScreen.tsx,142,src/ui,"общий компонент (везде, где вызван)",HeaderIcons,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/OverviewScreen.tsx,151,src/ui,"общий компонент (везде, где вызван)",Screen,по умолчанию,общий (src/ui),,,head.title,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/parts.tsx,27,src/ui,"общий компонент (везде, где вызван) · окно: Sheet «Задача» / «Новая задача»",HeaderButton,по умолчанию,общий (src/ui),,,a11y,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/parts.tsx,51,src/ui,"общий компонент (везде, где вызван)",HeaderIcon,по умолчанию,общий (src/ui),,,,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/screenHeader.tsx,248,src/ui,"общий компонент (везде, где вызван)",HeaderButton,по умолчанию,общий (src/ui),,,label,разбор кода,нет: по экранам снимков в репозитории нет
+шапки,ui/templates/screenHeader.tsx,253,src/ui,"общий компонент (везде, где вызван)",HeaderButton,по умолчанию,общий (src/ui),,,label,разбор кода,нет: по экранам снимков в репозитории нет

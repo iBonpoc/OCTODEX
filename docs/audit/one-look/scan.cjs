@@ -80,11 +80,19 @@ ctx.variants = (title, rows, groupBy, variantOf) => {
 for (const d of ctx.diff) fs.writeFileSync(path.join(OUT, d.file), d.text(ctx));
 
 // ---------- полнота ----------
+const MANAGER = {
+  "окна <Sheet": [157, "2 лишних — упоминания <Sheet в комментарии ui/heldSheet.ts:28–29; настоящих окон 155"],
+  "кнопки <Button": [397, ""], "<IconButton": [67, ""], "Pressable": [8, ""], "TextInput": [2, ""],
+  "поля *Field": [317, "у меня все теги на «Field», в том числе SelectField, DateField и свои поля (список ниже); какие 317 считал руководитель, по числу не восстановить"],
+  "<Banner": [68, "настоящих элементов 66 (независимый поиск сходится); два других в коде не нашёл"],
+  "файлы-адреса в app/ (без _layout)": [83, ""],
+};
 const bad = ctx.checks.filter((c) => c.lost.length || c.extra.length);
 const report = ["# Полнота описи (считает сам скрипт)", "", "«В описи» — строки разбора кода (AST). «В тексте» — независимый поиск по тексту без комментариев. Разница без объяснения — ошибка скрипта (код выхода 1).", "",
   "| что | в описи | в тексте | в описи без витрины | не найдено в описи | лишнее | объяснено |", "|---|---:|---:|---:|---:|---:|---:|",
   ...ctx.checks.map((c) => `| ${c.name} | ${c.ast} | ${c.text} | ${c.astNoShow} | ${c.lost.length} | ${c.extra.length} | ${c.why.length} |`),
   ...ctx.checks.filter((c) => c.why.length || c.lost.length || c.extra.length).flatMap((c) => ["", "## " + c.name, ...c.lost.map((k) => "- НЕ НАЙДЕНО: " + k), ...c.extra.map((k) => "- ЛИШНЕЕ: " + k), ...c.why.map((k) => "- " + k)])];
+if (ctx.control) report.push("", "## Сверка с контрольными числами руководителя (main 07319288f, без витрины)", "", "| что | в описи | у руководителя | разница |", "|---|---:|---:|---|", ...Object.entries(ctx.control).map(([k, v]) => { const m = MANAGER[k]; return `| ${k} | ${v} | ${m ? m[0] : ""} | ${m && m[0] !== v ? m[1] : m ? "сходится" : ""} |`; }), "", "Поля по именам (без витрины): " + ctx.fieldNames);
 fs.writeFileSync(path.join(OUT, "ПОЛНОТА.md"), report.join("\n") + "\n");
 console.log(ctx.checks.map((c) => `${c.name}: ${c.ast}/${c.text} (без витрины ${c.astNoShow})${c.lost.length || c.extra.length ? "  НЕ СХОДИТСЯ −" + c.lost.length + " +" + c.extra.length : ""}`).join("\n"));
 for (const c of bad) console.log(c.name, "lost:", c.lost.slice(0, 8), "extra:", c.extra.slice(0, 8));
