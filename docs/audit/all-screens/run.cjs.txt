@@ -1,0 +1,38 @@
+const fs = require("node:fs"); const path = require("node:path");
+const { chromium } = require("/home/user/octodex/node_modules/playwright");
+const { serveDist } = require("/home/user/octodex/apps/mobile/e2e/serve.cjs");
+const routes = require("./routes.cjs");
+const OUT = "/home/user/scratch_shots/out"; fs.mkdirSync(OUT, { recursive: true });
+(async () => {
+  const srv = await serveDist("/home/user/octodex/apps/mobile/dist");
+  const browser = await chromium.launch();
+  const rows = [];
+  const W = Number(process.env.WIDTH || 390); const THEMES = (process.env.THEMES || "dark,light").split(","); const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null; for (const theme of THEMES) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: W === 390 ? 844 : 900 }, locale: "en-US", reducedMotion: "reduce" });
+    await ctx.addInitScript((t) => {
+      if (localStorage.getItem("octo.lang.v1")) return;
+      localStorage.setItem("octo.lang.v1", '"ru"'); localStorage.setItem("octo.role.v1", '"director"');
+      localStorage.setItem("octo.theme.v1", JSON.stringify(t)); localStorage.setItem("octo.devMode.v1", "true");
+      localStorage.setItem("octo.e2e.moduleDemo.v1", '"off"');
+      localStorage.setItem("octo.hints.v1", JSON.stringify(["today","company","clients","estimate-builder","inbox","triage","money","jobs","team","catalog","plan","visits"]));
+    }, theme);
+    for (const [group, route, name] of routes.filter((r) => !ONLY || ONLY.includes(r[2]))) {
+      const page = await ctx.newPage(); const errs = [];
+      page.on("pageerror", (e) => errs.push(e.message));
+      let status = "снято";
+      try {
+        await page.goto(srv.base + route); await page.waitForTimeout(2200);
+        const body = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+        await page.screenshot({ path: path.join(OUT, `${name}-${W}-${theme}.png`) });
+        const final = new URL(page.url()).pathname;
+        const notFound = /не найден|Такого документа нет|не найдено/i.test(body);
+        rows.push([group, route, `${name}-${W}-${theme}.png`, theme, status, final, errs.length ? "ошибка страницы: " + errs[0].slice(0, 80) : "", notFound ? "состояние «не найдено»" : ""].join("\t"));
+      } catch (e) { rows.push([group, route, "", theme, "не снято", "", e.message.split("\n")[0].slice(0, 120), ""].join("\t")); }
+      await page.close();
+    }
+    await ctx.close();
+  }
+  fs.writeFileSync(path.join(OUT, `rows-${W}.tsv`), rows.join("\n") + "\n");
+  console.log("done", rows.length, "rows");
+  await browser.close(); srv.close();
+})().catch((e) => { console.error("FAIL", e); process.exit(1); });

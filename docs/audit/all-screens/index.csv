@@ -1,0 +1,622 @@
+адрес или файл:строка,группа,снимок,отметка,причина / примечание
+/module/gutters/bench,gutters,gutters-bench-1280-dark.png,снято,
+/module/gutters/bench,gutters,gutters-bench-390-dark.png,снято,
+/module/gutters/bench,gutters,gutters-bench-390-light.png,снято,
+/module/gutters/bench,gutters,gutters-bench-820-dark.png,снято,
+/module/gutters/draw,gutters,gutters-draw-1280-dark.png,снято,
+/module/gutters/draw,gutters,gutters-draw-390-dark.png,снято,
+/module/gutters/draw,gutters,gutters-draw-390-light.png,снято,
+/module/gutters/draw,gutters,gutters-draw-820-dark.png,снято,
+/module/gutters/list,gutters,gutters-list-1280-dark.png,снято,
+/module/gutters/list,gutters,gutters-list-390-dark.png,снято,
+/module/gutters/list,gutters,gutters-list-390-light.png,снято,
+/module/gutters/list,gutters,gutters-list-820-dark.png,снято,
+/module/gutters/measurements,gutters,gutters-measurements-1280-dark.png,снято,
+/module/gutters/measurements,gutters,gutters-measurements-390-dark.png,снято,
+/module/gutters/measurements,gutters,gutters-measurements-390-light.png,снято,
+/module/gutters/measurements,gutters,gutters-measurements-820-dark.png,снято,
+/auth/callback,вход,auth-callback-1280-dark.png,снято,
+/auth/callback,вход,auth-callback-390-dark.png,снято,
+/auth/callback,вход,auth-callback-390-light.png,снято,
+/auth/callback,вход,auth-callback-820-dark.png,снято,
+/auth/company,вход,auth-company-1280-dark.png,снято,
+/auth/company,вход,auth-company-390-dark.png,снято,
+/auth/company,вход,auth-company-390-light.png,снято,
+/auth/company,вход,auth-company-820-dark.png,снято,
+/auth/invite?token=zzz-no-token,вход,auth-invite-no-token-1280-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/auth/invite?token=zzz-no-token,вход,auth-invite-no-token-390-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/auth/invite?token=zzz-no-token,вход,auth-invite-no-token-390-light.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/auth/invite?token=zzz-no-token,вход,auth-invite-no-token-820-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/auth/sign-in,вход,auth-sign-in-1280-dark.png,снято,
+/auth/sign-in,вход,auth-sign-in-390-dark.png,снято,
+/auth/sign-in,вход,auth-sign-in-390-light.png,снято,
+/auth/sign-in,вход,auth-sign-in-820-dark.png,снято,
+/auth/terms,вход,auth-terms-1280-dark.png,снято,
+/auth/terms,вход,auth-terms-390-dark.png,снято,
+/auth/terms,вход,auth-terms-390-light.png,снято,
+/auth/terms,вход,auth-terms-820-dark.png,снято,
+/auth/trade,вход,auth-trade-1280-dark.png,снято,
+/auth/trade,вход,auth-trade-390-dark.png,снято,
+/auth/trade,вход,auth-trade-390-light.png,снято,
+/auth/trade,вход,auth-trade-820-dark.png,снято,
+/help,вход,help-1280-dark.png,снято,
+/help,вход,help-390-dark.png,снято,
+/help,вход,help-390-light.png,снято,
+/help,вход,help-820-dark.png,снято,
+/legal/privacy,вход,legal-privacy-1280-dark.png,снято,
+/legal/privacy,вход,legal-privacy-390-dark.png,снято,
+/legal/privacy,вход,legal-privacy-390-light.png,снято,
+/legal/privacy,вход,legal-privacy-820-dark.png,снято,
+/legal/terms,вход,legal-terms-1280-dark.png,снято,
+/legal/terms,вход,legal-terms-390-dark.png,снято,
+/legal/terms,вход,legal-terms-390-light.png,снято,
+/legal/terms,вход,legal-terms-820-dark.png,снято,
+/legal/zzz,вход,legal-missing-1280-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/legal/zzz,вход,legal-missing-390-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/legal/zzz,вход,legal-missing-390-light.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/legal/zzz,вход,legal-missing-820-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/catalog,записи,catalog-1280-dark.png,снято,
+/catalog,записи,catalog-390-dark.png,снято,
+/catalog,записи,catalog-390-light.png,снято,
+/catalog,записи,catalog-820-dark.png,снято,
+/catalog/cat-haul,записи,catalog-haul-1280-dark.png,снято,
+/catalog/cat-haul,записи,catalog-haul-390-dark.png,снято,
+/catalog/cat-haul,записи,catalog-haul-390-light.png,снято,
+/catalog/cat-haul,записи,catalog-haul-820-dark.png,снято,
+/change-order/co-demo-1,записи,change-order-co1-1280-dark.png,снято,
+/change-order/co-demo-1,записи,change-order-co1-390-dark.png,снято,
+/change-order/co-demo-1,записи,change-order-co1-390-light.png,снято,
+/change-order/co-demo-1,записи,change-order-co1-820-dark.png,снято,
+/client/c1,записи,client-c1-1280-dark.png,снято,
+/client/c1,записи,client-c1-390-dark.png,снято,
+/client/c1,записи,client-c1-390-light.png,снято,
+/client/c1,записи,client-c1-820-dark.png,снято,
+/client/edit,записи,client-edit-1280-dark.png,снято,
+/client/edit,записи,client-edit-390-dark.png,снято,
+/client/edit,записи,client-edit-390-light.png,снято,
+/client/edit,записи,client-edit-820-dark.png,снято,
+/client/files/zzz,записи,client-files-missing-1280-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/client/files/zzz,записи,client-files-missing-390-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/client/files/zzz,записи,client-files-missing-390-light.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/client/files/zzz,записи,client-files-missing-820-dark.png,снято,состояние «не найдено» — в демо нет такой записи или ссылки
+/client/import,записи,client-import-1280-dark.png,снято,
+/client/import,записи,client-import-390-dark.png,снято,
+/client/import,записи,client-import-390-light.png,снято,
+/client/import,записи,client-import-820-dark.png,снято,
+/client/imports,записи,client-imports-1280-dark.png,снято,
+/client/imports,записи,client-imports-390-dark.png,снято,
+/client/imports,записи,client-imports-390-light.png,снято,
+/client/imports,записи,client-imports-820-dark.png,снято,
+/credit-note/cn-demo-1,записи,credit-note-cn1-1280-dark.png,снято,
+/credit-note/cn-demo-1,записи,credit-note-cn1-390-dark.png,снято,
+/credit-note/cn-demo-1,записи,credit-note-cn1-390-light.png,снято,
+/credit-note/cn-demo-1,записи,credit-note-cn1-820-dark.png,снято,
+/estimate/e6,записи,estimate-e6-1280-dark.png,снято,
+/estimate/e6,записи,estimate-e6-390-dark.png,снято,
+/estimate/e6,записи,estimate-e6-390-light.png,снято,
+/estimate/e6,записи,estimate-e6-820-dark.png,снято,
+/estimate/new,записи,estimate-new-1280-dark.png,снято,
+/estimate/new,записи,estimate-new-390-dark.png,снято,
+/estimate/new,записи,estimate-new-390-light.png,снято,
+/estimate/new,записи,estimate-new-820-dark.png,снято,
+/estimate/signature,записи,estimate-signature-1280-dark.png,снято,
+/estimate/signature,записи,estimate-signature-390-dark.png,снято,
+/estimate/signature,записи,estimate-signature-390-light.png,снято,
+/estimate/signature,записи,estimate-signature-820-dark.png,снято,
+/estimate/templates,записи,estimate-templates-1280-dark.png,снято,
+/estimate/templates,записи,estimate-templates-390-dark.png,снято,
+/estimate/templates,записи,estimate-templates-390-light.png,снято,
+/estimate/templates,записи,estimate-templates-820-dark.png,снято,
+/expense/new,записи,expense-new-1280-dark.png,снято,
+/expense/new,записи,expense-new-390-dark.png,снято,
+/expense/new,записи,expense-new-390-light.png,снято,
+/expense/new,записи,expense-new-820-dark.png,снято,
+/expense/x1,записи,expense-x1-1280-dark.png,снято,
+/expense/x1,записи,expense-x1-390-dark.png,снято,
+/expense/x1,записи,expense-x1-390-light.png,снято,
+/expense/x1,записи,expense-x1-820-dark.png,снято,
+/invoice,записи,invoice-index-1280-dark.png,снято,
+/invoice,записи,invoice-index-390-dark.png,снято,
+/invoice,записи,invoice-index-390-light.png,снято,
+/invoice,записи,invoice-index-820-dark.png,снято,
+/invoice/i1,записи,invoice-i1-1280-dark.png,снято,
+/invoice/i1,записи,invoice-i1-390-dark.png,снято,
+/invoice/i1,записи,invoice-i1-390-light.png,снято,
+/invoice/i1,записи,invoice-i1-820-dark.png,снято,
+/job/j1,записи,job-j1-1280-dark.png,снято,
+/job/j1,записи,job-j1-390-dark.png,снято,
+/job/j1,записи,job-j1-390-light.png,снято,
+/job/j1,записи,job-j1-820-dark.png,снято,
+/job/new,записи,job-new-1280-dark.png,снято,
+/job/new,записи,job-new-390-dark.png,снято,
+/job/new,записи,job-new-390-light.png,снято,
+/job/new,записи,job-new-820-dark.png,снято,
+/job/plan?jobId=j1,записи,job-plan-1280-dark.png,снято,
+/job/plan?jobId=j1,записи,job-plan-390-dark.png,снято,
+/job/plan?jobId=j1,записи,job-plan-390-light.png,снято,
+/job/plan?jobId=j1,записи,job-plan-820-dark.png,снято,
+/job/schedule?jobId=j1,записи,job-schedule-1280-dark.png,снято,
+/job/schedule?jobId=j1,записи,job-schedule-390-dark.png,снято,
+/job/schedule?jobId=j1,записи,job-schedule-390-light.png,снято,
+/job/schedule?jobId=j1,записи,job-schedule-820-dark.png,снято,
+/lead/l1,записи,lead-l1-1280-dark.png,снято,
+/lead/l1,записи,lead-l1-390-dark.png,снято,
+/lead/l1,записи,lead-l1-390-light.png,снято,
+/lead/l1,записи,lead-l1-820-dark.png,снято,
+/lead/new,записи,lead-new-1280-dark.png,снято,
+/lead/new,записи,lead-new-390-dark.png,снято,
+/lead/new,записи,lead-new-390-light.png,снято,
+/lead/new,записи,lead-new-820-dark.png,снято,
+/property/p1,записи,property-p1-1280-dark.png,снято,
+/property/p1,записи,property-p1-390-dark.png,снято,
+/property/p1,записи,property-p1-390-light.png,снято,
+/property/p1,записи,property-p1-820-dark.png,снято,
+/purchase-order/po-demo-1,записи,po-po1-1280-dark.png,снято,
+/purchase-order/po-demo-1,записи,po-po1-390-dark.png,снято,
+/purchase-order/po-demo-1,записи,po-po1-390-light.png,снято,
+/purchase-order/po-demo-1,записи,po-po1-820-dark.png,снято,
+/purchase-orders,записи,purchase-orders-1280-dark.png,снято,
+/purchase-orders,записи,purchase-orders-390-dark.png,снято,
+/purchase-orders,записи,purchase-orders-390-light.png,снято,
+/purchase-orders,записи,purchase-orders-820-dark.png,снято,
+/receipt/pay3,записи,receipt-pay3-1280-dark.png,снято,
+/receipt/pay3,записи,receipt-pay3-390-dark.png,снято,
+/receipt/pay3,записи,receipt-pay3-390-light.png,снято,
+/receipt/pay3,записи,receipt-pay3-820-dark.png,снято,
+/visit/v1,записи,visit-v1-1280-dark.png,снято,
+/visit/v1,записи,visit-v1-390-dark.png,снято,
+/visit/v1,записи,visit-v1-390-light.png,снято,
+/visit/v1,записи,visit-v1-820-dark.png,снято,
+/f/zzz-no-token,клиентские,client-form-link-missing-1280-dark.png,снято,
+/f/zzz-no-token,клиентские,client-form-link-missing-390-dark.png,снято,
+/f/zzz-no-token,клиентские,client-form-link-missing-390-light.png,снято,
+/f/zzz-no-token,клиентские,client-form-link-missing-820-dark.png,снято,
+/p/zzz-no-token,клиентские,client-estimate-link-missing-1280-dark.png,снято,
+/p/zzz-no-token,клиентские,client-estimate-link-missing-390-dark.png,снято,
+/p/zzz-no-token,клиентские,client-estimate-link-missing-390-light.png,снято,
+/p/zzz-no-token,клиентские,client-estimate-link-missing-820-dark.png,снято,
+/company,настройки,company-1280-dark.png,снято,
+/company,настройки,company-390-dark.png,снято,
+/company,настройки,company-390-light.png,снято,
+/company,настройки,company-820-dark.png,снято,
+/company/address,настройки,company-section-address-1280-dark.png,снято,
+/company/address,настройки,company-section-address-390-dark.png,снято,
+/company/address,настройки,company-section-address-390-light.png,снято,
+/company/address,настройки,company-section-address-820-dark.png,снято,
+/company/brand,настройки,company-section-brand-1280-dark.png,снято,
+/company/brand,настройки,company-section-brand-390-dark.png,снято,
+/company/brand,настройки,company-section-brand-390-light.png,снято,
+/company/brand,настройки,company-section-brand-820-dark.png,снято,
+/company/checklist/tpl-job,настройки,company-checklist-tpl-job-1280-dark.png,снято,
+/company/checklist/tpl-job,настройки,company-checklist-tpl-job-390-dark.png,снято,
+/company/checklist/tpl-job,настройки,company-checklist-tpl-job-390-light.png,снято,
+/company/checklist/tpl-job,настройки,company-checklist-tpl-job-820-dark.png,снято,
+/company/checklists,настройки,company-checklists-1280-dark.png,снято,
+/company/checklists,настройки,company-checklists-390-dark.png,снято,
+/company/checklists,настройки,company-checklists-390-light.png,снято,
+/company/checklists,настройки,company-checklists-820-dark.png,снято,
+/company/contacts,настройки,company-section-contacts-1280-dark.png,снято,
+/company/contacts,настройки,company-section-contacts-390-dark.png,снято,
+/company/contacts,настройки,company-section-contacts-390-light.png,снято,
+/company/contacts,настройки,company-section-contacts-820-dark.png,снято,
+/company/documents,настройки,company-section-documents-1280-dark.png,снято,
+/company/documents,настройки,company-section-documents-390-dark.png,снято,
+/company/documents,настройки,company-section-documents-390-light.png,снято,
+/company/documents,настройки,company-section-documents-820-dark.png,снято,
+/company/insurance,настройки,company-section-insurance-1280-dark.png,снято,
+/company/insurance,настройки,company-section-insurance-390-dark.png,снято,
+/company/insurance,настройки,company-section-insurance-390-light.png,снято,
+/company/insurance,настройки,company-section-insurance-820-dark.png,снято,
+/company/intake,настройки,company-intake-1280-dark.png,снято,
+/company/intake,настройки,company-intake-390-dark.png,снято,
+/company/intake,настройки,company-intake-390-light.png,снято,
+/company/intake,настройки,company-intake-820-dark.png,снято,
+/company/intake/thumbtack,настройки,company-intake-thumbtack-1280-dark.png,снято,
+/company/intake/thumbtack,настройки,company-intake-thumbtack-390-dark.png,снято,
+/company/intake/thumbtack,настройки,company-intake-thumbtack-390-light.png,снято,
+/company/intake/thumbtack,настройки,company-intake-thumbtack-820-dark.png,снято,
+/company/leads,настройки,company-leads-1280-dark.png,снято,
+/company/leads,настройки,company-leads-390-dark.png,снято,
+/company/leads,настройки,company-leads-390-light.png,снято,
+/company/leads,настройки,company-leads-820-dark.png,снято,
+/company/licenses,настройки,company-section-licenses-1280-dark.png,снято,
+/company/licenses,настройки,company-section-licenses-390-dark.png,снято,
+/company/licenses,настройки,company-section-licenses-390-light.png,снято,
+/company/licenses,настройки,company-section-licenses-820-dark.png,снято,
+/company/modules,настройки,company-modules-1280-dark.png,снято,
+/company/modules,настройки,company-modules-390-dark.png,снято,
+/company/modules,настройки,company-modules-390-light.png,снято,
+/company/modules,настройки,company-modules-820-dark.png,снято,
+/company/modules/gutters,настройки,company-module-gutters-1280-dark.png,снято,
+/company/modules/gutters,настройки,company-module-gutters-390-dark.png,снято,
+/company/modules/gutters,настройки,company-module-gutters-390-light.png,снято,
+/company/modules/gutters,настройки,company-module-gutters-820-dark.png,снято,
+/company/payments,настройки,company-payments-1280-dark.png,снято,
+/company/payments,настройки,company-payments-390-dark.png,снято,
+/company/payments,настройки,company-payments-390-light.png,снято,
+/company/payments,настройки,company-payments-820-dark.png,снято,
+/company/profile,настройки,company-section-profile-1280-dark.png,снято,
+/company/profile,настройки,company-section-profile-390-dark.png,снято,
+/company/profile,настройки,company-section-profile-390-light.png,снято,
+/company/profile,настройки,company-section-profile-820-dark.png,снято,
+/company/schedule,настройки,company-schedule-1280-dark.png,снято,
+/company/schedule,настройки,company-schedule-390-dark.png,снято,
+/company/schedule,настройки,company-schedule-390-light.png,снято,
+/company/schedule,настройки,company-schedule-820-dark.png,снято,
+/company/trades,настройки,company-section-trades-1280-dark.png,снято,
+/company/trades,настройки,company-section-trades-390-dark.png,снято,
+/company/trades,настройки,company-section-trades-390-light.png,снято,
+/company/trades,настройки,company-section-trades-820-dark.png,снято,
+/more,настройки,more-1280-dark.png,снято,
+/more,настройки,more-390-dark.png,снято,
+/more,настройки,more-390-light.png,снято,
+/more,настройки,more-820-dark.png,снято,
+/settings,настройки,settings-1280-dark.png,снято,адрес перенаправлен на /settings/profile
+/settings,настройки,settings-390-dark.png,снято,адрес перенаправлен на /settings/profile
+/settings,настройки,settings-390-light.png,снято,адрес перенаправлен на /settings/profile
+/settings,настройки,settings-820-dark.png,снято,адрес перенаправлен на /settings/profile
+/settings/delete-account,настройки,settings-delete-account-1280-dark.png,снято,
+/settings/delete-account,настройки,settings-delete-account-390-dark.png,снято,
+/settings/delete-account,настройки,settings-delete-account-390-light.png,снято,
+/settings/delete-account,настройки,settings-delete-account-820-dark.png,снято,
+/settings/design-system,настройки,design-system-1280-dark.png,снято,
+/settings/design-system,настройки,design-system-390-dark.png,снято,
+/settings/design-system,настройки,design-system-390-light.png,снято,
+/settings/design-system,настройки,design-system-820-dark.png,снято,
+/settings/design-system/index,настройки,design-system-index-1280-dark.png,снято,адрес перенаправлен на /settings/design-system
+/settings/design-system/index,настройки,design-system-index-390-dark.png,снято,адрес перенаправлен на /settings/design-system
+/settings/design-system/index,настройки,design-system-index-390-light.png,снято,адрес перенаправлен на /settings/design-system
+/settings/design-system/index,настройки,design-system-index-820-dark.png,снято,адрес перенаправлен на /settings/design-system
+/settings/profile,настройки,settings-profile-1280-dark.png,снято,
+/settings/profile,настройки,settings-profile-390-dark.png,снято,
+/settings/profile,настройки,settings-profile-390-light.png,снято,
+/settings/profile,настройки,settings-profile-820-dark.png,снято,
+/zzz-no-such-route,служебные,not-found-1280-dark.png,снято,
+/zzz-no-such-route,служебные,not-found-390-dark.png,снято,
+/zzz-no-such-route,служебные,not-found-390-light.png,снято,
+/zzz-no-such-route,служебные,not-found-820-dark.png,снято,
+/messages/customer,сообщения,messages-customer-1280-dark.png,снято,
+/messages/customer,сообщения,messages-customer-390-dark.png,снято,
+/messages/customer,сообщения,messages-customer-390-light.png,снято,
+/messages/customer,сообщения,messages-customer-820-dark.png,снято,
+/messages/email,сообщения,messages-email-1280-dark.png,снято,
+/messages/email,сообщения,messages-email-390-dark.png,снято,
+/messages/email,сообщения,messages-email-390-light.png,снято,
+/messages/email,сообщения,messages-email-820-dark.png,снято,
+/messages/sms,сообщения,messages-sms-1280-dark.png,снято,
+/messages/sms,сообщения,messages-sms-390-dark.png,снято,
+/messages/sms,сообщения,messages-sms-390-light.png,снято,
+/messages/sms,сообщения,messages-sms-820-dark.png,снято,
+/calls,списки,calls-1280-dark.png,снято,адрес перенаправлен на /messages
+/calls,списки,calls-390-dark.png,снято,адрес перенаправлен на /messages
+/calls,списки,calls-390-light.png,снято,адрес перенаправлен на /messages
+/calls,списки,calls-820-dark.png,снято,адрес перенаправлен на /messages
+/clients,списки,clients-1280-dark.png,снято,
+/clients,списки,clients-390-dark.png,снято,
+/clients,списки,clients-390-light.png,снято,
+/clients,списки,clients-820-dark.png,снято,
+/estimates,списки,estimates-1280-dark.png,снято,
+/estimates,списки,estimates-390-dark.png,снято,
+/estimates,списки,estimates-390-light.png,снято,
+/estimates,списки,estimates-820-dark.png,снято,
+/figures/owed,списки,figures-owed-1280-dark.png,снято,
+/figures/owed,списки,figures-owed-390-dark.png,снято,
+/figures/owed,списки,figures-owed-390-light.png,снято,
+/figures/owed,списки,figures-owed-820-dark.png,снято,
+/figures/signed,списки,figures-signed-1280-dark.png,снято,
+/figures/signed,списки,figures-signed-390-dark.png,снято,
+/figures/signed,списки,figures-signed-390-light.png,снято,
+/figures/signed,списки,figures-signed-820-dark.png,снято,
+/finance,списки,finance-1280-dark.png,снято,адрес перенаправлен на /invoice
+/finance,списки,finance-390-dark.png,снято,адрес перенаправлен на /invoice
+/finance,списки,finance-390-light.png,снято,адрес перенаправлен на /invoice
+/finance,списки,finance-820-dark.png,снято,адрес перенаправлен на /invoice
+/inbox,списки,inbox-1280-dark.png,снято,адрес перенаправлен на /leads
+/inbox,списки,inbox-390-dark.png,снято,адрес перенаправлен на /leads
+/inbox,списки,inbox-390-light.png,снято,адрес перенаправлен на /leads
+/inbox,списки,inbox-820-dark.png,снято,адрес перенаправлен на /leads
+/jobs,списки,jobs-1280-dark.png,снято,
+/jobs,списки,jobs-390-dark.png,снято,
+/jobs,списки,jobs-390-light.png,снято,
+/jobs,списки,jobs-820-dark.png,снято,
+/leads,списки,leads-1280-dark.png,снято,
+/leads,списки,leads-390-dark.png,снято,
+/leads,списки,leads-390-light.png,снято,
+/leads,списки,leads-820-dark.png,снято,
+/messages,списки,messages-1280-dark.png,снято,
+/messages,списки,messages-390-dark.png,снято,
+/messages,списки,messages-390-light.png,снято,
+/messages,списки,messages-820-dark.png,снято,
+/money,списки,money-1280-dark.png,снято,
+/money,списки,money-390-dark.png,снято,
+/money,списки,money-390-light.png,снято,
+/money,списки,money-820-dark.png,снято,
+/notifications,списки,notifications-1280-dark.png,снято,
+/notifications,списки,notifications-390-dark.png,снято,
+/notifications,списки,notifications-390-light.png,снято,
+/notifications,списки,notifications-820-dark.png,снято,
+/payments,списки,payments-1280-dark.png,снято,
+/payments,списки,payments-390-dark.png,снято,
+/payments,списки,payments-390-light.png,снято,
+/payments,списки,payments-820-dark.png,снято,
+/payments/index,списки,payments-index-1280-dark.png,снято,
+/payments/index,списки,payments-index-390-dark.png,снято,
+/payments/index,списки,payments-index-390-light.png,снято,
+/payments/index,списки,payments-index-820-dark.png,снято,
+/plan,списки,plan-1280-dark.png,снято,
+/plan,списки,plan-390-dark.png,снято,
+/plan,списки,plan-390-light.png,снято,
+/plan,списки,plan-820-dark.png,снято,
+/reports,списки,reports-1280-dark.png,снято,
+/reports,списки,reports-390-dark.png,снято,
+/reports,списки,reports-390-light.png,снято,
+/reports,списки,reports-820-dark.png,снято,
+/reports/rpt-cat-total,списки,report-cat-total-1280-dark.png,снято,
+/reports/rpt-cat-total,списки,report-cat-total-390-dark.png,снято,
+/reports/rpt-cat-total,списки,report-cat-total-390-light.png,снято,
+/reports/rpt-cat-total,списки,report-cat-total-820-dark.png,снято,
+/search,списки,search-1280-dark.png,снято,
+/search,списки,search-390-dark.png,снято,
+/search,списки,search-390-light.png,снято,
+/search,списки,search-820-dark.png,снято,
+/settings/trash,списки,settings-trash-1280-dark.png,снято,
+/settings/trash,списки,settings-trash-390-dark.png,снято,
+/settings/trash,списки,settings-trash-390-light.png,снято,
+/settings/trash,списки,settings-trash-820-dark.png,снято,
+/suppliers,списки,suppliers-1280-dark.png,снято,адрес перенаправлен на /purchase-orders
+/suppliers,списки,suppliers-390-dark.png,снято,адрес перенаправлен на /purchase-orders
+/suppliers,списки,suppliers-390-light.png,снято,адрес перенаправлен на /purchase-orders
+/suppliers,списки,suppliers-820-dark.png,снято,адрес перенаправлен на /purchase-orders
+/suppliers/sup-hd,списки,supplier-hd-1280-dark.png,снято,
+/suppliers/sup-hd,списки,supplier-hd-390-dark.png,снято,
+/suppliers/sup-hd,списки,supplier-hd-390-light.png,снято,
+/suppliers/sup-hd,списки,supplier-hd-820-dark.png,снято,
+/tasks,списки,tasks-1280-dark.png,снято,
+/tasks,списки,tasks-390-dark.png,снято,
+/tasks,списки,tasks-390-light.png,снято,
+/tasks,списки,tasks-820-dark.png,снято,
+/team,списки,team-1280-dark.png,снято,
+/team,списки,team-390-dark.png,снято,
+/team,списки,team-390-light.png,снято,
+/team,списки,team-820-dark.png,снято,
+/today,списки,today-1280-dark.png,снято,
+/today,списки,today-390-dark.png,снято,
+/today,списки,today-390-light.png,снято,
+/today,списки,today-820-dark.png,снято,
+/trash,списки,trash-1280-dark.png,снято,
+/trash,списки,trash-390-dark.png,снято,
+/trash,списки,trash-390-light.png,снято,
+/trash,списки,trash-820-dark.png,снято,
+/triage,списки,triage-1280-dark.png,снято,
+/triage,списки,triage-390-dark.png,снято,
+/triage,списки,triage-390-light.png,снято,
+/triage,списки,triage-820-dark.png,снято,
+/visits,списки,visits-1280-dark.png,снято,
+/visits,списки,visits-390-dark.png,снято,
+/visits,списки,visits-390-light.png,снято,
+/visits,списки,visits-820-dark.png,снято,
+modules/gutters/draw/ChecksSheet.tsx:120,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:2914,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:2930,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:3074,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:3090,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:3117,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:3136,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/DrawScreen.tsx:3138,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/InputWindow.tsx:61,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/LinkSheet.tsx:150,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/NewDrawingAsk.tsx:45,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/OpenChoicesSheet.tsx:39,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/PlanSource.tsx:42,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/draw/SameSheet.tsx:34,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/list/NewScreen.tsx:109,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/prices/PricesScreen.tsx:305,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/prices/SupplierGroups.tsx:161,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/prices/TransitionSheet.tsx:55,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/settings/HangersPage.tsx:62,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/settings/MorePage.tsx:71,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/settings/useGutterSettings.tsx:202,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/view/DeleteMeasurementSheet.tsx:27,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/gutters/view/ViewScreen.tsx:747,1 Gutters,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/estimate/new.tsx:2254,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/estimate/new.tsx:2312,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/estimate/new.tsx:2333,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/estimate/new.tsx:2346,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/estimate/templates.tsx:147,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/ContractStatement.tsx:287,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EstimateCard.tsx:1256,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EstimateCard.tsx:1707,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EstimateCard.tsx:225,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EstimateConflictSheet.tsx:47,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EstimateReasonSheet.tsx:38,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SignedCopy.tsx:166,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/estimate/LinkedQtySheet.tsx:31,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/estimate/NotesTermsView.tsx:89,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/estimate/OptionsCard.tsx:168,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/estimate/OptionsCard.tsx:191,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/estimatePickers.tsx:43,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/matchQuestion.tsx:182,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/pickerSheet.tsx:145,2 смета,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/invoice/InvoiceCard.tsx:459,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/invoice/RemindQueueSheet.tsx:86,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/invoice/VoidInvoice.tsx:161,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/invoice/VoidInvoice.tsx:90,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/PaySheet.tsx:160,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/PaySheet.tsx:220,3 счёт,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SimulatedCheckout.tsx:36,4 оплата,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/AdvanceSheet.tsx:68,4 оплата,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/CreditNoteSheet.tsx:166,4 оплата,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/PayWaysEditor.tsx:155,4 оплата,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/payments/RefundSheet.tsx:145,4 оплата,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/change-order/[id].tsx:314,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/job/new.tsx:287,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/visit/[id].tsx:751,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/visit/[id].tsx:757,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/EventForm.tsx:114,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/JobLinesBlock.tsx:183,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/JobMaterialSheet.tsx:118,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/JobTypeTags.tsx:55,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/JobTypeTags.tsx:65,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/LocationParts.tsx:69,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PlanParts.tsx:307,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PlanParts.tsx:337,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PlanParts.tsx:395,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitChecklist.tsx:179,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitChecklist.tsx:283,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitChecklist.tsx:336,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitForm.tsx:275,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitForm.tsx:327,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitForm.tsx:365,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/VisitForm.tsx:398,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/changeOrder/ChangeOrderSheet.tsx:254,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/changeOrder/DeclineSheet.tsx:33,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/job/CancelJob.tsx:44,5 работа и выезд,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/client/import.tsx:370,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/client/imports.tsx:120,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/company/leads.tsx:98,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PhotoSourceSheet.tsx:32,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PickDaySheet.tsx:22,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/ServiceCategoryPicker.tsx:87,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientCard.tsx:458,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientDuplicates.tsx:80,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientSections.tsx:447,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientSheets.tsx:189,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientSheets.tsx:271,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/ClientSheets.tsx:326,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/PropertySheets.tsx:136,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/PropertySheets.tsx:167,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/client/PropertySheets.tsx:78,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/comms/CallSheet.tsx:72,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/CloseSheet.tsx:32,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadCard.tsx:541,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadParts.tsx:243,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadParts.tsx:273,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadParts.tsx:326,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadParts.tsx:395,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadParts.tsx:409,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadSheets.tsx:166,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadSheets.tsx:185,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadSheets.tsx:59,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/LeadSheets.tsx:86,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/lead/SourcePicker.tsx:82,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/sheets.tsx:107,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+modules/ModulePlaces.tsx:53,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/queueLine.tsx:68,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/templates/ObjectScreen.tsx:220,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/whyNotSheet.tsx:22,6 клиент и лид,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/company/checklist/[id].tsx:198,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/company/intake.tsx:226,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/company/intake.tsx:235,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/company/intake.tsx:250,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/settings/delete-account.tsx:234,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/settings/delete-account.tsx:252,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/team.tsx:138,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/team.tsx:180,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/team.tsx:253,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/team.tsx:342,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/CompanySwitcher.tsx:137,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PhotoSourceSheet.tsx:15,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/ServiceCategoryPicker.tsx:207,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/cameraAccess.tsx:62,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+nav/ClosedCompanyNotice.tsx:43,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+nav/RemovedCompanyNotice.tsx:50,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/peopleField.tsx:224,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/statusMenu.tsx:122,7 настройки и компания,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/purchase-order/[id].tsx:716,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/purchase-order/[id].tsx:722,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/purchase-order/[id].tsx:730,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/suppliers/[id].tsx:220,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PoSendSheet.tsx:155,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SupplierParts.tsx:77,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/unsavedAskSheet.tsx:13,8 закупки,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SupplierTaxAsk.tsx:22,8 каталог,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/overlays.tsx:1215,8 каталог,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/selectField.tsx:203,8 каталог,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/ChoiceLists.tsx:183,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/ChoiceLists.tsx:186,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:174,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:243,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:250,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:259,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:263,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:271,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:283,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:296,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:305,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:315,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:325,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:333,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:34,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:345,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/showcase/Windows.tsx:348,9 витрина,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+app/auth/sign-in.tsx:433,9 вход,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/PhotoStrip.tsx:127,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/QuickPriceSheet.tsx:88,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SetupCards.tsx:71,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/SignOutAskView.tsx:46,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/comms/MessageSheet.tsx:95,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/sheets.tsx:45,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+features/tasks/TaskSheet.tsx:126,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+nav/Fab.tsx:79,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+nav/NameAsk.tsx:50,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/filterBar.tsx:229,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/listCard.tsx:647,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+ui/templates/parts.tsx:46,9 остальное,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий ui/confirmDialog.tsx,A окна-вопросы,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
+общий меню,B меню,,не снято,окно не открывалось в этом заходе: нужен сценарий открытия (тап по кнопке); ведётся отдельно
