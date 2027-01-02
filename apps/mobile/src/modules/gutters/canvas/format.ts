@@ -62,5 +62,5 @@ export function fmtLen(inches: number, unit: LenFormat = "ftin"): string {
 }
 
 
-/** before a length that is read off a photo, not measured (#3557): «≈ 24′ 3″» */
+/** before a length that is read off a photo, not measured (#3557): «≈ 24′ 3″» — in a document only; the screen says the number alone (#5707) */
 export const ABOUT = "≈\u00a0";

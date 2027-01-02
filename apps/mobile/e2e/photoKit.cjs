@@ -2,7 +2,7 @@
  * A picture of a roof on the canvas of Gutters and what is drawn over it (#3557): the steps the specs 3560–3562 share.
  * `photoKit(h, shot)` — finders by testID, waits on a condition, a stroke between two points of the PICTURE (its own pixels, 240×520), the length window.
  */
-const { sheetGone, canvasAt, pickAttr, photoPlate } = require("./gutters.cjs");
+const { heldFor, sheetGone, canvasAt, pickAttr, photoPlate } = require("./gutters.cjs");
 const { settle } = require("./settle.cjs");
 const { roofPng } = require("./roofPng.cjs");
 const KEY = "octo.db.v5";
@@ -72,10 +72,11 @@ exports.photoKit = (h, SHOT = ROOF) => {
     await p.mouse.up();
   };
   /** a finger: down at `s`, to `e` if there is one, `during` — what is looked at while it is still down */
-  const finger = async (s, e, during) => {
+  const finger = async (s, e, during, /** stands first, ms: a finger draws only then (#5707) */ stand = 0) => {
     const cdp = (cdpOf ??= await p.context().newCDPSession(p));
     const send = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
     await send("touchStart", s);
+    if (stand) await heldFor(p, stand);
     if (e) for (let i = 1; i <= 14; i++) await send("touchMove", [s[0] + ((e[0] - s[0]) * i) / 14, s[1] + ((e[1] - s[1]) * i) / 14]);
     if (during) await during();
     await send("touchEnd");
@@ -112,10 +113,13 @@ exports.photoKit = (h, SHOT = ROOF) => {
   const enter = async (ft) => { await win(); await tid("quick-length-ft").locator("input").fill(ft); await tid("quick-length-apply").click(); await winGone(); };
   const labels = () => p.getByTestId("draw-surface").evaluate((el) => el.textContent || "");
   /** the middle of a label of the canvas */
+  /** the gutters' words on the canvas and where the one of `id` is */
+  const lens = () => p.getByTestId("draw-surface").evaluate((el) => [...el.querySelectorAll('[id^="lbl-len:"]')].map((n) => { const b = n.getBoundingClientRect(); return { id: n.id.slice(8), at: [b.x + b.width / 2, b.y + b.height / 2] }; }));
+  const lenAt = async (id) => (await lens()).find((l) => l.id === id)?.at;
   const label = (re) => p.getByTestId("draw-surface").evaluate((el, src) => { const n = [...el.querySelectorAll("text")].filter((x) => new RegExp(src).test(x.textContent || "")).pop(); const b = n && n.getBoundingClientRect(); return b ? [b.x + b.width / 2, b.y + b.height / 2] : null; }, re.source);
   const pressRuler = async () => { const at = await label(/Линейка/); h.expect(!!at, "the ruler says its length"); await p.mouse.click(...at); await win(); };
   /** a row of «⋯» */
   const menu = async (name) => { await tid("draw-who").getByRole("button").click(); await p.getByRole("menuitem", { name, exact: true }).click(); };
   const layers = async () => { await menu("Слои…"); await tid("draw-plan-show").waitFor({ timeout: 5000 }); };
-  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, bring, rule, waits, trace, win, stillWin, winGone, enter, labels, label, pressRuler, menu, layers };
+  return { p, tid, db, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, otherPhoto, where, stands, stroke, finger, bring, rule, waits, trace, win, stillWin, winGone, enter, labels, lens, lenAt, label, pressRuler, menu, layers };
 };

@@ -40,6 +40,21 @@ describe("unit:gutterGrab — what a finger takes", () => {
     expect(grabRule({ ...base, tool: "line", hit: "end", held: true, movable: false })).toBe("draw");
     expect(grabRule({ ...base, tool: "ds", hit: "end", held: true, movable: false })).toBe("pan");
   });
+  it("С21–С23: a finger draws only after it stood still (#5707, founder 02.01.2027: «быстро, то Gutters не рисуется… остановился, а потом начал, то оно рисует», red before)", () => {
+    const f = { ...base, tool: "line" as Tool, finger: true };
+    for (const o of [{ hit: null }, { hit: "end" as const }, { hit: "end" as const, ofPicked: true }]) {
+      expect(grabRule({ ...f, ...o, ready: false })).toBe("pan");
+      expect(grabRule({ ...f, ...o, ready: true })).toBe("draw");
+      expect(grabRule({ ...f, ...o, ready: true, held: true }), "however long it stood: an end nobody picked is drawn on from, never moved").toBe("draw");
+      expect(grabRule({ ...f, ...o, finger: false }), "a mouse draws at once").toBe("draw");
+    }
+    expect(grabRule({ ...f, hit: "end", picked: true, ready: false }), "the picked end itself goes at once").toBe("take");
+    for (const hit of ["run", "ds"] as const) { expect(grabRule({ ...f, hit, ready: true })).toBe("pan"); expect(grabRule({ ...f, hit, ready: true, held: true })).toBe("take"); expect(grabRule({ ...f, hit, picked: true, ready: false })).toBe("take"); }
+    expect(grabRule({ ...f, tool: "ds", hit: "end", ready: true, held: true }), "«Downspout»: a held end goes, as before").toBe("take");
+    expect(grabRule({ ...f, finger: false, hit: "end", held: true })).toBe("take");
+    expect(grabRule({ ...f, hit: null, ready: false, canSave: false })).toBe("pan");
+    expect(grabRule({ ...f, hit: null, ready: true, canSave: false })).toBe("draw");
+  });
   it("without the right to save: a try — a gutter may be drawn, nothing that is there moves", () => {
     for (const tool of ["view", "line", "ds"] as Tool[]) for (const hit of [null, "ds", "end", "run"] as const) expect(grabRule({ tool, hit, held: true, picked: true, canSave: false })).toBe(tool === "line" && hit !== "ds" ? "draw" : "pan");
   });

@@ -212,6 +212,8 @@ export const z = { /** DS §14.6: the plain level — under its neighbours */ un
 export const gesture = {
   /** a finger holds a folded card / row this long to lift it (otherwise it is a scroll) */
   dragHoldMs: 230,
+  /** a finger stands this long on the canvas and then draws; going at once it moves the drawing (#5707) — shorter than `motion.longPressMs`, which picks a part up */
+  drawHoldMs: 250,
   /** a mouse (or a handle) moves this far to start a drag, px */
   dragStart: 5,
   /** near the top / bottom edge of the screen this wide the page scrolls while a row is held, px */
@@ -905,7 +907,7 @@ export const print = {
  *  free part of the sheet. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
-export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, aimY: 0.38, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, penW: 1.5, readyR: 32, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, aimY: 0.38, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
  *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `pickFlash…` what was just picked lights red (#5521): once, in and out in `Ms`, no stronger than `Op`, a thin outline `W` with a light edge `Edge` on each side, `Out` off the part's own frame, `c.drawing.pickFlash`; `tight` two marks nearer than this stand in one frame;
@@ -917,14 +919,14 @@ export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, dsR: 7, nodeR:
 export const drawSign = {
   near: [11, 17], dsNear: [4, 16],
   ds: [7, 14], dsMin: 4, flagPole: 64, flagSide: 40, flagW: 1.5, pickFlashMs: 350, pickFlashOp: 0.7, pickFlashW: 1.5, pickFlashEdge: 1, pickFlashOut: 3, dsEdge: 1.5, dsRibW: 1.2, outlet: 0.7, tight: 28,
-  run: [3, 4], run2: 5, run2Gap: 1.6, halo: 5,
-  hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
+  run: [2, 3], run2: 4, run2Gap: 1.2, halo: 5,
+  hatchNear: [3, 8], hatch: [5, 8], hatchOff: 1.5, hatchStep: [6, 8], hatchSlant: [4, 6], hatchW: [1.1, 1.4], hatchEdge: [1.6, 2], hatchDark: 0.75, hatchEnd: 4,
   mesh: [4.2, 7], meshStep: [5, 8], meshW: [1, 1.3],
   cross: [2.8, 3.8], crossStep: [20, 34], crossW: 1.8, oldW: 1.2, oldOff: 7.5, oldOffMesh: [11, 15],
   corner: [6, 10], cornerW: [1.6, 2],
   shield: [5.2, 11], shieldH: [4.4, 7], shieldW: [1.5, 2],
   cap: [4, 7], capW: 2.8, warn: 7, pick: 2.5,
-  handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [2.6, 3.4], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], leadW: 1, oneFar: 8,
+  handle: 8, handleEnd: 18, handleCorner: 21, reach: 4, one: 4.5, least: 2.4, shieldLeast: 4.6, shieldStep: 0.8, shieldOff: [6, 14], shieldFrom: 10.5, cornerGap: [3.1, 3.9], zone: 13, framePad: 4, frameDs: [5, 7], frameFar: [10, 26], frameFill: 0.16, frameW: 1, warnOff: 15, flowOff: [10, 15], flowStep: 40, flow: 4, ring: 10, cutDash: [3, 2], leadW: 1, oneFar: 8,
 } as const;
 /** the house in 3D (foundation.css --house-ink-*, #5149): how much of the theme's `ink` a face takes over `bg`, from its lit side to its dark one. `upper` — a wall
  *  from the 2nd storey up; the roof's part never meets the walls' — an upper wall is told from the lower roof before it. The ink is light in the dark theme.

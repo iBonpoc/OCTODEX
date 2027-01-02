@@ -217,7 +217,7 @@ exports.run = async (h) => {
   h.expect((await reds()).length === 1, "between the points put by hand too");
   await stillWin();
   await h.shot("4-by-hand");
-  h.expect((await tid("bar-number").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные (≈): проверьте одну стену на месте", "a line by hand: its own window, as before");
+  h.expect((await tid("bar-number").count()) === 0 && (await tid("quick-length-note").innerText()).trim() === "Нужен вид строго сверху. Длины будут примерные: проверьте одну стену на месте", "a line by hand: its own window, as before");
   await enter("40");
   await waitFor(async () => (await row())?.underlay?.scale?.lengthIn === 480, "the scale is by the wall");
 

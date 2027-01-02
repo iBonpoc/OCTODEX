@@ -15,7 +15,7 @@ const tr = (d: Record<string, string>) => (k: string) => d[k] ?? `<${k}>`;
 describe("#2195 п.3: the steps in the words of the pointer", () => {
   it("a finger: the old words, no mouse", () => {
     const txt = helpText(tr(ru) as never, false);
-    expect(txt).toMatch(/проведите пальцем/);
+    expect(txt).toMatch(/задержите палец/);
     expect(txt).toMatch(/Двумя пальцами/);
     expect(txt).not.toMatch(/мыш/);
   });

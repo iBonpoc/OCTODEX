@@ -1,6 +1,6 @@
 /**
  * e2e 55234 — tracing a house on a photo with the aim (#5523, founder's «ок делай» on вопрос 86; spec 91 С8, С9, С14, С15). Every view:
- * - the photo moves, the aim stands; the walls stand where the roof's corners are; a length is «≈», no whole feet of its own accord;
+ * - the photo moves, the aim stands; the walls stand where the roof's corners are; a length is said as it is, no «≈» (#5707), no whole feet of its own accord;
  * - С14: the length under the aim is pressed — the side is put and its length typed; the line goes on from its end, which comes under the aim; «Отменить» takes the side back;
  * - С15: another storey while a line is led — the line is over and it is said, «Вернуть» leads it on;
  * - a downspout by the aim: on the gutter under it; where one stands — «Уже стоит»;
@@ -45,7 +45,7 @@ exports.run = async (h) => {
   await press("Поставить точку");
   await hint(/Двигайте фото к следующему углу/);
   await bring(190, 90);
-  h.expect(/^≈ \d+′/.test(await said()), `a length read off the photo is «≈» (${await said()})`);
+  h.expect(/^\d+′/.test(await said()), `a length read off the photo, no «≈» (${await said()})`);
   await press("Поставить точку");
   await waitFor(async () => (await runs()).length === 1, "the top wall");
   const top = len((await runs())[0]) / 12;

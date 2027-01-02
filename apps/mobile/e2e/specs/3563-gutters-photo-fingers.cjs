@@ -130,9 +130,9 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("draw-empty").count()) === 0, "no «Как рисовать» over a photo");
   await stands();
   const [C, D] = [await where(190, 90), await where(190, 200)];
-  await finger(C, D, async () => { await tid("draw-ghost-len").waitFor({ timeout: 5000 }); h.expect((await tid("draw-loupe").count()) === 1, "a wall under a finger: the loupe is at its end (e2e 5546)"); await h.shot("6-wall"); });
+  await finger(C, D, async () => { await tid("draw-ghost-len").waitFor({ timeout: 5000 }); h.expect((await tid("draw-loupe").count()) === 1, "a wall under a finger: the loupe is at its end (e2e 5546)"); await h.shot("6-wall"); }, 350);
   await waitFor(async () => (await runs()).length === 1, "a wall");
-  h.expect(near(len((await runs())[0]), (NINE * 110) / 140, 12) && /≈\s?2\d′/.test(await labels()), "in that scale, in feet: " + (await labels()));
+  h.expect(near(len((await runs())[0]), (NINE * 110) / 140, 12) && /2\d′/.test(await labels()), "in that scale, in feet: " + (await labels()));
   h.expect(/Тяните — сдвинуть. Два касания — меню/.test(await hint()), "how it is moved is said over the photo too");
   // «Прозрачность фото» covers neither the photo's bottom nor the ruler, stands in the place of the picked one's plate, and leaves the view as it was
   const box = (l) => l.first().evaluate((e) => { const b = e.getBoundingClientRect(); return { y: b.y, height: b.height }; });

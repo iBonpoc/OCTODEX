@@ -270,12 +270,12 @@ describe("over the photo", () => {
     // an ordinary drawing is never the photo's
     expect(anchor({ runs: [run("x", [0, 0], [100, 0])], downspouts: [] }, EMPTY, undefined, true).runs[0]!.byPhoto).toBeUndefined();
   });
-  it("only the canvas says «≈»; the ruler's length is a label of its own", () => {
+  it("the canvas says the number alone, no «≈» (#5707); the ruler's length is a label of its own", () => {
     const o = { view: { k: 0.4, ox: 20, oy: 200 }, viewport: { w: 390, h: 800 }, fontSize: 12, padX: 4, dsText: (n: number) => `В${n}`, storyText: (n: number) => `эт ${n}` };
     const d = add(EMPTY, u, TOP);
     const texts = (x: object) => buildScene(d, { ...o, ...x } as never).labels.map((l) => [l.id, l.text.includes("≈")]);
     expect(texts({})).toEqual([["len:top", false]]);
-    expect(texts({ approx: true, ruler: { a: [0, -100], b: [240, -100], text: "Ruler 20′" } }).sort()).toEqual([["len:top", true], ["ruler", false]]);
+    expect(texts({ ruler: { a: [0, -100], b: [240, -100], text: "Ruler 20′" } }).sort()).toEqual([["len:top", false], ["ruler", false]]);
   });
   it("a house 5° off keeps its angle; an ordinary drawing snaps as before", () => {
     const p = (deg: number): P => [400 * Math.cos((deg * Math.PI) / 180), 400 * Math.sin((deg * Math.PI) / 180)];

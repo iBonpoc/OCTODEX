@@ -117,7 +117,7 @@ describe("app tokens mirror the founder's DS css", () => {
     }
   });
   it("drawing canvas sizes", () => {
-    expect(drawing).toEqual({ ringW: px("draw-ring-w"), modeW: px("draw-mode-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
+    expect(drawing).toEqual({ ringW: px("draw-ring-w"), modeW: px("draw-mode-w"), runW: px("draw-run-w"), runWSel: px("draw-run-w-sel"), penW: px("draw-pen-w"), readyR: px("draw-ready-r"), dsR: px("draw-ds-r"), nodeR: px("draw-node-r"), labelGap: px("draw-label-gap"), liftScale: parseFloat(v("draw-lift-scale")),
       guardTickStep: px("draw-guard-tick-step"), guardTickW: px("draw-guard-tick-w"), guardTickLen: px("draw-guard-tick-len"), removeDash: px("draw-remove-dash"), removeGap: px("draw-remove-gap"), behindW: px("draw-behind-w"), behindDash: px("draw-behind-dash"), behindGap: px("draw-behind-gap"), endCapLen: px("draw-end-cap-len"), endCapW: px("draw-end-cap-w"),
       edgeW: px("draw-edge-w"), rulerW: px("draw-ruler-w"), loupe: px("draw-loupe"), loupeZoom: parseFloat(v("draw-loupe-zoom")), loupeGap: px("draw-loupe-gap"), sight: px("draw-sight"), sightIn: px("draw-sight-in"), sightOut: px("draw-sight-out"), sightDot: px("draw-sight-dot"), sightW: px("draw-sight-w"), sightEdge: px("draw-sight-edge"), aimY: parseFloat(v("draw-aim-y")),
       dsStripeW: px("draw-ds-stripe-w"), dsStripeGap: px("draw-ds-stripe-gap"),
