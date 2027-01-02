@@ -16,7 +16,7 @@
 - `measure/` — мерка «как сейчас» по семи делам и трудные выдуманные примеры.
 - `04-roles.md` — шаг 1 «кто что видит»: роли как есть и как предлагаем, переключатели, сравнение, 3 вопроса.
 - `roles-page.html` — то же одной страницей для основателя.
-- `passports/` — шаг 3, паспорта карточек словами: `00-common.md` (общее), `01-divergence.md` (где спека 88 не сходится), `client.md`, `lead.md`, `measure.md`, `estimate.md`, `job.md`, `invoice.md`, `visit.md`, `visit-windows.md`, `property.md`, `task.md`; `diff.csv` — все вердикты строками; `src/` — исходники, правят только их.
+- `passports/` — шаг 3, паспорта карточек словами: `00-common.md` (общее), `01-divergence.md` (где спека 88 не сходится), `client.md`, `lead.md`, `measure.md`, `estimate.md`, `job.md`, `invoice.md`, `visit.md`, `visit-windows.md`, `property.md`, `task.md`, окна карточек `client-windows.md`, `lead-windows.md`, `estimate-windows.md`, `job-windows.md`, деньги `payment.md`, `credit.md`, `expense.md`, `change-order.md`, закупки и шаблоны `purchase.md`, `supplier.md`, `catalog-item.md`, `templates.md`; построчно `states.md` (сообщения) и `help.md` («?»); `diff.csv` — все вердикты строками; `src/` — исходники, правят только их.
 - `cards-page.html` — шесть карточек одной страницей для основателя.
 - `06-cards-handoff.md` — памятка чату карточек: что сделано, способ, пачки, счётчик.
 - `03-handoff.md` — памятка новому чату: где остановились, что дальше, команды.
