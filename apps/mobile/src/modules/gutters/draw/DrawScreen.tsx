@@ -795,6 +795,8 @@ function DrawCanvas() {
   /** #5707: a finger (not a mouse) is down; it has stood for `gesture.drawHoldMs` — where, if it would draw from there: the ring round it says so */
   const byFinger = useRef(false);
   const readyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** it has STOOD, not only been down: a slow finger that is on its way moves the drawing */
+  const stoodStill = useRef(false);
   const [ready, setReady] = useState<[number, number] | null>(null);
   const notReady = () => {
     if (readyTimer.current) clearTimeout(readyTimer.current);
@@ -815,11 +817,13 @@ function DrawCanvas() {
   };
   const readyAtHold = () => {
     readyTimer.current = null;
+    stoodStill.current = true;
     if (dragRef.current || panAt.current || aiming.current || ruler.current.waits) return;
     const j = jointNow.current, p = plan(downAt.current[0], downAt.current[1]);
     if (j && Math.hypot(p[0] - j[0], p[1] - j[1]) <= tolIn()) return; // (the joint «Добавить угол» put goes at once)
     if (grabNow(under(downAt.current), false, true).grab !== "draw") return;
     haptics.selection();
+    setHint((x) => (x === "draw" ? null : x)); // done as it was told
     setReady(onScreen(downAt.current));
   };
   /** the hold ran out with the finger still: if it is on something that can be taken, `light` and the lifted look — before any move */
@@ -867,7 +871,13 @@ function DrawCanvas() {
       if (!ruler.current.waits) holdTimer.current = setTimeout(liftAtHold, motion.longPressMs);
       byFinger.current = e.pointerType !== PointerType.MOUSE;
       notReady();
+      stoodStill.current = false;
       if (byFinger.current && cur.current.tool === "line" && !aiming.current && !ruler.current.waits) readyTimer.current = setTimeout(readyAtHold, gesture.drawHoldMs);
+    },
+    // on its way before it has stood: this touch draws nothing (the gesture itself is told only after `DRAW_SLOP_PX`)
+    onTouchesMove: (e) => {
+      const q = readyTimer.current ? e.changedTouches[0] : undefined;
+      if (q && Math.hypot(q.absoluteX - downAbs.current[0], q.absoluteY - downAbs.current[1]) > NUDGE_PX) notReady();
     },
     onFinalize: (e) => {
       setTouching(false);
@@ -903,10 +913,10 @@ function DrawCanvas() {
         return;
       }
       const h = heldDs.current !== null ? { kind: "ds" as const, id: heldDs.current } : under(downAt.current);
-      const stood = Date.now() - downTime.current, held = stood >= motion.longPressMs;
+      const held = Date.now() - downTime.current >= motion.longPressMs;
       // One rule for every part and tool (`grabRule`, #5521, #5546): what is picked itself, or was held first, is taken; «Gutter» goes on from an end nobody
       // picked (a corner, or the same gutter grown straight on); from the picked gutter's ring along it — a pull, across — a new line (#504)
-      const sel = cur.current.selected, { end, corner, itself, grab } = grabNow(h, held, stood >= gesture.drawHoldMs);
+      const sel = cur.current.selected, { end, corner, itself, grab } = grabNow(h, held, stoodStill.current);
       if (end && corner && grab === "take") {
         const hold1 = () => { if (!itself) setSelected(end.id); }; // (the corner picked itself stays the picked one)
         // a joint of three ends moves WHOLE (#4096, founder #4092; spec 33 П35 — it was «стык из трёх концов не двигается»)
@@ -3070,10 +3080,10 @@ function DrawCanvas() {
     setSignTap(null);
     setPickedCorner(null);
   }, [tool, selected, pickedCorner, signTap]);
-  // «Просмотр. Чтобы менять…» is an answer to a tap: it goes by itself
+  // «Просмотр. Чтобы менять…», «Чтобы рисовать…» are an answer to a touch: they go by themselves
   useEffect(() => {
-    if (hint !== "view") return;
-    const id = setTimeout(() => setHint((x) => (x === "view" ? null : x)), motion.toastInfoMs);
+    if (hint !== "view" && hint !== "draw") return;
+    const id = setTimeout(() => setHint((x) => (x === hint ? null : x)), motion.toastInfoMs);
     return () => clearTimeout(id);
   }, [hint]);
   // the last gutter is gone: an empty canvas is for drawing (#5521)

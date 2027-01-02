@@ -4076,7 +4076,7 @@ export const ru = {
   "mod.gutters.draw.cornerSplash": "{k} · отбойник",
   "mod.gutters.draw.cornerSplitShort": "Разъединить",
   "mod.gutters.draw.jointTitle": "Отсоединить gutter",
-  "mod.gutters.draw.jointNote": "Стык двигается целиком: подержите его и ведите",
+  "mod.gutters.draw.jointNote": "Стык двигается целиком: коснитесь его и тяните",
   "mod.gutters.draw.jointDetach": "Gutter {n} · {len}",
   "mod.gutters.draw.jointDetached": "Gutter {n} отсоединён",
   "mod.gutters.draw.sideFlipped": "Сторона линии сменена: другие углы тоже ({n})",

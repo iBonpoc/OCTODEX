@@ -54,6 +54,22 @@ exports.run = async (h) => {
     if (off[1]) { h.expect((await tid("draw-hint").innerText()).trim() === "Чтобы рисовать, задержите палец и ведите", "how to draw is said: " + (await tid("draw-hint").innerText())); await h.shot("at-once"); }
   }
 
+  // slowly, without a stop: it is on its way, not standing — the drawing goes
+  {
+    const e = (await ends())[1], a = [e[0] - 60, e[1] + 110];
+    await canvasAt(p, ...a);
+    await send("touchStart", a);
+    await send("touchMove", [a[0], a[1] + 8]);
+    await heldFor(p, 400);
+    h.expect((await ring()) === 0, "slowly: no ring on the way");
+    await way([a[0], a[1] + 8], [0, 30]);
+    h.expect((await tid("draw-ghost-len").count()) === 0, "slowly: no line");
+    await send("touchMove", a);
+    await send("touchEnd");
+    await settle(p);
+    h.expect((await shown()) === 1, "slowly: nothing is drawn");
+  }
+
   // stood and lifted: nothing
   const s0 = (await ends())[0], low = [s0[0] + 20, s0[1] + 80];
   await canvasAt(p, ...low);
@@ -61,6 +77,7 @@ exports.run = async (h) => {
   await tid("draw-ready").waitFor({ timeout: 2000 });
   const b = await tid("draw-ready").first().boundingBox();
   h.expect(near([b.x + b.width / 2, b.y + b.height / 2], low, 2), "the ring is round the finger");
+  h.expect((await tid("draw-hint").count()) === 0, "how to draw is not said to one who does it");
   await h.shot("ready");
   await send("touchEnd");
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-ready"]'), null, { timeout: 2000 });

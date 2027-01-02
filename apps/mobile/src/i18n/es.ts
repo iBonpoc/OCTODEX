@@ -4076,7 +4076,7 @@ export const es: Dict = {
   "mod.gutters.draw.cornerSplash": "{k} · protector",
   "mod.gutters.draw.cornerSplitShort": "Separar",
   "mod.gutters.draw.jointTitle": "Separar un gutter",
-  "mod.gutters.draw.jointNote": "La unión se mueve entera: mantenga pulsado y arrastre",
+  "mod.gutters.draw.jointNote": "La unión se mueve entera: tóquela y arrástrela",
   "mod.gutters.draw.jointDetach": "Gutter {n} · {len}",
   "mod.gutters.draw.jointDetached": "Gutter {n} separado",
   "mod.gutters.draw.sideFlipped": "Cambió el lado de la línea: otras esquinas también ({n})",
