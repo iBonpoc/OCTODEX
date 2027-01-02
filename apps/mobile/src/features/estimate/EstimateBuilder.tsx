@@ -2,7 +2,7 @@ import { useConflictFmt, useVersionChoice } from "@/features/EstimateConflictShe
 import { changedTitle } from "@/features/estimateConflict";
 import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Keyboard, Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
@@ -73,14 +73,18 @@ import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, use
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
-import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, draftOnDevice, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, draftRests, findDraft, isEditCtx, nextDrafts, removeDraft, draftOnDevice, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
-import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
+import { NO_UNDO, localUndo, withAfter, type GuardedUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
+import { useRecountHold } from "@/features/recountHold";
+import { useHelp } from "@/features/help/useHelp";
+import { ContactRow } from "@/ui/contactRow";
+import { estimateAddress } from "@/features/estimate/estimateAddress";
 import { AUTOSAVE_MS, holdOf, isPlaceRefusal, isVersionRefusal, ownCard, refusedAtOf, refusedSaves, saidHold, savesItself, saveWord, stillRefused, type Hold, type RefusedAt } from "@/features/estimate/autosave";
 import { rejectReasonKey, type RejectedOp } from "@/data/outboxRejected";
 import { rejectedLabel } from "@/features/attention";
@@ -90,7 +94,7 @@ import { flushAllWriters } from "@/data/persist";
 import { canTrash, trashBlock } from "@/features/trash";
 import { Banner } from "@/ui/banner";
 import { whenNoLayer } from "@/ui/openLayers";
-import { openIds } from "@/features/estimate/noPrice";
+import { estimateNoPrice, openIds } from "@/features/estimate/noPrice";
 import { catalogLineOf, estimateNotes, linkedQtyOf, type LinkedQty } from "@/modules/registry";
 import { useCatalogTrips } from "@/features/estimate/catalogTrips";
 import { itemMoney, putTaken, putTakenBack, takeFromCatalog } from "@/features/estimate/fromCatalogNow";
@@ -107,7 +111,40 @@ const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join
  * client → title → one list of line items (catalog or custom) → totals with discount, tax, deposit → message → send.
  * Type of a line (service / labor / material) only drives which lines are taxed.
  */
-export function EstimateBuilderScreen() {
+/**
+ * #5571 (spec 93 §4): the draft's own screen (`/estimate/<id>`, features/estimate/DraftScreen) — what it adds to the editor. Whatever it does with the estimate
+ * is done after the edits on the screen are saved: the send, the PDF, the signature read the estimate, never the screen.
+ */
+export interface DraftHome {
+  /** may this person send it to this client */
+  canSend: boolean;
+  /** the client is not served any more: no send, and these words say so */
+  noSend?: string;
+  /** came by `?send=1`: the send opens by itself */
+  sendAtOpen?: boolean;
+  /** once the edits are saved */
+  openSend: () => void;
+  /** the send is open over the editor; the server refuses the edits saved for it — it closes, the two versions are compared here first */
+  sending: boolean;
+  closeSend: () => void;
+  /** «⋯» below the editor's own items */
+  more: MenuItem<string>[];
+  /** … and above them */
+  first: MenuItem<string>[];
+  onMore: (key: string, saved: (then: () => void) => void, /** the edits go into the estimate if they can; what cannot waits on the phone */ tried: () => void) => void;
+  /** over the lines: the facts of the estimate, the modules' words, the client's drawing */
+  above: (saved: (then: () => void) => void) => ReactNode;
+  /** over the send: what the client has of it («отправляли 12/24», «клиент видит прежнюю версию»; never sent — nothing) */
+  reason?: string;
+  /** the editor opens a line, a variant in place (the send's «Исправить», a module's word) */
+  openHere: RefObject<(at: { line?: string; option?: string }) => void>;
+  /** something typed here is not saved yet: the tab bar asks before it closes the screen */
+  onHeld: (held: boolean) => void;
+  /** nothing typed here waits: the screen may become another one (sent or signed meanwhile) */
+  free: RefObject<() => boolean>;
+}
+
+export function EstimateBuilderScreen({ home }: { home?: DraftHome } = {}) {
   const { mode, db, role } = useStore();
   const auth = useAuth();
   const { t } = useI18n();
@@ -120,16 +157,17 @@ export function EstimateBuilderScreen() {
   // not the tech's estimate (#868, director's review of #1134 Б2): no access, as on the estimate itself — not its lines
   // #5146: the technician does not open the editor of an estimate the office made — its prices are hidden and it is not his to change
   const opened = id ? db.estimates.find((e) => e.id === id) : undefined;
-  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me })))
+  if (opened && (!canSeeEstimate(db, { role, mode, me: db.me }, opened.id) || officeEstimate(opened, { role, me: db.me }) || isForeign(opened)))
     return (
       <Screen title={t("ue.newTitle")}>
         <Empty icon="invoice" title={t("mny.noAccess")} testID="no-access" />
       </Screen>
     );
   if (!key || !drafts.ready || !trips.ready) return <Screen title={t("ue.newTitle")}>{null}</Screen>;
-  return <EstimateBuilder key={key} drafts={drafts} trips={trips} />;
+  return <EstimateBuilder key={key} drafts={drafts} trips={trips} home={home} />;
 }
 
+type Then = () => void;
 type Params = { id?: string; customerId?: string; propertyId?: string; leadId?: string; template?: string; editTemplate?: string; pick?: string; /** #4259: «Себестоимость не вписана ›» — open the first line with no cost */ noCost?: string; /** the variant to open on, by its id («Изменить Better») */ option?: string; /** #5381: a press on a line of the estimate's card — that line, open */ line?: string };
 
 /** #5571: the estimate as it was opened: what the screen holds, its snapshot, the mark of that save */
@@ -139,7 +177,7 @@ const openedAs = (d: Omit<EstimateDraft, "ctx" | "at">, mark: string): OpenedAs 
 /** #5505: how often a field in hand is looked at while a newer version of the estimate waits to be shown */
 const FOLLOW_MS = 500;
 
-function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstimateDrafts>; trips: ReturnType<typeof useCatalogTrips> }) {
+function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<typeof useEstimateDrafts>; trips: ReturnType<typeof useCatalogTrips>; home?: DraftHome }) {
   // #2381 review 4: while an editor is open it owns the drafts list — a draft put back by an undo waits until it closes
   useDraftEditorOpen();
   const params = useLocalSearchParams<Params>();
@@ -515,6 +553,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   /** #5571: this draft saves itself; what of it is not in the estimate yet, why, and whether this screen has saved it already */
   const auto = savesItself({ template: !!tplEdit, aside: keptAside, gone: !!openId0 && !existing, status: existing?.status });
+  /** #5571: on its own screen, while it is a draft (sent or signed meanwhile — the editor goes on as with any estimate that went out) */
+  const home = existing && auto ? ownHome : undefined;
+  const help = useHelp("estimate");
   const unsaved = auto && (snap !== opened.snapshot || opened.restored ? !!existing || draftWorthKeeping(held) : !!existing && dirty);
   const [holdUp, setHoldUp] = useState<Hold | null>(null);
   const [savedHere, setSavedHere] = useState(false);
@@ -532,7 +573,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   /** what is wrong and what to change; the client or the lead in «Корзина» — the card's own words; not known — where the edits are */
   const refusedWhy = (r: RejectedOp): string | undefined =>
     r.cause === "customer_merged" ? t("as5571.cause.merged") : r.cause === "property_deleted" ? t("as5571.cause.address") : r.again && r.reason ? t(rejectReasonKey(r.reason)) : r.cause ? t(rejectReasonKey(r.cause)) : drafts.writeFailed ? undefined : t("as5571.refusedWhy");
-  const sameRefusal = () => stillRefused(refusedAt, { customerId, propertyId }, (x) => (x.kind === "lead" ? store.dbNow().leads : store.dbNow().customers).some((r) => r.id === x.id));
+  /** not where it goes but what is in it was refused: the very same is not sent again, put right — it is */
+  const refusedSnap = useRef<string | null>(null);
+  const sameRefusal = () => refusedSnap.current !== null ? snap === refusedSnap.current : stillRefused(refusedAt, { customerId, propertyId }, (x) => (x.kind === "lead" ? store.dbNow().leads : store.dbNow().customers).some((r) => r.id === x.id));
   /** …as of now, for what runs on the way out, when nothing is drawn any more: what was saved last, the lead linked with it */
   const saves = useRef<{ snap: string | null; any: boolean; linked: boolean; /** the server's version under the saves that wait: refused — the edits are over it again */ over?: { mark: string | undefined; server: EstimateBase | undefined; from: EstimateClientOpened | undefined } }>({ snap: null, any: false, linked: false });
 
@@ -698,10 +741,13 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     lateTap.current = false;
     if (!late) f();
   };
+  /** the related lines were changed by the answer given on the way out */
+  const linkedOut = useRef(false);
   const answerLinked = (change: boolean) => {
     const held = linkedHeld.current;
     if (!linked || !linkedUp || !held || held.answered) return;
     held.answered = true;
+    linkedOut.current = false;
     setLinkedUp(false);
     // the net for a lost «the window has gone»: what was pressed is done, «Готово» is never dead
     later(linkedExited, motion.durSlow * 2);
@@ -713,6 +759,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       if (qtyAsked.current?.id === linked.line.id) qtyAsked.current.qty = linked.line.from;
     }));
     // saved right after: the save's own «Вернуть» takes all of it back; not saved after all — this one is shown then
+    linkedOut.current = held.leaves === true;
     if (held.leaves) Object.assign(held, { undo, stands: () => optionNow.current.lines.some((l) => ws.some((w) => w.id === l.id && String(l.quantity) === w.to)) });
     else undo();
   };
@@ -1267,8 +1314,12 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   // #5314 (rule 33): something is not chosen — the way to choose stands here, in place of the prices: the estimate is saved as it is, then the
   // module's window; chosen — the draft is counted again and its card opens
   const hold = existing && !signed && !clientScreen && !tplEdit && openIds(doc).size ? estimateNotes(db, existing).find((n) => n.hold)?.hold : undefined;
+  /** saved as it is, then the module's window: over this screen on the draft's own one (back — here), else in its place */
+  const goHold = (href: string) => (home ? saved(() => router.push(href as Href)) : void save(false, undefined, href));
+  /** #5314: what is not chosen stops the send — the main step is the choice, as on the estimate's card */
+  const chooseFirst = home?.canSend && hold?.stops ? hold : undefined;
   const problemRow = hold ? (
-      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={{ label: t("est.open.choose"), onPress: onBar(() => void save(false, undefined, hold.href)) }} />
+      <Banner testID="est-open" tone="warn" compact wordBeside title={`${t("est.open.line")}: ${openIds(doc).size}`} action={home ? undefined : { label: t("est.open.choose"), onPress: onBar(() => goHold(hold.href)) }} />
     ) :
     problemFacts.length && !signed && !clientScreen ? (
       <Banner
@@ -1481,9 +1532,12 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     if (holdLinked(() => closeNow.current(proceed), true)) return;
     // #5571: a draft is saved on the way out and nothing is asked; what could not be saved waits on the phone, and that is said
     if (auto) {
-      const ok = persist("leave");
+      // the related lines were changed by the answer on the way out: that is said, with «Вернуть» — of all this save wrote, if nothing was saved here before it
+      const back: GuardedUndo[] = [];
+      const ok = persist("leave", linkedOut.current && !saves.current.any ? back : undefined);
       leaving.current = true;
       if (!ok && existing) toast.show(t("k1.kept"));
+      else if (back.length) toast.show(savedWords(saves.current.linked), store.undoTogether(back));
       return proceed();
     }
     if (!(existing && dirty)) {
@@ -1537,7 +1591,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     }
   };
   /** what stands between «Готово» and the save — editSession.gateBeforeSave; "go" — save */
-  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered: "await" | undefined, send: boolean, to?: string): Promise<"go" | "stop" | { /** «Взять»: the version it goes over */ over: Estimate }> => {
+  const checkBeforeSave = async (clean: EstimateDoc, cust: { id: string; name: string }, prop: { id: string }, answered: "await" | undefined, send: boolean, to?: string, stays = false): Promise<"go" | "stop" | "same" | { /** «Взять»: the version it goes over */ over: Estimate }> => {
     const live = db.estimates.find((e) => e.id === estimateId);
     const g = gateBeforeSave({ isEdit: isEditCtx(ctx), live, base: baseSavedAt, dirty, storeLoaded: store.companyLoaded });
     // the question answered already («Сохранить и снять подпись» at the opening): not asked a second time (review 3)
@@ -1568,6 +1622,10 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     }
     if (k === "keep") resetToSaved(true);
     // the same on both sides: nothing is written over it (a sent one stays sent) — closed as saved
+    if (k === "same" && stays) {
+      resetToSaved(true);
+      return "same";
+    }
     if (k === "same") {
       dropDraft();
       leaving.current = true;
@@ -1635,12 +1693,32 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     return { undos: [...before.filter((u) => u !== NO_UNDO), undo], linked: !!linkUndo && linkUndo !== NO_UNDO };
   };
   const cleanOf = (d: EstimateDoc, taxExempt: boolean | undefined): EstimateDoc => exemptDoc({ ...d, options: d.options.map((o) => ({ ...o, lines: activeLines(o.lines).filter((l) => !isBlank(l)) })) }, !!taxExempt);
+  /** saved, and the screen stays: it goes on from what is saved — the next save is over this one, the phone's copy of the edits is not needed */
+  const goOn = (now: Estimate, docNow: EstimateDoc, settled: ReturnType<typeof settleNow> | undefined, linked: boolean) => {
+    const over = store.queue.some((q) => q.saveOf === estimateId) ? saves.current.over : { mark: baseSavedAt, server: baseServer, from: clientFrom };
+    ownSaves.current.add(markOf(now));
+    saves.current = { snap, any: true, linked: saves.current.linked || linked, ...(over ? { over } : {}) };
+    dropDraft();
+    setHoldUp(null);
+    setSavedHere(true);
+    setOpened({ snapshot: draftSnapshot({ ...held, customerId: now.customerId, propertyId: now.propertyId, doc: docNow, ...(settled?.closed ? { wantCatalog: settled.wantCatalog } : {}) }), restored: false });
+    setBaseSavedAt(markOf(now));
+    setBaseServer(now.serverVersion);
+    setClientFrom(clientOpened(now));
+    setCustomerId(now.customerId);
+    setPropertyId(now.propertyId);
+    if (settled?.closed) {
+      setOption(() => settled.option);
+      setWantCatalog(settled.wantCatalog);
+      setOpenId(null);
+    }
+  };
   /**
    * #5571: the draft goes into the estimate by itself — no question, no window, no toast, nothing moves. «rest» — the person stopped for a moment;
    * «leave» — the screen closes (the open line folds first); «gone» — it is not on the screen any more. False — not saved: the edits stay on the
    * phone, and the screen says why (`holdUp`)
    */
-  const persist = (how: "rest" | "leave" | "gone"): boolean => {
+  const persist = (how: "rest" | "leave" | "gone", /** what takes this save back is put here — and it waits for «Вернуть» */ back?: GuardedUndo[]): boolean => {
     // the open line's «в каталог» is written when the line is left: the way out is that too
     const rowToGo = how !== "rest" && wantCatalog.length > 0;
     if (!auto || !asked || savingRef.current || leaving.current || (!rowToGo && (!unsaved || saves.current.snap === snap))) return true;
@@ -1668,31 +1746,15 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     }
     const settled = how === "rest" ? undefined : settleNow(true);
     const docNow = settled?.closed ? docWith(settled.option) : doc;
-    const done = write({ clean: cleanOf(docNow, customer.taxExempt), items: settled?.closed ? settled.newItems : [], cust: customer, prop: property, ans, now: true });
+    const done = write({ clean: cleanOf(docNow, customer.taxExempt), items: settled?.closed ? settled.newItems : [], cust: customer, prop: property, ans, ...(back ? {} : { now: true }) });
+    if (done) back?.push(...done.undos);
     const now = done ? store.dbNow().estimates.find((e) => e.id === estimateId) : undefined;
     if (!done || !now) {
       setHoldUp("later");
       return false;
     }
-    const over = store.queue.some((q) => q.saveOf === estimateId) ? saves.current.over : { mark: baseSavedAt, server: baseServer, from: clientFrom };
-    ownSaves.current.add(markOf(now));
-    saves.current = { snap, any: true, linked: saves.current.linked || done.linked, ...(over ? { over } : {}) };
-    // the screen goes on from what is saved: the next save is over this one, the phone's copy of the edits is not needed
-    dropDraft();
+    goOn(now, docNow, settled, done.linked);
     if (how === "gone") void removeDraftOnDevice(keyOfDrafts, ctx);
-    setHoldUp(null);
-    setSavedHere(true);
-    setOpened({ snapshot: draftSnapshot({ ...held, customerId: now.customerId, propertyId: now.propertyId, doc: docNow, ...(settled?.closed ? { wantCatalog: settled.wantCatalog } : {}) }), restored: false });
-    setBaseSavedAt(markOf(now));
-    setBaseServer(now.serverVersion);
-    setClientFrom(clientOpened(now));
-    setCustomerId(now.customerId);
-    setPropertyId(now.propertyId);
-    if (settled?.closed) {
-      setOption(() => settled.option);
-      setWantCatalog(settled.wantCatalog);
-      setOpenId(null);
-    }
     if (!existing) {
       setMadeId(estimateId);
       setDraft(undefined);
@@ -1709,10 +1771,13 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
    */
   useEffect(() => {
     if (!refusedCard || leaving.current) return;
+    const was = saves.current.snap;
     saves.current.snap = null;
     if (opened.snapshot !== "") setOpened({ snapshot: "", restored: false });
     if (!noPlace) return;
     setRefusedAt(refusedAtOf(noPlace));
+    if (isPlaceRefusal(noPlace)) refusedSnap.current = null;
+    else if (was) refusedSnap.current = was;
     // the server has what it had: the edits are over that one, not over the save it did not take — once it is read here. Until then the refused save
     // stands in its place, and «Готово» would compare the edits with themselves
     const over = saves.current.over;
@@ -1724,7 +1789,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refusedCard?.id, refusedCard?.at, opened.snapshot, nowMark]);
   useEffect(() => {
-    if (!refused || !dirty || drafts.writeFailed) return;
+    if (!refused || !dirty || drafts.writeFailed || home?.sending) return;
     let off = false;
     const look = async () => {
       flushAllWriters();
@@ -1737,7 +1802,15 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       clearInterval(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refused?.id, dirty, drafts.writeFailed, snap, keyOfDrafts, ctx]);
+  }, [refused?.id, dirty, drafts.writeFailed, snap, keyOfDrafts, ctx, home?.sending]);
+  // «Отправить» was pressed, the save behind it is refused — another version is on the server: no way to send the one not seen here. The send closes, the two
+  // are compared as at any save, and the send goes on with the one chosen
+  useEffect(() => {
+    if (!refused || !behind || !home?.sending) return;
+    home.closeSend();
+    later(() => void saveNow.current(true, undefined, undefined, home.openSend), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused?.id, behind, home?.sending]);
   const [saveTick, setSaveTick] = useState(0);
   useEffect(() => {
     if (saveTick) persistNow.current("rest");
@@ -1755,17 +1828,22 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     setTimeout(flushAllWriters, 0);
   }), []);
   const savedWords = (linked: boolean) => (store.online ? t(linked ? "ue.savedLinked" : "ue.saved", { name: customer?.name ?? "" }) : t("offline.queued"));
-  const saveNow = useRef<(send: boolean, answered?: "await", to?: string) => Promise<void>>(async () => {});
-  const save = async (send: boolean, answered?: "await", /** #5314: where to go once it is saved, in place of its card */ to?: string) => {
+  const saveNow = useRef<(send: boolean, answered?: "await", to?: string, stay?: () => void) => Promise<void>>(async () => {});
+  const save = async (send: boolean, answered?: "await", /** #5314: where to go once it is saved, in place of its card */ to?: string, /** #5571: the screen stays; what was pressed goes on once it is saved */ stay?: Then) => {
     // first of all: a value given back may leave the estimate with no edits at all, and «close» below would send it as it was
     if (stopTyped(send ? "send" : "save")) return;
-    if (holdLinked(() => saveNow.current(send, answered, to), true)) return;
+    if (holdLinked(() => saveNow.current(send, answered, to, stay), !stay)) return;
     // Р1 (spec §4 п.2): a saved estimate with no edits — «Готово» only closes (nothing written: «sent» and its time stay); «Отправить»
     // goes to the send of the estimate as it is. An estimate kept aside (signed, «Оставить черновик») is shown as saved — closes too
     // stale: what a save would write differs from the saved document (the client became tax exempt since — e2e 72)
     // (or its Terms went over to the client it got since — #5245)
     const stale = !!existing?.doc && !!customer && (JSON.stringify(exemptDoc(existing.doc, customer.taxExempt)) !== JSON.stringify(existing.doc) || (!keptAside && termsFollowed({ dirty, mark: baseSavedAt, live: existing, terms: doc.terms })));
     if (existing && (keptAside || doneAction({ existing: true, dirty: dirty || (auto && wantCatalog.length > 0), stale, status: existing.status }) === "close")) {
+      if (stay && !keptAside) {
+        // nothing to write; the open line folds as at any way on
+        if (leaveRow()) setAfterSave({ run: stay });
+        return;
+      }
       leaving.current = true;
       if (madeId) toast.show(savedWords(saves.current.linked));
       if (send && canSeeClientLinkOf(db, store.role, existing)) return void router.replace(`/estimate/${estimateId}?send=1`);
@@ -1823,9 +1901,11 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     savingRef.current = true;
     const clean = cleanOf(docWith(settled.option), customer.taxExempt);
     // #2381: signed meanwhile, or saved on another phone — asked first; nothing is lost («стоп» keeps the edits on the phone)
-    const gate = await checkBeforeSave(clean, customer, property, answered, send, to);
-    if (gate === "stop") {
+    const gate = await checkBeforeSave(clean, customer, property, answered, send, to, !!stay);
+    if (gate === "stop" || gate === "same") {
       savingRef.current = false;
+      // the same there already: nothing to write, what was pressed goes on
+      if (gate === "same" && stay) setAfterSave({ run: stay });
       return;
     }
     // the version of the sheet, held through every question after it: one more save there meanwhile — the server refuses, nothing is overwritten
@@ -1841,12 +1921,19 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       savingRef.current = false;
       return void sayMoved();
     }
-    haptics.success();
-    const done = write({ clean, items: settled.newItems, cust: customer, prop: property, ans, ...(over ? { over } : {}) });
+    if (!stay) haptics.success();
+    const done = write({ clean, items: settled.newItems, cust: customer, prop: property, ans, ...(over ? { over } : {}), ...(stay ? { now: true } : {}) });
     // #2381 (review 1 №1): the store refused (signed, no right) — the edits stay on the phone, never «Сохранено»
     if (!done) {
       savingRef.current = false;
       return void toast.show(t("k1.refused"), undefined, { tone: "bad" });
+    }
+    if (stay) {
+      savingRef.current = false;
+      const now = store.dbNow().estimates.find((e) => e.id === estimateId);
+      if (!now) return;
+      goOn(now, docWith(settled.option), settled, done.linked);
+      return setAfterSave({ run: stay });
     }
     // saved: the store holds it now. «Отменить» on the toast takes the saved estimate back out of the store; the builder
     // is closed by then, so its content does not come back as a draft (#860)
@@ -1912,6 +1999,39 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   }, [store.companyLoaded, !!(next && nextClient), askAgain]);
 
   saveNow.current = save;
+  /** #5571: the edits first, then what was pressed — the send, the PDF, the signature, a module's window; not saved — why, and nothing opens */
+  const saved = (then: () => void, send = false) => void saveNow.current(send, undefined, undefined, then);
+  // it runs once the saved estimate is drawn: the PDF, a module's «Обновить цены» read the estimate of their last render — before that it is the old one
+  const [afterSave, setAfterSave] = useState<{ run: () => void } | null>(null);
+  useEffect(() => void afterSave?.run(), [afterSave]);
+  const sendAsked = useRef(false);
+  useEffect(() => {
+    if (!home?.sendAtOpen) return void (sendAsked.current = false);
+    if (sendAsked.current || !home.canSend) return;
+    sendAsked.current = true;
+    // the edits found on the phone may have a question of their own (signed, saved elsewhere): it goes first
+    later(() => saved(home.openSend, true), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home?.sendAtOpen]);
+  const unsavedHere = !!ownHome && (dirty || unsaved);
+  useEffect(() => ownHome?.onHeld(unsavedHere), [unsavedHere]); // eslint-disable-line react-hooks/exhaustive-deps
+  // at rest it is counted again like the card it took the place of (RecountDrafts) — never while the client looks at it
+  useRecountHold(clientScreen);
+  useEffect(() => (ownHome ? draftRests(() => ownHome.free.current()) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ownHome) {
+    ownHome.free.current = () => !dirty && !unsaved && !savingRef.current && !linkedHeld.current && !openId && !focusedInput();
+    ownHome.openHere.current = ({ line, option: optId }) => {
+      // no place named («Исправить» of a check): the first line with something missing
+      if (!line && !optId) return goProblem();
+      const at = doc.options.findIndex((o) => (line ? o.lines.some((l) => l.id === line) : o.id === optId));
+      if (at < 0 || (openId !== line && !leaveRow())) return;
+      if (at !== cur) setCur(at);
+      if (!line) return;
+      setOpenId(line);
+      setFocusRow(null);
+      setRevealRow((x) => ({ id: line, n: x.n + 1 }));
+    };
+  }
   const saveTemplate = () => {
     if (!tplEdit || stopTyped("save")) return;
     // onto the template as it is NOW (another phone's rename or archive since the screen opened stays theirs)
@@ -1966,7 +2086,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const totalById = new Map(act.map((l, i) => [l.id, totals.lineTotals[i] ?? 0] as const));
 
   /** sending is the office's (#1113): the tech's bar keeps «Готово» only; the office's — «Готово · Отправить» (#2935) */
-  const canSend = canSeeClientLinkOf(db, store.role, existing);
+  const canSend = home ? home.canSend : canSeeClientLinkOf(db, store.role, existing);
   // «сохранено 8:19» (DS §12.12 №5): the version's own save mark; another day — the day
   // (an estimate saved before the mark existed: the time it was sent — the type's own fallback)
   const savedIso = existing?.doc?.savedAt ?? existing?.savedAt ?? existing?.sentAt;
@@ -1991,6 +2111,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   // so one compact row «Итого ˅ $… · кнопка по словам»): no line yet — «Добавить позицию» (the price list when there is one, else
   // a line of its own); lines — «Готово» (saves and opens the estimate: send, sign, deposit are there). Always active: a press with
   // something missing says what (DS §11 п.3).
+  // where the screen has no pinned bar (820/1280) the same row stands in the page
+  const barShown = useFooterShown();
   const firstLine = !signed && !hasContent(doc);
   const addFirst = () => (db.catalog.length ? openCatalog() : addNew());
   // #2387 (CRM review: «одни слова — два разных действия»): the empty estimate's step says what it does — «Из каталога» when there is one
@@ -2004,11 +2126,16 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   const bar = barSteps({ mayShare: canSend && !tplEdit, signed, hasLines: hasContent(doc), dirty: dirty && !(auto && existing), sent: sentBefore });
   const revert = !auto || !existing ? undefined : madeId ? (canTrash(db, store.role, "estimate", madeId) && !trashBlock(db, "estimate", madeId) ? "made" : undefined) : atOpen && snap !== atOpen.snapshot ? "open" : undefined;
   const doneStep: MainAction = { label: t("proto.est.done"), onPress: () => void save(false), testID: "ue-save" };
-  const step: MainAction =
-    bar.main === "add" ? { label: db.catalog.length ? t("px3.est.fromCatalog") : t("px3.est.newLine"), onPress: addFirst, testID: "est-bar-add" }
+  // #4134 (the founder's variant В): a line has no price — the send is off in its place and says why; the way to put it is in the line over it
+  const noPriceStops = !!home && estimateNoPrice(doc).all > 0;
+  const sendOff = { disabled: noPriceStops, reason: noPriceStops ? t("est.np.hint") : home?.reason };
+  const step: MainAction | null =
+    chooseFirst ? { label: barShown ? t("est.open.choose") : chooseFirst.step(t), a11y: chooseFirst.step(t), onPress: () => goHold(chooseFirst.href), reason: home?.reason, testID: "est-choose" }
+    : bar.main === "add" ? { label: db.catalog.length ? t("px3.est.fromCatalog") : t("px3.est.newLine"), onPress: addFirst, testID: "est-bar-add" }
     // the header ➤'s words for VoiceOver (it said «Сохранить и отправить» / «Отправить изменения») stay with the press that took its place
-    : bar.main === "send" ? { label: t("est.bar.send"), a11y: t("proto.est.saveSend"), onPress: () => void save(true), testID: "est-bar-send" }
-    : bar.main === "sendChanges" ? { label: t("r1.est.sendChanges"), a11y: t("r1.est.sendChanges"), onPress: () => void save(true), testID: "est-bar-send" }
+    : bar.main === "send" ? { label: t("est.bar.send"), a11y: t("proto.est.saveSend"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), ...sendOff, testID: "est-bar-send" }
+    : bar.main === "sendChanges" ? { label: t("r1.est.sendChanges"), a11y: t("r1.est.sendChanges"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), ...sendOff, testID: "est-bar-send" }
+    : home ? null
     : doneStep;
   // «Итого ˅ $…» (DS §8.9, #1362): a press opens what the total is made of (a sheet over the bar, not a plate growing under the thumb)
   // DS §12.12 №5: «Итого ⌄ $772.36 налог $14.52» — the sum with cents (the engine's fmtUsd), the tax after it when there is one
@@ -2026,12 +2153,11 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     ) : null;
   // (compact bar: «Сумма не посчитана» says itself — beside it «Итого» had no room and was cut to «И..»)
   const total = { label: noSum ? "" : doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total", compact: true };
-  // where the screen has no pinned bar (820/1280) the same row stands after the totals (as EditorScreen does)
-  const barShown = useFooterShown();
   // (there the totals card says «Итого» already — the row is the button only, П7)
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
-  const aside: MainAction | null = bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
+  // #5571: a draft on its own screen saves itself — no «Готово»; who may not send reads why over the bar
+  const aside: MainAction | null = home ? null : bar.second === "done" ? { ...doneStep, outline: true } : cancelStep;
   // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
@@ -2055,9 +2181,16 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     const sec = id ? layoutOpt.sections?.find((x) => x.id === id) : undefined;
     return sec ? secTitle(sec) : t("est.sec.loose");
   };
+  // (a bar with «Итого» has no place of its own for the reason: over the step, with the line of what is missing)
+  const aboveStep = home && step?.reason ? (
+    <View style={{ gap: space[2] }}>
+      {problemRow}
+      <View testID="est-send-reason" style={{ marginLeft: space[1] }}><T v="caption" tone="mut">{step.reason}</T></View>
+    </View>
+  ) : problemRow;
   const stepRow = tplEdit ? null : (
     <View onStartShouldSetResponderCapture={() => { lateTap.current = !!linkedHeld.current?.answered; return false; }}>
-      <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={{ ...step, onPress: onBar(step.onPress) }} aside={aside && { ...aside, onPress: onBar(aside.onPress) }} total={barShown ? total : null} above={barShown ? problemRow : null} />
+      <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step && { ...step, onPress: onBar(step.onPress) }} words={home?.noSend ?? t(barShown ? "est2.bar.officeSends" : "est.tech.officeSends")} aside={aside && { ...aside, onPress: onBar(aside.onPress) }} total={barShown ? total : null} above={barShown ? aboveStep : null} />
     </View>
   );
   function onAdd(k: string) {
@@ -2131,7 +2264,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
   // too — the lead 17.12 on #4604 (rule 2: the accent is the main action's; the rare is not louder than the common «＋ Позиция»)
   /** «⋯» of the editor: rare things — the layout of the list, how the rows read, the client's screen; one meaning — one icon
    *  (Д-значок-3, review 27.11: «Разложить по типам» — `sections`, «Позиции подробно» — `list`, were both `menu`) */
-  const moreList = [
+  const moreList: MenuItem<string>[] = [
+    // #5571: what the draft is opened for besides the send — the document and the signature — first: on a phone the menu is longer than its window
+    ...(home?.first ?? []),
     ...(!signed && option.lines.length ? [{ key: "layout", label: t("est.sec.layout"), icon: "sections" as const, testID: "est-group-by-kind" }] : []),
     // «＋ Вариант» (Good / Better / Best) — a rare way to add, in «⋯» (the four buttons over the lines are the common ones)
     ...(!signed && !tplEdit && doc.options.length < MAX_OPTIONS ? [{ key: "option", label: t("est.var.add"), icon: "copy" as const, testID: "est-add-option" }] : []),
@@ -2139,6 +2274,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     // #4499 (#4414 «А»): changing the client — a draft with a client chosen; the row itself opens the client's card
     ...(customer && !clientLocked && !tplEdit ? [{ key: "changeClient", label: t("est.client.change"), icon: "user" as const, testID: "est-change-client" }] : []),
     { key: "client", label: t("est.client.on"), icon: "eye" as const, testID: "est-menu-client" },
+    ...(home?.more ?? []),
     // #2935: the bar holds «Итого · Готово · Отправить» — «Отменить» (only with edits, #2381) is the last item here, after a line (round 2 Ж3; not red: it asks, nothing is lost without the answer)
     ...(bar.cancel === "more" ? [{ key: "cancel", label: t("k1.cancel"), icon: "undo" as const, group: true, testID: "k1-cancel" }] : []),
     ...(revert ? [{ key: revert, label: t(revert === "open" ? "as5571.revert" : "as5571.drop"), icon: revert === "open" ? ("undo" as const) : ("trash" as const), group: true, testID: "k1-cancel" }] : []),
@@ -2151,7 +2287,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
     else if (k === "rows") setRowLook(rowLook === "full" ? "brief" : "full");
     else if (k === "changeClient") setClientPicker(true);
     else if (k === "option") addOption();
-    else setClientScreen(true);
+    else if (k === "client") setClientScreen(true);
+    else home?.onMore(k, saved, () => void persist("leave"));
   };
 
   return (
@@ -2168,7 +2305,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       testID="estimate-editor"
       // the one header's editor kind (design/gorix-ds/GORIX-DS.md §12.12 «Редактор»): «×» · «Смета EST-0006» + the state line («Черновик сохраняется сам · Демо») · «⋯»
       // #4589 (audit v5 «статус без значка»): the state line's status word gets its icon — «◌ Черновик · сохранено 8:19»
-      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
+      head={{ kind: "editor", stateStatus: tplEdit || !existing ? undefined : changedAfterSend && existing.status === "draft" ? { status: estimateView(existing).s } : { status: estimateStatusView(existing.status).s, draft: estimateStatusView(existing.status).d }, exit: home ? "back" : undefined, stateKeep: changedAfterSend && existing?.status !== "draft" ? 2 : 1 }}
       title={tplEdit ? t("est.tpl.editTitle") : existing ? [t("ue.title"), existing.number].filter(Boolean).join(" ") : t("ue.newTitle")}
       // DS §12.12 №5: «Черновик · сохранено 8:19» (the version's own save time), «Демо» joins it in the header; no «?» by the title
       subtitle={tplEdit ? undefined : existing ? [changedAfterSend && existing.status === "draft" ? t(estimateView(existing).l) : t(estimateStatusView(existing.status, isClientSigned(existing)).l), changedAfterSend && existing.status !== "draft" ? t("r1.est.changedAfterSend") : null, savedWord].filter(Boolean).join(" · ") : unsaved && savedWord ? [t(estimateStatusView("draft").l), savedWord].join(" · ") : t("proto.est.autosave")}
@@ -2177,7 +2314,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       hintKey="estimate-builder"
       // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
       // bottom bar — the header keeps only «⋯» (one place for one action)
-      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" />}
+      help={home ? help : undefined}
+      right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
       footer={barShown && stepRow ? stepRow : undefined}
     >
       <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
@@ -2187,7 +2325,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
       {/* #2381: the phone refused to keep the edits (full storage) — said, with the way out («Готово» saves them) */}
       {drafts.writeFailed ? (
         <View testID="k1-write-failed">
-          <StatusNote tone="warn">{t("k1.writeFailed")}</StatusNote>
+          <StatusNote tone="warn">{t(home ? "as5571.draft.writeFailed" : "k1.writeFailed")}</StatusNote>
         </View>
       ) : null}
       {/* #2381: a saved estimate with edits on the phone — said in one line; «Отменить» takes them back (asked first) */}
@@ -2220,7 +2358,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
         <View testID="ue-hold">
           <RowView>
             <Icon name="note" s={size.iconSm} />
-            <T v="caption" tone="mut" style={{ flex: 1, minWidth: 0 }}>{t(`as5571.hold.${holdSaid}`)}</T>
+            <T v="caption" tone="mut" style={{ flex: 1, minWidth: 0 }}>{t(home && holdSaid === "refused" ? "as5571.draft.refused" : `as5571.hold.${holdSaid}`)}</T>
           </RowView>
         </View>
       ) : null}
@@ -2233,7 +2371,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
             <T v="caption" tone="mut" numberOfLines={1} style={{ flexShrink: 1, minWidth: 0 }}>
               {changedSaid ?? t("k1.unsaved")}
             </T>
-            <HelpButton title={changedSaid ?? t("k1.unsaved")} text={t(!changedSaid ? "k1.unsavedHelp" : dirty ? "c5526.openHelp" : "c5526.focusHelp")} testID="k1-unsaved-help" />
+            <HelpButton title={changedSaid ?? t("k1.unsaved")} text={t(!changedSaid ? "k1.unsavedHelp" : dirty ? (home ? "as5571.draft.openHelp" : "c5526.openHelp") : "c5526.focusHelp")} testID="k1-unsaved-help" />
           </RowView>
         </View>
       ) : null}
@@ -2266,6 +2404,19 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
           ) : (
           <View ref={clientRef} collapsable={false} style={{ gap: space[1] }} testID="est-client">
           {/* DS §12.12 №5: «LA Linda Alvarez / 2207 Ocean Park Blvd, Santa Monica ›» — the row card «цифры справа» with the pastel initials */}
+          {home && customer ? (
+            // #5571: a draft's own screen — the client's Call · Text · Route in his row, as the view had them
+            <ContactRow
+              testID="est-client-card"
+              title={customer.name || customer.phone}
+              subtitle={joinAddress(property?.address, property?.city.split(",")[0]) || t("lead.noAddress")}
+              city
+              initials={initials(customer.name)}
+              kind="document"
+              contact={{ phone: customer.phone, email: customer.email, addr: estimateAddress(property, customer.billing, db.properties.filter((x) => x.customerId === customer.id), (n) => t("lst.moreN", { n })) }}
+              onOpen={clientCard ? () => router.push(`/client/${clientCard}`) : undefined}
+            />
+          ) : (
           <FigureRow
             testID="est-client-card"
             title={customer?.name ?? t("ue.pickClient")}
@@ -2277,6 +2428,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
             // none yet — the picker, in a draft only (#2406: one that went out stays with its client; «Сменить клиента» is in «⋯»)
             onPress={clientCard ? () => router.push(`/client/${clientCard}`) : !customer && !clientLocked ? () => setClientPicker(true) : undefined}
           />
+          )}
           {missing === "client" ? <FieldError text={t("ue.pickClient")} testID="ue-missing-client" /> : null}
           {/* #5331, rule 33: what to do — ask the office; the button calls it (the company's phone) */}
           {techNoAddress ? (
@@ -2286,6 +2438,7 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
           ) : null}
           </View>
           )}
+          {home?.above(saved)}
           <View testID="ue-title">
             {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
             <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
@@ -2425,6 +2578,8 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
         </View>
 
         <View style={{ gap: space[3] }}>
+          {/* #5571: a draft's own screen from 820 — the send on top of the column, where the view had its step */}
+          {home && !barShown ? stepRow : null}
           {/* #4403: what is wrong with the lines — said once, over «Итого» (a phone: under the list; from 820: beside it), with the way
               to the first one. Under the lines, never over them: a banner that comes or goes never moves the row under the finger */}
           {barShown && stepRow ? null : problemRow}
@@ -2566,9 +2721,9 @@ function EstimateBuilder({ drafts, trips }: { drafts: ReturnType<typeof useEstim
                 </View>
               ) : null}
               {/* the tech saves; the office sends (#1113, DS §8.9) */}
-              {canSend ? null : <View testID="est-bar-office"><T v="caption" tone="mut" numberOfLines={1}>{t("est2.bar.officeSends")}</T></View>}
+              {canSend || home ? null : <View testID="est-bar-office"><T v="caption" tone="mut" numberOfLines={1}>{t("est2.bar.officeSends")}</T></View>}
               {/* a phone: the step is the pinned bar (Screen footer); from 820 — here, in the column of the totals */}
-              {barShown ? null : stepRow}
+              {barShown || home ? null : stepRow}
             </>
           )}
         </View>

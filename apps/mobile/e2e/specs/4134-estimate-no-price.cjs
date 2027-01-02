@@ -6,6 +6,9 @@
  *   and its quantity, without «× $0.00»; the document's total «Нет цены»;
  * - С2 some lines without a price: the engine's total and «нет цены: 1 — не в сумме» under it (the sum's card and the document);
  * - С3 the technician: the banner is info «Цены ставит офис», no action;
+ * - #5571: a draft is its editor — С1, С2 are looked at on the SENT ones (their view); a draft with the same lines: `est-problems`
+ *   «Нет цены: 3», each line «Нет цены», «Отправить» greyed with the words why, the send sheet (`?send=1`) stops the send, the button
+ *   opens a line here;
  * - in a narrow column (≤ 360, the right column on 1280) the banner's action stands under its words (DS Б9).
  * The core reads only the source flags — the estimates are seeded, no module needed. By testID; waits on what it checks.
  */
@@ -23,13 +26,14 @@ exports.run = async (h) => {
     const src = (x) => ({ module: "gutters", key: `k.${Math.random()}`, ...x });
     const line = (lid, name, x) => ({ id: lid, group: "material", name, quantity: "10", unit: "ft", unitPriceCents: 500, ...x });
     const np = (lid, name, x) => line(lid, name, { unitPriceCents: 0, source: src({ noPrice: true }), ...x });
-    const mk = (id, number, lines, total) => {
+    const mk = (id, number, lines, total, status = "sent") => {
       const doc = JSON.parse(JSON.stringify(base.doc));
       doc.options = [{ ...doc.options[0], lines }];
-      s.db.estimates.push({ ...base, id, number, status: "draft", token: undefined, sentAt: undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, depositCents: 0, totalCents: total, doc });
+      s.db.estimates.push({ ...base, id, number, status, token: undefined, sentAt: status === "sent" ? new Date().toISOString() : undefined, viewedAt: undefined, approval: undefined, countersign: undefined, linkRevokedAt: undefined, depositPaidAt: undefined, depositCents: 0, totalCents: total, doc });
     };
     mk("e-4134-all", "EST-4134", [np("a1", "Gutter 5in K"), np("a2", "Downspout 3x4"), np("a3", "End cap", { quantity: "4", unit: "ea" })], 0);
     mk("e-4134-part", "EST-4135", [line("b1", "Gutter 5in K", { unitPriceCents: 900 }), np("b2", "Downspout 3x4"), line("b3", "End cap", { quantity: "4", unit: "ea", unitPriceCents: 1200 })], 13800);
+    mk("e-4134-draft", "EST-4136", [np("a1", "Gutter 5in K"), np("a2", "Downspout 3x4"), np("a3", "End cap", { quantity: "4", unit: "ea" })], 0, "draft");
     localStorage.setItem(k, JSON.stringify(s));
   }, DB_KEY);
 
@@ -74,9 +78,29 @@ exports.run = async (h) => {
   h.expect(await off("est-send"), "С2 «Отправить клиенту» is greyed");
   await h.shot("part");
 
+  // the draft: its editor says the same, and the send is stopped
+  await h.go("/estimate/e-4134-draft");
+  await tid("est-problems").first().waitFor({ timeout: 8000 });
+  h.expect(/Нет цены: 3/.test(await tid("est-problems").first().innerText()), "the draft: «Нет цены: 3»");
+  for (const id of ["a1", "a2", "a3"]) {
+    const txt = await tid(`est-line-${id}`).first().innerText();
+    h.expect(/Нет цены/.test(txt) && !/\$0\.00/.test(txt), `the draft: the line ${id} says «Нет цены», no $0.00 (${txt})`);
+  }
+  await h.shot("draft");
+  h.expect(await off("est-bar-send"), "the draft: «Отправить» is greyed");
+  const why = h.layout.width < 820 ? "est-send-reason" : "ue-save-reason";
+  h.expect(/Смету не отправить, пока у позиций нет цены/.test(await tid(why).first().innerText()), "the draft: the words over «Отправить» say why");
+  await h.go("/estimate/e-4134-draft?send=1");
+  await tid("send-check-blocked").first().waitFor({ timeout: 8000 });
+  h.expect((await tid("send-check-force").count()) === 0 && (await tid("send-copy").count()) === 0, "the draft: the send is stopped");
+  await require("../sheet.cjs").pressEscUntilClosed(p, h.sheet());
+  await tid("est-problems").first().getByRole("button").first().click();
+  await tid("est-price-a1").first().waitFor({ timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === "/estimate/e-4134-draft", "the draft: the line opens on the same screen");
+
   // С3: the technician — info, no action
   await h.seed("octo.role.v1", "tech");
-  await h.go("/estimate/e-4134-all");
+  await h.go("/estimate/e-4134-draft");
   await tid("est-noprice").first().waitFor({ timeout: 8000 });
   const tech = await tid("est-noprice").first().innerText();
   h.expect(/Цены ставит офис/.test(tech), `С3 the technician: «Цены ставит офис» (${tech})`);

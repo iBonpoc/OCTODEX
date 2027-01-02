@@ -103,10 +103,13 @@ exports.run = async (h) => {
   await tid("module-gutters-stale").waitFor({ timeout: 8000 });
   // on site: the client signs what they would get by link — the same question first (#4822 п.Б: the signature is at the end of the
   // estimate, no section of its own)
+  await line.ready(h);
+  await line.signNow(h);
   await tid("sign-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("sign-check-force").count()) === 1, "on-site signing: «Всё равно» (not a stop)");
   await h.shot("stale");
-  await tid("est-send").click(); // the MainStep: its testID is on the button itself
+  await h.go(`/estimate/${eid}`);
+  await p.getByTestId(line.SEND).locator("visible=true").first().click();
   await tid("send-check-module").waitFor({ timeout: 8000 });
   h.expect((await tid("send-check-review").count()) === 1, "«Проверьте перед отправкой», not a stop");
   for (const k of ["noPrice", "testPrice", "gone"]) h.expect((await tid(`send-check-${k}`).count()) === 0, `no ${k}: the word alone holds the send`);
@@ -131,8 +134,7 @@ exports.run = async (h) => {
   await tid("view-estimate-ask").waitFor({ timeout: 8000 });
   h.expect(Number((await lineOf(eid, g.id))?.quantity) === q1, "the link alone changed nothing: the quantity is the one before");
   await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  h.expect(new URL(p.url()).searchParams.get("id") === eid, "the same estimate");
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 }); // the same estimate, its one screen (#5571)
   await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q1, "the quantity grew");
   await waitFor(async () => (await gutters()).measurements.some((m) => m.id === mid && m.status === "ready"), "ready again");
   h.expect((await estimatesOf(mid)).length === 1, "one estimate of the measurement");
@@ -159,7 +161,7 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-stale-update").getByRole("button").click();
   await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
   await waitFor(async () => Number((await lineOf(eid, g.id))?.quantity) > q2, "the gutter line took the new quantity");
   const lines2 = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   h.expect(!lines2.some((l) => l.source.key === victim.source.key), `the deleted part is not back (${victim.source.key})`);
@@ -195,7 +197,7 @@ exports.run = async (h) => {
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-stale-update").getByRole("button").click();
   await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 });
   await waitFor(async () => (await estimatesOf(mid))[0].doc.options[0].lines.some((l) => ofM(l, mid) && l.source.key === early.source.key), "the gutter part came back as a new line");
   const afterLines = (await estimatesOf(mid))[0].doc.options[0].lines.filter((l) => ofM(l, mid));
   const after = afterLines.map((l) => l.id);

@@ -2,6 +2,7 @@
  * «Без налога» (wave П-2a, 13 §3.3; 4a): an estimate of a tax-exempt client carries no sales tax. The server refuses an
  * open version with tax for such a client (22023), so the phone turns the tax off itself: a draft made with tax before
  * the client became exempt is saved again without it, and the tax sheet says why instead of a switch.
+ * #5571: a draft has no «Готово» — it is saved again before any action (here «⋯ → PDF»).
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -31,7 +32,8 @@ exports.run = async (h) => {
   const off = p.getByTestId("est-tax-row-mode-off").locator("visible=true").first();
   h.expect((await on.getAttribute("aria-disabled")) === "true" && (await off.getAttribute("aria-checked")) === "true", "the tax switch of an exempt client is really disabled (read as such, off)");
   await h.shot("exempt");
-  await require("../estimateLine.cjs").save(h); await p.waitForTimeout(800); // DS: the bar's «Готово»
+  await require("../estimateLine.cjs").editorMenu(h, "est-act-pdf"); // an action of the draft saves it first
+  await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.id === id)?.doc.settings.tax.enabled === false, est.id, { timeout: 8000 });
   db = await h.db();
   const saved = db.estimates.find((e) => e.id === est.id);
   h.expect(saved.doc.settings.tax.enabled === false, "saved without tax");

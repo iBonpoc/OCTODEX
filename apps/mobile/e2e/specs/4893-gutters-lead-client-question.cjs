@@ -61,7 +61,7 @@ exports.run = async (h) => {
   s = await mine();
   h.expect(!s.client && !s.made.length && /\/draw/.test(p.url()), "looked at the client: still asked on the canvas");
   await tid(`lead-match-${client.id}-pick`).click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
+  await p.waitForURL((u) => /^\/estimate\/(?!new$)[^/]+$/.test(u.pathname), { timeout: 8000 }); // a draft opens on its own address (#5571)
   for (let i = 0; i < 40 && !(s = await mine()).made.length; i++) await settle(p, { quietMs: 100, maxMs: 400 });
   h.expect(s.made.length === 1 && s.made[0].customerId === client.id && s.client === client.id && s.customers === db0.customers.length, `С5. his estimate, no second client (${JSON.stringify({ ...s, made: s.made.map((e) => e.customerId) })})`);
 };
