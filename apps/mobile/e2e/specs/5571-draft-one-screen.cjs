@@ -5,16 +5,20 @@
  * С4. ДАНО черновик с правкой КОГДА сразу «Отправить» ТОГДА в окне новая сумма, правка записана, экран прежний.
  * С5. ДАНО мастер и смета офиса КОГДА открыли любой из двух адресов ТОГДА просмотр, полей, «⋯ → Подписать сейчас» и расходов нет.
  * С6. ДАНО черновик с незаписанной правкой КОГДА «Подписать сейчас» ТОГДА в документе новая сумма, прибыли нет; подписал — «Подпись получена», «Готово», просмотр подписанной.
+ * С6а. ДАНО черновик с незаписанной правкой КОГДА сразу «⋯ → PDF» ТОГДА в документе новая сумма, не прежняя.
+ * С6б. ДАНО позиция без цены КОГДА «Подписать сейчас → Исправить» ТОГДА окно закрыто, эта позиция раскрыта.
  * С7. ДАНО раскрытая строка КОГДА смету отправили в другом окне ТОГДА набранное на месте, экран сам не сменился.
  * С8. ДАНО отправленная КОГДА открыли ТОГДА просмотр, как раньше.
  * С10. ДАНО черновик КОГДА `?send=1` ТОГДА редактор с окном отправки.
  * С11. ДАНО черновик КОГДА ушли к клиенту и открыли ту же смету ТОГДА тот же экран, второго редактора нет.
  * С12. ДАНО мастер и его черновик КОГДА открыли ТОГДА правка, «Отправит офис», «Отправить» нет, «Подписать сейчас» объясняет, когда подпишут.
  * С13. ДАНО черновик с правкой КОГДА «⋯ → Удалить» ТОГДА смета в Корзине, «Вернуть» возвращает её с правкой.
+ * С13а. ДАНО черновик с неверным числом КОГДА «⋯ → Удалить» ТОГДА удалён всё равно.
  * С14. ДАНО черновик, который уходил клиенту КОГДА открыли ТОГДА над кнопкой сказано, что у клиента прежняя версия или когда отправляли.
  */
 const line = require("../estimateLine.cjs");
 const { objSection } = require("../objectScreen.cjs");
+const { openedDoc, closeDoc } = require("../docView.cjs");
 const { settle } = require("../settle.cjs");
 
 const setRole = (h, r) => h.seed("octo.role.v1", r);
@@ -42,7 +46,7 @@ exports.run = async (h) => {
       { id: "r", group: "labor", name: "Removal 5571", quantity: "1", unit: "ea", unitPriceCents: 35000, unitCostCents: 9000 },
     ] }];
     doc.settings = { ...doc.settings, discount: null, tax: { ...doc.settings.tax, enabled: false }, deposit: { kind: "none" } };
-    return { ...base, id: ID, number: "EST-5571", title: "Work 5571", status: "draft", leadId: undefined, sentAt: undefined, firstSentAt: undefined, viewedAt: undefined, token: undefined, approval: undefined, countersign: undefined, createdBy: undefined, totalCents: 45000, doc, ...over };
+    return { ...base, id: ID, number: "EST-5571", title: "Work 5571", status: "draft", leadId: undefined, sentAt: undefined, lastSentAt: undefined, viewedAt: undefined, token: undefined, approval: undefined, countersign: undefined, createdBy: undefined, totalCents: 45000, doc, ...over };
   };
   /** the phone as it was, with this estimate */
   const put = async (over) => {
@@ -98,6 +102,27 @@ exports.run = async (h) => {
   await tid("estimate-head-status").waitFor({ timeout: 8000 });
   await no("estimate-editor", "С6: the signed one is read");
 
+  // С6а
+  await put();
+  await h.go(URL1);
+  await openR();
+  await qty().fill("5");
+  await line.editorMenu(h, "est-act-pdf");
+  const pdf = await openedDoc(p, "Removal 5571");
+  h.expect(/1,850/.test(pdf), "С6а: the PDF has the new sum");
+  await closeDoc(p);
+
+  // С6б
+  const noPrice = made();
+  noPrice.doc.options[0].lines[1] = { ...noPrice.doc.options[0].lines[1], unitPriceCents: 0, source: { module: "gutters", key: "k.5571", noPrice: true } };
+  await put({ doc: noPrice.doc });
+  await h.go(URL1);
+  await line.ready(h);
+  await line.editorMenu(h, "est-act-sign");
+  await tid("sign-check-edit").getByRole("button").click();
+  await tid("est-price-r").waitFor({ timeout: 8000 });
+  await all("est-sign-now").first().waitFor({ state: "hidden", timeout: 5000 }); // the client's window is closed
+
   // С7: sent in another window of this browser while a line is open here
   await put();
   await h.go(URL1);
@@ -105,24 +130,25 @@ exports.run = async (h) => {
   await qty().fill("7");
   const st = await state();
   const now = new Date().toISOString();
-  st.db.estimates = st.db.estimates.map((e) => (e.id === ID ? { ...e, status: "sent", sentAt: now, firstSentAt: now } : e));
+  st.db.estimates = st.db.estimates.map((e) => (e.id === ID ? { ...e, status: "sent", sentAt: now, lastSentAt: now } : e));
   await h.seedFromOtherWindow(KEY, st);
   await p.clock.runFor(1500);
   h.expect((await qty().inputValue()) === "7" && path() === URL1, "С7: what is typed stays on the screen");
 
   // С8
-  await put({ status: "sent", sentAt: now, firstSentAt: now });
+  await put({ status: "sent", sentAt: now, lastSentAt: now });
   await h.go(URL1);
   await tid("estimate-head-status").waitFor({ timeout: 8000 });
   await no("estimate-editor", "С8: a sent one is read");
   await no("est-qty-r", "С8: no fields");
 
   // С14
-  await put({ firstSentAt: now });
+  await put({ lastSentAt: now });
   await h.go(URL1);
   await line.ready(h);
   const why = phone ? "est-send-reason" : "ue-save-reason";
-  h.expect((await tid(why).innerText()).trim().length > 3, "С14: what the client has is said over the button");
+  const said = (await tid(why).innerText()).trim();
+  h.expect(said.length > 3 && !/не видел/.test(said), `С14: what the client has is said over the button (${said})`);
 
   // С11: the client's card over the draft, the draft again from there
   await put();
@@ -137,6 +163,16 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("estimate-editor").count()) === 1, "С11: the same editor, never a second one");
   await back();
   h.expect(/\/client\//.test(path()), `С11: «‹» goes back to the client, not «${path()}»`);
+
+  // С13а: thrown away though it cannot be saved (no line left)
+  await put();
+  await h.go(URL1);
+  await openR();
+  await qty().fill("abc");
+  await line.editorMenu(h, "est-act-delete");
+  const yes0 = all("trash-confirm").or(h.sheet().getByRole("button", { name: /Удалить/ }));
+  if (await yes0.count()) await yes0.last().click();
+  await p.waitForFunction((u) => location.pathname !== u, URL1, { timeout: 8000 });
 
   // С13
   await put();

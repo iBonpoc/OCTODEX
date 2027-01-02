@@ -6,11 +6,16 @@
  * only when «Обновить» would change the lines (here the older engine counted one part differently); a sent estimate is not
  * told and not offered it (it stays as it went to the client), a signed one neither.
  * #5461: such a draft is counted again by itself (e2e 5510) — the word is for the one the app does not touch: its edits wait on this phone.
+ * #5571: a draft's screen is its editor — «Обновить» is pressed there, the address stays `/estimate/<id>`. And the button of a word that
+ * writes in place («Обновить цены») pressed right after a quantity is typed keeps both: the new prices and the typed quantity (the edit was lost before).
  * Finds things by testID; waits on what it checks.
  */
 const { estMore, estAct, estHas } = require("../estimateMenu.cjs");
 const { freeLead, autoEstimateOf, skipLength, openView, savedOnce, enableGutters } = require("../gutters.cjs");
+const line = require("../estimateLine.cjs");
 const DB_KEY = "octo.db.v5";
+// the module's demo price list: the drawing's lines have prices that can change
+exports.moduleDemo = "on";
 
 exports.run = async (h) => {
   const p = h.page;
@@ -69,13 +74,19 @@ exports.run = async (h) => {
   h.expect((await tid("module-gutters-engine").count()) === 0, "an older engine that counted the same lines: no word");
 
   // an older engine computed them differently; edits of the estimate wait on this phone — not counted again by itself (#5461)
-  const edited = (await db()).estimates.find((x) => x.id === eid);
-  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: edited.doc, checkPrice: [] }]);
+  // (the edits that wait began from the estimate as it is now, `baseSavedAt` — else the editor asks which of the two to keep)
+  // #5571: the draft's screen is its editor and saves what waits — the edits are put back before each look that needs them waiting
+  const waiting = async () => {
+    const edited = (await db()).estimates.find((x) => x.id === eid);
+    await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: edited.doc, checkPrice: [], baseSavedAt: edited.doc.savedAt ?? edited.savedAt }]);
+  };
   await setVersion(eid, "0.0.1");
+  await waiting();
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-engine").waitFor({ timeout: 8000 });
   h.expect((await tid("module-gutters-stale").count()) === 0, "the drawing is as estimated: only the engine's word");
   await h.shot("engine");
+  await waiting();
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await tid("view-engine-changed").waitFor({ timeout: 8000 });
   h.expect((await tid("view-engine-signed").count()) === 0, "an open estimate: the chip is the «обновите» one");
@@ -91,8 +102,7 @@ exports.run = async (h) => {
   // the review asks first: an estimate is changed only by a press (opening a link never writes)
   await tid("view-estimate-ask").waitFor({ timeout: 8000 });
   await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  h.expect(new URL(p.url()).searchParams.get("id") === eid, "the same estimate");
+  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 }); // the same estimate, its one screen
   await p.waitForFunction(([k, id, v]) => { const e = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.estimates || []).find((x) => x.id === id); const vs = (e?.doc?.options || []).flatMap((o) => o.lines).filter((l) => l.source && l.source.module === "gutters").map((l) => l.source.engineVersion); return vs.length > 0 && vs.every((x) => x === v); }, [DB_KEY, eid, now], { timeout: 8000 });
   await h.go(`/estimate/${eid}`);
   await estMore(p);
@@ -101,9 +111,39 @@ exports.run = async (h) => {
   // no edits wait any more: an older engine's draft is brought up to now by itself, no word and no press (#5461)
   await h.seed("octo.drafts.v1.demo", []);
   await setVersion(eid, "0.0.1");
-  await h.go(`/estimate/${eid}`);
+  // #5571: a draft's screen is its editor — nothing is counted again under it; the app counts on any other screen
+  await h.go("/today");
   await p.waitForFunction(([k, id, v]) => { const e = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.estimates || []).find((x) => x.id === id); const vs = (e?.doc?.options || []).flatMap((o) => o.lines).filter((l) => l.source && l.source.module === "gutters").map((l) => l.source.engineVersion); return vs.length > 0 && vs.every((x) => x === v); }, [DB_KEY, eid, now], { timeout: 8000 });
-  await tid("module-gutters-engine").waitFor({ state: "detached", timeout: 8000 });
+  await h.go(`/estimate/${eid}`);
+  await estMore(p);
+  h.expect((await tid("module-gutters-engine").count()) === 0, "counted again by itself: no word on the draft");
+
+  // #5571: the price list changes, the draft is open, a quantity is typed and «Обновить цены» pressed at once — both are in the estimate
+  await h.seed("octo.drafts.v1.demo", []);
+  const st = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB_KEY);
+  const doc = st.db.estimates.find((x) => x.id === eid).doc;
+  const priced = doc.options[0].lines.filter((l) => ofM(l, mid) && l.catalogItemId && l.unitPriceCents);
+  h.expect(priced.length >= 1, "the estimate has a line priced from the price list");
+  // the labor line: its price is the item's own (a gutter's price also goes by colour)
+  const one = priced.find((l) => l.group === "labor");
+  h.expect(!!one, "a labor line from the price list");
+  for (const it of st.db.catalog) if (priced.some((l) => l.catalogItemId === it.id)) it.priceCents = (it.priceCents || 0) + 100;
+  await h.seed(DB_KEY, st);
+  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited again", doc, checkPrice: [], baseSavedAt: doc.savedAt }]);
+  await h.go(`/estimate/${eid}`);
+  await tid("module-gutters-prices-update").waitFor({ timeout: 8000 });
+  await tid(`est-line-${one.id}`).first().click();
+  const qty = p.locator(`[data-testid="est-qty-${one.id}"] input`).locator("visible=true").first();
+  await qty.fill("77");
+  await tid("module-gutters-prices-update").getByRole("button").click();
+  const both = await p.waitForFunction(([k, id, l, price]) => {
+    const now = (JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === id)?.doc?.options?.[0]?.lines ?? []).find((x) => x.id === l);
+    return !!now && String(now.quantity) === "77" && now.unitPriceCents > price;
+  }, [DB_KEY, eid, one.id, one.unitPriceCents], { timeout: 8000 }).then(() => true, () => false);
+  const got = (await db()).estimates.find((x) => x.id === eid).doc.options[0].lines.find((x) => x.id === one.id);
+  h.expect(both, `the new price and the typed quantity are both saved (quantity ${got.quantity}, price ${got.unitPriceCents}, was ${one.unitPriceCents})`);
+  await tid("module-gutters-prices").first().waitFor({ state: "detached", timeout: 8000 });
+  await h.shot("prices-typed");
 
   // sent: not told, not offered «Обновить» — it stays as it went to the client (#1776)
   await setVersion(eid, "0.0.1", "sent");

@@ -5,11 +5,14 @@
  * - the sheet: the picture under the choice is this estimate's own, for what is chosen; «Схема на белом» — no photo; «Без чертежа» — no page; «Вернуть» — as it was;
  * - a line that says less than the drawing: the send is held, the line is named, its button opens it; more by a few feet — nothing is said;
  * - given to another client: no page and no photo of the first house, the send says why; given back — the page is there again;
+ * #5571: a draft is its editor — the document is the client's one of «⋯ → Подписать сейчас», the PDF is in «⋯»; «Исправить» of the send opens the
+ *   line on the same screen.
  * - sent: the client sees the photo; the row is gone, a drawing changed since changes nothing in what was sent; the photo gone — the drawing on white.
  */
 const { KEY, MID, PHOTO, roof, seedHouse, makeEstimate } = require("../drawingPage.cjs");
 const { openedDoc, closeDoc } = require("../docView.cjs");
 const { settle } = require("../settle.cjs");
+const line5571 = require("../estimateLine.cjs");
 exports.moduleDemo = "on";
 
 exports.run = async (h) => {
@@ -34,6 +37,7 @@ exports.run = async (h) => {
   await until(([k, i]) => { const d = JSON.parse(localStorage.getItem(k)).db, pg = d.estimates.find((e) => e.id === i).doc.pages?.find((x) => x.photo); return !!pg && d.files.some((f) => f.id === pg.photo.file && f.kind === "drawing" && f.uri); });
   const file = pageOf(await est()).photo.file;
   const open = async () => { const b = tid(`doc-page-gutters:${MID}-toggle`); await b.scrollIntoViewIfNeeded(); await b.click(); await inDoc("photo-page-drawing").waitFor({ timeout: 8000 }); };
+  await line5571.signNow(h);
   await open();
   await inDoc("photo-page-photo").waitFor({ timeout: 8000 });
   const cut = await inDoc("photo-page-photo").locator("img").evaluate(async (img) => {
@@ -44,7 +48,8 @@ exports.run = async (h) => {
   h.expect(cut.head.join() === "255,216" && cut.place === "" && Math.max(cut.w, cut.h) <= 1600 && cut.w < 2000, `a JPEG of the house alone, no place in it: ${JSON.stringify(cut)}`);
   await h.shot("card");
   // the paper: the same photo under the same drawing
-  await tid("est-act-pdf").click();
+  await require("../sheet.cjs").pressEscUntilClosed(p, p.getByTestId("est-sign-now").locator("visible=true").first());
+  await line5571.editorMenu(h, "est-act-pdf");
   await tid("pdf-check-force").getByRole("button").click(); // (sample prices)
   h.expect(/<svg class="pic"[^>]*>\s*<image href="data:image\/jpeg;base64,/.test(await openedDoc(p, "photo")), "the PDF has the photo under the drawing");
   await closeDoc(p);
@@ -82,7 +87,8 @@ exports.run = async (h) => {
   h.expect((await tid("send-check").innerText()).replace(/\s/g, " ").includes(`«${line.name.slice(0, 20).replace(/\s/g, " ")}`), "the line is named (its name — cut, when long)");
   await h.shot("held");
   await tid("send-check-page-diff-line").getByRole("button").click();
-  await p.waitForURL((u) => u.pathname === "/estimate/new" && u.searchParams.get("line") === line.id, { timeout: 8000 });
+  await tid(`est-qty-${line.id}`).waitFor({ timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === `/estimate/${eid}`, "the line opens on the same screen");
   await h.go("/today");
   await feet((x) => Math.round((x / 2) * 1.03));
 
@@ -90,8 +96,10 @@ exports.run = async (h) => {
   const give = async (to) => { const st = await state(), e = st.db.estimates.find((x) => x.id === eid), was = { customerId: e.customerId, propertyId: e.propertyId }, at0 = to ?? st.db.properties.find((x) => x.customerId !== e.customerId); Object.assign(e, { customerId: at0.customerId, propertyId: at0.propertyId ?? at0.id }); await h.seed(KEY, st); return was; };
   const first = await give();
   await h.go(`/estimate/${eid}`);
-  await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo));
-  h.expect((await p.getByTestId("est-drawing-page").count()) === 0, "another house: no drawing to show, nothing to choose");
+  await line5571.ready(h);
+  // what the opening leaves is said at the end of the spec (it fails today), the rest is looked at first
+  const dropped = await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo)).then(() => true, () => false);
+  const row = await p.getByTestId("est-drawing-page").count();
   await h.go(`/estimate/${eid}?send=1`);
   await tid("send-check-page-house-open").waitFor({ timeout: 8000 });
   await h.shot("other-house");
@@ -128,4 +136,8 @@ exports.run = async (h) => {
   await h.go(`/p/${token}`);
   await open();
   h.expect((await inDoc("photo-page-photo").count()) === 0, "no photo here: the drawing stands on white");
+
+  // last: #5571 — a draft is its editor, and the app counts nothing under an open editor: the page of the first house stays in it (and in the
+  // client's document of «Подписать сейчас», with that house's address)
+  h.expect(dropped && row === 0, `another house: no drawing to show, nothing to choose (the page is dropped: ${dropped}, rows: ${row})`);
 };

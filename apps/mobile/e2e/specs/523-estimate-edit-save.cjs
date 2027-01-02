@@ -11,6 +11,8 @@
  * - another phone saved it meanwhile: at the opening «Смету изменили на другом устройстве» — «Их версию» drops the edits;
  * - signed meanwhile: at the opening «Смета уже подписана» — «Оставить черновик» keeps it; «Готово» then does not erase it and never
  *   says «Сохранено»; «Сбросить правки» drops it.
+ * #5571: «Готово / Отменить» are of an estimate the client has (`e6`, sent); saved, it is a draft — its own screen at `/estimate/<id>`,
+ * which saves itself (e2e 5602). So a sent one is put back before each «Готово» that needs it, and a draft is saved by leaving it.
  */
 const DB = "octo.db.v5";
 const DRAFTS = "octo.drafts.v1.demo";
@@ -56,6 +58,9 @@ exports.run = async (h) => {
     await waitDraft(true);
   };
   const dialog = (id) => tid(id).waitFor({ timeout: 5000 });
+  const line5571 = require("../estimateLine.cjs");
+  /** «Готово» of what the client has is over: the editor with «Готово» is gone (the saved one is a draft on its own screen) */
+  const savedOver = () => p.getByTestId("ue-save").waitFor({ state: "detached", timeout: 5000 });
 
   await h.go("/today");
   const original = (await saved()).title;
@@ -186,6 +191,7 @@ exports.run = async (h) => {
   } else await tid("ue-save").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === id)?.title === "Правка 523 · сохранено", [DB, ID], { timeout: 8000 });
   await waitDraft(false);
+  await restore({ title: "Правка 523 · сохранено" }); // the client has it again
 
   // (Р4 «Назад» ≠ «мои» at «Готово» — the unit test editSession «takeMine»: the store reads another phone's change only at a load)
   // another phone saved it meanwhile: asked at the opening; «Их версию» drops the edits
@@ -340,16 +346,17 @@ exports.run = async (h) => {
   await open();
   await edit("Правка 523 · двойное");
   await tid("ue-save").dblclick();
-  await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+  await savedOver();
   const savedToasts = (await p.getByTestId("toast-text").allInnerTexts()).filter((x) => /Сохран/.test(x)).length;
   h.expect(savedToasts <= 1, `«Готово» pressed twice: saved once (${savedToasts} toasts)`);
 
   // §10: «Готово» without the network — saved on the phone, goes later (the queue), the draft is gone
+  await restore();
   await open();
   await edit("Правка 523 · без сети");
   await p.context().setOffline(true);
   await tid("ue-save").click();
-  await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+  await savedOver();
   await waitDraft(false);
   await p.context().setOffline(false);
   h.expect((await flushedSaved()).title === "Правка 523 · без сети", "offline «Готово»: the estimate saved on the phone (the queue sends it)");
@@ -380,8 +387,7 @@ exports.run = async (h) => {
     await p.getByTestId("toast-text").filter({ hasText: `У сметы сменили клиента: ${theirs.name}` }).locator("visible=true").first().waitFor({ timeout: 5000 });
     h.expect((await card()).includes(theirs.name), `the new client on the screen (${await card()})`);
     await h.shot("client-changed");
-    await tid("ue-save").click();
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    await line5571.leave(h);
     const kept = await flushedSaved();
     h.expect(isHis(kept, "Правка 523 · новый клиент"), `«Готово»: the edit is saved to the new client, without the tax (${seen(kept)})`);
 
@@ -391,8 +397,7 @@ exports.run = async (h) => {
     await open();
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
     await tid("conflict-take").click();
-    await tid("ue-save").click();
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    await line5571.leave(h);
     const mine = await flushedSaved();
     h.expect(isHis(mine, "Правка 523 · мои"), `«Взять с этого устройства»: saved to the new client (${seen(mine)})`);
 
@@ -403,7 +408,7 @@ exports.run = async (h) => {
     await tid("estimate-conflict").waitFor({ timeout: 8000 });
     await tid("conflict-take").click();
     await tid("ue-save").click();
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    await savedOver();
     const sentOne = await flushedSaved();
     h.expect(isHis(sentOne, "Правка 523 · отправлена"), `sent there: his tax and Terms (${seen(sentOne)})`);
 
@@ -413,7 +418,7 @@ exports.run = async (h) => {
     await open();
     await dialog("k1-open-signed");
     await tid("k1-open-unsign").getByRole("button").click();
-    await p.getByTestId("ue-title").waitFor({ state: "detached", timeout: 5000 });
+    await savedOver();
     const unsigned = await flushedSaved();
     h.expect(isHis(unsigned, "Правка 523 · подпись снята"), `«Сохранить и снять подпись»: his tax and Terms (${seen(unsigned)})`);
     // …and «Сделать копию» is his too

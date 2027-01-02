@@ -89,15 +89,18 @@ exports.run = async (h) => {
   const from = raw.db.estimates.find((e) => e.id === signed);
   raw.db.estimates.push({ ...from, id: draft, number: "EST-5375", status: "draft", token: undefined, approval: undefined, countersign: undefined, sentAt: undefined, depositPaidAt: undefined });
   await h.seed("octo.db.v5", raw);
-  await h.go(`/estimate/${draft}`);
-  await tid("est-act-edit").click();
+  // (#5571: a draft's screen is its editor — opened inside the app, over the list, so there is where to go back to; from 1280 a press on a row
+  // of the list opens its side panel instead)
+  await h.go("/estimates");
+  await p.evaluate((to) => { history.pushState({}, "", to); dispatchEvent(new PopStateEvent("popstate")); }, `/estimate/${draft}`);
+  await p.waitForURL((u) => u.pathname === `/estimate/${draft}`, { timeout: 8000 });
   await tid("est-menu").waitFor({ timeout: 8000 });
   await line.editorMenu(h, "est-menu-client");
   await tid("est-client-view").waitFor({ timeout: 5000 });
   await p.goBack();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
-  h.expect(/\/estimate\/new/.test(p.url()) && (await tid("est-menu").count()) === 1, `«Назад» closed the view only (${p.url()})`);
+  h.expect(new URL(p.url()).pathname === `/estimate/${draft}` && (await tid("est-menu").count()) === 1, `«Назад» closed the view only (${p.url()})`);
   // and the next «Назад» leaves the editor as before
   await p.goBack();
-  await p.waitForFunction(() => !location.pathname.startsWith("/estimate/new"), null, { timeout: 5000 });
+  await p.waitForFunction((id) => location.pathname !== `/estimate/${id}`, draft, { timeout: 5000 });
 };

@@ -59,10 +59,10 @@ async function countersignPad(p, timeout = 8000) {
 
 /**
  * The header's sheet (#5105): «Связано» (the drawing too, #4822 п.1), «Направление» and «Действует до» — behind «⌄» of the head
- * (`estimate-head-toggle`). `estDetails(p)` opens it when it is closed.
+ * (`estimate-head-toggle`); on a draft's own screen (#5571) — the row `est-facts-open`, a window with the same `est-fold`. `estDetails(p)` opens it when it is closed.
  */
 async function estDetails(p, timeout = 8000) {
-  const toggle = vis(p, "estimate-head-toggle");
+  const toggle = p.getByTestId("estimate-head-toggle").or(p.getByTestId("est-facts-open")).locator("visible=true").first();
   await toggle.waitFor({ timeout });
   if ((await p.getByTestId("est-fold").locator("visible=true").count()) === 0) await toggle.click();
   await vis(p, "est-fold").waitFor({ timeout });

@@ -4,7 +4,8 @@
  * - «Сегодня»: a toast with the sums, no «Вернуть»; what was typed by hand stays; the list, the card and the store say one sum;
  * - opened again: nothing is written, nothing is said; a changed hanger's step in the settings — counted again;
  * - opened to be sent (`?send=1`) or in its editor — not under the person's hands: after he left; a price list changed on another phone while the editor
- *   is open gives no «Кто-то изменил…» at «Готово», the cost typed there stays, the other lines take the new prices;
+ *   is open gives no «Кто-то изменил…» at «Готово», the cost typed there stays, the other lines take the new prices (#5571: a draft's screen
+ *   is its editor — «Готово» is leaving it);
  * - the old gutter off, by the foot and with a price: not replaced by the one service while that has none; priced — one line of it;
  * - with edits of the estimate waiting on this phone, for a technician and when it was sent — nothing changes.
  */
@@ -25,8 +26,9 @@ exports.run = async (h) => {
   const mid = (await state()).db.moduleData.gutters.measurements[0].id;
   await h.go(`/module/gutters/view?m=${encodeURIComponent(mid)}`);
   await tid("view-action-make").click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  const eid = new URL(p.url()).searchParams.get("id");
+  await p.waitForURL(/\/estimate\/(new\?id=|(?!new)[^/?]+)/, { timeout: 8000 });
+  const at = new URL(p.url());
+  const eid = at.searchParams.get("id") ?? at.pathname.split("/").pop();
   await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, eid], { timeout: 8000 });
   const made = await est(eid);
   h.expect(made.totalCents > 0 && ours(made).length > 3, `the demo's draft has a sum (${made.totalCents})`);
@@ -84,9 +86,11 @@ exports.run = async (h) => {
   await tid(`est-row-${eid}`).waitFor({ timeout: 8000 });
   h.expect((await tid(`est-row-${eid}`).innerText()).includes(whole(now.totalCents)), "the list says the new sum");
   await h.go(`/estimate/${eid}`);
-  await tid("est-sheet").waitFor({ timeout: 8000 });
-  h.expect((await tid("est-sheet").innerText()).includes((now.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })), "the document says the new sum");
+  await line.ready(h);
   h.expect((await p.getByTestId("module-gutters-engine").count()) === 0, "no «Расчёт изменился»");
+  await line.signNow(h); // the client's document of the draft
+  await tid("sign-client-doc").waitFor({ timeout: 8000 });
+  h.expect((await tid("sign-client-doc").innerText()).includes((now.totalCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })), "the document says the new sum");
 
   // opened again: nothing is written
   await still("opened again", JSON.stringify(now.doc));
@@ -112,13 +116,15 @@ exports.run = async (h) => {
   await cost.waitFor({ timeout: 5000 });
   h.expect(ours(await est(eid)).find((l) => l.id === other.id).unitPriceCents === other.unitPriceCents, "the editor is open: the saved estimate is as it was");
   await cost.fill("0.05");
-  await line.save(h);
-  await p.waitForURL((u) => !/\/estimate\/new/.test(u.pathname), { timeout: 8000 });
-  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "«Готово»: no question about another version");
+  await line.leave(h); // (a draft has no «Готово»: it is saved on the way out, and counted once its editor is gone)
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "leaving: no question about another version");
   await p.waitForFunction(([k, i, l, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.options[0].lines.find((x) => x.id === l).unitPriceCents > c, [KEY, eid, other.id, other.unitPriceCents], { timeout: 8000 });
   const typed = ours(await est(eid)).find((l) => l.id === mine.id);
   h.expect(typed.unitCostCents === 5 && typed.unitPriceCents > mine.unitPriceCents, `the cost typed by hand stays, the price is the list's (${typed.unitCostCents}, ${mine.unitPriceCents} → ${typed.unitPriceCents})`);
   const kept = await est(eid);
+  await h.go(`/estimate/${eid}`);
+  await line.ready(h);
+  h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "opened again: no question about another version");
 
   // the owner changes the hangers' step: counted again
   const st = await state();
