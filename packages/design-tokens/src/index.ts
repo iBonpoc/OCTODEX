@@ -730,7 +730,7 @@ export const themes: Record<ThemeName, ThemeColors> = {
     // #4661: a flat `bg`, as in the dark theme
     ground: null,
     status: {
-      ok: { fill: "#C1D2C3", text: "#006529", on: "#006429" },
+      ok: { fill: "#C1D2C3", text: "#006700", on: "#006429" },
       info: { fill: "#C1CCE1", text: "#0042E2", on: "#0041DD" },
       warn: { fill: "#D7CCBD", text: "#8D4000", on: "#8D4000" },
       bad: { fill: "#DEC2BF", text: "#B10011", on: "#AA0010" },

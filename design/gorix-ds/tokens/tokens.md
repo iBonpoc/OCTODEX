@@ -50,7 +50,7 @@
 | `c.blurOverlay` | 24 | 24 |
 | `c.blurTint` | `light` | `dark` |
 | `c.status.ok.fill` | `#C1D2C3` | `#30563B` |
-| `c.status.ok.text` | `#006529` | `#32D74B` |
+| `c.status.ok.text` | `#006700` | `#32D74B` |
 | `c.status.ok.on` | `#006429` | `#4BDC61` |
 | `c.status.info.fill` | `#C1CCE1` | `#374B63` |
 | `c.status.info.text` | `#0042E2` | `#5FABFF` |

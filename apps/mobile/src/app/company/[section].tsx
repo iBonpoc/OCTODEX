@@ -534,7 +534,7 @@ function ContactsEditor() {
                 }}
               />
             ) : (
-              <Button label={t("common.close")} variant="ghost" size="sm" onPress={() => setEdit(null)} />
+              <Button label={t("common.close")} variant="ghost" size="bar" onPress={() => setEdit(null)} />
             )}
             {ro ? null : <Button
               testID="co-contact-save"
@@ -618,7 +618,7 @@ function LicensesEditor() {
                 }}
               />
             ) : (
-              <Button label={t("common.close")} variant="ghost" size="sm" onPress={() => setEdit(null)} />
+              <Button label={t("common.close")} variant="ghost" size="bar" onPress={() => setEdit(null)} />
             )}
             {ro ? null : <Button
               testID="co-license-save"
