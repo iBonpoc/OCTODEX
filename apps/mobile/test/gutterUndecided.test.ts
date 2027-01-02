@@ -251,7 +251,7 @@ describe("#5314 the estimate", () => {
     // beside a line of the price list: two prices are never one line (review 3 №7) — each keeps its own feet
     const was = first(two(at({ size: "5" }), open)).map((l) => (l.source!.open ? { ...l, unitPriceCents: 1234 } : l));
     const one = upd(was, two(at({ size: "5" }), at({ size: "5" })));
-    expect(one.filter(isGutter).map((l) => [l.quantity, l.unitPriceCents, l.source!.gone]).sort()).toEqual([["40", 1234, undefined], ["40", 193, undefined]]);
+    expect(one.filter(isGutter).map((l) => [l.quantity, l.unitPriceCents, l.source!.gone]).sort()).toEqual([["40", 1234, undefined], ["40", 213, undefined]]);
     expect(upd(one, two(at({ size: "5" }), at({ size: "5" })))).toEqual(one);
   });
   it("п.2: «gone» only when the part is really taken off the drawing", () => {

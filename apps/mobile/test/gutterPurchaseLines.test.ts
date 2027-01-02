@@ -3,9 +3,12 @@
  * Gutters lines of a job's supplier order — the engine's purchase parts on the estimate's own items, so they replace its gutter and
  * downspout lines (the core's rule, draftsForJob); the client's estimate is not touched.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeGutterParts, type MeasurementInput } from "@octo/estimating-engine";
+import { linesToSend } from "../src/features/itemName";
 import { draftsForJob } from "../src/features/purchaseOrders";
+import gutters from "../src/modules/gutters/module";
+import { moduleDef, registerModule } from "../src/modules/registry";
 import { linesFromParts } from "../src/modules/gutters/estimate";
 import { matchKey, materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 import { purchaseLinesOf } from "../src/modules/gutters/purchase";
@@ -14,6 +17,13 @@ import { toRulesOverride } from "../src/modules/gutters/settings";
 import { tFor } from "../src/i18n/translate";
 import type { DB } from "../src/data/types";
 
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
+if (!moduleDef("gutters")) registerModule(gutters);
 const en = tFor("en");
 const name: Parameters<typeof missingItems>[3] = (p) => partName(en, p);
 const catalog = missingItems("co-4301", materialRows(undefined), [], name);
@@ -43,7 +53,8 @@ describe("#4301: the supplier order's gutter lines", () => {
     expect(g, "the coil goes on the estimate's gutter item").toBeTruthy();
     expect(Number(g.qty)).toBe(Number(coil.qty));
     expect(Number(g.qty)).toBeGreaterThan(Number(gutterLine.quantity)); // 56 ft drawn → more (waste, corner)
-    expect(g.note).toMatch(/^Coil /);
+    expect(g.note).toMatch(/^for 5″ gutter/);
+    expect(g.name!.replace(/\u00a0/g, " ")).toBe("Coil 11 7/8″ · Aluminum · 0.027″ · White"); // #5483: what the supplier sells, no style
     expect(g.note).toContain("runs 34′ · 22′");
     expect(g.note).toContain("waste 10′");
     expect(g.note).not.toMatch(/lb/);
@@ -60,11 +71,42 @@ describe("#4301: the supplier order's gutter lines", () => {
     } as unknown as DB;
     const lines = purchaseLinesOf(parts, m, catalog);
     const all = draftsForJob(db, "j1", lines, false).flatMap((g) => g.lines);
-    const gutterId = lines.find((l) => /^Coil /.test(l.note ?? ""))!.catalogItemId;
+    const gutterId = lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.catalogItemId;
     const rows = all.filter((l) => l.catalogItemId === gutterId);
     expect(rows).toHaveLength(1);
     expect(Number(rows[0]!.bomQty ?? rows[0]!.qty)).toBe(Number(parts.find((p) => p.key.startsWith("coil."))!.qty));
     expect(rows[0]!.note).toMatch(/runs 34′ · 22′/);
+  });
+
+  describe("#5483: the supplier reads the coil he sells", () => {
+    const plain = (s: string | undefined) => (s ?? "").replace(/\u00a0/g, " ");
+    /** the job with its second run of another style or size: the order's lines of the gutter stock */
+    const orderOf = (r1: object, r2: object, rename?: (it: (typeof catalog)[number]) => string) => {
+      const m0 = job();
+      const m = { ...m0, corners: [], runs: [{ ...m0.runs[0]!, ...r1 }, { ...m0.runs[1]!, ...r2 }] } as MeasurementInput;
+      const parts = partsOf(m);
+      const made = missingItems("co-5483", parts.map((p) => ({ key: matchKey(p), part: p })), [], name).map((it) => (rename && it.attributes?.part === "gutter" ? { ...it, name: rename(it) } : it));
+      const est = linesFromParts(parts, made, name, () => "x");
+      const db = { jobs: [{ id: "j1", estimateId: "e1" }], estimates: [{ id: "e1", doc: { options: [{ id: "o1", lines: est }] } }], catalog: made, jobLines: [], suppliers: [] } as unknown as DB;
+      const ids = new Set(made.filter((it) => it.attributes?.part === "gutter").map((it) => it.id));
+      const lines = draftsForJob(db, "j1", purchaseLinesOf(parts, m, made), false).flatMap((g) => g.lines).filter((l) => ids.has(l.catalogItemId!)).map((l, i) => ({ ...l, id: `l${i}`, position: i }));
+      return { lines, sent: linesToSend({ status: "draft", lines }, made) };
+    };
+    it("K-Style and Fascia of one size — two lines of one coil, no word of the style, sent neither (red before)", () => {
+      const { lines, sent } = orderOf({ profile: "k" }, { profile: "fascia" });
+      expect(lines.map((l) => plain(l.name))).toEqual(["Coil 11 7/8″ · Aluminum · 0.027″ · White", "Coil 11 7/8″ · Aluminum · 0.027″ · White"]);
+      for (const l of sent) expect(`${l.name} ${l.note}`).not.toMatch(/K-Style|Fascia/);
+      for (const l of lines) expect(Number.isInteger(Number(l.qty))).toBe(true);
+    });
+    it("6″ — the 15″ coil; 7″ — no width made up", () => {
+      expect(orderOf({ size: "6" }, { size: "7" }).lines.map((l) => [plain(l.name), plain(l.note).split(" · runs")[0]])).toEqual([
+        ["Coil 15″ · Aluminum · 0.027″ · White", "for 6″ gutter"], ["Coil · 7″ · Aluminum · 0.027″ · White", "Coil · 7″"],
+      ]);
+    });
+    it("an item a person named keeps his name; the note says the coil", () => {
+      const [l] = orderOf({}, {}, () => "My seamless").lines;
+      expect([l!.name, plain(l!.note).split(" · runs")[0]]).toEqual(["My seamless · white", "Coil 11 7/8″ for 5″ gutter"]);
+    });
   });
 
   it("С2: two colours — two coil lines, each with its own 10 ft waste", () => {
@@ -72,7 +114,7 @@ describe("#4301: the supplier order's gutter lines", () => {
     const parts = partsOf(m, { rules: { wasteFt: 10 } }); // #4704: no waste by default — the company's 10 ft here
     const coils = parts.filter((p) => p.key.startsWith("coil."));
     expect(coils).toHaveLength(2);
-    const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^Coil /.test(l.note ?? "")).map((l) => l.note!);
+    const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^for \d″ gutter/.test(l.note ?? "")).map((l) => l.note!);
     expect(notes).toHaveLength(2);
     expect(notes.every((n) => n.includes("waste 10′"))).toBe(true);
     expect(notes.some((n) => n.includes("runs 34′") && !n.includes("22′"))).toBe(true);
@@ -151,7 +193,7 @@ describe("#4305: a splash guard made of the coil — the supplier's order only",
     expect(Number(c.qty)).toBe(Math.ceil((b.drawnIn + b.cornersIn + b.wasteIn + 30) / 12));
     const lines = purchaseLinesOf(coil, m, cat, 30);
     expect(lines.find((l) => l.catalogItemId === sgItem.id)?.qty).toBe("0");
-    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).toContain("splash guards 1 × 2′ 6″");
+    expect(lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.note).toContain("splash guards 1 × 2′ 6″");
   });
 
   it("С9: «покупной» — the coil as without a splash guard; the splash guard stays the estimate's piece in the order", () => {
@@ -161,6 +203,6 @@ describe("#4305: a splash guard made of the coil — the supplier's order only",
     expect(coilPart(bought).qty).toBe(coilPart(none).qty);
     const lines = purchaseLinesOf(bought, m, cat, 0);
     expect(lines.some((l) => l.catalogItemId === sgItem.id)).toBe(false); // the core keeps the estimate's 1
-    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).not.toContain("splash");
+    expect(lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.note).not.toContain("splash");
   });
 });

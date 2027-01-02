@@ -21,6 +21,7 @@ import { T } from "@/ui/primitives";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { priceLocked } from "./catalogEdit";
+import { supplierOf } from "./suppliers";
 import { quickAsksCost, quickChanged, quickGroupIds, quickKeeps, quickNeed, quickNextOf, quickNoMarkup, quickPack, quickPriceItem, type QuickPriceInput } from "./quickPrice";
 
 /**
@@ -60,7 +61,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
   const noCosts = !seeCosts(store.db, store.role, store.mode);
   const asksCost = quickAsksCost(item, noCosts);
   const locked = priceLocked(item, noCosts, store.db.catalog);
-  const next = quickPriceItem(item, input, store.db.catalog, noCosts);
+  const next = quickPriceItem(item, input, store.db.catalog, noCosts, supplierOf(store.db, item.supplierId));
   const changed = quickChanged(item, input, noCosts, store.db.catalog);
   const missing = series && quickKeeps(item, input, noCosts, series.passUnpriced) ? null : quickNeed(item, input, noCosts);
   const pack = asksCost ? quickPack(item) : null;
@@ -157,7 +158,7 @@ export function QuickPriceSheet({ item, visible, onClose, onExited, series }: { 
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space[2] }} testID="qp-client">
               <T v="body" tone="mut">
                 {t("price.quick.client")}
-                {item.vendorTaxBps ? ` · ${t("price.quick.withTax", { pct: pctText(item.vendorTaxBps) })}` : ""}
+                {next.vendorTaxBps ? ` · ${t("price.quick.withTax", { pct: pctText(next.vendorTaxBps) })}` : ""}
               </T>
               <T v="body" w="semibold">{`${money(next.priceCents)} / ${unit}`}</T>
             </View>

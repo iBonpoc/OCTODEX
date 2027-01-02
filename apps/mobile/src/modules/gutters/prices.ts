@@ -21,6 +21,7 @@ import type { DictKey } from "@/i18n";
 import { fmtLen, type LenFormat } from "./canvas/format";
 import { OPEN_COLOR, openInPart } from "./canvas/undecided";
 import { SAMPLE_PART_CENTS, TEST_RATES } from "./canvas/testRates";
+import { STANDARD_TAX_BPS } from "@/features/purchaseTax";
 import { asPlainDs, founderCostCents } from "./founderPrices";
 import { choicesFor, newDsAttrs, newRunAttrs, readRules, toRulesOverride } from "./settings";
 import { uuidV5 } from "./uuid5";
@@ -464,11 +465,11 @@ export function missingItems(companyId: string, rows: readonly PriceRow[], catal
       kind: part.kind === "labor" ? "labor" : "material",
       name: name(plain ?? part).slice(0, 200),
       unit: part.unit,
-      // #4178: the founder's price list is the starting COST (no supplier tax — its prices are final); made with markup 0, then put on the
+      // #4178: the founder's price list is the starting COST (without the tax: the standard one on top, #5482; the supplier's, when it has one — makeMissing.ts); made with markup 0, then put on the
       // company's markup by `makeItems` (#4376, #2437); an item with no row keeps the sample price, marked as one
-      priceCents: founder ?? sample,
+      priceCents: founder === undefined ? sample : catalogPrice(founder, STANDARD_TAX_BPS, 0),
       // #5146: no row in the list — the cost is not known, and the estimate says so («нет себестоимости»): a sample price is never a cost
-      ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: 0, markupBps: 0 }),
+      ...(founder === undefined ? {} : { costCents: founder, vendorTaxBps: STANDARD_TAX_BPS, markupBps: 0 }),
       placeholder: founder === undefined,
       // review #2249 №1 (§11.6): the item for every colour is in the price group of the old per-colour items — one price for all
       attributes: plain ? { ...matchAttrs(plain), priceGroup: priceGroupKey({ unit: part.unit, attributes: withGroup(part.unit, matchAttrs(part)) }) } : withGroup(part.unit, matchAttrs(part)),
@@ -534,6 +535,10 @@ export const humanRank = (k: string) => {
   return i < 0 ? HUMAN_ORDER.length : i;
 };
 
+/** #5483 (the founder 26.12: «5-инчевые я делаю из 11 7/8… 6-инчевые, любой формы — из 15-инчевого койла»): the coil a gutter size is made of */
+const COIL_WIDTH: Readonly<Record<string, string>> = { "5": "11 7/8″", "6": "15″" };
+export const coilWidth = (gutterSize: string | undefined): string | undefined => COIL_WIDTH[gutterSize ?? ""];
+
 /** a part as a person reads it (#1766, DS §8.14): its name in one line and its properties in the human order */
 export interface PartView {
   /** the part's own word: «Gutter», «End Cap Left», «Elbow A», «Hidden Hanger with Screw» (#5457) */
@@ -553,7 +558,7 @@ export interface PartView {
  * two rows; the estimate and the price list have one item for both, `matchAttrs` drops it). `t` — the document's
  * translator (rule 7: the client's language for an estimate line).
  */
-export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pick<Partial<PartQty>, "orderAttrs">, fmt: LenFormat = "ftin", opts: { side?: boolean } = {}): PartView {
+export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pick<Partial<PartQty>, "orderAttrs">, fmt: LenFormat = "ftin", opts: { side?: boolean; width?: boolean } = {}): PartView {
   const k = (s: string) => `mod.gutters.pr.${s}` as DictKey;
   if (p.kind === "labor") {
     const w = p.attrs.work ?? "";
@@ -590,8 +595,10 @@ export function partView(t: Tr, p: Pick<PartQty, "key" | "kind" | "attrs"> & Pic
   const anyStyle = part === "spike" || part === "ferrule" || part === "wedge" || part === "guard_run" || part === "guard";
   if (rest.buy === "coil") {
     // the coil to buy: no style («Coil мы не пишем, какой стиль»); its gutter's size stays — two sizes are two coils
-    title = word1("buy.coil");
-    head = [size];
+    // #5483: its width is the supplier's word — in his order only (the client's paper keeps the gutter's size, #4460); of another size it is not made up
+    const width = opts.width ? coilWidth(rest.gutterSize ?? rest.size) : undefined;
+    title = [word1("buy.coil"), width].filter(Boolean).join(" ");
+    head = width ? [] : [size];
     take("buy", "blankIn", "gutterSize", "profile", "size");
   } else if (rest.buy === "section") {
     head = [size, profile];
@@ -695,8 +702,8 @@ export function partWord(t: Tr, part: string | undefined, key: string): string {
  * «создать», the estimate's line with «нет цены»), the schedules and the PDF: `t` — the app's translator on the page, the
  * CLIENT's language for an estimate line (rule 7). Pure.
  */
-export function partName(t: Tr, p: PartQty, fmt: LenFormat = "ftin"): string {
-  const v = partView(t, p, fmt);
+export function partName(t: Tr, p: PartQty, fmt: LenFormat = "ftin", opts: { width?: boolean } = {}): string {
+  const v = partView(t, p, fmt, opts);
   return lineName([v.title, ...v.props.slice(0, v.lead)], v.props.slice(v.lead));
 }
 
