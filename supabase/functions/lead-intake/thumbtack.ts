@@ -21,6 +21,20 @@ export function priceCents(v: unknown): string | undefined {
   return String(Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] ?? "").padEnd(2, "0")));
 }
 
+/** where the photos lie, for the log (#5633: Thumbtack does not say it anywhere, and we copy only from a place we know): the names of the hosts alone —
+ *  a path or a query may name the client or open the photo. At most three; not an address of a site — «?» */
+export function photoHosts(attachments: unknown): string {
+  const names = list(attachments).map((a) => {
+    try {
+      const u = new URL(str(obj(a).url));
+      return u.protocol === "https:" && /^[a-z0-9.-]{1,80}$/.test(u.hostname) ? u.hostname : "?";
+    } catch {
+      return "?";
+    }
+  });
+  return [...new Set(names)].slice(0, 3).join(",") || "-";
+}
+
 export function thumbtack(body: Obj): Thumbtack {
   const event = obj(body.event);
   const type = str(event.eventType);
@@ -61,6 +75,6 @@ export function thumbtack(body: Obj): Thumbtack {
       cost_cents: priceCents(data.leadPrice) ?? str(data.leadPrice), // not read — as it is: the base marks the lead «check»
     },
     // for the log: what came, never a value of the client's
-    shape: `phone:${str(who.phone) ? 1 : 0} street:${street ? 1 : 0} photos:${photos} times:${list(ask.proposedTimes).length} booking:${ask.booking ? 1 : 0}`,
+    shape: `phone:${str(who.phone) ? 1 : 0} street:${street ? 1 : 0} photos:${photos} hosts:${photoHosts(ask.attachments)} times:${list(ask.proposedTimes).length} booking:${ask.booking ? 1 : 0}`,
   };
 }
