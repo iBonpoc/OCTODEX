@@ -45,7 +45,7 @@ function deps(o: { status?: string; throws?: boolean; captcha?: { success: boole
       if (o.throws) throw new Error("rpc intake_submit 57014");
       return { status: o.status ?? "accepted" };
     },
-    signal: async () => ({ status: "ok" }),
+    message: async () => ({ status: "merged" }), signal: async () => ({ status: "ok" }),
     addPhotos: async () => 0, copyPhotos: async () => null, keep: async () => true, photosKey: null,
     formInfo: async (h) => (h === sha(FORM) ? (o.info ?? { company: "Acme Gutters" }) : {}),
     verifyCaptcha: async () => {

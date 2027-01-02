@@ -82,20 +82,17 @@ import { FoundClientRow } from "./matchQuestion";
 import { useLeadMatch, useRefusedConfirm, type LeadMatchResult } from "./useLeadMatch";
 import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepSheet, SnoozeSheet } from "./LeadSheets";
 import { fmtWait, type LeadStep } from "./leadRows";
+import { LEAD_SECTIONS, type LeadSectionKey } from "./leadSections";
+
+export { LEAD_SECTIONS, leadSectionOf, type LeadSectionKey } from "./leadSections";
 import { SheetFooter } from "@/ui/sheetFooter";
 
-export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
-/** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
-export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "estimates", "files"];
 const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
   overview: "lead.tab.overview",
   history: "lead.tab.conversation",
   estimates: "lead.tab.estimates",
   files: "lead.tab.files",
 };
-/** `?tab=` of the address; an unknown one is the overview (an old `?tab=tasks` too: the tasks are in «Обзор» now, #4692) */
-export const leadSectionOf = (s?: string): LeadSectionKey => (LEAD_SECTIONS.includes(s as LeadSectionKey) ? (s as LeadSectionKey) : "overview");
-
 type SheetName = "won" | "close" | "reply" | "remind" | "call" | "next" | "book" | "snooze" | "low" | null;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "#";
 
@@ -439,10 +436,10 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       LEAD_SECTIONS.map((k) => ({
         key: k,
         label: t(SECTION_LABEL[k]),
-        // a number only where it means something (object-cards: «Переписка 2 · Задачи 1»)
-        count: k === "history" && events.length ? events.length : k === "estimates" && estimates.length ? estimates.length : undefined,
+        // #5644: how many are inside, on every tab that is a list
+        count: k === "history" ? events.length : k === "estimates" ? estimates.length : k === "files" ? photos.length : undefined,
       })),
-    [t, events.length, estimates.length],
+    [t, events.length, estimates.length, photos.length],
   );
 
   /* ---------- the header ---------- */

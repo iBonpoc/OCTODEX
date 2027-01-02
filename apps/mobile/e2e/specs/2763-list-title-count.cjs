@@ -30,7 +30,7 @@ exports.run = async (h) => {
   await h.go("/leads");
   await tid("leads-chips").waitFor({ timeout: 10000 });
   const first = (await p.getByTestId("leads-chips").locator("visible=true").first().getByRole("radio").first().innerText()).trim();
-  h.expect(/^Все \d+$/.test(first), `leads: the first chip is «Все N» (got «${first}»)`);
+  h.expect(/^Все\s+\d+$/.test(first), `leads: the first chip is «Все N» (got «${first}»)`);
   await h.go("/tasks");
   await tid("screen-title").waitFor({ timeout: 10000 });
   await h.expectText(/Открытых: \d+/, "tasks: the count is the line under the title");

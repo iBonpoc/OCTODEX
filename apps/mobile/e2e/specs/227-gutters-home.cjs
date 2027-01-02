@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await waitFor(async () => (await cards().count()) === 4, "four cards");
   // the chips count every state
   for (const [name, n] of [["Все", 4], ["Черновики", 1], ["Без сметы", 1], ["Со сметой", 1], ["Подписаны", 1]]) {
-    h.expect((await chip(name).count()) === 1 && new RegExp(`^${name} ${n}$`).test((await chip(name).innerText()).trim()), `the chip «${name} ${n}»`);
+    h.expect((await chip(name).count()) === 1 && new RegExp(`^${name}\\s+${n}$`).test((await chip(name).innerText()).trim()), `the chip «${name} ${n}»`);
   }
   const text = async (id) => (await tid(`measurement-${id}`).innerText()).replace(/\n/g, " | ");
   // #3033: the state is the icon in line 1 — its word is the screen reader's label

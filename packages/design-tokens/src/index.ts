@@ -248,6 +248,8 @@ export const component = {
   modeToggle: { cell: 30, h: 30, knob: 24, dot: 4, titleMinW: 64, fieldNarrowW: 80, sumMinW: 60 },
   /** a tab of a screen (pill); `fadeW` — the row of view tabs fades this wide at an edge that has more tabs past it (DS §9 А1п, #1343) */
   tab: { h: 30, fadeW: 32 },
+  /** #5644: the count circle after the word of a tab or a filter chip (`ui/countCircle`) */
+  count: { h: 18 },
   /** DS §9 А5 (spec 56 §3.3, wave 1а): the knob 18 (was 16), pad 2 inside the 1-px edge */
   switch: { w: 42, h: 24, knob: 18 },
   help: { visible: 18, icon: 11 },
