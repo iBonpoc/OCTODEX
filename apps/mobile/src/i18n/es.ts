@@ -4762,6 +4762,7 @@ export const es: Dict = {
   "mod.gutters.pr.makeNHintAll": "No se puede enviar el presupuesto hasta que tengan precio. Los crearemos con el precio del proveedor.",
   "mod.gutters.pr.makeAll": "Crear artículos",
   "mod.gutters.po.sections": "Secciones de {len}: {n}",
+  "mod.gutters.po.coilFor": "for {size} gutter",
   "mod.gutters.po.runs": "tramos {list}",
   "mod.gutters.po.waste": "reserva {len}",
   "mod.gutters.po.corner": "esquina {len}",

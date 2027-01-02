@@ -25,11 +25,12 @@ import { ABOUT, fmtLen } from "./canvas/format";
 import { drawingOf, drawingSigned, rowsIn } from "./canvas/readDrawing";
 import { anyOpen, countable, openInSize, openOf, openWord, withChoiceOf } from "./canvas/undecided";
 import { billQty, handChanges, kindOfKey, linesFromParts, openKey, settleLots, waitedForChoice, type DrawingCount, type LineSource, type LotMemo, type ModuleLine } from "./estimate";
+import { autoItemNames } from "./autoNames";
 import { deletedOf, ofMeasurement, withLots } from "./deletedLines";
 import { countOfDrawing } from "./drawingCount";
 import type { GutterData, RevisionRow } from "./data";
 import { toMeasurement, type Drawing } from "./geometry";
-import { bandKeyOf, findPriced, matchKey, partView } from "./prices";
+import { bandKeyOf, coilWidth, findPriced, matchKey, partName, partView } from "./prices";
 import { linesVersion } from "./estimateVersion";
 import { BOUGHT_SINCE, readRules, rulesOfVersion, wholeFeet } from "./settings";
 
@@ -76,6 +77,8 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     let note: string | undefined;
     // «Coil 5″ K-Style» is true for any part of it, the runs and the pieces — for the whole only
     let noteAny: string | undefined;
+    // #5483: the supplier reads what he sells — the coil, never the gutter made of it (an item a person named himself keeps his name)
+    let called: string | undefined;
     if (head === "coil" || head === "section") {
       // the estimate's gutter item: the stock's properties without the buying ones
       const { buy: _b, lengthIn: secIn, ...attrs } = p.attrs;
@@ -84,7 +87,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
       const runs = mine.map((r) => `${byPhoto.has(r.id) ? ABOUT : ""}${len(r.lengthIn)}`);
       const b = p.coilBreakdown;
       const bits = [
-        head === "coil" ? partView(en, p).short : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
+        head === "coil" ? (coilWidth(p.attrs.size) ? en("mod.gutters.po.coilFor", { size: partView(en, { ...p, attrs: attrs }).props[0] ?? "" }) : partView(en, p).short) : en("mod.gutters.po.sections", { n: qty, len: len(Number(secIn) || 120) }),
         runs.length ? en("mod.gutters.po.runs", { list: runs.join(" · ") }) : "",
         ...(v17 ? coilFor(p) : [
           b && b.wasteIn > 0 ? en("mod.gutters.po.waste", { len: len(b.wasteIn) }) : "",
@@ -94,7 +97,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
         mine.some((r) => byPhoto.has(r.id)) ? en("mod.gutters.pdf.byPhoto") : "",
       ].filter(Boolean);
       note = bits.join(" · ");
-      if (head === "coil") noteAny = bits[0];
+      if (head === "coil") { noteAny = bits[0]; called = partName(en, p, "ftin", { width: true }); }
       if (head === "section") qty *= (Number(secIn) || 120) / 12;
     } else if (head === "dsstick") {
       // the estimate's downspout item; the sticks in its feet
@@ -106,7 +109,7 @@ export function purchaseLinesOf(parts: readonly PartQty[], m: MeasurementInput, 
     }
     const { it, variant } = findPriced(catalog, lookup);
     if (!it || !(qty > 0)) continue;
-    out.push({ catalogItemId: it.id, qty: q4(qty), ...(variant ? { variant } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
+    out.push({ catalogItemId: it.id, qty: q4(qty), ...(variant ? { variant } : {}), ...(called && autoItemNames(it).includes(it.name) ? { name: called } : {}), ...(note ? { note } : {}), ...(noteAny ? { noteAny } : {}) });
   }
   return out;
 }

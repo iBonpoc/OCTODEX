@@ -29,13 +29,13 @@ interface CostRow {
   per: number;
 }
 
-const coil = (size: string, gauge: string, ftPerLb: number): CostRow => ({ match: { part: "gutter", profile: "k", size, material: "aluminum", gauge }, unit: "ft", listCents: 435, per: ftPerLb });
+const coil = (size: string, gauge: string, ftPerLb: number): CostRow => ({ match: { part: "gutter", size, material: "aluminum", gauge }, unit: "ft", listCents: 435, per: ftPerLb });
 const pipe = (shape: string, size: string, listCents: number, dsStyle?: string): CostRow => ({ match: { part: "downspout", shape, size, material: "aluminum", ...(dsStyle ? { dsStyle } : {}) }, unit: "ft", listCents, per: 10 });
 const ea = (match: Record<string, string>, listCents: number, per = 1): CostRow => ({ match, unit: "ea", listCents, per });
 
 /** the first matching row wins: the narrower ones first */
 export const FOUNDER_COSTS: readonly CostRow[] = [
-  // the gutter from the coil, a foot
+  // the gutter from the coil, a foot: one price for any style of the size (#5483, the founder 26.12: «5-инчевая одинаковая цена для любого стиля»)
   coil("5", ".027", 2.6),
   coil("5", ".032", 2.2),
   coil("6", ".027", 2.0),

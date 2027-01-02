@@ -72,9 +72,15 @@ describe("#4178: the founder's costs — each kind against the price list", () =
     expect(founderCostCents({ part: "sealant", color: "white" }, "ea")).toBe(up(11));
     expect(founderCostCents({ part: "touch_up_paint", color: "white" }, "ea")).toBe(up(13.54));
   });
-  it("С7 not in the list: no cost (the sample stays) — copper, another profile, the wrong unit", () => {
+  it("#5483: one price of the foot for any style of the size — Fascia, Box, Half Round as K-Style (red before)", () => {
+    for (const profile of ["k", "fascia", "box", "half_round"]) {
+      expect([".027", ".032"].map((gauge) => founderCostCents({ part: "gutter", profile, size: "5", gauge, ...al }, "ft"))).toEqual([168, 198]);
+      expect([".027", ".032"].map((gauge) => founderCostCents({ part: "gutter", profile, size: "6", gauge, ...al }, "ft"))).toEqual([218, 256]);
+    }
+  });
+  it("С7 not in the list: no cost (the sample stays) — copper, a size the list has no coil for, the wrong unit", () => {
     expect(founderCostCents({ part: "gutter", profile: "k", size: "5", material: "copper", gauge: "16oz" }, "ft")).toBeUndefined();
-    expect(founderCostCents({ part: "gutter", profile: "fascia", size: "6", material: "aluminum", gauge: ".027" }, "ft")).toBeUndefined();
+    expect(founderCostCents({ part: "gutter", profile: "fascia", size: "7", material: "aluminum", gauge: ".027" }, "ft")).toBeUndefined();
     expect(founderCostCents({ part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027" }, "ea")).toBeUndefined();
     expect(founderCostCents({ part: "extension", shape: "rect", size: "2x3" }, "ea")).toBeUndefined();
   });

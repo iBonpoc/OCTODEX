@@ -4762,6 +4762,7 @@ export const ru = {
   "mod.gutters.pr.makeNHintAll": "Смету нельзя отправить, пока у них нет цены. Создадим их с ценой поставщика.",
   "mod.gutters.pr.makeAll": "Создать позиции",
   "mod.gutters.po.sections": "Секции {len}: {n}",
+  "mod.gutters.po.coilFor": "for {size} gutter",
   "mod.gutters.po.runs": "участки {list}",
   "mod.gutters.po.waste": "запас {len}",
   "mod.gutters.po.corner": "угол {len}",

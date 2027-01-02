@@ -43,7 +43,8 @@ describe("#4301: the supplier order's gutter lines", () => {
     expect(g, "the coil goes on the estimate's gutter item").toBeTruthy();
     expect(Number(g.qty)).toBe(Number(coil.qty));
     expect(Number(g.qty)).toBeGreaterThan(Number(gutterLine.quantity)); // 56 ft drawn → more (waste, corner)
-    expect(g.note).toMatch(/^Coil /);
+    expect(g.note).toMatch(/^for 5″ gutter/);
+    expect(g.name!.replace(/\u00a0/g, " ")).toBe("Coil 11 7/8″ · Aluminum · 0.027″ · White"); // #5483: what the supplier sells, no style
     expect(g.note).toContain("runs 34′ · 22′");
     expect(g.note).toContain("waste 10′");
     expect(g.note).not.toMatch(/lb/);
@@ -60,7 +61,7 @@ describe("#4301: the supplier order's gutter lines", () => {
     } as unknown as DB;
     const lines = purchaseLinesOf(parts, m, catalog);
     const all = draftsForJob(db, "j1", lines, false).flatMap((g) => g.lines);
-    const gutterId = lines.find((l) => /^Coil /.test(l.note ?? ""))!.catalogItemId;
+    const gutterId = lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.catalogItemId;
     const rows = all.filter((l) => l.catalogItemId === gutterId);
     expect(rows).toHaveLength(1);
     expect(Number(rows[0]!.bomQty ?? rows[0]!.qty)).toBe(Number(parts.find((p) => p.key.startsWith("coil."))!.qty));
@@ -72,7 +73,7 @@ describe("#4301: the supplier order's gutter lines", () => {
     const parts = partsOf(m, { rules: { wasteFt: 10 } }); // #4704: no waste by default — the company's 10 ft here
     const coils = parts.filter((p) => p.key.startsWith("coil."));
     expect(coils).toHaveLength(2);
-    const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^Coil /.test(l.note ?? "")).map((l) => l.note!);
+    const notes = purchaseLinesOf(parts, m, catalog).filter((l) => /^for \d″ gutter/.test(l.note ?? "")).map((l) => l.note!);
     expect(notes).toHaveLength(2);
     expect(notes.every((n) => n.includes("waste 10′"))).toBe(true);
     expect(notes.some((n) => n.includes("runs 34′") && !n.includes("22′"))).toBe(true);
@@ -151,7 +152,7 @@ describe("#4305: a splash guard made of the coil — the supplier's order only",
     expect(Number(c.qty)).toBe(Math.ceil((b.drawnIn + b.cornersIn + b.wasteIn + 30) / 12));
     const lines = purchaseLinesOf(coil, m, cat, 30);
     expect(lines.find((l) => l.catalogItemId === sgItem.id)?.qty).toBe("0");
-    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).toContain("splash guards 1 × 2′ 6″");
+    expect(lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.note).toContain("splash guards 1 × 2′ 6″");
   });
 
   it("С9: «покупной» — the coil as without a splash guard; the splash guard stays the estimate's piece in the order", () => {
@@ -161,6 +162,6 @@ describe("#4305: a splash guard made of the coil — the supplier's order only",
     expect(coilPart(bought).qty).toBe(coilPart(none).qty);
     const lines = purchaseLinesOf(bought, m, cat, 0);
     expect(lines.some((l) => l.catalogItemId === sgItem.id)).toBe(false); // the core keeps the estimate's 1
-    expect(lines.find((l) => /^Coil /.test(l.note ?? ""))!.note).not.toContain("splash");
+    expect(lines.find((l) => /^for \d″ gutter/.test(l.note ?? ""))!.note).not.toContain("splash");
   });
 });
