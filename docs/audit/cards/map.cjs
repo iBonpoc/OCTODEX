@@ -129,7 +129,17 @@ async function main() {
         const after = await readTop(page), url = where(page);
         const file = `${String(++id).padStart(3, "0")}.png`;
         await page.screenshot({ path: path.join(shots, file) });
-        return { before, beforeUrl, after, url, file, ext, chooser };
+        // как вернуться: первая кнопка «Назад» / «Закрыть» открывшегося экрана — и куда она привела
+        let back;
+        if (after.kind === "экран" && url.split("?")[0] !== beforeUrl.split("?")[0]) {
+          const i = after.press.findIndex((p) => /^(Назад|Закрыть|‹)/.test(p.name) || /back|close/.test(p.tid));
+          if (i >= 0) {
+            await page.locator(`[data-audit="${i}"]`).first().click({ timeout: 2000 }).catch(() => {});
+            await calm(page);
+            back = { by: after.press[i].name || after.press[i].tid, url: where(page), crumb: after.press[i + 1]?.name };
+          } else back = { by: null };
+        }
+        return { back, before, beforeUrl, after, url, file, ext, chooser };
       } finally { await ctx.close(); }
     };
     const root = await visit([]);
