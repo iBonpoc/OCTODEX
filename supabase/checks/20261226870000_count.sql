@@ -70,9 +70,10 @@ begin transaction read only;
   ),
   -- the company's items at a price list part, with their cost, tax and whose markup it is
   listed as (
-    select i.id as item_id, i.company_id, i.name, i.unit, i.unit_price_cents as price, app.price_group(i.attributes) as grp, r.cents::bigint * 1000 as list,
+    select i.id as item_id, i.company_id, i.name || case when i.deleted_at is null then '' else ' (trash)' end as name, i.unit, i.unit_price_cents as price, app.price_group(i.attributes) as grp, r.cents::bigint * 1000 as list,
            c.unit_cost_millicents as cost, coalesce(c.vendor_tax_bps, 0) as tax, c.vendor_tax_bps as tax_as_is, s.purchase_tax_bps as rate,
-           c.markup_from_company or coalesce(c.markup_bps, 0) = 0 as markup_ours
+           c.markup_from_company or coalesce(c.markup_bps, 0) = 0 as markup_ours, coalesce(c.markup_bps, 0) as markup,
+           i.unit_price_cents = app.item_price_millicents(c.unit_cost_millicents, c.vendor_tax_bps, c.markup_bps) as price_counted
       from public.catalog_items i
       join public.catalog_item_costs c on c.item_id = i.id and c.company_id = i.company_id
       left join public.suppliers s on s.id = i.supplier_id and s.company_id = i.company_id and s.deleted_at is null
@@ -85,27 +86,46 @@ begin transaction read only;
          order by p.n limit 1) r on true
      where i.kind = 'material' and not i.is_placeholder_price and c.unit_cost_millicents is not null),
   history as (
-    select h.item_id, h.company_id, h.unit_cost_millicents as cost, coalesce(h.vendor_tax_bps, 0) as tax, h.source, h.at
+    select h.item_id, h.company_id, h.unit_cost_millicents as cost, h.vendor_tax_bps as tax_as_is, coalesce(h.vendor_tax_bps, 0) as tax, h.source, h.at, l.grp
       from public.catalog_cost_history h join listed l on l.item_id = h.item_id and l.company_id = h.company_id),
-  -- what the history proves. А: no number but the list's, without a tax, was ever there. Б: the list's, then the supplier's tax, then within two minutes
-  -- the cost less that tax (or the same number come from another colour of the part) — and no other number ever
+  -- the numbers the app puts instead of the list's cost at a tax: the cost less the tax (costWithoutTax), or the one of it and its two neighbours that keeps
+  -- the client's price best (atTax: the first of equal ones)
+  cut as (
+    select h.item_id, h.company_id, h.grp, h.cost, h.tax, h.source, h.at
+      from history h join listed l on l.item_id = h.item_id
+      cross join lateral (select round(l.list / 1000.0 / (1 + h.tax::numeric / 10000), 0)::bigint as net) x
+      cross join lateral (select y.c from unnest(array[x.net, x.net + 1, x.net - 1]) with ordinality y(c, o) where y.c > 0
+                           order by abs(app.item_price_millicents(y.c * 1000, h.tax, l.markup) - app.item_price_millicents(l.list, 0, l.markup)), y.o limit 1) best
+     where h.tax > 0 and h.cost <> l.list and h.cost in (x.net * 1000, best.c * 1000)),
+  -- …written by the app: within two minutes of the supplier's tax put on the list's cost of the same item
+  cut_by_app as (
+    select k.* from cut k join listed l on l.item_id = k.item_id
+     where exists (select 1 from history t where t.item_id = k.item_id and t.cost = l.list and t.tax = k.tax and t.at between k.at - interval '2 minutes' and k.at)),
+  -- what the history proves. А: no number but the list's, without a tax, was ever there. Б: the list's, then the supplier's tax, then the app's cut — of this
+  -- item, or come from another colour of its part in the very same write («module» alone proves nothing: a price typed for a group is «module» too)
   proved as (
     select l.*,
            l.cost = l.list and l.tax = 0 as at_list,
-           l.cost <> l.list and l.tax > 0 and exists (select 1 from history h where h.item_id = l.item_id and h.cost = l.cost and h.tax > 0
-                                                         and abs(h.cost - l.list / (1 + h.tax::numeric / 10000)) <= 1500) as looks_cut,
+           l.cost <> l.list and l.tax > 0 and exists (select 1 from cut k where k.item_id = l.item_id and k.cost = l.cost) as looks_cut,
+           -- «initial»: there before the history (10.11.2026), so before the app had the list (11.12.2026)
+           exists (select 1 from history h where h.item_id = l.item_id and h.source = 'initial') as from_before,
            exists (select 1 from history h where h.item_id = l.item_id)
-             and not exists (select 1 from history h where h.item_id = l.item_id and (h.cost, h.tax) is distinct from (l.list, 0)) as only_list,
+             and not exists (select 1 from history h where h.item_id = l.item_id and (h.cost, h.tax) is distinct from (l.list, 0))
+             -- «not set» turned into 0 %: a person said there is no tax
+             and not (l.tax_as_is is not distinct from 0 and exists (select 1 from history h where h.item_id = l.item_id and h.tax_as_is is null)) as only_list,
            exists (select 1 from history h where h.item_id = l.item_id and (h.cost, h.tax) = (l.list, 0))
              and not exists (select 1 from history h where h.item_id = l.item_id and h.cost is distinct from l.list and (h.cost is distinct from l.cost or h.tax = 0))
-             and exists (select 1 from history h where h.item_id = l.item_id and h.cost = l.cost
-                            and (h.source = 'module' or exists (select 1 from history t where t.item_id = h.item_id and t.cost = l.list and t.tax = h.tax and t.at between h.at - interval '2 minutes' and h.at))) as only_cut
+             and (exists (select 1 from cut_by_app k where k.item_id = l.item_id and k.cost = l.cost)
+                  or exists (select 1 from cut k join cut_by_app o on o.company_id = k.company_id and o.grp = k.grp and o.item_id <> k.item_id and o.cost = k.cost and o.at = k.at and o.source = 'manual'
+                              where k.item_id = l.item_id and k.cost = l.cost and k.source = 'module')) as only_cut
       from listed l),
   judged as (
     select p.*,
            case when p.at_list and coalesce(p.rate, 1025) = 0 then 'same'        -- its supplier takes no tax: 0 % is right
                 when not (p.at_list or p.looks_cut) then 'other'                 -- another cost, or the list's with a tax already
                 when not p.markup_ours then 'skip: own markup or client price'
+                when not p.price_counted then 'skip: the client price is not counted from the cost'
+                when p.from_before then 'skip: older than the price list in the app'
                 when p.at_list and p.only_list then 'tax'
                 when p.at_list then 'skip: another cost or tax was there before'
                 when p.only_cut then 'cost'
@@ -113,8 +133,8 @@ begin transaction read only;
       from proved p),
   -- one cost for all the colours of a part: a group is fixed whole or not at all
   plan as (
-    select j.item_id, j.company_id, j.name, j.unit, j.price, j.cost as old_cost, j.tax_as_is as old_tax, j.list as new_cost,
-           case when j.verdict = 'tax' then coalesce(j.rate, 1025) else j.tax end as new_tax,
+    select j.item_id, j.company_id, j.name, j.unit, j.price, j.markup, j.cost as old_cost, j.tax_as_is as old_tax, j.list as new_cost,
+           case when j.verdict = 'tax' then coalesce(j.rate, 1025) else coalesce(j.rate, j.tax) end as new_tax,
            case when j.verdict in ('tax', 'cost') and j.grp is not null and exists (
                   select 1 from public.catalog_items i left join public.catalog_item_costs c on c.item_id = i.id and c.company_id = i.company_id
                     left join judged x on x.item_id = i.id
@@ -130,9 +150,10 @@ begin transaction read only;
          lateral jsonb_path_query(v.calc_inputs, 'lax $.options[*].lines[*]') d
    where e.status = 'draft' and e.deleted_at is null and v.sent_at is null and v.locked_at is null)
 select p.company_id, p.verdict, count(distinct p.item_id) as items, count(distinct l.estimate_id) as drafts,
-       string_agg(distinct format('%s: cost %s + %s%% -> %s + %s%%', p.name, round(p.old_cost / 100000.0, 2), round(coalesce(p.old_tax, 0) / 100.0, 2),
+       string_agg(distinct format('%s: cost %s + %s%% -> %s + %s%%, client %s -> %s', p.name, round(p.old_cost / 100000.0, 2), round(coalesce(p.old_tax, 0) / 100.0, 2),
                                   case when p.verdict in ('tax', 'cost') then round(p.new_cost / 100000.0, 2) else round(p.old_cost / 100000.0, 2) end,
-                                  case when p.verdict in ('tax', 'cost') then round(p.new_tax / 100.0, 2) else round(coalesce(p.old_tax, 0) / 100.0, 2) end), E'\n') as what
+                                  case when p.verdict in ('tax', 'cost') then round(p.new_tax / 100.0, 2) else round(coalesce(p.old_tax, 0) / 100.0, 2) end,
+                                  round(p.price / 100.0, 2), round(case when p.verdict in ('tax', 'cost') then app.item_price_millicents(p.new_cost, p.new_tax, p.markup) else p.price end / 100.0, 2)), E'\n') as what
   from plan p left join lines l on l.item_id = p.item_id::text
  group by p.company_id, p.verdict order by p.company_id, p.verdict;
 rollback;
