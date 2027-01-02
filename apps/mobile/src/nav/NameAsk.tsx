@@ -49,7 +49,7 @@ export function NameAsk() {
     toast.show(t("profile.name.saved"), undo);
   };
   return (
-    <Sheet visible={held.visible} onExited={held.onExited} onClose={close} title={t("profile.name.ask")}>
+    <Sheet visible={held.visible} onExited={held.onExited} onClose={close} title={t("profile.name.ask")} dirty={name.trim() !== ""} onSave={save}>
       <View testID="name-ask" key={held.opening} style={{ gap: space[3] }}>
         <T v="body" tone="mut">
           {t("profile.name.hint")}

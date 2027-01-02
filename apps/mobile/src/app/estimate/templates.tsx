@@ -145,7 +145,7 @@ export default function EstimateTemplates() {
         </View>
       ) : null}
 
-      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name}>
+      <Sheet visible={!!open} onClose={() => setOpen(null)} title={open?.name} dirty={edit && !!open && name !== open.name} onSave={open && name.trim() ? () => save({ ...open, name }, t("est.tpl.saved", { name: name.trim() })) : undefined}>
         {open ? (
           <View testID="est-tpl-sheet" style={{ gap: space[3] }}>
             {!open.archivedAt ? (
