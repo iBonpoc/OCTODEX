@@ -4,7 +4,10 @@
  * pound ÷ feet a pound), so a typo in the table is caught. Fractional cents — up (the cost is never understated). The client's price = the
  * cost (markup 0 until #2437).
  */
+import { readFileSync } from "node:fs";
+import { catalogCost } from "@octo/estimating-engine";
 import { describe, expect, it } from "vitest";
+import { STANDARD_TAX_BPS } from "../src/features/purchaseTax";
 import { founderCostCents, FOUNDER_COSTS } from "../src/modules/gutters/founderPrices";
 import { materialRows, missingItems, partName } from "../src/modules/gutters/prices";
 import { tFor } from "../src/i18n/translate";
@@ -69,9 +72,15 @@ describe("#4178: the founder's costs — each kind against the price list", () =
     expect(founderCostCents({ part: "sealant", color: "white" }, "ea")).toBe(up(11));
     expect(founderCostCents({ part: "touch_up_paint", color: "white" }, "ea")).toBe(up(13.54));
   });
-  it("С7 not in the list: no cost (the sample stays) — copper, another profile, the wrong unit", () => {
+  it("#5483: one price of the foot for any style of the size — Fascia, Box, Half Round as K-Style (red before)", () => {
+    for (const profile of ["k", "fascia", "box", "half_round"]) {
+      expect([".027", ".032"].map((gauge) => founderCostCents({ part: "gutter", profile, size: "5", gauge, ...al }, "ft"))).toEqual([168, 198]);
+      expect([".027", ".032"].map((gauge) => founderCostCents({ part: "gutter", profile, size: "6", gauge, ...al }, "ft"))).toEqual([218, 256]);
+    }
+  });
+  it("С7 not in the list: no cost (the sample stays) — copper, a size the list has no coil for, the wrong unit", () => {
     expect(founderCostCents({ part: "gutter", profile: "k", size: "5", material: "copper", gauge: "16oz" }, "ft")).toBeUndefined();
-    expect(founderCostCents({ part: "gutter", profile: "fascia", size: "6", material: "aluminum", gauge: ".027" }, "ft")).toBeUndefined();
+    expect(founderCostCents({ part: "gutter", profile: "fascia", size: "7", material: "aluminum", gauge: ".027" }, "ft")).toBeUndefined();
     expect(founderCostCents({ part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027" }, "ea")).toBeUndefined();
     expect(founderCostCents({ part: "extension", shape: "rect", size: "2x3" }, "ea")).toBeUndefined();
   });
@@ -80,12 +89,24 @@ describe("#4178: the founder's costs — each kind against the price list", () =
   });
 });
 
+describe("#5482: the table against the price list itself", () => {
+  const list = readFileSync(new URL("../../../docs/inputs/vgs-pricing-2026-05-18.md", import.meta.url), "utf8");
+  const sums = new Set([...list.matchAll(/\d+\. ?\d{1,2}(?!\d)/g)].map((m) => Math.round(Number(m[0].replace(" ", "")) * 100)));
+  it("every row's sum is a sum of the list", () => {
+    expect(FOUNDER_COSTS.filter((r) => !sums.has(r.listCents)).map((r) => [r.match, r.listCents])).toEqual([]);
+  });
+  it("what we pay for it is the list's price and the tax on top, once: the outlet 2×3 — $2.12 → $2.34", () => {
+    const cost = founderCostCents({ part: "outlet", shape: "rect", size: "2x3" }, "ea")!;
+    expect([cost, catalogCost(cost, STANDARD_TAX_BPS)]).toEqual([212, 234]);
+  });
+});
+
 describe("#4178: «Создать позиции сразу» — the founder's cost, markup 0, not a sample", () => {
   const en = tFor("en");
   const made = missingItems("co-4178", materialRows(undefined), [], (p) => partName(en, p));
-  it("С9 the default gutter: cost $1.68/ft = the client's price (no tax, no markup), not a sample", () => {
+  it("С9 the default gutter: $1.68/ft + the supplier's tax 10.25 % (#5482) = $1.85 to the client (no markup yet), not a sample", () => {
     const g = made.find((x) => x.attributes?.part === "gutter")!;
-    expect(g).toMatchObject({ unit: "ft", costCents: 168, priceCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: false });
+    expect(g).toMatchObject({ unit: "ft", costCents: 168, priceCents: 185, vendorTaxBps: 1025, markupBps: 0, placeholder: false });
   });
   it("С10 an item the list has no row for keeps the sample price, marked as one", () => {
     const ext = made.find((x) => x.attributes?.part === "extension");

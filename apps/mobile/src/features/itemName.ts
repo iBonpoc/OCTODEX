@@ -106,7 +106,10 @@ function lineKeyName(l: NamedLine, it: CatalogItem | undefined): string {
 function orderApart(lines: readonly NamedLine[], catalog: readonly CatalogItem[]): Map<ID, string> {
   return apartWords(lines.map((l) => {
     const item = catalog.find((c) => c.id === l.catalogItemId);
-    return { key: l.id, name: lineKeyName(l, item), item };
+    const name = lineKeyName(l, item);
+    // #5483: under a name that is not the item's (a module calls it what the supplier sells: one stock for two of our styles) two lines are the same
+    // thing to the supplier — what tells our items apart is not his to read
+    return { key: l.id, name, item: item && (name === item.name || name.startsWith(`${item.name} · `)) ? item : undefined };
   }), tFor("en"));
 }
 

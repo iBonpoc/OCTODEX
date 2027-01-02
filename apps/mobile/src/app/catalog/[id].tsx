@@ -26,6 +26,8 @@ import { StatusNote } from "@/ui/statusNote";
 import { Banner } from "@/ui/banner";
 import { Card, Divider, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { canSeeSuppliers, historyOf, pickSupplier, supplierOf, supplierTaxAsk, type SupplierTaxAsk as SupplierTaxAskData } from "@/features/suppliers";
+import { firstPurchaseTax } from "@/features/purchaseTax";
+import { costIsNet } from "@/modules/registry";
 import { SupplierTaxAsk } from "@/features/SupplierTaxAsk";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
@@ -119,8 +121,15 @@ export default function CatalogItemScreen() {
   const badBarcode = it.barcode?.trim() ? !normalizeBarcode(it.barcode).ok : false;
   const badUrl = it.productUrl?.trim() ? !normalizeProductUrl(it.productUrl).ok : false;
   const [more, setMore] = useState(false);
+  const sup = supplierOf(store.db, it.supplierId);
+  /** #5482: a material with no cost when the card opened has the supplier's tax, else the standard one, until another is typed. Remembered: after
+   *  «Сохранить» the stored item has a cost, and a second press must not take the tax off */
+  const [firstCost] = useState(() => found?.costCents == null);
+  const firstTax = isMat && firstCost ? firstPurchaseTax({ ...it, costCents: undefined }, sup) : undefined;
+  const taxed: CatalogItem = firstTax === undefined ? it : { ...it, vendorTaxBps: firstTax };
+  const taxBps = taxed.vendorTaxBps ?? 0;
   /** the item as the card counts it: «as the company» carries the company's number */
-  const shown: CatalogItem = isMat && fromCo ? { ...it, markupBps: coBps } : it;
+  const shown: CatalogItem = isMat && fromCo ? { ...taxed, markupBps: coBps } : taxed;
   // by the stored item: switching the kind on this screen does not unlock its price (the store keeps the kind too)
   const locked = priceLocked(found ?? it, noCosts, store.db.catalog);
   const outerRo = useReadOnly();
@@ -131,7 +140,6 @@ export default function CatalogItemScreen() {
   const { wrong: badFields, on: onBad } = useWrongNumbers<NumField | `qty-${number}`>();
   // spec 36: who sees suppliers picks one (the server reads none for sales and the tech)
   const supPick = canSeeSuppliers(store.role) && !store.db.suppliersLegacy;
-  const sup = supplierOf(store.db, it.supplierId);
   // spec 36: the item's newest history rows from the server, when opened (only who sees costs)
   const loadHistory = store.loadCostHistory;
   useEffect(() => {
@@ -144,7 +152,7 @@ export default function CatalogItemScreen() {
   /** the wrong numbers of the fields on the screen (another kind has other fields) */
   const numberWords = (k: NumField) =>
     badFields[k] === "over" ? t("num.bad.over", { max: k === "vendorTax" ? 100 : (k === "markup" ? CATALOG_MARKUP_MAX_BPS : MAX_BPS) / 100 }) : k === "vendorTax" ? t("num.bad.percentMax", { max: 100 }) : t(k === "markup" ? "num.bad.percent" : "num.bad.money");
-  const priceWords = () => (priceWhy === "over" ? t("cat.price.overMax", { max: CATALOG_MARKUP_MAX_BPS / 100 }) : priceWhy === "nocost" ? t("cat.price.noCost") : t("cat.price.belowCost", { amount: money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0)) }));
+  const priceWords = () => (priceWhy === "over" ? t("cat.price.overMax", { max: CATALOG_MARKUP_MAX_BPS / 100 }) : priceWhy === "nocost" ? t("cat.price.noCost") : t("cat.price.belowCost", { amount: money(catalogCost(it.costCents ?? 0, taxBps)) }));
   const wrong = (): Problem[] => {
     const card: Problem[] = [...(badBarcode ? [{ id: "barcode", text: t("cat.barcodeBad") }] : []), ...(badUrl ? [{ id: "url", text: t("cat.urlBad") }] : [])];
     if (it.kind === "kit") return [...comps.flatMap((_, i) => (badFields[`qty-${i}`] ? [{ id: `qty-${i}`, text: t("est.row.needQty") }] : [])), ...card];
@@ -313,12 +321,12 @@ export default function CatalogItemScreen() {
             <View testID="catalog-cost">
               <MoneyField zeroEmpty={!found} cents={it.costCents ?? 0} onBad={onBad("cost")} place={form.field("cost")} wordsBelow onChange={(c) => { resetPrice(); set({ costCents: c }); }} label={t("cat.costBuy")} float />
             </View>
-            <PctField testID="catalog-vendor-tax" bps={it.vendorTaxBps ?? 0} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} wordsBelow onChange={(b) => { resetPrice(); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
+            <PctField testID="catalog-vendor-tax" bps={taxBps} onBad={onBad("vendorTax")} place={form.field("vendorTax")} maxBps={10000} wordsBelow onChange={(b) => { resetPrice(); set({ vendorTaxBps: b }); }} label={t("cat.vendorTax")} float />
           </FieldRow>
           <RowView style={{ justifyContent: "space-between" }}>
             <T v="caption" tone="mut">{t("cat.costWithTax")}</T>
             <View testID="catalog-cost-tax">
-              <T v="body" w="semibold" tabular>{money(catalogCost(it.costCents ?? 0, it.vendorTaxBps ?? 0))}</T>
+              <T v="body" w="semibold" tabular>{money(catalogCost(it.costCents ?? 0, taxBps))}</T>
             </View>
           </RowView>
 
@@ -373,7 +381,7 @@ export default function CatalogItemScreen() {
                     setFromCo(was.fromCo);
                     return set({ markupBps: was.fromCo ? coBps : was.markupBps });
                   }
-                  const r = markupBpsForPrice(it.costCents ?? 0, it.vendorTaxBps ?? 0, c);
+                  const r = markupBpsForPrice(it.costCents ?? 0, taxBps, c);
                   setPriceWhy(r.ok ? null : r.why);
                   if (!r.ok) return;
                   setFromCo(false);
@@ -489,7 +497,7 @@ export default function CatalogItemScreen() {
         onPick={(s) => {
           setPickSup(false);
           // the question when the cost may already have the supplier's tax in it (#1835); else picked at once
-          const ask = s ? supplierTaxAsk(it, s) : null;
+          const ask = s ? supplierTaxAsk(taxed, s, costIsNet(taxed)) : null;
           // the question opens once the picker has left (review #1904 №4: never two sheets at once)
           if (s && ask) return void (afterSupPick.current = () => setTaxFor({ s, ask }));
           resetPrice();
@@ -497,7 +505,7 @@ export default function CatalogItemScreen() {
         }}
         onCreated={(s) => {
           beforeNew.current = it;
-          const ask = supplierTaxAsk(it, s);
+          const ask = supplierTaxAsk(taxed, s, costIsNet(taxed));
           if (ask) return void setTaxFor({ s, ask });
           resetPrice();
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));

@@ -33,8 +33,8 @@ describe("unit:demoGutterPrices — the demo's Gutters price list (#4533)", () =
     const db = makeSeed();
     const g = findItem(db.catalog, { key: "gutter", kind: "material", unit: "ft", attrs: { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027" } } as never);
     expect(g).toBeDefined();
-    expect(g).toMatchObject({ costCents: 168, vendorTaxBps: 0, placeholder: false, markupFromCompany: true, markupBps: DEFAULT_COMPANY_MATERIAL_MARKUP_BPS });
-    expect(g!.priceCents).toBe(catalogPrice(168, 0, DEFAULT_COMPANY_MATERIAL_MARKUP_BPS));
+    expect(g).toMatchObject({ costCents: 168, vendorTaxBps: 1025, placeholder: false, markupFromCompany: true, markupBps: DEFAULT_COMPANY_MATERIAL_MARKUP_BPS });
+    expect(g!.priceCents).toBe(catalogPrice(168, 1025, DEFAULT_COMPANY_MATERIAL_MARKUP_BPS));
   });
   it("the example drawing's estimate has a sum (was $0: no item) — every material line priced", () => {
     const parts = demoParts();

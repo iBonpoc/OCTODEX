@@ -28,8 +28,8 @@ export function SupplierTaxAsk({ ask, supplier, unit, visible, onClose, onExited
               title={t("sup.taxAsk.with")}
               subtitle={
                 ask.priceWithTax === ask.priceNow
-                  ? t("sup.taxAsk.withHint", { net: money(ask.netCents), price: per(ask.priceWithTax) })
-                  : t("sup.taxAsk.withHintCent", { net: money(ask.netCents), price: per(ask.priceWithTax), from: per(ask.priceNow) })
+                  ? t("sup.taxAsk.withHint", { net: money(ask.netCents), cost: money(ask.netPaidCents), price: per(ask.priceWithTax) })
+                  : t("sup.taxAsk.withHintCent", { net: money(ask.netCents), cost: money(ask.netPaidCents), price: per(ask.priceWithTax), from: per(ask.priceNow) })
               }
               onPress={() => onAnswer("withTax")}
               lines={2}
@@ -39,7 +39,7 @@ export function SupplierTaxAsk({ ask, supplier, unit, visible, onClose, onExited
           <View testID="sup-tax-ask-without">
             <ListRow
               title={t("sup.taxAsk.without")}
-              subtitle={t("sup.taxAsk.withoutHint", { from: per(ask.priceNow), price: per(ask.priceWithoutTax) })}
+              subtitle={t("sup.taxAsk.withoutHint", { cost: money(ask.costCents), gross: money(ask.grossCents), from: per(ask.priceNow), price: per(ask.priceWithoutTax) })}
               onPress={() => onAnswer("withoutTax")}
               lines={2}
             />
