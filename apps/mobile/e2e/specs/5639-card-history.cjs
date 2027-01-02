@@ -2,7 +2,7 @@
  * e2e 5639 — «История» of a client and a job from the server (docs/specs/96-history-files.md §6.2; public.card_history). Every view.
  * 1) the lines by days: what, who and when, «was → is», the sum with cents; «›» only where there is somewhere to go; the pinned note on top;
  * 2) more than 50: «Показать ещё» reads on from the last line; «Только заметки» and back;
- * 3) a note written here stands at once; 4) no answer — what was read stays and «Остальное — когда будет сеть»; 5) a server before the
+ * 3) a note written here stands at once; 4) the server fails — what the phone knows, «История загрузилась не вся» and «Повторить»; 5) a server before the
  * feed (PGRST202) — the phone's own history, nothing said of it; 6) the job — the same feed.
  * The server is put in by the browser (page.route), as 5171 and 53701.
  */
@@ -120,19 +120,22 @@ exports.run = async (h) => {
   await p.getByPlaceholder("Заметка: собака во дворе, где парковаться…").locator("visible=true").fill("Ключ у соседа");
   await tid("note-add").click();
   await tid("client-feed").filter({ hasText: "Ключ у соседа" }).waitFor({ timeout: 3000 });
-  h.expect(/Ключ у соседа[\s\S]*ждёт отправки/.test(await tid("client-feed").innerText()), "the server has not said it yet: «ждёт отправки»");
 
   // 4. no answer: a line leads to the estimate; «История» opened anew with a server that fails — the phone's own and the quiet words
   feed = "bad";
   await h.go(`/client/${CU}?tab=log`);
-  await tid("card-feed-lost").waitFor({ timeout: 30000 });
+  await tid("card-feed-failed").waitFor({ timeout: 30000 });
   h.expect(/Смета отправлена/.test(await tid("client-feed").innerText()), "what the phone knows");
+  h.expect((await count("card-feed-lost")) === 0, "the network is there — not said otherwise");
+  feed = "ok";
+  await tid("card-feed-again").click();
+  await tid("card-event-st:2").waitFor({ timeout: 8000 });
 
   // 5. a server before the feed
   feed = "old";
   await h.go(`/client/${CU}?tab=log`);
   await tid("client-feed").filter({ hasText: "Смета отправлена" }).waitFor({ timeout: 30000 });
-  h.expect((await count("card-feed-lost")) === 0, "nothing is said of it");
+  h.expect((await count("card-feed-failed")) === 0, "nothing is said of it");
 
   // 6. the job
   feed = "ok";

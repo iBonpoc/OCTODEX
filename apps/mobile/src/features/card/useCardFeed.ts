@@ -7,8 +7,8 @@ import { readCardHistory } from "@/cloud/cardHistory";
 import { useStore } from "@/data/store";
 import { joinPages, type CardKind, type CardPage } from "@/features/card/historyLines";
 
-/** local — the phone's own history (the demo, a server before the feed); loading — the first answer is on its way; lost — no answer: what was read last, else the phone's own */
-export type FeedState = "local" | "loading" | "ready" | "lost";
+/** local — the phone's own history (the demo, a server before the feed); loading — the first answer is on its way; offline / failed — no network / no answer: what was read last, else the phone's own */
+export type FeedState = "local" | "loading" | "ready" | "offline" | "failed";
 const AGAIN_MS = 1500;
 const KEEP = 20;
 const kept = new Map<string, CardPage>();
@@ -17,6 +17,14 @@ const keep = (k: string, p: CardPage) => {
   kept.set(k, p);
   if (kept.size > KEEP) kept.delete(kept.keys().next().value!);
 };
+
+/** a note deleted on this phone leaves every answer kept — it must not come back with the next visit to the card */
+export function forgetNote(id: string) {
+  for (const [k, p] of kept) {
+    const not = (e: { id: string }) => e.id !== `note:${id}`;
+    if (!p.items.every(not) || !p.pinned.every(not)) kept.set(k, { ...p, items: p.items.filter(not), pinned: p.pinned.filter(not) });
+  }
+}
 
 export function useCardFeed(type: CardKind, id: string, notes: boolean) {
   const { db, mode, online } = useStore();
@@ -30,6 +38,8 @@ export function useCardFeed(type: CardKind, id: string, notes: boolean) {
   const now = useRef(key);
   now.current = key;
   const turn = useRef(0);
+  const notesNow = useRef(db.notes);
+  notesNow.current = db.notes;
 
   const read = useCallback(async () => {
     const n = ++turn.current;
@@ -37,7 +47,7 @@ export function useCardFeed(type: CardKind, id: string, notes: boolean) {
     // another card, another lane or a later read took over
     if (now.current !== key || turn.current !== n) return;
     if (a.ok) {
-      keep(key, joinPages(a.page, kept.get(key)));
+      keep(key, joinPages(a.page, kept.get(key), (note) => notesNow.current.some((x) => x.id === note)));
       setLost(null);
     } else if (a.old) setOld(true);
     else setLost(key);
@@ -72,6 +82,6 @@ export function useCardFeed(type: CardKind, id: string, notes: boolean) {
     keep(key, { ...cur, items: [...cur.items, ...a.page.items.filter((e) => !has.has(e.id))], more: a.page.more });
     draw((x) => x + 1);
   };
-  const state: FeedState = !cloud || old ? "local" : !online || lost === key ? "lost" : page ? "ready" : "loading";
+  const state: FeedState = !cloud || old ? "local" : !online ? "offline" : lost === key ? "failed" : page ? "ready" : "loading";
   return { state, page: cloud && !old ? page : undefined, more, moreBusy, moreFailed, again: read };
 }

@@ -2,21 +2,21 @@
  * «История» — one for every card (#5639, founder №101, №106; spec 96 §6.2): the note's field first, the pinned notes, then what happened
  * by days — what, who and when, «was → is». By 50; a long one has one button «Только заметки» and no other filter.
  */
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { PAGE } from "@/cloud/cardHistory";
 import { useStore } from "@/data/store";
 import { cardNotes, eventLine, localLines, underLine, withNotes, type CardKind, type FeedCtx, type FeedLine } from "@/features/card/historyLines";
-import { useCardFeed } from "@/features/card/useCardFeed";
+import { forgetNote, useCardFeed } from "@/features/card/useCardFeed";
 import { clientHistory } from "@/features/clients";
 import { jobHistory } from "@/features/jobHistory";
 import { NotesBlock, useNoteActions } from "@/features/NotesBlock";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/controls";
 import { GroupedList, GroupRow, ListGroup } from "@/ui/groupedList";
-import { RowView } from "@/ui/surfaces";
+import { Empty, RowView } from "@/ui/surfaces";
 import { Skeleton } from "@/ui/skeleton";
 import { T } from "@/ui/primitives";
 import { useDayWord } from "@/features/useDayWord";
@@ -30,7 +30,7 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
   above?: ReactNode;
   testID?: string;
 }) {
-  const { db, role, mode } = useStore();
+  const { db, role, mode, waitingNotes } = useStore();
   const i18n = useI18n();
   const { t } = i18n;
   const dayOfLine = useDayWord();
@@ -47,17 +47,20 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
   for (const id of known.current) if (!ids.has(id)) gone.current.add(id);
   for (const id of ids) { known.current.add(id); gone.current.delete(id); }
 
+  useEffect(() => { for (const id of gone.current) forgetNote(id); });
+
   const { page } = feed;
   const view = useMemo(() => {
+    const waiting = new Set(waitingNotes);
     if (page) {
       const floor = page.more ? page.items[page.items.length - 1]?.at : undefined;
-      const pins = page.pinned.map((e) => ({ ...eventLine(e, x), pinned: true }));
-      return withNotes(page.items.map((e) => eventLine(e, x)), notes, gone.current, x, { server: true, floor, total: pins });
+      const lines = (l: typeof page.items) => l.map((e) => eventLine(e, x)).filter((v): v is FeedLine => !!v);
+      return withNotes(lines(page.items), notes, gone.current, x, { waiting, floor, total: lines(page.pinned).map((l) => ({ ...l, pinned: true })) });
     }
     const own = only ? [] : localLines(subjectType === "job" ? jobHistory(db, subjectId, role) : clientHistory(db, subjectId, role), x);
-    return withNotes(own, notes, gone.current, x, { server: false });
+    return withNotes(own, notes, gone.current, x, { waiting });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- x and notes are made of these
-  }, [page, db, role, mode, only, subjectType, subjectId, i18n]);
+  }, [page, db, role, mode, only, subjectType, subjectId, i18n, waitingNotes]);
 
   const days: { key: string; title: string; lines: FeedLine[] }[] = [];
   if (view.pinned.length) days.push({ key: "pinned", title: t("s5381.pinned"), lines: view.pinned });
@@ -107,8 +110,14 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
           ))}
         </GroupedList>
       )}
-      {only && feed.state !== "loading" && !days.length ? <T v="body" tone="mut">{t("h5639.noNotes")}</T> : null}
-      {feed.state === "lost" ? <View testID="card-feed-lost"><T v="caption" tone="mut">{t("h5639.lost")}</T></View> : null}
+      {feed.state !== "loading" && !days.length ? <Empty icon={only ? "note" : "history"} title={t(only ? "h5639.noNotes" : "job3.h.empty")} /> : null}
+      {feed.state === "offline" ? <View testID="card-feed-lost"><T v="caption" tone="mut">{t("h5639.lost")}</T></View> : null}
+      {feed.state === "failed" ? (
+        <View style={{ gap: space[2] }} testID="card-feed-failed">
+          <T v="caption" tone="mut">{t("h5639.notAll")}</T>
+          <Button testID="card-feed-again" variant="secondary" label={t("h5639.again")} onPress={() => void feed.again()} />
+        </View>
+      ) : null}
       {page?.more && feed.state === "ready" ? (
         <View style={{ gap: space[2] }}>
           {feed.moreFailed ? <T v="caption" tone="mut">{t("h5639.moreFailed")}</T> : null}

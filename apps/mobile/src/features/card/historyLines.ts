@@ -120,6 +120,7 @@ const SAY: Record<string, [IconKey, DictKey]> = {
   "job.on_hold": ["clock", "h5639.job.onHold"],
   "job.reopened": ["undo", "h5639.job.reopened"],
   "job.changed": ["pencil", "h5639.job.changed"],
+  "job.edited": ["pencil", "h5639.job.changed"],
   "visit.created": ["calendar", "h5639.visit.created"],
   "visit.en_route": ["route", "h5639.visit.enRoute"],
   "visit.on_site": ["pin", "h5639.visit.onSite"],
@@ -253,13 +254,19 @@ function hrefOf(e: Pick<CardEvent, "et" | "eid">, x: FeedCtx): string | undefine
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function eventLine(e: CardEvent, x: FeedCtx): FeedLine {
+/** whose `body` is somebody's words; of the others it is a service word of our own rows («link revoked») and is not shown */
+const SPOKEN = new Set(["call", "sms", "email", "marketplace", "reply", "intake", "declined_by_company", "reopened"]);
+
+/** null — nothing to tell: an event this build has no words for and no details of */
+export function eventLine(e: CardEvent, x: FeedCtx): FeedLine | null {
   const { t, db } = x;
   const d = e.data ?? {};
   const own = e.et === x.type && e.eid === x.id;
   const word = WORD[e.et];
   const number = str(e.number);
   const doc = !own && number ? number : word ? t(word[0]) : "";
+  // the owner looking as a technician: the server answers the person, the sums are hidden here, as everywhere in that view
+  const money = x.role !== "tech";
   const say = SAY[`${e.et}.${e.event}`] ?? SAY[`*.${e.event}`];
   const person = (id: unknown) => memberName(db, str(id), t);
   const params: Record<string, string> = { doc, obj: !own && number ? number : word ? t(word[1]) : "", num: number ?? "" };
@@ -280,47 +287,67 @@ export function eventLine(e: CardEvent, x: FeedCtx): FeedLine {
   } else if (e.event === "call") {
     icon = "phone";
     title = t(d.direction === "in" ? "h5639.callIn" : "h5639.callOut");
+    if (d.outcome === "no_answer") lines.push(t(d.direction === "in" ? "h5639.missed" : "h5639.noAnswer"));
+    if (d.outcome === "voicemail") lines.push(t("h5639.voicemail"));
   } else if (e.event === "stage") {
     const to = str(d.to) as LeadStatus | undefined;
     const closed = to === "lost" || to === "declined";
     icon = closed ? "close" : to === "won" ? "check" : "refresh";
     const view = to ? leadStatusView[to] : undefined;
-    title = view ? t(closed ? "h5639.lead.closed" : "tl.status", { status: t(view.label) }) : t("h5639.lead.changed");
+    title = !view ? t("h5639.lead.changed", params) : to === "won" ? t("h5639.lead.won", params) : t(closed ? "h5639.lead.closed" : "h5639.lead.stage", { ...params, status: t(view.label) });
   } else if (e.event === "changed") {
-    const ch = (d.changes ?? {}) as Record<string, Change>;
+    const { total_cents: sum, ...rest } = (d.changes ?? {}) as Record<string, Change>;
+    const ch: Record<string, Change> = money && sum ? { ...rest, total_cents: sum } : rest;
     const keys = Object.keys(ch);
+    // only the sum moved, and it is not for this view
+    if (!keys.length) return null;
     const one = e.et === "customer" && keys.length === 1 ? ONE[keys[0]!] : undefined;
     if (one) title = t(one);
     else if (e.et === "customer" && keys.length === 1 && ch.status) title = t(ch.status.n === "archived" ? "h5639.cust.archived" : "h5639.cust.back");
     else if (e.et === "visit" && ch.starts_at && str(ch.starts_at.n)) title = t("h5639.visit.moved", { when: valueWord("starts_at", ch.starts_at.n, x) ?? "" });
     else if (e.et === "estimate" && d.auto === true) title = t("h5639.est.recount", params);
-    if (!(ch.status && keys.length === 1)) lines.push(...changeLines(ch, x, !!one));
+    else if (e.et === "property" && keys.length === 1 && (ch.access || ch.label)) title = t(ch.access ? "h5639.prop.access" : "h5639.prop.label");
+    // a client with two addresses: which one
+    const place = e.et === "property" && !own && !ch.address ? db.properties.find((p) => p.id === e.eid) : undefined;
+    const at = place && joinAddress(place.address, place.city);
+    if (at) lines.push(at);
+    if (!(ch.status && keys.length === 1) && !(e.et === "property" && keys.length === 1 && ch.access)) lines.push(...changeLines(ch, x, !!one || (e.et === "property" && keys.length === 1 && !!ch.label)));
   } else if (e.et === "visit" && e.event === "created") {
     title = starts ? t(d.kind === "inspection" ? "h5639.visit.inspectionAt" : "h5639.visit.createdAt", { when: valueWord("starts_at", starts, x) ?? "" }) : undefined;
     const people = Array.isArray(d.people) ? d.people.map(person).filter((n): n is string => !!n) : [];
-    if (people.length) lines.push(t("h5639.visit.people", { names: people.join(", ") }));
+    if (people.length) lines.push(t(people.length > 1 ? "h5639.visit.people" : "h5639.visit.tech", { names: people.join(", ") }));
   } else if (e.event === "assigned" || e.event === "unassigned") {
     params.name = person(d.to) ?? t("h5639.nobody");
-    if (e.et === "lead") title = t("tl.assigned", { name: params.name });
+    if (e.et === "lead") title = t("h5639.lead.assigned", params);
   } else if (e.et === "lead" && e.event === "created") {
     const source = sourceOf(db, str(d.source_id))?.name;
-    if (source) title = t("tl.received", { source });
+    if (source) title = t("h5639.lead.from", { ...params, source });
   } else if (e.et === "lead" && e.event === "intake" && d.other_address === "1") title = t("tl.intakeOther");
   else if (e.et === "customer" && e.event === "merged") params.name = str(d.name) ?? number ?? "";
 
-  title ??= say ? t(say[1], params) : t("h5639.other");
+  else if (e.et === "job" && e.event === "edited" && d.body === "change_order_copy_link") title = t("h5639.co.copy");
+
+  title ??= say ? t(say[1], params) : undefined;
+  // a client may have two jobs: which one the visit is of
+  if (e.et === "visit" && x.type !== "job") {
+    const jobId = db.visits.find((v) => v.id === e.eid)?.jobId;
+    const job = jobId ? db.jobs.find((j) => j.id === jobId) : undefined;
+    const name = [job?.number, job?.title].filter(Boolean).join(" · ");
+    if (name) lines.unshift(name);
+  }
   if (e.event === "task_done") { const k = str(d.title); if (k) lines.push(k); }
   if (e.et === "property" && e.event === "created") { const a = str(d.address); if (a) lines.push(a); }
   const reason = reasonWord(e.et, d.reason, x);
   if (reason && !(e.event === "no_show")) lines.push(t("h5639.reason", { reason }));
   const text = str(d.text);
   if (text && text !== reason) lines.push(text);
-  // the service words of our own rows («reopened») are codes, a call's and a message's — somebody's words
-  const body = str(d.body);
-  if (body && !/^[a-z0-9_]+$/.test(body)) lines.push(...body.split("\n").filter((s) => s.trim()));
-  // a day of an address without a person: nothing under the title but the time
-  if (who && title.includes(who)) who = undefined;
-  return { id: e.id, at: e.at, from: str(d.from), icon, title: title.trim(), who, lines, cents: e.cents ?? undefined, href: hrefOf(e, x) };
+  const body = SPOKEN.has(e.event) || (e.et === "lead" && e.event === "created") ? str(d.body) : undefined;
+  if (body) lines.push(...body.split("\n").filter((s) => s.trim()));
+  // the same name is not said twice
+  if (who && title?.includes(who)) who = undefined;
+  if (!title && !lines.length) return null;
+  title ??= t("h5639.other");
+  return { id: e.id, at: e.at, from: str(d.from), icon, title: title.trim(), who, lines, cents: money ? (e.cents ?? undefined) : undefined, href: hrefOf(e, x) };
 }
 
 /* ---------------------------------- the phone's own ---------------------------------- */
@@ -351,7 +378,7 @@ export function localLines(items: readonly (HistoryItem | JobHistoryItem)[], x: 
  * The server's lines with the phone's notes laid over: a note written here stands at once (and waits to be sent), a pin moves it, a note
  * deleted here (`gone`) is not shown. `floor` — the oldest line read when there is more below: an older note is not pulled up over the gap.
  */
-export function withNotes(lines: readonly FeedLine[], notes: readonly Note[], gone: ReadonlySet<string>, x: Pick<FeedCtx, "db" | "t">, o: { floor?: string; server: boolean; total?: FeedLine[] }): { pinned: FeedLine[]; items: FeedLine[] } {
+export function withNotes(lines: readonly FeedLine[], notes: readonly Note[], gone: ReadonlySet<string>, x: Pick<FeedCtx, "db" | "t">, o: { floor?: string; waiting?: ReadonlySet<string>; total?: FeedLine[] }): { pinned: FeedLine[]; items: FeedLine[] } {
   const mine = new Map(notes.map((n) => [n.id, n]));
   const seen = new Set<string>();
   const all: FeedLine[] = [];
@@ -365,20 +392,28 @@ export function withNotes(lines: readonly FeedLine[], notes: readonly Note[], go
   }
   for (const n of notes) {
     if (seen.has(n.id) || gone.has(n.id)) continue;
-    if (o.floor && n.at < o.floor && !n.pinned) continue;
-    all.push({ ...noteLine(n, x), waiting: o.server || undefined });
+    if (o.floor && Date.parse(n.at) < Date.parse(o.floor) && !n.pinned) continue;
+    all.push(noteLine(n, x));
   }
-  const by = (a: FeedLine, b: FeedLine) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id);
+  for (const l of all) if (l.noteId && o.waiting?.has(l.noteId)) l.waiting = true;
+  const by = (a: FeedLine, b: FeedLine) => older(b, a);
   return { pinned: all.filter((l) => l.pinned).sort(by), items: all.filter((l) => !l.pinned).sort(by) };
 }
 
-const older = (a: CardEvent, b: CardEvent) => Date.parse(a.at) - Date.parse(b.at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** by the moment; inside one millisecond — by the server's own microseconds, then the id */
+function older(a: { at: string; id: string }, b: { at: string; id: string }): number {
+  const cmp = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
+  return Date.parse(a.at) - Date.parse(b.at) || (a.at.length === b.at.length ? cmp(a.at, b.at) : 0) || cmp(a.id, b.id);
+}
 
-/** the first page read again: what was read below it stays under it */
-export function joinPages(first: CardPage, had: CardPage | undefined): CardPage {
+/** the first page read again: what was read below it stays under it — when the two meet (else there is a gap: read on from the new page) and
+ *  without the notes deleted since (`noteLives` — the phone still has it) */
+export function joinPages(first: CardPage, had: CardPage | undefined, noteLives: (id: string) => boolean): CardPage {
   const last = first.items[first.items.length - 1];
   if (!had || !first.more || !last) return first;
-  const below = had.items.filter((e) => older(e, last) < 0);
+  const now = new Set(first.items.map((e) => e.id));
+  if (!had.items.some((e) => now.has(e.id))) return first;
+  const below = had.items.filter((e) => !now.has(e.id) && older(e, last) < 0 && (e.event !== "note" || noteLives(e.id.replace(/^note:/, ""))));
   return below.length ? { ...first, items: [...first.items, ...below], more: had.more } : first;
 }
 
