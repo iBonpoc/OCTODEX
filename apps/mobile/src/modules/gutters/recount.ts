@@ -13,7 +13,7 @@ import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
 import { partOfKey } from "./colourLines";
 import { gutterData } from "./data";
-import { colourMarks, KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { colourMarks, KEY, KEYS_MAX, keysIn, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
@@ -49,7 +49,8 @@ function asPriced(l: Ours, b: Ours): ModuleLine {
  * The old system off (#5457) is one service of the whole option, whatever measurements it is of (removalLine.ts): it takes in the works by the foot and a
  * person's ordinary line of it. The debris haul-away is the same: a line of each measurement became one. With no price for the
  * service none of that is done, and the option keeps what it had.
- * Of the other parts it is not known which new line stands for which old one: a measurement's all wait together.
+ * Of the other parts it is not known which new line stands for which old one (#5700: another size, and its cap has no price — the gutter was billed in
+ * both): the measurement waits whole — its lines as they were, none of the new ones, and the section remembers what it did. A price of now still comes.
  */
 function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: Counted): Option {
   const old = o0.lines as ModuleLine[], next = o1.lines as ModuleLine[];
@@ -64,7 +65,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   const went = old.filter(isOurs).filter((l) => !l.source.gone && !after.has(l.id)).filter(only(partsAre));
   const came = next.filter(isOurs).filter((l) => !before.has(l.id)).filter(only(partsWere));
   const back = new Set<ModuleLine>(), drop = new Set<ModuleLine>();
-  const putBack: Service[] = [];
+  const putBack: Service[] = [], waits = new Set<string | undefined>();
   for (const v of SERVICES) {
     const ours = next.filter((l) => isOf(v, l) && !l.source?.gone);
     const service = ours.find(counts) ?? ours[0] ?? (ownService(v, o1.lines, catalog)?.line as ModuleLine | undefined);
@@ -83,8 +84,15 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     const of = (l: Ours) => l.source.measurementId === id && !off(l);
     const lost = went.filter((l) => of(l) && billed(l)), none = came.filter((l) => of(l) && bare(l) && !hiddenAtZero(l)); // (#5571: one hidden at $0 is meant so, it has no price to wait for)
     if (!lost.length || !none.length) continue;
-    lost.forEach((l) => back.add(l));
-    none.forEach((l) => drop.add(l));
+    // another colour alone moves no feet and brings no line with a price (#5624): the gutter goes on, only the priced line of before waits
+    if (!came.some((l) => of(l) && !bare(l)) && !moved(old.filter(isOurs).filter(of), next.filter(isOurs).filter(of))) {
+      lost.forEach((l) => back.add(l));
+      none.forEach((l) => drop.add(l));
+      continue;
+    }
+    waits.add(id);
+    old.filter(isOurs).filter(of).forEach((l) => back.add(l));
+    next.filter(isOurs).filter((l) => of(l) && !before.has(l.id)).forEach((l) => drop.add(l));
   }
   // a work that is a line only with a price of its own (`pricedWork`) and has none in the list now: the drawing and the rules still count it — it stays.
   // (Not one whose part another line has now: two lines of one part became one.) A part they count no more goes, as ever
@@ -98,7 +106,8 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     if (!backIds.has(b.id)) return;
     let at = -1;
     for (let j = i - 1; j >= 0 && at < 0; j--) at = lines.findIndex((l) => l.id === old[j]!.id);
-    lines.splice(at + 1, 0, b);
+    const now = isOurs(b) && !off(b) && waits.has(b.source.measurementId) ? next.find((l) => l.id === b.id) : undefined;
+    lines.splice(at + 1, 0, now && isOurs(now) && isOurs(b) && !isHeld(b) && now.source.key === b.source.key && now.unitPriceCents > 0 ? asPriced(b, now) : b);
   });
   let out = { ...o1, lines: lines as Option["lines"] };
   // the section's memory of what the module wrote is of these lines: a key there with no line is a part a person deleted
@@ -106,6 +115,11 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   for (const id of new Set([...back, ...drop].flatMap((l) => (l.source?.measurementId ? [l.source.measurementId] : [])))) {
     const x = sectionOf(out, id);
     if (!x) continue;
+    if (waits.has(id)) {
+      const mine = asRemembered(x, (o0.sections as ModuleSection[] | undefined)?.find((s) => s.id === x.id), lines, id);
+      out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
+      continue;
+    }
     const gone = new Set([...drop].filter((l) => kept(l, id)).map((l) => l.source!.key));
     const had = [...back].filter((l) => kept(l, id)).map((l) => l.source!.key);
     const mine = { ...x, keys: [...new Set([...keysOf(x).filter((k) => !gone.has(k)), ...had])].slice(0, KEYS_MAX), ...("w" in x ? { w: writtenMarks(lines, id) } : {}), ...("cw" in x ? { cw: colourMarks(lines, id) } : {}) };
@@ -114,6 +128,30 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   // the service was written and put back: no section remembers it as deleted
   if (putBack.length) out = rememberServices(out, undefined, putBack);
   return out;
+}
+/** #5700: a part (in any colour) that is there before and after has another quantity: it may have gone into another line, or come out of one — the
+ *  measurement waits then, a colour too (the sum is right either way) */
+function moved(old: readonly Ours[], next: readonly Ours[]): boolean {
+  const sums = (ls: readonly Ours[]) => {
+    const m = new Map<string, number>();
+    for (const l of ls) if (!l.source.gone) { const k = partOfKey(l.source.key) ?? l.source.key; m.set(k, (m.get(k) ?? 0) + Number(l.source.qty)); }
+    return m;
+  };
+  const a = sums(old), b = sums(next);
+  return [...a].some(([k, q]) => b.has(k) && Math.abs(b.get(k)! - q) > 1e-6);
+}
+type Marked = ModuleSection & { w?: unknown };
+/** #5700: the section of a measurement that waits: its memory of before; what is of the services (they do not wait with it) is of now */
+function asRemembered(x: ModuleSection, was: ModuleSection | undefined, lines: readonly ModuleLine[], id: string): ModuleSection {
+  const { keys: _k, pins: _p, hq: _h, colours: _c, w: _w, cw: _cw, rules: _r, ...now } = x as Marked;
+  // it remembered no parts (an older build): they are the lines it has — one deleted from now on does not come back
+  const had = [...keysIn(lines, id)];
+  if (!was) return { ...now, keys: had };
+  const services = lines.filter((l) => isOurs(l) && isServiceKey(l.source.key));
+  const { keys, pins, hq, colours, w, cw, rules } = was as Marked;
+  const all = (a: unknown, b: readonly string[]) => (Array.isArray(a) ? [...new Set([...(a as string[]), ...b])].slice(0, KEYS_MAX) : a);
+  const mine = { keys: keys === undefined ? had : [...new Set([...keysOf(was).filter((k) => !isServiceKey(k)), ...keysOf(x).filter((k) => isServiceKey(k))])], pins, hq, colours, w: all(w, writtenMarks(services, id)), cw: all(cw, colourMarks(services, id)), rules };
+  return { ...now, ...Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== undefined)) };
 }
 type Option = EstimateDoc["options"][number];
 /** the keys of every part the measurement's drawing gives by the rules of now, whatever the price list has */
