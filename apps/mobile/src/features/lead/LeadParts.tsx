@@ -401,7 +401,7 @@ function CostSheet({ l, visible, onClose }: { l: Lead; visible: boolean; onClose
     onClose();
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title={t("lead.cost")}>
+    <Sheet visible={visible} onClose={() => { setC(l.costCents ?? 0); setBad(false); onClose(); }} title={t("lead.cost")} dirty={bad || c !== (l.costCents ?? 0)} onSave={save}>
       <T v="caption" tone="mut">{t("lead.costLong")}</T>
       <MoneyField cents={c} onChange={setC} onBad={setBad} place={form.field("cost")} label={t("ue.depositUsd")} float testID="lead-cost-field" />
       <SheetFooter>

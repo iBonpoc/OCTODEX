@@ -554,7 +554,7 @@ export function LeadObject({ l, section, onSection, back, frame, next, onNextSho
       <LostOrWaitSheet l={l} visible={sheet === "low"} onClose={() => setSheet(null)} />
       {trash.sheet}
       <CloseSheet key={`close-${openClose}`} l={l} visible={sheet === "close"} onClose={() => setSheet(null)} />
-      <Sheet visible={sheet === "won"} onClose={() => setSheet(null)} title={t("lead.makeClient")}>
+      <Sheet visible={sheet === "won"} onClose={() => { setSheet(null); setWinReason("paper"); setWinText(""); }} title={t("lead.makeClient")} dirty={winReason !== "paper" || winText.trim() !== ""}>
         <T v="caption" tone="mut">{t("lead.makeClientHint")}</T>
         {chosen ? <View testID="lead-chosen-client"><T v="body">{t("leadMatch.client", { name: chosen.name })}</T></View> : null}
         <ChoiceChips value={winReason} onChange={setWinReason} items={MANUAL_WIN_REASONS.map((r) => ({ key: r, label: t(`lead.win.${r}` as DictKey) }))} />

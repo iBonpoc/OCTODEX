@@ -26,7 +26,7 @@ import { asGutterData, gutterData, type GutterData, K, KEY, measurementsFor, own
 import { knownUnitCost, madeUpCost } from "./prices";
 import { countsIn, deletedKeys, deletedOf, withLots, isDeleted, KEYS_MAX, keysIn, ofMeasurement, PINS_MAX, pinsIn, sectionIdOf, sectionOf, sourceOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { isOf as isServiceOf, isServiceKey, leaveServices, ownStandsFor, planServices, rememberServices, REMOVAL, serviceName, servicesBehind, type ServicesPlan, type ServiceSay, withoutStorey } from "./removalLine";
-import { costOfList, heldByOwn, isHeld, linesFromParts, linesOfAll, markCosted, resyncAll, keptFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
+import { costOfList, heldByOwn, isHeld, isPut, linesFromParts, linesOfAll, markCosted, resyncAll, keptFree, waitedForChoice, type AutoNamed, type DrawingCount, type HandQty, type Pin, type Recounted, type LineDescribe, type LineSource, type ModuleLine } from "./estimate";
 import type { ElementRow, MeasurementRow } from "./canvas/model";
 import { drawingOf, drawnNow, rowsNow } from "./canvas/readDrawing";
 import { countOfDrawing } from "./drawingCount";
@@ -286,7 +286,10 @@ const pricesMemo = new WeakMap<readonly ElementRow[], { settings: unknown; ms: u
  *  measurement (not «gone»), a price now that is another */
 function repricedLine(l: EstimateDoc["options"][number]["lines"][number], now: Map<string, ModuleLine & { source: LineSource }>, catalog: readonly CatalogItem[] = [], history: readonly CostHistoryEntry[] = [], /** #5461: a cost alone that moved is a change too (the price typed in the list by hand) — the recount by itself; "open" — the estimate is open, its item has just changed (#5569) */ costToo: boolean | "open" = false): EstimateDoc["options"][number]["lines"][number] | null {
   const s = sourceOf(l);
-  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string" || isHeld(l)) return null;
+  if (!s || s.module !== KEY || s.gone || typeof s.key !== "string") return null;
+  // #5590: an expense in the place of a line that waited for a choice waits for nothing
+  if (isPut(l) && s.open) return { ...l, source: (({ open: _o, ...x }) => x)(s as LineSource) } as typeof l;
+  if (isHeld(l)) return null;
   const n = now.get(s.key);
   if (!n) return null;
   // #5314: what the price waits for is the list's too (a colour priced apart yesterday, one price for every colour today): the mark and the
