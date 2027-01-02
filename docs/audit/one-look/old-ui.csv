@@ -1,0 +1,735 @@
+имя,файл,статус,файлов_экранов,файлов_src_ui,файлов_витрины,обращений_в_своём_файле,файлов_тестов,примеры
+AccessNote,ui/accessNote.tsx,используется на экранах,2,0,1,0,0,app/job/[id].tsx app/visit/[id].tsx
+ActionList,ui/actionList.tsx,используется на экранах,4,1,1,0,0,features/PhotoSourceSheet.tsx features/SignedCopy.tsx features/estimate/send/SendSheet.tsx modules/gutters/draw/PlanSource.tsx
+ActionRow,ui/multiValueField.tsx,используется на экранах,16,1,2,0,1,app/company/intake.tsx app/job/[id].tsx app/property/[id].tsx features/CompanyTerms.tsx features/ContractStatement.tsx features/NotesBlock.tsx
+ALL_ORIENTATIONS,ui/overlays.tsx,используется на экранах,2,1,0,3,0,modules/gutters/draw/InputWindow.tsx nav/NavMenu.tsx
+Anchored,ui/requiredForm.tsx,используется на экранах,5,0,0,0,0,app/client/edit.tsx features/changeOrder/ChangeOrderSheet.tsx features/lead/CloseSheet.tsx features/lead/SourcePicker.tsx modules/gutters/draw/MaterialQuestions.tsx
+Arrive,ui/skeleton.tsx,используется на экранах,2,2,0,0,0,app/client/[id].tsx app/p/[token].tsx
+Avatar,ui/controls.tsx,используется на экранах,8,5,0,0,0,app/(tabs)/more.tsx app/(tabs)/plan.tsx app/company/leads.tsx features/PlanParts.tsx features/lead/LeadParts.tsx features/visits.tsx
+BACK_MAX,ui/templates/templateRules.ts,используется на экранах,1,0,0,1,1,nav/backTarget.ts
+badgeText,ui/headerIconRules.ts,используется на экранах,1,1,0,0,1,nav/TabBar.tsx
+Banner,ui/banner.tsx,используется на экранах,18,1,2,0,1,app/catalog/[id].tsx app/f/[token].tsx app/job/[id].tsx app/job/plan.tsx app/purchase-order/[id].tsx features/EstimateCard.tsx
+bootExit,ui/brandRules.ts,используется на экранах,1,0,0,0,1,features/boot.tsx
+bootNext,ui/brandRules.ts,используется на экранах,1,0,0,0,1,features/boot.tsx
+bootStage,ui/brandRules.ts,используется на экранах,1,0,0,0,1,features/boot.tsx
+BRAND_SEEN_KEY,ui/brandRules.ts,используется на экранах,1,0,0,0,1,features/boot.tsx
+BrandLaunch,ui/brand.tsx,используется на экранах,1,0,1,0,0,features/boot.tsx
+BrandLogo,ui/brand.tsx,используется на экранах,1,0,1,1,0,app/settings/index.tsx
+BrandMark,ui/brand.tsx,используется на экранах,2,1,1,0,0,app/auth/company.tsx nav/SideNav.tsx
+BrandWait,ui/brand.tsx,используется на экранах,1,0,1,0,0,features/boot.tsx
+Button,ui/controls.tsx,используется на экранах,142,24,12,0,5,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/(tabs)/plan.tsx app/(tabs)/triage.tsx app/auth/callback.tsx app/auth/company.tsx
+buttonNeed,ui/pairLayout.ts,используется на экранах,1,0,0,4,2,features/card/mainAction.ts
+ButtonPair,ui/pairs.tsx,используется на экранах,41,5,3,0,3,app/(tabs)/triage.tsx app/auth/trade.tsx app/company/intake.tsx app/purchase-order/[id].tsx app/settings/delete-account.tsx app/suppliers/[id].tsx
+ButtonRow,ui/pairs.tsx,используется на экранах,1,0,1,0,2,features/estimate/EstimateBuilder.tsx
+CalendarScreen,ui/templates/CalendarScreen.tsx,используется на экранах,1,0,1,0,0,app/(tabs)/plan.tsx
+capFirst,ui/templates/templateRules.ts,используется на экранах,1,0,0,0,1,app/visit/[id].tsx
+CaptionedCtx,ui/requiredCtx.ts,используется на экранах,1,1,0,0,0,features/fields.tsx
+Card,ui/surfaces.tsx,используется на экранах,84,15,17,2,4,app/(tabs)/more.tsx app/(tabs)/plan.tsx app/(tabs)/today.tsx app/(tabs)/triage.tsx app/auth/invite.tsx app/auth/terms.tsx
+CardBar,ui/actionBar.tsx,используется на экранах,6,0,1,0,1,app/job/[id].tsx app/visit/[id].tsx features/EstimateCard.tsx features/client/ClientCard.tsx features/invoice/InvoiceCard.tsx features/lead/LeadCard.tsx
+CardGrid,ui/listCard.tsx,используется на экранах,11,0,0,0,0,app/company/checklists.tsx app/company/intake.tsx app/estimate/templates.tsx app/property/[id].tsx app/purchase-orders/index.tsx app/reports/[id].tsx
+CardList,ui/surfaces.tsx,используется на экранах,18,1,0,0,0,app/(tabs)/triage.tsx app/client/import.tsx app/client/imports.tsx app/company/intake.tsx app/company/payments.tsx app/f/[token].tsx
+CheckMark,ui/checkMark.tsx,используется на экранах,1,5,0,0,0,features/lead/SourcePicker.tsx
+ChoiceChips,ui/controls.tsx,используется на экранах,17,1,1,0,4,app/company/[section].tsx app/company/checklist/[id].tsx app/company/intake.tsx app/company/schedule.tsx app/expense/new.tsx app/purchase-order/[id].tsx
+ChoiceGroup,ui/choiceList.tsx,используется на экранах,2,1,0,2,0,features/PoSendSheet.tsx modules/gutters/draw/EndSheet.tsx
+choiceLeadSlot,ui/choiceRowRule.ts,используется на экранах,2,2,0,0,1,features/PoSendSheet.tsx modules/gutters/draw/EndSheet.tsx
+ChoiceList,ui/choiceList.tsx,используется на экранах,6,2,1,0,0,app/purchase-order/[id].tsx features/JobMaterialSheet.tsx features/changeOrder/ChangeOrderSheet.tsx features/estimate/DrawingPagePick.tsx features/lead/CloseSheet.tsx features/payments/CreditNoteSheet.tsx
+ChoiceRow,ui/choiceRow.tsx,используется на экранах,2,2,0,0,0,features/PoSendSheet.tsx modules/gutters/draw/EndSheet.tsx
+chosenBleed,ui/fill.ts,используется на экранах,1,2,0,0,1,features/lead/SourcePicker.tsx
+Collapsible,ui/collapsible.tsx,используется на экранах,10,1,1,0,1,app/(tabs)/today.tsx app/catalog/[id].tsx app/lead/new.tsx features/DocPagesView.tsx features/JobOrdersBlock.tsx features/estimate/TotalsBreakdown.tsx
+ColorField,ui/colorField.tsx,используется на экранах,2,0,1,0,1,modules/gutters/draw/AttrPanel.tsx modules/gutters/draw/MaterialQuestions.tsx
+Columns,ui/charts.tsx,используется на экранах,1,0,0,0,0,app/(tabs)/today.tsx
+contactActions,ui/listCardLayout.ts,используется на экранах,1,2,0,0,1,features/objectFold/ObjectFold.tsx
+ContactRow,ui/contactRow.tsx,используется на экранах,7,0,1,0,0,app/job/[id].tsx app/property/[id].tsx app/visit/[id].tsx features/EstimateCard.tsx features/client/ClientCard.tsx features/invoice/InvoiceCard.tsx
+CountPill,ui/figures.tsx,используется на экранах,2,1,1,0,0,features/PlanParts.tsx features/estimate/EstimateBuilder.tsx
+CreateButton,ui/templates/parts.tsx,используется на экранах,1,4,0,0,0,features/estimate/EstimateBuilder.tsx
+cropPx,ui/cropRule.ts,используется на экранах,1,0,0,0,2,data/photoShrink.ts
+DashedFrame,ui/dashedFrame.tsx,используется на экранах,2,0,0,0,0,features/SortableList.tsx features/estimate/LineRow.tsx
+DateField,ui/dateField.tsx,используется на экранах,3,0,1,0,0,features/EventForm.tsx features/PickDaySheet.tsx features/VisitForm.tsx
+DayCell,ui/dayStrip.tsx,используется на экранах,1,0,0,2,1,app/(tabs)/plan.tsx
+Divider,ui/surfaces.tsx,используется на экранах,45,0,2,0,1,app/(tabs)/more.tsx app/(tabs)/triage.tsx app/catalog/[id].tsx app/change-order/[id].tsx app/client/import.tsx app/company/leads.tsx
+DocViewerHost,ui/docViewer.tsx,используется на экранах,1,0,0,0,0,app/_layout.tsx
+DoneCircle,ui/doneCircle.tsx,используется на экранах,1,2,1,0,1,features/VisitChecklist.tsx
+DoneMark,ui/doneCircle.tsx,используется на экранах,1,0,1,1,0,features/VisitChecklist.tsx
+EditorScreen,ui/templates/EditorScreen.tsx,используется на экранах,5,0,1,0,1,app/catalog/[id].tsx app/client/edit.tsx app/expense/[id].tsx app/job/plan.tsx app/lead/new.tsx
+Empty,ui/surfaces.tsx,используется на экранах,73,1,2,0,0,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/(tabs)/plan.tsx app/(tabs)/triage.tsx app/auth/callback.tsx app/auth/invite.tsx
+FactLine,ui/factLine.tsx,используется на экранах,2,1,1,0,0,features/estimate/LineProfit.tsx features/estimate/TotalsBreakdown.tsx
+FieldAnchor,ui/requiredForm.tsx,используется на экранах,2,0,0,0,0,features/EventForm.tsx features/tasks/TaskSheet.tsx
+FieldError,ui/requiredForm.tsx,используется на экранах,14,0,1,1,0,app/auth/sign-in.tsx app/catalog/[id].tsx app/company/[section].tsx app/purchase-order/[id].tsx features/EventForm.tsx features/JobMaterialSheet.tsx
+FieldGroup,ui/surfaces.tsx,используется на экранах,20,0,3,0,3,app/auth/company.tsx app/auth/sign-in.tsx app/auth/trade.tsx app/catalog/[id].tsx app/client/edit.tsx app/company/[section].tsx
+FieldRow,ui/pairs.tsx,используется на экранах,4,1,1,0,1,app/catalog/[id].tsx app/client/edit.tsx app/suppliers/[id].tsx modules/gutters/draw/AttrPanel.tsx
+FigureRow,ui/figures.tsx,используется на экранах,2,0,1,0,1,app/visit/[id].tsx features/estimate/EstimateBuilder.tsx
+FilterBar,ui/filterBar.tsx,используется на экранах,9,0,1,0,2,app/(tabs)/plan.tsx app/catalog/index.tsx app/job/[id].tsx app/jobs.tsx app/money.tsx app/purchase-orders/index.tsx
+filterStoreKey,ui/filterBarRules.ts,используется на экранах,8,0,0,0,1,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/catalog/index.tsx app/jobs.tsx app/purchase-orders/index.tsx app/tasks.tsx
+finePointer,ui/pointer.ts,используется на экранах,5,1,1,0,2,features/ThumbtackScreen.tsx features/dnd.tsx features/estimate/LineRow.tsx modules/gutters/draw/DrawScreen.tsx modules/gutters/draw/EmptyHelp.tsx
+finished,ui/numberInput.ts,используется на экранах,2,1,0,1,3,features/fields.tsx features/suppliers.ts
+focusedInput,ui/requiredForm.tsx,используется на экранах,1,0,0,2,0,features/estimate/EstimateBuilder.tsx
+FoldFact,ui/foldRow.tsx,используется на экранах,2,0,1,0,0,features/EstimateView.tsx modules/gutters/view/ViewScreen.tsx
+FoldRow,ui/foldRow.tsx,используется на экранах,2,0,1,1,0,features/EstimateView.tsx modules/gutters/view/ViewScreen.tsx
+FoldScrim,ui/toolbar.tsx,используется на экранах,1,0,0,0,0,modules/gutters/draw/DrawScreen.tsx
+formatBps,ui/numberInput.ts,используется на экранах,5,1,1,0,2,features/CompanyMarkupField.tsx features/QuickPriceSheet.tsx features/SupplierTaxAsk.tsx features/companyMarkupText.ts features/estimate/EstimateBuilder.tsx
+formatCents,ui/numberInput.ts,используется на экранах,1,1,1,0,1,app/expense/[id].tsx
+formatDateUS,ui/inputFormat.ts,используется на экранах,1,1,0,0,1,modules/gutters/prices/PricesScreen.tsx
+formatPhoneUS,ui/inputFormat.ts,используется на экранах,5,1,1,0,1,app/lead/new.tsx features/lead/matchReason.ts features/newClientMatch.ts features/trash.ts modules/gutters/draw/LinkSheet.tsx
+FormMain,ui/surfaces.tsx,используется на экранах,5,0,1,0,0,app/auth/company.tsx app/auth/sign-in.tsx app/f/[token].tsx app/suppliers/[id].tsx features/EventForm.tsx
+FullscreenOverlay,ui/overlays.tsx,используется на экранах,1,4,0,0,0,features/SignatureFullscreen.tsx
+Glass,ui/overlays.tsx,используется на экранах,2,4,0,4,1,modules/gutters/draw/InputWindow.tsx nav/NavMenu.tsx
+Grid,ui/surfaces.tsx,используется на экранах,3,0,0,0,0,app/(tabs)/plan.tsx features/estimate/EstimateBuilder.tsx features/lead/LeadCard.tsx
+GroupedList,ui/groupedList.tsx,используется на экранах,13,3,1,0,0,app/catalog/index.tsx app/jobs.tsx app/money.tsx app/notifications.tsx app/reports/index.tsx features/PlanParts.tsx
+GroupHairline,ui/groupedList.tsx,используется на экранах,1,0,0,0,0,features/SortableList.tsx
+GroupHead,ui/groupedList.tsx,используется на экранах,9,1,1,1,0,features/EstimateView.tsx features/SetupCards.tsx features/SignedCopy.tsx features/estimate/DrawingPagePick.tsx features/estimate/EstimateBuilder.tsx features/estimate/SectionHeader.tsx
+GroupRow,ui/groupedList.tsx,используется на экранах,61,4,6,0,2,app/(tabs)/today.tsx app/(tabs)/visits.tsx app/catalog/index.tsx app/change-order/[id].tsx app/company/intake.tsx app/company/modules.tsx
+GroupRowBody,ui/groupedList.tsx,используется на экранах,1,1,1,1,0,features/estimate/LineRow.tsx
+GuideNote,ui/guideStep.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+GuidePicture,ui/guideStep.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+GuideScreen,ui/templates/GuideScreen.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+GuideStep,ui/guideStep.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+haptics,ui/haptics.ts,используется на экранах,21,6,2,0,3,app/auth/sign-in.tsx app/change-order/[id].tsx app/job/[id].tsx app/job/new.tsx app/job/schedule.tsx app/visit/[id].tsx
+HatchPlate,ui/figures.tsx,используется на экранах,1,0,1,0,0,features/PlanParts.tsx
+HeaderButton,ui/headerIcon.tsx,используется на экранах,2,2,1,1,1,nav/Fab.tsx nav/HeaderIcons.tsx
+HeaderIcon,ui/headerIcon.tsx,используется на экранах,1,2,0,0,0,nav/HomeHeader.tsx
+HeadSummary,ui/headSummary.tsx,используется на экранах,4,0,1,0,1,app/job/[id].tsx features/EstimateCard.tsx features/client/ClientSections.tsx features/invoice/InvoiceCard.tsx
+HelpButton,ui/overlays.tsx,используется на экранах,6,2,1,0,1,features/CompanyMarkupField.tsx features/EstimateCard.tsx features/estimate/EstimateBuilder.tsx features/estimate/OptionsCard.tsx features/estimate/TotalsBreakdown.tsx modules/gutters/draw/AttrPanel.tsx
+HiddenMark,ui/dashedFrame.tsx,используется на экранах,1,0,1,0,0,features/estimate/LineRow.tsx
+HintsProvider,ui/hints.tsx,используется на экранах,1,0,0,0,0,app/_layout.tsx
+holdConfig,ui/pointer.ts,используется на экранах,1,0,0,0,2,features/dnd.tsx
+holdTouchScroll,ui/dragTouch.ts,используется на экранах,2,0,0,0,0,features/SortableList.tsx features/dnd.tsx
+Icon,ui/primitives.tsx,используется на экранах,46,47,4,0,2,app/(tabs)/more.tsx app/(tabs)/today.tsx app/company/index.tsx app/company/leads.tsx app/property/[id].tsx app/purchase-order/[id].tsx
+IconButton,ui/controls.tsx,используется на экранах,26,11,3,0,2,app/catalog/[id].tsx app/company/[section].tsx app/company/checklist/[id].tsx app/company/schedule.tsx app/purchase-order/[id].tsx features/DatePick.tsx
+initialsOf,ui/peopleFieldRule.ts,используется на экранах,1,1,0,0,1,features/lead/matchQuestion.tsx
+isWhole,ui/cropRule.ts,используется на экранах,1,0,0,0,2,data/photoShrink.ts
+labelInside,ui/controls.tsx,используется на экранах,6,0,0,0,2,features/EventForm.tsx features/VisitForm.tsx features/comms/CallSheet.tsx features/comms/MessageSheet.tsx features/fields.tsx features/tasks/TaskSheet.tsx
+launchKind,ui/brandRules.ts,используется на экранах,1,0,0,0,1,features/boot.tsx
+LinkRow,ui/guideStep.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+ListCard,ui/listCard.tsx,используется на экранах,17,0,0,0,2,app/client/import.tsx app/client/imports.tsx app/company/checklists.tsx app/company/intake.tsx app/estimate/templates.tsx app/messages/[key].tsx
+ListCardHeader,ui/listCard.tsx,используется на экранах,1,0,0,0,0,app/figures/[metric].tsx
+ListGroup,ui/groupedList.tsx,используется на экранах,61,5,6,0,2,app/(tabs)/today.tsx app/(tabs)/visits.tsx app/catalog/index.tsx app/change-order/[id].tsx app/client/import.tsx app/company/intake.tsx
+ListPanel,ui/listPanel.tsx,используется на экранах,5,0,1,0,0,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/estimates.tsx app/invoice/index.tsx modules/gutters/list/MeasurementsScreen.tsx
+ListRow,ui/surfaces.tsx,используется на экранах,52,1,2,0,1,app/(tabs)/triage.tsx app/auth/sign-in.tsx app/client/import.tsx app/company/leads.tsx app/company/payments.tsx app/f/[token].tsx
+ListScreen,ui/templates/ListScreen.tsx,используется на экранах,8,0,1,0,2,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/estimates.tsx app/invoice/index.tsx app/payments/index.tsx app/search.tsx
+LoadFailed,ui/emptyStates.tsx,используется на экранах,1,2,1,0,0,app/client/[id].tsx
+lowerFirst,ui/floatLabelRule.ts,используется на экранах,1,0,0,1,0,features/CompanyMarkupField.tsx
+MainStep,ui/mainStep.tsx,используется на экранах,5,2,1,0,0,features/EstimateCard.tsx features/changeOrder/ChangeOrderSheet.tsx features/changeOrder/DeclineSheet.tsx features/estimate/EstimateBuilder.tsx features/job/JobLineView.tsx
+mapsUrl,ui/listCardLayout.ts,используется на экранах,10,0,0,1,1,app/(tabs)/today.tsx app/(tabs)/visits.tsx app/job/[id].tsx app/jobs.tsx app/visit/[id].tsx features/EstimateCard.tsx
+MAX_BPS,ui/numberInput.ts,используется на экранах,3,1,0,1,0,app/catalog/[id].tsx features/QuickPriceSheet.tsx features/fields.tsx
+Menu,ui/overlays.tsx,используется на экранах,15,10,0,0,0,app/(tabs)/triage.tsx app/purchase-order/[id].tsx features/EstimateCard.tsx features/NotesBlock.tsx features/client/ClientSections.tsx features/estimate/EstimateBuilder.tsx
+menuPick,ui/menuPick.ts,используется на экранах,2,1,0,0,1,features/cameraAccess.tsx features/usePhotoPick.ts
+MetaTag,ui/controls.tsx,используется на экранах,1,1,1,0,0,features/client/ClientCard.tsx
+ModeRow,ui/modeRow.tsx,используется на экранах,1,0,2,0,0,features/estimate/EstimateBuilder.tsx
+ModulePage,ui/templates/ModulePage.tsx,используется на экранах,1,0,1,0,0,app/company/modules/[key].tsx
+MoreButton,ui/templates/parts.tsx,используется на экранах,4,5,1,0,0,features/estimate/EstimateBuilder.tsx features/invoice/InvoiceCard.tsx features/lead/LeadCard.tsx features/tasks/TaskSheet.tsx
+MultiChips,ui/controls.tsx,используется на экранах,1,0,0,0,1,app/auth/trade.tsx
+MultiValueField,ui/multiValueField.tsx,используется на экранах,2,0,1,0,0,app/client/edit.tsx features/client/ClientSheets.tsx
+namedError,ui/floatLabelRule.ts,используется на экранах,1,0,1,0,0,app/company/[section].tsx
+needsResync,ui/numberInput.ts,используется на экранах,1,1,0,0,1,features/fields.tsx
+NEST_OUTERS,ui/nestedRadiusPairs.ts,используется на экранах,3,8,0,0,3,app/p/[token].tsx modules/gutters/draw/InputWindow.tsx nav/Fab.tsx
+NestRadius,ui/nestedRadius.tsx,используется на экранах,1,5,0,0,0,modules/gutters/draw/InputWindow.tsx
+NotFound,ui/emptyStates.tsx,используется на экранах,7,0,1,0,0,app/estimate/[id].tsx app/expense/[id].tsx app/lead/[id].tsx app/legal/[doc].tsx app/purchase-order/[id].tsx app/suppliers/[id].tsx
+NowCard,ui/nowCard.tsx,используется на экранах,3,1,2,0,1,app/(tabs)/today.tsx features/lead/LeadCard.tsx modules/gutters/view/ViewScreen.tsx
+NumberBar,ui/numberField.tsx,используется на экранах,2,0,0,1,1,features/fields.tsx modules/gutters/draw/LengthBody.tsx
+NumberField,ui/numberField.tsx,используется на экранах,3,1,1,0,0,features/QuickPriceSheet.tsx features/changeOrder/ChangeOrderSheet.tsx features/estimate/LineRow.tsx
+NumberTrio,ui/figures.tsx,используется на экранах,1,1,1,0,0,features/client/ClientSections.tsx
+ObjectScreen,ui/templates/ObjectScreen.tsx,используется на экранах,12,0,1,0,1,app/change-order/[id].tsx app/credit-note/[id].tsx app/invoice/[id].tsx app/job/[id].tsx app/property/[id].tsx app/receipt/[id].tsx
+oneOfHint,ui/requiredLogic.ts,используется на экранах,4,0,1,0,1,app/client/edit.tsx app/f/[token].tsx app/job/new.tsx modules/gutters/draw/LinkSheet.tsx
+openContact,ui/listCard.tsx,используется на экранах,8,1,0,2,0,app/(tabs)/clients.tsx app/invoice/index.tsx app/jobs.tsx features/boards.tsx features/comms/CommsScreen.tsx features/invoice/InvoiceCard.tsx
+OpenFrame,ui/dashedFrame.tsx,используется на экранах,2,0,0,0,0,features/SortableList.tsx features/estimate/LineRow.tsx
+OptionRows,ui/optionRow.tsx,используется на экранах,9,0,1,0,0,features/JobTypeTags.tsx features/ServiceCategoryPicker.tsx features/VisitForm.tsx features/client/ClientDuplicates.tsx features/client/ClientSheets.tsx features/client/PropertySheets.tsx
+OptionTiles,ui/optionTile.tsx,используется на экранах,3,0,1,0,1,modules/gutters/draw/AttrPanel.tsx modules/gutters/draw/CornerSheet.tsx modules/gutters/draw/MaterialQuestions.tsx
+OverviewScreen,ui/templates/OverviewScreen.tsx,используется на экранах,2,0,1,0,1,app/(tabs)/today.tsx app/(tabs)/visits.tsx
+PageNotFound,ui/emptyStates.tsx,используется на экранах,1,0,3,0,0,app/+not-found.tsx
+parseBps,ui/numberInput.ts,используется на экранах,1,1,0,1,3,features/fields.tsx
+parseBpsUpTo,ui/numberInput.ts,используется на экранах,3,0,0,0,2,features/companyMarkupText.ts features/fields.tsx features/suppliers.ts
+parseCents,ui/numberInput.ts,используется на экранах,2,1,0,1,4,features/expenseAmount.ts features/fields.tsx
+parseQuantity,ui/numberInput.ts,используется на экранах,1,1,0,1,2,features/fields.tsx
+parseQuantityAboveZero,ui/numberInput.ts,используется на экранах,1,0,0,0,2,features/fields.tsx
+parseRate,ui/numberInput.ts,используется на экранах,1,0,0,0,2,features/fields.tsx
+parseWholeIn,ui/numberInput.ts,используется на экранах,1,0,0,0,1,features/fields.tsx
+PeopleField,ui/peopleField.tsx,используется на экранах,1,0,1,0,0,features/EventForm.tsx
+PhotoCrop,ui/photoCrop.tsx,используется на экранах,1,0,1,0,0,modules/gutters/draw/PlanSource.tsx
+PickerSheet,ui/pickerSheet.tsx,используется на экранах,4,2,2,0,0,app/job/new.tsx features/ThumbtackScreen.tsx features/estimate/EstimateBuilder.tsx features/estimatePickers.tsx
+pickMatches,ui/pickerMatch.ts,используется на экранах,3,1,0,0,1,features/PlanParts.tsx features/client/AddressRows.tsx features/clientPick.ts
+PlateStat,ui/summaryPlate.tsx,используется на экранах,1,0,1,0,0,modules/gutters/draw/DrawLegend.tsx
+Press,ui/primitives.tsx,используется на экранах,23,44,2,0,2,app/(tabs)/more.tsx app/purchase-order/[id].tsx app/settings/index.tsx features/ActionTile.tsx features/CompanySwitcher.tsx features/DatePick.tsx
+ProgressBar,ui/controls.tsx,используется на экранах,1,1,1,0,0,app/client/import.tsx
+QUEUE_GRID_MAX,ui/queueCard.tsx,используется на экранах,1,0,0,1,0,app/(tabs)/today.tsx
+QueueCard,ui/queueCard.tsx,используется на экранах,1,0,1,0,1,features/HomeQueue.tsx
+QueueLine,ui/queueLine.tsx,используется на экранах,1,0,1,0,0,nav/TabBar.tsx
+ReadOnly,ui/readOnly.tsx,используется на экранах,10,1,1,0,0,app/catalog/[id].tsx app/company/[section].tsx app/company/checklist/[id].tsx app/company/checklists.tsx app/company/intake.tsx app/company/leads.tsx
+recordLine,ui/recordLine.ts,используется на экранах,3,0,0,1,1,app/change-order/[id].tsx app/credit-note/[id].tsx app/receipt/[id].tsx
+registerDirtySheet,ui/dirtySheets.ts,используется на экранах,1,1,0,0,1,modules/gutters/draw/DrawScreen.tsx
+registerFloatField,ui/controls.tsx,используется на экранах,1,0,0,0,2,features/fields.tsx
+RequiredMark,ui/requiredMark.tsx,используется на экранах,2,6,0,0,0,features/VisitChecklist.tsx features/fields.tsx
+requiredOf,ui/requiredLogic.ts,используется на экранах,1,0,0,2,1,features/fields.tsx
+RowView,ui/surfaces.tsx,используется на экранах,82,12,12,22,3,app/(tabs)/plan.tsx app/(tabs)/today.tsx app/(tabs)/triage.tsx app/catalog/[id].tsx app/change-order/[id].tsx app/company/[section].tsx
+Screen,ui/surfaces.tsx,используется на экранах,74,7,2,0,4,app/(tabs)/more.tsx app/(tabs)/triage.tsx app/+not-found.tsx app/auth/callback.tsx app/auth/company.tsx app/auth/invite.tsx
+Scrim,ui/overlays.tsx,используется на экранах,1,1,0,0,0,modules/gutters/draw/InputWindow.tsx
+SectionTitle,ui/surfaces.tsx,используется на экранах,43,0,17,1,1,app/(tabs)/triage.tsx app/change-order/[id].tsx app/client/import.tsx app/company/intake.tsx app/credit-note/[id].tsx app/help.tsx
+Segmented,ui/controls.tsx,используется на экранах,10,1,5,2,3,app/(tabs)/plan.tsx app/(tabs)/today.tsx app/money.tsx app/settings/index.tsx features/ContractStatement.tsx features/estimate/DrawingPagePick.tsx
+SelectBar,ui/selectBar.tsx,используется на экранах,1,0,1,0,0,app/(tabs)/leads.tsx
+selectedFrame,ui/fill.ts,используется на экранах,3,3,0,3,2,features/DatePick.tsx nav/NavMenu.tsx nav/SideNav.tsx
+SelectField,ui/selectField.tsx,используется на экранах,33,4,4,0,3,app/catalog/[id].tsx app/client/edit.tsx app/company/[section].tsx app/expense/[id].tsx app/f/[token].tsx app/job/new.tsx
+setFooterInset,ui/footerInset.ts,используется на экранах,1,1,0,0,0,modules/gutters/draw/DrawScreen.tsx
+settleDirtySheets,ui/dirtySheets.ts,используется на экранах,2,0,0,0,2,features/appUpdate.ts modules/gutters/draw/DrawScreen.tsx
+setToastRight,ui/footerInset.ts,используется на экранах,1,0,0,0,0,modules/gutters/draw/DrawScreen.tsx
+Sheet,ui/overlays.tsx,используется на экранах,98,10,2,2,6,app/auth/sign-in.tsx app/change-order/[id].tsx app/client/import.tsx app/client/imports.tsx app/company/checklist/[id].tsx app/company/intake.tsx
+SheetFooter,ui/sheetFooter.tsx,используется на экранах,49,0,1,0,0,app/company/checklist/[id].tsx app/company/intake.tsx app/estimate/templates.tsx app/purchase-order/[id].tsx app/settings/delete-account.tsx app/suppliers/[id].tsx
+SheetScroll,ui/overlays.tsx,используется на экранах,8,0,1,2,0,app/client/import.tsx app/job/new.tsx features/SupplierParts.tsx features/comms/CallSheet.tsx features/comms/MessageSheet.tsx features/estimate/LinkedQtySheet.tsx
+showDocument,ui/docViewStore.ts,используется на экранах,1,0,1,0,0,features/estimatePdf.ts
+Skeleton,ui/skeleton.tsx,используется на экранах,3,2,1,0,0,app/client/[id].tsx app/p/[token].tsx nav/CompanyGate.tsx
+Slider,ui/slider.tsx,используется на экранах,1,0,1,0,0,modules/gutters/draw/PhotoDim.tsx
+sortHandleConfig,ui/pointer.ts,используется на экранах,1,0,0,0,1,features/SortableList.tsx
+spendRelease,ui/dragTouch.ts,используется на экранах,1,2,0,0,0,features/estimate/LineRow.tsx
+StatGrid,ui/statTile.tsx,используется на экранах,1,0,2,0,0,app/(tabs)/visits.tsx
+StatTile,ui/statTile.tsx,используется на экранах,1,0,2,0,0,app/(tabs)/visits.tsx
+StatusChip,ui/controls.tsx,используется на экранах,61,4,4,0,2,app/(tabs)/more.tsx app/(tabs)/triage.tsx app/client/import.tsx app/client/imports.tsx app/company/[section].tsx app/company/checklist/[id].tsx
+StatusNote,ui/statusNote.tsx,используется на экранах,43,2,3,0,2,app/(tabs)/plan.tsx app/auth/company.tsx app/auth/invite.tsx app/auth/sign-in.tsx app/auth/terms.tsx app/auth/trade.tsx
+StatusPill,ui/statusPill.tsx,используется на экранах,2,6,1,0,1,features/PlanParts.tsx features/visits.tsx
+StepLine,ui/stepLine.tsx,используется на экранах,1,0,1,1,0,features/job/JobLineView.tsx
+Stepper,ui/controls.tsx,используется на экранах,12,0,1,0,0,app/company/checklist/[id].tsx app/company/checklists.tsx app/company/leads.tsx app/company/schedule.tsx features/EventForm.tsx features/VisitForm.tsx
+Steps,ui/controls.tsx,используется на экранах,1,0,0,0,0,features/lead/LeadSheets.tsx
+stripDays,ui/dayStripLogic.ts,используется на экранах,1,1,0,0,1,app/(tabs)/plan.tsx
+strong,ui/guideStep.tsx,используется на экранах,1,0,1,2,0,features/ThumbtackScreen.tsx
+SummaryLine,ui/summaryLine.tsx,используется на экранах,1,1,1,0,0,features/moneyTabs.tsx
+SummaryPlate,ui/summaryPlate.tsx,используется на экранах,1,0,1,0,0,modules/gutters/draw/DrawScreen.tsx
+SumRow,ui/sumRow.tsx,используется на экранах,3,0,1,0,0,features/ContractStatement.tsx features/estimate/TotalsBreakdown.tsx features/payments/NextInvoiceCredit.tsx
+SwipeRow,ui/swipeRow.tsx,используется на экранах,1,1,0,0,2,features/estimate/SwipeRow.tsx
+SyncBadge,ui/surfaces.tsx,используется на экранах,2,0,1,2,0,app/(tabs)/more.tsx nav/HomeHeader.tsx
+T,ui/primitives.tsx,используется на экранах,190,66,20,0,3,app/(tabs)/more.tsx app/(tabs)/plan.tsx app/(tabs)/today.tsx app/(tabs)/triage.tsx app/auth/company.tsx app/auth/invite.tsx
+TextField,ui/controls.tsx,используется на экранах,69,6,5,1,5,app/auth/company.tsx app/auth/sign-in.tsx app/auth/trade.tsx app/catalog/[id].tsx app/client/edit.tsx app/company/[section].tsx
+TimerLine,ui/figures.tsx,используется на экранах,1,0,1,0,1,app/visit/[id].tsx
+TimeSlot,ui/figures.tsx,используется на экранах,1,0,1,0,1,features/PlanParts.tsx
+toastArmed,ui/toastArm.ts,используется на экранах,1,1,0,0,1,features/PoSendSheet.tsx
+ToastProvider,ui/overlays.tsx,используется на экранах,1,0,0,0,0,app/_layout.tsx
+Toggle,ui/controls.tsx,используется на экранах,10,1,1,0,3,app/company/[section].tsx app/company/checklist/[id].tsx app/company/checklists.tsx app/company/intake.tsx app/company/schedule.tsx app/settings/delete-account.tsx
+ToggleRow,ui/toggleRow.tsx,используется на экранах,19,1,3,0,1,app/client/edit.tsx app/company/[section].tsx app/company/intake.tsx app/f/[token].tsx app/job/new.tsx app/settings/index.tsx
+Toolbar,ui/toolbar.tsx,используется на экранах,1,0,1,0,0,modules/gutters/draw/DrawScreen.tsx
+typedEvent,ui/numberInput.ts,используется на экранах,1,0,0,0,2,features/fields.tsx
+typedValue,ui/numberInput.ts,используется на экранах,1,0,0,0,3,features/fields.tsx
+UnsavedAskSheet,ui/unsavedAskSheet.tsx,используется на экранах,2,1,1,0,0,app/company/[section].tsx nav/TabBar.tsx
+useConfirm,ui/confirmDialog.tsx,используется на экранах,13,0,1,0,0,app/(tabs)/leads.tsx app/company/[section].tsx app/company/modules/[key].tsx app/job/[id].tsx app/purchase-order/[id].tsx features/RejectedEstimateChoice.tsx
+useFieldColumn,ui/surfaces.tsx,используется на экранах,1,0,0,0,1,features/fields.tsx
+useFilterHeader,ui/filterBar.tsx,используется на экранах,7,0,1,0,0,app/(tabs)/plan.tsx app/catalog/index.tsx app/jobs.tsx app/money.tsx app/purchase-orders/index.tsx features/comms/CommsScreen.tsx
+useFirstLoad,ui/firstLoad.ts,используется на экранах,1,2,0,0,0,app/client/[id].tsx
+useFontScale,ui/fontScale.ts,используется на экранах,2,12,0,0,0,features/estimate/LineRow.tsx nav/SideNav.tsx
+useFooterShown,ui/surfaces.tsx,используется на экранах,7,2,0,0,0,app/job/[id].tsx app/visit/[id].tsx features/EstimateCard.tsx features/client/ClientCard.tsx features/estimate/EstimateBuilder.tsx features/invoice/InvoiceCard.tsx
+useHapticsEnabled,ui/haptics.ts,используется на экранах,1,0,1,0,0,app/settings/index.tsx
+useHeldSheet,ui/heldSheet.ts,используется на экранах,20,0,1,0,0,app/(tabs)/leads.tsx app/catalog/[id].tsx app/team.tsx features/CompanySwitcher.tsx features/EstimateConflictSheet.tsx features/EventForm.tsx
+useHints,ui/hints.tsx,используется на экранах,1,1,0,0,0,app/settings/index.tsx
+useKeyboardCover,ui/keyboard.ts,используется на экранах,1,0,0,0,0,modules/gutters/draw/usePlanRuler.tsx
+useKeyboardHeight,ui/keyboard.ts,используется на экранах,2,2,0,0,0,features/estimate/EstimateBuilder.tsx nav/TabBar.tsx
+useLeaveGuard,ui/templates/useLeaveGuard.tsx,используется на экранах,7,1,0,0,1,app/company/[section].tsx app/company/checklist/[id].tsx app/company/schedule.tsx app/expense/new.tsx app/job/new.tsx app/purchase-order/[id].tsx
+useListSelection,ui/useListSelection.ts,используется на экранах,1,0,0,1,0,app/(tabs)/leads.tsx
+useMarks,ui/useListSelection.ts,используется на экранах,1,0,0,0,0,app/(tabs)/leads.tsx
+useNavInsets,ui/surfaces.tsx,используется на экранах,1,0,0,1,0,nav/TabBar.tsx
+useNestedRadius,ui/nestedRadius.tsx,используется на экранах,11,4,0,0,0,app/company/[section].tsx features/DocPagesView.tsx features/PhotoPageView.tsx features/PhotoStrip.tsx features/SignaturePad.tsx features/lead/LeadCard.tsx
+useOpening,ui/heldSheet.ts,используется на экранах,2,0,0,0,0,features/lead/LeadCard.tsx features/lead/LeadParts.tsx
+useOuterNest,ui/nestedRadius.tsx,используется на экранах,2,1,0,0,0,features/DocPagesView.tsx features/EstimateView.tsx
+usePullRefresh,ui/pullRefresh.ts,используется на экранах,1,3,0,0,0,modules/gutters/list/MeasurementsScreen.tsx
+useReadOnly,ui/readOnly.tsx,используется на экранах,6,12,0,0,0,app/catalog/[id].tsx app/company/[section].tsx app/company/schedule.tsx features/CompanyTerms.tsx features/QuickPriceSheet.tsx features/SignaturePad.tsx
+useRecordEdge,ui/groupedList.tsx,используется на экранах,1,0,1,0,0,features/estimate/EstimateBuilder.tsx
+useReducedFadeIn,ui/dissolve.ts,используется на экранах,2,2,0,0,1,modules/gutters/draw/InputWindow.tsx nav/NavMenu.tsx
+useRequiredForm,ui/requiredForm.tsx,используется на экранах,26,0,3,0,1,app/auth/company.tsx app/catalog/[id].tsx app/client/edit.tsx app/company/[section].tsx app/expense/[id].tsx app/expense/new.tsx
+useScreenScroll,ui/requiredForm.tsx,используется на экранах,6,0,0,2,0,app/visit/[id].tsx features/SortableList.tsx features/estimate/EstimateBuilder.tsx features/estimate/LineRow.tsx features/estimate/OptionsCard.tsx features/estimate/SectionHeader.tsx
+useScrollFade,ui/scrollFade.tsx,используется на экранах,1,1,0,1,0,nav/SideNav.tsx
+useScrollLock,ui/surfaces.tsx,используется на экранах,2,0,0,0,0,features/SignaturePad.tsx features/SortableList.tsx
+useSheetBody,ui/overlays.tsx,используется на экранах,1,1,0,0,0,modules/gutters/draw/MaterialQuestions.tsx
+useSheetClose,ui/overlays.tsx,используется на экранах,1,2,1,0,0,modules/gutters/draw/AttrPanel.tsx
+useSheetHold,ui/overlays.tsx,используется на экранах,1,0,0,0,1,modules/gutters/draw/Tape.tsx
+useSkeleton,ui/skeleton.tsx,используется на экранах,2,1,1,0,0,app/p/[token].tsx nav/CompanyGate.tsx
+useToast,ui/overlays.tsx,используется на экранах,124,4,9,0,2,app/(tabs)/clients.tsx app/(tabs)/leads.tsx app/(tabs)/plan.tsx app/(tabs)/triage.tsx app/catalog/[id].tsx app/change-order/[id].tsx
+useToastShown,ui/overlays.tsx,используется на экранах,2,0,0,0,0,app/job/[id].tsx modules/gutters/view/ViewScreen.tsx
+useUnderToast,ui/toastOver.ts,используется на экранах,1,0,0,0,0,features/SignaturePad.tsx
+valueBefore,ui/numberInput.ts,используется на экранах,1,1,0,0,1,features/fields.tsx
+ViewScreen,ui/templates/ViewScreen.tsx,используется на экранах,1,0,1,0,0,features/estimate/ClientView.tsx
+ViewSwitch,ui/controls.tsx,используется на экранах,2,0,1,0,0,app/(tabs)/messages.tsx app/purchase-orders/index.tsx
+ViewTabs,ui/viewTabs.tsx,используется на экранах,1,1,2,0,0,features/lead/LeadCard.tsx
+WaitNote,ui/guideStep.tsx,используется на экранах,1,0,1,0,0,features/ThumbtackScreen.tsx
+webTouch,ui/dragTouch.ts,используется на экранах,2,4,0,0,0,features/SortableList.tsx features/dnd.tsx
+whenNoLayer,ui/openLayers.ts,используется на экранах,1,0,0,0,1,features/estimate/EstimateBuilder.tsx
+WhyNotSheet,ui/whyNotSheet.tsx,используется на экранах,1,0,1,0,0,features/useTrash.tsx
+Meter,ui/charts.tsx,не используется,0,0,0,0,0,
+ObjectHeaderBar,ui/objectHeader.tsx,не используется,0,0,0,0,0,
+StatusPicker,ui/listCard.tsx,не используется,0,0,0,0,0,
+useStatusPicker,ui/listCard.tsx,не используется,0,0,0,0,0,
+WeekStrip,ui/dayStrip.tsx,не используется,0,0,0,0,0,
+ATTENTION_MAX,ui/templates/templateRules.ts,только в своём файле,0,0,0,2,1,
+BIG_TEXT_SCALE,ui/statusMenuRule.ts,только в своём файле,0,0,0,1,1,
+centerOffset,ui/viewTabsLogic.ts,только в своём файле,0,0,0,1,1,
+choiceLeadWidth,ui/choiceRowRule.ts,только в своём файле,0,0,0,1,1,
+cleanNumber,ui/numberInput.ts,только в своём файле,0,0,0,3,0,
+cleanPercent,ui/numberInput.ts,только в своём файле,0,0,0,2,0,
+collapsibleOpen,ui/collapsible.tsx,только в своём файле,0,0,0,1,0,
+collapsibleTitle,ui/collapsible.tsx,только в своём файле,0,0,0,1,0,
+ConfirmDialog,ui/confirmDialog.tsx,только в своём файле,0,0,0,1,0,
+createFooterSlot,ui/sheetFooter.tsx,только в своём файле,0,0,0,1,0,
+CSS_PX_PER_IN,ui/docViewRule.ts,только в своём файле,0,0,0,1,0,
+FACT_ORDER,ui/listCardLayout.ts,только в своём файле,0,0,0,3,1,
+FilterRow,ui/filterBar.tsx,только в своём файле,0,0,0,1,1,
+finishText,ui/numberInput.ts,только в своём файле,0,0,0,1,1,
+FLICK_S,ui/arcPickerRule.ts,только в своём файле,0,0,0,1,0,
+flickCards,ui/arcPickerRule.ts,только в своём файле,0,0,0,1,1,
+foldEnd,ui/templates/headerMath.ts,только в своём файле,0,0,0,5,1,
+foldHalf,ui/templates/headerMath.ts,только в своём файле,0,0,0,1,1,
+foldName,ui/peopleFieldRule.ts,только в своём файле,0,0,0,3,1,
+foldWordW,ui/toolbarFold.ts,только в своём файле,0,0,0,2,1,
+FRAC_KEYS,ui/fracKeys.tsx,только в своём файле,0,0,0,2,0,
+fullAt,ui/swipeRowLogic.ts,только в своём файле,0,0,0,1,1,
+groupRows,ui/groupedList.tsx,только в своём файле,0,0,0,1,0,
+HALF,ui/listCardLayout.ts,только в своём файле,0,0,0,1,0,
+HALF_MAX,ui/listCardLayout.ts,только в своём файле,0,0,0,2,1,
+headerFrame,ui/templates/headerMath.ts,только в своём файле,0,0,0,4,1,
+heldExit,ui/heldSheet.ts,только в своём файле,0,0,0,1,1,
+heldStep,ui/heldSheet.ts,только в своём файле,0,0,0,1,1,
+helpTitle,ui/sheetHelp.ts,только в своём файле,0,0,0,1,0,
+hitSlopFor,ui/primitives.tsx,только в своём файле,0,0,0,2,1,
+holdOf,ui/templates/headerMath.ts,только в своём файле,0,0,0,2,1,
+ICON_CIRCLE_PART,ui/choiceRowRule.ts,только в своём файле,0,0,0,1,0,
+ICON_ROW_MAX,ui/iconRowRules.ts,только в своём файле,0,0,0,1,1,
+ICON_ROW_SPREAD_MIN,ui/iconRowRules.ts,только в своём файле,0,0,0,1,0,
+iconStrokeFor,ui/primitives.tsx,только в своём файле,0,0,0,1,0,
+InSheetFooter,ui/sheetFooter.tsx,только в своём файле,0,0,0,3,0,
+layerOpened,ui/openLayers.ts,только в своём файле,0,0,0,1,1,
+mainCount,ui/templates/templateRules.ts,только в своём файле,0,0,0,1,1,
+MAX_CENTS,ui/numberInput.ts,только в своём файле,0,0,0,1,2,
+MAX_WHOLE,ui/numberInput.ts,только в своём файле,0,0,0,1,0,
+MENU_BIG_TEXT,ui/menuLayout.ts,только в своём файле,0,0,0,1,1,
+MENU_MAX,ui/selectField.tsx,только в своём файле,0,0,0,1,0,
+NOBODY,ui/peopleField.tsx,только в своём файле,0,0,0,6,0,
+OptionRow,ui/optionRow.tsx,только в своём файле,0,0,0,1,0,
+orderMore,ui/templates/templateRules.ts,только в своём файле,0,0,0,1,1,
+overlaps,ui/toastOver.ts,только в своём файле,0,0,0,1,1,
+PEOPLE_SEARCH_FROM,ui/peopleFieldRule.ts,только в своём файле,0,0,0,1,1,
+peopleOrder,ui/peopleFieldRule.ts,только в своём файле,0,0,0,1,1,
+PeoplePicker,ui/peopleField.tsx,только в своём файле,0,0,0,2,0,
+personMatches,ui/peopleFieldRule.ts,только в своём файле,0,0,0,1,1,
+plateAt,ui/templates/headerMath.ts,только в своём файле,0,0,0,5,0,
+QUEUE_MAX,ui/toastStack.ts,только в своём файле,0,0,0,1,0,
+QUEUE_STRIP_MAX,ui/queueCard.tsx,только в своём файле,0,0,0,1,0,
+ramp,ui/templates/headerMath.ts,только в своём файле,0,0,0,16,1,
+recordOver,ui/recordLine.ts,только в своём файле,0,0,0,1,1,
+reducedFrame,ui/templates/headerMath.ts,только в своём файле,0,0,0,1,1,
+REGULAR_MAX_LINES,ui/listCardLayout.ts,только в своём файле,0,0,0,1,1,
+rovingMove,ui/rovingKeys.ts,только в своём файле,0,0,0,1,1,
+RUBBER,ui/arcPickerRule.ts,только в своём файле,0,0,0,2,0,
+sameTyping,ui/numberInput.ts,только в своём файле,0,0,0,1,1,
+SEGMENT_CHAR_PX,ui/segmentFit.ts,только в своём файле,0,0,0,1,0,
+SEGMENT_MAX_LABEL,ui/segmentFit.ts,только в своём файле,0,0,0,1,1,
+SEGMENT_MAX_OPTIONS,ui/segmentFit.ts,только в своём файле,0,0,0,1,1,
+setHapticsEnabled,ui/haptics.ts,только в своём файле,0,0,0,1,0,
+SHEET_SHADOW_ROOM,ui/overlays.tsx,только в своём файле,0,0,0,2,0,
+sideOf,ui/swipeRowLogic.ts,только в своём файле,0,0,0,1,1,
+spelledCode,ui/accessNoteRules.ts,только в своём файле,0,0,0,1,1,
+stepDotTone,ui/stepLine.tsx,только в своём файле,0,0,0,1,0,
+STICK_OVERLAP,ui/surfaces.tsx,только в своём файле,0,0,0,2,0,
+STRIP_WEEKS,ui/dayStripLogic.ts,только в своём файле,0,0,0,1,1,
+STRIP_WEEKS_BEFORE,ui/dayStripLogic.ts,только в своём файле,0,0,0,1,0,
+toastLane,ui/footerInset.ts,только в своём файле,0,0,0,1,1,
+toastLife,ui/toastStack.ts,только в своём файле,0,0,0,1,1,
+useQueueLine,ui/queueLine.tsx,только в своём файле,0,0,0,1,0,
+VISIBLE_STEPS,ui/arcPickerRule.ts,только в своём файле,0,0,0,3,0,
+visibleFilters,ui/filterBarRules.ts,только в своём файле,0,0,0,1,1,
+webHitPad,ui/primitives.tsx,только в своём файле,0,0,0,1,1,
+WRAP_FILL,ui/templates/headerMath.ts,только в своём файле,0,0,0,1,1,
+BLOCK_TOP,ui/inBlock.ts,только в тестах,0,0,0,0,1,
+ButtonMenu,ui/pairs.tsx,только в тестах,0,0,0,0,1,
+dirtySheetCount,ui/dirtySheets.ts,только в тестах,0,0,0,0,1,
+dismissible,ui/bannerRules.ts,только в тестах,0,0,0,0,1,
+fieldSpec,ui/fieldTypes.ts,только в тестах,0,0,0,0,1,
+filledAccents,ui/templates/templateRules.ts,только в тестах,0,0,0,0,1,
+linesOf,ui/toolbarFold.ts,только в тестах,0,0,0,0,1,
+positionAt,ui/modeToggleRules.ts,только в тестах,0,0,0,0,1,
+recordOverKeepNumber,ui/recordLine.ts,только в тестах,0,0,0,0,1,
+TagChip,ui/controls.tsx,только в тестах,0,0,0,0,2,
+titleOnScreen,ui/templates/headerMath.ts,только в тестах,0,0,0,0,1,
+toastExpires,ui/toastArm.ts,только в тестах,0,0,0,0,1,
+toastIdFor,ui/toastArm.ts,только в тестах,0,0,0,0,1,
+ArcColorPicker,ui/arcColorPicker.tsx,только витрина,0,0,1,0,1,
+BrandIntro,ui/brand.tsx,только витрина,0,0,1,0,0,
+CheckList,ui/checkList.tsx,только витрина,0,0,1,0,0,
+EmptyFilter,ui/emptyStates.tsx,только витрина,0,0,1,0,0,
+FitTitle,ui/templates/screenHeader.tsx,только витрина,0,0,1,1,2,
+FracKeys,ui/fracKeys.tsx,только витрина,0,0,1,0,1,
+IntervalPlate,ui/figures.tsx,только витрина,0,0,1,1,0,
+PctUsdField,ui/pctUsdField.tsx,только витрина,0,0,1,0,1,
+PullRefreshBox,ui/pullRefreshBox.tsx,только витрина,0,0,1,0,0,
+ScrollFadeRow,ui/scrollFade.tsx,только витрина,0,0,1,0,0,
+TonePill,ui/figures.tsx,только витрина,0,0,1,0,0,
+ToolButton,ui/toolbar.tsx,только витрина,0,0,1,1,0,
+ViewSteps,ui/viewTabs.tsx,только витрина,0,0,1,1,0,
+a11yPosition,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+accEdgeFrame,ui/accEdge.ts,только внутри src/ui,0,2,0,0,1,
+accessNoteSaid,ui/accessNoteRules.ts,только внутри src/ui,0,1,0,0,1,
+accessNoteShown,ui/accessNoteRules.ts,только внутри src/ui,0,1,0,0,1,
+ActionBar,ui/actionBar.tsx,только внутри src/ui,0,1,1,0,1,
+actionGroups,ui/actionListRule.ts,только внутри src/ui,0,1,0,1,1,
+actionMenuWidth,ui/menuLayout.ts,только внутри src/ui,0,1,0,0,1,
+actionOrder,ui/actionListRule.ts,только внутри src/ui,0,1,0,0,1,
+actionPress,ui/actionListRule.ts,только внутри src/ui,0,2,0,0,1,
+actionSubtitle,ui/actionListRule.ts,только внутри src/ui,0,1,0,0,1,
+activeFilterCount,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+afterBlur,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+afterEdit,ui/requiredLogic.ts,только внутри src/ui,0,1,0,1,1,
+allMarked,ui/listSelection.ts,только внутри src/ui,0,1,0,0,1,
+arcFor,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+arcSpacing,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+armBuzz,ui/swipeRowLogic.ts,только внутри src/ui,0,1,0,0,1,
+armedAt,ui/swipeRowLogic.ts,только внутри src/ui,0,1,0,0,1,
+attentionRows,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,1,
+autoFocusLost,ui/fieldFocus.ts,только внутри src/ui,0,1,0,0,1,
+avoidBehavior,ui/keyboard.ts,только внутри src/ui,0,2,0,0,0,
+Background,ui/surfaces.tsx,только внутри src/ui,0,1,0,1,0,
+backLabel,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,1,
+bannerLayout,ui/bannerRules.ts,только внутри src/ui,0,1,0,0,1,
+barHeight,ui/chartMath.ts,только внутри src/ui,0,1,0,0,1,
+barReasonShown,ui/mainStepRules.ts,только внутри src/ui,0,1,0,0,1,
+bigClip,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+blockTop,ui/inBlock.ts,только внутри src/ui,0,1,0,1,1,
+BorderLabel,ui/borderLabel.tsx,только внутри src/ui,0,1,0,0,0,
+BOUNCE,ui/brandRules.ts,только внутри src/ui,0,1,0,0,1,
+boundSlop,ui/hitBound.ts,только внутри src/ui,0,1,0,0,1,
+buttonPairLayout,ui/pairLayout.ts,только внутри src/ui,0,2,0,0,2,
+buttonPhase,ui/buttonBusy.ts,только внутри src/ui,0,1,0,0,1,
+buttonPressable,ui/buttonBusy.ts,только внутри src/ui,0,1,0,0,1,
+buttonSlow,ui/buttonBusy.ts,только внутри src/ui,0,1,0,0,1,
+buttonSpinner,ui/buttonBusy.ts,только внутри src/ui,0,1,0,0,1,
+cardBarMainWidth,ui/cardBarLayout.ts,только внутри src/ui,0,1,0,0,2,
+cardPose,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,2,1,
+cardSize,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+carouselColors,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+checklistProgress,ui/checklistProgressRule.ts,только внутри src/ui,0,1,0,0,1,
+ChecklistProgress,ui/checklistProgress.tsx,только внутри src/ui,0,1,1,0,0,
+choiceAccessory,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,2,
+choiceGroups,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceHairlineInset,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceHints,ui/choiceRowRule.ts,только внутри src/ui,0,2,0,0,1,
+choiceKeepsMarkPlace,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceRole,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceRowHeight,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceSaid,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+choiceShowsValue,ui/choiceRowRule.ts,только внутри src/ui,0,1,0,0,1,
+chosenFilters,ui/filterBarRules.ts,только внутри src/ui,0,1,0,1,1,
+chosenIndex,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+chosenLabel,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+chosenRow,ui/fill.ts,только внутри src/ui,0,2,0,1,1,
+claimTouch,ui/dragTouch.ts,только внутри src/ui,0,1,0,0,0,
+clampIndex,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,7,1,
+closable,ui/bannerRules.ts,только внутри src/ui,0,1,0,0,1,
+closeDocument,ui/docViewStore.ts,только внутри src/ui,0,1,0,0,0,
+colorItems,ui/colorField.tsx,только внутри src/ui,0,1,0,1,0,
+ColumnGapCtx,ui/inBlock.ts,только внутри src/ui,0,3,0,0,1,
+compactProgress,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+confirmLayout,ui/confirmLayout.ts,только внутри src/ui,0,1,0,0,1,
+confirmQueue,ui/confirmQueue.ts,только внутри src/ui,0,1,0,0,1,
+contactPress,ui/contactRowRule.ts,только внутри src/ui,0,1,0,0,1,
+contactRowActions,ui/contactRowRule.ts,только внутри src/ui,0,1,0,0,1,
+contactStreet,ui/contactRowRule.ts,только внутри src/ui,0,1,0,0,1,
+coveredBottomOf,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+createHaptics,ui/hapticsCore.ts,только внутри src/ui,0,1,0,0,1,
+createSwipeGroup,ui/swipeRowLogic.ts,только внутри src/ui,0,1,0,0,1,
+CROP_PARTS,ui/cropRule.ts,только внутри src/ui,0,1,0,1,1,
+DayStrip,ui/dayStrip.tsx,только внутри src/ui,0,1,1,0,0,
+DemoDot,ui/templates/demoMark.tsx,только внутри src/ui,0,1,0,0,0,
+DemoPlate,ui/templates/demoMark.tsx,только внутри src/ui,0,1,0,0,0,
+dissolveOut,ui/dissolve.ts,только внутри src/ui,0,1,0,0,1,
+DOT,ui/brandRules.ts,только внутри src/ui,0,1,0,4,1,
+dotTone,ui/brandRules.ts,только внутри src/ui,0,1,0,0,1,
+dotWay,ui/brandRules.ts,только внутри src/ui,0,1,0,0,1,
+dragCrop,ui/cropRule.ts,только внутри src/ui,0,1,0,0,1,
+dragPos,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+drawWindow,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+edgeTone,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,1,
+EDITOR_COLUMN_GAP,ui/inBlock.ts,только внутри src/ui,0,1,0,0,1,
+EmptySearch,ui/emptyStates.tsx,только внутри src/ui,0,1,1,0,0,
+enterOpacity,ui/sheetEnter.ts,только внутри src/ui,0,1,0,0,1,
+enterScale,ui/sheetEnter.ts,только внутри src/ui,0,1,0,0,1,
+enterShift,ui/sheetEnter.ts,только внутри src/ui,0,1,0,0,1,
+errorsOf,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+exitDuration,ui/sheetSwipe.ts,только внутри src/ui,0,1,0,0,1,
+expandEndsOpen,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+expandShown,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,1,1,
+expandSwipeStart,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+FACT_ICON,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,2,
+FACT_MAX_LINES,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,0,
+fadedEdges,ui/viewTabsLogic.ts,только внутри src/ui,0,2,0,0,1,
+fadeMask,ui/scrollFadeLogic.ts,только внутри src/ui,0,1,0,0,1,
+FIELD,ui/fieldTypes.ts,только внутри src/ui,0,1,0,1,0,
+FIELD_ROOM,ui/inBlock.ts,только внутри src/ui,0,1,0,0,1,
+fieldFrame,ui/floatLabelRule.ts,только внутри src/ui,0,2,0,0,1,
+FieldGroupAnchorCtx,ui/fieldGroupAnchor.ts,только внутри src/ui,0,2,0,0,1,
+FieldHint,ui/requiredForm.tsx,только внутри src/ui,0,1,1,1,0,
+fieldRowLayout,ui/pairLayout.ts,только внутри src/ui,0,1,0,0,1,
+fillStyle,ui/fill.ts,только внутри src/ui,0,7,1,0,1,
+fillStyleFlat,ui/fill.ts,только внутри src/ui,0,1,0,0,1,
+filterLabel,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+firstLoadRecords,ui/firstLoadRule.ts,только внутри src/ui,0,1,0,0,1,
+firstLoadState,ui/firstLoadRule.ts,только внутри src/ui,0,1,0,0,1,
+firstProblem,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+fitBoxWidth,ui/templates/headerMath.ts,только внутри src/ui,0,2,0,0,1,
+fitKey,ui/templates/headerMath.ts,только внутри src/ui,0,2,0,0,1,
+fitLines,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,1,1,
+fitMenuPlace,ui/menuLayout.ts,только внутри src/ui,0,1,0,0,1,
+fitReady,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+fitScale,ui/templates/headerMath.ts,только внутри src/ui,0,2,0,0,1,
+fitsSegment,ui/segmentFit.ts,только внутри src/ui,0,1,0,0,1,
+FitText,ui/mainStep.tsx,только внутри src/ui,0,1,0,2,2,
+flipsAnywhere,ui/modeToggleRules.ts,только внутри src/ui,0,1,0,0,1,
+floatsInside,ui/floatLabelRule.ts,только внутри src/ui,0,1,0,0,1,
+focusBack,ui/sheetFocus.ts,только внутри src/ui,0,1,0,0,1,
+focusPlan,ui/fieldFocus.ts,только внутри src/ui,0,1,0,0,1,
+foldLayout,ui/toolbarFold.ts,только внутри src/ui,0,1,0,0,1,
+foldLines,ui/toolbarFold.ts,только внутри src/ui,0,1,0,0,1,
+foldRoom,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+foldStage,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+followFrom,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+FooterArea,ui/sheetFooter.tsx,только внутри src/ui,0,1,0,0,0,
+FooterSlotCtx,ui/sheetFooter.tsx,только внутри src/ui,0,1,0,1,0,
+FORM_COLUMN_GAP,ui/inBlock.ts,только внутри src/ui,0,1,0,2,1,
+formatCard,ui/inputFormat.ts,только внутри src/ui,0,1,0,0,1,
+formatCardExp,ui/inputFormat.ts,только внутри src/ui,0,1,0,0,1,
+formatEIN,ui/inputFormat.ts,только внутри src/ui,0,1,0,0,1,
+formatState,ui/inputFormat.ts,только внутри src/ui,0,1,0,0,1,
+formatWhole,ui/numberInput.ts,только внутри src/ui,0,1,0,0,1,
+formatZip,ui/inputFormat.ts,только внутри src/ui,0,1,0,0,1,
+frameNow,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+framePath,ui/floatLabelRule.ts,только внутри src/ui,0,2,0,0,1,
+G_PATH,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+G_PLACE,ui/brandRules.ts,только внутри src/ui,0,1,0,4,0,
+GR_VIEW,ui/brandRules.ts,только внутри src/ui,0,1,0,4,1,
+gridRows,ui/gridRules.ts,только внутри src/ui,0,1,0,0,1,
+gToMark,ui/brandRules.ts,только внутри src/ui,0,1,0,0,1,
+guardOn,ui/templates/leaveGuard.ts,только внутри src/ui,0,1,0,0,1,
+halvesLayout,ui/pairLayout.ts,только внутри src/ui,0,1,0,0,1,
+HAPTICS_KEY,ui/hapticsCore.ts,только внутри src/ui,0,1,0,0,1,
+HeaderAvatar,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderBack,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderBar,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderBig,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderClose,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderFade,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+HeaderIcons,ui/templates/parts.tsx,только внутри src/ui,0,4,1,0,0,
+HeaderParent,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,0,0,
+HeaderPlate,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,0,0,
+HeaderScroll,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,2,0,
+HeaderStill,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,0,0,
+HeadStatus,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,1,0,1,
+headSummaryParts,ui/headSummaryRule.ts,только внутри src/ui,0,1,0,0,1,
+helpBack,ui/sheetHelp.ts,только внутри src/ui,0,1,0,0,1,
+helpClosed,ui/sheetHelp.ts,только внутри src/ui,0,1,0,0,1,
+helpOpen,ui/sheetHelp.ts,только внутри src/ui,0,1,0,0,1,
+HitBound,ui/hitBound.ts,только внутри src/ui,0,2,0,0,0,
+ICON_ROW_LABEL_LINES,ui/iconRowRules.ts,только внутри src/ui,0,1,0,0,0,
+iconAsAvatar,ui/choiceRowRule.ts,только внутри src/ui,0,2,0,0,0,
+IconRow,ui/iconRow.tsx,только внутри src/ui,0,2,2,0,0,
+iconRowCell,ui/iconRowRules.ts,только внутри src/ui,0,1,0,0,1,
+iconRowItems,ui/iconRowRules.ts,только внутри src/ui,0,1,0,0,1,
+iconRowStart,ui/iconRowRules.ts,только внутри src/ui,0,1,0,0,1,
+indexAfterChange,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+InRowCtx,ui/inRow.ts,только внутри src/ui,0,2,0,1,0,
+InSheetHead,ui/inSheetHead.ts,только внутри src/ui,0,2,0,0,0,
+isCompact,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+isLight,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+isPending,ui/buttonBusy.ts,только внутри src/ui,0,1,0,0,1,
+keepShown,ui/listSelection.ts,только внутри src/ui,0,1,0,1,1,
+keptPairLayout,ui/pairLayout.ts,только внутри src/ui,0,2,0,0,1,
+keyboardBox,ui/keyboardRule.ts,только внутри src/ui,0,1,0,2,1,
+keyboardCover,ui/keyboardRule.ts,только внутри src/ui,0,1,0,0,1,
+keyboardHeight,ui/keyboardRule.ts,только внутри src/ui,0,1,0,0,1,
+keyValue,ui/sliderRule.ts,только внутри src/ui,0,1,0,0,1,
+knobAt,ui/sliderRule.ts,только внутри src/ui,0,1,0,0,1,
+labelOverhang,ui/floatLabelRule.ts,только внутри src/ui,0,3,0,0,1,
+labelPose,ui/floatLabelRule.ts,только внутри src/ui,0,1,0,0,1,
+labelUp,ui/floatLabelRule.ts,только внутри src/ui,0,1,0,0,1,
+laneFilters,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+lateSelectOk,ui/fieldFocus.ts,только внутри src/ui,0,1,0,0,1,
+layoutFacts,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,1,
+leadIconTone,ui/groupedListLogic.ts,только внутри src/ui,0,1,0,0,1,
+LeadingMark,ui/pickerSheet.tsx,только внутри src/ui,0,1,0,2,0,
+leaveBefore,ui/sheetLeave.ts,только внутри src/ui,0,1,0,0,0,
+leaveNow,ui/templates/leaveGuard.ts,только внутри src/ui,0,1,0,0,1,
+listEmptyKind,ui/templates/listEmpty.ts,только внутри src/ui,0,1,0,0,1,
+loadPhase,ui/mainStepRules.ts,только внутри src/ui,0,1,0,0,1,
+LOGO_DOT,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+LOGO_LETTERS,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+LOGO_LETTERS_DX,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+LOGO_SHIFT,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+LOGO_VIEW,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+mainStepLayout,ui/mainStepRules.ts,только внутри src/ui,0,2,0,0,1,
+mayFocusFirst,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+menuGrows,ui/menuEnter.ts,только внутри src/ui,0,1,0,0,1,
+menuListHeight,ui/menuLayout.ts,только внутри src/ui,0,1,0,0,1,
+menuOrigin,ui/menuEnter.ts,только внутри src/ui,0,1,0,0,1,
+menuScaleAt,ui/menuEnter.ts,только внутри src/ui,0,1,0,0,1,
+menuScrollTo,ui/menuLayout.ts,только внутри src/ui,0,1,0,1,1,
+meridiemParts,ui/timeStackRule.ts,только внутри src/ui,0,1,0,0,1,
+MetaLine,ui/metaLine.tsx,только внутри src/ui,0,1,1,0,0,
+mmToPx,ui/docViewRule.ts,только внутри src/ui,0,1,0,0,1,
+modeFieldScale,ui/modeRowLayout.ts,только внутри src/ui,0,1,0,1,1,
+modeRowShape,ui/modeRowLayout.ts,только внутри src/ui,0,1,0,0,2,
+ModeToggle,ui/modeToggle.tsx,только внутри src/ui,0,1,0,0,0,
+modeToggleW,ui/modeToggle.tsx,только внутри src/ui,0,1,0,0,0,
+MonthArrows,ui/dayStrip.tsx,только внутри src/ui,0,1,1,0,0,
+MonthHead,ui/dayStrip.tsx,только внутри src/ui,0,1,0,1,0,
+MonthPick,ui/dayStrip.tsx,только внутри src/ui,0,1,1,0,0,
+moreItems,ui/templates/templateRules.ts,только внутри src/ui,0,2,0,0,2,
+natFor,ui/templates/headerMath.ts,только внутри src/ui,0,2,0,0,1,
+NO_TOAST,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+notch,ui/floatLabelRule.ts,только внутри src/ui,0,2,0,0,1,
+noteQuestionCancelled,ui/dirtySheets.ts,только внутри src/ui,0,1,0,0,1,
+nudgeDistance,ui/viewTabsLogic.ts,только внутри src/ui,0,1,0,0,1,
+objectColumns,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,1,
+objectContactShown,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,2,
+ObjectHeader,ui/objectHeader.tsx,только внутри src/ui,0,1,1,0,1,
+objectHeadSub,ui/objectHeader.tsx,только внутри src/ui,0,1,0,0,0,
+objectStepPlace,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,1,
+offsetToShow,ui/segmentedScroll.ts,только внутри src/ui,0,1,0,0,1,
+OneColumn,ui/listCard.tsx,только внутри src/ui,0,1,0,1,0,
+onStep,ui/sliderRule.ts,только внутри src/ui,0,1,0,2,1,
+openedCount,ui/docViewStore.ts,только внутри src/ui,0,1,0,0,0,
+openThreshold,ui/swipeRowLogic.ts,только внутри src/ui,0,1,0,0,1,
+outerPressRole,ui/groupedListLogic.ts,только внутри src/ui,0,1,0,0,1,
+overviewHead,ui/templates/overviewHead.ts,только внутри src/ui,0,1,0,0,1,
+pageStep,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+pageSwitch,ui/sheetHelp.ts,только внутри src/ui,0,1,0,0,1,
+pairLabels,ui/pairLayout.ts,только внутри src/ui,0,1,0,0,1,
+pairOrder,ui/pairLayout.ts,только внутри src/ui,0,1,0,0,1,
+pairShell,ui/pairLayout.ts,только внутри src/ui,0,1,0,0,1,
+panelCloses,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+panelMotion,ui/objectHeaderMath.ts,только внутри src/ui,0,1,0,0,1,
+panelTopInWindow,ui/sheetPanelTop.ts,только внутри src/ui,0,1,0,0,1,
+parseHapticsPref,ui/hapticsCore.ts,только внутри src/ui,0,1,0,0,1,
+parseSpent,ui/numberInput.ts,только внутри src/ui,0,1,0,0,1,
+parseWhole,ui/numberInput.ts,только внутри src/ui,0,1,0,1,1,
+pastelOf,ui/pastelOf.ts,только внутри src/ui,0,1,0,0,1,
+pauseTarget,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+PEOPLE_MENU_MAX,ui/peopleFieldRule.ts,только внутри src/ui,0,1,0,1,1,
+peopleMode,ui/peopleFieldRule.ts,только внутри src/ui,0,1,0,0,1,
+peopleRows,ui/peopleFieldRule.ts,только внутри src/ui,0,1,0,0,1,
+peopleSummary,ui/peopleFieldRule.ts,только внутри src/ui,0,1,0,0,1,
+photoIn,ui/cropRule.ts,только внутри src/ui,0,1,0,0,1,
+pillDot,ui/dayStripLogic.ts,только внутри src/ui,0,1,0,0,1,
+pillLook,ui/dayStripLogic.ts,только внутри src/ui,0,1,0,0,1,
+pointOnWay,ui/brandRules.ts,только внутри src/ui,0,1,0,0,1,
+progressText,ui/controls.tsx,только внутри src/ui,0,1,0,1,0,
+ProgressWords,ui/figures.tsx,только внутри src/ui,0,1,1,0,0,
+pullControl,ui/pullRefreshBox.tsx,только внутри src/ui,0,1,0,1,0,
+pullRefreshPlan,ui/pullRefreshRule.ts,только внутри src/ui,0,1,0,0,1,
+queueHintKey,ui/queueLineRules.ts,только внутри src/ui,0,1,0,0,1,
+queueLine,ui/queueLineRules.ts,только внутри src/ui,0,1,1,0,1,
+queueLineKey,ui/queueLineRules.ts,только внутри src/ui,0,1,0,0,1,
+R_DX,ui/brandRules.ts,только внутри src/ui,0,1,0,0,0,
+R_PATH,ui/brandRules.ts,только внутри src/ui,0,1,0,1,0,
+readDocument,ui/docViewStore.ts,только внутри src/ui,0,1,0,0,1,
+RequiredCtx,ui/requiredCtx.ts,только внутри src/ui,0,2,0,0,0,
+restTop,ui/floatLabelRule.ts,только внутри src/ui,0,1,0,0,1,
+roomFor,ui/templates/headerMath.ts,только внутри src/ui,0,2,0,0,2,
+rovingKeyDown,ui/rovingKeys.ts,только внутри src/ui,0,4,0,0,0,
+rowActions,ui/groupedListLogic.ts,только внутри src/ui,0,1,0,0,1,
+rowColumns,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,1,
+rowHeight,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+rowLines,ui/groupedListLogic.ts,только внутри src/ui,0,1,0,0,2,
+rowSaid,ui/groupedListLogic.ts,только внутри src/ui,0,1,0,0,2,
+runPullRefresh,ui/pullRefreshRule.ts,только внутри src/ui,0,1,0,0,1,
+sayChangeBy,ui/bannerRules.ts,только внутри src/ui,0,2,0,0,1,
+screenHtml,ui/docViewRule.ts,только внутри src/ui,0,1,0,0,1,
+screenOrder,ui/swipeRowLogic.ts,только внутри src/ui,0,1,0,0,1,
+screenPath,ui/screenPath.ts,только внутри src/ui,0,1,0,0,1,
+ScreenScrollCtx,ui/requiredForm.tsx,только внутри src/ui,0,2,0,1,0,
+scrimLevel,ui/sheetSwipe.ts,только внутри src/ui,0,1,0,0,1,
+SCROLL_FADE,ui/scrollFadeLogic.ts,только внутри src/ui,0,1,0,1,1,
+SCROLL_FADE_X,ui/scrollFadeLogic.ts,только внутри src/ui,0,1,0,1,1,
+scrollBottom,ui/footerInset.ts,только внутри src/ui,0,1,0,0,1,
+scrollTargetY,ui/requiredLogic.ts,только внутри src/ui,0,1,0,0,1,
+scrollToGroup,ui/fieldGroupAnchor.ts,только внутри src/ui,0,1,0,0,1,
+SEARCH_FROM,ui/filterBarRules.ts,только внутри src/ui,0,1,0,1,1,
+searchAfter,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+searchState,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+SECOND_KEY,ui/templates/templateRules.ts,только внутри src/ui,0,2,0,1,1,
+segmentMove,ui/segmentMove.ts,только внутри src/ui,0,1,0,0,1,
+SelectedCheck,ui/selectedCheck.tsx,только внутри src/ui,0,3,0,0,0,
+selectWay,ui/menuLayout.ts,только внутри src/ui,0,1,0,0,2,
+setQueueLineHeight,ui/queueLineHeight.ts,только внутри src/ui,0,1,0,0,0,
+settleTarget,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,1,1,
+sheetEntrance,ui/sheetEnter.ts,только внутри src/ui,0,1,0,0,1,
+SheetGround,ui/nestedRadius.tsx,только внутри src/ui,0,2,0,0,0,
+SheetHead,ui/templates/screenHeader.tsx,только внутри src/ui,0,2,0,0,0,
+sheetHeader,ui/sheetHelp.ts,только внутри src/ui,0,1,0,0,1,
+sheetHeight,ui/docViewRule.ts,только внутри src/ui,0,1,0,0,1,
+sheetOptions,ui/filterBarRules.ts,только внутри src/ui,0,1,0,0,1,
+sheetRowScroll,ui/menuLayout.ts,только внутри src/ui,0,1,0,0,1,
+sheetScale,ui/docViewRule.ts,только внутри src/ui,0,1,0,0,1,
+showExample,ui/floatLabelRule.ts,только внутри src/ui,0,1,0,0,1,
+shownGroups,ui/templates/templateRules.ts,только внутри src/ui,0,1,0,0,1,
+shrinkFloor,ui/mainStepRules.ts,только внутри src/ui,0,1,0,1,1,
+skeletonStep,ui/skeletonRules.ts,только внутри src/ui,0,1,0,0,1,
+snapIndex,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+spoken,ui/bannerRules.ts,только внутри src/ui,0,1,0,0,1,
+stackedBar,ui/mainStepRules.ts,только внутри src/ui,0,1,0,0,1,
+STAT_ONE_COLUMN_SCALE,ui/statTileLogic.ts,только внутри src/ui,0,2,0,1,1,
+statColumns,ui/statTileLogic.ts,только внутри src/ui,0,1,0,0,1,
+statRows,ui/statTileLogic.ts,только внутри src/ui,0,1,0,0,1,
+statSaid,ui/statTileLogic.ts,только внутри src/ui,0,1,0,0,1,
+statShown,ui/statTileLogic.ts,только внутри src/ui,0,1,0,0,1,
+StatusMenu,ui/statusMenu.tsx,только внутри src/ui,0,1,1,0,0,
+statusMenuRows,ui/statusMenuRule.ts,только внутри src/ui,0,1,0,0,1,
+statusMenuWay,ui/statusMenuRule.ts,только внутри src/ui,0,1,0,0,1,
+stepLeaves,ui/templates/leaveGuard.ts,только внутри src/ui,0,1,0,0,1,
+stepStates,ui/viewTabsLogic.ts,только внутри src/ui,0,1,0,0,1,
+stepsThatFit,ui/arcPickerRule.ts,только внутри src/ui,0,1,0,0,1,
+stepWords,ui/headSummaryRule.ts,только внутри src/ui,0,1,0,0,1,
+stickShift,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+stripOffset,ui/dayStripLogic.ts,только внутри src/ui,0,1,0,0,1,
+subscribeDocument,ui/docViewStore.ts,только внутри src/ui,0,1,0,0,0,
+summaryFit,ui/summaryLineFit.ts,только внутри src/ui,0,1,0,0,1,
+summaryPairMax,ui/headSummaryRule.ts,только внутри src/ui,0,1,0,0,1,
+swipeCloses,ui/sheetSwipe.ts,только внутри src/ui,0,2,0,0,1,
+swipeOn,ui/swipeRowLogic.ts,только внутри src/ui,0,1,1,0,1,
+swipeStart,ui/sheetSwipe.ts,только внутри src/ui,0,1,0,0,1,
+swipeStep,ui/sheetSwipe.ts,только внутри src/ui,0,1,0,0,1,
+tailRoom,ui/viewTabsLogic.ts,только внутри src/ui,0,1,0,0,1,
+TemplateFrame,ui/templates/parts.tsx,только внутри src/ui,0,7,0,0,0,
+templateLayout,ui/templates/templateRules.ts,только внутри src/ui,0,5,0,0,1,
+TimeStack,ui/figures.tsx,только внутри src/ui,0,1,1,2,1,
+tipShows,ui/tooltipRules.ts,только внутри src/ui,0,1,0,0,1,
+titleChanged,ui/bannerRules.ts,только внутри src/ui,0,1,0,0,1,
+toastBottom,ui/footerInset.ts,только внутри src/ui,0,1,0,0,2,
+toastHold,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastLeave,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastLeft,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastLetGo,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastNext,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastReplace,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastShow,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastStamp,ui/toastStack.ts,только внутри src/ui,0,1,0,2,0,
+toastSwipeOut,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toastTick,ui/toastStack.ts,только внутри src/ui,0,1,0,0,1,
+toggleBox,ui/modeToggleRules.ts,только внутри src/ui,0,1,0,0,1,
+toggleMark,ui/listSelection.ts,только внутри src/ui,0,1,1,0,1,
+toggleShape,ui/toggleShape.ts,только внутри src/ui,0,3,0,0,1,
+totalNeed,ui/mainStepRules.ts,только внутри src/ui,0,1,0,0,1,
+touchPad,ui/listCardLayout.ts,только внутри src/ui,0,1,0,0,1,
+UnsavedAsk,ui/unsavedAsk.tsx,только внутри src/ui,0,2,0,0,1,
+useDemo,ui/templates/demoMark.tsx,только внутри src/ui,0,1,0,2,0,
+useFieldGroup,ui/requiredForm.tsx,только внутри src/ui,0,2,0,1,1,
+useFieldScroll,ui/requiredForm.tsx,только внутри src/ui,0,2,0,2,1,
+useFlushRows,ui/groupedList.tsx,только внутри src/ui,0,1,0,2,0,
+useFooterInset,ui/footerInset.ts,только внутри src/ui,0,1,0,0,0,
+useFooterSlot,ui/sheetFooter.tsx,только внутри src/ui,0,1,0,0,0,
+useHeaderParent,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,1,0,
+useHeaderStage,ui/templates/screenHeader.tsx,только внутри src/ui,0,1,0,1,0,
+useInRow,ui/inRow.ts,только внутри src/ui,0,2,0,0,0,
+useInSheetFooter,ui/sheetFooter.tsx,только внутри src/ui,0,1,0,0,0,
+useMonthHead,ui/dayStrip.tsx,только внутри src/ui,0,1,1,2,0,
+useOnSheet,ui/nestedRadius.tsx,только внутри src/ui,0,1,0,0,0,
+useOpenLayer,ui/openLayers.ts,только внутри src/ui,0,2,0,0,0,
+useOverField,ui/toastOver.ts,только внутри src/ui,0,1,0,0,0,
+useQueueLineHeight,ui/queueLineHeight.ts,только внутри src/ui,0,2,0,0,0,
+useRequiredCtx,ui/requiredMark.tsx,только внутри src/ui,0,1,0,0,0,
+useRequiredName,ui/requiredMark.tsx,только внутри src/ui,0,4,0,0,0,
+useSheetEscape,ui/overlays.tsx,только внутри src/ui,0,2,0,0,0,
+useToastRight,ui/footerInset.ts,только внутри src/ui,0,1,0,0,0,
+useTooltip,ui/tooltip.tsx,только внутри src/ui,0,1,0,0,0,
+useWebKeyboardBox,ui/keyboard.ts,только внутри src/ui,0,1,0,0,0,
+valueAt,ui/sliderRule.ts,только внутри src/ui,0,1,0,0,1,
+WHOLE,ui/cropRule.ts,только внутри src/ui,0,1,0,0,2,
+wholeOffset,ui/viewTabsLogic.ts,только внутри src/ui,0,1,0,0,1,
+widestShare,ui/templates/headerMath.ts,только внутри src/ui,0,1,0,0,1,
+wideToastBottom,ui/footerInset.ts,только внутри src/ui,0,1,0,1,1,

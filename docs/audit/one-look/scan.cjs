@@ -51,7 +51,7 @@ ctx.check = (name, astKeys, re, { explain, only } = {}) => {
 };
 
 // порядок видов: кнопки, отступы, вкладки — первыми
-for (const m of ["buttons", "spacing", "tabs", "elements", "calls", "arrows", "styles"]) {
+for (const m of ["buttons", "spacing", "tabs", "elements", "calls", "arrows", "styles", "old"]) {
   if (fs.existsSync(path.join(OUT, "kinds", m + ".cjs"))) require("./kinds/" + m + ".cjs")(ctx);
 }
 

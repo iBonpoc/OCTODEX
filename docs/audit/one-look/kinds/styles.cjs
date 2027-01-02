@@ -30,7 +30,7 @@ module.exports = (ctx) => {
             if (ts.isNumericLiteral(x) && x.text !== "0" && x.text !== "1" && !(ts.isElementAccessExpression(x.parent) && x.parent.argumentExpression === x)) hand.push(x.text);
             if (ts.isStringLiteralLike(x) && (x.text.match(COLOR) || (g[0] === "размер" && /^\d+%$/.test(x.text)))) hand.push(x.text);
           });
-          if (tk.length || hand.length) rows.push(row(g[0], n, { компонент: key, вариант_размер: s.slice(0, 60), общий_свой: rel(f).startsWith("ui/") ? "в общем компоненте" : "на месте", токены: [...new Set(tk)].join(" "), числа_руками: hand.join(" "), надпись: "" }));
+          rows.push(row(g[0], n, { компонент: key, вариант_размер: s.slice(0, 60), общий_свой: rel(f).startsWith("ui/") ? "в общем компоненте" : "на месте", токены: [...new Set(tk)].join(" "), числа_руками: hand.join(" "), надпись: "" }));
         }
       }
       // цвета прямо в строках (в том числе CSS шаблонов)

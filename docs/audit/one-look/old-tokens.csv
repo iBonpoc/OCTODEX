@@ -1,0 +1,203 @@
+тип,значение,имён,имена
+одна роль под двумя именами,8px,2,--tip-px --component-tip-px
+одна роль под двумя именами,8px,2,--tip-radius --component-tip-radius
+одна роль под двумя именами,4px,2,--tip-py --component-tip-py
+одна роль под двумя именами,4,2,--blink-steps --motion-blink-steps
+одна роль под двумя именами,6px,2,--tip-gap --component-tip-gap
+одна роль под двумя именами,24px,2,--chip-h --component-chip-h
+одна роль под двумя именами,24px,2,--switch-h --component-switch-h
+одна роль под двумя именами,24px,2,--toolbar-bar-w --component-toolbar-bar-w
+одна роль под двумя именами,40px,4,--btn-phone-visible --btn-icon-phone --dock-btn --control-lg
+одна роль под двумя именами,40px,2,--field-h --component-field-h
+одна роль под двумя именами,18px,2,--switch-knob --component-switch-knob
+одна роль под двумя именами,3px,2,--toolbar-bar-h --component-toolbar-bar-h
+одна роль под двумя именами,7px,2,--toolbar-mark --component-toolbar-mark
+одна роль под двумя именами,32px,2,--btn-icon --control-md
+одна роль под двумя именами,32px,2,--tab-fade-w --space-8
+одна роль под двумя именами,10px,2,--chip-px --component-chip-px
+одна роль под двумя именами,56px,2,--brand-wait --component-brand-wait
+одна роль под двумя именами,500ms,2,--long-press-ms --motion-long-press-ms
+одна роль под двумя именами,500ms,2,--skeleton-min-ms --motion-skeleton-min-ms
+одна роль под двумя именами,500ms,2,--dur-brand-wait-min --motion-dur-brand-wait-min
+одна роль под двумя именами,0.6,2,--brand-bounce-lift --motion-brand-bounce-lift
+одна роль под двумя именами,48px,2,--brand-mark --component-brand-mark
+одна роль под двумя именами,30px,2,--tab-h --component-tab-h
+одна роль под двумя именами,11px,2,--help-icon --component-help-icon
+одна роль под двумя именами,13px,3,--tip-fs --fs-caption --component-tip-fs
+одна роль под двумя именами,120px,2,--brand-splash --component-brand-splash
+одна роль под двумя именами,52px,2,--fab --component-fab
+одна роль под двумя именами,1.06,2,--alert-scale --motion-alert-scale
+одна роль под двумя именами,1.06,2,--brand-exit-scale --motion-brand-exit-scale
+одна роль под двумя именами,10000ms,2,--toast-undo-a11y-ms --motion-toast-undo-a11y-ms
+одна роль под двумя именами,10000ms,2,--action-timeout-ms --motion-action-timeout-ms
+одна роль под двумя именами,300ms,2,--spinner-delay-ms --motion-spinner-delay-ms
+одна роль под двумя именами,0.15,2,--brand-bounce-squash --motion-brand-bounce-squash
+одна роль под двумя именами,160ms,2,--dur-fast --motion-dur-fast
+одна роль под двумя именами,1000ms,2,--dur-brand-hold --motion-dur-brand-hold
+одна роль под двумя именами,42px,2,--switch-w --component-switch-w
+одна роль под двумя именами,160px,2,--brand-about --component-brand-about
+одна роль под двумя именами,200px,2,--brand-intro --component-brand-intro
+одна роль под двумя именами,78px,2,--tile-min --component-tile-min
+одна роль под двумя именами,125ms,2,--blink-step-ms --motion-blink-step-ms
+одна роль под двумя именами,80ms,2,--dur-press --motion-dur-press
+одна роль под двумя именами,2600ms,2,--toast-info-ms --motion-toast-info-ms
+одна роль под двумя именами,1600ms,2,--dur-brand --motion-dur-brand
+одна роль под двумя именами,600ms,2,--dur-brand-quick --motion-dur-brand-quick
+одна роль под двумя именами,120ms,2,--dur-brand-edge --motion-dur-brand-edge
+одна роль под двумя именами,150ms,2,--dur-brand-pause --motion-dur-brand-pause
+одна роль под двумя именами,450ms,2,--dur-brand-fold --motion-dur-brand-fold
+одна роль под двумя именами,60ms,2,--brand-exit-fade-delay --motion-brand-exit-fade-delay
+одна роль под двумя именами,380ms,2,--dur-brand-bounce --motion-dur-brand-bounce
+одна роль под двумя именами,1200ms,2,--dur-brand-first-max --motion-dur-brand-first-max
+одна роль под двумя именами,"""dark""]=#26282c | ""light""]=#d6d7d1",2,--bg --ground
+разные роли с одним значением,8px,24,--tip-px --tip-radius --rhythm-card-gap --rhythm-head-gap --space-2 --radius-filter --radius-tab --radius-segment --radius-badge --radius-tip --draw-guard-tick-step --draw-sign-hatch-near --draw-sign-hatch-step-near --draw-sign-mesh-step-near --draw-sign-handle --draw-sign-one-far --draw-print-hatch --component-tip-px --component-tip-radius --component-chart-track --component-shadow-sm-radius --component-quick-action-gap --component-icon-row-gap --component-header-demo-px
+разные роли с одним значением,4px,24,--tip-py --space-1 --radius-canvas-label --radius-nest-min --draw-run-w --draw-label-gap --draw-remove-gap --draw-behind-dash --draw-sign-ds-min --draw-sign-run-near --draw-sign-hatch-slant-far --draw-sign-hatch-end --draw-sign-cap-far --draw-sign-reach --draw-sign-frame-pad --draw-sign-flow --draw-print-ext-gap --draw-print-guard-tick-step --draw-print-remove-dash --component-mode-toggle-dot --component-tip-py --component-grabber-h --component-day-pill-dot --component-check-list-bar
+разные роли с одним значением,4,20,--blink-steps --draw-sign-ds-near-far --z-fab --print-block-title-gap --print-block-heading-gap --print-block-indent-rows --print-block-tot-pad --print-block-card-radius --print-classic-row-pad --print-doc-block-top-mm --print-doc-key-pad-v-mm --print-doc-box-mm --print-photo-dash-off --print-photo-phone-corner --print-photo-phone-ds --motion-blink-steps --component-float-field-notch-pad --component-chart-bar-min --component-step-bar --component-main-step-reason-gap
+разные роли с одним значением,1,20,--z-over --print-block-rule-w --print-classic-head-rule --print-compact-head-rule --print-doc-work-table-rule-pt --print-doc-strong-rule-pt --print-photo-lead-w --motion-ease-out-3 --motion-ease-in-2 --motion-ease-in-3 --motion-ease-spring-3 --motion-ease-liquid-3 --motion-ease-in-out-3 --motion-ease-brand-way-3 --motion-ease-brand-fold-3 --layout-grid-cols-phone --component-sheet-flick-velocity --component-time-slot-meridiem-shift --component-time-slot-meridiem-shift-lg --component-header-flick
+разные роли с одним значением,2,20,--z-dragged --z-nav --print-block-group-rows --print-block-sums-pad --print-classic-brand-band --print-compact-row-pad --print-doc-heading-gap-mm --print-doc-key-radius-mm --print-photo-dot-on --font-fit-lines --layout-grid-cols-tablet --component-float-field-focus-w --component-toolbar-bar-r --component-sign-ink-slow --component-urgent-frame --component-selected-border --component-shadow-sm-elevation --component-toast-ring --component-option-tile-picture-line --component-header-ring-gap
+разные роли с одним значением,8,18,--draw-sign-hatch-near-near --z-toast --print-block-head-pad --print-block-cell-gap --print-block-card-gap --print-block-card-pad --print-compact-fs-small --print-compact-section-gap --print-doc-head-gap-mm --print-doc-sig-line-mm --component-chart-bar-radius --component-card-bar-pad-top --component-time-slot-notch --component-time-slot-meridiem-lg --component-header-bell-dot --component-header-root-mini-shift --component-header-object-mini-shift --component-header-panel-close-scroll
+разные роли с одним значением,6px,17,--tip-gap --space-tight --radius-checkbox --draw-run-w-sel --draw-remove-dash --draw-sign-hatch-step-far --draw-sign-hatch-slant-near --draw-sign-corner-far --draw-sign-shield-off-far --draw-print-ds-r --draw-print-guard-tick-len --draw-print-hatch-slant --space-half-tight --component-tip-gap --component-checkbox-radius --component-day-pill-gap --component-header-demo-dot
+разные роли с одним значением,12px,16,--toolbar-word-line --fs-micro --rhythm-row-gap --rhythm-block-gap --space-3 --radius-button --radius-field --radius-icon-button --radius-fab --radius-toast --ri --font-size-micro --font-min-size --radius-inner --component-banner-radius --component-tab-bar-badge-text
+разные роли с одним значением,24px,15,--chip-h --switch-h --toolbar-pic --toolbar-bar-w --space-6 --draw-loupe-gap --draw-print-margin --blurov --radius-sheet --component-chip-h --component-mode-toggle-knob --component-switch-h --component-toolbar-bar-w --component-select-swatch-row --component-header-chevron
+разные роли с одним значением,10,15,--print-contract-min --print-contract-heading --print-block-logo-gap --print-block-note-top --print-block-tick --print-modern-fs-body --print-compact-fs-heading --print-doc-page-bottom-mm --print-doc-col-gap-mm --print-doc-col-mm-check --print-photo-swatch-line --print-photo-paper-fs --component-toolbar-word-col --component-step-dot --component-sheet-body-slop
+разные роли с одним значением,40px,14,--btn-phone-visible --btn-icon-phone --field-h --dock-btn --control-lg --draw-sign-flag-side --draw-sign-flow-step --size-control-lg --component-field-h --component-select-thumb --component-collapsible-preview-h --component-figure-row-icon --component-header-circle --component-header-rule
+разные роли с одним значением,18px,13,--switch-knob --help-visible --fs-figure-sm --icon-sm --draw-sign-handle-end --draw-print-dim-step --font-size-figure-sm --size-icon-sm --component-switch-knob --component-select-swatch-field --component-stat-tile-glyph --component-tab-bar-fade --component-tab-bar-badge
+разные роли с одним значением,3px,11,--seg-pad --toolbar-bar-h --draw-mode-w --draw-behind-gap --draw-end-cap-w --draw-sign-pick-flash-out --draw-sign-run-far --draw-sign-cut-dash-far --draw-print-remove-gap --component-segmented-pad --component-toolbar-bar-h
+разные роли с одним значением,2px,11,--toolbar-bar-r --space-hair --draw-ring-w --draw-ds-stripe-w --draw-guard-tick-w --draw-sign-hatch-edge-near --draw-sign-corner-w-near --draw-sign-shield-w-near --draw-sign-cut-dash-near --space-half-hair --component-shadow-sm-offset-y
+разные роли с одним значением,7px,10,--toolbar-mark --draw-ds-r --draw-sign-ds-far --draw-sign-mesh-near --draw-sign-shield-h-near --draw-sign-cap-near --draw-sign-warn --draw-sign-frame-ds-near --component-toolbar-mark --component-status-pill-pad-l
+разные роли с одним значением,16px,10,--tape-tick --fs-input --rhythm-screen --rhythm-card-pad --space-4 --draw-sight-out --r --font-size-input --radius-card --component-status-pill-icon
+разные роли с одним значением,1.5px,10,--draw-ds-stripe-gap --draw-behind-w --draw-edge-w --draw-ruler-w --draw-sign-flag-w --draw-sign-pick-flash-w --draw-sign-ds-edge --draw-sign-shield-w-far --draw-print-end-cap-w --component-checkbox-border
+разные роли с одним значением,16,10,--draw-sign-ds-near-near --print-block-box --print-doc-page-side-mm --motion-spring-damping --component-tape-tick --component-pair-label-max --component-card-bar-main-text --component-drag-handle --component-header-root-title-from --component-header-root-hold
+разные роли с одним значением,6,10,--z-sheet --print-block-band-gap --print-block-sums-top --print-modern-row-pad --print-modern-brand-band --print-photo-paper-line --component-select-menu-gap --component-select-menu-max-items --component-time-slot-meridiem --component-time-slot-meridiem-line-lg
+разные роли с одним значением,28px,9,--control-sm --icon-lg --draw-sign-tight --draw-print-panel-gap --size-control-sm --size-icon-lg --component-avatar-sm --component-stat-tile-icon --component-queue-line-h
+разные роли с одним значением,44px,9,--hit-min --field-phone --statusbar-h --size-hit-min --size-field-phone --size-statusbar-h --component-check-list-row --component-time-slot-time-w --component-quick-action-row
+разные роли с одним значением,0.5,9,--draw-print-inset-sheet-frac --shop-lw-heavy --print-photo-hollow --print-photo-lead-edge --motion-ease-spring-2 --motion-ease-liquid-2 --component-sheet-medium-ratio --component-sheet-dismiss-ratio --component-toast-flick-velocity
+разные роли с одним значением,12,9,--print-contract-notice --print-block-head-gap --print-modern-fs-heading --print-doc-font-pt-heading --print-doc-logo-mm --print-photo-phone-fs --component-toolbar-word-line --component-figure-row-icon-radius --component-header-object-actions-shift
+разные роли с одним значением,32px,8,--btn-sm --btn-icon --tab-fade-w --choice-row-avatar --space-8 --control-md --size-control-md --component-button-sm
+разные роли с одним значением,36px,8,--btn-md --seg-h --control-md-phone --size-control-md-phone --component-button-md --component-segmented-h --component-avatar-md --component-grabber-w
+разные роли с одним значением,22px,8,--btn-glyph --btn-icon-glyph --fs-title --draw-sight --font-size-title --component-button-glyph --component-checkbox-size --component-check-list-dot
+разные роли с одним значением,10px,8,--chip-px --toolbar-word-col --draw-sign-corner-near --draw-sign-frame-far-far --draw-sign-flow-off-far --draw-sign-ring --draw-print-num-r --component-chip-px
+разные роли с одним значением,56px,8,--toolbar-cell --brand-wait --choice-row-sub --tabbar-h --size-tabbar-h --component-brand-wait --component-list-row-h --component-banner-row
+разные роли с одним значением,999px,8,--radius-round --radius-pill --radius-chip --radius-round-avatar --radius-round-dot --radius-round-count --radius-round-radio --radius-round-done
+разные роли с одним значением,500ms,8,--long-press-ms --skeleton-min-ms --dur-brand-wait-min --motion-long-press-ms --motion-tip-delay-ms --motion-skeleton-min-ms --motion-step-arm-ms --motion-dur-brand-wait-min
+разные роли с одним значением,5px,8,--draw-node-r --draw-sight-in --draw-sign-run2 --draw-sign-halo --draw-sign-hatch-far --draw-sign-mesh-step-far --draw-sign-frame-ds-far --draw-print-tick
+разные роли с одним значением,1px,8,--draw-sight-w --draw-sign-pick-flash-edge --draw-sign-hatch-off --draw-sign-mesh-w-far --draw-sign-frame-w --draw-sign-lead-w --draw-print-thin-w --component-hairline
+разные роли с одним значением,64px,8,--draw-sign-flag-pole --component-collapsible-preview-w --component-arc-picker-strip-h --component-list-row-inset --component-day-pill-h --component-figure-row-h --component-figure-row-col-w --component-quick-action-label-w
+разные роли с одним значением,3,8,--draw-sign-hatch-near-far --print-doc-mark-min-contrast --print-doc-block-pad-mm --print-photo-word-r --font-fit-lines-large --z-lift --layout-grid-cols-desktop --component-status-edge
+разные роли с одним значением,0.6,8,--shop-lw-run --brand-bounce-lift --print-doc-link-pt --print-doc-link-offset-mm --motion-ease-brand-way-2 --motion-brand-bounce-lift --component-sign-ink-thin --component-swipe-action-full
+разные роли с одним значением,40,8,--print-block-sig-line --print-photo-swatch-w --component-button-phone --component-dock-btn --component-row-compact --component-round-button-header --component-header-root-title-fade-from --component-header-root-mini-from
+разные роли с одним значением,48px,7,--brand-mark --row-option --hit-min-android --size-hit-min-android --size-row-min --component-brand-mark --component-header-row
+разные роли с одним значением,15px,7,--fs-body --fs-btn --draw-sign-old-off-mesh-near --draw-sign-warn-off --draw-sign-flow-off-near --font-size-body --font-size-button
+разные роли с одним значением,14px,7,--icon-xs --draw-guard-tick-len --draw-end-cap-len --draw-sign-ds-near --draw-sign-shield-off-near --size-icon-xs --component-check-list-glyph
+разные роли с одним значением,1.5,7,--draw-lift-scale --print-doc-work-head-rule-pt --print-doc-key-facts-gap-mm --print-doc-cell-pad-head-mm --font-label-max-scale --component-check-list-dash --component-header-avatar-ring
+разные роли с одним значением,11,7,--draw-sign-near-far --shop-w-in --shop-letter-h-in --shop-min-pt --print-fs-heading --print-classic-fs-heading --component-toolbar-word
+разные роли с одним значением,0,7,--z-under --print-modern-head-rule --print-compact-brand-band --motion-ease-in-1 --motion-ease-in-out-1 --motion-ease-brand-way-1 --motion-ease-brand-fold-1
+разные роли с одним значением,18,7,--print-fs-title --print-block-foot-reserve --print-classic-fs-title --print-modern-section-gap --print-doc-col-mm-qty --component-help-visible --component-option-tile-picture-crop
+разные роли с одним значением,56,7,--print-modern-logo --component-toolbar-cell --component-stepper-value-w --component-choice-row-sub --component-header-object-title-from --component-header-object-parent-from --component-header-object-hold
+разные роли с одним значением,32,7,--print-compact-logo --component-tab-fade-w --component-choice-row-avatar --component-status-pill-h-menu --component-round-button-card --component-header-sheet-close --component-header-object-sub-from
+разные роли с одним значением,30px,6,--tab-h --fs-display --draw-print-dim-off --font-size-display --component-mode-toggle-h --component-tab-h
+разные роли с одним значением,11px,6,--help-icon --toolbar-word --draw-sign-old-off-mesh-far --draw-sign-shield-near --draw-print-font-sm --component-help-icon
+разные роли с одним значением,13px,6,--tip-fs --fs-caption --draw-sign-zone --draw-print-font --font-size-caption --component-tip-fs
+разные роли с одним значением,120px,6,--brand-splash --draw-loupe --draw-print-panel-min --component-chart-h --component-brand-splash --component-option-tile-max-w
+разные роли с одним значением,20px,6,--space-5 --draw-sign-cross-step-far --blur --component-card-bar-icon --component-banner-icon --component-header-demo-h
+разные роли с одним значением,52px,6,--fab --size-fab --component-fab --component-card-bar-h --component-list-row-time-w --component-header-bar
+разные роли с одним значением,5,6,--z-scrim --print-doc-key-pad-h-mm --print-photo-dot-off --print-photo-phone-line --print-photo-paper-ds --component-sign-ink-levels
+разные роли с одним значением,14,6,--print-page-pad-mm --print-classic-section-gap --print-compact-fs-title --print-doc-page-top-mm --print-doc-col-mm-unit --print-photo-swatch-h
+разные роли с одним значением,24,6,--print-block-sig-gap --component-toolbar-pic --component-sheet-radius --component-sign-ink-fast --component-object-header-collapse-at --component-header-root-kick-end
+разные роли с одним значением,34px,5,--field --safe-bottom --draw-sign-cross-step-near --size-field --size-safe-bottom
+разные роли с одним значением,0.25,5,--draw-underlay-opacity-dark --shop-lw-med --component-shadow-sm-opacity --component-sheet-slow-velocity --component-header-slow
+разные роли с одним значением,0.35,5,--shop-lw-block --motion-ease-brand-fold-2 --component-sign-ink-follow --component-lift-shadow --component-toast-swipe-ratio
+разные роли с одним значением,48,5,--print-classic-logo --component-row-option --component-header-root-avatar-from --component-header-object-actions-end --component-header-object-shift-x
+разные роли с одним значением,44,5,--component-button-hit --component-field-phone --component-card-bar-side --component-round-button-quick --component-main-bar
+разные роли с одним значением,96px,4,--est-qty-w --draw-print-inset-h --component-mode-row-field-w --component-logo
+разные роли с одним значением,26px,4,--fs-figure --draw-sign-frame-far-near --font-size-figure --component-tab-bar-icon
+разные роли с одним значением,1.15,4,--lh-tight --print-doc-cell-pad-mm --font-line-height-tight --component-button-row-two-rows-from-scale
+разные роли с одним значением,1.06,4,--alert-scale --brand-exit-scale --motion-alert-scale --motion-brand-exit-scale
+разные роли с одним значением,10000ms,4,--toast-undo-a11y-ms --action-timeout-ms --motion-toast-undo-a11y-ms --motion-action-timeout-ms
+разные роли с одним значением,300ms,4,--spinner-delay-ms --motion-double-tap-ms --motion-spinner-delay-ms --motion-toast-arm-ms
+разные роли с одним значением,0.15,4,--house-ink-dark-upper-lit --draw-underlay-opacity --brand-bounce-squash --motion-brand-bounce-squash
+разные роли с одним значением,0.7,4,--draw-sign-pick-flash-op --draw-sign-outlet --shop-lw-border --print-photo-word-full-w
+разные роли с одним значением,0.75,4,--draw-sign-hatch-dark --print-doc-rule-pt --font-fit-min-scale --component-float-field-label-scale
+разные роли с одним значением,7,4,--shop-letter-min-pt --z-modal --print-photo-dash-on --component-arc-picker-step-deg
+разные роли с одним значением,0.2,4,--shop-lw-thin --print-photo-veil --motion-ease-out-0 --motion-ease-out-2
+разные роли с одним значением,9,4,--print-fs-small --print-classic-fs-small --print-modern-fs-small --print-doc-font-pt-small
+разные роли с одним значением,22,4,--print-block-sig-date --print-doc-font-pt-title --component-select-menu-max-chars --component-value-icon
+разные роли с одним значением,26,4,--print-doc-col-mm-price --print-doc-way-label-mm --print-doc-sig-date-mm --component-time-slot-interval
+разные роли с одним значением,80,4,--component-mode-toggle-field-narrow-w --component-header-object-title-fade-from --component-header-object-parent-end --component-header-object-mini-from
+разные роли с одним значением,72,4,--component-nav-rail --component-qty-field-w --component-photo-thumb --component-header-object-sub-end
+разные роли с одним значением,360px,3,--panel-w --popover-w --layout-side-panel
+разные роли с одним значением,160ms,3,--liquid-stretch --dur-fast --motion-dur-fast
+разные роли с одним значением,1.35,3,--lh-snug --font-line-height-snug --motion-ease-liquid-1
+разные роли с одним значением,0ms,3,--dur-base --dur-slow --dur-chart
+разные роли с одним значением,0.1,3,--house-ink-light-wall-dim --house-ink-light-upper-lit --draw-print-inset-frac
+разные роли с одним значением,2.5px,3,--draw-sight-dot --draw-sign-pick --draw-print-run-w
+разные роли с одним значением,0.85,3,--draw-underlay-shot --draw-underlay-shot-dark --component-arc-picker-min-scale
+разные роли с одним значением,1.6px,3,--draw-sign-run2-gap --draw-sign-hatch-edge-far --draw-sign-corner-w-far
+разные роли с одним значением,9px,3,--draw-print-end-cap-len --draw-print-hatch-step --component-status-pill-pad-r
+разные роли с одним значением,#ffffff,3,--on-scrim --print-paper --print-doc-work-fill
+разные роли с одним значением,1000ms,3,--dur-brand-hold --motion-tab-jump-guard-ms --motion-dur-brand-hold
+разные роли с одним значением,30,3,--print-doc-col-mm-date --component-mode-toggle-cell --component-card-bar-pad-bottom
+разные роли с одним значением,1.3,3,--print-photo-word-w --font-fit-lines-large-from --component-sign-ink-thick
+разные роли с одним значением,"""dark""]=#f4f5f7 | ""light""]=#111215",3,--draw-node --draw-part-fitting --draw-part-guard
+разные роли с одним значением,0.45,3,--motion-ease-in-out-0 --motion-ease-brand-fold-0 --component-dim-opacity
+разные роли с одним значением,160,3,--motion-liquid-stretch --component-media-h --component-crumb-max
+разные роли с одним значением,220,3,--motion-spring-stiffness --component-tip-max --component-back-max
+разные роли с одним значением,64,3,--component-mode-toggle-title-min-w --component-header-big --component-header-root-end
+разные роли с одним значением,60,3,--component-mode-toggle-sum-min-w --component-sheet-expand-drag --component-list-row-time-stack-w
+разные роли с одним значением,560,3,--component-palette-w --component-menu-list-max --component-sheet-form-max
+разные роли с одним значением,96,3,--component-est-row-qty --component-option-tile-picture-h --component-header-object-plus-from
+разные роли с одним значением,"""light""]=#111215 | ""light""])=#f4f5f7 | ""dark""]=#f4f5f7",3,--c-drawing-node --c-drawing-part-fitting --c-drawing-part-guard
+разные роли с одним значением,560px,2,--palette-w --layout-form-max
+разные роли с одним значением,17px,2,--fs-heading --font-size-heading
+разные роли с одним значением,-0.02em,2,--tracking-display --font-tracking-display
+разные роли с одним значением,-0.01em,2,--tracking-figure --font-tracking-figure
+разные роли с одним значением,1.45,2,--lh-body --font-line-height-body
+разные роли с одним значением,400,2,--fw-regular --font-weight-regular
+разные роли с одним значением,500,2,--fw-medium --font-weight-medium
+разные роли с одним значением,600,2,--fw-semibold --font-weight-semibold
+разные роли с одним значением,700,2,--fw-bold --font-weight-bold
+разные роли с одним значением,25px,2,--icon-md --size-icon-md
+разные роли с одним значением,1.75,2,--icon-stroke --size-icon-stroke
+разные роли с одним значением,0.11,2,--house-ink-dark-wall-lit --shop-text-sm
+разные роли с одним значением,0.16,2,--house-ink-dark-roof-dim --draw-sign-frame-fill
+разные роли с одним значением,0.18,2,--house-ink-light-roof-dim --print-photo-core
+разные роли с одним значением,2.5,2,--draw-loupe-zoom --print-doc-cell-pad-h-mm
+разные роли с одним значением,17,2,--draw-sign-near-near --shop-h-in
+разные роли с одним значением,350ms,2,--draw-sign-pick-flash-ms --motion-dur-slow
+разные роли с одним значением,1.2px,2,--draw-sign-ds-rib-w --draw-sign-old-w
+разные роли с одним значением,2.8px,2,--draw-sign-cross-far --draw-sign-cap-w
+разные роли с одним значением,76px,2,--draw-print-stamp-h --component-option-tile-h
+разные роли с одним значением,8.5,2,--shop-letter-w-in --print-compact-fs-body
+разные роли с одним значением,"rgba(255,255,255,.35)",2,--crop-line --on-fill-btn-bg
+разные роли с одним значением,9.5,2,--print-fs-body --print-classic-fs-body
+разные роли с одним значением,50,2,--print-block-sums-w --print-doc-pay-col-mm
+разные роли с одним значением,left,2,--print-classic-logo-side --print-modern-logo-side
+разные роли с одним значением,20,2,--print-modern-fs-title --print-doc-qr-min-mm
+разные роли с одним значением,1.4,2,--print-doc-line-height --print-photo-mark-w
+разные роли с одним значением,#000000,2,--print-doc-work-ink --print-photo-edge
+разные роли с одним значением,3.5,2,--print-doc-logo-gap-mm --print-doc-head-pad-mm
+разные роли с одним значением,13,2,--print-doc-col-mm-received --component-select-search-from
+разные роли с одним значением,88,2,--print-doc-sums-mm --component-est-row-unit
+разные роли с одним значением,4.5,2,--print-photo-paper-corner --component-time-slot-meridiem-line
+разные роли с одним значением,"""dark""]=#ff817a | ""light""]=#b10011",2,--st-bad-text --tape-value
+разные роли с одним значением,"""dark""]=#3a3c42 | ""light""]=#cdcec8",2,--st-neutral --surf2
+разные роли с одним значением,"""dark""]=#eeeff1 | ""light""]=#17181b",2,--st-neutral-on --ink
+разные роли с одним значением,"""dark""]=#b3b6be | ""light""]=#42454b",2,--mut --draw-part-remove
+разные роли с одним значением,"""dark""]=#303237 | ""light""]=#e3e4de",2,--surf --surf-solid
+разные роли с одним значением,"""dark""]=#ffffff | ""light""]=#ffffff",2,--draw-photo-aim-edge --draw-pick-flash-edge
+разные роли с одним значением,0.4,2,--motion-ease-in-0 --motion-ease-brand-way-0
+разные роли с одним значением,0.3,2,--motion-ease-spring-0 --motion-ease-liquid-0
+разные роли с одним значением,0.55,2,--motion-ease-in-out-2 --component-chart-muted-opacity
+разные роли с одним значением,0.9,2,--motion-spring-mass --component-header-avatar-fold
+разные роли с одним значением,80px,2,--component-mode-row-sum-w --component-swipe-action-w
+разные роли с одним значением,112px,2,--component-mode-row-title-w --component-stat-tile-h
+разные роли с одним значением,380,2,--component-modal-w --component-sheet-list-max
+разные роли с одним значением,360,2,--component-popover-w --component-panel-w
+разные роли с одним значением,92,2,--component-count-row-label-w --component-stat-tile-h-sm
+разные роли с одним значением,300px,2,--component-arc-picker-card-w --component-action-strip-w
+разные роли с одним значением,"""light""]=#17181b | ""light""])=#eeeff1 | ""dark""]=#eeeff1",2,--c-ink --c-status-neutral-on
+разные роли с одним значением,"""light""]=#42454b | ""light""])=#b3b6be | ""dark""]=#b3b6be",2,--c-mut --c-drawing-part-remove
+разные роли с одним значением,"""light""]=#e3e4de | ""light""])=#303237 | ""dark""]=#303237",2,--c-surf --c-surf-solid
+разные роли с одним значением,"""light""]=#cdcec8 | ""light""])=#3a3c42 | ""dark""]=#3a3c42",2,--c-surf2 --c-status-neutral-fill
+разные роли с одним значением,"""light""]=#b10011 | ""light""])=#ff817a | ""dark""]=#ff817a",2,--c-status-bad-text --c-tape-value
+разные роли с одним значением,"""light""]=#ffffff | ""light""])=#ffffff | ""dark""]=#ffffff",2,--c-drawing-photo-aim-edge --c-drawing-pick-flash-edge
