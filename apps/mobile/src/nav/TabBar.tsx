@@ -12,6 +12,7 @@ import { useNavInsets } from "@/ui/surfaces";
 import { useKeyboardHeight } from "@/ui/keyboard";
 import { QueueLine } from "@/ui/queueLine";
 import { appStackRoutes, formsAbove, litSection, moduleTabUnder, showsTabBar, stepsToForm, tabRouteKey, tabUnder } from "./tabBarRule";
+import { unsavedScreens } from "./openDrafts";
 import { setNavState } from "./go";
 import { jumpToTab, tabJump } from "./sectionJump";
 import { emitTabReselect, reselectAction } from "./tabReselect";
@@ -58,7 +59,7 @@ export function TabBar() {
   const go = (id: SectionId) => goHref(sectionHref(id, store.role) as Href);
   const goHref = (href: Href) => {
     // a form lies under this card (a new lead → «already a client» → the client): never drop it silently (rule 5)
-    const forms = formsAbove(appStackRoutes(root));
+    const forms = formsAbove(appStackRoutes(root, unsavedScreens()));
     if (forms.length) setAsk(href);
     else jumpToTab(href);
   };
@@ -80,7 +81,7 @@ export function TabBar() {
         // the form is saved only on itself: the safe answer is the way to it (rule 33 — the button goes where it is fixed)
         onToForm={() => {
           setAsk(null);
-          const n = stepsToForm(appStackRoutes(root));
+          const n = stepsToForm(appStackRoutes(root, unsavedScreens()));
           if (n > 0) router.dismiss(n);
         }}
         onDiscard={() => {

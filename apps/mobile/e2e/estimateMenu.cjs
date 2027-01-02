@@ -10,8 +10,8 @@
 const { pressEscUntilClosed } = require("./sheet.cjs");
 
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
-// the «⋯» of the estimate: the header's (DS Object template) or the old card's
-const more = (p) => p.locator('[data-testid="estimate-screen-more"], [data-testid="est-more"]').locator("visible=true").first();
+// the «⋯» of the estimate: the header's (DS Object template), the old card's, or the one of a draft's own screen (#5571)
+const more = (p) => p.locator('[data-testid="estimate-screen-more"], [data-testid="est-more"], [data-testid="est-menu"]').locator("visible=true").first();
 
 async function estMore(p, timeout = 8000) {
   await more(p).waitFor({ timeout });
@@ -59,10 +59,10 @@ async function countersignPad(p, timeout = 8000) {
 
 /**
  * The header's sheet (#5105): «Связано» (the drawing too, #4822 п.1), «Направление» and «Действует до» — behind «⌄» of the head
- * (`estimate-head-toggle`). `estDetails(p)` opens it when it is closed.
+ * (`estimate-head-toggle`); on a draft's own screen (#5571) — the row `est-facts-open`, a window with the same `est-fold`. `estDetails(p)` opens it when it is closed.
  */
 async function estDetails(p, timeout = 8000) {
-  const toggle = vis(p, "estimate-head-toggle");
+  const toggle = p.getByTestId("estimate-head-toggle").or(p.getByTestId("est-facts-open")).locator("visible=true").first();
   await toggle.waitFor({ timeout });
   if ((await p.getByTestId("est-fold").locator("visible=true").count()) === 0) await toggle.click();
   await vis(p, "est-fold").waitFor({ timeout });

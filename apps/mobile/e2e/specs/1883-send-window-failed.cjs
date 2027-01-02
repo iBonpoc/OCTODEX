@@ -28,7 +28,7 @@ exports.run = async (h) => {
   await p.evaluate(() => {
     window.open = () => { throw new Error("blocked"); };
   });
-  await tid("est-send").first().click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   await tid("send-sms").click();
   await p.waitForFunction(() => /не отправилась/.test(document.querySelector('[data-testid="toast-text"]')?.textContent || ""), null, { timeout: 5000 });
@@ -37,7 +37,7 @@ exports.run = async (h) => {
 
   // the window opens (a fresh screen: the browser's own window.open is back)
   await h.go(`/estimate/${EID}`);
-  await tid("est-send").first().click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   await tid("send-sms").click();
   await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k) ?? "{}")?.db?.estimates?.find((e) => e.id === id)?.status === "sent", [DB_KEY, EID], { timeout: 5000 });

@@ -6,6 +6,7 @@
  * - С2: a draft estimate written before says nothing about names and has no button: opening it renames nothing (the recount writes them);
  * - С4: two items that read the same say the thickness; the search takes words in any order and the name of before;
  * - С3: a sent estimate reads word for word as it was, with no word about names.
+ * #5571: a draft is its editor — its lines are read from the editor's rows.
  */
 const { enableGutters } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
@@ -93,10 +94,11 @@ exports.run = async (h) => {
 
   // С2: the draft
   await h.go(`/estimate/${DRAFT}`);
-  await tid("est-client-line-g").waitFor({ timeout: 8000 });
+  await tid("est-line-g").waitFor({ timeout: 8000 });
   // no word about names and no button: a draft takes the new names with its recount, never by itself on opening
   h.expect((await tid("module-gutters-names").count()) === 0, "С2: a draft says nothing about names and has no button");
-  h.expect((await card("g")).includes("5″ K-Style Gutter"), `С2: opening renames nothing (${await card("g")})`);
+  const inEditor = async () => (await tid("est-line-g").innerText()).replace(/\s+/g, " ");
+  h.expect((await inEditor()).includes("5″ K-Style Gutter"), `С2: opening renames nothing (${await inEditor()})`);
   await h.shot("draft");
   h.expect((await linesOf(DRAFT)).map((l) => l.name).join(" | ") === [OLD.gutter, OLD.outlet, mine].join(" | "), "С2: the stored names are as they were");
   h.expect((await linesOf(SENT)).map((l) => l.name).join(" | ") === [OLD.gutter, OLD.outlet, mine].join(" | "), "С3: the sent estimate is not touched");

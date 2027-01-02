@@ -54,16 +54,31 @@ exports.run = async (h) => {
   await shows(h, "/estimate/e2", "estimate-screen", "the tech: the estimate at the property of his inspection (Б1)");
 
   // #1113 (П-23/П-44): ?send=1 opens no send sheet for him, «the office sends it» instead of the button; the builder saves only
+  // #5571: his draft is its editor — the words are in the bar (`ue-save-words`), and it saves itself
+  const line = require("../estimateLine.cjs");
   await h.go("/estimate/e6?send=1");
-  await p.getByTestId("est-send-office").first().waitFor({ state: "visible", timeout: 15000 });
+  await line.ready(h, 15000);
+  await p.getByTestId("ue-save-words").filter({ hasText: /отправит офис/i }).locator("visible=true").first().waitFor({ timeout: 15000 });
   h.expect((await p.getByTestId("send").count()) === 0, "the tech: ?send=1 opens no send sheet");
-  h.expect((await p.getByTestId("est-send").count()) === 0, "the tech: no «Отправить» button");
-  await require("../estimateLine.cjs").open(h, "e6");
-  await p.getByTestId("ue-save").first().waitFor({ state: "visible", timeout: 15000 });
-  h.expect((await p.getByTestId("ue-save-send").count()) === 0, "the tech: the builder has no «Отправить»");
+  h.expect((await p.getByTestId(line.SEND).count()) === 0, "the tech: no «Отправить» button");
+  await line.open(h, "e6");
+  await line.ready(h, 15000);
+  h.expect(new URL(p.url()).pathname === "/estimate/e6", "the tech: his draft is one screen");
+  h.expect((await p.getByTestId("ue-save-send").count()) === 0 && (await p.getByTestId("est-bar-send").count()) === 0, "the tech: the builder has no «Отправить»");
+  await p.getByTestId("ue-title").locator("input").first().fill("Renamed by the tech");
+  await line.leave(h);
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.id === "e6")?.title === "Renamed by the tech", null, { timeout: 8000 });
   // #5294: the office's estimate, even one he may read, does not open in the editor — its prices are hidden from him
   await shows(h, "/estimate/new?id=e2", null, "the tech: the builder of an estimate the office made");
 
+  // a draft of the office's he only reads (e2, at the property of his inspection): the view, «the office sends it» instead of the button
+  const office = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  Object.assign(office.db.estimates.find((x) => x.id === "e2"), { status: "draft", token: undefined, sentAt: undefined, firstSentAt: undefined });
+  await h.seed("octo.db.v5", office);
+  await h.go("/estimate/e2?send=1");
+  await p.getByTestId("est-send-office").first().waitFor({ state: "visible", timeout: 15000 });
+  h.expect((await p.getByTestId("send").count()) === 0, "the tech, the office's draft: ?send=1 opens no send sheet");
+  h.expect((await p.getByTestId(line.SEND).count()) === 0 && (await p.getByTestId("estimate-editor").count()) === 0, "the tech, the office's draft: read, no «Отправить»");
   // the lists: only his own — counted once the list has drawn his own card
   await h.go("/jobs");
   await listHolds(h, /Bathroom remodel/);

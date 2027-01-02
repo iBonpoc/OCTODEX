@@ -5,7 +5,7 @@
  * only the check before the first send reminds once — «Проверьте цены: в каталоге стоят примерные».
  */
 import { View } from "react-native";
-import { space } from "@octo/design-tokens";
+import { component, space } from "@octo/design-tokens";
 import type { LineMark } from "./estimateDoc";
 import { useI18n } from "@/i18n";
 import { StatusChip } from "@/ui/controls";
@@ -17,7 +17,7 @@ export function LineMarks({ marks, lineId }: { marks: LineMark[]; lineId: string
   const shown = marks.filter((m): m is Exclude<LineMark, "testPrice"> => m !== "testPrice");
   if (!shown.length) return null;
   return (
-    <View testID={`ue-line-marks-${lineId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1] }}>
+    <View testID={`ue-line-marks-${lineId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1], /* a chip has no ground of its own: its icon stands on the left line of the words over it */ marginLeft: -component.chip.px }}>
       {shown.map((m) => (
         <View key={m} testID={`ue-line-mark-${m}-${lineId}`}>
           <StatusChip status={m === "module" ? "neutral" : "warn"} label={t(KEY[m])} soft={m === "module"} />
