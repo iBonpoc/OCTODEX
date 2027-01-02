@@ -12,6 +12,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(__dirname, "..");
@@ -83,6 +84,18 @@ export function usesTemplate(file: string, depth = 3, seen = new Map<string, num
   return false;
 }
 
+/** a route whose whole screen is `return <Redirect …/>` draws nothing of its own: it is not a screen to build (#5151) */
+export function onlyRedirects(code: string): boolean {
+  const sf = ts.createSourceFile("r.tsx", code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const isDefault = (s: ts.Statement) => ts.isFunctionDeclaration(s) && !!s.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+  const screen = sf.statements.find(isDefault) as ts.FunctionDeclaration | undefined;
+  const [only, ...more] = screen?.body?.statements ?? [];
+  if (!only || more.length || !ts.isReturnStatement(only) || !only.expression) return false;
+  let e: ts.Expression = only.expression;
+  while (ts.isParenthesizedExpression(e)) e = e.expression;
+  return ts.isJsxSelfClosingElement(e) && e.tagName.getText() === "Redirect" && valueImports(code).some(([names, from]) => from === "expo-router" && names.includes("Redirect"));
+}
+
 /** forever outside the screen templates — the reason and whose word (DS GoRix §9 «Исключения») */
 const EXEMPT: Record<string, string> = {
   "(tabs)/index.tsx": "переадресация на главную роли, экрана нет (как NOT_A_SCREEN в screens.test.ts)",
@@ -105,7 +118,6 @@ const NOT_YET = new Set<string>([
   "auth/sign-in.tsx",
   "auth/terms.tsx",
   "auth/trade.tsx",
-  "calls.tsx",
   "catalog/index.tsx",
   "client/import.tsx",
   "client/imports.tsx",
@@ -123,7 +135,6 @@ const NOT_YET = new Set<string>([
   "expense/new.tsx",
   "f/[token].tsx",
   "figures/[metric].tsx",
-  "finance.tsx",
   "help.tsx",
   "job/new.tsx",
   "job/schedule.tsx",
@@ -139,16 +150,14 @@ const NOT_YET = new Set<string>([
   "reports/index.tsx",
   "settings/delete-account.tsx",
   "settings/design-system/index.tsx",
-  "settings/index.tsx",
   "settings/profile.tsx",
   "suppliers/[id].tsx",
-  "suppliers/index.tsx",
   "team.tsx",
   /* NOT_YET:END */
 ]);
 
 describe("GoRix: a screen is built from a template (only shrinks)", () => {
-  const off = screens.map(rel).filter((r) => !(r in EXEMPT) && !usesTemplate(join(APP, r))).sort();
+  const off = screens.map(rel).filter((r) => !(r in EXEMPT) && !onlyRedirects(readFileSync(join(APP, r), "utf8")) && !usesTemplate(join(APP, r))).sort();
   it("no new hand-built screen", () => {
     const added = off.filter((r) => !NOT_YET.has(r));
     expect(added, "новый экран вне шаблона — соберите его из src/ui/templates (DS GoRix §5) или впишите исключение с причиной").toEqual([]);
@@ -173,6 +182,17 @@ describe("GoRix: a screen is built from a template (only shrinks)", () => {
     expect(usesTemplate(fx("f.tsx", `import { CreateButton, MoreButton } from "${tpl}/parts";`))).toBe(false);
     expect(usesTemplate(fx("g.tsx", `// import { ObjectScreen } from "${tpl}";\nexport default 1;`))).toBe(false);
     expect(usesTemplate(join(APP, "client/[id].tsx")), "a real screen two imports away").toBe(true);
+  });
+  it("red: a hand-built screen stays counted even if it can redirect", () => {
+    const head = `import { Redirect } from "expo-router";\n`;
+    expect(onlyRedirects(`${head}export default function A() { return <Redirect href="/x" />; }`)).toBe(true);
+    for (const code of [
+      `${head}export default function A() { if (x) return <Redirect href="/x" />; return <View><T>hand-built</T></View>; }`,
+      `${head}export default function A() { return <View><Redirect href="/x" /><T>hand-built</T></View>; }`,
+      `${head}export default function A() { return x ? <Redirect href="/x" /> : <View />; }`,
+      `export default function A() { return <View />; }\nfunction B() { return <Redirect href="/x" />; }`,
+    ])
+      expect([code, onlyRedirects(code)]).toEqual([code, false]);
   });
   it("exemptions name real screens", () => {
     for (const r of Object.keys(EXEMPT)) expect(existsSync(join(APP, r)), r).toBe(true);
