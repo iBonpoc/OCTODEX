@@ -32667,7 +32667,7 @@ select tst.ok(tst.t836_lead('m1') = '(747) 555-0861|(747) 555-0861|2000|2000', '
 select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', null));
 insert into public.lead_costs (lead_id, company_id, cost_cents) select lead_id, company_id, 3500 from public.lead_provider_requests where company_id = tst.co_id('836', '01') and provider_ref = 'm2';
 select tst.t836_in('k6', 'e:tt:m2', tst.t836_tt('m2', '(747) 555-0862', '4000'));
-select tst.ok(tst.t836_lead('m2') = '(747) 555-0862|(747) 555-0862|3500|4000', 'T836 the office typed the price itself: it is not counted on top: ' || tst.t836_lead('m2'));
+select tst.ok(tst.t836_lead('m2') = '(747) 555-0862|(747) 555-0862|3500|3500', 'T836 the office typed the price itself: it is not counted on top (#5651: it is the request''s own, the service''s is in sent_cents): ' || tst.t836_lead('m2'));
 select tst.ok(tst.t836_in('k6', 'e:z1', '{"name":"Bob","phone":"(626) 555-0840"}') ->> 'status' = 'invalid', 'T836 a plain webhook''s repeated key with another person: refused as before, never joined');
 select tst.ok(tst.t836_in('k6', 'e:z0', '{"name":"Now with a phone","phone":"(626) 555-0841"}') ->> 'status' = 'accepted', 'T836 what was refused and comes right is taken');
 -- …a person refused the first one: a person decides
@@ -33029,5 +33029,214 @@ select tst.ok(has_function_privilege('service_role', f, 'execute'), 'T838 the fu
 select tst.ok(not has_table_privilege(r, t, p), format('T838 %s has no %s on %s', r, p, t)) from unnest(array['anon', 'authenticated']) r, unnest(array['public.lead_request_details', 'public.lead_photos']) t, unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p;
 rollback;
 \echo 'T838 what a service''s request says: the answers, the times, the photos, its own number ok'
+
+-- ---------------------------------------------------------------- T840 (#5651, migration 20261226830000): a request is the unit of spending — each price on its own channel and day, lead_costs = the sum of the lead's requests (spec 97 §6.1, С2, С3, С14, С20)
+begin;
+select tst.co_fix('840', false, 0), tst.co_fix('940', false, 0);
+set local session_replication_role = replica;
+insert into public.lead_sources (id, company_id, name, kind) values
+  (tst.co_id('840', '70'), tst.co_id('840', '01'), 'T840 Site', 'own'), (tst.co_id('840', '71'), tst.co_id('840', '01'), 'T840 Thumbtack', 'marketplace'), (tst.co_id('840', '72'), tst.co_id('840', '01'), 'T840 Angi', 'marketplace'),
+  (tst.co_id('840', '73'), tst.co_id('840', '01'), 'T840 Facebook', 'ads'), (tst.co_id('940', '71'), tst.co_id('940', '01'), 'T840 Thumbtack', 'marketplace');
+insert into public.intake_endpoints (id, company_id, kind, token_hash, token_hint, public_token, source_id, daily_limit) values
+  (tst.co_id('840', 'e0'), tst.co_id('840', '01'), 'form', app.sha256_hex('T840-form'), 'hint', 'T840-form', tst.co_id('840', '70'), 1000),
+  (tst.co_id('840', 'e1'), tst.co_id('840', '01'), 'webhook', app.sha256_hex('T840-tt'), 'hint', null, tst.co_id('840', '71'), 1000),
+  (tst.co_id('840', 'e2'), tst.co_id('840', '01'), 'webhook', app.sha256_hex('T840-angi'), 'hint', null, tst.co_id('840', '72'), 1000),
+  (tst.co_id('840', 'e3'), tst.co_id('840', '01'), 'webhook', app.sha256_hex('T840-zap'), 'hint', null, tst.co_id('840', '73'), 1000);
+set local session_replication_role = origin;
+-- a request by a way in: the service's number and price, when it gives them
+create function tst.t840_in(p_way text, p_key text, p_phone text, p_ref text default null, p_cost text default null, p_more jsonb default '{}') returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v jsonb := jsonb_strip_nulls(jsonb_build_object('name', 'Maria Lopez', 'phone', p_phone, 'provider', case when p_ref is not null then case p_way when 'tt' then 'thumbtack' else p_way end end, 'provider_ref', p_ref, 'cost_cents', p_cost)) || p_more;
+begin
+  return public.intake_submit(case p_way when 'form' then 'form' else 'webhook' end, app.sha256_hex('T840-' || p_way), p_key, app.sha256_hex(v::text), case p_way when 'form' then app.sha256_hex(p_key) end, v,
+                              case p_way when 'form' then '{"captcha":"ok"}'::jsonb else '{}' end);
+end $$;
+create function tst.t840_lead(p_phone text) returns uuid language sql security definer set search_path = '' as $$
+  select l.id from public.leads l where l.company_id = tst.co_id('840', '01') and l.phone = p_phone order by l.deleted_at is not null, l.id limit 1;
+$$;
+-- the requests of a lead by day: channel, price (what the service said, when it is another), and the lead's own price
+create function tst.t840(p_lead uuid) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  return coalesce((select string_agg(coalesce(replace(s.name, 'T840 ', ''), '-') || ' ' || coalesce(r.cost_cents::text, '-') || case when r.sent_cents <> r.cost_cents then '(' || r.sent_cents || ')' else '' end, ', ' order by r.received_at, s.name, r.cost_cents)
+                     from public.lead_provider_requests r left join public.lead_sources s on s.id = r.source_id where r.lead_id = p_lead), 'none')
+         || ' = ' || coalesce((select k.cost_cents::text from public.lead_costs k where k.lead_id = p_lead), '-');
+end $$;
+create function tst.t840_is(p_lead uuid, p_want text, p_msg text) returns void language plpgsql as $$
+begin
+  perform tst.ok(tst.t840(p_lead) = p_want, format('T840 %s: %s, not %s', p_msg, tst.t840(p_lead), p_want));
+end $$;
+-- the phone: the office's upsert, as ops.ts «lead.cost» and «lead.add» do
+create function tst.t840_phone(p_lead uuid, p_cents bigint, p_who text default '12') returns void language plpgsql as $$
+begin
+  perform tst.co_as('840', p_who); set local role authenticated;
+  insert into public.lead_costs (lead_id, company_id, cost_cents) values (p_lead, tst.co_id('840', '01'), p_cents)
+  on conflict (lead_id) do update set lead_id = excluded.lead_id, company_id = excluded.company_id, cost_cents = excluded.cost_cents;
+  reset role; perform set_config('request.jwt.claim.sub', '', false);
+end $$;
+create function tst.t840_add(p_x text, p_phone text, p_source text) returns uuid language plpgsql as $$
+begin
+  perform tst.co_as('840', '12'); set local role authenticated;
+  insert into public.leads (id, company_id, source_id, contact_name, phone) values (tst.co_id('840', p_x), tst.co_id('840', '01'), tst.co_id('840', p_source), 'T840 ' || p_x, p_phone);
+  reset role; perform set_config('request.jwt.claim.sub', '', false);
+  return tst.co_id('840', p_x);
+end $$;
+
+-- С2: an open lead of Thumbtack for $30, the same phone comes from Angi for $35: one lead, each price on its own channel
+select tst.t840_in('tt', 'k1', '(747) 555-0101', 'x1', '3000'), tst.t840_in('angi', 'k2', '747.555.0101', 'a1', '3500');
+select tst.ok((select count(*) = 1 from public.leads where company_id = tst.co_id('840', '01')), 'T840 С2 one lead');
+do $$ begin
+  perform tst.ok((select count(*) = 1 from information_schema.columns where table_schema = 'public' and table_name = 'lead_provider_requests' and column_name = 'source_id'),
+    'T840 С2 each price is its own channel''s: a request has no channel, both prices lie on the lead: source '
+    || (select s.name || ', ' || k.cost_cents from public.leads l join public.lead_sources s on s.id = l.source_id join public.lead_costs k on k.lead_id = l.id where l.company_id = tst.co_id('840', '01')));
+end $$;
+select tst.t840_is(tst.t840_lead('(747) 555-0101'), 'Angi 3500, Thumbtack 3000 = 6500', 'С2 each price is its own channel''s');
+
+-- С20, the same number again (the same key, another key, other words, another price): one event — one price; its day, price and channel stay
+update public.lead_provider_requests set received_at = '2026-12-30 20:00+00' where company_id = tst.co_id('840', '01') and provider_ref = 'x1';
+update public.leads set received_at = '2026-12-30 20:00+00' where id = tst.t840_lead('(747) 555-0101');
+update public.lead_provider_requests set received_at = '2027-01-02 20:00+00' where company_id = tst.co_id('840', '01') and provider_ref = 'a1';
+select tst.t840_in('angi', 'k2', '747.555.0101', 'a1', '3500'), tst.t840_in('angi', 'k2b', '747.555.0101', 'a1', '3500'), tst.t840_in('angi', 'k2', '747.555.0101', 'a1', '9900', '{"message":"edited"}'), tst.t840_in('tt', 'k1b', '747.555.0101', 'x1', '3000');
+select tst.t840_is(tst.t840_lead('(747) 555-0101'), 'Thumbtack 3000, Angi 3500 = 6500', 'С20 the same numbers again');
+-- С3: the lead of December 30, its second request of January 2 — January's
+select tst.ok((select string_agg(to_char(r.received_at at time zone 'America/Los_Angeles', 'YYYY-MM') || ':' || r.cost_cents, ' ' order by r.received_at) = '2026-12:3000 2027-01:3500'
+                 from public.lead_provider_requests r where r.lead_id = tst.t840_lead('(747) 555-0101')), 'T840 С3 the second request is in its own month');
+
+-- the lead went to the Trash, its number comes again: only the lead changes; both sums are counted again, the price is not added once more
+update public.leads set deleted_at = now() where id = tst.t840_lead('(747) 555-0101');
+create temp table t840_old on commit drop as select tst.t840_lead('(747) 555-0101') as id;
+select tst.ok(tst.t840_in('angi', 'k2c', '747.555.0101', 'a1', '4000') ->> 'status' = 'accepted', 'T840 the number of a lead in the Trash: a new lead');
+select tst.t840_is((select id from t840_old), 'Thumbtack 3000 = 3000', 'the lead in the Trash keeps what is its');
+select tst.t840_is(tst.t840_lead('747.555.0101'), 'Angi 3500 = 3500', 'the new lead has the request with its price');
+select tst.ok((select received_at = '2027-01-02 20:00+00' from public.lead_provider_requests where company_id = tst.co_id('840', '01') and provider_ref = 'a1'), 'T840 …and its day');
+-- it is restored and comes by its first number: not twice either
+update public.leads set deleted_at = null where id = (select id from t840_old);
+select tst.t840_in('tt', 'k1c', '747.555.0101', 'x1', '3000');
+select tst.t840_is((select id from t840_old), 'Thumbtack 3000 = 3000', 'restored: as it was');
+-- a lead in the Trash still counts
+select tst.ok((select sum(cost_cents) = 6500 from public.lead_provider_requests where company_id = tst.co_id('840', '01')), 'T840 the company paid 65.00 in all');
+
+-- a lead by hand: a request at once, without a price; the phone's price is its; the source put right → its channel
+select tst.t840_add('b1', '(747) 555-0102', '70');
+select tst.t840_is(tst.co_id('840', 'b1'), 'Site - = -', 'a lead by hand has its request');
+select tst.ok((select r.provider = 'manual' and r.provider_ref = l.id::text and r.received_at = l.received_at from public.lead_provider_requests r join public.leads l on l.id = r.lead_id where l.id = tst.co_id('840', 'b1')), 'T840 …by the lead''s id, its day');
+select tst.t840_phone(tst.co_id('840', 'b1'), 2500), tst.t840_phone(tst.co_id('840', 'b1'), 2500);
+select tst.t840_is(tst.co_id('840', 'b1'), 'Site 2500 = 2500', 'the phone writes the price of a lead, twice');
+select tst.t840_in('tt', 'k3', '(747) 555-0102', 'x3', '3000');
+update public.lead_provider_requests set received_at = now() + interval '1 hour' where provider_ref = 'x3' and company_id = tst.co_id('840', '01');
+select tst.co_as('840', '12'); set local role authenticated;
+update public.leads set source_id = tst.co_id('840', '73') where id = tst.co_id('840', 'b1');
+reset role; reset request.jwt.claim.sub;
+select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 2500, Thumbtack 3000 = 5500', 'the source is put right: the first request''s channel, not the second''s');
+-- the phone's sum of several requests: more — the last one's, less — from the last one back, never below nothing
+select tst.t840_phone(tst.co_id('840', 'b1'), 6000); select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 2500, Thumbtack 3500(3000) = 6000', 'С14 the phone: more');
+select tst.t840_phone(tst.co_id('840', 'b1'), 5000); select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 2500, Thumbtack 2500(3000) = 5000', 'С14 the phone: less');
+select tst.t840_phone(tst.co_id('840', 'b1'), 2000); select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 2000, Thumbtack 0(3000) = 2000', 'С14 the phone: less than the last one');
+select tst.t840_phone(tst.co_id('840', 'b1'), 0); select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 0, Thumbtack 0(3000) = 0', 'С14 the phone: nothing');
+select tst.t840_in('tt', 'k3b', '(747) 555-0102', 'x3', '3000');
+select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 0, Thumbtack 0(3000) = 0', 'a price the office took away does not come back with the number');
+select tst.ok((select bool_and(row_version = 7) from public.lead_costs where lead_id = tst.co_id('840', 'b1')), 'T840 one write of a phone — one write of the row: ' || (select row_version from public.lead_costs where lead_id = tst.co_id('840', 'b1')));
+
+-- by hand from the same channel, then the service's request: the number is given to it, one payment
+select tst.t840_add('b2', '(747) 555-0103', '71'), tst.t840_add('b3', '(747) 555-0104', '71'), tst.t840_add('b4', '(747) 555-0105', '71');
+select tst.t840_phone(tst.co_id('840', 'b2'), 3000);
+select tst.t840_in('tt', 'k4', '(747) 555-0103', 'x4', '3500'), tst.t840_in('tt', 'k5', '(747) 555-0104', 'x5', '3500');
+select tst.t840_is(tst.co_id('840', 'b2'), 'Thumbtack 3000(3500) = 3000', 'the same channel by hand: the office''s price stays, the service''s is kept beside it');
+select tst.t840_is(tst.co_id('840', 'b3'), 'Thumbtack 3500 = 3500', '…an empty price is filled');
+select tst.t840_in('tt', 'k4b', '(747) 555-0103', 'x4', '3500'), tst.t840_in('tt', 'k6', '(747) 555-0103', 'x6', '4000');
+select tst.ok(tst.t840(tst.co_id('840', 'b2')) in ('Thumbtack 3000(3500), Thumbtack 4000 = 7000'), 'T840 …its number again adds nothing, another number is another payment: ' || tst.t840(tst.co_id('840', 'b2')));
+-- …and the source of it still follows the lead
+update public.leads set source_id = tst.co_id('840', '72') where id = tst.co_id('840', 'b3');
+select tst.t840_is(tst.co_id('840', 'b3'), 'Angi 3500 = 3500', 'the request that was given a number is still the first one');
+-- …written down by hand again after the lead with this number went to the Trash: one payment too, of the service's price and day
+update public.leads set deleted_at = now() where id = tst.co_id('840', 'b2');
+select tst.t840_phone(tst.t840_add('b5', '(747) 555-0103', '71'), 3000);
+select tst.t840_in('tt', 'k4c', '(747) 555-0103', 'x6', '4000');
+select tst.t840_is(tst.co_id('840', 'b5'), 'Thumbtack 4000 = 4000', 'by hand once more, then the number of the lead in the Trash');
+select tst.t840_is(tst.co_id('840', 'b2'), 'Thumbtack 3000(3500) = 3000', '…the lead in the Trash gave it away');
+
+-- a price that came later: once. One the office typed meanwhile stays
+select tst.t840_in('tt', 'k7', '(747) 555-0106', 'x7');
+select tst.t840_is(tst.t840_lead('(747) 555-0106'), 'Thumbtack - = -', 'no price yet');
+select tst.t840_in('tt', 'k7b', '(747) 555-0106', 'x7', '2000'), tst.t840_in('tt', 'k7c', '(747) 555-0106', 'x7', '2100');
+select tst.t840_is(tst.t840_lead('(747) 555-0106'), 'Thumbtack 2000 = 2000', 'the price came later, once');
+select tst.t840_in('tt', 'k8', '(747) 555-0107', 'x8'); select tst.t840_phone(tst.t840_lead('(747) 555-0107'), 1500); select tst.t840_in('tt', 'k8b', '(747) 555-0107', 'x8', '2000');
+select tst.t840_is(tst.t840_lead('(747) 555-0107'), 'Thumbtack 1500(2000) = 1500', 'the office typed it first');
+
+-- Zapier without a number: the event is the number; on an open lead its price counts too, the same event — once
+select tst.t840_in('zap', 'z1', '(747) 555-0108', null, '1000'), tst.t840_in('zap', 'z1', '(747) 555-0108', null, '1000'), tst.t840_in('zap', 'z2', '(747) 555-0108', null, '1100'), tst.t840_in('zap', 'z3', '(747) 555-0108');
+select tst.t840_is(tst.t840_lead('(747) 555-0108'), 'Facebook 1000, Facebook 1100 = 2100', 'two events of Zapier with a price, one without');
+select tst.ok((select count(*) = 2 and bool_and(r.provider_ref = e.id::text and r.received_at = e.received_at) from public.lead_provider_requests r join public.intake_events e on e.id = r.intake_event_id where r.lead_id = tst.t840_lead('(747) 555-0108')), 'T840 …each by its event');
+-- the site: a lead with its request; the person then comes from another channel, and by the site once more
+select tst.t840_in('form', 'f1', '(747) 555-0109'), tst.t840_in('zap', 'z4', '(747) 555-0109'), tst.t840_in('zap', 'z5', '(747) 555-0109'), tst.t840_in('form', 'f2', '(747) 555-0109');
+select tst.t840_is(tst.t840_lead('(747) 555-0109'), 'Facebook -, Site - = -', 'the site, then another channel: a request of its own, the same channel without a price — none');
+select tst.ok((select count(*) = 1 from public.lead_provider_requests r where r.lead_id = tst.t840_lead('(747) 555-0109') and r.provider = 'manual' and r.provider_ref = r.lead_id::text and r.source_id = tst.co_id('840', '70')), 'T840 …the site''s is by the lead''s id');
+-- our own word is not a service's name
+select tst.t840_in('zap', 'z6', '(747) 555-0110', null, '900', jsonb_build_object('provider', 'manual', 'provider_ref', tst.co_id('840', 'b1')));
+select tst.t840_is(tst.t840_lead('(747) 555-0110'), 'Facebook 900 = 900', '«manual» from outside does not reach another lead');
+select tst.t840_is(tst.co_id('840', 'b1'), 'Facebook 0, Thumbtack 0(3000) = 0', '…that one is as it was');
+
+-- a held request taken two days later: of the day it came, and the lead's own request stays the first one
+insert into public.intake_events (id, company_id, endpoint_id, event_key, payload_hash, status, reason, payload, received_at)
+values (tst.co_id('840', 'f1'), tst.co_id('840', '01'), tst.co_id('840', 'e2'), 'h1', repeat('a', 64), 'held', 'daily_limit', '{"name":"Maria","phone":"(747) 555-0105","provider":"angi","provider_ref":"h1","cost_cents":"700"}', now() - interval '2 days');
+select tst.co_as('840', '12'); set local role authenticated;
+select tst.ok(public.intake_event_decide(tst.co_id('840', 'f1'), true) ->> 'status' = 'merged', 'T840 a held request is taken');
+reset role; reset request.jwt.claim.sub;
+select tst.ok((select received_at = now() - interval '2 days' from public.lead_provider_requests where provider_ref = 'h1' and company_id = tst.co_id('840', '01')), 'T840 …its day is when it came');
+update public.leads set source_id = tst.co_id('840', '73') where id = tst.co_id('840', 'b4');
+select tst.t840_is(tst.co_id('840', 'b4'), 'Angi 700, Facebook - = 700', '…the lead''s own request is still the first');
+
+-- no request is left on the lead and the phone writes a price: one by hand
+update public.leads set deleted_at = now() where id = tst.t840_lead('(747) 555-0106');
+update t840_old set id = tst.t840_lead('(747) 555-0106');
+select tst.t840_in('tt', 'k7d', '(747) 555-0116', 'x7', '2000');
+select tst.t840_is((select id from t840_old), 'none = 0', 'its only request went to the new lead');
+select tst.t840_phone((select id from t840_old), 1200);
+select tst.t840_is((select id from t840_old), 'Thumbtack 1200 = 1200', '…the phone writes a price');
+select tst.t840_phone(tst.t840_add('b6', '(747) 555-0112', '70'), 0); select tst.t840_is(tst.co_id('840', 'b6'), 'Site - = 0', 'a price of nothing where there was none');
+
+-- who writes: the office; not a technician, a salesman, another company, nor anyone the requests themselves
+select tst.fails_like(format('select tst.t840_phone(%L, 1, %L)', tst.co_id('840', 'b1'), w), '%row-level security%', 'T840 no price from ' || w) from unnest(array['13', '15']) w;
+select tst.co_as('940', '11'); set local role authenticated;
+select tst.fails_like(format('insert into public.lead_costs (lead_id, company_id, cost_cents) values (%L, %L, 1)', tst.co_id('840', 'b1'), tst.co_id('840', '01')), '%row-level security%', 'T840 no price from another company');
+select tst.fails_like(format('insert into public.lead_costs (lead_id, company_id, cost_cents) values (%L, %L, 1)', tst.t840_lead('(747) 555-0109'), tst.co_id('940', '01')), '%violates foreign key%', 'T840 …nor under its own id');
+reset role; reset request.jwt.claim.sub;
+select tst.co_as('840', '11'); set local role authenticated;
+select tst.fails_like(format('update public.lead_costs set lead_id = %L where lead_id = %L', tst.co_id('840', 'b3'), tst.co_id('840', 'b1')), '%does not move%', 'T840 a price does not move to another lead');
+select tst.fails(format('update public.lead_provider_requests set cost_cents = 1 where lead_id = %L', tst.co_id('840', 'b1')), 'T840 the owner does not write a request');
+update public.lead_costs set deleted_at = now() where lead_id = tst.co_id('840', 'b3');
+select tst.ok((select count(*) > 0 and bool_and(before ? 'cost_cents') from public.audit_log where entity_type = 'lead_provider_requests'), 'T840 the owner reads who changed the prices');
+reset role; reset request.jwt.claim.sub;
+select tst.t840_is(tst.co_id('840', 'b3'), 'Angi 0(3500) = 0', 'a price taken away is no price');
+select tst.ok(not has_function_privilege(r, f, 'execute'), format('T840 %s is not for %s', f, r))
+  from unnest(array['anon', 'authenticated', 'public']) r, unnest(array['app.lead_cost_lock(uuid, uuid[])', 'app.lead_first_request(uuid, uuid)', 'app.lead_cost_spread(uuid, uuid, bigint)', 'app.lead_cost_recount(uuid, uuid)', 'app.tg_request_cost()',
+    'app.tg_lead_cost_typed()', 'app.tg_lead_request()', 'app.intake_add_request(uuid, uuid, text, text, bigint, uuid)', 'app.intake_fill_request(uuid, uuid, text, text, text, bigint)', 'app.intake_make_lead(public.intake_endpoints, uuid, jsonb, boolean)']) f;
+
+-- 1,500 events in any order — services, Zapier, the site, the office's prices, the Trash, a source put right: every lead's price is the sum of its requests
+select setseed(0.5651);
+do $$
+declare i int; v_lead uuid; v_way text; v_phone text; v_n int;
+begin
+  update public.companies set closed_at = null where id = tst.co_id('840', '01');
+  for i in 1..1500 loop
+    v_phone := '(818) 555-01' || lpad(floor(random() * 25)::int::text, 2, '0');
+    select id into v_lead from public.leads where company_id = tst.co_id('840', '01') order by random() limit 1;
+    case floor(random() * 8)::int
+      when 0, 1, 2, 3 then
+        v_way := (array['tt', 'angi', 'zap', 'form'])[1 + floor(random() * 4)::int];
+        perform tst.t840_in(v_way, 'r' || i, v_phone, case when v_way in ('tt', 'angi') then 'r' || floor(random() * 120)::int end, case when random() < 0.8 then floor(random() * 5000)::int::text end);
+      when 4, 5 then insert into public.lead_costs (lead_id, company_id, cost_cents) values (v_lead, tst.co_id('840', '01'), floor(random() * 9000)::int) on conflict (lead_id) do update set cost_cents = excluded.cost_cents;
+      when 6 then begin update public.leads set deleted_at = case when deleted_at is null then now() end where id = v_lead; exception when unique_violation then null; end;
+      else update public.leads set source_id = tst.co_id('840', (array['70', '71', '72', '73'])[1 + floor(random() * 4)::int]) where id = v_lead;
+    end case;
+    update public.lead_provider_requests set received_at = received_at - interval '1 day' * floor(random() * 40) where company_id = tst.co_id('840', '01') and received_at = now();
+  end loop;
+  select count(*) into v_n from public.leads l left join public.lead_costs k on k.lead_id = l.id
+    cross join lateral (select coalesce(sum(r.cost_cents), 0) as total from public.lead_provider_requests r where r.lead_id = l.id) s
+   where l.company_id = tst.co_id('840', '01') and s.total <> coalesce(k.cost_cents, 0);
+  perform tst.ok(v_n = 0, format('T840 С14 the price of a lead is the sum of its requests: %s are not', v_n));
+  perform tst.ok((select count(*) > 300 and count(distinct lead_id) > 60 and bool_and(coalesce(cost_cents, 0) >= 0) from public.lead_provider_requests where company_id = tst.co_id('840', '01')),
+    'T840 …there was something to count: ' || (select count(*) || ' requests, ' || count(distinct lead_id) || ' leads' from public.lead_provider_requests where company_id = tst.co_id('840', '01')));
+end $$;
+rollback;
+\echo 'T840 a request is the unit of spending: its channel, day and price; the lead''s price is their sum ok'
 
 \echo 'ALL TESTS PASSED'
