@@ -88,7 +88,7 @@ exports.run = async (h, env) => {
       await btn.waitFor({ state: "detached", timeout: 5000 });
     };
     const ownCost = async () => {
-      return (await vis(p, "est-own").innerText()).replace(/\s+/g, " ");
+      return (await vis(p, "est-tot-own").innerText()).replace(/\s+/g, " ");
     };
     const [salary, work] = await build(t, p);
     const hidden = (id) => count(p, `[data-testid="est-hidden-${id}"]`);

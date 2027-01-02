@@ -33,7 +33,7 @@ exports.run = async (h) => {
   await require("../estimateTotals.cjs").setTax(h, "9.5");
   // 150 + 120×1.50 + 250 + 12×12.13 = 725.56; a new estimate taxes the whole amount (the founder 12.11, РС-3):
   // 9.5% of 725.56 = 68.93 → 794.49; deposit 10% = 79.45
-  await h.expectText(/Сумма \| \$725\.56/, "subtotal");
+  await h.expectText(/Сумма позиций \| \$725\.56/, "subtotal");
   h.expect((await require("../estimateTotals.cjs").sumOf(h, "est-tax-row")) === "$68.93", "tax on the whole amount");
   h.expect(!/9\.5% · /.test(await h.text()), "no kinds listed after the rate (the tax is on the whole amount, Р6)");
   // optional: #2363 q72 — scrolled down, «Итого» is folded into one line; a tap opens the bar with its word «Итого»

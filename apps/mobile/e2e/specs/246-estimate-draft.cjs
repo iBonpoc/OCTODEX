@@ -18,8 +18,8 @@ exports.run = async (h) => {
     for (let i = 0; i < tries && !v; i++) { await p.waitForTimeout(150); v = await ok(); }
     h.expect(!!v, what);
   };
-  const titleInput = () => tid("ue-title").locator("input, textarea").first();
-  const titleValue = async () => { await tid("ue-title").waitFor({ timeout: 8000 }); return titleInput().inputValue(); };
+  const line = require("../estimateLine.cjs");
+  const titleValue = () => line.titleValue(h);
   // the builder's rows (est-line-<id>), folded or open
   const hasLine = async () => (await p.locator('[data-testid^="est-line-"]').locator("visible=true").count()) > 0;
   const draftShown = async () => (await p.getByTestId("est-draft").locator("visible=true").count()) > 0;
@@ -43,7 +43,7 @@ exports.run = async (h) => {
   await goNew();
   h.expect((await titleValue()) === "", "a fresh builder: empty");
   h.expect(!(await draftShown()), "a fresh builder: no «Продолжен черновик»");
-  await titleInput().fill("Крыша, черновик");
+  await line.setTitle(h, "Крыша, черновик");
   await addCustomLine("Вывезти мусор", "150");
   await waitFor(async () => (await stored()).some((d) => d.title === "Крыша, черновик" && d.doc.options[0].lines.length === 1), "kept on the phone at once");
 
@@ -75,7 +75,7 @@ exports.run = async (h) => {
   await tid("est-draft-keep").getByRole("button").click();
   await sheetGone(p);
   h.expect(await draftShown(), "«Отмена»: the note stays");
-  h.expect((await titleInput().inputValue()) === "Крыша, черновик" && (await hasLine()), "«Отмена»: the estimate is there");
+  h.expect((await titleValue()) === "Крыша, черновик" && (await hasLine()), "«Отмена»: the estimate is there");
   h.expect((await stored()).some((d) => d.title === "Крыша, черновик"), "«Отмена»: the draft is on the phone");
   // «Удалить»: empty, the draft is gone for good
   await tid("est-draft-restart").getByRole("button").click();
@@ -84,7 +84,7 @@ exports.run = async (h) => {
   await tid("est-draft-delete").getByRole("button").click();
   await sheetGone(p);
   await waitFor(async () => !(await draftShown()), "«Удалить»: the note goes");
-  await waitFor(async () => (await titleInput().inputValue()) === "" && !(await hasLine()), "«Удалить»: an empty builder");
+  await waitFor(async () => (await titleValue()) === "" && !(await hasLine()), "«Удалить»: an empty builder");
   await waitFor(async () => (await stored()).length === 0, "«Удалить»: no draft on the phone");
   await p.reload();
   await noPicker();
@@ -116,7 +116,7 @@ exports.run = async (h) => {
   await h.go(FOR_CLIENT);
   await tid("est-start-blank").getByRole("button").click();
   await sheetGone(p);
-  await titleInput().fill("Сохранённая");
+  await line.setTitle(h, "Сохранённая");
   await addCustomLine("Вывезти мусор", "150");
   // #5571: saved by itself — the phone's draft is not needed any more, the address is this estimate's
   await p.waitForFunction(() => new URLSearchParams(location.search).get("id") && !JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").length, null, { timeout: 8000 });

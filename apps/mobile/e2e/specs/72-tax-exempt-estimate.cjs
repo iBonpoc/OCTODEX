@@ -28,9 +28,8 @@ exports.run = async (h) => {
   await p.getByTestId("est-tax-exempt").locator("visible=true").first().waitFor({ timeout: 4000 });
   h.expect((await require("../estimateTotals.cjs").sumOf(h, "est-tax-row")) === "—", "no tax on the exempt client's estimate");
   await h.expectText(/Клиент без налога/, "the row says the client is exempt");
-  const on = p.getByTestId("est-tax-row-mode-pct").locator("visible=true").first();
-  const off = p.getByTestId("est-tax-row-mode-off").locator("visible=true").first();
-  h.expect((await on.getAttribute("aria-disabled")) === "true" && (await off.getAttribute("aria-checked")) === "true", "the tax switch of an exempt client is really disabled (read as such, off)");
+  const sw = require("../estimateTotals.cjs").taxSwitch(p);
+  h.expect((await sw.getAttribute("aria-disabled")) === "true" && (await sw.getAttribute("aria-checked")) === "false", "the tax switch of an exempt client is really disabled (read as such, off)");
   await h.shot("exempt");
   await require("../estimateLine.cjs").editorMenu(h, "est-act-pdf"); // an action of the draft saves it first
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.id === id)?.doc.settings.tax.enabled === false, est.id, { timeout: 8000 });

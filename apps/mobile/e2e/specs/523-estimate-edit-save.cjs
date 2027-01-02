@@ -31,7 +31,6 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const pressCancel = () => line.editorMenu(h, "k1-cancel");
   const hasCancel = () => line.editorMenuHas(h, "k1-cancel");
-  const titleInput = () => tid("ue-title").locator("input, textarea").first();
   const drafts = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "[]"), DRAFTS);
   const saved = () => p.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === id), [DB, ID]);
   // the store's copy changed as another phone would (read now, put back on a page without the app — h.seed, CHECKS §9 №12)
@@ -54,7 +53,7 @@ exports.run = async (h) => {
     await tid("ue-title").waitFor({ timeout: 8000 });
   };
   const edit = async (text) => {
-    await titleInput().fill(text);
+    await line.setTitle(h, text);
     await waitDraft(true);
   };
   const dialog = (id) => tid(id).waitFor({ timeout: 5000 });
@@ -136,7 +135,7 @@ exports.run = async (h) => {
 
   // the app closed by chance: the edit is there
   await open();
-  h.expect((await titleInput().inputValue()) === "Правка 523", "after a reload the edit is on the screen");
+  h.expect((await line.titleValue(h)) === "Правка 523", "after a reload the edit is on the screen");
   h.expect((await saved()).title === original, "the store's estimate is not changed yet");
 
   // «Отменить»: asked in the window in the middle; «Продолжить правку» keeps; «Отменить изменения» takes back
@@ -145,13 +144,13 @@ exports.run = async (h) => {
   await h.shot("cancel-ask");
   await tid("k1-cancel-no").getByRole("button").click();
   await p.getByTestId("k1-cancel-ask").waitFor({ state: "detached", timeout: 3000 });
-  h.expect((await titleInput().inputValue()) === "Правка 523" && (await hasEditDraft()), "«Продолжить правку»: the edit stays");
+  h.expect((await line.titleValue(h)) === "Правка 523" && (await hasEditDraft()), "«Продолжить правку»: the edit stays");
   await pressCancel();
   await dialog("k1-cancel-ask");
   await tid("k1-cancel-yes").getByRole("button").click();
   await waitDraft(false);
   await open();
-  h.expect((await titleInput().inputValue()) === original, "«Отменить изменения»: the estimate as saved");
+  h.expect((await line.titleValue(h)) === original, "«Отменить изменения»: the estimate as saved");
 
   const phone = h.layout.width < 820;
   {
@@ -171,7 +170,7 @@ exports.run = async (h) => {
       h.expect(!gone, "the Esc that asked does not close its own question when let go");
       // an Esc pressed while the question is up is still its way back («Продолжить правку»): the edit stays; then asked again
       await require("../sheet.cjs").pressEscUntilClosed(p, undefined, { tries: 1 });
-      h.expect((await titleInput().inputValue()) === "Правка 523 · ×" && (await hasEditDraft()), "Esc on the question: the way back, the edit stays");
+      h.expect((await line.titleValue(h)) === "Правка 523 · ×" && (await hasEditDraft()), "Esc on the question: the way back, the edit stays");
       await require("../sheet.cjs").escOnPage(p);
     }
     await dialog("k1-close-ask");
@@ -203,7 +202,7 @@ exports.run = async (h) => {
   await h.shot("conflict");
   await tid("conflict-keep").click();
   await waitDraft(false);
-  h.expect((await titleInput().inputValue()) === "С другого телефона", "«Оставить»: the other phone's estimate on the screen");
+  h.expect((await line.titleValue(h)) === "С другого телефона", "«Оставить»: the other phone's estimate on the screen");
 
   // signed meanwhile: asked at the opening; «Оставить черновик» keeps it; «Готово» then neither erases it nor says «Сохранено»
   await edit("Правка 523 · подписана");
@@ -215,7 +214,7 @@ exports.run = async (h) => {
   h.expect(await hasEditDraft(), "«Оставить черновик»: the edits stay on the phone");
   // Р2: the screen shows the estimate AS SAVED (signed), the line says the edits are aside (red before: the draft's lines were drawn)
   await tid("k1-kept").waitFor({ timeout: 3000 });
-  h.expect((await titleInput().inputValue()) === "С другого телефона", "«Оставить»: the signed estimate as saved on the screen");
+  h.expect((await line.titleValue(h)) === "С другого телефона", "«Оставить»: the signed estimate as saved on the screen");
   const toastNow = async () => (await p.getByTestId("toast-text").locator("visible=true").allInnerTexts()).join(" | ");
   if (await count("ue-save")) {
     await tid("ue-save").click();
@@ -259,7 +258,9 @@ exports.run = async (h) => {
   await dialog("k1-open-signed");
   await tid("k1-open-keep").getByRole("button").click();
   await tid("k1-kept").waitFor({ timeout: 3000 });
-  await titleInput().fill(await titleInput().inputValue()); // a render after the keep
+  // a render after the keep (a signed estimate takes no typing: its rows are locked — the list changes its look and back)
+  await line.editorMenu(h, "est-row-view");
+  await line.editorMenu(h, "est-row-view");
   await h.go("/today");
   h.expect((await drafts()).some((d) => d.ctx === `edit|${ID}` && d.title === "Правка 523 · Б-1"), "«Оставить черновик»: the edit itself stays on the phone (not the signed estimate)");
 
@@ -333,7 +334,7 @@ exports.run = async (h) => {
   await h.go(`/estimate/${ID}`);
   await tid("est-act-edit").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
-  await titleInput().fill("Правка 523 · дважды");
+  await line.setTitle(h, "Правка 523 · дважды");
   await waitDraft(true);
   await p.getByTestId("est-menu").locator("visible=true").first().getByRole("button").first().click();
   await tid("k1-cancel").evaluate((el) => { el.click(); el.click(); });
@@ -451,6 +452,6 @@ exports.run = async (h) => {
       return set.call(this, key, v);
     };
   }, DRAFTS);
-  await titleInput().fill("Не пишется");
+  await line.setTitle(h, "Не пишется");
   await tid("k1-write-failed").waitFor({ timeout: 5000 });
 };

@@ -4,7 +4,7 @@
  * - a phone (390), the estimate editor: keys up — no pinned bar, panned or not; keys gone — it is back; a pinch zoom and the address
  *   bar folding are not a keyboard;
  * - a phone, a tab screen: the same for the tab bar;
- * - from 820: no pinned bar and no tab bar at all, the step stays in the column with the keys up.
+ * - from 820: the editor's bar is pinned there too (#5571) and steps aside the same way; no tab bar at all.
  */
 const BAR = '[data-testid="est-bar-add-bar"], [data-testid="ue-save-bar"]';
 
@@ -47,15 +47,6 @@ exports.run = async (h) => {
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  if (!phone) {
-    await keys(PANNED);
-    await waitCount('[data-testid="est-bar-add"]', 1, "from 820 the step stays in the column with the keys up");
-    h.expect((await count(BAR)) <= 1, "one place of the step");
-    await keys({});
-    await h.go("/clients");
-    h.expect((await count('[data-testid="tab-bar"]')) === 0, "from 820 there is no tab bar");
-    return;
-  }
   const gone = async (sel, what) => {
     await waitCount(sel, 1, `${what}: stands without a keyboard`);
     await keys(PANNED);
@@ -72,6 +63,11 @@ exports.run = async (h) => {
     await keys({});
   };
   await gone(BAR, "the pinned bar");
+  if (!phone) {
+    await h.go("/clients");
+    h.expect((await count('[data-testid="tab-bar"]')) === 0, "from 820 there is no tab bar");
+    return;
+  }
   await h.go("/clients");
   await gone('[data-testid="tab-bar"]', "the tab bar");
 };

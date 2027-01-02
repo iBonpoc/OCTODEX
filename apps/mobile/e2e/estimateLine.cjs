@@ -5,9 +5,9 @@
 const vis = (h, sel) => h.page.locator(sel).locator("visible=true");
 
 /**
- * The four ways to add (#5381): in the empty estimate — its tiles; a group that chooses keeps its quiet «＋ Позиция · Каталог»
- * (`est-add-new` / `est-add-catalog`, #4590); else — «＋ Добавить» beside «Итого» (`est-add`) and its menu.
- * `kind`: "new" | "catalog" | "section" | "template".
+ * The four ways to add (#5381): in the empty estimate and the template editor — its tiles; else every group ends with a quiet
+ * «＋ Позиция · Каталог» (#5571; the last one is `est-add-new` / `est-add-catalog`), and «Раздел», «Шаблон» are in the bar's «＋»
+ * (`est-add`) and its menu. `kind`: "new" | "catalog" | "section" | "template".
  */
 /** the editor is there and can add: the empty estimate's tile, a group's pair or «＋ Добавить» (#5381) */
 exports.ready = (h, timeout = 8000) => h.page.getByTestId("est-add-new").or(h.page.getByTestId("est-add")).locator("visible=true").first().waitFor({ timeout });
@@ -18,7 +18,7 @@ exports.press = async (h, kind) => {
   const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");
   const add = h.page.getByTestId("est-add").locator("visible=true");
   await under.or(add).first().waitFor({ timeout: 8000 });
-  if (await under.count()) return under.first().getByRole("button").click();
+  if (await under.count()) return under.first().click(); // a tile's box or the quiet button itself
   await add.first().click();
   await h.page.getByTestId(`est-add-menu-${kind}`).locator("visible=true").first().click();
 };
@@ -177,6 +177,30 @@ exports.menu = async (h, id) => {
   }
   await vis(h, '[data-testid="menu-items"]').first().waitFor({ timeout: 3000 });
 };
+/**
+ * «Название» of an estimate (#5571): the row `ue-title` of «Документ клиента»; a press opens its sheet (`ue-title-field`), «Сохранить»
+ * keeps it. The template editor keeps its field in the page (`ue-title`).
+ */
+exports.setTitle = async (h, text) => {
+  await vis(h, '[data-testid="ue-title"]').first().click();
+  const field = vis(h, '[data-testid="ue-title-field"]').first();
+  await field.locator("input, textarea").first().fill(text);
+  await vis(h, '[data-testid="est-nt-done"]').first().getByRole("button").click();
+  await field.waitFor({ state: "hidden", timeout: 4000 });
+  await exports.titleIs(h, text.trim());
+};
+/** the title as its row shows it ("" — «Не заполнено») */
+exports.titleValue = async (h) => {
+  const row = vis(h, '[data-testid="ue-title"]').first();
+  await row.waitFor({ timeout: 8000 });
+  const said = (await row.innerText()).split("\n").map((x) => x.trim()).filter(Boolean);
+  const value = said.slice(said.indexOf("Название") + 1).join(" ");
+  return value === "Не заполнено" ? "" : value;
+};
+/** wait until the title's row reads `text` */
+exports.titleIs = (h, text, timeout = 4000) =>
+  h.page.waitForFunction((t) => [...document.querySelectorAll('[data-testid="ue-title"]')].some((e) => e.getClientRects().length && e.innerText.includes(t)), text, { timeout });
+
 /** «＋ Раздел» — one of the four add buttons over the lines (2×2, wave 1 п.6) */
 exports.addSection = async (h) => {
   await exports.press(h, "section");

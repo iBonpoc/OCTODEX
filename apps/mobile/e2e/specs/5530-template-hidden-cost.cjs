@@ -39,7 +39,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2&template=t-5530");
   await tid("est-tot-own").waitFor({ timeout: 10000 });
   await says("est-tot-revenue", "Выручка $1,000.00", "С2: the client does not pay for a hidden line");
-  await says("est-own", "Себестоимость −$650.00", "С2: the template's cost is kept");
+  await says("est-own-service", "Другие расходы −$650.00", "С2: the template's cost is kept");
   await says("est-tot-profit", "Прибыль $350.00 (35%)", "С2: the profit");
   h.expect((await p.locator('[data-testid^="est-hidden-"]').locator("visible=true").count()) === 1, "С2: the line is hidden");
   await p.locator('[data-testid^="est-hidden-"]').locator("visible=true").first().scrollIntoViewIfNeeded();
@@ -48,13 +48,13 @@ exports.run = async (h) => {
   // С1
   await line.addCatalog(h, "Zz ads", "Zz ads");
   await p.waitForFunction(() => [...document.querySelectorAll('[data-testid^="est-hidden-"]')].filter((e) => e.offsetParent).length === 2, null, { timeout: 5000 });
-  await says("est-own", "Себестоимость −$800.00", "С1: its cost is counted at once");
+  await says("est-own-service", "Другие расходы −$800.00", "С1: its cost is counted at once");
   await says("est-tot-revenue", "Выручка $1,000.00", "С1: the client's total stands");
   await toast("Zz ads — скрыта от клиента Показать", "С1: said, with the way to show it");
   await h.shot("from-catalog");
   h.expect(await line.undo(h), "С1: «Показать» answers");
   await hiddenAre(1, "С1: shown again");
-  await says("est-own", "Себестоимость −$800.00", "С1: shown — its cost stands");
+  await says("est-own-service", "Другие расходы −$800.00", "С1: shown — its cost stands");
 
   // С4
   await h.go("/estimate/new?editTemplate=t-5530b");

@@ -107,7 +107,7 @@ export function OwnCard({ own, onLine }: { own: OwnProfit | null; onLine?: (line
           value={result === "none" ? "—" : result === "spend" ? docMoney(w.costCents) : short ? t(loss ? "lk5571.lossFrom" : "lk5571.upTo", { v: money }) : money}
         />
       </TitledCardRow>
-      {first ? <GroupRow compact wrap testID="est-own-missing" title={t("lk5571.noCost", { n: w.missing.length })} chevron={!!onLine} onPress={onLine ? () => onLine(first) : undefined} /> : null}
+      {first ? <GroupRow wrap testID="est-own-missing" title={t("lk5571.noCost", { n: w.missing.length })} chevron={!!onLine} onPress={onLine ? () => onLine(first) : undefined} /> : null}
     </TitledCard>
   );
 }

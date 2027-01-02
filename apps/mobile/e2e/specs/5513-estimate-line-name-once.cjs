@@ -53,12 +53,16 @@ exports.run = async (h) => {
   const seen = () => nameField.evaluate((el) => ({ need: el.scrollHeight, have: el.clientHeight, needW: el.scrollWidth, haveW: el.clientWidth, line: parseFloat(getComputedStyle(el).lineHeight) }));
   await p.waitForFunction(() => { const el = document.querySelector('[data-testid="est-name-g"] textarea'); return el.scrollHeight <= el.clientHeight + 1; }, null, { timeout: 3000 });
   const n = await seen();
-  // two lines in the phone's and the two-column editor's width; a short name — one line (the field is as high as its text)
-  h.expect(n.have > n.line * 1.5 && n.have <= n.line * 2 + 2, `the field is as high as the long name (${n.have}, a line ${n.line})`);
+  // two lines in the phone's width (from 820 the editor is wider, #5571: the name fits one); a short name — one line
+  if (h.layout.width < 820) h.expect(n.have > n.line * 1.5 && n.have <= n.line * 2 + 2, `the field is as high as the long name (${n.have}, a line ${n.line})`);
+  // on every width a name too long for one line makes the field higher
+  await nameField.fill([NAME, NAME, NAME].join(" · "));
+  await p.waitForFunction((line) => { const el = document.querySelector('[data-testid="est-name-g"] textarea'); return el.clientHeight > line * 1.5 && el.scrollHeight <= el.clientHeight + 1; }, n.line, { timeout: 3000 });
+  await nameField.fill(NAME);
   await nameField.fill("Gutter");
   await p.waitForFunction((line) => document.querySelector('[data-testid="est-name-g"] textarea').clientHeight <= line + 2, n.line, { timeout: 3000 });
   await nameField.fill(NAME);
-  await p.waitForFunction((line) => document.querySelector('[data-testid="est-name-g"] textarea').clientHeight > line * 1.5, n.line, { timeout: 3000 });
+  await p.waitForFunction((height) => Math.abs(document.querySelector('[data-testid="est-name-g"] textarea').clientHeight - height) <= 1, n.have, { timeout: 3000 });
   await nameField.press("End");
   await nameField.press("Enter");
   h.expect((await nameField.inputValue()) === NAME, "Enter puts no line break in the name");

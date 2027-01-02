@@ -24,7 +24,7 @@ exports.run = async (h) => {
     await h.sheet().getByTestId("sheet-close").click();
     await sheetGone(p);
   };
-  const onVariant = (name) => p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="est-items-head"]')].some((e) => e.offsetParent && e.textContent.includes(`· ${n}`)), name, { timeout: 5000 }).then(() => true, () => false);
+  const onVariant = (name) => p.waitForFunction((n) => [...document.querySelectorAll('[data-testid="est-bar-total"]')].some((e) => e.offsetParent && e.textContent.includes(`· ${n}`)), name, { timeout: 5000 }).then(() => true, () => false);
 
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   await tid("send-same-edit").click();
   await tid("est-variants").waitFor({ timeout: 8000 });
   h.expect((await varIds()).length === 2, "the editor opens with the unsaved edit");
-  h.expect(await onVariant("Best"), `«Изменить Best» opens Best (${await flat("est-items-head")})`);
+  h.expect(await onVariant("Best"), `«Изменить Best» opens Best (${await flat("est-bar-total")})`);
 
   // Best loses one price: the client's view says so in the variant's card and by the signature
   const [good, best] = await varIds();

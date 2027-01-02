@@ -22,22 +22,23 @@ exports.run = async (h) => {
   await tid("est-line-ads").waitFor({ timeout: 8000 });
 
   // an expense the client still sees: counted, and the line says so; typed by hand, it asks for no price (#5571)
-  await says("est-spend-ads", /250\.00/, "the line says its expense");
+  await says("est-sum-ads", /^−\$250\.00$/, "the line says its expense");
   h.expect(!/Нет цены/.test(await flat("est-line-ads")), "an expense asks for no price");
-  await says("est-tot-own", /Прибыль \$881\.60 Себестоимость не вписана: 1$/, "the ads are taken off, the salary has no cost yet");
+  await says("est-tot-profit", /^Прибыль до \$881\.60$/, "the ads are taken off, the salary has no cost yet");
+  await says("est-own-missing", /Не вписан расход: 1$/, "and it says so");
 
   // the cost typed: the totals change while the field is in focus
   await tid("est-line-pay").click();
   const cost = p.locator('[data-testid="est-cost-pay"] input').locator("visible=true").first();
   await cost.fill("800");
-  await says("est-tot-own", /Прибыль \$81\.60 \(4%\)$/, "typed — counted at once");
+  await says("est-tot-profit", /^Прибыль \$81\.60 \(4%\)$/, "typed — counted at once");
   h.expect(await cost.evaluate((e) => e === document.activeElement), "the field still has the focus");
   await says("est-profit-wait-pay", /Расход уже вычтен из прибыли сметы/, "the open line says what became of the cost");
   await require("../estimateLine.cjs").fold(h);
 
   await says("est-tot-revenue", /Выручка \$1,835\.93/, "what the client pays");
-  await says("est-own", /Себестоимость −\$1,754\.33/, "all the costs");
-  await tid("est-own").click();
+  await says("est-own-service", /^Другие расходы −\$1,754\.33$/, "all the costs");
+  await tid("est-own-sections").click();
   await says("est-tot-profit", /\$81\.60/, "what is left");
   const sec = await flat("est-own-sec-x");
   h.expect(/Расходы \$1,050\.00/.test(sec) && !/Убыток|наценка|маржа/i.test(sec), `a section of expenses (${sec})`); // i18n-old: ok — these words must be gone

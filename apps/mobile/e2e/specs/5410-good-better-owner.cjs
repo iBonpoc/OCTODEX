@@ -36,7 +36,7 @@ exports.run = async (h) => {
   await line.addOption(h);
   await tid("est-variants").waitFor({ timeout: 3000 });
   await settled();
-  h.expect((await vis('[data-testid="est-bar-total"]').count()) === ((p.viewportSize()?.width ?? 0) < 600 ? 1 : 0), "the scroll to the variants leaves the panel as it was");
+  h.expect((await vis('[data-testid="est-bar-total"]').count()) === 1, "the scroll to the variants leaves the panel as it was");
   // back to one variant
   const [, first2] = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   await tid(`est-var-more-${first2}`).click();
@@ -110,7 +110,7 @@ exports.run = async (h) => {
   await h.shot("send");
   await tid("send-same-edit").click();
   await tid("est-variants").waitFor({ timeout: 8000 });
-  await p.waitForFunction(() => (document.querySelector('[data-testid="est-items-head"]')?.textContent || "").includes("· Better"), null, { timeout: 5000 });
+  await p.waitForFunction(() => (document.querySelector('[data-testid="est-bar-total"]')?.textContent || "").includes("· Better"), null, { timeout: 5000 });
 
   // a long name: the panel cuts it
   await tid(`est-var-more-${better}`).click();

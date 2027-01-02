@@ -54,7 +54,7 @@ exports.run = async (h) => {
   // «Better» — a copy: a line added, a line removed, a quantity changed
   await line.addOption(h);
   await tid("est-var-copy").waitFor({ timeout: 3000 });
-  await p.waitForFunction(() => /Better/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Better/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
   await openLine("Gutter run");
   await vis('[data-testid^="est-qty-"]').first().locator("input").fill("20");
   await line.fold(h);

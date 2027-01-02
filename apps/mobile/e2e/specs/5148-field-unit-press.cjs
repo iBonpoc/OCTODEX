@@ -10,7 +10,7 @@ exports.run = async (h) => {
   const pressEdges = async (f, what) => {
     for (const side of ["left", "right"]) {
       await blur();
-      await f.scrollIntoViewIfNeeded();
+      await require("../estimateLine.cjs").toMiddle(h, f); // not under the pinned bar: a press at a point goes to what lies on top
       const box = await f.boundingBox();
       await p.mouse.click(box.x + (side === "left" ? 5 : box.width - 5), box.y + box.height / 2);
       h.expect(await f.evaluate((el) => el.contains(document.activeElement)), `${what} — a press at the field's ${side} edge puts the cursor in it`);

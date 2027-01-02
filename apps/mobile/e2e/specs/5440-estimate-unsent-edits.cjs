@@ -11,7 +11,6 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const count = (id) => p.getByTestId(id).locator("visible=true").count();
-  const title = () => tid("ue-title").locator("input, textarea").first();
   // the header's state line has no testID of its own (and stands beside the editor's body, not in it)
   const seen = async () => (await p.getByText(/сохранено|на телефоне/).locator("visible=true").allInnerTexts()).join(" | ");
 
@@ -22,7 +21,7 @@ exports.run = async (h) => {
   await line.open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
   h.expect(!/· на телефоне/.test(await seen()) && (await count("ue-client-can-sign")) === 0, "untouched: the editor says neither");
-  await title().fill("Правка 5440");
+  await line.setTitle(h, "Правка 5440");
   await tid("ue-client-can-sign").waitFor({ timeout: 5000 });
   const said = await seen();
   // the state line is the phone's header; from 820 the page's head has none (it says no hour either)
@@ -40,7 +39,7 @@ exports.run = async (h) => {
   await h.shot("lead");
   await tid("est-unsent-action").getByRole("button").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
-  h.expect((await title().inputValue()) === "Правка 5440", "«Продолжить» on the lead: the editor with the edits");
+  h.expect((await line.titleValue(h)) === "Правка 5440", "«Продолжить» on the lead: the editor with the edits");
 
   // …and the estimate's
   await h.go("/estimate/e6");
@@ -55,7 +54,7 @@ exports.run = async (h) => {
   }
   await tid("est-unsent-action").getByRole("button").click();
   await tid("ue-title").waitFor({ timeout: 8000 });
-  h.expect((await title().inputValue()) === "Правка 5440", "«Продолжить» on the card: the editor with the edits");
+  h.expect((await line.titleValue(h)) === "Правка 5440", "«Продолжить» on the card: the editor with the edits");
 
   // signed at the old price meanwhile (by the client, then by both): the card still says there are edits; who may not take the
   // signature off (a salesman) is not offered it, the copy is

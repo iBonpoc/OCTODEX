@@ -51,13 +51,13 @@ exports.run = async (h) => {
   await h.go(`/estimate/${DRAW}`);
   await estMore(p);
   h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» button of its own on the screen");
-  // С1а (DS §12.2а п.7): the drawing in «Связано», right after the lead
-  await estDetails(p);
+  // С1а (DS §12.2а п.7): the drawing in «Связано», first of the rows — the lead is behind the client's name (#5571)
+  const where = await estDetails(p);
   const cell = tid("related-module-gutters-drawing");
   await cell.waitFor({ timeout: 5000 });
   h.expect(/Чертёж|Drawing/.test(await cell.innerText()), "the row says «Чертёж»");
-  const order = await tid("est-fold").evaluate((el) => [...el.querySelectorAll('[data-testid^="related-"]')].map((x) => x.dataset.testid).filter((x) => x !== "related-line"));
-  h.expect(order.indexOf("related-lead") >= 0 && order.indexOf("related-module-gutters-drawing") === order.indexOf("related-lead") + 1, `«Чертёж» right after the lead (${order.join(", ")})`);
+  const order = await tid(where).evaluate((el) => [...el.querySelectorAll('[data-testid^="related-"]')].map((x) => x.dataset.testid).filter((x) => x !== "related-line"));
+  h.expect(order.indexOf("related-module-gutters-drawing") === 0, `«Чертёж» first (${order.join(", ")})`);
   await h.shot("drawing");
 
   // С2: the press opens the measurement's card, not the canvas

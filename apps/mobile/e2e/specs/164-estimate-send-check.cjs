@@ -64,7 +64,7 @@ exports.run = async (h) => {
   // the draft's «Отправить» stands greyed, the words over it and the line say why
   const off = (loc) => loc.evaluate((el) => !!(el.closest('[aria-disabled="true"]') || el.querySelector('[aria-disabled="true"]')));
   h.expect(await off(tid("est-bar-send").first()), "«Отправить» of the draft is greyed while a line has no price");
-  const why = h.layout.width < 820 ? "est-send-reason" : "ue-save-reason";
+  const why = "est-send-reason"; // over the buttons of the pinned bar (#5571: every width)
   h.expect(/Смету не отправить, пока у позиций нет цены/.test(await tid(why).first().innerText()), "the words over «Отправить» say why");
   await tid("est-problems").first().waitFor({ timeout: 8000 });
   h.expect(/Нет цены: 1\b/.test(await tid("est-problems").first().innerText()), `the line counts the one line without a price (${await tid("est-problems").first().innerText()})`);

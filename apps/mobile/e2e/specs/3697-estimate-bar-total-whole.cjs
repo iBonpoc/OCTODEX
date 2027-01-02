@@ -5,7 +5,7 @@
  * - С1 ДАНО a new estimate on a phone (the bar with «Итого $0.00») КОГДА a line $1,000 is typed ТОГДА «Итого» reads $1,000.00 and the
  *   sum's drawn words fit inside its box (nothing cut), clear of «Готово»;
  * - С2 ДАНО that estimate КОГДА the price becomes $123,456 ТОГДА the new sum is measured again and is whole as well;
- * - С3 ДАНО 820 / 1280 (no pinned bar: the step stands in the column) ТОГДА there is no bar «Итого» to cut.
+ * - С3 820 / 1280: the same pinned bar (#5571), the same С1 and С2.
  */
 const { waited } = require("../sheet.cjs");
 
@@ -15,10 +15,6 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  if (h.layout.width >= 820) {
-    h.expect((await p.getByTestId("est-bar-total").locator("visible=true").count()) === 0, "С3: from 820 there is no pinned bar «Итого»");
-    return;
-  }
   /** the sum's box and its drawn words (scaled by the fit): the words end inside the box; waits for the sum to read `want` */
   const whole = async (want, what) => {
     await p.waitForFunction((w) => document.querySelector('[data-testid="est-bar-total-sum"]')?.textContent.trim() === w, want, { timeout: 5000 });

@@ -82,7 +82,7 @@ exports.run = async (h) => {
   // one change (the title), then «Готово»: saved — and the old estimate still gets no Terms key (as before #1304)
   await require("../estimateLine.cjs").open(h, old.id);
   await tid("ue-title").waitFor({ timeout: 8000 });
-  await tid("ue-title").locator("input, textarea").first().fill("Old estimate · edited");
+  await require("../estimateLine.cjs").setTitle(h, "Old estimate · edited");
   await p.waitForFunction((id) => JSON.parse(localStorage.getItem("octo.drafts.v1.demo") || "[]").some((d) => d.ctx === `edit|${id}`), old.id, { timeout: 5000 });
   await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(([k, id]) => {
