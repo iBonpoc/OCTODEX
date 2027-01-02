@@ -34,8 +34,8 @@ const EVEN = 36;
 const NOISE = 26;
 const TICK_MIN = 4;
 const TICK_MAX = 48;
-/** rows between two pauses */
-const PAUSE = 16;
+/** rows between two pauses: a phone's engine is some ten times slower than a browser's, 16 rows held it for up to 60 ms (#5634) */
+const PAUSE = 2;
 
 const FT = 0.3048;
 /** how much of the longer the shorter is, and which is the longer, when both are 1, 2 or 5 and noughts: 1 m of 5 ft, 5 m of 20 ft; 1 ft of 0.5 m, 5 ft of 2 m */

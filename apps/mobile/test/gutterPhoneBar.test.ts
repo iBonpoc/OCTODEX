@@ -10,11 +10,16 @@ import { DARK, find, Pic, pngOf, strip, two, WHITE } from "./gutterBarPics";
 vi.mock("@/data/photoShrink", () => ({ PHOTO_LONG_SIDE: 2048 }));
 /** a phone with one photo: what lies in its cache, what native pictures it holds */
 const phone = vi.hoisted(() => ({
-  pic: null as null | { w: number; h: number; data: Uint8ClampedArray }, ways: {}, files: new Map<string, Uint8Array>(), made: 0, held: 0, wrote: 0, fail: "", spoil: (b: Uint8Array) => b, asked: undefined as unknown,
+  pic: null as null | { w: number; h: number; data: Uint8ClampedArray }, ways: {}, files: new Map<string, Uint8Array>(), made: 0, held: 0, late: 0, wrote: 0, fail: "", spoil: (b: Uint8Array) => b, asked: undefined as unknown,
 }));
 vi.mock("expo-image-manipulator", async () => {
   const { pngOf: png } = await import("./gutterBarPics");
-  const thing = <T extends object>(x: T) => { phone.made++; phone.held++; let on = true; return Object.assign(x, { release: () => { if (!on) throw new Error("let go twice"); on = false; phone.held--; } }); };
+  // as on a phone: nothing may be asked of a thing let go
+  const thing = <T extends object>(x: T) => {
+    phone.made++; phone.held++;
+    let on = true;
+    return new Proxy(Object.assign(x, { release: () => { on = false; phone.held--; } }), { get: (o, k) => { if (!on) { phone.late++; throw new Error("released"); } return Reflect.get(o, k) as unknown; } });
+  };
   type Img = { width: number; height: number; data: Uint8ClampedArray };
   const image = (i: Img) => thing({ ...i, saveAsync: async ({ format }: { format: string }) => {
     if (phone.fail === "save") throw new Error("no room");
@@ -27,7 +32,7 @@ vi.mock("expo-image-manipulator", async () => {
     SaveFormat: { PNG: "png" },
     ImageManipulator: { manipulate: (src: string | Img, o?: unknown) => {
       if (typeof src === "string") phone.asked = o;
-      let cut = typeof src === "string" ? { width: phone.pic!.w, height: phone.pic!.h, data: phone.pic!.data } : src;
+      let cut = typeof src === "string" ? { width: phone.pic!.w, height: phone.pic!.h, data: phone.pic!.data } : { width: src.width, height: src.height, data: src.data };
       const ctx = thing({
         crop: (r: { originX: number; originY: number; width: number; height: number }) => {
           expect([r.originX, r.width]).toEqual([0, cut.width]);
@@ -47,8 +52,8 @@ vi.mock("expo-file-system", () => ({
     delete() { phone.files.delete(this.uri); }
   },
 }));
-beforeEach(() => Object.assign(phone, { pic: null, ways: {}, made: 0, held: 0, wrote: 0, fail: "", spoil: (b: Uint8Array) => b, asked: undefined }));
-const clean = () => { expect(phone.held).toBe(0); expect([...phone.files.keys()]).toEqual([]); };
+beforeEach(() => Object.assign(phone, { pic: null, ways: {}, made: 0, held: 0, late: 0, wrote: 0, fail: "", spoil: (b: Uint8Array) => b, asked: undefined }));
+const clean = () => { expect([phone.held, phone.late]).toEqual([0, 0]); expect([...phone.files.keys()]).toEqual([]); };
 
 const read = (f: Uint8Array) => { const g = pngPixels(f); for (;;) { const r = g.next(); if (r.done) return r.value; } };
 const small = new Pic(61, 40, [70, 92, 62], 40).box(5, 5, 30, 9, WHITE).box(20, 2, 22, 30, [200, 40, 90]);
@@ -60,7 +65,7 @@ describe("the points of a PNG", () => {
     for (const how of [0, 1, 2, 3, 4, (y: number) => (y + 3) % 5].map((f) => (typeof f === "number" ? () => f : f))) expect(Buffer.compare(Buffer.from(read(pngOf(p, { ch, bits, how })).data), Buffer.from(p.data))).toBe(0);
   });
   it("packed in many small pieces or in one", () => { for (const piece of [1, 7, 1 << 20]) expect(read(pngOf(small, { piece })).data).toEqual(small.data); });
-  it("broken, cut short, of another kind — an error, never a wrong picture", () => {
+  it("cut short, of another kind, with a broken head — an error, not half a picture", () => {
     const ok = pngOf(small), put = (i: number, v: number) => { const b = ok.slice(); b[i] = v; return b; };
     for (const bad of [new Uint8Array(0), new Uint8Array([1, 2, 3]), ok.subarray(0, 30), ok.subarray(0, ok.length >> 1), put(0, 1), put(24, 4), put(25, 3), put(28, 1), put(19, 0), put(23, 41), put(23, 39), pngOf(small, { how: () => 5 })]) expect(() => read(bad)).toThrow();
   });

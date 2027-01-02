@@ -1,7 +1,7 @@
 /**
  * The top and the bottom of a photo as points, in the phone's app (#5634; the web's way — photoBar.ts). No new native part: the two strips are cut by
  * expo-image-manipulator, saved as PNG (nothing is lost) in the app's own cache, read back (canvas/pngPixels.ts) and the files removed at once — a client's house
- * does not stay behind, also when a step fails or the photo is no longer wanted. Nothing is sent anywhere.
+ * does not stay behind, also when the reading fails or the photo is no longer wanted (one the phone did not finish writing — the sweep of data/localFiles.ts). Nothing is sent anywhere.
  */
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";

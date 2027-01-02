@@ -86,7 +86,7 @@ it("works in small steps: no step is the whole search", () => {
   const g = findScaleBar(new Pic().bar(60, 460, 1540).strips());
   let n = 0;
   while (!g.next().done) n++;
-  expect(n).toBeGreaterThan(50);
+  expect(n).toBeGreaterThan(700); // 2 × 400 rows, each read and then searched: a pause every other one (#5634)
 });
 
 describe("the bar found is brought near (canvas/sidePeek.ts)", () => {

@@ -2,14 +2,14 @@
  * The points of a PNG, for the phone's app (#5634): it has no canvas to read a picture's pixels from, but it can save one as PNG — and that file is read here.
  * Pure: bytes in, RGBA out, a few milliseconds at a time; the packed part is opened by `fflate`. Only what a phone writes: 8 or 16 bits a channel (16 — a photo of
  * wide colours on an iPhone; the finer half is left out), grey or colour, with or without the transparent part, never interlaced. Anything else, a file cut short
- * or broken throws: the caller's answer is then «no bar».
+ * throws: the caller's answer is then «no bar». Its check sums are not looked at: the app wrote the file a moment ago.
  */
-import { Unzlib } from "fflate";
+import { Unzlib } from "fflate/browser"; // the phone's own file of it, in the tests too
 
 /** bytes of the packed part opened between two pauses */
 const PACK = 16384;
 /** rows between two pauses */
-const PAUSE = 16;
+const PAUSE = 4;
 const SIGN = [137, 80, 78, 71, 13, 10, 26, 10];
 /** a PNG's kind of colour → how many numbers a point has */
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
