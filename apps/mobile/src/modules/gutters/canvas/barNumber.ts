@@ -52,7 +52,7 @@ function allShapes(): Shape[] {
 }
 
 /** as a map's number would have it: letters that are one shape when their size is not known */
-const SAME: Record<string, string> = { M: "м", T: "т", y: "у", Y: "у", o: "0", O: "0", о: "0" };
+const SAME: Record<string, string> = { M: "м", T: "т", y: "у", Y: "у", S: "s", o: "0", O: "0", о: "0" };
 
 function name(v: Float32Array, wide: number): { c: string; s: number; next: number } | null {
   even(v);
@@ -155,8 +155,9 @@ export function* readBar(strips: readonly Strip[], b: Bar): Generator<void, BarR
     if (!DIGIT.test(d.c)) continue;
     const h = tall(d);
     const row = all.filter((g) => g !== d && ("фуp".includes(g.c) ? g.y1 >= d.y1 && g.y1 - d.y1 <= h * 0.45 : Math.abs(g.y1 - d.y1) <= Math.max(1, h * 0.15)) && tall(g) >= h * 0.55 && tall(g) <= h * 1.6);
-    // another letter close before it: it is not the number's first
-    if (row.some((g) => g.x0 < d.x0 && d.x0 - g.x1 < h * (DIGIT.test(g.c) ? GAP.digit : GAP.letter))) continue;
+    // another digit close before it: it is not the number's first. A letter there is other words («Map100 ft», as Google itself sets them); had it been a digit
+    // taken for a letter, the rest would be no number of `ROUND` that maps write — 150, 120, 25 are none
+    if (row.some((g) => DIGIT.test(g.c) && g.x0 < d.x0 && d.x0 - g.x1 < h * GAP.digit)) continue;
     const word = [d];
     for (const g of row) {
       const last = word[word.length - 1]!, gap = g.x0 - last.x1, n = DIGIT.test(g.c);

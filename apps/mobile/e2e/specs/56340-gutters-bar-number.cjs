@@ -29,7 +29,11 @@ exports.run = async (h) => {
     await tid("plan-ruler-check").waitFor({ timeout: 15000 });
     await tid("plan-ruler-check-yes").click();
     await tid("bar-number").waitFor({ timeout: 8000 });
+    await p.waitForFunction(() => { for (let e = document.querySelector('[data-testid="bar-number"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false; return true; }, null, { timeout: 5000 });
   };
+  const S = () => p.getByTestId("draw-surface").boundingBox();
+  /** a place of the picture is on the screen, whole `px` clear of its edges */
+  const inSight = async (x, y, px = 4) => { const [a, b] = await where(x, y), s = await S(); return a >= s.x + px && a <= s.x + s.width - px && b >= s.y + px && b <= s.y + s.height - px; };
   const leftAt = async (x, y) => { const q = await tid("plan-ruler-end-a").boundingBox(), w = await where(x, y), w2 = await where(x + 2, y); return Math.hypot(q.x + q.width / 2 - w[0], q.y + q.height / 2 - w[1]) <= Math.hypot(w2[0] - w[0], w2[1] - w[1]); };
 
   await h.go("/company/modules/gutters");
@@ -61,7 +65,13 @@ exports.run = async (h) => {
   await waitFor(() => leftAt(TWO[0], TWO[2]), "the point is on the feet's tick");
   await tid("bar-number-unit-m").click();
   await waitFor(async () => (await number().inputValue()) === "5" && (await leftAt(TWO[3], TWO[2])), "metres: their own number, their own tick");
+  await waitFor(async () => (await inSight(172, 506)) && (await inSight(185, 474)), "both numbers are seen whole, the metres under the line too");
   await h.shot("2-metres");
+  await done().click();
+  await tid("bar-number").waitFor({ state: "detached", timeout: 5000 });
+  await waitFor(async () => Math.abs(((await row())?.underlay?.scale?.lengthIn ?? 0) - 5000 / 25.4) < 0.1, "read with its unit: one press, no question about the other one");
+  await open(TWO, both);
+  await tid("bar-number-unit-m").click();
   await number().fill("7");
   await tid("bar-number-unit-ft").click();
   await waitFor(async () => (await unit()) === "ft", "feet again");
@@ -70,5 +80,6 @@ exports.run = async (h) => {
   // [a digit not seen]
   await open(BAR, [{ text: "0 ft", x: 39, y: 483 }]);
   h.expect((await number().inputValue()) === "" && (await unit()) === null && (await done().isDisabled()), "not sure: the empty window of before");
+  await waitFor(() => inSight(39, 490), "the number to be written off the map is in sight");
   await h.shot("3-empty");
 };

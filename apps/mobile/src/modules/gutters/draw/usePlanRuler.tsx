@@ -80,7 +80,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [from, setFrom] = useState<{ ft: P; m: P; end: P; mPerFt: number } | null>(null);
   /** the numbers the program read beside the bar: they stand in the window, the person says «Готово» (#5634) */
   const [read, setRead] = useState<readonly BarRead[]>([]);
-  /** …and the one before the bar is brought in sight with it: what is said «Готово» to is seen */
+  /** the number before the bar is brought in sight with it — read, to be checked; not read, to be written off the map: where it begins */
   const from0 = useRef<P | null>(null);
   /** the points being put: the first one stands */
   const [first, setFirst] = useState<P | null>(null);
@@ -227,7 +227,9 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
       setRead(bar.read ?? []);
-      from0.current = (bar.side && photoPoint(u, bar.side)) ?? null;
+      // (not read: half the bar before it, where a map in a browser writes it; of two units both stand over and under the line)
+      const before = bar.side ?? (bar.read || bar.from || bar.last ? null : ([Math.max(0, bar.a[0] - (bar.b[0] - bar.a[0]) * 0.45), bar.a[1]] as const));
+      from0.current = (before && photoPoint(u, before)) ?? null;
       if (ft && m && bar.from) setFrom({ ft, m, end: b, mPerFt: bar.from.mPerFt });
     };
     void photoBar(uri, wanted).then(show);
@@ -264,7 +266,12 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     close();
     setFirst(a);
   };
-  const yes = () => { whole.current = line; if (line && read.length && from0.current) setSide({ a: from0.current, b: line.b }); setSure(true); };
+  const yes = () => { whole.current = line; if (line) setSide(besideBar(line)); setSure(true); };
+  /** the bar with its numbers: the one before it; of two units one stands over the line and one under it */
+  const besideBar = (l: { a: P; b: P }): { a: P; b: P } => {
+    const a = from0.current ?? l.a, h = from ? 0.2 : 0, [dx, dy] = [(l.b[0] - l.a[0]) * h, (l.b[1] - l.a[1]) * h];
+    return { a: [a[0] - dy, a[1] + dx], b: [l.b[0] + dy, l.b[1] - dx] };
+  };
   /** one step back: an end stays where it was; the first point is taken off — told where it stood */
   const back = (): P | null => {
     if (held !== null) { setHeld(null); return null; }

@@ -35,6 +35,7 @@ describe("the number is read", () => {
     expect(read(both("10 фт.", "5 м", 0.61))).toBe("10 ft + 5 m");
   });
   it("other words beside it do not join it", () => expect(read(words(before("20 m"), "2027", 300, 1934))).toBe("20 m"));
+  it("nor does one set close to it, as Google does", () => expect(read(over("p100 ft"))).toBe("100 ft"));
   it("where it begins is told: it is brought in sight with the bar", () => { const p = before("20 ft"), g = readBar(p.strips(), find(p)!); for (;;) { const r = g.next(); if (r.done) { expect(Math.abs(r.value[0]!.x - (490 - 5 * 22 * 0.68))).toBeLessThanOrEqual(3); break; } } });
   it("works in small steps", () => { const p = over("20 ft"), g = readBar(p.strips(), find(p)!); let n = 0; while (!g.next().done) n++; expect(n).toBeGreaterThan(40); });
 });
@@ -44,7 +45,7 @@ describe("not sure — none", () => {
   it("a digit cannot be seen: never the rest of the number", () => {
     for (const t of ["_0 ft", "1_0 ft", "10_ ft", "_00 m", "2_ m", "_ ft", "_0 фт."]) { expect(read(over(t))).toBe(""); expect(read(before(t))).toBe(""); }
   });
-  it("no unit, another unit, another word", () => { for (const t of ["20", "20 mm", "20 km", "20 fa", "A20 ft", "ft"]) expect(read(over(t))).toBe(""); });
+  it("no unit, another unit, another word", () => { for (const t of ["20", "20 mm", "20 km", "20 fa", "ft"]) expect(read(over(t))).toBe(""); });
   it("a number no map writes at its bar", () => { for (const t of ["47 ft", "120 ft", "08 m", "0 m", "90 m"]) expect(read(over(t))).toBe(""); });
   it("too far from the bar to be its own", () => { const p = edged(new Pic(945, 2048, LAWN), 38, 345, 1398); expect(read(words(p, "20 ft", 50, 1290))).toBe(""); expect(read(words(edged(new Pic(945, 2048, LAWN), 38, 345, 1398), "20 ft", 480, 1385))).toBe(""); });
   it("two different numbers; feet and metres that are not of one bar", () => {

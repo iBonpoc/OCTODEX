@@ -31,7 +31,9 @@ export function BarNumber({ last, read, first, other, doubt, stop, focusN, onUni
   const len = unit && barLength(text, unit);
   const wrong = !!unit && !!text.trim() && len === null;
   const [sure, setSure] = useState(""); // the unit put right by the button of the note: this number is not asked about again
-  const swap = unit && len && sure !== `${unit} ${text}` ? other(unit === "ft" ? len / 12 : len * 0.0254, unit) : null;
+  // what was read with its unit is not asked about: the two stand side by side on the map
+  const asRead = read.some((r) => r.unit === unit && text === String(r.n));
+  const swap = unit && len && !asRead && sure !== `${unit} ${text}` ? other(unit === "ft" ? len / 12 : len * 0.0254, unit) : null;
   const doubts = unit && len ? [swap?.text, doubt(len, UNIT[unit])].filter((x) => !!x) as string[] : [];
   const next = doubts.find((x) => !asked.includes(x));
   const odd = doubts.filter((x) => asked.includes(x)).pop();
