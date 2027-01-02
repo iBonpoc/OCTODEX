@@ -77,7 +77,7 @@ export const stepTestID = (s: ClientMainStep | null) => (s?.kind === "estimate" 
 export function ClientObject({ c, section, onSection, back }: { c: Customer; section: ClientSectionKey; onSection: (k: ClientSectionKey) => void; back: () => void }) {
   const store = useStore();
   const { db, role } = store;
-  const { t, tn, money, moneyWhole } = useI18n();
+  const { t, day, money, moneyWhole } = useI18n();
   const help = useHelp("client");
   const toast = useToast();
   const f = useClientFacts(c);
@@ -384,7 +384,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       testID="client-bar"
       // the one fact of what next, with the status tone's icon (a debt — warn, the rest — info)
       // a debt: the news is «Просрочен N дн» (bad) with the last reminder — not the «Сейчас» card's words again; the rest — the plain reason
-      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (mainStep?.reason && step?.kind !== "pay" ? { text: mainStep.reason, tone: "info" as const } : undefined)}
+      hint={payHint ?? (!mainStep && f.state === "noService" ? { text: t("card.hint.noService"), tone: "bad" as const } : null) ?? (step?.kind === "pay" ? (step.invoice.dueDate ? { text: `Оплатить до ${day(step.invoice.dueDate)}`, tone: "info" as const } : undefined) : mainStep?.reason ? { text: mainStep.reason, tone: "info" as const } : undefined)}
       side={cardSide({
         t,
         id: "client-contact",

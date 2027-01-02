@@ -779,7 +779,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : t("mod.gutters.view.empty");
   void reason; void pencil;
   const ready = action.kind === "open" && clientEst && estimateView(clientEst).d ? clientEst : undefined;
-  const step = !drawing.runs.length ? { label: "Начертить", onPress: edit, testID: "view-edit-main", hint: "Чертежа ещё нет", tone: "info" as const }
+  const step = !drawing.runs.length ? { label: "Начертить", onPress: edit, testID: "view-edit-main"}
     : !money$ ? undefined
     : action.kind === "needLead" ? { label: "Выбрать клиента", onPress: () => setLinkOpen(true), testID: "view-action-link", hint: "Без клиента сметы не сделать", tone: "info" as const }
     : action.kind === "make" ? { label: joinTo ? addToLabel(t, joinTo.number) : "Сделать смету", onPress: () => doEstimate(), testID: "view-action-make", hint: other ? `${other.number ?? "Смета"} — без этого чертежа` : "Чертёж готов", tone: "info" as const }
