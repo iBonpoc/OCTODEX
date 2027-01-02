@@ -27,6 +27,7 @@ import { InputWindow } from "./InputWindow";
 import { RulerEnds } from "./RulerEnds";
 import { QuickLength } from "./LengthBody";
 import { photoBar } from "./photoBar";
+import type { BarRead } from "../canvas/barNumber";
 import { usePeek } from "./usePeek";
 
 /** the canvas as this needs it: what is drawn now, and the one way to put a whole drawing with its history (saved at once) */
@@ -77,6 +78,10 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [last, setLast] = useState(false); // numbers stand all along the bar: the last one is asked
   /** the bar is feet and metres on one line: where each begins, their common end. Null — it has one unit */
   const [from, setFrom] = useState<{ ft: P; m: P; end: P; mPerFt: number } | null>(null);
+  /** the numbers the program read beside the bar: they stand in the window, the person says «Готово» (#5634) */
+  const [read, setRead] = useState<readonly BarRead[]>([]);
+  /** …and the one before the bar is brought in sight with it: what is said «Готово» to is seen */
+  const from0 = useRef<P | null>(null);
   /** the points being put: the first one stands */
   const [first, setFirst] = useState<P | null>(null);
   /** the ends of a found bar were looked at: «Да» — its number is asked */
@@ -194,8 +199,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   };
   /** the points say no scale: said while they stand so, the number and the points stay */
   const stop = asked && tooClose(plan, asked) ? { text: t("mod.gutters.plan.ruler.close"), label: t("mod.gutters.plan.ruler.again") } : null;
-  const close = () => { setLine(null); setFound(false); setSure(false); setHeld(null); setFrom(null); setKnown(null); setFirst(null); setSide(null); setFix(false); setBottom(0); };
-  const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFound(false); setSure(false); setHeld(null); setFrom(null); setFirst(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
+  const close = () => { setLine(null); setFound(false); setRead([]); setSure(false); setHeld(null); setFrom(null); setKnown(null); setFirst(null); setSide(null); setFix(false); setBottom(0); };
+  const drew = (a: P, b: P, lengthIn: number | null = null) => { setFix(false); setFound(false); setRead([]); setSure(false); setHeld(null); setFrom(null); setFirst(null); setKnown(lengthIn); setLine({ a, b }); setSide({ a, b }); };
   // another picture: its points are not this one's
   const pic = waits ? plan?.photoId : undefined;
   // (nor is anything found on it: its bar's ends on another photo would give that one a false scale — code review of PR 3)
@@ -221,6 +226,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       setFound(true);
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
+      setRead(bar.read ?? []);
+      from0.current = (bar.side && photoPoint(u, bar.side)) ?? null;
       if (ft && m && bar.from) setFrom({ ft, m, end: b, mPerFt: bar.from.mPerFt });
     };
     void photoBar(uri, wanted).then(show);
@@ -257,7 +264,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
     close();
     setFirst(a);
   };
-  const yes = () => { whole.current = line; setSure(true); };
+  const yes = () => { whole.current = line; if (line && read.length && from0.current) setSide({ a: from0.current, b: line.b }); setSure(true); };
   /** one step back: an end stays where it was; the first point is taken off — told where it stood */
   const back = (): P | null => {
     if (held !== null) { setHeld(null); return null; }
@@ -268,7 +275,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const window: ReactNode = (
     <InputWindow visible={!!run} onClose={cancel} scroll={false} testID="plan-ruler-window" over onBottom={setBottom} under={asked && canvas.view ? <RulerEnds a={asked.a} b={asked.b} view={canvas.view} size={canvas.size} turn={canvas.turn} loupe={loupe} onMove={(a, b) => setLine({ a, b })} onEnd={() => setFocusN((n) => n + 1)} /> : null}>
       {run && found ? (
-        <BarNumber last={last} other={other} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onDone={close} onCancel={cancel} onAgain={close} />
+        <BarNumber last={last} read={read} first={fmt === "ftin" || fmt === "in" ? "ft" : "m"} other={other} doubt={doubt} stop={stop} focusN={focusN} onUnit={(u) => { if (from) setLine((l) => l && { ...l, a: unitTick(l.a, from, u) }); }} onLength={enter} onDone={close} onCancel={cancel} onAgain={close} />
       ) : run ? (
         <QuickLength
           run={run}

@@ -1,7 +1,8 @@
 /**
  * The number beside a map's scale bar (#3557, DS §19а «Шкала карты на снимке») — asked when the program put the ruler's points on the bar. A map says «9 m»
  * or «30 ft»: the unit is the person's to say, none is taken for granted (9 metres entered as 9 feet make a house three times smaller), so «Готово» waits
- * for the unit and the number. A line drawn by hand has its own window (QuickLength).
+ * for the unit and the number. What the program read itself stands there already and is said in the same words (#5634, founder 01.01.2027: «оно пишет… и я
+ * нажимаю чисто окей. Если не распознало, то поле пустое»): nothing is taken without «Готово». A line drawn by hand has its own window (QuickLength).
  */
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -12,6 +13,7 @@ import { T } from "@/ui/primitives";
 import { FieldError } from "@/ui/requiredForm";
 import { StatusNote } from "@/ui/statusNote";
 import { RowView } from "@/ui/surfaces";
+import type { BarRead } from "../canvas/barNumber";
 import type { LenUnit } from "../canvas/format";
 import { barLength } from "./lenFields";
 
@@ -19,10 +21,11 @@ export type BarUnit = "ft" | "m";
 /** the drawing's own unit of each */
 const UNIT: Record<BarUnit, LenUnit> = { ft: "ftin", m: "m" };
 
-export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, onDone, onCancel, onAgain }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** the number may be the other unit's: said once, with that unit to press; the second «Готово» takes it as it is */ other: (n: number, unit: BarUnit) => { text: string; to: BarUnit } | null; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; /** the number is taken */ onDone: () => void; /** back to the ends of the bar */ onCancel: () => void; /** both points by hand */ onAgain: () => void }) {
+export function BarNumber({ last, read, first, other, doubt, stop, focusN, onUnit, onLength, onDone, onCancel, onAgain }: { /** numbers stand all along the bar (Apple Maps): the last one is its length */ last: boolean; /** what the program read beside the bar; empty — nothing it is sure of */ read: readonly BarRead[]; /** of two read — this unit's */ first: BarUnit; /** the number may be the other unit's: said once, with that unit to press; the second «Готово» takes it as it is */ other: (n: number, unit: BarUnit) => { text: string; to: BarUnit } | null; /** the length is not believable — what it makes, asked once; the second «Готово» takes it */ doubt: (lengthIn: number, unit: LenUnit) => string | null; /** the points are too near each other: said, «Готово» waits */ stop: { text: string; label: string } | null; /** grows — an end of the line let go: the number again */ focusN: number; /** the unit picked: on a bar of feet and metres the point goes to that one's tick */ onUnit: (unit: BarUnit) => void; onLength: (lengthIn: number, unit: LenUnit) => void; /** the number is taken */ onDone: () => void; /** back to the ends of the bar */ onCancel: () => void; /** both points by hand */ onAgain: () => void }) {
   const { t } = useI18n();
-  const [unit, setUnit] = useState<BarUnit | null>(null);
-  const [text, setText] = useState("");
+  const [seen] = useState(() => read.find((r) => r.unit === first) ?? read[0]);
+  const [unit, setUnit] = useState<BarUnit | null>(seen?.unit ?? null);
+  const [text, setText] = useState(seen ? String(seen.n) : "");
   const [focus, setFocus] = useState(0);
   const [asked, setAsked] = useState<readonly string[]>([]); // what was said once: the next «Готово» goes on
   const len = unit && barLength(text, unit);
@@ -40,7 +43,16 @@ export function BarNumber({ last, other, doubt, stop, focusN, onUnit, onLength, 
     onLength(len, UNIT[unit]);
     onDone();
   };
-  const pick = (u: BarUnit) => { setUnit(u); setAsked([]); onUnit(u); setFocus((n) => n + 1); };
+  const pick = (u: BarUnit) => {
+    // the number read for the unit before gives place to this one's; one put in by the person stays
+    const was = read.find((r) => r.unit === unit), now = read.find((r) => r.unit === u);
+    if (was && now && text === String(was.n)) setText(String(now.n));
+    setUnit(u);
+    setAsked([]);
+    onUnit(u);
+    if (!now) setFocus((n) => n + 1);
+  };
+  useEffect(() => { if (seen) onUnit(seen.unit); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once: the point goes to the read unit's tick
   // (before the unit is picked the map is looked at: no keyboard over it)
   useEffect(() => { if (focusN && unit) setFocus((n) => n + 1); }, [focusN]); // eslint-disable-line react-hooks/exhaustive-deps -- an end let go
   return (

@@ -1,0 +1,56 @@
+/**
+ * unit:gutterBarNumber — the number beside a map's scale bar read by the program (#5634, founder 01.01.2027: «если приложение распознало… оно пишет… Если не
+ * распознало, то поле пустое»). A wrong number makes a wrong house: whatever is not sure is none. The words are drawn here with the same shapes they are read by;
+ * on words of other fonts over live maps it was tried outside the repository (the numbers — in the PR).
+ */
+import { describe, expect, it } from "vitest";
+import { readBar } from "../src/modules/gutters/canvas/barNumber";
+import type { Bar } from "../src/modules/gutters/canvas/scaleBar";
+import { type C, DARK, edged, find, Pic, strip, two, WHITE, words } from "./gutterBarPics";
+
+const LAWN: C = [84, 98, 70];
+const read = (p: Pic, b: Bar | null = find(p)) => {
+  expect(b).not.toBeNull();
+  const g = readBar(p.strips(), b!);
+  for (;;) { const r = g.next(); if (r.done) return r.value.map((q) => `${q.n} ${q.unit}`).join(" + "); }
+};
+/** one unit, the number before the bar — Google Maps in a browser */
+const before = (text: string, o: Parameters<typeof words>[4] = {}, ground = LAWN) => { const p = new Pic(945, 2048, ground); return words(p.bar(500, 760, 1950), text, 490 - text.length * (o.tall ?? 22) * 0.68, 1934, o); };
+/** Google Earth's app: over the line, from its left end */
+const over = (text: string, o: Parameters<typeof words>[4] = {}, ground = LAWN) => words(edged(new Pic(945, 2048, ground), 38, 345, 1398), text, 50, 1350, o);
+/** Google Maps' app: feet over the line, metres under it */
+const both = (ft: string, m: string, part: number, o: Parameters<typeof words>[4] = {}) => words(words(two(600, Math.round(840 - 240 * part), 840, 1900, new Pic(945, 2048, LAWN)), ft, 750, 1862, o), m, 760, 1912, o);
+
+describe("the number is read", () => {
+  for (const [text, want] of [["20 ft", "20 ft"], ["100 ft", "100 ft"], ["5 m", "5 m"], ["10 м", "10 m"], ["50 фт.", "50 ft"], ["200 фут.", "200 ft"], ["20 pies", "20 ft"], ["1 m", "1 m"], ["30 m", "30 m"]] as const) it(`${text} — over the line and before it, in several fonts`, () => {
+    for (const font of [0, 3, 6]) { expect(read(over(text, { font }))).toBe(want); expect(read(before(text, { font }))).toBe(want); }
+  });
+  it("small and large", () => { for (const tall of [13, 17, 28, 34]) expect(read(words(edged(new Pic(945, 2048, LAWN), 38, 345, 1398), "20 ft", 50, 1374 - tall, { tall }))).toBe("20 ft"); });
+  it("white with a dark edge on a white roof; dark on a light map", () => {
+    expect(read(over("50 ft", {}, [246, 246, 244]))).toBe("50 ft");
+    expect(read(words(new Pic(945, 2048, [236, 234, 228], 2).bar(500, 760, 1950, { c: DARK, rim: WHITE }), "50 ft", 410, 1934, { c: [20, 20, 20], rim: null }))).toBe("50 ft");
+  });
+  it("feet and metres on one line: both", () => {
+    expect(read(both("20 ft", "5 m", 0.82))).toBe("20 ft + 5 m");
+    expect(read(both("10 фт.", "5 м", 0.61))).toBe("10 ft + 5 m");
+  });
+  it("other words beside it do not join it", () => expect(read(words(before("20 m"), "2027", 300, 1934))).toBe("20 m"));
+  it("where it begins is told: it is brought in sight with the bar", () => { const p = before("20 ft"), g = readBar(p.strips(), find(p)!); for (;;) { const r = g.next(); if (r.done) { expect(Math.abs(r.value[0]!.x - (490 - 5 * 22 * 0.68))).toBeLessThanOrEqual(3); break; } } });
+  it("works in small steps", () => { const p = over("20 ft"), g = readBar(p.strips(), find(p)!); let n = 0; while (!g.next().done) n++; expect(n).toBeGreaterThan(40); });
+});
+
+describe("not sure — none", () => {
+  it("no number there", () => expect(read(edged(new Pic(945, 2048, LAWN), 38, 345, 1398))).toBe(""));
+  it("a digit cannot be seen: never the rest of the number", () => {
+    for (const t of ["_0 ft", "1_0 ft", "10_ ft", "_00 m", "2_ m", "_ ft", "_0 фт."]) { expect(read(over(t))).toBe(""); expect(read(before(t))).toBe(""); }
+  });
+  it("no unit, another unit, another word", () => { for (const t of ["20", "20 mm", "20 km", "20 fa", "A20 ft", "ft"]) expect(read(over(t))).toBe(""); });
+  it("a number no map writes at its bar", () => { for (const t of ["47 ft", "120 ft", "08 m", "0 m", "90 m"]) expect(read(over(t))).toBe(""); });
+  it("too far from the bar to be its own", () => { const p = edged(new Pic(945, 2048, LAWN), 38, 345, 1398); expect(read(words(p, "20 ft", 50, 1290))).toBe(""); expect(read(words(edged(new Pic(945, 2048, LAWN), 38, 345, 1398), "20 ft", 480, 1385))).toBe(""); });
+  it("two different numbers; feet and metres that are not of one bar", () => {
+    expect(read(words(over("20 ft"), "50 ft", 200, 1350))).toBe("");
+    expect(read(both("20 ft", "2 m", 0.82))).toBe("");
+    expect(read(words(over("20 ft"), "5 m", 60, 1410))).toBe(""); // a bar of one unit has one number
+  });
+  it("Apple's row of numbers is not read", () => expect(read(words(strip(330, 80, 3, 128, new Pic(945, 2048, LAWN)), "75 ft", 540, 90))).toBe(""));
+});
