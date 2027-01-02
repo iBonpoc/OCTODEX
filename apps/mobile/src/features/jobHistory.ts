@@ -1,7 +1,7 @@
 /**
  * History of a job (docs/specs/13 §3.4 «История», 17-job §7.1): visits (cancelled ones with the reason), the signed
  * estimate, invoices and payments, status and assignment events, notes, calls and messages — newest first.
- * Filters: Всё · Действия · Заметки · Звонки. Amounts only for roles that see job money (canSeeProfit); the technician
+ * The phone's own view of it — without the network, in the demo (#5639: the server's feed is features/card/CardHistory). Amounts only for roles that see job money (canSeeProfit); the technician
  * sees the events of his job without sums. Private notes of others are left out.
  */
 import { isClientSigned } from "@/features/estimateStatus";
@@ -15,11 +15,10 @@ import { photoStageOf } from "@/features/checklist";
 import { onVisit } from "@/features/visitStatus";
 import { canSeeProfit } from "@/nav/roles";
 
-export type JobHistoryFilter = "all" | "action" | "note" | "call";
 export interface JobHistoryItem {
   id: string;
   at: string;
-  kind: Exclude<JobHistoryFilter, "all">;
+  kind: "action" | "note" | "call";
   icon: IconKey;
   title: DictKey;
   detail?: string;
@@ -66,8 +65,6 @@ export function jobHistory(db: D, jobId: string, role: Role): JobHistoryItem[] {
   }
   return out.filter((x) => !!x.at).sort((a, b) => b.at.localeCompare(a.at));
 }
-
-export const filterJobHistory = (items: JobHistoryItem[], f: JobHistoryFilter) => (f === "all" ? items : items.filter((x) => x.kind === f));
 
 /** the next visit of the job that is not finished yet (actions of the job go by it, 13 §3.4 п. 2) */
 export function nextOpenVisit(db: Pick<DB, "visits">, jobId: string): Visit | undefined {

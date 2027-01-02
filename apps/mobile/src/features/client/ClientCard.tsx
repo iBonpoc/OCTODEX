@@ -21,6 +21,7 @@ import type { Customer, CustomerStatus, Person, Property } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
 import { useHelp } from "@/features/help/useHelp";
 import { archiveOwes, canArchive, canServe, clientHistory, clientStatusChip, noLateCallsNow, statusChoices, tagLabel, tagsOf } from "@/features/clients";
+import { useFeedCount } from "@/features/card/useCardFeed";
 import { CallSheet, type CallPreset } from "@/features/comms/CallSheet";
 import { useDialThenAsk } from "@/features/comms/dial";
 import { MessageSheet, type MessagePreset } from "@/features/comms/MessageSheet";
@@ -339,11 +340,12 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
   const keys = clientSectionKeys(role, f.hasMoney);
   const current: ClientSectionKey = keys.includes(section) ? section : "overview";
   // #5644: how many are inside, on every tab that is a list (the row scrolls — five words need not be seen at once)
+  const logCount = useFeedCount("customer", c.id, clientHistory(db, c.id, role).length);
   const counts: Partial<Record<ClientSectionKey, number>> = {
     work: office ? r.jobs.length : f.visits.length,
     estimates: r.estimates.length,
     money: r.invoices.length,
-    log: clientHistory(db, c.id, role).length,
+    log: logCount,
   };
   const sections = useMemo(
     () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]), count: counts[k] })),

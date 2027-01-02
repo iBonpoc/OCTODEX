@@ -355,6 +355,8 @@ interface StoreCtx {
   unsentAll: number;
   /** #786 Ф-1б: the photos whose file still waits in my queue here (data/photoQueue.ts) — «Ждут отправки: N» */
   queuedPhotos: string[];
+  /** #5639: my notes still in the queue here — «ждёт отправки» in «История» */
+  waitingNotes: string[];
   /** #786 Ф-1б: of `unsentAll`, the photos (each once) — the sign-out window's «из них фото: K» */
   unsentPhotos: number;
   /** a write to the device was refused (full storage, A-02): «Не сохранено на устройстве» next to «Не отправлено: N» */
@@ -2623,6 +2625,7 @@ export function StoreProvider({
     () => (mode === "cloud" ? queuedPhotoIds(mineOf(outbox, who)) : demoQueuePhotoIds(queue)),
     [mode, outbox, who, queue],
   );
+  const waitingNotes = useMemo(() => (mode === "cloud" ? mineOf(outbox, who).flatMap((o) => (o.op.k === "note.add" ? [o.op.id] : [])) : []), [mode, outbox, who]);
 
   /** wave 6-2: the change and the op are pure (features/comms/contactEvents.ts); a call always has its outcome */
   const touchLead = (id: ID, t: LeadTouch): Undo => {
@@ -3066,6 +3069,7 @@ export function StoreProvider({
       queue: pendingQueue,
       unsentAll,
       queuedPhotos,
+      waitingNotes,
       unsentPhotos,
       notSavedOnDevice,
       syncError,
@@ -5147,7 +5151,7 @@ export function StoreProvider({
       resetDemo: () => (mode === "demo" ? mutate("demo.reset", () => makeSeed(appLangNow() ?? "en")) : NO_UNDO),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, syncNow, flush, auth.userId],
+    [db, mode, company, role, online, link, pendingQueue.length, unsentAll, queuedPhotos, waitingNotes, unsentPhotos, removedKey, notSavedOnDevice, outbox, rejected, sendingId, syncError, loading, mutate, undoTogether, setRole, setQueue, refresh, syncNow, flush, auth.userId],
   );
 
   // nothing is written while a state is not loaded: the screen only reads again (A-01)

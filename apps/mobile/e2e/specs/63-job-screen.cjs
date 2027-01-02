@@ -38,16 +38,14 @@ exports.run = async (h) => {
   await p.getByTestId("job-add-expense").locator("visible=true").first().waitFor({ timeout: 3000 });
   await h.shot("money");
 
-  // Заметки: add a note → it is under «Заметки», not under «Звонки»
+  // «История»: add a note → it stands in the one feed by days; no filter over it (#5639)
   await p.getByTestId("job-screen-sections-history").locator("visible=true").click();
-  await p.getByPlaceholder("Собака во дворе, где парковаться…").locator("visible=true").fill("Ключ у соседа");
+  await p.getByPlaceholder("Заметка: собака во дворе, где парковаться…").locator("visible=true").fill("Ключ у соседа");
   await p.getByRole("button", { name: "Добавить заметку", exact: true }).locator("visible=true").first().click();
-  await p.getByTestId("job-history-filter").locator("visible=true").first().getByRole("radio", { name: "Заметки", exact: true }).click(); // the list's lane (spec 56 wave 5а)
-  await h.expectText(/Заметка[\s\S]*Ключ у соседа/, "the note in the history under «Заметки»");
+  await p.getByTestId("job-history").locator("visible=true").first().filter({ hasText: "Ключ у соседа" }).waitFor({ timeout: 5000 });
   h.expect((await p.getByText("Ключ у соседа").locator("visible=true").count()) === 1, "the note is shown once (no second notes list)");
-  await p.getByTestId("job-history-filter").locator("visible=true").first().getByRole("radio", { name: "Звонки", exact: true }).click(); // the history filter is the list's lane (spec 56 wave 5а)
-  await h.expectText(/Событий пока нет/, "no calls on this job");
-  h.expect(!/Ключ у соседа/.test(await h.text()), "«Звонки» does not show notes");
+  await h.expectText(/Сегодня[\s\S]*Ключ у соседа[\s\S]*Заметка · /, "the note stands under «Сегодня», its kind and who under it");
+  h.expect((await p.getByTestId("job-history-filter").count()) === 0, "no filter over the history");
   await h.shot("history");
 
   // the technician: «К оплате», no profit; «Начать выезд» opens his visit

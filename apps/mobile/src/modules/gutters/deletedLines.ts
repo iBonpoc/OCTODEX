@@ -34,6 +34,10 @@ export type ModuleSection = NonNullable<EstimateDoc["options"][number]["sections
   pins?: unknown;
   /** #5314: the quantities typed by hand into such lines, by what the line was of (`settleLots`) */
   hq?: unknown;
+  /** #5624: the colour each gutter and downspout of the drawing was counted in at the last count, by its id (colourLines.ts) */
+  colours?: unknown;
+  /** …and a mark of each line of that count: a build that knows nothing of colours writes other lines and keeps both as they were — then they say nothing */
+  cw?: unknown;
   /** #5461: the parts rule and the company's counting settings this option's lines were last written with (`rulesMark`, estimateLink.ts) */
   rules?: unknown;
   /** #5457: this measurement takes the old system off (`n` — the line's name; `s` — always 1 now, a storey in version 18): the option has one line for all (removalLine.ts) */
@@ -106,6 +110,9 @@ const plainLines = (lines: readonly { source?: unknown }[], measurementId: strin
   lines.filter((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && typeof sourceOf(l)?.key === "string" && !Array.isArray(sourceOf(l)?.els));
 export const writtenMarks = (lines: readonly { source?: unknown }[], measurementId: string): string[] =>
   [...new Set(plainLines(lines, measurementId).map((l) => markOf(sourceOf(l)!.key as string, sourceOf(l)?.qty)))].slice(0, KEYS_MAX);
+/** #5624: the same of every line: whoever counted them last knew the colours */
+export const colourMarks = (lines: readonly { source?: unknown }[], measurementId: string): string[] =>
+  [...new Set(lines.filter((l) => ofMeasurement(l, measurementId) && !sourceOf(l)?.gone && typeof sourceOf(l)?.key === "string").map((l) => markOf(sourceOf(l)!.key as string, sourceOf(l)?.qty)))].slice(0, KEYS_MAX);
 /** another build wrote this measurement's lines since this one did (no marks at all — nothing to compare with: not known, so no) */
 export const writtenOver = (o: EstimateDoc["options"][number], measurementId: string): boolean => {
   const w = (sectionOf(o, measurementId) as { w?: unknown } | undefined)?.w;
@@ -145,5 +152,7 @@ export function deletedOf(o: EstimateDoc["options"][number], measurementId: stri
   const x = sectionOf(o, measurementId);
   const any = o.lines.some((l) => ofMeasurement(l, measurementId));
   const here = pinsIn(o.lines, measurementId);
-  return { keys, is: (k) => isDeleted(keys, k), gone: any && !writtenOver(stored, measurementId) ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
+  const cw = new Set(strings(x?.cw));
+  const colours = x?.colours && typeof x.colours === "object" && colourMarks(stored.lines, measurementId).every((m) => cw.has(m)) ? Object.fromEntries(Object.entries(x.colours).filter((e): e is [string, string] => typeof e[1] === "string")) : undefined;
+  return { ...(colours ? { colours } : {}), keys, is: (k) => isDeleted(keys, k), gone: any && !writtenOver(stored, measurementId) ? pinsOf(x).filter((p) => !here.some((h) => samePin(h, p))) : [], hq: any ? hqOf(x) : [] };
 }

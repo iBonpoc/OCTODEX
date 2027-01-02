@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { useIsFocused, usePreventRemove } from "expo-router";
 import { useI18n } from "@/i18n";
 import { UnsavedAskSheet } from "../unsavedAskSheet";
+import { sheetTakesBack } from "../sheetBackHold";
 import { guardOn, leaveNow } from "./leaveGuard";
 
 export function useLeaveGuard(o: {
@@ -26,7 +27,8 @@ export function useLeaveGuard(o: {
   const focused = useIsFocused();
   const lift = usePreventRemove(
     guardOn(o.dirty, focused, !!o.preview),
-    ({ repeat }) => {
+    ({ data, repeat }) => {
+      if (sheetTakesBack(data.action)) return; // #5674: the sheet over the form asks first
       setHeld(() => repeat);
       setLeave(true);
     },
