@@ -5,6 +5,7 @@
  * - search typed, list scrolled → «Клиенты» → back by the tab: the same words, the same place;
  * - opened another way (the «Главная» row «Должны»): clean — no words, at the top.
  */
+const { settle } = require("../settle.cjs");
 exports.moduleDemo = "on";
 
 exports.run = async (h) => {
@@ -60,6 +61,7 @@ exports.run = async (h) => {
     if (await toggle.count()) await toggle.first().click();
     await field().fill(words);
     await field().blur();
+    await settle(p); // the found rows are on the page: the list gets shorter under a scroll made before
     await scrollDown();
     const before = await top();
 

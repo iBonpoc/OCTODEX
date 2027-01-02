@@ -1,9 +1,9 @@
 /**
  * e2e 340 — the estimate line by the approved prototype (DS §8.3, spec 2026-11-12 §11.2.2, #1307 part «а»), every view,
  * by testID:
- * - «Кратко» by default: a folded row is its name and its sum, one line; «Подробно» adds «$10 × 3 ea» and the
- *   description; the choice survives a reload (the device keeps it);
- * - the open row: its head is the folded face (#2421), the trash on the right; ONE row «Кол-во · Ед. · Цена»; «Вид» is a list; the sum and the
+ * - «Подробно» by default (#5571): the name, the description, «$10.00 × 3 ea» and the sum; «Кратко» — one press of «⋯»;
+ *   the choice survives a reload (the device keeps it);
+ * - the open row: its head is «Свернуть», the trash on the right (#5571); ONE row «Цена · Единица · Кол-во»; «Вид» is a list; the sum and the
  *   panel's total change while typing, before the field is left;
  * - «abc» in the quantity: an error, the row stays open, another row does not open;
  * - «Удалить» of a folded row (its menu; v2 has no trash on it) and the trash of the open one: the line goes at once, «Вернуть» brings it back;
@@ -31,8 +31,8 @@ exports.run = async (h) => {
   // one row of numbers: the quantity, the unit and the price stand side by side
   const box = async (id) => (await vis(`[data-testid="${id}"]`).first().boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   const [q, u, pr] = [await box(`est-qty-${a}`), await box(`est-unit-${a}-button`), await box(`est-price-${a}`)];
-  h.expect(Math.abs(q.y - u.y) < 4 && Math.abs(u.y - pr.y) < 4 && q.x < u.x && u.x < pr.x, `«Кол-во · Ед. · Цена» in one row (${[q, u, pr].map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join(" / ")})`);
-  // the head (the folded face, #2421) on the left of the trash
+  h.expect(Math.abs(q.y - u.y) < 4 && Math.abs(u.y - pr.y) < 4 && pr.x < u.x && u.x < q.x, `«Цена · Единица · Кол-во» in one row (${[q, u, pr].map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join(" / ")})`);
+  // «Свернуть» on the left of the trash
   const [col, tr] = [await box(`est-collapse-${a}`), await box(`est-trash-${a}`)];
   h.expect(col.x < tr.x, "the head on the left, the trash on the right");
   // «Вид» is a list
@@ -44,23 +44,23 @@ exports.run = async (h) => {
   await line.fold(h);
   await line.addCustom(h, "Downspout (тестовые)", 50);
 
-  // «Кратко» by default (DS §12.12 №5): the name, «3 ea × $10.00» under it, the sum — not «Подробно»'s «$10.00 × 3 ea»; no cost
+  // «Подробно» by default (#5571): the name, «$10.00 × 3 ea», the sum; no cost
+  const times = async () => (await tid(`est-times-${a}`).innerText()).trim();
   const folded = await tid(`est-line-${a}`).innerText();
-  const briefTimes = await tid(`est-times-${a}`).innerText();
-  h.expect(/Gutter clean/.test(folded) && /\$30\.00\b/.test(folded) && /^3 ea × \$10\.00$/.test(briefTimes.trim()), `«Кратко»: the name, «3 ea × $10.00» and the sum (${folded.replace(/\n/g, " ")})`);
+  h.expect(/Gutter clean/.test(folded) && /\$30\.00\b/.test(folded) && /^\$10(\.00)? × 3 ea$/.test(await times()), `«Подробно»: the name, «$10.00 × 3 ea» and the sum (${folded.replace(/\n/g, " ")})`);
   h.expect(/Прибыль \$18\.00/.test(folded) && !/себестоим|\$4\.00\b/i.test(folded), "a folded row shows the profit (#5146), never the cost itself");
-  await h.shot("brief");
-
-  // «Подробно»: «$10.00 × 3 ea»; kept after a reload
-  // («⋯ → Позиции подробно», v2: an item of the header menu — a press flips «Кратко ↔ Подробно»)
-  await line.editorMenu(h, "est-row-view");
-  await p.waitForFunction((id) => /^\$10(\.00)? × 3 ea$/.test((document.querySelector(`[data-testid="est-times-${id}"]`)?.textContent || "").trim()), a, { timeout: 3000 });
-  h.expect(/^\$10(\.00)? × 3 ea$/.test((await tid(`est-times-${a}`).innerText()).trim()), "«Подробно»: the price × the quantity");
   await h.shot("full");
-  await p.waitForFunction(() => /full/.test(localStorage.getItem("octo.est.rowView.v1") || ""), null, { timeout: 3000 });
+
+  // «Кратко»: «3 ea × $10.00» («⋯ → Позиции подробно», v2: an item of the header menu — a press flips «Кратко ↔ Подробно»); the choice is the device's
+  const reads = (re) => p.waitForFunction(([id, src]) => new RegExp(src).test((document.querySelector(`[data-testid="est-times-${id}"]`)?.textContent || "").trim()), [a, re], { timeout: 3000 });
   await line.editorMenu(h, "est-row-view");
+  await reads("^3 ea × \\$10\\.00$");
+  h.expect(/\$30\.00\b/.test(await tid(`est-sum-${a}`).innerText()), "«Кратко»: the sum");
+  await h.shot("brief");
   await p.waitForFunction(() => /brief/.test(localStorage.getItem("octo.est.rowView.v1") || ""), null, { timeout: 3000 });
-  h.expect(/^3 ea × \$10\.00$/.test((await tid(`est-times-${a}`).innerText()).trim()), "«Кратко» again: «3 ea × $10.00», not «$10.00 × 3 ea»");
+  await line.editorMenu(h, "est-row-view");
+  await p.waitForFunction(() => /full/.test(localStorage.getItem("octo.est.rowView.v1") || ""), null, { timeout: 3000 });
+  await reads("^\\$10(\\.00)? × 3 ea$");
 
   // «abc» in the quantity: an error under the field, the row stays open, another does not open
   await tid(`est-line-${a}`).click();

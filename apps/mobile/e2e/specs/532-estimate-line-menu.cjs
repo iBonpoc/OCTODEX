@@ -59,9 +59,11 @@ exports.run = async (h) => {
   await vis(`[data-testid="est-trash-${ids[0]}"]`).waitFor({ timeout: 3000 });
   const z = await p.evaluate((i) => {
     const btn = document.querySelector(`[data-testid="est-trash-${i}"] [role="button"], [data-testid="est-trash-${i}"] button`);
-    const r = btn.getBoundingClientRect();
-    return [Math.round(r.width), Math.round(r.height)];
+    btn.scrollIntoView({ block: "center" });
+    const r = btn.getBoundingClientRect(), [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    // the plate is 32 (#5571), the zone around it 44: a press 21 away from its middle is its own
+    return [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => !btn.contains(document.elementFromPoint(x + dx, y + dy)));
   }, ids[0]);
-  h.expect(z[0] >= 44 && z[1] >= 44, `the trash zone is at least 44 × 44 (${z.join(" × ")})`);
+  h.expect(z.length === 0, `the trash zone is at least 44 × 44 (misses at ${JSON.stringify(z)})`);
   await h.shot("trash");
 };

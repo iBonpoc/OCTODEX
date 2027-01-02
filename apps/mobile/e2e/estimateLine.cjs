@@ -284,3 +284,12 @@ exports.made = async (h) => {
   }, null, { timeout: 8000 });
   return `/estimate/new?id=${new URL(h.page.url()).searchParams.get("id")}`;
 };
+
+/** the line is hidden from the client (or, `away` false, seen): folded — the dashes around it; open (#5571: the yellow frame, no dashes) — its eye says «Видно клиенту» */
+exports.hidden = (h, id, away = true, timeout = 4000) =>
+  h.page.waitForFunction(([x, want]) => {
+    const on = (sel) => [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
+    if (!on(`[data-testid="est-line-${x}"]`)) return false;
+    const eye = on(`[data-testid="est-eye-${x}"] [role="button"], [data-testid="est-eye-${x}"] button`);
+    return (!!on(`[data-testid="sort-frame-l:${x}"]`) || eye?.getAttribute("aria-label") === "Видно клиенту") === want;
+  }, [id, away], { timeout });

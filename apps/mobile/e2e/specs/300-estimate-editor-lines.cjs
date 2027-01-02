@@ -34,7 +34,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").press(h, "new");
   await waitCount('[data-testid^="est-name-"]:not([data-testid$="-label"]):not([data-testid$="-frame"])', 1, "one open row: one name field");
   const folded = await rows().first().innerText();
-  h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: «Кратко» — its name and sum (${folded.replace(/\n/g, " ")})`);
+  h.expect(/Gutter/.test(folded) && /\$30\.00/.test(folded), `the first row folded: its name and sum (${folded.replace(/\n/g, " ")})`);
 
   // a wrong quantity keeps the row open: the error, the other row does not open
   await vis('[data-testid^="est-name-"]').first().locator("textarea").fill("Hanger");

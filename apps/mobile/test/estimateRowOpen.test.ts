@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { component, space } from "@octo/design-tokens";
-import { kindWidth, openClip } from "../src/features/estimate/rowOpen";
+import { openClip } from "../src/features/estimate/rowOpen";
 
 // #2421 / #2426: the open line's fields come out by height under its folded face (rule 27 (а): the math of the animation)
 describe("openClip — the fields open by height", () => {
@@ -24,8 +23,4 @@ describe("openClip — the fields open by height", () => {
   it("both keys every time (a native animated style keeps a dropped key)", () => {
     for (const g of [0, 0.3, 1]) expect(Object.keys(openClip(g, 120)).sort()).toEqual(["height", "overflow"]);
   });
-});
-
-describe("kindWidth — one grid for the two rows", () => {
-  it("«Вид» is «Кол-во» + the gap + «Ед.»", () => expect(kindWidth()).toBe(component.estRow.qty + space[2] + component.estRow.unit));
 });

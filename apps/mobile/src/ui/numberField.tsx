@@ -43,7 +43,7 @@ type Common = {
   /** the bar's «‹» and «›» and Enter on the web: the neighbours in the form; none — the arrow is off */
   onPrev?: () => void;
   onNext?: () => void;
-  /** #4590 (DS §8.2а): the word on the iOS bar's right instead of «Готово», doing `onNext` — the estimate line's price only
+  /** #4590 (DS §8.2а): the word on the iOS bar's right instead of «Готово», doing `onNext` — the estimate line's quantity (a new line) and its price (the walk over what is not filled) only
    *  («Новая строка»: the number pad has no return key); every other field keeps «Готово» */
   nextLabel?: string;
   autoFocus?: boolean;

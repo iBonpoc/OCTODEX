@@ -119,7 +119,7 @@ export function FieldsSection() {
         </View>
         {/* #5146 (DS §11 п.2а): a field that waits for a number — the warn frame and the triangle, gone with the first digit */}
         <T v="caption" tone="mut">{t("ds.fields.attention")}</T>
-        <NumberField kind="money" zeroEmpty label={t("est.row.price")} unitWord={t("ds.fields.moneyWord")} cents={ask} onChange={setAsk} attention={ask === 0 ? t("est5146.askPrice") : undefined} testID="showcase-num-attention" />
+        <NumberField kind="money" bare zeroEmpty label={t("est.row.price")} cents={ask} onChange={setAsk} attention={ask === 0 ? t("est5146.askPrice") : undefined} testID="showcase-num-attention" />
         <NumberField kind="percent" label={t("ds.fields.percent")} unitWord={t("ds.fields.pctWord")} bps={bps} onChange={setBps} testID="showcase-num-percent" />
         <View testID="showcase-num-percent-value">
           <T v="caption" tone="mut">{t("ds.fields.value", { v: `${formatBps(bps)} %` })}</T>
