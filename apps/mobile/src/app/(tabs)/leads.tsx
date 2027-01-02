@@ -6,6 +6,7 @@ import { ListPanel } from "@/ui/listPanel";
 import { LeadObject, leadSectionOf, type LeadSectionKey } from "@/features/lead/LeadCard";
 import { shortAddress } from "@/features/shortAddress";
 import { useStore } from "@/data/store";
+import { useOpenContact } from "@/features/comms/useOpenContact";
 import { usePersistentState } from "@/data/persist";
 import type { Lead } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -128,11 +129,15 @@ function LeadsList() {
           { key: "work", title: t("card.group.inWork"), help: helpWork, rows: list.filter((l) => !urgent(l)) },
         ].map((g) => ({ ...g, count: g.rows.length }));
 
-  const call = (l: Lead) => dial(cleanPhone(l.phone), () => setCalling(l));
+  const { note } = useOpenContact();
+  // #5646: only the opening is written — the question stays on the lead's card
+  const call = (l: Lead) => {
+    store.openContact(l.id, "call");
+    dial(cleanPhone(l.phone), () => setCalling(l));
+  };
   const sms = (l: Lead) => {
     const href = smsHref(l.phone);
-    if (href) Linking.openURL(href).catch(() => {});
-    store.touchLead(l.id, "sms");
+    if (href) note(l.id, "sms", () => Linking.openURL(href));
   };
   const row = (l: Lead) => {
     const turn = leadTurn(db, l, settings);

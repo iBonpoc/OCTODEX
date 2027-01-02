@@ -34,6 +34,8 @@ import { useToast } from "@/ui/overlays";
 import type { IconKey } from "@/ui/primitives";
 import type { CreateAction, IconAction } from "@/ui/templates/types";
 import { waitParams } from "./shortTime";
+import { colleagueOpen, pendingOpen } from "./comms/openAsk";
+import { useOpenContact } from "./comms/useOpenContact";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -43,11 +45,24 @@ export function useAttentionVerbs() {
   const toast = useToast();
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
+  const contact = useOpenContact();
+  const askedOf = (it: AttentionItem) => {
+    const l = db.leads.find((x) => x.id === it.refId);
+    return l ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
+  };
   /** the verb of a reason, only where an action already exists; otherwise the row itself opens the record */
   const verb = (it: AttentionItem): { label: string; onPress: () => void } | undefined => {
     switch (it.kind) {
       case "lead":
         return { label: t("inbox.reply"), onPress: () => setReply(it.refId) };
+      case "leadAsk": {
+        // #5646: my own opening is confirmed here; a colleague's is theirs — I may only write myself
+        const o = askedOf(it);
+        if (!o || o.memberId !== db.me) return { label: t("inbox.reply"), onPress: () => setReply(it.refId) };
+        if (o.channel !== "call") return { label: t(o.channel === "marketplace" ? "c5646.answeredIn" : "c5646.sent"), onPress: () => contact.confirm(o) };
+        // «Да, поговорили» — then «Что дальше?» on the lead, as the window of a call does
+        return { label: t("lead.call.yes"), onPress: () => { contact.confirm(o, "answered"); router.push(`/lead/${it.refId}?next=1`); } };
+      }
       case "unassigned":
         return { label: t("triage.assign"), onPress: () => setAssign(it.refId) };
       case "schedule":
@@ -89,12 +104,13 @@ export function useAttentionVerbs() {
       <AssignSheet visitId={assign} onClose={() => setAssign(null)} />
     </>
   );
-  return { verb, sheets };
+  return { verb, sheets, askedOf, confirm: contact.confirm, reply: setReply };
 }
 
 /** the icon of a reason's verb on a 56 row (П6: an icon with its words for VoiceOver, the words also in the row's line) */
 const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
   lead: "reply",
+  leadAsk: "check",
   unassigned: "userCheck",
   schedule: "calendar",
   visitNoShow: "calendar",

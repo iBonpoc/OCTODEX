@@ -2,7 +2,7 @@
  * e2e 5142 — a lead never says «отправлено» when the SMS only opened, or did not open (#5142):
  * A) «Ответить»: the SMS does not open — the sheet stays with the reason and «Копировать текст», nothing is logged;
  * B) it opens — «проверьте, что ушло», never «отправлен»;
- * C) «Напомнить про смету» opens the same window first: closed or not opened — nothing is marked; opened — marked.
+ * C) «Напомнить про смету» opens the same window first: closed, not opened or only opened — nothing is marked (#5646).
  */
 const DB_KEY = "octo.db.v5";
 const L = "l5";
@@ -44,7 +44,9 @@ exports.run = async (h) => {
   await p.getByText("проверьте, что ушло").first().waitFor({ timeout: 5000 });
   h.expect(/sms:/.test(await p.evaluate(() => window.__opened.join(" "))), "the SMS opened");
   h.expect(!/Напоминание отправлено|Ответ отправлен/.test(await screen()), "never «sent»"); // i18n-old: ok
-  await p.waitForFunction(([k, id]) => !!JSON.parse(localStorage.getItem(k)).db.leads.find((l) => l.id === id).remindedAt, [DB_KEY, L], { timeout: 5000 });
+  // #5646: opened is not sent — the opening keeps that it was a reminder, nothing is marked until it is confirmed
+  await p.waitForFunction(([k, id]) => (JSON.parse(localStorage.getItem(k)).db.leadOpens ?? []).some((o) => o.leadId === id && o.remind), [DB_KEY, L], { timeout: 5000 });
+  h.expect(!(await lead()).remindedAt, "not marked as reminded by the opening alone");
   await h.shot("opened");
 
   // A) + B) «Ответить»

@@ -5,7 +5,7 @@
  * A card: the status with its term; under it the name, «адрес или сумма» and ONE verb 44 (yellow only on the first). The card
  * opens the record; under a bigger system text (or a narrow column) the button stands under the name.
  */
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { component, rhythm, space, type StatusName } from "@octo/design-tokens";
 import { Button } from "./controls";
@@ -31,6 +31,10 @@ export interface QueueItem {
   a11y: string;
   onPress: () => void;
   main: { label: string; onPress: () => void; a11y?: string; testID?: string };
+  /** #5646: a question over the line («Отправили SMS?») — the words stand above the buttons */
+  ask?: string;
+  /** #5646: the quiet answer beside the main one; it gets where it stands (a menu opens by it) */
+  second?: { label: string; onPress: (at: { x: number; y: number; w: number; h: number }) => void; a11y?: string; testID?: string };
 }
 
 /** how many records the strip holds before «Все N»; the desktop's grid holds one less */
@@ -44,8 +48,10 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
   const { c } = useTheme();
   const scale = useFontScale();
   const [measured, setMeasured] = useState<number>();
-  const stacked = scale >= BIG_TEXT || (width ?? measured ?? component.actionStrip.w) < component.actionStrip.w;
-  const { urgent, main } = item;
+  const stacked = !!item.ask || !!item.second || scale >= BIG_TEXT || (width ?? measured ?? component.actionStrip.w) < component.actionStrip.w;
+  const { urgent, main, second } = item;
+  const secondRef = useRef<ComponentRef<typeof View>>(null);
+  const verb = <Button size="bar" full={!!second} variant={primary ? "primary" : "secondary"} label={main.label} accessibilityLabel={main.a11y} onPress={main.onPress} testID={main.testID} />;
   return (
     <View testID={testID} style={width ? { width } : { flex: 1, minWidth: 0 }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
       <Card
@@ -69,11 +75,26 @@ function ActionCard({ item, width, primary, of, testID }: { item: QueueItem; wid
               <T v="body" w="semibold" numberOfLines={1}>
                 {item.name}
               </T>
+              {item.ask ? (
+                <T v="body" w="semibold" numberOfLines={2}>
+                  {item.ask}
+                </T>
+              ) : null}
               <T v="caption" tone="mut" numberOfLines={item.lineLines ?? 1}>
                 {item.line ?? "\u00a0"}
               </T>
             </View>
-            <Button size="bar" variant={primary ? "primary" : "secondary"} label={main.label} accessibilityLabel={main.a11y} onPress={main.onPress} testID={main.testID} />
+            {second ? (
+              // DS §7.3: the quiet one left, the confirming one right, equal halves
+              <View pointerEvents="box-none" style={{ flexDirection: "row", gap: space[2] }}>
+                <View ref={secondRef} collapsable={false} style={{ flex: 1 }}>
+                  <Button size="bar" full variant="secondary" label={second.label} accessibilityLabel={second.a11y} onPress={() => secondRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => second.onPress({ x, y, w, h }))} testID={second.testID} />
+                </View>
+                <View style={{ flex: 1 }}>{verb}</View>
+              </View>
+            ) : (
+              verb
+            )}
           </View>
         </View>
       </Card>

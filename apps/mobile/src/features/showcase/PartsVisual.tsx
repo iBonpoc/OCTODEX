@@ -158,11 +158,13 @@ export function PartsVisual() {
       <QueueCard
         testID="showcase-vis-queue"
         title={t("ds.tpl.attention")}
-        all={{ label: t("home5124.allUrgent", { n: 2, u: 1 }), onPress: said(t("ds.tpl.all")) }}
-        more={t("home5124.all", { n: 2 })}
+        all={{ label: t("home5124.allUrgent", { n: 3, u: 2 }), onPress: said(t("ds.tpl.all")) }}
+        more={t("home5124.all", { n: 3 })}
         of={(i, n) => t("triage.of", { i, n })}
         items={[
           { id: "a", urgent: "bad", status: { status: "bad", label: t("st.overdue") }, name: "David Kim", line: "Kitchen faucet", a11y: "David Kim", onPress: said(t("ds.tpl.all")), main: { label: t("inbox.reply"), onPress: said(t("inbox.reply")), testID: "showcase-vis-queue-reply" } },
+          // #5646: a card with a question — two equal answers under the words
+          { id: "c", urgent: "warn", status: { status: "warn", label: t("c5646.chip") }, name: "Kevin Brooks", ask: t("c5646.ask.sms", { source: "" }), line: t("c5646.opened.sms", { when: t("c5646.at", { time: "2:14 PM" }), source: "" }), lineLines: 2, a11y: "Kevin Brooks", onPress: said(t("ds.tpl.all")), second: { label: t("triage.later"), onPress: said(t("triage.later")), testID: "showcase-vis-queue-later" }, main: { label: t("c5646.sent"), onPress: said(t("c5646.sent")), testID: "showcase-vis-queue-sent" } },
           { id: "b", status: { status: "bad", label: t("st.overdue") }, name: "Linda Alvarez", line: "$412", a11y: "Linda Alvarez", onPress: said(t("ds.tpl.all")), main: { label: t("triage.remind"), onPress: said(t("triage.remind")), testID: "showcase-vis-queue-remind" } },
         ]}
       />

@@ -98,15 +98,13 @@ exports.run = async (h) => {
   let angela = await lead("Angela Rossi");
   const c0 = (await h.db()).customers.length;
   await h.go(`/lead/${angela.id}`);
-  // closing "did you get through?" without an answer still counts the call as an attempt
+  // #5646: closing «Дозвонились?» without an answer writes nothing about the call — only that the window was opened
   await tid("lead-call").click();
   await h.sheet().getByRole("button", { name: "Не ответил" }).waitFor();
   await pressEscUntilClosed(p);
-  // the store saves a moment later: wait for the attempt itself (before: a fixed 500 ms, and «Не ответил» pressed when
-  // the Esc was lost — that hid whether Esc counts)
-  const counted = await waited(p.waitForFunction((id) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.leads ?? []).some((x) => x.id === id && (x.callAttempts ?? 0) >= 1), angela.id, { timeout: 4000 }));
+  const noted = await waited(p.waitForFunction((id) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.leadOpens ?? []).some((x) => x.leadId === id && x.channel === "call"), angela.id, { timeout: 4000 }));
   angela = await lead("Angela Rossi");
-  h.expect(counted && angela.status === "new", "a dismissed call is an attempt, not lost");
+  h.expect(noted && angela.status === "new" && (angela.callAttempts ?? 0) === 0, "a dismissed call is only an opening, not an attempt");
   const bookAngela = async () => {
     await objCreate(p, "lead-screen", "lead-create-book");
     await h.sheet().getByRole("button", { name: "Записать на оценку" }).last().click(); await p.waitForTimeout(500);

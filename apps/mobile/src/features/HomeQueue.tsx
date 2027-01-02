@@ -13,6 +13,11 @@ import type { TemplateHelp } from "@/ui/templates/types";
 import { attentionHref, type AttentionItem } from "./attention";
 import { remindHref } from "./attentionRemind";
 import { useAttentionVerbs, useEnRoute } from "./AttentionCards";
+import { openWords, type OpenFormat } from "./comms/openWords";
+import { useLater } from "./later";
+import { sameDayIn } from "./schedule";
+import { companyTz } from "./scheduleSettings";
+import { sourceName } from "./leads";
 import { subjectOf, withoutName } from "./attentionPeople";
 import { remindedToday } from "./invoiceRemind";
 import { isAssigned } from "./schedule";
@@ -25,6 +30,7 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
   deposit: "home5124.kind.deposit",
   creditNote: "home5124.kind.money",
   lead: "home5124.kind.lead",
+  leadAsk: "home5124.kind.lead",
   leadIdle: "home5124.kind.lead",
   leadNoStep: "home5124.kind.lead",
   leadBack: "home5124.kind.lead",
@@ -47,8 +53,11 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
 
 export function useHomeQueue(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, monthDay, day, moneyWhole } = useI18n();
-  const { verb, sheets } = useAttentionVerbs();
+  const { t, monthDay, day, time, moneyWhole } = useI18n();
+  const tz = companyTz(db.company);
+  const words: OpenFormat = { t: t as OpenFormat["t"], time, day, today: (at) => sameDayIn(Date.parse(at), Date.now(), tz) };
+  const { verb, sheets, askedOf, confirm, reply } = useAttentionVerbs();
+  const { openLater, later } = useLater();
   // my own late visit: «В пути», never «call the client» over my own step (#4894)
   const mineLate = items.find((x) => x.kind === "late" && db.visits.some((v) => v.id === x.refId && v.step === "scheduled" && isAssigned(v, db.me)));
   const enRoute = useEnRoute(db.visits.find((v) => v.id === mineLate?.refId));
@@ -93,21 +102,44 @@ export function useHomeQueue(items: AttentionItem[]) {
     step ??= { label: t("lead.open"), onPress: open };
     const kind = t(it.kind === "rejected" ? "home5124.kind.rejected" : (KIND_WORD[it.kind] ?? "home5124.kind.other"));
     // #5632: a line that names the document goes before the sum
-    return { name, kind, chip, line: note ?? (it.label.startsWith("c5632.") ? why : address ?? amount ?? why), step, open };
+    let line = note ?? (it.label.startsWith("c5632.") ? why : address ?? amount ?? why);
+    // #5646: the question of an opening; the quiet answer beside the main one
+    let ask: string | undefined;
+    let second: QueueItem["second"];
+    if (it.kind === "leadAsk") {
+      const o = askedOf(it);
+      if (o) {
+        const w = openWords(words, db, o, db.me, sourceName(db, db.leads.find((l) => l.id === it.refId)?.sourceId));
+        ({ ask, line } = w);
+        if (o.memberId === db.me) {
+          if (o.channel === "call") second = { label: t("lead.call.no"), onPress: () => confirm(o, "no_answer"), a11y: `${t("lead.call.no")} ${name}`, testID: "home-ask-second" };
+          // «Позже» is the office's (the server keeps it for the company); a tech writes again
+          else if (role !== "tech") second = { label: t("triage.later"), onPress: (at) => openLater(it.id, at), a11y: `${t("triage.later")} ${name}`, testID: "home-ask-second" };
+          else second = { label: t("inbox.reply"), onPress: () => reply(it.refId), a11y: `${t("inbox.reply")} ${name}`, testID: "home-ask-second" };
+        }
+      }
+    } else if (it.kind === "lead") {
+      // #5646: «Не ответил» keeps the lead here — the card says the call was made
+      const last = db.activities.filter((a) => a.subjectType === "lead" && a.subjectId === it.refId && (a.direction === "in" || a.kind === "call")).sort((a, b) => b.at.localeCompare(a.at))[0];
+      if (last && last.direction !== "in" && (last.meta?.outcome === "no_answer" || last.meta?.outcome === "voicemail")) line = t("c5646.noAnswer", { time: words.today(last.at) ? time(last.at) : `${day(last.at)} ${time(last.at)}` });
+    }
+    return { name, kind, chip, line, ask, second, step, open };
   };
 
   const list = items.map((it) => ({ it, ...view(it) }));
   // DS §12.12 «Рамка срочности»: only a waiting lead and a late visit
-  const urgency = (it: AttentionItem) => (it.kind === "late" ? ("warn" as const) : it.kind === "lead" ? (it.status === "bad" ? ("bad" as const) : ("warn" as const)) : undefined);
+  const urgency = (it: AttentionItem) => (it.kind === "late" ? ("warn" as const) : it.kind === "lead" || (it.kind === "leadAsk" && it.chip === "inbox.waiting") ? (it.status === "bad" ? ("bad" as const) : ("warn" as const)) : undefined);
   const queue: QueueItem[] = list.map((x) => ({
     id: x.it.id,
     urgent: urgency(x.it),
     // one level — one colour: the word takes the frame's tone
     status: { status: urgency(x.it) ?? x.it.status, label: x.chip },
+    ask: x.ask,
+    second: x.second,
     name: x.name,
     line: x.line,
-    ...((x.it.label === "c5632.att.next" || x.it.chip === "c5632.chip.estimate" || x.it.chip === "c5632.chip.update") ? { lineLines: 2 as const } : {}),
-    a11y: [x.kind, x.name, x.chip].join(", "),
+    ...((x.it.kind === "leadAsk" || x.it.label === "c5632.att.next" || x.it.chip === "c5632.chip.estimate" || x.it.chip === "c5632.chip.update") ? { lineLines: 2 as const } : {}),
+    a11y: [x.kind, x.name, x.chip, ...(x.ask ? [x.ask] : [])].join(", "),
     onPress: x.open,
     main: { label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: "home-main-verb" },
   }));
@@ -119,6 +151,7 @@ export function useHomeQueue(items: AttentionItem[]) {
       <>
         {sheets}
         {enRoute.sheet}
+        {later}
       </>
     ),
   };
