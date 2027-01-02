@@ -187,3 +187,75 @@ describe("Thumbtack's webhook (#5582)", () => {
     expect([u, `${u}/`, `${u}/abc`, `${u}?t=gxk_1`, `${u}/a/${KEY}`, `${u}?u=/lead-intake/${KEY}`, `https://x.supabase.co/other/${KEY}`].map(pathKey)).toEqual(["", "", "", "", "", "", ""]);
   });
 });
+
+describe("what the request says beside the fields (#5633, spec 94)", () => {
+  const said = { proposedTimes: [{ start: "2027-01-09T16:00:00Z", end: "2027-01-09T19:00:00Z" }], booking: { start: "2027-01-09T17:00:00Z", duration: 60 }, travelPreferences: ["ProviderTravelToCustomer"] };
+  function hook(body: unknown, o: { add?: (n: number) => Promise<number>; wait?: () => Promise<void>; status?: string; url?: string; key?: string; header?: string } = {}) {
+    const did: string[] = [], calls: IntakeCall[] = [], logs: string[] = [], kept: [string, string][] = [];
+    let adds = 0;
+    const h: Record<string, string> = { ...(o.url ? {} : { authorization: `Bearer ${KEY}` }), ...(o.header ? { "x-photos-key": o.header } : {}) };
+    const req: Req = { method: "POST", url: o.url ?? "https://x.supabase.co/functions/v1/lead-intake", header: (n) => h[n.toLowerCase()] ?? null, text: async () => JSON.stringify(body) };
+    const d = {
+      submit: async (c: IntakeCall) => (calls.push(c), did.push("lead"), { status: o.status ?? "accepted", event_id: "ev1" }), signal: async () => ({ status: "ok" }),
+      addPhotos: async (e: string, urls: string[]) => (did.push(`add ${e} ${urls.length}`), (o.add ?? (async () => urls.length))(++adds)),
+      copyPhotos: async (e: string | null) => void did.push(`copy ${e}`), keep: async (_: string, kind: string, raw: string) => void kept.push([kind, raw]), photosKey: o.key ?? null,
+      formInfo: async () => ({}), verifyCaptcha: null, sha256: async (s: string) => sha(s), hmac: null, allowedOrigin: () => false, ipHeaders: [], now: () => 0,
+      wait: o.wait ?? (() => new Promise<void>(() => {})), log: (m: string) => logs.push(m),
+    } as unknown as IntakeDeps;
+    return handleIntake(req, d).then((res) => ({ res, did, calls, logs, kept }));
+  }
+  it("С1: the answers, the times and the booking go apart from the fields; the photos are copied after the answer", async () => {
+    const { res, did, calls, kept } = await hook(lead({}, said));
+    expect(calls[0].checks.details).toEqual({
+      text: "Need new gutters before the rain.", answers: [{ q: "How many stories?", a: "1 story" }, { q: "Remove old gutters", a: "Yes" }],
+      times: said.proposedTimes, booking: { start: "2027-01-09T17:00:00Z", minutes: "60" }, travel: ["ProviderTravelToCustomer"],
+      access_code: "1234567", asked_at: "2027-01-01T20:00:00Z", photos: 2, cut: 0,
+    });
+    expect(JSON.stringify(calls[0].payload)).not.toContain("1234567");
+    expect(res.status).toBe(200);
+    expect(did).toEqual(["lead", "add ev1 2"]); // nothing is copied yet
+    await res.after!();
+    expect(did).toEqual(["lead", "add ev1 2", "copy ev1"]);
+    expect(kept.map(([k]) => k)).toEqual(["lead"]);
+  });
+  it("С8: a link signed anew is the same request; another answer is not", async () => {
+    const hash = async (ask: Record<string, unknown>) => (await hook(lead({}, ask))).calls[0].payloadHash;
+    const at = (sig: string) => ({ attachments: [{ url: `https://cdn.thumbtack.com/1.jpg?sig=${sig}` }] });
+    expect(await hash(at("a"))).toBe(await hash(at("b")));
+    expect(await hash({ details: [{ question: "Q", answer: "1" }] })).not.toBe(await hash({ details: [{ question: "Q", answer: "2" }] }));
+  });
+  it("С2: too many answers, control characters and half an emoji: cut and counted, never refused here", async () => {
+    const { calls } = await hook(lead({}, { details: Array.from({ length: 55 }, () => ({ question: "q\u0000".repeat(5), answer: `\u0000${"x".repeat(499)}😀` })), proposedTimes: [{ start: "\u00002027", end: 5 }, null] }));
+    const x = calls[0].checks.details!;
+    expect([x.answers.length, x.cut, x.answers[0].a.length]).toEqual([40, 15, 499]);
+    expect(JSON.stringify(x)).not.toMatch(/\\u0000|\\ud83d"/);
+  });
+  it("the photos could not be written down: once more, then the lead is answered all the same", async () => {
+    const twice = await hook(lead({}, said), { add: async (n) => { if (n === 1) throw new Error("57014"); return 2; } });
+    expect([twice.res.status, twice.did.filter((x) => x.startsWith("add")).length, twice.logs.some((l) => /not written/.test(l))]).toEqual([200, 2, false]);
+    const late = await hook(lead({}, said), { add: () => new Promise(() => {}), wait: async () => {} });
+    expect(late.res.status).toBe(200);
+    expect(late.logs.join()).toContain("2 photos not written down");
+    expect(late.logs.join()).not.toContain("x.test/");
+  });
+  it("a copy of every event by a right key: a message, one not understood", async () => {
+    const msg = await hook({ event: { eventType: "MessageSentV4" }, data: { messageID: "1", text: "hi" } });
+    await msg.res.after!();
+    const odd = await hook({ event: { eventType: "NegotiationArchivedV9" }, data: { a: 1 } });
+    await odd.res.after!();
+    expect([msg.kept[0][0], odd.kept[0][0], odd.res.status]).toEqual(["message", "unknown", 422]);
+    expect((await hook(lead(), { status: "unknown" })).res).toEqual(expect.objectContaining({ status: 401 }));
+    expect((await hook(lead(), { status: "unknown" })).res.after).toBeUndefined();
+  });
+  it("С22: the schedule's door opens by its own key only", async () => {
+    const key = "k".repeat(40), url = "https://x.supabase.co/functions/v1/lead-intake/photos";
+    for (const o of [{ url }, { url, key }, { url, key, header: "k".repeat(39) }, { url, key, header: `${"k".repeat(39)}x` }, { url, header: "" }, { url, key: "short", header: "short" }]) {
+      const r = await hook({}, o);
+      expect([r.res.status, r.res.after, r.did]).toEqual([401, undefined, []]);
+    }
+    const ok = await hook({}, { url, key, header: key });
+    expect([ok.res.status, ok.did]).toEqual([200, []]);
+    await ok.res.after!();
+    expect(ok.did).toEqual(["copy null"]);
+  });
+});
