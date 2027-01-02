@@ -44,7 +44,7 @@ exports.run = async (h) => {
   await p.keyboard.press("Enter");
   const secHead = vis('[data-testid^="est-sec-toggle-"]').first();
   await secHead.waitFor({ timeout: 3000 });
-  await vis('[data-testid^="est-add-here-"]').first().getByRole("button").click();
+  await vis('[data-testid^="est-add-here-"]').first().click();
   const inSec = await openId();
   await vis(`[data-testid="est-name-${inSec}"] textarea`).first().fill("Hanger");
   await fold();

@@ -1,21 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { ReadOnly } from "./controls";
 import { useFontScale } from "./fontScale";
 import { modeFieldScale, modeRowShape } from "./modeRowLayout";
-import { ModeToggle, modeToggleW } from "./modeToggle";
+import { ModePick, modePickW } from "./pctUsdField";
 import { T } from "./primitives";
+import { ToggleRow } from "./toggleRow";
 
 /**
- * A totals row of a group (DS §8.7а, founder 23.11 — audit MAP §12 п.8: «одной строкой: слово · [% · выкл · $] · значение · сумма»):
- * the word, the switch of how the value is set, the value field right in the row and the sum on the right — no sheet. A chosen «%»
- * or «$» is yellow (the founder: «на % или $ переключатель с акцентом»), «Выкл.» in the middle is the neutral cell. Where the row is
- * narrow: still one line — the word takes what is left, the switch is the small toggle `ModeToggle` (#2954); only a large font
- * that leaves no room puts «слово · сумма» first and the toggle with the field under it. `note` — a line under the row (why the
- * switch does not turn, a suggestion). `locked` — read only (a signed estimate): the switch and the field do not change.
+ * A totals row of a group (DS §8.7а): the word, what the value is counted in, the value field right in the row and the sum on the right —
+ * no sheet. Two ways («%» and «$») — two squares (`ModePick`), and the field always stands: empty or 0 is «none», the sum «—» (#5571, the
+ * founder's prototype: no «off» between them). One way (the tax, «%») — a switch, the field only while it is on. Where the row is narrow:
+ * still one line; only a large font that leaves no room puts «word · sum» first and the rest under it. `note` — a line under the row.
+ * `locked` — read only (a signed estimate).
  */
-export function ModeRow<K extends string>({
+export function ModeRow<K extends string, O extends string>({
   title,
   modes,
   mode,
@@ -28,78 +28,93 @@ export function ModeRow<K extends string>({
   testID,
 }: {
   title: string;
+  /** the ways to count, without «off» */
   modes: { key: K; label: string }[];
-  mode: K;
-  /** the position that turns the value off: chosen, it is the neutral cell, not the yellow */
-  off: K;
-  onMode: (k: K) => void;
-  /** the value field (or a short text), `component.modeRow.fieldW` wide; none while off */
-  field?: ReactNode;
-  /** the sum on the right («−$40.00», «$77.24»); «—» while off */
+  mode: K | O;
+  /** the value of `mode` when there is none */
+  off: O;
+  /** two ways: another one is picked while a value stands; one way: switched on (its key) or off (`off`) */
+  onMode: (k: K | O) => void;
+  /** the value field for the way shown */
+  field: (k: K) => ReactNode;
+  /** the sum on the right («−$40.00», «$77.24»); «—» — none */
   sum: string;
   note?: ReactNode;
   locked?: boolean;
   testID?: string;
 }) {
-  // DS §8.7а (#2954, founder 26.11): «Депозит · маленький переключатель · поле 10 % · сумма» — one line; two only when nothing fits
   const [w, setW] = useState(0);
-  const [tw, setTw] = useState(0);
+  const [sumNow, setSumNow] = useState(0);
   const scale = useFontScale();
-  const shape = modeRowShape(w, tw, scale);
-  const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeToggle.fieldNarrowW) * modeFieldScale(scale));
-  const spare = modeToggleW(3) - modeToggleW(modes.length);
-  const withField = !!field && mode !== off;
-  const items = modes.map((m) => ({ ...m, sign: m.key !== off && m.label.length <= 2 ? m.label : undefined }));
+  const pair = modePickW(2);
+  const shape = modeRowShape(w, pair, scale, sumNow);
+  // (its own line under «word · sum»: there is room for a long number whole)
+  const fieldW = Math.round((shape === "wide" ? component.modeRow.fieldW : component.modeRow.fieldNarrowW * (shape === "two" ? 2 : 1)) * modeFieldScale(scale));
+  const single = modes.length === 1;
+  const on = mode !== off;
+  /** the way the value is counted in now; none — no value */
+  const now = modes.find((m) => m.key === mode)?.key;
+  // no value: which square is framed — the one picked here, else the first («%»)
+  const [picked, setPicked] = useState<K>(now ?? modes[0]!.key);
+  useEffect(() => {
+    if (now) setPicked(now);
+  }, [now]);
+  const shown = now ?? picked;
+  const pick = (k: K) => {
+    setPicked(k);
+    onMode(k);
+  };
   const word = (
-    <T v="body" numberOfLines={2} style={shape === "wide" ? { width: component.modeRow.titleW } : { flex: 1, minWidth: 0 }}>
+    <T v="body" tone="mut" numberOfLines={2} style={shape === "wide" ? { width: component.modeRow.titleW } : shape === "line" ? { width: component.modeRow.titleMinW } : { flex: 1, minWidth: 0 }}>
       {title}
     </T>
   );
-  const sw = (
-    // the toggle stands in the block of the widest one (3 positions); the place a 2-position toggle (tax) leaves goes to its field: a
-    // rate has up to four decimals (#5154: «8.875» was cut to «8.87»). The fields end in one column, the block is as wide in every row
-    <View onLayout={(e) => setTw(e.nativeEvent.layout.width + spare)} style={{ width: modeToggleW(3) - spare }}>
-      <ReadOnly value={!!locked}>
-        {/* a press on the chosen position changes nothing (it never resets a value or asks a question again — code review of #2454) */}
-        <ModeToggle items={items} value={mode} off={off} onChange={onMode} label={title} testID={testID ? `${testID}-mode` : undefined} />
-      </ReadOnly>
-    </View>
-  );
-  const fieldBox = withField ? (
+  const way = (
     <ReadOnly value={!!locked}>
-      <View testID={testID ? `${testID}-field` : undefined} style={{ width: spare + fieldW }}>{field}</View>
+      {single ? (
+        <ToggleRow bare testID={testID ? `${testID}-mode` : undefined} label={title} value={on} onChange={(v) => onMode(v ? modes[0]!.key : off)} />
+      ) : (
+        <ModePick items={modes} value={shown} onChange={pick} label={title} testID={testID ? `${testID}-mode` : undefined} />
+      )}
     </ReadOnly>
-  ) : null;
-  const total = (
-    <View testID={testID ? `${testID}-sum` : undefined} style={{ minWidth: shape === "wide" ? component.modeRow.sumW : component.modeToggle.sumMinW, alignItems: "flex-end", marginLeft: "auto" }}>
-      <T v="body" w="semibold" tabular>
-        {sum}
-      </T>
+  );
+  // the fields of the rows end in one column; the place the switch leaves goes to its field (a rate has up to four decimals, #5154)
+  const fieldBox = single && !on ? null : (
+    <ReadOnly value={!!locked}>
+      <View testID={testID ? `${testID}-field` : undefined} style={{ width: single ? fieldW + pair - component.switch.w : fieldW, flexShrink: 1 }}>{field(shown)}</View>
+    </ReadOnly>
+  );
+  const block = (
+    <View style={{ width: pair + space[2] + fieldW, flexShrink: 1, flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
+      {way}
+      {fieldBox}
     </View>
   );
+  const total = (
+    <View testID={testID ? `${testID}-sum` : undefined} style={{ minWidth: shape === "wide" ? component.modeRow.sumW : component.modeRow.sumMinW, alignItems: "flex-end", marginLeft: "auto", flexShrink: 0 }}>
+      <View onLayout={(e) => setSumNow(Math.ceil(e.nativeEvent.layout.width))}>
+        <T v="body" w="semibold" tabular numberOfLines={1}>
+          {sum}
+        </T>
+      </View>
+    </View>
+  );
+  const line = { flexDirection: "row", alignItems: "center", columnGap: space[2] } as const;
   return (
-    <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width - 2 * space[4])} style={{ paddingHorizontal: space[4], paddingVertical: space[2], gap: space[2], minHeight: component.listRow.h, justifyContent: "center" }}>
+    <View testID={testID} onLayout={(e) => setW(e.nativeEvent.layout.width - 2 * space[4])} style={{ paddingHorizontal: space[4], paddingVertical: space[1], gap: space[1], justifyContent: "center" }}>
       {shape !== "two" ? (
-        <View testID={testID ? `${testID}-head` : undefined} style={{ flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
+        <View testID={testID ? `${testID}-head` : undefined} style={line}>
           {word}
-          {/* the toggle and the field are a block of one width in every row: the toggles stand one under another, a row with no
-              field (off, «Скидка —») keeps its toggle in the same column (design review of #2954) */}
-          <View style={{ width: modeToggleW(3) + space[2] + fieldW, flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
-            {sw}
-            {fieldBox}
-          </View>
+          {block}
           {total}
         </View>
       ) : (
         <>
-          <View testID={testID ? `${testID}-head` : undefined} style={{ flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
+          <View testID={testID ? `${testID}-head` : undefined} style={line}>
             {word}
             {total}
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: space[2] }}>
-            {sw}
-            {fieldBox}
-          </View>
+          {block}
         </>
       )}
       {note}

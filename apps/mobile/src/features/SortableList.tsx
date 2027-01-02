@@ -101,12 +101,14 @@ export interface SortableListProps {
   rowRule?: (row: ViewRow, index: number) => number | null;
   /** #2424: the row is framed by dashes (a hidden estimate line) — drawn by the row WITH its handle, so the frame is around the whole line */
   rowFrame?: (row: ViewRow) => boolean;
+  /** a row with no handle of its own: it is moved from its menu (an estimate's «Материалы / Работа / Другое», #5571) */
+  noHandle?: (row: ViewRow) => boolean;
   /** #4497: transparent space over the row's card (each estimate line its own card): part of the row's measured height (so the
    *  places, the shifts and the fold count it), outside its ground, shadow and frames. None — 0 (every other list as before) */
   rowGap?: (row: ViewRow, index: number) => number;
 }
 
-export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, rowLook, rowRule, rowFrame, rowGap }: SortableListProps) {
+export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, beforeBegin, renderRow, rowLook, rowRule, rowFrame, noHandle, rowGap }: SortableListProps) {
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const lock = useScrollLock();
@@ -505,7 +507,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
     <SortCtx.Provider value={ctl}>
       <View ref={boxRef} collapsable={false} onLayout={(e) => (box.current.h = e.nativeEvent.layout.height)} style={{ position: "relative" }}>
         {rows.map((r, i) => (
-          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) ? "x" : null} open={openKey === rowKey(r)} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)} gap={rowGap?.(r, i) ?? 0}>
+          <Item key={rowKey(r)} k={rowKey(r)} index={i} dragKind={dragKind(r) && !noHandle?.(r) ? "x" : null} open={openKey === rowKey(r)} look={rowLook?.(r, i)} rule={rowRule?.(r, i) ?? null} framed={!!rowFrame?.(r)} gap={rowGap?.(r, i) ?? 0}>
             {renderRow(r, i)}
           </Item>
         ))}
@@ -519,7 +521,7 @@ export function SortableList({ rows, openKey, locked, onDrop, onHold, onLift, be
 /** iOS Safari: a finger held on a folded row opens its menu — no callout and no text selection of the browser over it */
 const NO_CALLOUT = Platform.OS === "web" ? ({ WebkitTouchCallout: "none", userSelect: "none" } as ViewStyle) : null;
 
-function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; look?: ViewStyle; rule: number | null; framed?: boolean; gap?: number; children: ReactNode }) {
+function Item({ k, index, dragKind, open, look, rule, framed, gap = 0, children }: { k: string; index: number; dragKind: "x" | null; open: boolean; look?: ViewStyle; rule: number | null; framed: boolean; gap?: number; children: ReactNode }) {
   const ctl = useContext(SortCtx)!;
   const { c } = useTheme();
   const { t } = useI18n();

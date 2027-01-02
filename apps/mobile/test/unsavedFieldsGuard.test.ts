@@ -14,7 +14,7 @@ const FIELD = /<(TextField|TextInput|MoneyField|PctField|QtyField|NumberField|Da
 /** sheets: «file · the title as written» → why closing loses nothing */
 const SHEETS: Record<string, string> = {
   "features/SimulatedCheckout.tsx · t(\"pay.checkout\")": "the demo's stand-in for the payment page: nothing real is typed",
-  "features/estimate/NotesTermsView.tsx · open === \"terms\" ? t(\"est.nt.terms\") : t(\"est.nt.notes\")": "every way of closing saves the text (`onClose={done}`)",
+  "features/estimate/NotesTermsView.tsx · sheetTitle": "every way of closing saves the text (`onClose={done}`)",
 };
 /** screens (`app/**`): file → why «назад» loses nothing, or what is not done yet */
 const SCREENS: Record<string, string> = {

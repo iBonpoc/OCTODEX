@@ -2,9 +2,9 @@
  * e2e 341 — a hidden line and «Нет цены» on the folded row (DS §8.3, spec §11.2.2–11.2.3, #1307 part «а»), every view,
  * by testID:
  * - a line typed by hand at $0 is as the person made it: no «Нет цены», shown or hidden (#5571);
- * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; on the right — «расход $X» for the owner
- *   (who sees costs), $0 for the tech; the open row says $0 and «расход $X» in its head;
- * - a price typed in shows the line again: no «Скрыто», no «расход», no «Нет цены»;
+ * - hidden at $0 with a cost: «Скрыто от клиента», the dashed frame, the name pale; it is an expense (#5571): on the right —
+ *   «−$X» and «cost × quantity» for the owner (who sees costs), $0 for the tech; the client's total has nothing of it;
+ * - a price typed in shows the line again: no «Скрыто», no «−$X», no «Нет цены»;
  * - hidden at $0, «На выбор клиента» shows it, «Вернуть» hides it back;
  * - «На выбор клиента»: the mark on the folded row («На выбор клиента»), «на выбор клиента, в итог не входит» in the open one.
  */
@@ -26,35 +26,38 @@ exports.run = async (h) => {
   await line.fold(h);
 
   // visible at $0, typed by hand: its expense, no «Нет цены» (#5571)
-  await tid(`est-spend-${id}`).waitFor({ timeout: 3000 });
+  const reads = async (re, why) => h.expect(re.test((await tid(`est-sum-${id}`).innerText()).trim()), `${why} (${await tid(`est-sum-${id}`).innerText()})`);
+  await reads(/^−\$280\.00$/, "what it costs, a minus");
+  h.expect(/\$140\.00 × 2/.test(await tid(`est-times-${id}`).innerText()), "«cost × quantity»");
   h.expect(!/Нет цены/.test(await tid(`est-line-${id}`).innerText()), "no «Нет цены» on a line typed by hand");
 
-  // hide it (#2424: «⋯ → Скрыть от клиента»): «Скрыто от клиента», «расход $280» on the right, no «Нет цены»
+  // hide it (#2424: «⋯ → Скрыть от клиента»): «Скрыто от клиента», «−$280» on the right, no «Нет цены»
   await tid(`est-line-${id}`).click();
   await line.menu(h, id);
   await tid(`est-act-hide-${id}`).click();
   await line.hidden(h, id, true, 3000);
   h.expect((await p.getByTestId(`est-hide-${id}`).count()) === 0, "the open hidden line has no switch «Скрыть от клиента» (#2424)");
   await h.shot("open-hidden");
-  h.expect(/расход \$280\.00/.test(await tid(`est-spend-${id}`).innerText()) && /\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the open hidden row: «расход $280.00» and $0.00 in it");
+  await reads(/^−\$280\.00$/, "the open hidden row: «−$280.00»");
   await line.fold(h);
   await tid(`est-hidden-${id}`).waitFor({ timeout: 3000 });
   h.expect(/Скрыто от клиента/.test(await tid(`est-hidden-${id}`).innerText()), "«Скрыто от клиента»");
-  h.expect(/расход \$280\.00/.test(await tid(`est-spend-${id}`).innerText()), "the owner sees «расход $280.00» under the name");
-  h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the sum on the right is $0.00 — the client pays nothing for it");
+  await reads(/^−\$280\.00$/, "the owner sees «−$280.00»");
+  h.expect(/\$0\.00\b/.test(await tid("est-total").innerText()), `the client pays nothing for it (${await tid("est-total").innerText()})`);
   h.expect((await count(`[data-testid="est-noprice-${id}"]`)) === 0, "a hidden line has no «Нет цены»");
   await h.shot("hidden");
-  // the founder 01.01: «Скрыто от клиента» and «расход» stand in one line in both looks of the list
-  const oneLine = async (what) => {
-    const m = await tid(`est-hidden-${id}`).boundingBox(), x = await tid(`est-spend-${id}`).boundingBox();
-    h.expect(x.x >= m.x + m.width && x.y + x.height / 2 > m.y && x.y + x.height / 2 < m.y + m.height, `${what}: «расход» is in the line of «Скрыто от клиента» (${JSON.stringify([m, x])})`);
+  // in both looks of the list the mark and the expense are on the row, one not over the other
+  const apart = async (what) => {
+    const m = await tid(`est-hidden-${id}`).boundingBox(), x = await tid(`est-sum-${id}`).boundingBox();
+    h.expect(x.x >= m.x + m.width || x.y >= m.y + m.height || x.y + x.height <= m.y, `${what}: «−$280.00» does not lie over «Скрыто от клиента» (${JSON.stringify([m, x])})`);
+    await reads(/^−\$280\.00$/, `${what}: the expense`);
   };
-  await oneLine("as the list opens");
+  await apart("as the list opens");
   await line.editorMenu(h, "est-row-view");
-  await oneLine("the other look");
+  await apart("the other look");
   await line.editorMenu(h, "est-row-view");
 
-  // the tech does not see costs: $0 on the right, no «расход»
+  // the tech does not see costs: $0 on the right, no expense
   // (this new estimate has saved itself: it opens again for the tech, then for the owner)
   // #5571: it has saved itself — the address is this estimate's now
   const own = await require("../estimateLine.cjs").made(h);
@@ -62,12 +65,12 @@ exports.run = async (h) => {
   await h.go(own);
   await tid(`est-line-${id}`).waitFor({ timeout: 8000 });
   const right = await tid(`est-sum-${id}`).innerText();
-  h.expect(/\$0\.00\b/.test(right) && (await count(`[data-testid="est-spend-${id}"]`)) === 0, `the tech: $0, no «расход» (${right})`);
+  h.expect(/^\$0\.00$/.test(right.trim()), `the tech: $0, no expense (${right})`);
   // open for the tech: «Сумма $0», no «ваш расход»
   await tid(`est-line-${id}`).click();
   await tid(`est-collapse-${id}`).waitFor({ timeout: 3000 });
   const techRow = await tid(`est-line-${id}`).innerText();
-  h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()) && !/расход/.test(techRow), `the tech's open hidden row: no «расход» (${techRow})`);
+  h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()) && !/расход|−\$|140\.00|280\.00/.test(techRow), `the tech's open hidden row: no expense (${techRow})`);
   await line.fold(h);
   await h.seed("octo.role.v1", "director");
   await h.go(own);
@@ -80,7 +83,7 @@ exports.run = async (h) => {
   await p.getByText(/снова видна клиенту/i).first().waitFor({ timeout: 3000 });
   await line.fold(h);
   h.expect((await count(`[data-testid="est-hidden-${id}"]`)) === 0, "shown again: no «Скрыто от клиента»");
-  h.expect((await count(`[data-testid="est-spend-${id}"]`)) === 0, "shown again: no «расход»");
+  await reads(/^\$60\.00$/, "shown again: its price, no minus");
   h.expect((await count(`[data-testid="est-noprice-${id}"]`)) === 0, "a line with a price: no «Нет цены»");
 
   // «На выбор клиента»: the mark on the folded row, «в итог не входит» in the open one

@@ -102,7 +102,7 @@ exports.run = async (h) => {
   await line.ready(h);
   await line.hidden(h, gutter.id, true, 8000);
   // saved with another edit: hidden still
-  await p.locator('[data-testid="ue-title"]').locator("input, textarea").locator("visible=true").first().fill("Gutters, kept");
+  await line.setTitle(h, "Gutters, kept");
   await line.editorMenu(h, "est-menu-client");
   const list = tid("est-client-view").getByTestId(`doc-page-gutters:materials:${mid}`);
   await list.getByTestId(`doc-page-gutters:materials:${mid}-toggle`).click();

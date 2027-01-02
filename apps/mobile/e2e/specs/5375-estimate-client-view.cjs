@@ -32,7 +32,7 @@ exports.run = async (h) => {
   await line.hidden(h, b, true, 3000);
   await line.fold(h);
   const c = await line.addFromList(h, "Trim (тестовые)", 0);
-  await p.getByTestId("ue-title").locator("visible=true").first().locator("input").fill("Gutter clean (тестовые)");
+  await line.setTitle(h, "Gutter clean (тестовые)");
   const before = await stored();
 
   await line.editorMenu(h, "est-menu-client");
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await tid("est-client-view").getByTestId("sheet-close").click();
   await p.getByTestId("est-client-view").waitFor({ state: "detached", timeout: 5000 });
   h.expect(/\/estimate\/new/.test(p.url()), "still in the editor");
-  await tid(`est-spend-${b}`).waitFor({ timeout: 3000 });
+  await p.waitForFunction((x) => [...document.querySelectorAll(`[data-testid="est-sum-${x}"]`)].some((e) => e.offsetParent && e.innerText.trim().startsWith("−$")), b, { timeout: 3000 });
   h.expect((await vis('[data-testid="est-tot-own"]').count()) >= 1 && (await p.getByTestId("est-client-off").count()) === 0, "the editor as it was, no «mode» left");
 
   // Esc on the web closes it the same way

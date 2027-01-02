@@ -195,7 +195,7 @@ exports.run = async (h, { BASE }) => {
   await openLine(85);
   asked = saves.length;
   await qty().fill("");
-  await tid("ue-title").locator("input, textarea").first().fill("Title 5602");
+  await require("../estimateLine.cjs").setTitle(h, "Title 5602");
   await tid("ue-hold").waitFor({ timeout: 15_000 });
   h.expect(/телефоне/.test(await tid("ue-hold").innerText()) && saves.length === asked, "С4 a line with no number: not saved, said why");
   await h.shot("hold");
@@ -310,7 +310,7 @@ exports.run = async (h, { BASE }) => {
   deny = null;
   await openLine(86);
   await qty().fill("");
-  await tid("ue-title").locator("input, textarea").first().fill("Later 5602");
+  await require("../estimateLine.cjs").setTitle(h, "Later 5602");
   await p.waitForFunction(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.drafts.v1.")).some((k) => localStorage.getItem(k).includes("Later 5602")), null, { timeout: 8000 });
   await openLine(86); // (an empty number is no edit: opened again, the draft has the title only)
   await until(() => e().title === "Later 5602", "С13 the later edits: saved");
@@ -407,7 +407,7 @@ exports.run = async (h, { BASE }) => {
   await p.reload();
   await tid("ue-title").waitFor({ timeout: 15_000 });
   await p.getByText("New 5602").locator("visible=true").first().waitFor({ timeout: 15_000 });
-  await tid("ue-title").locator("input, textarea").first().fill("Named 5602");
+  await require("../estimateLine.cjs").setTitle(h, "Named 5602");
   await until(() => db.get(made).title === "Named 5602", "С8 the next edit goes into the same one");
   await noDraft();
   h.expect(db.size === 2, "С8 one estimate, not two");

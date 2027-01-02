@@ -59,7 +59,7 @@ exports.run = async (h) => {
   await says(`est-line-${id}`, /Введите сумму/, "С2: the client's price takes no minus");
   await input("price").fill("0");
   await line.fold(h);
-  await says(`est-spend-${id}`, /\$800\.00/, "С1: folded — what it costs");
+  await says(`est-sum-${id}`, /^−\$800\.00$/, "С1: folded — what it costs, a minus");
   h.expect(!/Нет цены/.test(await flat(`est-line-${id}`)) && (await count("est-problems")) === 0, "С1: folded — no «Нет цены», nothing over the buttons");
   h.expect((await count(`est-hidden-${id}`)) === 0, "С1: nothing hides it by itself");
   await h.shot("expense");

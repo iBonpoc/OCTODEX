@@ -67,15 +67,13 @@ exports.run = async (h) => {
   // «Из каталога»: one thing — its row opens
   // wave 1 п.6: «Каталог» is one of the four add buttons over the lines (no «˅» menu any more)
   h.expect((await p.getByTestId("est-add-layers").count()) === 0, "no «˅» menu beside «＋ Позиция»");
-  // a phone: in «＋ Добавить» of the bar; from 820 (no bar) the four stand under the lines
-  if (h.layout.width < 600) {
-    await tid("est-add").click();
-    await tid("est-add-menu-new").waitFor({ timeout: 3000 });
-    for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
-    await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
-  } else {
-    for (const id of ["est-add-new", "est-add-section", "est-add-catalog", "est-from-template"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
-  }
+  // #5571: on every width «＋ Позиция · Каталог» under the lines, all four in «＋» of the bar
+  for (const id of ["est-add-new", "est-add-catalog", "est-add-section"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 1, `under the lines: ${id}`);
+  for (const id of ["est-from-template"]) h.expect((await p.getByTestId(id).locator("visible=true").count()) === 0, `not under the lines: ${id}`);
+  await tid("est-add").click();
+  await tid("est-add-menu-new").waitFor({ timeout: 3000 });
+  for (const b of ["new", "section", "catalog", "template"]) h.expect((await p.getByTestId(`est-add-menu-${b}`).locator("visible=true").count()) === 1, `«＋ Добавить» holds ${b}`);
+  await require("../sheet.cjs").pressEscUntilClosed(p, tid("menu-items"));
   await require("../estimateLine.cjs").press(h, "catalog");
   await h.sheet().locator("input").first().fill("carpet");
   await h.sheet().getByText("Carpet removal").first().click();

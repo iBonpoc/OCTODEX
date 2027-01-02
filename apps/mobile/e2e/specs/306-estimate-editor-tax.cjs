@@ -8,7 +8,7 @@
  * - a text that is not a rate («abc») changes nothing and says what to write; leaving the field shows the saved rate;
  * - with a 10 % discount the tax is on the amount after it ($90.00 × 8.875 % = $7.99, total $97.99);
  * - a signed estimate: the tax row is read only (the estimate does not change).
- * DS §8.7а (#2454): the tax is set right in its row — `[% · Выкл.]` and the rate field, no sheet; the one sheet left is the question.
+ * DS §8.7а (#2454): the tax is set right in its row — a switch and the rate field (only while on), no sheet; the one sheet left is the question.
  */
 const DB_KEY = "octo.db.v5";
 
@@ -17,7 +17,7 @@ exports.run = async (h) => {
   const line = require("../estimateLine.cjs");
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const totals = require("../estimateTotals.cjs");
-  const chosen = async (k) => (await tid(`est-tax-row-mode-${k}`).getAttribute("aria-checked")) === "true";
+  const chosen = (k) => totals.isAt(h, "est-tax-row", k);
   await totals.companyCharges(h, 102500);
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
@@ -67,12 +67,12 @@ exports.run = async (h) => {
   // #5154: the company's 10.25 % (seen, editable), not the 8.875 % of the last estimate
   h.expect(await chosen("pct"), "the tax is on in the next estimate too");
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "10.25", null, { timeout: 3000 });
-  // a rate of this estimate stays through «Выкл.» and «%»
+  // a rate of this estimate stays through the switch off and on
   await rate.fill("9.5");
   await totals.mode(h, "est-tax-row", "off");
   await totals.mode(h, "est-tax-row", "pct");
   await p.waitForFunction(() => document.querySelector('[data-testid="est-tax-rate"] input')?.value === "9.5", null, { timeout: 3000 });
-  h.expect(true, "the rate typed in this estimate stays after «Выкл.» and «%»");
+  h.expect(true, "the rate typed in this estimate stays after the switch off and on");
   await h.shot("tax-prefilled");
   h.expect((await p.getByTestId("est-tax-last").count()) === 0, "no «Как в прошлой смете» button");
 
@@ -109,11 +109,11 @@ exports.run = async (h) => {
   await tid("est-tax-ask-no").getByRole("button").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid="est-tax-ask"]').length === 0, null, { timeout: 3000 });
   h.expect((await tid("est-tax-partial").count()) === 1, "«Не менять»: still the old setting");
-  // #4416 (crm-review, decision of the lead's shift 39): the tax's toggle is a switch — a press on «%» turns it OFF and asks nothing (was:
+  // #4416 (crm-review, decision of the lead's shift 39): the tax's toggle is a switch — a press on the switch turns it OFF and asks nothing (was:
   // a press on the chosen «%» changed nothing); an old «по видам» setting cannot be turned on as it was, so its off says «Вернуть» (rule 5)
-  await tid("est-tax-row-mode-pct").click();
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode-off"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), null, { timeout: 3000 });
-  h.expect((await p.getByTestId("est-tax-ask").locator("visible=true").count()) === 0, "a press on «%» turns the tax off and asks nothing");
+  await totals.taxSwitch(p).click();
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
+  h.expect((await p.getByTestId("est-tax-ask").locator("visible=true").count()) === 0, "a press on the switch turns the tax off and asks nothing");
   await h.shot("tax-off-toast");
   h.expect(await line.undo(h), "«Вернуть» on the toast of the old setting's off");
   await tid("est-tax-partial").waitFor({ timeout: 3000 });
@@ -135,9 +135,9 @@ exports.run = async (h) => {
   await h.seed(DRAFTS, kept.filter((d) => d.ctx !== `edit|${saved.id}`));
   await line.open(h, saved.id);
   await require("../estimateLine.cjs").ready(h);
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode-off"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), null, { timeout: 3000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "false"), null, { timeout: 3000 });
   h.expect(true, "the old setting is back: the tax is off");
-  await tid("est-tax-row-mode-pct").click();
+  await totals.taxSwitch(p).click();
   await tid("est-tax-ask").waitFor({ timeout: 3000 });
   h.expect(true, "«%» on an old tax by kind asks «было / станет»");
   await tid("est-tax-ask-no").getByRole("button").click();
@@ -150,7 +150,8 @@ exports.run = async (h) => {
     await h.seed(DB_KEY, raw2);
     await line.open(h, saved.id);
     await tid("ue-save").waitFor({ timeout: 8000 });
-    for (const row of ["est-discount-row", "est-tax-row", "est-deposit-row"]) h.expect((await tid(`${row}-mode-off`).getAttribute("aria-disabled")) === "true", `a signed estimate (${status}): ${row} is read only`);
+    const switches = [totals.taxSwitch(p), ...["est-discount-row", "est-deposit-row"].flatMap((row) => [tid(`${row}-mode-pct`), tid(`${row}-mode-fixed`)])];
+    for (const [i, x] of switches.entries()) h.expect((await x.getAttribute("aria-disabled")) === "true", `a signed estimate (${status}): the totals' choice ${i} is read only`);
     const rateIn = p.getByTestId("est-tax-rate").locator("visible=true").locator("input");
     if (await rateIn.count()) h.expect(!(await rateIn.first().isEditable()), `a signed estimate (${status}): the rate does not take text`);
     await tid("est-totals-signed").waitFor({ timeout: 3000 });

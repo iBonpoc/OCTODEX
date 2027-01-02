@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { component, motion, radius, rhythm, size, space } from "@octo/design-tokens";
-import { useTheme } from "@/theme/ThemeProvider";
-import { Button } from "./controls";
+import { useDevice, useTheme } from "@/theme/ThemeProvider";
+import { Button, IconButton } from "./controls";
 import { Icon, Press, T } from "./primitives";
 import { barReasonShown, loadPhase, mainStepLayout, shrinkFloor, stackedBar, totalNeed } from "./mainStepRules";
 import { fitBoxWidth, fitKey, fitScale, natFor, roomFor, type FitMeasure, type FitRoom } from "./templates/headerMath";
@@ -80,6 +80,7 @@ export function MainStep({
   above?: ReactNode;
 }) {
   const { c } = useTheme();
+  const { wide } = useDevice();
   const phase = useLoadPhase(!!loading);
   const base = testIDBase ?? main?.testID;
   // review 27.11 (#2935): «Итого · налог» and the sum must never be cut. The bar is one row while the total's own width (its caption
@@ -109,11 +110,11 @@ export function MainStep({
   // Ж2: two lines stick for the life of the bar (the editor) — no jumping between one line and two while a price is typed
   const stuck = useRef(false);
   const compact = !!total?.compact;
-  const stacked = placement === "bar" && layout === "total" && (compact ? !!(add || aside) : stackedBar(add ? { ...room, need: room.need + addW + space[2] } : room, stuck.current));
+  const stacked = placement === "bar" && layout === "total" && (compact ? !!aside && !wide : stackedBar(add ? { ...room, need: room.need + addW + space[2] } : room, stuck.current));
   if (stacked) stuck.current = true;
   const addButton = add ? (
     <View ref={add.anchor} collapsable={false} onLayout={(e) => setAddW(Math.round(e.nativeEvent.layout.width))} style={{ flexShrink: 0 }}>
-      <Button testID={add.testID} label={add.label} accessibilityLabel={add.a11y} icon="plus" onPress={add.onPress} size="sm" variant="outline" />
+      <IconButton testID={add.testID} label={add.a11y} icon="plus" onPress={add.onPress} size="bar" raised />
     </View>
   ) : null;
   const byWords = (placement === "bar" && !wholeBar) || fit;
@@ -210,10 +211,10 @@ export function MainStep({
           style={stacked ? { gap: space[2], paddingVertical: space[3] } : { flexDirection: "row", alignItems: "center", gap: space[3], minHeight: component.button.phone }}
         >
           <View pointerEvents="box-none" style={[{ flexDirection: "row", alignItems: "center", gap: space[2], minHeight: compact ? component.button.sm : undefined }, stacked ? undefined : { flex: 1, minWidth: 0 }]}>
+            {addButton}
             <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0, alignItems: "flex-start" }}>
               {left}
             </View>
-            {addButton}
           </View>
           <View
             onLayout={(e) => { const right = Math.round(e.nativeEvent.layout.width); setRoom((f) => (f.right === right ? f : { ...f, right })); }}
@@ -229,29 +230,18 @@ export function MainStep({
   );
 }
 
-/** #5381: «Итого · налог $14.52  $772.36» in one low line, always one: the sum is never cut nor moved */
+/** «Итого · налог $14.52» over the sum (#5571, the prototype): the sum is never cut; the words alone give way with «…» */
 function CompactTotal({ total }: { total: MainStepTotal }) {
-  const [line, setLine] = useState(0);
   return (
-    <View testID={total.testID} style={{ flexDirection: "row", alignItems: "baseline", gap: total.label ? space[2] : 0, maxWidth: "100%" }}>
-      {/* one line high: the tax that has no room beside the sum wraps out of sight whole — a figure is never cut in the middle (it
-          is in the totals card too); the word alone gives way with «…» */}
-      <View testID={total.testID ? `${total.testID}-caption` : undefined} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space[1], maxHeight: line || undefined, overflow: "hidden", flexShrink: 1, minWidth: 0 }}>
-        <View onLayout={(e) => setLine(e.nativeEvent.layout.height)} style={{ maxWidth: "100%" }}>
+    <View testID={total.testID} style={{ maxWidth: "100%" }}>
+      {total.label || total.sub ? (
+        <View testID={total.testID ? `${total.testID}-caption` : undefined}>
           <T v="caption" tone="mut" numberOfLines={1}>
-            {total.label}
+            {[total.label, total.sub].filter(Boolean).join(" · ")}
           </T>
         </View>
-        {total.sub ? (
-          // never shrunk: without room it goes to the hidden second line as it is
-          <View style={{ flexShrink: 0 }}>
-            <T v="caption" tone="mut">
-              {`· ${total.sub}`}
-            </T>
-          </View>
-        ) : null}
-      </View>
-      <View testID={total.testID ? `${total.testID}-sum` : undefined} style={{ flexShrink: 0 }}>
+      ) : null}
+      <View testID={total.testID ? `${total.testID}-sum` : undefined}>
         <T v="body" w="semibold" tabular numberOfLines={1}>
           {total.value}
         </T>

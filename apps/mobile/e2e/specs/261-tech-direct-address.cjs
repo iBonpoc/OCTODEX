@@ -65,7 +65,7 @@ exports.run = async (h) => {
   await line.ready(h, 15000);
   h.expect(new URL(p.url()).pathname === "/estimate/e6", "the tech: his draft is one screen");
   h.expect((await p.getByTestId("ue-save-send").count()) === 0 && (await p.getByTestId("est-bar-send").count()) === 0, "the tech: the builder has no «Отправить»");
-  await p.getByTestId("ue-title").locator("input").first().fill("Renamed by the tech");
+  await line.setTitle(h, "Renamed by the tech");
   await line.leave(h);
   await p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5")).db.estimates.find((e) => e.id === "e6")?.title === "Renamed by the tech", null, { timeout: 8000 });
   // #5294: the office's estimate, even one he may read, does not open in the editor — its prices are hidden from him

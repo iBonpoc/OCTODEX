@@ -15,7 +15,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
   h.expect((await est()).status === "sent", "EST-0006 is sent");
-  await tid("ue-title").locator("input, textarea").first().fill("Carpet, railing, bulb, haul-away · 558");
+  await require("../estimateLine.cjs").setTitle(h, "Carpet, railing, bulb, haul-away · 558");
   await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(() => !/\/estimate\/new/.test(location.pathname), null, { timeout: 8000 });
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).find((e) => e.id === "e6")?.status === "draft", null, { timeout: 8000 });
@@ -30,7 +30,7 @@ exports.run = async (h) => {
   // #3160: the main step and the words over it say the same
   const step = (await tid("est-bar-send").innerText()).trim();
   h.expect(step === "Отправить снова", `the main step: «Отправить снова» (${step})`);
-  const why = await tid(h.layout.width < 820 ? "est-send-reason" : "ue-save-reason").innerText();
+  const why = await tid("est-send-reason").innerText();
   h.expect(/прежн|Отправ|Смета обновляется/.test(why), `when it went out, or that the client has the older version (${why})`);
   h.expect(!/ещё не видел/.test(await tid("estimate-editor").innerText()), "never «Клиент её ещё не видел» to an estimate that went out");
   // 1280: the same estimate in the panel beside the list — its button says the same (the second look of the card)

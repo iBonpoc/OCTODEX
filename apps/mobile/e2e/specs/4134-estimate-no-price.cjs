@@ -88,7 +88,7 @@ exports.run = async (h) => {
   }
   await h.shot("draft");
   h.expect(await off("est-bar-send"), "the draft: «Отправить» is greyed");
-  const why = h.layout.width < 820 ? "est-send-reason" : "ue-save-reason";
+  const why = "est-send-reason"; // over the buttons of the pinned bar (#5571: every width)
   h.expect(/Смету не отправить, пока у позиций нет цены/.test(await tid(why).first().innerText()), "the draft: the words over «Отправить» say why");
   await h.go("/estimate/e-4134-draft?send=1");
   await tid("send-check-blocked").first().waitFor({ timeout: 8000 });

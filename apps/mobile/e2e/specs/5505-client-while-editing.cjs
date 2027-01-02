@@ -35,7 +35,7 @@ exports.run = async (h) => {
   await put({ status: "sent" });
   await require("../estimateLine.cjs").open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
-  await tid("ue-title").locator("input, textarea").first().fill("Unsent 5505");
+  await require("../estimateLine.cjs").setTitle(h, "Unsent 5505");
   await p.waitForFunction(() => /Unsent 5505/.test(localStorage.getItem("octo.drafts.v1.demo") ?? ""), null, { timeout: 8000 });
   await h.go(`/p/${TOKEN}`);
   await tid("portal-sign").waitFor({ timeout: 8000 });

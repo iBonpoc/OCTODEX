@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useStore } from "@/data/store";
@@ -25,6 +25,22 @@ const ICON: Record<RelatedKind, IconKey> = { lead: "inbox", customer: "user", pr
 
 /** #4259: the order of «Связано» in an object's «⌄» — the chain client → lead → estimate → job → invoice (the place by its client) */
 export const RELATED_ORDER: RelatedKind[] = ["customer", "property", "lead", "estimate", "job", "invoice"];
+
+/** the links as rows of a card of the screen's own (the estimate's «Замер и направление», #5571) and what a press of a module's row opens (outside the card) */
+export function useRelatedRows({ of, hide = [], ordered }: { of: RelatedOf; hide?: RelatedKind[]; ordered?: boolean }): { rows: ReactNode[]; ui: ReactNode } {
+  const { db, role } = useStore();
+  const { t } = useI18n();
+  const all = relatedOf(db, of, role).filter((l) => !hide.includes(l.kind));
+  const links = ordered ? [...all].sort((a, b) => RELATED_ORDER.indexOf(a.kind) - RELATED_ORDER.indexOf(b.kind)) : all;
+  const mods = relatedModuleRows(db, of, role);
+  const { press, ui } = useModulePress(mods);
+  const at = links.reduce((n, l, i) => (BEFORE_ESTIMATE.has(l.kind) ? i + 1 : n), 0);
+  const row = (l: (typeof links)[number]) => <GroupRow key={l.kind} testID={`related-${l.kind}`} title={t(WORD[l.kind])} subtitle={l.text || undefined} lead={{ icon: ICON[l.kind] }} onPress={() => router.push(l.href as never)} />;
+  return { rows: [...links.slice(0, at).map(row), ...mods.map((a) => <GroupRow key={`${a.module}-${a.id}`} testID={`related-module-${a.module}-${a.id}`} title={t(a.labelKey)} lead={{ icon: a.icon }} onPress={() => press(a)} />), ...links.slice(at).map(row)], ui };
+}
+
+/** the chain before the estimate: a module's rows stand right after the last of these */
+const BEFORE_ESTIMATE = new Set<RelatedKind>(["customer", "property", "lead"]);
 
 /**
  * «Связано» (13 §2.7): a group «Связано» of rows «Работа JOB-0012 ›», «Smith ›», «12 Oak St ›», and the one thing it lacks, if the
@@ -61,8 +77,7 @@ export function RelatedBlock({
     return { l, label, shown: NAMED.includes(l.kind) && l.text ? l.text : label, go: () => router.push(l.href as never) };
   });
   // where the module's rows stand: right after the last of client · address · lead (the chain before the estimate)
-  const before = new Set<RelatedKind>(["customer", "property", "lead"]);
-  const modsAt = parts.reduce((n, p, i) => (before.has(p.l.kind) ? i + 1 : n), 0);
+  const modsAt = parts.reduce((n, p, i) => (BEFORE_ESTIMATE.has(p.l.kind) ? i + 1 : n), 0);
   const modRows = mods.map((a) => (
     <GroupRow key={`${a.module}-${a.id}`} testID={`related-module-${a.module}-${a.id}`} title={t(a.labelKey)} lead={{ icon: a.icon }} chevron onPress={() => press(a)} />
   ));

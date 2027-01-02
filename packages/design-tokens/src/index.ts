@@ -240,12 +240,9 @@ export const component = {
   chip: { h: 24, px: 10 },
   /** DS §12.12: the segment 36 high, radius 18 (a pill), the track 3 inside; the chosen one is a 15-radius pill (`h / 2 − pad`), text 13/600 */
   segmented: { h: 36, pad: 3 },
-  /** DS §8.7а (founder 23.11, MAP §12 п.8): a totals row «Скидка / Налог / Депозит» — the value field right in the row, `fieldW` wide; the sum a right-aligned column `sumW` (the fields of the rows stand in one column) */
-  modeRow: { fieldW: 96, sumW: 80, titleW: 112 },
-  /** DS §8.7а (#2954, founder 26.11: «маленький переключатель… как тоггловый: процент влево, вправо доллар, по центру серый
-   *  выключенный»): the totals row's switch as a toggle — a track of `cell` per position, `h` high, the knob `knob`; the whole
-   *  toggle answers (each position a zone `cell` × 44); one line on 390: word (flex, ≥ `titleMinW`) · toggle · field `fieldNarrowW` · sum */
-  modeToggle: { cell: 30, h: 30, knob: 24, dot: 4, titleMinW: 64, fieldNarrowW: 80, sumMinW: 60 },
+  /** DS §8.7а (#5571, the founder's prototype 31.12): a totals row «Скидка / Налог / Депозит» — the word (`titleW`, on a phone what is left, ≥ `titleMinW`), two
+   *  squares `hitMin` for «%» and «$» (or the switch), the value field `fieldW` (`fieldNarrowW` on a phone), the sum at the right edge */
+  modeRow: { fieldW: 96, sumW: 80, titleW: 96, titleMinW: 72, fieldNarrowW: 70, fieldMinW: 56, sumMinW: 60 },
   /** a tab of a screen (pill); `fadeW` — the row of view tabs fades this wide at an edge that has more tabs past it (DS §9 А1п, #1343) */
   tab: { h: 30, fadeW: 32 },
   /** #5644: the count circle after the word of a tab or a filter chip (`ui/countCircle`) */

@@ -67,8 +67,7 @@
     },
     "choiceControls.test.ts:CHECKED_ALLOWED": {
       "ui/doneCircle.tsx": 1,
-      "ui/toggleRow.tsx": 1,
-      "ui/modeToggle.tsx": 1
+      "ui/toggleRow.tsx": 1
     },
     "choiceControls.test.ts:CHECKED_LEGACY": {
       "features/LegalAgree.tsx": 2,

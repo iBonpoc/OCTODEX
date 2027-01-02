@@ -3,7 +3,7 @@
  * sheet; a component of its own, it stands wherever the estimate's screen puts it (the screen gives the estimate and nothing else). Nothing to choose — nothing is drawn. The
  * picture under the choice is this estimate's own page, before it is saved. A sent or a signed estimate keeps what went out: no row there.
  */
-import { useContext, useMemo, useState } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import type { Href } from "expo-router";
 import { estimateEditHref } from "./estimateScreen";
@@ -27,21 +27,29 @@ import { DRAWING_PAGES, DRAWING_SOURCES, drawingSourceOf, hasPhoto, type Drawing
 
 const word = (p: DrawingPage) => `dp5576.${p}` as DictKey;
 
-export function DrawingPagePick({ e, first }: { e: Estimate; /** #5571: on the editor — its edits are saved before the page is changed */ first?: (then: () => void) => void }) {
+/** the row for the estimate's «Документ клиента» and its sheet (outside the card: a card's child is a row); null — nothing to choose. `first` — on the editor its edits are saved before the page is changed (#5571) */
+export function useDrawingPage(e: Estimate | undefined): { row: (first?: (then: () => void) => void) => ReactNode; sheet: ReactNode } | null {
   const { db } = useStore(), { t } = useI18n(), [open, setOpen] = useState(false);
   // (every change of the data draws this row again; the drawings are read only when they, the estimate or its house changed)
   const { moduleData, company, customers, properties, leads } = db;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const now = useMemo(() => (e.status === "draft" && e.doc ? drawingPageChoice(db, e) : null), [e, moduleData, company, customers, properties, leads]);
-  if (!now) return null;
-  return (
+  const now = useMemo(() => (e?.status === "draft" && e.doc ? drawingPageChoice(db, e) : null), [e, moduleData, company, customers, properties, leads]);
+  if (!e || !now) return null;
+  return {
+    row: (first) => <GroupRow key="drawing" testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} onPress={() => (first ? first(() => setOpen(true)) : setOpen(true))} />,
+    sheet: <PickSheet e={e} now={now} visible={open} onClose={() => setOpen(false)} />,
+  };
+}
+
+/** the same row by itself: the view of a draft one may not change */
+export function DrawingPagePick({ e }: { e: Estimate }) {
+  const page = useDrawingPage(e);
+  return page ? (
     <>
-      <ListGroup>
-        <GroupRow compact testID="est-drawing-page" lead={{ icon: "ruler" }} title={t("dp5576.title")} subtitle={t(word(now.choice))} chevron onPress={() => (first ? first(() => setOpen(true)) : setOpen(true))} />
-      </ListGroup>
-      <PickSheet e={e} now={now} visible={open} onClose={() => setOpen(false)} />
+      <ListGroup>{page.row()}</ListGroup>
+      {page.sheet}
     </>
-  );
+  ) : null;
 }
 
 function PickSheet({ e, now, visible, onClose }: { e: Estimate; now: NonNullable<ReturnType<typeof drawingPageChoice>>; visible: boolean; onClose: () => void }) {

@@ -63,6 +63,7 @@ export const HELP = {
   visitsRest: { body: "helpscr.visitsRest", to: { href: "/plan", label: "helpscr.to.plan" } },
   // wave C: estimate, job, visit and the lists of «Деньги»
   estimate: { body: "helpscr.estimate", tech: "c5280.tech.estimate", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  estimateEditor: { body: "lk5571.help", tech: "lk5571.helpTech", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   job: { body: "helpscr.job", tech: "c5280.tech.job", to: { href: "/plan", label: "helpscr.to.plan" } },
   visit: { body: "helpscr.visit", to: { href: "/plan", label: "helpscr.to.plan" } },
   moneyEstimates: { body: "helpscr.moneyEstimates", tech: "c5280.tech.moneyEstimates", to: { href: "/invoice", label: "helpscr.to.invoices" } },
@@ -187,7 +188,7 @@ export const SCREEN_HELP: Record<string, ScreenHelpRule> = {
   "settings/profile.tsx": { ids: ["profileSettings"] },
   "(tabs)/triage.tsx": { ids: ["triage"] },
   "(tabs)/plan.tsx": { ids: ["plan"] },
-  "estimate/[id].tsx": { ids: ["estimate"], at: ["src/features/EstimateCard.tsx", "src/features/estimate/EstimateBuilder.tsx"] },
+  "estimate/[id].tsx": { ids: ["estimate", "estimateEditor"], at: ["src/features/EstimateCard.tsx", "src/features/estimate/EstimateBuilder.tsx"] },
   "job/[id].tsx": { ids: ["job"] },
   "expense/[id].tsx": { ids: ["expense"] },
   "visit/[id].tsx": { ids: ["visit"] },

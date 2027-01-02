@@ -12,7 +12,7 @@ exports.run = async (h) => {
   await useFontScale(p, 1.25);
   await require("../estimateLine.cjs").open(h, "e6");
   await tid("ue-title").waitFor({ timeout: 8000 });
-  await tid("ue-title").locator("input, textarea").first().fill("Carpet, railing, bulb, haul-away · 5381");
+  await require("../estimateLine.cjs").setTitle(h, "Carpet, railing, bulb, haul-away · 5381");
   await require("../estimateLine.cjs").save(h);
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.estimates ?? []).find((e) => e.id === "e6")?.status === "draft", null, { timeout: 8000 });
   for (const lang of ["ru", "en", "es"]) {

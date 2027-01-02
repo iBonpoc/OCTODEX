@@ -26,7 +26,7 @@ exports.run = async (h) => {
   const ids = await vis('[data-testid^="est-var-total-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid").replace("est-var-total-", "")));
   const pick = async (i) => {
     await tid(`est-var-total-${ids[i]}`).click();
-    await p.waitForFunction((name) => (document.querySelector('[data-testid="est-items-head"]')?.textContent || "").includes(`· ${name}`), i ? "Better" : "Good", { timeout: 3000 });
+    await p.waitForFunction((name) => (document.querySelector('[data-testid="est-bar-total"]')?.textContent || "").includes(`· ${name}`), i ? "Better" : "Good", { timeout: 3000 });
   };
   const menu = vis('[data-testid="menu-items"]');
   const noMenu = async (what) => h.expect(!(await menu.first().waitFor({ timeout: 1500 }).then(() => true, () => false)), what);
@@ -62,7 +62,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !!document.activeElement?.closest('[data-testid^="est-price-"]'), null, { timeout: 4000 });
   // the other option's lines, then these again — from the top of the page, where the switch is
   await tid("est-variants").scrollIntoViewIfNeeded();
-  const other = (await tid("est-items-head").innerText()).includes("· Good") ? 1 : 0;
+  const other = (await tid("est-bar-total").innerText()).includes("· Good") ? 1 : 0;
   await pick(other);
   await tid("est-variants").scrollIntoViewIfNeeded();
   const at = async () => Math.round((await tid("est-variants").boundingBox()).y);

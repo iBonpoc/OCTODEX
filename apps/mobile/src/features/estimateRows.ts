@@ -116,6 +116,9 @@ export function hiddenSpend(l: CustomLine, o: { costsVisible: boolean; clientScr
   return f.profit === null ? null : -f.profit;
 }
 
+/** an expense as its row says it — «$800.00 × 1 ea»: the cost where a sold line has its price (#5571) */
+export const spendFaced = (l: CustomLine): CustomLine => ({ ...l, unitPriceCents: l.unitCostCents ?? 0 });
+
 /* ---- «Отменить» of one action takes back that action only (a later edit of another row stays) ---- */
 
 /** the line back where it was (by its place in the list at the time), unless it is there already */

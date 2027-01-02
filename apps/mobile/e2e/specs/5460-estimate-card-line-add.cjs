@@ -1,11 +1,11 @@
 /**
  * e2e 5460 — #5381 PR 3 (orchestrator 25.12). Every view; finds by testID.
  * А a press on a line of an estimate's card opens the editor on it; a signed one's line only opens in place.
- * Б the sent estimate's step is «Отправить снова»; on a phone «＋ Добавить» holds the four ways to add, from 820 the four stand under
- *   the lines.
- * В a phone, one group — nothing under the list; a drawing's section of two kinds reads «Материалы $…» / «Работа $…», the data untouched.
+ * Б the sent estimate's step is «Отправить снова»; «＋» of the bar holds the four ways to add; one group — under the lines only its
+ *   «＋ Позиция · Каталог» (#5571: every width).
+ * В a drawing's section of two kinds reads «Материалы $…» / «Работа $…», the data untouched.
  * Г the signature has begun (the consent ticked; a variant picked) — a line opens in place, the editor (with the costs) is not opened.
- * Д a phone: the editor opened on a line of «Крыша» — «＋ Добавить» adds to «Крыша», not to the lines with no section.
+ * Д the editor opened on a line of «Крыша» — «＋ Добавить» adds to «Крыша», not to the lines with no section.
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -41,30 +41,24 @@ exports.run = async (h) => {
   h.expect(/Работа/.test(lab) && /\$378\.00/.test(lab), `«Работа $378.00»: ${lab}`);
   const stored = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.estimates.find((x) => x.id === "e4").doc.options[0].lines.map((l) => l.id), KEY);
   h.expect(stored.join() === "g1,g2,g3", `the data keeps its order: ${stored.join()}`);
-  // Б
-  const phone = h.layout.width < 600;
-  if (phone) {
-    h.expect((await count('[data-testid^="est-add-row-"]')) === 0, "one group: nothing under the list");
-    h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", "«Отправить снова»");
-    await tid("est-add").click();
-    for (const k of ["new", "catalog", "section", "template"]) await tid(`est-add-menu-${k}`).waitFor({ timeout: 3000 });
-    await h.shot("5460-add-menu");
-    await tid("est-add-menu-new").click();
-  } else {
-    h.expect((await count('[data-testid="est-add"]')) === 0, "from 820 no second «＋ Добавить» after the totals");
-    await tid("est-add-new").waitFor({ timeout: 3000 });
-    // one look at the page (the pressed line scrolls into view meanwhile): the lowest line, the row of the four, the totals
-    const at = await p.evaluate(() => {
-      const seen = (sel) => [...document.querySelectorAll(sel)].filter((x) => x.offsetParent !== null).map((x) => x.getBoundingClientRect());
-      const [row] = seen('[data-testid^="est-add-row-"]');
-      const [totals] = seen('[data-testid="est-totals"]');
-      const bottom = Math.max(...seen('[data-testid^="est-line-"]').map((r) => r.bottom));
-      return { row: { x: row.x, y: row.y, w: row.width, h: row.height }, totals: { x: totals.x, y: totals.y }, bottom };
-    });
-    h.expect(at.row.y >= at.bottom - 1 && at.row.y - at.bottom < 60, `the four stand right under the lines (${Math.round(at.bottom)} → ${Math.round(at.row.y)})`);
-    h.expect(at.row.x + at.row.w <= at.totals.x + 1 || at.row.y + at.row.h <= at.totals.y + 1, "before the totals, not after them");
-    await tid("est-add-new").getByRole("button").click();
-  }
+  // Б (#5571: the same on every width — the group ends with its quiet pair, the four ways are in «＋» of the bar)
+  await tid("est-add-new").waitFor({ timeout: 3000 });
+  h.expect((await count('[data-testid^="est-add-row-"]')) === 1 && (await count('[data-testid="est-add-section"]')) === 1 && (await count('[data-testid="est-from-template"]')) === 0, "one group: «Позиция · Каталог · Раздел» under the lines");
+  h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", "«Отправить снова»");
+  // one look at the page (the pressed line scrolls into view meanwhile): the lowest line, the pair, the totals
+  const at = await p.evaluate(() => {
+    const seen = (sel) => [...document.querySelectorAll(sel)].filter((x) => x.offsetParent !== null).map((x) => x.getBoundingClientRect());
+    const [row] = seen('[data-testid^="est-add-row-"]');
+    const [totals] = seen('[data-testid="est-totals"]');
+    const bottom = Math.max(...seen('[data-testid^="est-line-"]').map((r) => r.bottom));
+    return { row: { x: row.x, y: row.y, w: row.width, h: row.height }, totals: { x: totals.x, y: totals.y }, bottom };
+  });
+  h.expect(at.row.y >= at.bottom - 1 && at.row.y - at.bottom < 60, `the pair stands right under the lines (${Math.round(at.bottom)} → ${Math.round(at.row.y)})`);
+  h.expect(at.row.x + at.row.w <= at.totals.x + 1 || at.row.y + at.row.h <= at.totals.y + 1, "before the totals, not after them");
+  await tid("est-add").click();
+  for (const k of ["new", "catalog", "section", "template"]) await tid(`est-add-menu-${k}`).waitFor({ timeout: 3000 });
+  await h.shot("5460-add-menu");
+  await tid("est-add-menu-new").click();
   await p.waitForFunction(() => document.querySelectorAll('[data-testid^="est-line-"]').length === 4, null, { timeout: 5000 });
 
   // Г: the consent ticked — the phone is the client's
@@ -97,7 +91,6 @@ exports.run = async (h) => {
   await opensInPlace("b-g2", "a variant picked");
 
   // Д
-  if (!phone) return;
   await seeded([{ ...one, sections: [{ id: "s-roof", title: "Крыша" }, { id: "s-yard", title: "Двор" }], lines: [own("r1", "Flashing", "s-roof"), own("y1", "Drain", "s-yard"), own("n1", "Trip", undefined)] }]);
   await tid("est-client-line-r1").getByRole("button").first().click();
   await tid("est-name-r1").waitFor({ timeout: 8000 });

@@ -58,7 +58,7 @@ exports.run = async (h) => {
   // С5: the same loss again (only the name changed) — the draft saves itself, no window
   await line.open(h, id);
   await line.ready(h);
-  await vis('[data-testid="ue-title"] input').first().fill("Gutters (renamed)");
+  await line.setTitle(h, "Gutters (renamed)");
   await line.save(h);
   await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i)?.title === "Gutters (renamed)", [DB_KEY, id], { timeout: 8000 });
   await p.waitForURL(savedScreen, { timeout: 8000 });
@@ -112,7 +112,7 @@ exports.run = async (h) => {
   }
   await line.open(h, id);
   await tid("ue-save").waitFor({ timeout: 8000 });
-  await vis('[data-testid="ue-title"] input').first().fill("Gutters (sent, renamed)");
+  await line.setTitle(h, "Gutters (sent, renamed)");
   await line.save(h);
   await p.waitForURL(savedScreen, { timeout: 8000 });
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "the same loss: no window again");

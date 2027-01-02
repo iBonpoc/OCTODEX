@@ -69,7 +69,7 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").addCatalog(h, "railing bracket", "Railing bracket");
   await require("../estimateLine.cjs").fold(h);
-  await h.expectText(/Сумма \| \$13\.34/, "a new estimate line counts with the supplier's tax");
+  await h.expectText(/Сумма позиций \| \$13\.34/, "a new estimate line counts with the supplier's tax");
   await h.go(`/catalog/${ITEM}`);
   await p.getByTestId("catalog-history").locator("visible=true").first().waitFor({ timeout: 5000 });
   h.expect(/\$12\.13/.test(await p.getByTestId("sup-hist-0").locator("visible=true").first().innerText()), "«История цен» on the item: $11.00 + 10.25%");

@@ -16,7 +16,7 @@ exports.run = async (h) => {
   if (h.layout.width >= 820) return; // the wide editor has no state line: its head is the pinned bar
   const type = async (what, words) => {
     await tid("ue-title").waitFor({ timeout: 8000 });
-    await tid("ue-title").locator("input, textarea").first().fill(what);
+    await require("../estimateLine.cjs").setTitle(h, what);
     await p.waitForFunction((re) => new RegExp(re).test([...document.querySelectorAll('[data-testid="screen-head"]')].find((x) => x.offsetParent)?.textContent ?? ""), words.source, { timeout: 5000 });
   };
   const look = () =>

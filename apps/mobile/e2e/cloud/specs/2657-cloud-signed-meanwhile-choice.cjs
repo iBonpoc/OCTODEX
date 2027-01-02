@@ -68,6 +68,8 @@ exports.run = async (h, { seed, admin }) => {
   // a toast is there first (else «no undo» would hold for no toast at all), and it has no «Вернуть»
   await p.getByTestId("toast-text").locator("visible=true").first().waitFor({ timeout: 8000 });
   h.expect((await p.getByTestId("toast-undo").locator("visible=true").count()) === 0, "the copy's toast has no «Вернуть»: a draft appears, nothing is lost");
+  // the editor holds the edits: the kept line is in it
+  await tid("estimate-editor").getByText("Nightly 2657 line", { exact: false }).first().waitFor({ timeout: 15000 });
   const [made] = await waitRows(admin, `estimates?id=eq.${copyId}&select=id,status,customer_id,title`, (r) => r.length === 1, "the copy", 30000);
   h.expect(made.status === "draft" && made.customer_id === C && made.title === title, `the copy: a draft of the same client and title (${JSON.stringify(made)})`);
   await h.go("/settings/profile");

@@ -1,6 +1,6 @@
 /**
- * The estimate's totals rows «Скидка / Налог / Депозит» — one line each, set right in the row (DS §8.7а, #2454): the switch
- * `<row>-mode-<pct|off|fixed>`, the field (`est-tax-rate`, `est-discount-pct|fixed`, `est-deposit-pct|fixed`), the sum `<row>-sum`.
+ * The estimate's totals rows «Скидка / Налог / Депозит» — one line each, set right in the row (DS §8.7а, #2454): the squares
+ * `<row>-mode-<pct|fixed>` (the tax — a switch in `<row>-mode`), the field (`est-tax-rate`, `est-discount-pct|fixed`, `est-deposit-pct|fixed`), the sum `<row>-sum`.
  */
 const vis = (p, id) => p.getByTestId(id).locator("visible=true").first();
 
@@ -18,12 +18,39 @@ async function companyCharges(h, ppm) {
   await h.seed(KEY, raw);
 }
 
-/** turn a row's switch to `mode` and wait for it to stand chosen. The tax's toggle is a switch — a press on the chosen half flips it
- *  (#4416), so a row that already stands at `mode` is not pressed (#5154: a new estimate of a company that charges has the tax on) */
+/** the tax row's `est-tax-row-mode` is itself the switch (#5571); the discount and the deposit have two squares and a field that always stands */
+const taxSwitch = (p) => vis(p, "est-tax-row-mode");
+
+/** whether the row stands at `m`: "off" — the tax switched off, else an empty (or 0) field and the sum «—»; "pct" / "fixed" — the switch
+ *  on, or that square chosen */
+async function isAt(h, row, m) {
+  const p = h.page;
+  if (row === "est-tax-row") return ((await taxSwitch(p).getAttribute("aria-checked")) === "true") === (m !== "off");
+  if (m !== "off") return (await vis(p, `${row}-mode-${m}`).getAttribute("aria-checked")) === "true";
+  return ["", "0"].includes(await vis(p, `${row}-field`).locator("input").inputValue()) && (await sumOf(h, row)) === "—";
+}
+
+/** put a row at `m` and wait for it to stand so. The tax: its switch, pressed only when it has to flip (#5154: a new estimate of a
+ *  company that charges has the tax on). The discount and the deposit (#5571): "pct" / "fixed" — a press on that square (the chosen one is
+ *  left alone); "off" — there is no such square: the field is emptied */
 async function mode(h, row, m) {
   const p = h.page;
-  if ((await vis(p, `${row}-mode-${m}`).getAttribute("aria-checked")) !== "true") await vis(p, `${row}-mode-${m}`).click();
-  await p.waitForFunction(([r, k]) => [...document.querySelectorAll(`[data-testid="${r}-mode-${k}"]`)].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === "true"), [row, m], { timeout: 3000 });
+  if (row !== "est-tax-row" && m === "off") {
+    const input = vis(p, `${row}-field`).locator("input");
+    if ((await input.inputValue()) !== "") await input.fill("");
+    await input.blur();
+    await p.waitForFunction((r) => [...document.querySelectorAll(`[data-testid="${r}-sum"]`)].some((e) => e.offsetParent !== null && e.innerText.trim() === "—"), row, { timeout: 3000 });
+    return;
+  }
+  const tax = row === "est-tax-row";
+  const on = tax ? taxSwitch(p) : vis(p, `${row}-mode-${m}`);
+  const want = tax ? String(m !== "off") : "true";
+  if ((await on.getAttribute("aria-checked")) !== want) await on.click();
+  await p.waitForFunction(
+    ([sel, v]) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === v),
+    [tax ? '[data-testid="est-tax-row-mode"]' : `[data-testid="${row}-mode-${m}"]`, want],
+    { timeout: 3000 },
+  );
 }
 
 /** type a value into a row's field (it applies at once) */
@@ -52,4 +79,4 @@ async function sumIs(h, row, v) {
   return came ? v : sumOf(h, row);
 }
 
-module.exports = { companyCharges, mode, fill, setTax, sumOf, sumIs };
+module.exports = { companyCharges, mode, isAt, taxSwitch, fill, setTax, sumOf, sumIs };

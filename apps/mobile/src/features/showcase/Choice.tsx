@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
 import { FactLine } from "@/ui/factLine";
 import { SumRow } from "@/ui/sumRow";
+import { TitledCard, TitledCardRow } from "@/ui/titledCard";
 import { MetaLine } from "@/ui/metaLine";
 import { StatusNote } from "@/ui/statusNote";
 import { SelectField } from "@/ui/selectField";
@@ -252,6 +253,15 @@ export function ChoiceSection() {
         <SumRow testID="showcase-sum-row-loss" strong tone="bad" label={t("est5146.own.loss")} value="−$114.00 (−6%)" />
         <StatusNote tone="warn" testID="showcase-fact-line-loss" facts={[t("est5146.pf.loss", { v: "−$30.00 (−19%)" }), t("est5146.own.cost", { v: "$190.00" })]} />
       </Card>
+      {/* #5571: a card with its title inside — the money of the estimate, the client's document */}
+      <TitledCard testID="showcase-titled-card" title={t("est.tot.own")} icon="eyeOff">
+        <TitledCardRow>
+          <SumRow firm label={t("est5516.revenue")} value="$1,000.00" />
+        </TitledCardRow>
+        <TitledCardRow>
+          <SumRow strong label={t("est.tot.profit")} value="$400.00 (40%)" />
+        </TitledCardRow>
+      </TitledCard>
       <Card>
         <T v="heading">{t("ds.ch.done.title")}</T>
         <T v="caption" tone="mut">{t("ds.ch.done.hint")}</T>

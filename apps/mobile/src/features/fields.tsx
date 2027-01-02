@@ -59,6 +59,7 @@ export function CaptionField({ label, children, required }: { label: string; chi
 const centsToText = (c: number) => (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));
 const centsOrBlank = (c: number) => (c === 0 ? "" : centsToText(c));
 const bpsToText = (b: number) => String(b / 100);
+const bpsOrBlank = (b: number) => (b === 0 ? "" : bpsToText(b));
 const rateOrBlank = (p: number) => (p === 0 ? "" : ppmToPctText(p));
 
 /** what a field in a totals row takes (DS §8.7а): the word read by the screen reader (the row's word is not tied to the field), its unit
@@ -66,6 +67,8 @@ const rateOrBlank = (p: number) => (p === 0 ? "" : ppmToPctText(p));
 type InRow = {
   a11yLabel?: string;
   unit?: boolean;
+  /** the row says «%» or «$» itself (`ModePick`): no sign in the field (#5571) */
+  signless?: boolean;
   focusNow?: number;
   /** #2455: the field is typed in / left — the screen keeps the new total in sight while the keyboard hides its bar */
   onTyping?: (on: boolean) => void;
@@ -197,25 +200,25 @@ export function usePercentWords() {
   return (over: boolean, maxBps?: number) => (maxBps === undefined ? (over ? t("num.bad.over", { max: MAX_BPS / 100 }) : t("num.bad.percent")) : t(over ? "num.bad.over" : "num.bad.percentMax", { max: maxBps / 100 }));
 }
 
-export function MoneyField({ zeroEmpty, cents, onChange, onClear, placeholder, big, label, float, testID, a11yLabel, unit, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** #5516: the field emptied by hand — «not written»; without it an empty field is 0 */ onClear?: () => void; /** a new record: nothing is typed yet — the field is empty, not «0»; a typed zero stays */ zeroEmpty?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
+export function MoneyField({ zeroEmpty, cents, onChange, onClear, placeholder, big, label, float, testID, a11yLabel, unit, signless, focusNow, onTyping, barNote, onBad, onTyped, place, wordsBelow, error, required }: { required?: boolean; /** #5516: the field emptied by hand — «not written»; without it an empty field is 0 */ onClear?: () => void; /** a new record: nothing is typed yet — the field is empty, not «0»; a typed zero stays */ zeroEmpty?: boolean; /** #5065: the screen's words for a right sum that does not fit («Не больше $3,000.00») */ error?: string; cents: number; onChange: (c: number) => void; placeholder?: string; /** the one sum of a sheet, large with «$» (#2217) */ big?: boolean; label?: string; /** #3760: `label` inside the field (DS §11 п.5; `Labeled` sets it) */ float?: boolean; testID?: string; /** #869: the text is not a sum now (the value did not move) */ onBad?: OnBad } & InRow) {
   const { t } = useI18n();
   const f = useParsedNumber({ value: cents, toText: zeroEmpty ? centsOrBlank : centsToText, parse: parseCents, emptyValue: 0, onChange, onClear, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty || float ? "" : "0")} big={big} prefix={big || unit ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="money" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty || float ? "" : "0")} big={big} prefix={big || (unit && !signless) ? "$" : undefined} label={label} float={float} selectOnFocus={big || unit} testID={testID} a11yLabel={a11yLabel} focusNow={focusNow} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? t("num.bad.money") : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );
 }
 
-export function PctField({ bps, onChange, placeholder, label, float, a11yLabel, unit, focusNow, onTyping, barNote, maxBps, onBad, onTyped, place, wordsBelow, testID, error, required }: { required?: boolean; /** #5065: the screen's words for a right percent that does not fit, as `MoneyField` */ error?: string; bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: OnBad } & InRow) {
+export function PctField({ zeroEmpty, bps, onChange, placeholder, label, float, a11yLabel, unit, signless, focusNow, onTyping, barNote, maxBps, onBad, onTyped, place, wordsBelow, testID, error, required }: { required?: boolean; /** nothing there is an empty field, not «0», as `MoneyField` */ zeroEmpty?: boolean; /** #5065: the screen's words for a right percent that does not fit, as `MoneyField` */ error?: string; bps: number; onChange: (b: number) => void; placeholder?: string; testID?: string; /** #3760: the label inside the field (DS §11 п.5; `Labeled` sets both) */ label?: string; float?: boolean; /** #869: the ceiling (10000 = 100 %); above it is an error, not a cut */ maxBps?: number; /** #869: the text is not a percent now */ onBad?: OnBad } & InRow) {
   const words = usePercentWords();
-  const f = useParsedNumber({ value: bps, toText: bpsToText, parse: (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), emptyValue: 0, onChange, onBad, onTyped, row: unit });
+  const f = useParsedNumber({ value: bps, toText: zeroEmpty ? bpsOrBlank : bpsToText, parse: (s) => (maxBps === undefined ? parseBps(s) : parseBpsUpTo(s, maxBps)), emptyValue: 0, onChange, onBad, onTyped, row: unit });
   const tb = useTotalBar(barNote);
   return (
     <>
-      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (float ? "" : "0")} label={label} float={float} suffix={unit ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
+      <TextField type="percent" value={f.text} onChangeText={f.set} placeholder={placeholder ?? (zeroEmpty || float ? "" : "0")} label={label} float={float} suffix={unit && !signless ? "%" : undefined} selectOnFocus={unit} a11yLabel={a11yLabel} focusNow={focusNow} testID={testID} invalid={f.bad && wordsBelow} error={f.bad && !unit && !wordsBelow ? words(f.over, maxBps) : error} onFocus={() => { f.enter(); onTyping?.(true); }} onBlurText={() => { f.leave(); onTyping?.(false); }} accessoryID={tb.accessoryID} field={unit || wordsBelow ? placeOf(place) : place} required={required} />
       {tb.bar}
     </>
   );

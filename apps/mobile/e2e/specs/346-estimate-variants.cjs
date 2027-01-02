@@ -41,7 +41,7 @@ exports.run = async (h) => {
   const [good, better] = await totalIds();
   h.expect(!!good && !!better, "a row for each option");
   h.expect((await totals()).every((x) => /\$100\.00\b/.test(x)), `both totals $100.00 (${await totals()})`);
-  h.expect(/Позиции · Better/.test(await tid("est-items-head").innerText()), "the copy «Better» is the one edited");
+  h.expect(/Итого · Better/.test(await tid("est-bar-total").innerText()), "the copy «Better» is the one edited");
 
   // a change in the copy: its total changes while typing, the first stays
   await vis('[data-testid^="est-line-"]').first().click();
@@ -53,7 +53,7 @@ exports.run = async (h) => {
 
   // a press on a total picks that option: its own list, $100
   await tid(`est-var-total-${good}`).click();
-  await p.waitForFunction(() => /Позиции · Good/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Итого · Good/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
   const sum = await vis('[data-testid^="est-sum-"]').first().innerText();
   h.expect(/\$100\.00\b/.test(sum), `«Good» keeps $100.00 (${sum})`);
   h.expect((await count('[data-testid^="est-line-"]')) === 1, "«Good» has one line (the blank row did not stay)");
@@ -76,7 +76,7 @@ exports.run = async (h) => {
   h.expect((await count(`[data-testid="est-var-rec-${better}"]`)) === 0, "one recommended");
   // on «Better» — the mark moves there
   await tid(`est-var-total-${better}`).click();
-  await p.waitForFunction(() => /Позиции · Better/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Итого · Better/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
   await tid(`est-var-more-${better}`).click();
   await tid("est-var-act-recommend").click();
   await sheetGone(p);
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   await nameField.fill("Premium");
   await tid("est-var-rename-done").getByRole("button").click();
   await sheetGone(p);
-  await p.waitForFunction(() => /Позиции · Premium/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Итого · Premium/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
   h.expect(/Premium/.test(await tid(`est-var-row-${better}`).innerText()), "the new name is on the row");
 
   // a third copy (of «Premium», $150); at three «Добавить вариант» is pale and says why
@@ -110,7 +110,7 @@ exports.run = async (h) => {
 
   // «⋯ → Удалить» on «Premium» (the middle one): it goes, «Good» and the third stay
   await tid(`est-var-total-${better}`).click();
-  await p.waitForFunction(() => /Позиции · Premium/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Итого · Premium/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
   await tid(`est-var-more-${better}`).click();
   await tid("est-var-act-delete").click();
   await sheetGone(p);
@@ -122,7 +122,7 @@ exports.run = async (h) => {
   h.expect(JSON.stringify(await totalIds()) === JSON.stringify([good, better, third]), "back at its place");
   h.expect(/\$150\.00\b/.test(await tid(`est-var-total-${better}`).innerText()), "with its total");
   h.expect((await count(`[data-testid="est-var-rec-${better}"]`)) === 1, "with its mark");
-  await p.waitForFunction(() => /Позиции · Premium/.test(document.querySelector('[data-testid="est-items-head"]')?.textContent || ""), null, { timeout: 3000 });
+  await p.waitForFunction(() => /Итого · Premium/.test(document.querySelector('[data-testid="est-bar-total"]')?.textContent || ""), null, { timeout: 3000 });
 
   // code review of #5169: the «⋯» of an option that is NOT the chosen one acts on ITS option («Premium» is chosen, the «⋯» is Good's)
   const act = async (id, a) => {
@@ -130,7 +130,7 @@ exports.run = async (h) => {
     await tid(`est-var-act-${a}`).click();
     await sheetGone(p);
   };
-  const chosen = (name) => p.waitForFunction((n) => (document.querySelector('[data-testid="est-items-head"]')?.textContent || "").includes(`Позиции · ${n}`), name, { timeout: 3000 });
+  const chosen = (name) => p.waitForFunction((n) => (document.querySelector('[data-testid="est-bar-total"]')?.textContent || "").includes(`Итого · ${n}`), name, { timeout: 3000 });
   await act(good, "recommend");
   await tid(`est-var-rec-${good}`).waitFor({ timeout: 3000 });
   h.expect((await count('[data-testid^="est-var-rec-"]')) === 1, "«⋯» of «Good» → recommend: «Good» has the mark, only it");

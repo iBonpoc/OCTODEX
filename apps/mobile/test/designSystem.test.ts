@@ -162,7 +162,7 @@ describe("design system: components", () => {
     "ui/listCard.tsx": 2, // ListCard, its open panel
     "ui/optionTile.tsx": 1, // OptionTile
     "ui/pairs.tsx": 1, // ButtonRow — the estimate's four ways to add as one row of tiles, the icon over the word (founder 20.12.2026, #4833 «Б», #4892; DS §8.2а)
-    "ui/pctUsdField.tsx": 1, // PctUsdField — the «% | $» switch
+    "ui/pctUsdField.tsx": 1, // ModePick — the squares «%» · «$» (PctUsdField, ModeRow)
     "ui/selectField.tsx": 1, // SelectField — the row
     "ui/surfaces.tsx": 2, // Card (pressable, its `base` style — seen since #2022), ListRow
     "ui/swipeRow.tsx": 1, // SwipeRow — the action button under a swiped row (#2350, DS §8.11а)

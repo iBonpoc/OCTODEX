@@ -1,8 +1,8 @@
 /**
  * e2e 5385 — #5381 (orchestrator 25.12; was #5146 А3, the folding total): the estimate's bottom bar is ALWAYS one size — a compact
  * line «Итого · сумма · ＋ Добавить» over the buttons; scrolling neither shrinks a big sum nor shows a floating «＋». On 375 in
- * Spanish with a tax the sum stays on the line of its words (they give way). From 820 there is no pinned bar and no «＋ Добавить»: the four ways
- * to add stand under the lines.
+ * Spanish with a tax the sum stands whole under its words (they give way; #5571: «Итого» over the sum, «＋» before them). #5571: the same pinned bar and «＋» on every width; under the
+ * lines only «＋ Позиция · Каталог».
  */
 exports.run = async (h) => {
   const p = h.page;
@@ -13,11 +13,8 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
   for (let i = 0; i < 7; i++) await line.addCustom(h, `Line ${i}`, 100);
-  if (h.layout.width >= 600) {
-    h.expect((await shown("est-bar-total").count()) === 0 && (await shown("est-add").count()) === 0, "from 820 there is no pinned bar");
-    h.expect((await shown("est-add-new").count()) === 1 && (await shown("est-from-template").count()) === 1, "the four stand under the lines");
-    return;
-  }
+  h.expect((await shown("est-bar-total").count()) === 1 && (await shown("est-add").count()) === 1, "one pinned bar with «＋»");
+  h.expect((await shown("est-add-new").count()) === 1 && (await shown("est-from-template").count()) === 0, "under the lines: «＋ Позиция · Каталог», «Шаблон» only in «＋»");
   await shown("est-add").first().waitFor({ timeout: 3000 });
   const scrollTo = (share) =>
     p.evaluate((share) => {
@@ -35,7 +32,7 @@ exports.run = async (h) => {
   h.expect(new Set(sizes).size === 1, `the bar, the sum and «＋ Добавить» never move or change size: ${sizes.join(" | ")}`);
   h.expect((await p.getByTestId("ue-save-total-folded").count()) === 0 && (await p.getByTestId("est-fold-add").count()) === 0, "no folded total, no floating «＋»");
 
-  // 375, Spanish, a tax: one line — the words give way, the sum is whole
+  // 375, Spanish, a tax: «Итого» over the sum — the words give way, the sum is whole
   await p.setViewportSize({ width: 375, height: 812 });
   await h.go("/estimate/e4");
   const db = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
@@ -46,8 +43,9 @@ exports.run = async (h) => {
   await shown("est-bar-total-sum").first().waitFor({ timeout: 8000 });
   await settle(p);
   const [caption, sum, add] = [await box("est-bar-total-caption"), await box("est-bar-total-sum"), await box("est-add")];
-  h.expect(sum.y < caption.y + caption.height && sum.x >= caption.x + caption.width - 1, `the sum on the line of its words (${Math.round(caption.y)}/${Math.round(sum.y)})`);
-  h.expect(sum.x + sum.width <= add.x + 1, "the sum is clear of «＋ Добавить»");
+  h.expect(sum.y >= caption.y + caption.height - 1 && Math.abs(sum.x - caption.x) < 1, `the sum under its words (${Math.round(caption.y)}/${Math.round(sum.y)})`);
+  const send = await box("est-bar-send");
+  h.expect(add.x + add.width <= sum.x + 1 && (sum.x + sum.width <= send.x + 1 || sum.y + sum.height <= send.y + 1), "the sum is clear of «＋» and of the button (beside it or over its row)");
   const cut = await shown("est-bar-total-sum").first().evaluate((el) => [el, ...el.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow !== "visible"));
   h.expect(!cut, "the sum is not cut");
   await h.shot("375-es");

@@ -151,8 +151,8 @@ describe("ButtonPair: explicit `equal`, the square at a row's end (#3780)", () =
     const read = (p: string) => readFileSync(join(__dirname, "..", "src", ...p.split("/")), "utf8");
     // #4102 п.3: the header's panel has one «⌃ Свернуть» at most (the long contacts panel) — no pair, nothing to make «equal»
     expect(read("ui/objectHeader.tsx")).not.toMatch(/second=\{p\.onEdit/);
-    // #4892: the estimate's four ways to add are ONE `ButtonRow`; what stays a pair is #4590's quiet «＋ Позиция · Каталог» of each group
-    expect((read("features/estimate/EstimateBuilder.tsx").match(/\n\s+equal\n/g) ?? []).length).toBe(1);
+    // #4892, #5571: the estimate's four ways to add are ONE `ButtonRow`, the quiet «＋ Позиция · Каталог» of a group stands by its words on the left — no pair
+    expect(read("features/estimate/EstimateBuilder.tsx")).not.toMatch(/\n\s+equal\n/);
     expect(read("ui/nowCard.tsx")).toMatch(/equal=\{!!main\.outline && !!second\}/);
     // #5105: the visit's step is one button in the card's bar — no pair there
     expect(read("ui/headSummaryRule.ts")).toMatch(/equal: !!p\.main\?\.outline && steps === "pair"/);

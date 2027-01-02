@@ -25,6 +25,7 @@ export function ToggleRow({
   testID,
   children,
   variant = "field",
+  bare,
 }: {
   label: string;
   caption?: string;
@@ -37,10 +38,12 @@ export function ToggleRow({
   children?: ReactNode;
   /** «field» (default) — a frame like a field, for forms; «row» — a row of a group card (settings, §12.3), no frame */
   variant?: "field" | "row";
+  /** the switch alone: the label stands in a column of its own beside it (`ModeRow`, the tax), here it is only spoken */
+  bare?: boolean;
 }) {
   const { wide } = useDevice();
   const { c } = useTheme();
-  const framed = variant === "field";
+  const framed = variant === "field" && !bare;
   const ro = useReadOnly();
   const off = !!(disabled || ro);
   const h = wide ? component.field.h : size.hitMin;
@@ -86,14 +89,16 @@ export function ToggleRow({
           }}
         >
           {/* framed: words of two lines and more (a caption, the E-SIGN consent, #5146) stand space[2] off the frame; one line — the field's height as it was */}
-          <View style={{ flex: 1, paddingVertical: framed ? space[1] : 0 }}>
-            <T v="body">{label}</T>
-            {caption ? (
-              <T v="caption" tone="mut">
-                {caption}
-              </T>
-            ) : null}
-          </View>
+          {bare ? null : (
+            <View style={{ flex: 1, paddingVertical: framed ? space[1] : 0 }}>
+              <T v="body">{label}</T>
+              {caption ? (
+                <T v="caption" tone="mut">
+                  {caption}
+                </T>
+              ) : null}
+            </View>
+          )}
           <View testID={testID ? `${testID}-switch` : undefined}>
             <Toggle part on={value} label={label} />
           </View>

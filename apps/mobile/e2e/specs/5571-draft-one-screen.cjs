@@ -67,10 +67,9 @@ exports.run = async (h) => {
   h.expect((await tid("est-client-card").innerText()).replace(/\s+/g, " ").includes(town), `С1: the client with the street and the town (${town})`);
   await no("est-send-reason", "С1: never sent — «Черновик» in the header says it, nothing over the button");
   await no("ue-save-reason", "С1: … on the wide screens too");
-  await tid("est-facts-open").click();
-  await h.sheet().getByText(/^Направление$/).first().waitFor({ timeout: 8000 });
-  h.expect((await h.sheet().getByText("Сведения", { exact: true }).locator("visible=true").count()) === 1, "С1: «Сведения» is said once in its window");
-  await require("../sheet.cjs").pressEscUntilClosed(p, h.sheet());
+  // #5571: no window «Сведения» — «Направление» is a row of the card «Замер и направление», in the page
+  await tid("est-links").getByText(/^Направление$/).first().waitFor({ timeout: 8000 });
+  h.expect((await tid("est-links").getByTestId("dir-row").count()) === 1 && (await all("est-facts-open").count()) === 0, "С1: «Направление» once, in the page");
   await openR();
   h.expect(path() === URL1, "С1: the line opens here");
 
@@ -155,7 +154,7 @@ exports.run = async (h) => {
   await put({ lastSentAt: now });
   await h.go(URL1);
   await line.ready(h);
-  const why = phone ? "est-send-reason" : "ue-save-reason";
+  const why = "est-send-reason"; // over the buttons of the pinned bar (#5571: every width)
   const said = (await tid(why).innerText()).trim();
   h.expect(said.length > 3 && !/не видел/.test(said), `С14: what the client has is said over the button (${said})`);
 

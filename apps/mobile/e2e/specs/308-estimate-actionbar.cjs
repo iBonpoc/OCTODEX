@@ -1,7 +1,6 @@
 /**
  * e2e 308 — закреплённая панель сметы (РС-7c1, DS §8.9, #1169), every view; by testID (rule 19):
- * - a phone (390): the bar is pinned at the bottom (its one step in it), the content can be scrolled clear of it; from 820 there is no bar,
- *   the step stands in the column;
+ * - the bar is pinned at the bottom on every width (#5571), its one step in it, the content can be scrolled clear of it;
  * - never off (DS #2350): with no line the step is «Добавить позицию» (it opens the price list); once there is a line the bar's main one
  *   is «Отправить» with «Готово» before it (#2935, «как у Джобер»; no send icon in the header), «⋯» has no send (#2403); «Отправить»
  *   with no client says what is missing and takes the page there;
@@ -9,7 +8,7 @@
  * - the missing thing is scrolled into view ABOVE the bar;
  * - a double press saves once (one catalog item for the line that is sent to the catalog);
  * - review 27.11 (#2935 п.1–2): a long sum and its tax are never cut (#5381: a tax with no room in the compact line is not shown at all, never cut) — $123,456.78 and «налог $9,144.95» whole on every view (on a
- *   phone: «Итого · налог» on the caption line of the bar, the sum under it, clear of «Готово» / «Отправить»; it takes its own line
+ *   «Итого · налог» on the caption line of the bar, the sum under it, clear of «Готово» / «Отправить»; on a phone it takes its own line
  *   when they do not stand in one row); an estimate the client already has says «Отправить снова» (its words and VoiceOver's).
  */
 const { pressEscUntilClosed } = require("../sheet.cjs");
@@ -21,27 +20,23 @@ exports.run = async (h) => {
   const phone = h.layout.width < 820;
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await require("../estimateLine.cjs").ready(h);
-  // DS #2350: the bar's one step — «Добавить позицию» while there is no line, «Готово» with lines; «Итого» beside it on a phone
+  // DS #2350: the bar's one step — «Добавить позицию» while there is no line, «Готово» with lines; «Итого» beside it
   await tid("est-bar-add").waitFor({ timeout: 5000 });
   const bar = p.getByTestId("est-bar-add-bar").locator("visible=true");
-  if (phone) {
-    await bar.first().waitFor({ timeout: 3000 });
-    const bb = await bar.first().boundingBox();
-    const vh = p.viewportSize().height;
-    // DS §12.12 №5: the bar is a card `cardGap` 8 over the bottom zone
-    h.expect(vh - (bb.y + bb.height) >= 0 && vh - (bb.y + bb.height) < 12, `the bar is pinned at the bottom (${Math.round(bb.y + bb.height)} of ${vh})`);
-    const sv = await tid("est-bar-add").boundingBox();
-    h.expect(sv.y >= bb.y && sv.y + sv.height <= bb.y + bb.height + 1, "the step is in the bar");
-    // the content can be scrolled clear of the bar
-    await tid("est-deposit-row").scrollIntoViewIfNeeded();
-    await p.evaluate(() => { let e = document.querySelector('[data-testid="est-deposit-row"]'); while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement; if (e) e.scrollTop = e.scrollHeight; });
-    await p.waitForFunction(() => new Promise((r) => { let n = 0; const f = () => (++n > 12 ? r(true) : requestAnimationFrame(f)); f(); }), null, { timeout: 5000 });
-    const last = await tid("est-deposit-row").boundingBox();
-    const bb2 = await bar.first().boundingBox();
-    h.expect(last.y + last.height <= bb2.y + 1, "the last button of the page stands clear of the bar");
-  } else {
-    h.expect((await p.getByTestId("est-bar-total").locator("visible=true").count()) === 0, "from 820 there is no pinned bar: the step is in the column");
-  }
+  await bar.first().waitFor({ timeout: 3000 });
+  const bb = await bar.first().boundingBox();
+  const vh = p.viewportSize().height;
+  // DS §12.12 №5: the bar is a card `cardGap` 8 over the bottom zone
+  h.expect(vh - (bb.y + bb.height) >= 0 && vh - (bb.y + bb.height) < 12, `the bar is pinned at the bottom (${Math.round(bb.y + bb.height)} of ${vh})`);
+  const sv = await tid("est-bar-add").boundingBox();
+  h.expect(sv.y >= bb.y && sv.y + sv.height <= bb.y + bb.height + 1, "the step is in the bar");
+  // the content can be scrolled clear of the bar
+  await tid("est-deposit-row").scrollIntoViewIfNeeded();
+  await p.evaluate(() => { let e = document.querySelector('[data-testid="est-deposit-row"]'); while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement; if (e) e.scrollTop = e.scrollHeight; });
+  await p.waitForFunction(() => new Promise((r) => { let n = 0; const f = () => (++n > 12 ? r(true) : requestAnimationFrame(f)); f(); }), null, { timeout: 5000 });
+  const last = await tid("est-deposit-row").boundingBox();
+  const bb2 = await bar.first().boundingBox();
+  h.expect(last.y + last.height <= bb2.y + 1, "the last button of the page stands clear of the bar");
   // never off: «Добавить позицию» is a step, not a pale button — it opens the price list (the demo company has one)
   const addBtn = tid("est-bar-add");
   h.expect((await addBtn.getAttribute("aria-disabled")) !== "true" && !(await addBtn.isDisabled()), "the step is not off with an empty estimate");
@@ -117,7 +112,6 @@ exports.run = async (h) => {
       const r = await whole(x);
       h.expect(r.n >= 1 && r.cut.length === 0, `${what}: ${x} is seen whole (${r.n} seen; cut: ${r.cut.join(", ") || "none"})`);
     }
-    if (!phone) return;
     const [cap, sum] = [tid("est-bar-total-caption"), tid("est-bar-total-sum")];
     // #5381: the word and «· налог» are two pieces of one line-high box — the second is hidden whole when it has no room
     const said = (await cap.innerText()).replace(/\s+/g, " ").trim();
@@ -180,7 +174,7 @@ exports.run = async (h) => {
     h.expect(edge === dash, `«Готово»'s edge is dash (${edge} / ${dash})`);
   }
   // Ж1 (round 2): scrolled to the very end, the last of the page («Заметка», «Условия») stands whole above the bar (the list's
-  // bottom room grows with the two-line bar); from 820 — inside the window
+  // bottom room grows with the two-line bar)
   await p.evaluate(() => {
     let e = document.querySelector('[data-testid="est-notes-terms"]');
     while (e && !(e.scrollHeight > e.clientHeight + 50)) e = e.parentElement;
@@ -189,7 +183,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => new Promise((r) => { let n = 0; const f = () => (++n > 12 ? r(true) : requestAnimationFrame(f)); f(); }), null, { timeout: 5000 });
   {
     const last = await tid("est-notes-terms").boundingBox();
-    const limit = phone ? (await box('[data-testid="ue-save-bar"]')).y : p.viewportSize().height;
+    const limit = (await box('[data-testid="ue-save-bar"]')).y;
     h.expect(last.y + last.height <= limit + 1, `the end: «Условия» ends at ${Math.round(last.y + last.height)}, above ${Math.round(limit)}`);
     await h.shot("end-sent");
   }

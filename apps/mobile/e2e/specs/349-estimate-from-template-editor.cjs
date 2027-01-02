@@ -34,8 +34,8 @@ exports.run = async (h) => {
   await h.go("/estimate/new?customerId=c2&propertyId=p2");
   await tid("est-start-blank").click();
   await sheetGone(p);
-  // the empty editor (#2387): «Из шаблона…» is under «＋ Позиция · Каталог» of the empty card; the head of «Позиции» stands bare
-  h.expect((await count("est-from-template")) === 1 && (await count("est-add-new")) === 1 && (await tid("est-items-head").getByTestId("est-from-template").count()) === 0, "«Из шаблона…» under «＋ Позиция» of the empty card, not in the head");
+  // the empty editor (#2387): «Из шаблона…» is under «＋ Позиция · Каталог» of the empty card
+  h.expect((await count("est-from-template")) === 1 && (await count("est-add-new")) === 1, "«Из шаблона…» under «＋ Позиция» of the empty card");
   await h.shot("empty");
   // a note typed in the empty estimate: the template must not take it away
   await tid("est-notes-row").click();
@@ -53,8 +53,7 @@ exports.run = async (h) => {
   h.expect((await p.locator('[data-testid^="est-section-"]').locator("visible=true").count()) >= 1, "its section came as a section");
   h.expect((await count("toast-undo")) === 0, "the empty estimate: no «Вернуть»");
   h.expect(/Gate code 1234/.test(await tid("est-notes-row").innerText()), "the note typed before stays");
-  const phone = h.layout.width < 600;
-  h.expect((await count("est-from-template")) === (phone ? 0 : 1) && (await count("est-add")) === (phone ? 1 : 0), "after the first line «Шаблон» only adds: in «＋ Добавить» on a phone, under the lines from 820");
+  h.expect((await count("est-from-template")) === 0 && (await count("est-add")) === 1, "after the first line «Шаблон» only adds: in «＋» of the bar");
   await line.fold(h);
 
   // a typed estimate: «Добавить из шаблона…» (the same round button of «Позиции», v2) only adds

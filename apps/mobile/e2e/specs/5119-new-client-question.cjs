@@ -236,6 +236,8 @@ exports.run = async (h) => {
   await tid(`lead-match-${client.id}-pick`).click();
   await h.expectText(/Это время уже прошло/, "С18: said");
   await sheetGone(p);
+  // the answer's address is taken back at once in the app; the phone's record of it follows a moment later — waited for, not read at once
+  await dbWhen({ src: ([k, id, n]) => JSON.parse(localStorage.getItem(k)).db.properties.filter((x) => x.customerId === id).length === n, arg: [KEY, client.id, places(db0)] }, "С18: the address is taken back");
   db = await h.db();
   h.expect(!jobs(db).length && places(db) === places(db0) && db.visits.length === db0.visits.length, "С18: nothing written");
   await p.clock.setSystemTime(Date.now());

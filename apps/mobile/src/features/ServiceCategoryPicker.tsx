@@ -31,6 +31,7 @@ export function ServiceCategoryRow({
   readOnly,
   bare,
   group,
+  lead,
   onOpen,
 }: {
   value?: ID;
@@ -40,6 +41,8 @@ export function ServiceCategoryRow({
   bare?: boolean;
   /** #4259 (design review PR2): a `GroupRow` of the caller's `ListGroup` (the job's «⌄» «Сведения») — no card of its own */
   group?: boolean;
+  /** with its icon, as the rows beside it (the estimate's «Замер и направление», #5571) */
+  lead?: boolean;
   /** #5105: the caller opens `ServiceCategorySheet` itself (its rows stand in a sheet that must close first) */
   onOpen?: () => void;
 }) {
@@ -71,7 +74,7 @@ export function ServiceCategoryRow({
           disabled={fixed}
         />
       ) : group ? (
-        <GroupRow compact testID="dir-row" title={t("dir.title")} subtitle={label} chevron={!fixed} onPress={fixed ? undefined : press} />
+        <GroupRow compact testID="dir-row" lead={lead ? { icon: "tag" } : undefined} title={t("dir.title")} subtitle={label} chevron={!fixed && !lead} onPress={fixed ? undefined : press} />
       ) : (
         <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : press} />
       )}
