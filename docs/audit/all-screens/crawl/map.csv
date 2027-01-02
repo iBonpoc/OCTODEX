@@ -4508,3 +4508,218 @@
 мастер,235,/job/:id?tab=money,"Депозит, INV-0105, $0.00",job-invoice-i5,246,/invoice/:id,новое состояние,tech-0246.png,6,gutters,"нет: PDF, Ещё действия"
 мастер,235,/job/:id?tab=money,"PO-0001 · Home Depot, 2 позиции · заберём сами, вчера, Забрать: Home Depot, Отправлен",job-po-po-demo-1,247,/purchase-order/:id,новое состояние,tech-0247.png,6,gutters,"нет: Доставка, Самовывоз, Убрать позицию, Добавить позицию"
 мастер,235,/job/:id?tab=money,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0241.png,6,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
+мастер,235,/job/:id?tab=money,Выезжаю,job-next-start,248,/job/:id?tab=money,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0248.png,6,gutters,нет: Расход по чеку; только у роли: Назад: # N
+мастер,236,/job/:id?tab=files,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0241.png,6,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
+мастер,236,/job/:id?tab=files,Выезжаю,job-next-start,249,/job/:id?tab=files,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0249.png,6,gutters,только у роли: Назад: # N
+мастер,237,/job/:id?tab=history,Заметки,filter-lane-note,250,/job/:id?tab=history,новое состояние,tech-0250.png,6,gutters,только у роли: Назад: # N
+мастер,237,/job/:id?tab=history,Действия,filter-lane-action,251,/job/:id?tab=history,новое состояние,tech-0251.png,6,gutters,только у роли: Назад: # N
+мастер,237,/job/:id?tab=history,Звонки,filter-lane-call,252,/job/:id?tab=history,новое состояние,tech-0252.png,6,gutters,только у роли: Назад: # N
+мастер,237,/job/:id?tab=history,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0241.png,6,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
+мастер,237,/job/:id?tab=history,Выезжаю,job-next-start,254,/job/:id?tab=history,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0254.png,6,gutters,"только у роли: В пути, сб, # янв., Назад: # N"
+мастер,239,/job/:id · Изменение заказа,Подпись клиента,chg-way-on_site,257,/job/:id · Изменение заказа,новое состояние,tech-0257.png,6,gutters,"нет: Новая позиция, Убрать из работ, Отправить ссылку клиенту, Посмотрит и подпишет по ссылке"
+мастер,242,/job/:id · Принять оплату > Принять оплату,Вид: линия работы,job-look-line,258,/job/:id,новое состояние,tech-0258.png,6,gutters,"только у роли: Смета, Готово, пт, # дек., Депозит, Готово, пт, # дек., Оплата, Готово, пт, # дек., Выезд, Сейчас, сб, # янв., Назад: # N"
+мастер,243,/job/:id,"Выезд · сб, 2 янв., 8:30 AM‑12:30 PM · Alex Petrov, Bathroom remodel: vanity, toilet, tile",job-ov-next-v1,259,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0259.png,6,gutters,"только у роли: Материалы, N · вчера"
+мастер,1,/plan,Выбрать день: Январь,plan-month-title,260,/plan,новое состояние,tech-0260.png,1,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,1,/plan,Справка: Январь,,261,/plan · Январь,новое состояние,tech-0261.png,1,kalendar,нет: Рабочие часы и окно прибытия
+мастер,1,/plan,Назад,plan-month-prev,262,/plan,новое состояние,tech-0262.png,1,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,1,/plan,Вперёд,plan-month-next,263,/plan,новое состояние,tech-0263.png,1,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,1,/plan,Неделя,plan-mode-week,264,/plan,новое состояние,tech-0264.png,1,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,1,/plan,Месяц,plan-mode-month,265,/plan,новое состояние,tech-0265.png,1,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,1,/plan,"8:30 AM–12:30 PM, Sarah Mitchell, Bathroom remodel · Alex, Опаздывает",,266,/visit/:id,новое состояние,tech-0266.png,1,kalendar,"только у роли: Материалы, N · вчера"
+мастер,1,/plan,Главная,tab-home,2,/visits,уже снятое состояние,,1,kalendar,ведёт в другое место (у владельца: /today)
+мастер,2,/visits,Выезжаю,home-main-en-route,271,/visits,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0271.png,1,glavnaya,"нет: Маршрут, Выезжаю, Позвонить N; только у роли: Продолжить выезд, Вернуть"
+мастер,2,/visits,Справка: Ещё сегодня,visits-rest-help,272,/visits · Ещё сегодня,новое состояние,tech-0272.png,1,glavnaya,такого экрана или окна у владельца не снято
+мастер,2,/visits,Создать,,276,/visits · Создать лид > Создать лид,новое состояние,tech-0276.png,1,glavnaya,"нет: Создать смету, Работа без сметы"
+мастер,3,/clients,"David Kim, 4512 Ventura Canyon Ave, Sherman Oaks, Сегодня 1:30 PM · Kitchen faucet + garba",client-row-c2,279,/client/:id,новое состояние,tech-0279.png,1,klienty,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,3,/clients,"Linda Alvarez, 2207 Ocean Park Blvd, Santa Monica, Сегодня 4:00 PM · Drywall patch + paint",client-row-c3,280,/client/:id,новое состояние,tech-0280.png,1,klienty,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,280,/client/:id,"Смета EST-0006, Carpet, railing, bulb, haul-away, Отправлена пт, 1 янв., Отправлена",client-ov-estimate-e6,281,/estimate/:id,новое состояние,tech-0281.png,2,klienty,нет: Открыть N; только у роли: Подпись клиента
+мастер,284,/client/:id · Новое сообщение,Отправить,,286,/client/:id,новое состояние (открыть sms:3105550110?body=Hi%20Linda%2C%20this%20is%20GoRix%20Demo%20Home%20Services.%20We%20sent%20you%20estimate%20EST-0006.),tech-0286.png,4,klienty,"ведёт в другое место (у владельца: /visit/:id); нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,281,/estimate/:id,"Debris haul-away (pickup load), 1 flat",,287,/estimate/:id,новое состояние,tech-0287.png,3,klienty,нет: Открыть N; только у роли: Подпись клиента
+мастер,281,/estimate/:id,"LED bulb A19, 1 ea",,288,/estimate/:id,новое состояние,tech-0288.png,3,klienty,нет: Открыть N; только у роли: Подпись клиента
+мастер,281,/estimate/:id,Подпись клиента,est-open-sign,289,/estimate/:id,новое состояние,tech-0289.png,3,klienty,нет: Открыть N
+мастер,283,"/estimate/:id · Carpet, railing, bulb, haul-away",Открыть «Работы»,,290,/jobs,новое состояние,tech-0290.png,4,klienty,"нет: Завершена #, Фильтры, включено: #"
+мастер,289,/estimate/:id,"Debris haul-away (pickup load), 1 flat × $150.00, $150.00",,291,/estimate/:id,новое состояние,tech-0291.png,4,klienty,ведёт в другое место (у владельца: /estimate/new); нет: Открыть N
+мастер,289,/estimate/:id,"Deep clean after work, Optional extras, 1 room × $90.00, + $90.00",,292,/estimate/:id,новое состояние,tech-0292.png,4,klienty,ведёт в другое место (у владельца: /estimate/new); нет: Открыть N
+мастер,289,/estimate/:id,Deep clean after work,,293,/estimate/:id,новое состояние,tech-0293.png,4,klienty,нет: Открыть N
+мастер,289,/estimate/:id,"Carpet removal, 120 sq ft × $1.50, $180.00",,294,/estimate/:id,новое состояние,tech-0294.png,4,klienty,ведёт в другое место (у владельца: /estimate/new); нет: Открыть N
+мастер,289,/estimate/:id,"Replace light bulb / fixture lamp, 1 ea × $25.00, $25.00",,295,/estimate/:id,новое состояние,tech-0295.png,4,klienty,ведёт в другое место (у владельца: /estimate/new); нет: Открыть N
+мастер,289,/estimate/:id,"LED bulb A19, 1 ea × $7.28, $7.28",,296,/estimate/:id,новое состояние,tech-0296.png,4,klienty,ведёт в другое место (у владельца: /estimate/new); нет: Открыть N
+мастер,289,/estimate/:id,"I agree to sign electronically and receive my copy electronically (E-SIGN), This consent i",sign-consent,297,/estimate/:id,новое состояние,tech-0297.png,4,klienty,нет: Открыть N
+мастер,3,/clients,"Sarah Mitchell, 1420 Oak Grove Ave, Pasadena, Сегодня 8:30 AM · Bathroom remodel: vanity, ",client-row-c1,298,/client/:id,новое состояние,tech-0298.png,1,klienty,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,299,/estimate/:id · Client signs here,Cancel,,297,/estimate/:id,уже снятое состояние,tech-0297.png,6,klienty,ведёт в другое место (у владельца: окно Client signs here)
+мастер,3,/clients,Ещё действия,,300,/clients · Корзина > Корзина,новое состояние,tech-0300.png,1,klienty,ведёт в другое место (у владельца: окно Импорт из N > Импорт из N); нет: Корзина; только у роли: Корзина
+мастер,4,/leads?tab=leads,Новые 2,,304,/leads?tab=leads,новое состояние,tech-0304.png,1,lidy,нет: Мои #
+мастер,4,/leads?tab=leads,Ответили 1,,305,/leads?tab=leads,новое состояние,tech-0305.png,1,lidy,нет: Мои #
+мастер,4,/leads?tab=leads,Записаны 1,,306,/leads?tab=leads,новое состояние,tech-0306.png,1,lidy,нет: Мои #
+мастер,4,/leads?tab=leads,Смета 1,,307,/leads?tab=leads,новое состояние,tech-0307.png,1,lidy,нет: Мои #
+мастер,4,/leads?tab=leads,"Kevin Brooks, 16830 Ventura Blvd, Encino, Water heater is leaking, need a…, 4 мин, Без отв",lead-row-l1,309,/lead/:id,новое состояние,tech-0309.png,1,lidy,только у роли: Ответить
+мастер,309,/lead/:id,"Статус: Новый, изменить",lead-header-status,311,/lead/:id · Новый > Новый,новое состояние,tech-0311.png,2,lidy,нет: Сделать клиентом
+мастер,309,/lead/:id,Раскрыть,lead-header-toggle,312,/lead/:id · Контакты и адреса,новое состояние,tech-0312.png,2,lidy,"только у роли: kbrooks@example.com, Email"
+мастер,309,/lead/:id,Справка: Kevin Brooks,,313,/lead/:id · Kevin Brooks,новое состояние,tech-0313.png,2,lidy,ведёт в другое место (у владельца: окно Angela Rossi); такого экрана или окна у владельца не снято
+мастер,309,/lead/:id,"История, 1",lead-screen-sections-history,315,/lead/:id?tab=history,новое состояние,tech-0315.png,2,lidy,"только у роли: SMS: Kevin Brooks, Ответить"
+мастер,309,/lead/:id,Сметы,lead-screen-sections-estimates,316,/lead/:id?tab=estimates,новое состояние,tech-0316.png,2,lidy,"нет: Смета; только у роли: SMS: Kevin Brooks, Ответить"
+мастер,309,/lead/:id,Файлы,lead-screen-sections-files,317,/lead/:id?tab=files,новое состояние,tech-0317.png,2,lidy,"только у роли: SMS: Kevin Brooks, Ответить"
+мастер,309,/lead/:id,Создать для Kevin Brooks,,319,/lead/:id · Новая задача > Новая задача,новое состояние,tech-0319.png,2,lidy,ведёт в другое место (у владельца: окно Смета > Смета); нет: Новая задача; только у роли: Новая задача
+мастер,314,/lead/:id · Что нужно клиенту,Справка: Что нужно клиенту,sheet-help,329,/lead/:id · Справка: Что нужно клиенту,новое состояние,tech-0329.png,3,lidy,нет: Настроить приём заявок
+мастер,315,/lead/:id?tab=history,Справка: Kevin Brooks,,313,/lead/:id · Kevin Brooks,уже снятое состояние,tech-0313.png,3,lidy,ведёт в другое место (у владельца: окно Angela Rossi)
+мастер,315,/lead/:id?tab=history,Создать для Kevin Brooks,,319,/lead/:id · Новая задача > Новая задача,уже снятое состояние,tech-0319.png,3,lidy,ведёт в другое место (у владельца: окно Смета > Смета)
+мастер,316,/lead/:id?tab=estimates,Справка: Kevin Brooks,,313,/lead/:id · Kevin Brooks,уже снятое состояние,tech-0313.png,3,lidy,ведёт в другое место (у владельца: окно Angela Rossi / окно Linda Alvarez)
+мастер,316,/lead/:id?tab=estimates,Создать для Kevin Brooks,,319,/lead/:id · Новая задача > Новая задача,уже снятое состояние,tech-0319.png,3,lidy,ведёт в другое место (у владельца: окно Смета > Смета)
+мастер,317,/lead/:id?tab=files,Справка: Kevin Brooks,,313,/lead/:id · Kevin Brooks,уже снятое состояние,tech-0313.png,3,lidy,ведёт в другое место (у владельца: окно Angela Rossi)
+мастер,317,/lead/:id?tab=files,Создать для Kevin Brooks,,319,/lead/:id · Новая задача > Новая задача,уже снятое состояние,tech-0319.png,3,lidy,ведёт в другое место (у владельца: окно Смета > Смета)
+мастер,318,/lead/:id · Адрес работ,Сохранить,,331,/lead/:id,новое состояние,tech-0331.png,3,lidy,только у роли: Ответить
+мастер,4,/leads?tab=leads,"Angela Rossi, 3421 W 182nd St, Torrance, Need a handyman for a few small…, 22 мин, Без отв",lead-row-l2,340,/lead/:id,новое состояние,tech-0340.png,1,lidy,только у роли: Ответить
+мастер,4,/leads?tab=leads,"Nina Patel, 1844 Echo Park Ave, Los Angeles, Оценка · Two outlets in the kitchen stop…",lead-row-l4,343,/lead/:id,новое состояние,tech-0343.png,1,lidy,только у роли: Открыть задачи
+мастер,4,/leads?tab=leads,Ещё действия,,345,/leads?tab=leads · Корзина > Корзина,новое состояние,tech-0345.png,1,lidy,ведёт в другое место (у владельца: окно Выбрать > Выбрать); нет: Корзина; только у роли: Корзина
+мастер,5,/jobs,Все 3,filter-lane-all,347,/jobs,новое состояние,tech-0347.png,1,raboty,"нет: Завершена #, Фильтры, включено: #"
+мастер,348,/job/:id,Создать от работы: Kitchen faucet + garbage disposal,,351,/job/:id · Изменить заказ > Изменить заказ,новое состояние,tech-0351.png,2,raboty,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд); такого экрана или окна у владельца не снято
+мастер,349,/job/:id,Создать от работы: Drywall patch + paint touch-up,,351,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0351.png,2,raboty,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
+мастер,6,/more,Alex Petrov · Мастер,more-profile,355,/settings/profile,новое состояние,tech-0355.png,1,eshche,"только у роли: Роль, Мастер"
+мастер,6,/more,Календарь,more-plan,357,/plan,новое состояние,tech-0357.png,1,eshche,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,6,/more,Каталог,more-catalog,360,/catalog,новое состояние,tech-0360.png,1,eshche,нет: Новая позиция
+мастер,7,/estimates,"Linda Alvarez, 2207 Ocean Park Blvd, Santa Monica, Без ответа 6 дн, Kitchen backsplash til",est-row-e4,363,/estimate/:id,новое состояние,tech-0363.png,1,smety,нет: Открыть N; только у роли: Подпись клиента
+мастер,7,/estimates,"Linda Alvarez, 2207 Ocean Park Blvd, Santa Monica, Отправлена пт, 1 янв., Carpet, railing,",est-row-e6,364,/estimate/:id,новое состояние,tech-0364.png,1,smety,нет: Открыть N; только у роли: Подпись клиента
+мастер,363,/estimate/:id,"Drywall patch, up to 2×2 ft, 1 ea",,365,/estimate/:id,новое состояние,tech-0365.png,2,smety,нет: Открыть N; только у роли: Подпись клиента
+мастер,7,/estimates,"Sarah Mitchell, 1420 Oak Grove Ave, Pasadena, Подписана пт, 25 дек., Bathroom remodel, Скр",est-row-e5,366,/estimate/:id,новое состояние,tech-0366.png,1,smety,нет: Открыть N
+мастер,9,/auth/sign-in,Посмотреть без входа,auth-demo,2,/visits,уже снятое состояние,,2,kalendar,ведёт в другое место (у владельца: /today)
+мастер,260,/plan,Предыдущий месяц,plan-month-pick-prev,373,/plan,новое состояние,tech-0373.png,2,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,260,/plan,Следующий месяц,plan-month-pick-next,374,/plan,новое состояние,tech-0374.png,2,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,260,/plan,"пт, 25 дек., В плане: 0",plan-strip-2026-12-25,375,/plan,новое состояние,tech-0375.png,2,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,260,/plan,"пт, 1 янв., В плане: 0",plan-strip-2027-01-01,376,/plan,новое состояние,tech-0376.png,2,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,262,/plan,Справка: Декабрь,,377,/plan · Декабрь,новое состояние,tech-0377.png,2,kalendar,нет: Рабочие часы и окно прибытия
+мастер,262,/plan,"вс, 3 янв., В плане: 1",plan-strip-2027-01-03,378,/plan,новое состояние,tech-0378.png,2,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,264,/plan,Выбрать день: Январь,plan-month-title,379,/plan,новое состояние,tech-0379.png,2,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,264,/plan,Вперёд,plan-month-next,380,/plan,новое состояние,tech-0380.png,2,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,264,/plan,"пн, 28 дек., В плане: 0",plan-strip-2026-12-28,381,/plan,новое состояние,tech-0381.png,2,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,264,/plan,"9:00 AM, Sarah Mitchell, Bathroom remodel: vanity, toilet, tile · Alex Petrov",plan-row-v7,382,/visit/:id,новое состояние,tech-0382.png,2,kalendar,"только у роли: Материалы, N · вчера"
+мастер,265,/plan,Выбрать день: Январь,plan-month-title,384,/plan,новое состояние,tech-0384.png,2,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,265,/plan,Вперёд,plan-month-next,385,/plan,новое состояние,tech-0385.png,2,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,269,/auth/sign-in,Назад: Главная,hdr-back,2,/visits,уже снятое состояние,,2,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,269,/auth/sign-in,Главная,hdr-parent,2,/visits,уже снятое состояние,,2,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,271,/visits,Продолжить выезд,home-main-continue,386,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0386.png,2,glavnaya,"только у роли: Материалы, N · вчера"
+мастер,275,/search,Назад: Главная,hdr-back,2,/visits,уже снятое состояние,,2,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,276,/visits · Создать лид > Создать лид,Создать клиента,fab-client,389,/client/edit,новое состояние,tech-0389.png,2,glavnaya,"нет: Добавить телефон, Добавить N"
+мастер,278,/clients · Клиенты,Открыть «Лиды»,,395,/leads,новое состояние,tech-0395.png,2,klienty,нет: Мои #
+мастер,301,/clients · Создать клиента > Создать клиента,Создать клиента,clients-create-new,401,/client/edit,новое состояние,tech-0401.png,2,klienty,"нет: Добавить телефон, Добавить N"
+мастер,304,/leads?tab=leads,Отложенные,,403,/leads?tab=leads,новое состояние,tech-0403.png,2,lidy,нет: Мои #
+мастер,304,/leads?tab=leads,Закрытые,,404,/leads?tab=leads,новое состояние,tech-0404.png,2,lidy,нет: Мои #
+мастер,310,/leads?tab=leads · Дозвонились?,Автоответчик,,406,/leads?tab=leads,новое состояние,tech-0406.png,2,lidy,нет: Мои #
+мастер,310,/leads?tab=leads · Дозвонились?,Написать SMS,,407,/leads?tab=leads,новое состояние (открыть sms:8185550170?body=Hi%20Kevin%2C%20sorry%20I%20missed%20you%20%E2%80%94%20call%20or%20text%20me%20back%20anytime.),tech-0407.png,2,lidy,нет: Мои #
+мастер,361,/auth/sign-in,Назад: Деньги,hdr-back,7,/estimates,уже снятое состояние,tech-0007.png,2,smety,ведёт в другое место (у владельца: /invoice)
+мастер,361,/auth/sign-in,Деньги,hdr-parent,7,/estimates,уже снятое состояние,tech-0007.png,2,smety,ведёт в другое место (у владельца: /invoice)
+мастер,373,/plan,"понедельник, 30 ноября",plan-month-pick-2026-11-30,413,/plan,новое состояние,tech-0413.png,3,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,373,/plan,"пятница, 4 декабря",plan-month-pick-2026-12-04,414,/plan,новое состояние,tech-0414.png,3,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,374,/plan,"понедельник, 1 февраля",plan-month-pick-2027-02-01,415,/plan,новое состояние,tech-0415.png,3,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,375,/plan,"пятница, 1 января",plan-month-pick-2027-01-01,416,/plan,новое состояние,tech-0416.png,3,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,379,/plan,Предыдущий месяц,plan-month-pick-prev,417,/plan,новое состояние,tech-0417.png,3,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,379,/plan,Следующий месяц,plan-month-pick-next,418,/plan,новое состояние,tech-0418.png,3,kalendar,"нет: Не назначено · #, Добавить в календарь"
+мастер,388,/lead/new,Назад: Главная,hdr-close,2,/visits,уже снятое состояние,,3,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,388,/lead/new,Справка: Новый лид,,420,/lead/new · Новый лид,новое состояние,tech-0420.png,3,glavnaya,нет: Настроить приём заявок
+мастер,389,/client/edit,Назад: Главная,hdr-close,2,/visits,уже снятое состояние,,3,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,390,/expense/new,Назад: Главная,hdr-close,2,/visits,уже снятое состояние,,3,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,390,/expense/new,Справка: Расход по чеку,,425,/expense/new · Расход по чеку,новое состояние,tech-0425.png,3,glavnaya,нет: Открыть «Расходы»
+мастер,411,/estimate/new · Клиент,Linda Alvarez,,428,/estimate/new,новое состояние,tech-0428.png,3,smety,только у роли: Назад: Деньги
+мастер,411,/estimate/new · Клиент,Emily Park,,429,/estimate/new,новое состояние,tech-0429.png,3,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,"Linda Alvarez, 2207 Ocean Park Blvd, Santa Monica",est-client-card,430,/client/:id,новое состояние,tech-0430.png,4,smety,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,428,/estimate/new,Новая позиция,,431,/estimate/new,новое состояние,tech-0431.png,4,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,Добавить раздел,,433,/estimate/new,новое состояние,tech-0433.png,4,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,%,est-discount-row-mode-pct,434,/estimate/new,новое состояние,tech-0434.png,4,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,$,est-discount-row-mode-fixed,435,/estimate/new,новое состояние,tech-0435.png,4,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,Выкл.,est-deposit-row-mode-off,436,/estimate/new,новое состояние,tech-0436.png,4,smety,только у роли: Назад: Деньги
+мастер,428,/estimate/new,$,est-deposit-row-mode-fixed,437,/estimate/new,новое состояние,tech-0437.png,4,smety,только у роли: Назад: Деньги
+мастер,431,/estimate/new,Скрыть от клиента,,442,/estimate/new,новое состояние,tech-0442.png,5,smety,"только у роли: Свернуть, Без названия, $#, Скрыто от клиента, Видно клиенту, Назад: Деньги"
+мастер,431,/estimate/new,Удалить позицию,,443,/estimate/new,новое состояние,tech-0443.png,5,smety,только у роли: Назад: Деньги
+мастер,431,/estimate/new,"На выбор клиента, Клиент сам решит, добавить или нет",,446,/estimate/new,новое состояние,tech-0446.png,5,smety,только у роли: Назад: Деньги
+мастер,431,/estimate/new,Добавить в смету,est-add,447,/estimate/new · Позиция > Позиция,новое состояние,tech-0447.png,5,smety,ведёт в другое место (у владельца: окно Новая позиция в «Услуги» > Новая позиция в «Услуги»); такого экрана или окна у владельца не снято
+мастер,433,/estimate/new,Перетащить,sort-handle-s:a7432f0c-eed5-40ac-8fe9-dd1e25a6fe78,448,/estimate/new,новое состояние,tech-0448.png,5,smety,только у роли: Назад: Деньги
+мастер,216,/client/edit,Назад: Sarah Mitchell,hdr-close,13,/module/gutters/view,уже снятое состояние,tech-0013.png,6,gutters,ведёт в другое место (у владельца: /client/:id)
+мастер,442,/estimate/new,"Свернуть, Без названия, $0.00, Скрыто от клиента",,453,/estimate/new,новое состояние,tech-0453.png,6,smety,только у роли: Назад: Деньги
+мастер,442,/estimate/new,Видно клиенту,,454,/estimate/new,новое состояние,tech-0454.png,6,smety,только у роли: Назад: Деньги
+мастер,447,/estimate/new · Позиция > Позиция,Раздел,est-add-menu-section,455,/estimate/new,новое состояние,tech-0455.png,6,smety,"только у роли: Без названия, $#, Назад: Деньги"
+мастер,448,/estimate/new,Действия с разделом,,456,/estimate/new · Переименовать > Переименовать,новое состояние,tech-0456.png,6,smety,"нет: Переименовать, Добавить подраздел, Удалить раздел; только у роли: Переименовать, Добавить подраздел, Удалить раздел"
+офис,,,/,,1,/triage,корень раздела,,0,glavnaya,ведёт в другое место (у владельца: /today)
+офис,,,/more,,6,/more,корень раздела,dispatcher-0006.png,0,eshche,"нет: N · Владелец, Команда; только у роли: N · Диспетчер"
+офис,1,/triage,Демо · данные только на этом устройстве. Войти или создать компанию,,9,/auth/sign-in,новое состояние,dispatcher-0009.png,1,glavnaya,только у роли: Назад: Требует действия
+офис,13,/module/gutters/view,Сделать смету,view-action-make,18,/estimate/new,новое состояние,dispatcher-0018.png,2,gutters,только у роли: Перетащить
+офис,15,/module/gutters/list · Замеры > Замеры,Цены и прайс,,42,/module/gutters/prices,новое состояние,dispatcher-0042.png,2,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,17,/module/gutters/view · Sarah Mitchell,Где настроить: цены и прайс,,50,/module/gutters/prices,новое состояние,dispatcher-0050.png,3,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,52,/property/:id,Работы,prop-jobs,56,/property/:id,новое состояние,dispatcher-0056.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Сметы,prop-estimates,57,/property/:id,новое состояние,dispatcher-0057.png,4,gutters,"только у роли: Смета N-#, Назад: # N"
+офис,58,/client/:id,Контакты и адреса,client-header-toggle,61,/client/:id · Контакты и адреса,новое состояние,dispatcher-0061.png,5,gutters,только у роли: Написать: N@N
+офис,58,/client/:id,Справка: Sarah Mitchell,,62,/client/:id · Sarah Mitchell,новое состояние,dispatcher-0062.png,5,gutters,ведёт в другое место (у владельца: окно David Kim); нет: Где настроить: цены и прайс; только у роли: Открыть «Работы»
+офис,58,/client/:id,Работы,client-screen-sections-work,65,/client/:id?tab=work,новое состояние,dispatcher-0065.png,5,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+офис,58,/client/:id,Сметы,client-screen-sections-estimates,66,/client/:id?tab=estimates,новое состояние,dispatcher-0066.png,5,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+офис,58,/client/:id,Счета,client-screen-sections-money,67,/client/:id?tab=money,новое состояние,dispatcher-0067.png,5,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+офис,58,/client/:id,История,client-screen-sections-log,68,/client/:id?tab=log,новое состояние,dispatcher-0068.png,5,gutters,"нет: Выезд, N + N, Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Ещё действия: N, Выезд, N: N, Смета подписана, N, $#, Смета отправлена, N, $#, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+офис,58,/client/:id,Создать для Sarah Mitchell,,71,/client/:id · Создать смету > Создать смету,новое состояние,dispatcher-0071.png,5,gutters,"только у роли: Чертёж, Новый замер"
+офис,58,/client/:id,Ещё действия,,73,/client/:id · Контакты > Контакты,новое состояние,dispatcher-0073.png,5,gutters,ведёт в другое место (у владельца: окно Метки > Метки); такого экрана или окна у владельца не снято
+офис,60,/client/:id · Активный > Активный,В архив,client-header-status-archived,77,/client/:id · В архив > В архив,новое состояние,dispatcher-0077.png,6,gutters,ведёт в другое место (у владельца: /client/:id); такого экрана или окна у владельца не снято
+офис,65,/client/:id?tab=work,Справка: Sarah Mitchell,,62,/client/:id · Sarah Mitchell,уже снятое состояние,dispatcher-0062.png,6,gutters,ведёт в другое место (у владельца: окно David Kim)
+офис,65,/client/:id?tab=work,Выезжаю,client-next-trip,89,/client/:id?tab=work,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),dispatcher-0089.png,6,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Открыть выезд, Вернуть"
+офис,66,/client/:id?tab=estimates,Справка: Sarah Mitchell,,62,/client/:id · Sarah Mitchell,уже снятое состояние,dispatcher-0062.png,6,gutters,ведёт в другое место (у владельца: окно David Kim)
+офис,66,/client/:id?tab=estimates,Выезжаю,client-next-trip,91,/client/:id?tab=estimates,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),dispatcher-0091.png,6,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Открыть выезд, Вернуть"
+офис,67,/client/:id?tab=money,Справка: Sarah Mitchell,,62,/client/:id · Sarah Mitchell,уже снятое состояние,dispatcher-0062.png,6,gutters,ведёт в другое место (у владельца: окно David Kim)
+офис,67,/client/:id?tab=money,"Счёт INV-0103, Остаток по работе · TV mount + shelves, Оплачен сб, 2 янв., Оплачено, $240",client-invoice-i3,92,/invoice/:id,новое состояние,dispatcher-0092.png,6,gutters,нет: Ещё действия
+офис,67,/client/:id?tab=money,Выезжаю,client-next-trip,94,/client/:id?tab=money,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),dispatcher-0094.png,6,gutters,"нет: Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Назад: # N, SMS: Sarah Mitchell, Открыть выезд, Вернуть"
+офис,68,/client/:id?tab=log,Ещё действия: Gate code 4512. Small dog in the backyar,,96,/client/:id?tab=log · Открепить > Открепить,новое состояние,dispatcher-0096.png,6,gutters,такого экрана или окна у владельца не снято
+офис,68,/client/:id?tab=log,"Ещё действия: Pays fast, asks for a discount every tim",,97,/client/:id?tab=log · Закрепить > Закрепить,новое состояние,dispatcher-0097.png,6,gutters,такого экрана или окна у владельца не снято
+офис,68,/client/:id?tab=log,Выезжаю,client-next-trip,99,/client/:id?tab=log,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),dispatcher-0099.png,6,gutters,"нет: Выезд, N + N, Назад: Клиенты, SMS: David Kim, Принять $#; только у роли: Метки: N, Постоянный, Ещё действия: N, Выезд, N: N, Смета подписана, N, $#, Смета отправлена, N, $#, Назад: # N, SMS: Sarah Mitchell, Открыть выезд"
+офис,73,/client/:id · Контакты > Контакты,Удалить. Есть история,client-act-delete,106,/client/:id · Удалить нельзя,новое состояние,dispatcher-0106.png,6,gutters,только у роли: В архив
+офис,52,/property/:id,"сб, 2 янв. · 8:30 AM",,112,/visit/:id,новое состояние,dispatcher-0112.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Работа JOB-0001,property-now-job-j1,113,/job/:id,новое состояние,dispatcher-0113.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Создать смету,prop-new-estimate,114,/estimate/new,новое состояние,dispatcher-0114.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Работа без сметы,prop-new-job,115,/job/new,новое состояние,dispatcher-0115.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Люди объекта,,118,/property/:id,новое состояние,dispatcher-0118.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Лиды,,119,/property/:id,новое состояние,dispatcher-0119.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Счета,,120,/property/:id,новое состояние,dispatcher-0120.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Выезды,,121,/property/:id,новое состояние,dispatcher-0121.png,4,gutters,"только у роли: Bathroom remodel: vanity, toilet, tile, Назад: # N"
+офис,52,/property/:id,Задачи,,122,/property/:id,новое состояние,dispatcher-0122.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,Заметки,,123,/property/:id,новое состояние,dispatcher-0123.png,4,gutters,только у роли: Назад: # N
+офис,52,/property/:id,История,,124,/property/:id,новое состояние,dispatcher-0124.png,4,gutters,"только у роли: Bathroom remodel, Назад: # N"
+офис,52,/property/:id,Ещё действия,,125,/property/:id · Доступ > Доступ,новое состояние,dispatcher-0125.png,4,gutters,такого экрана или окна у владельца не снято
+офис,55,/property/:id · Изменить объект,Сохранить,,127,/property/:id,новое состояние,dispatcher-0127.png,5,gutters,только у роли: Вернуть
+офис,57,/property/:id,Смета EST-0005,property-estimate-e5,131,/estimate/:id,новое состояние,dispatcher-0131.png,5,gutters,только у роли: Назад: Сметы
+офис,120,/property/:id,Счёт INV-0105,property-invoice-i5,136,/invoice/:id,новое состояние,dispatcher-0136.png,5,gutters,нет: Ещё действия
+офис,124,/property/:id,Bathroom remodel,list-card,140,/estimate/:id,новое состояние,dispatcher-0140.png,5,gutters,только у роли: Назад: История
+офис,21,/module/gutters/view,Сделать смету,view-action-make,165,/estimate/new,новое состояние,dispatcher-0165.png,3,gutters,только у роли: Перетащить
+офис,42,/module/gutters/prices,Оставить так,,180,/module/gutters/prices,новое состояние,dispatcher-0180.png,3,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,43,/module/gutters/settings · Настройки Gutters,Открыть «Цены и прайс»,,183,/module/gutters/prices,новое состояние,dispatcher-0183.png,4,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,46,/module/gutters/settings-hangers,"Fascia hanger + strap, через 24″",gset-hanger-fascia_strap,199,/module/gutters/settings-hangers · Fascia hanger + strap,новое состояние,dispatcher-0199.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Crossbar, через 24″",gset-hanger-fascia_crossbar,200,/module/gutters/settings-hangers · Crossbar,новое состояние,dispatcher-0200.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Rafter hanger, через 24″",gset-hanger-rafter,201,/module/gutters/settings-hangers · Rafter hanger,новое состояние,dispatcher-0201.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Roof bar, через 24″",gset-hanger-roof_bar,202,/module/gutters/settings-hangers · Roof bar,новое состояние,dispatcher-0202.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Wrap around, через 24″",gset-hanger-wrap_around,203,/module/gutters/settings-hangers · Wrap around,новое состояние,dispatcher-0203.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"T-bar strap, через 24″",gset-hanger-tbar_strap,204,/module/gutters/settings-hangers · T-bar strap,новое состояние,dispatcher-0204.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Rival strap, через 24″",gset-hanger-hr_rival_strap,207,/module/gutters/settings-hangers · Rival strap,новое состояние,dispatcher-0207.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Regal bar, через 24″",gset-hanger-hr_regal_bar,208,/module/gutters/settings-hangers · Regal bar,новое состояние,dispatcher-0208.png,4,gutters,нет: Сделать обычным
+офис,46,/module/gutters/settings-hangers,"Face mount + clip, через 24″",gset-hanger-hr_face_clip,209,/module/gutters/settings-hangers · Face mount + clip,новое состояние,dispatcher-0209.png,4,gutters,нет: Сделать обычным
+офис,51,/module/gutters/view,Открыть смету,view-action-open,216,/estimate/new,новое состояние,dispatcher-0216.png,4,gutters,только у роли: Перетащить
+офис,181,/module/gutters/prices · Цена,Сохранить,,224,/module/gutters/prices,новое состояние,dispatcher-0224.png,4,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,184,/module/gutters/settings-gutter · Gutter,Открыть «Цены и прайс»,,227,/module/gutters/prices,новое состояние,dispatcher-0227.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,187,/module/gutters/settings-downspout · Downspout,Открыть «Цены и прайс»,,228,/module/gutters/prices,новое состояние,dispatcher-0228.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,189,/module/gutters/settings-hangers · Крепления,Открыть «Цены и прайс»,,229,/module/gutters/prices,новое состояние,dispatcher-0229.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,211,/module/gutters/settings-measure · Замер,Открыть «Цены и прайс»,,230,/module/gutters/prices,новое состояние,dispatcher-0230.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,212,/module/gutters/settings-estimate · Смета и закупка,Открыть «Цены и прайс»,,231,/module/gutters/prices,новое состояние,dispatcher-0231.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,214,/module/gutters/settings-more · Дополнительно,Открыть «Цены и прайс»,,232,/module/gutters/prices,новое состояние,dispatcher-0232.png,5,gutters,"нет: N, Без поставщика, N, Без поставщика, Углы и N, Без поставщика, Крепёж, Без поставщика, Сетка, Без поставщика, Расходники, Без поставщика, Переходники и низ, Без поставщика"
+офис,131,/estimate/:id,Раскрыть,estimate-head-toggle,233,/estimate/:id · Сведения,новое состояние,dispatcher-0233.png,6,gutters,"нет: Emily Park; только у роли: Sarah Mitchell, Работа N-#"
+офис,131,/estimate/:id,Справка: Bathroom remodel,,234,/estimate/:id · Bathroom remodel,новое состояние,dispatcher-0234.png,6,gutters,ведёт в другое место (у владельца: окно Kitchen backsplash tile); нет: Открыть «Календарь»; только у роли: Открыть «Работы»
+офис,131,/estimate/:id,"Demolition and disposal, per room, 1 room × $400.00, $400.00",,240,/estimate/:id,новое состояние,dispatcher-0240.png,6,gutters,ведёт в другое место (у владельца: /estimate/new); только у роли: Назад: Сметы
+офис,131,/estimate/:id,"Tile install, wall / backsplash, 20 sq ft × $25.00, $500.00",,241,/estimate/:id,новое состояние,dispatcher-0241.png,6,gutters,ведёт в другое место (у владельца: /estimate/new); только у роли: Назад: Сметы
+офис,131,/estimate/:id,"Paint touch-up, per wall, 4 wall × $60.00, $240.00",,242,/estimate/:id,новое состояние,dispatcher-0242.png,6,gutters,только у роли: Назад: Сметы
+офис,131,/estimate/:id,"Vanity 36 in. with top, 1 ea × $750.00, $750.00",,243,/estimate/:id,новое состояние,dispatcher-0243.png,6,gutters,только у роли: Назад: Сметы
+офис,131,/estimate/:id,"Депозит · $342.00, INV-0105 · срок пт, 25 дек., Оплачено",statement-invoice-i5,244,/invoice/:id,новое состояние,dispatcher-0244.png,6,gutters,нет: Ещё действия
+офис,131,/estimate/:id,"Выставить остаток $3,078.00",statement-bill-balance,246,/estimate/:id,новое состояние,dispatcher-0246.png,6,gutters,только у роли: Назад: Сметы
+офис,131,/estimate/:id,Ещё действия,,247,/estimate/:id · Почта > Почта,новое состояние,dispatcher-0247.png,6,gutters,"нет: Удалить. Уже отправляли клиенту; только у роли: Изменить заказ, Удалить. Клиент подписал"
+офис,129,/job/:id,Назад: Работы,hdr-back,56,/property/:id,уже снятое состояние,dispatcher-0056.png,6,gutters,ведёт в другое место (у владельца: /jobs)
+офис,129,/job/:id,Работы,hdr-parent,56,/property/:id,уже снятое состояние,dispatcher-0056.png,6,gutters,ведёт в другое место (у владельца: /jobs)
+офис,1,/triage,Позже,,263,/triage · Отложить до > Отложить до,новое состояние,dispatcher-0263.png,1,glavnaya,"нет: Завтра · сб, # янв., Через # дня · пн, # янв., Через неделю · пт, # янв.; только у роли: Завтра · вс, # янв., Через # дня · вт, # янв., Через неделю · сб, # янв."
+офис,264,/lead/:id,Раскрыть,lead-header-toggle,266,/lead/:id · Контакты и адреса,новое состояние,dispatcher-0266.png,2,glavnaya,"только у роли: kbrooks@example.com, Email"
+офис,264,/lead/:id,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,новое состояние,dispatcher-0267.png,2,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi); такого экрана или окна у владельца не снято
+офис,264,/lead/:id,"История, 1",lead-screen-sections-history,269,/lead/:id?tab=history,новое состояние,dispatcher-0269.png,2,glavnaya,"только у роли: Назад: Требует действия, SMS: Kevin Brooks"
+офис,264,/lead/:id,Сметы,lead-screen-sections-estimates,270,/lead/:id?tab=estimates,новое состояние,dispatcher-0270.png,2,glavnaya,"только у роли: Назад: Требует действия, SMS: Kevin Brooks"
+офис,264,/lead/:id,Файлы,lead-screen-sections-files,271,/lead/:id?tab=files,новое состояние,dispatcher-0271.png,2,glavnaya,"только у роли: Назад: Требует действия, SMS: Kevin Brooks"
+офис,267,/lead/:id · Kevin Brooks,Открыть настройку: кто ведёт лиды,,286,/company/leads,новое состояние,dispatcher-0286.png,3,glavnaya,нет: Изменить
+офис,269,/lead/:id?tab=history,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,уже снятое состояние,dispatcher-0267.png,3,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi)
+офис,270,/lead/:id?tab=estimates,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,уже снятое состояние,dispatcher-0267.png,3,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi / окно Linda Alvarez)
+офис,271,/lead/:id?tab=files,Справка: Kevin Brooks,,267,/lead/:id · Kevin Brooks,уже снятое состояние,dispatcher-0267.png,3,glavnaya,ведёт в другое место (у владельца: окно Angela Rossi)
+офис,274,/lead/:id · Клиент звонил — не взяли > Клиент звонил — не взяли,Удалить,lead-act-delete,293,/triage,новое состояние,,3,glavnaya,ведёт в другое место (у владельца: /today)
