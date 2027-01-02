@@ -1,0 +1,639 @@
+Э,/module/gutters/new,Э901
+Э,/module/gutters/settings,Э902
+Э,/module/gutters/settings-downspout,Э903
+Э,/module/gutters/settings-estimate,Э904
+Э,/module/gutters/settings-gutter,Э905
+Э,/module/gutters/settings-hangers,Э906
+Э,/module/gutters/settings-measure,Э907
+Э,/module/gutters/settings-more,Э908
+Э,/module/gutters/start,Э909
+Э,/catalog/new,Э910
+Э,/purchase-order/new,Э911
+Э,/suppliers/new,Э912
+Э,/company/address,Э913
+Э,/company/brand,Э914
+Э,/company/contacts,Э915
+Э,/company/documents,Э916
+Э,/company/insurance,Э917
+Э,/company/licenses,Э918
+Э,/company/profile,Э919
+Э,/company/trades,Э920
+Ш,＋|Клиенты · «＋»,Ш1
+Ш,?|Клиенты · «?»,Ш2
+Ш,＋|Лиды · «＋»,Ш3
+Ш,?|Лиды · «?»,Ш4
+Ш,?|Лиды · выбор нескольких · «?»,Ш5
+Ш,?|Лиды · группа «Нужно действие» · «?»,Ш6
+Ш,?|Лиды · группа «В работе» · «?»,Ш7
+Ш,?|Ещё · «?»,Ш8
+Ш,＋|Расписание · «＋»,Ш9
+Ш,?|Расписание · «?»,Ш10
+Ш,?|Главная · «?»,Ш11
+Ш,?|Главная · блок «Требует действия» · «?»,Ш12
+Ш,?|Главная · блок «Сегодня у бригад» · «?»,Ш13
+Ш,＋|Главная · «＋»,Ш14
+Ш,＋|Требует действия · «＋»,Ш15
+Ш,?|Требует действия · «?»,Ш16
+Ш,＋|Выезды (мастер) · «＋»,Ш17
+Ш,?|Выезды (мастер) · «?»,Ш18
+Ш,?|Выезды · «Ещё сегодня» · «?»,Ш19
+Ш,?|Новая компания · наценка · «?»,Ш20
+Ш,?|Позиция каталога · «?» у наценки · «?»,Ш21
+Ш,?|Позиция каталога · «?»,Ш22
+Ш,?|Каталог · «?»,Ш23
+Ш,⋯|Изменение заказа · «⋯»,Ш24
+Ш,?|Изменение заказа · «?»,Ш25
+Ш,?|Новый клиент · «?»,Ш26
+Ш,?|Файлы клиента · «?»,Ш27
+Ш,?|Импорт клиентов · «?»,Ш28
+Ш,?|Импорты клиентов · «?»,Ш29
+Ш,?|Компания · Сметы и оплата · блок «Новые сметы» · «?» (с наценкой),Ш30
+Ш,?|Компания · Сметы и оплата · блок «Новые сметы» без себестоимости · «?»,Ш31
+Ш,?|Компания · Сметы и оплата · блок «Оплата от клиентов» · «?»,Ш32
+Ш,?|Компания · Сметы и оплата · «?»,Ш33
+Ш,?|Компания · Чек-лист · «?»,Ш34
+Ш,?|Компания · Чек-листы · «?»,Ш35
+Ш,?|Компания · «?»,Ш36
+Ш,?|Компания · Приём заявок · «?»,Ш37
+Ш,?|Компания · Кому лиды · «?»,Ш38
+Ш,?|Компания · Модули · «?»,Ш39
+Ш,?|Компания · Модуль Gutters · «?»,Ш40
+Ш,?|Компания · Онлайн-оплата · «?»,Ш41
+Ш,?|Компания · Рабочие часы · «?»,Ш42
+Ш,⋯|Кредит-нота · «⋯»,Ш43
+Ш,?|Кредит-нота · «?»,Ш44
+Ш,?|Кредит-нота (ждёт решения) · «?»,Ш45
+Ш,?|Подпись компании · «?»,Ш46
+Ш,?|Шаблоны смет · «?»,Ш47
+Ш,?|Деньги · Сметы · «?»,Ш48
+Ш,＋|Деньги · Сметы · «＋»,Ш49
+Ш,⋯|Расход · «⋯»,Ш50
+Ш,?|Расход · «?»,Ш51
+Ш,?|Новый расход · «?»,Ш52
+Ш,?|Суммы (расшифровка) · «?»,Ш53
+Ш,?|Помощь и поддержка · «?»,Ш54
+Ш,?|Карточка счёта · «?»,Ш55
+Ш,＋|Деньги · Счета · «＋»,Ш56
+Ш,?|Деньги · Счета · «?»,Ш57
+Ш,?|Карточка работы · «?»,Ш58
+Ш,⋯|Карточка работы · «⋯»,Ш59
+Ш,＋|Карточка работы · «＋»,Ш60
+Ш,?|Новая работа · «?»,Ш61
+Ш,?|Материалы работы · «?»,Ш62
+Ш,?|Расписание работы · «?»,Ш63
+Ш,?|Работы · «?»,Ш64
+Ш,?|Новый лид · «?»,Ш65
+Ш,?|Переписка · «?»,Ш66
+Ш,?|Деньги (отчёт) · «?»,Ш67
+Ш,?|Уведомления · «?»,Ш68
+Ш,＋|Деньги · Оплаты · «＋»,Ш69
+Ш,?|Деньги · Оплаты · «?»,Ш70
+Ш,⋯|Объект (адрес) · «⋯»,Ш71
+Ш,?|Объект (адрес) · «?»,Ш72
+Ш,⋯|Заказ поставщику · «⋯»,Ш73
+Ш,?|Заказ поставщику · «?»,Ш74
+Ш,?|Закупки · Поставщики · «?»,Ш75
+Ш,?|Закупки · «?»,Ш76
+Ш,⋯|Чек · «⋯»,Ш77
+Ш,?|Чек · «?»,Ш78
+Ш,?|Отчёт · «?»,Ш79
+Ш,?|Отчёты · «?»,Ш80
+Ш,?|Поиск · «?»,Ш81
+Ш,?|Удаление аккаунта · «?»,Ш82
+Ш,?|Профиль и настройки · «?»,Ш83
+Ш,?|Корзина · «?»,Ш84
+Ш,?|Поставщик · «?»,Ш85
+Ш,?|Задачи · «?»,Ш86
+Ш,＋|Задачи · «＋»,Ш87
+Ш,?|Команда · «?»,Ш88
+Ш,⋯|Карточка выезда · «⋯»,Ш89
+Ш,＋|Карточка выезда (мастер) · «＋»,Ш90
+Ш,?|Карточка выезда · «?»,Ш91
+Ш,?|Работа · счёт на часть суммы · «?»,Ш92
+Ш,?|Сметы (1280) · «?» у депозита,Ш93
+Ш,⋯|Карточка сметы · «⋯»,Ш94
+Ш,?|Карточка сметы · «?»,Ш95
+Ш,⋯|Карточка работы · «⋯» заметки,Ш96
+Ш,?|Gutters · быстрая цена · «?»,Ш97
+Ш,?|Компания · Thumbtack · «?»,Ш98
+Ш,?|Работа · изменение заказа · «?»,Ш99
+Ш,＋|Карточка клиента · «＋»,Ш100
+Ш,⋯|Карточка клиента · «⋯»,Ш101
+Ш,?|Карточка клиента · «?»,Ш102
+Ш,?|Сообщения · Звонки · «?»,Ш103
+Ш,＋|Сообщения · Звонки · «＋»,Ш104
+Ш,?|Сообщения · «?»,Ш105
+Ш,＋|Сообщения · «＋»,Ш106
+Ш,?|Редактор сметы · «?» у строки «несохранённые правки»,Ш107
+Ш,?|Редактор сметы · «?» у вариантов,Ш108
+Ш,⋯|Редактор сметы · «⋯» раздела,Ш109
+Ш,⋯|Редактор сметы · «⋯» строк без раздела,Ш110
+Ш,?|Редактор сметы · «?» «Только для вас»,Ш111
+Ш,?|Смета · «Отправить клиенту» · «?»,Ш112
+Ш,?|Счёт · «Напомнить» · «?»,Ш113
+Ш,⋯|Карточка счёта · «⋯»,Ш114
+Ш,?|Карточка лида · «?»,Ш115
+Ш,⋯|Карточка лида · «⋯»,Ш116
+Ш,＋|Карточка лида · «＋»,Ш117
+Ш,?|Лид · окно заявки · «?»,Ш118
+Ш,?|Оплата без счёта · «Зачесть в счёт» · «?»,Ш119
+Ш,?|Кредит-нота · что делать с деньгами · «?»,Ш120
+Ш,?|Счёт · «Принять оплату» · «?»,Ш121
+Ш,⋯|Компания · способ оплаты · «⋯»,Ш122
+Ш,?|Компания · Сметы и оплата · способы оплаты · «?»,Ш123
+Ш,?|Чек · «Вернуть деньги» · «?»,Ш124
+Ш,?|Gutters · окно желоба · «?»,Ш125
+Ш,⋯|Gutters · холст · «⋯»,Ш126
+Ш,?|Gutters · окно угла · «?»,Ш127
+Ш,?|Gutters · Замеры · «?»,Ш128
+Ш,⋯|Gutters · «Замеры» · «⋯»,Ш129
+Ш,?|Gutters · Замер (выбор адреса) · «?»,Ш130
+Ш,?|Gutters · Цены и прайс · «?»,Ш131
+Ш,?|Gutters · Настройки сметы · «?» «что заказывать» · «?»,Ш132
+Ш,?|Gutters · Настройки · «?»,Ш133
+Ш,?|Gutters · Настройки · раздел · «?»,Ш134
+Ш,"⋯|Gutters · «Замеры» (1280), панель замера · «⋯»",Ш135
+Ш,⋯|Gutters · карточка замера · «⋯»,Ш136
+Ш,?|Gutters · карточка замера · «?»,Ш137
+Ш,?|Gutters · Замер не найден · «?»,Ш138
+Д,PDF · кредит-нота,Д1
+Д,PDF · смета,Д2
+Д,PDF · счёт,Д3
+Д,PDF · наряд на работу,Д4
+Д,PDF · чек,Д5
+Д,"PDF · Gutters, клиенту",Д6
+Д,"PDF · Gutters, заказ в цех",Д7
+Д,"PDF · Gutters, бригаде",Д8
+Т,/client/[id]?tab=estimates,Т1
+Т,/client/[id]?tab=log,Т2
+Т,/client/[id]?tab=money,Т3
+Т,/client/[id]?tab=overview,Т4
+Т,/client/[id]?tab=work,Т5
+Т,/job/[id]?tab=files,Т6
+Т,/job/[id]?tab=history,Т7
+Т,/job/[id]?tab=money,Т8
+Т,/job/[id]?tab=overview,Т9
+Т,/job/[id]?tab=visits,Т10
+Т,/lead/[id]?tab=estimates,Т11
+Т,/lead/[id]?tab=files,Т12
+Т,/lead/[id]?tab=history,Т13
+Т,/lead/[id]?tab=overview,Т14
+Т,/leads?tab=leads,Т15
+Т,/module/gutters/view?tab=estimates,Т16
+Т,/module/gutters/view?tab=history,Т17
+Т,/module/gutters/view?tab=overview,Т18
+Т,/module/gutters/view?tab=photos,Т19
+Т,«Деньги»?tab=estimates,Т20
+Т,«Деньги»?tab=invoices,Т21
+Т,«Деньги»?tab=payments,Т22
+У,колокольчик|credit_note.applied,У1
+У,колокольчик|credit_note.created,У2
+У,колокольчик|credit_note.refund_failed,У3
+У,колокольчик|deposit.paid,У4
+У,колокольчик|estimate.approved,У5
+У,колокольчик|estimate.client_signed,У6
+У,колокольчик|estimate.viewed,У7
+У,колокольчик|invoice.paid,У8
+У,колокольчик|visit.late,У9
+У,push|deposit.paid,У10
+У,push|estimate.client_signed,У11
+У,push|estimate.viewed,У12
+У,push|invoice.paid,У13
+У,push|lead.assigned,У14
+У,push|lead.escalation,У15
+У,push|lead.new,У16
+У,push|lead.reminder,У17
+У,push|payment.received,У18
+У,push|visit.assigned,У19
+У,push|visit.rescheduled,У20
+П,w6.msg.tpl.onMyWay,П1
+П,w6.msg.tpl.visitReminder,П2
+П,w6.msg.tpl.estimateSent,П3
+П,w6.msg.tpl.thanksPayment,П4
+П,w6.msg.tpl.custom,П5
+П,change_order_invoice,П6
+П,credit_note,П7
+П,signed_copy,П8
+Д-,activities,Д-1
+Д-,addresses,Д-2
+Д-,advances,Д-3
+Д-,ai_actions,Д-4
+Д-,assemblies,Д-5
+Д-,assembly_components,Д-6
+Д-,attention_snoozes,Д-7
+Д-,audit_log,Д-8
+Д-,audit_logs,Д-9
+Д-,automation_settings,Д-10
+Д-,availability_rules,Д-11
+Д-,billing_addresses,Д-12
+Д-,calendar_events,Д-13
+Д-,call_inputs,Д-14
+Д-,campaigns,Д-15
+Д-,catalog_cost_history,Д-16
+Д-,catalog_item_costs,Д-17
+Д-,catalog_items,Д-18
+Д-,catalog_price_history,Д-19
+Д-,catalog_price_recalc,Д-20
+Д-,change_order_approvals,Д-21
+Д-,change_order_line_costs,Д-22
+Д-,change_order_lines,Д-23
+Д-,change_orders,Д-24
+Д-,checklist_items,Д-25
+Д-,checklist_templates,Д-26
+Д-,companies,Д-27
+Д-,company_contacts,Д-28
+Д-,company_cost_settings,Д-29
+Д-,company_group_members,Д-30
+Д-,company_groups,Д-31
+Д-,company_licenses,Д-32
+Д-,company_modules,Д-33
+Д-,company_plans,Д-34
+Д-,company_secrets,Д-35
+Д-,consent_records,Д-36
+Д-,consent_texts,Д-37
+Д-,contact_emails,Д-38
+Д-,contact_phones,Д-39
+Д-,contacts,Д-40
+Д-,contract_rule_sets,Д-41
+Д-,contract_templates,Д-42
+Д-,cost_history_entries,Д-43
+Д-,credit_applications,Д-44
+Д-,credit_notes,Д-45
+Д-,credit_refunds,Д-46
+Д-,crews,Д-47
+Д-,custom_field_values,Д-48
+Д-,custom_fields,Д-49
+Д-,customer_credits,Д-50
+Д-,customer_tags,Д-51
+Д-,customers,Д-52
+Д-,d_bs,Д-53
+Д-,data_exports,Д-54
+Д-,devices,Д-55
+Д-,drawing_points,Д-56
+Д-,drawing_runs,Д-57
+Д-,drawings,Д-58
+Д-,e_sign_consents,Д-59
+Д-,email_outbox,Д-60
+Д-,estimate_approvals,Д-61
+Д-,estimate_bases,Д-62
+Д-,estimate_client_ats,Д-63
+Д-,estimate_client_openeds,Д-64
+Д-,estimate_countersigns,Д-65
+Д-,estimate_line_cost_exact,Д-66
+Д-,estimate_line_costs,Д-67
+Д-,estimate_line_costs_kept,Д-68
+Д-,estimate_line_items,Д-69
+Д-,estimate_options,Д-70
+Д-,estimate_template_line_costs,Д-71
+Д-,estimate_template_uses,Д-72
+Д-,estimate_templates,Д-73
+Д-,estimate_version_costs,Д-74
+Д-,estimate_versions,Д-75
+Д-,estimates,Д-76
+Д-,expenses,Д-77
+Д-,external_refs,Д-78
+Д-,files,Д-79
+Д-,gutter_measurement_elements,Д-80
+Д-,gutter_measurement_revisions,Д-81
+Д-,gutter_measurements,Д-82
+Д-,history_entries,Д-83
+Д-,import_jobs,Д-84
+Д-,import_mappings,Д-85
+Д-,import_rows,Д-86
+Д-,intake_endpoints,Д-87
+Д-,intake_events,Д-88
+Д-,intake_signals,Д-89
+Д-,invitations,Д-90
+Д-,invoice_line_items,Д-91
+Д-,invoices,Д-92
+Д-,item_variants,Д-93
+Д-,job_line_items,Д-94
+Д-,job_materials,Д-95
+Д-,job_tags,Д-96
+Д-,job_types,Д-97
+Д-,jobs,Д-98
+Д-,labor_rates,Д-99
+Д-,lead_budgets,Д-100
+Д-,lead_contacts,Д-101
+Д-,lead_costs,Д-102
+Д-,lead_messages,Д-103
+Д-,lead_photos,Д-104
+Д-,lead_provider_requests,Д-105
+Д-,lead_request_details,Д-106
+Д-,lead_sources,Д-107
+Д-,leads,Д-108
+Д-,legal_acceptance,Д-109
+Д-,location_states,Д-110
+Д-,marketing_spends,Д-111
+Д-,member_prefs,Д-112
+Д-,member_prefses,Д-113
+Д-,member_signatures,Д-114
+Д-,memberships,Д-115
+Д-,message_inputs,Д-116
+Д-,message_templates,Д-117
+Д-,message_threads,Д-118
+Д-,notes,Д-119
+Д-,notification_preferences,Д-120
+Д-,notification_reads,Д-121
+Д-,notifications,Д-122
+Д-,pay_ways,Д-123
+Д-,payment_attempts,Д-124
+Д-,payments,Д-125
+Д-,pending_payments,Д-126
+Д-,person_emails,Д-127
+Д-,person_phones,Д-128
+Д-,portal_accesses,Д-129
+Д-,prep_tries,Д-130
+Д-,price_history_entries,Д-131
+Д-,price_recalcs,Д-132
+Д-,properties,Д-133
+Д-,property_contacts,Д-134
+Д-,property_secrets,Д-135
+Д-,public_profiles,Д-136
+Д-,purchase_order_line_costs,Д-137
+Д-,purchase_order_lines,Д-138
+Д-,purchase_orders,Д-139
+Д-,push_devices,Д-140
+Д-,push_outbox,Д-141
+Д-,push_prefs,Д-142
+Д-,push_tickets,Д-143
+Д-,queued_actions,Д-144
+Д-,recurring_plans,Д-145
+Д-,referrals,Д-146
+Д-,refunds,Д-147
+Д-,review_requests,Д-148
+Д-,revoked_link_tokens,Д-149
+Д-,sales_tax_settings,Д-150
+Д-,scheduled_messages,Д-151
+Д-,service_categories,Д-152
+Д-,signed_heads,Д-153
+Д-,status_events,Д-154
+Д-,stripe_accounts,Д-155
+Д-,subcontractor_assignments,Д-156
+Д-,subcontractor_payments,Д-157
+Д-,subcontractors,Д-158
+Д-,supplier_items,Д-159
+Д-,supplier_quote_lines,Д-160
+Д-,supplier_quotes,Д-161
+Д-,suppliers,Д-162
+Д-,support_tickets,Д-163
+Д-,tags,Д-164
+Д-,tasks,Д-165
+Д-,tax_profiles,Д-166
+Д-,tax_rates,Д-167
+Д-,time_entries,Д-168
+Д-,trash_entries,Д-169
+Д-,user_locations,Д-170
+Д-,users,Д-171
+Д-,visit_assignees,Д-172
+Д-,visit_checklist_items,Д-173
+Д-,visit_points,Д-174
+Д-,visit_settingses,Д-175
+Д-,visits,Д-176
+Д-,warranties,Д-177
+С,app/(tabs)/clients.tsx,С1
+С,app/(tabs)/leads.tsx,С2
+С,app/(tabs)/more.tsx,С3
+С,app/(tabs)/plan.tsx,С4
+С,app/(tabs)/triage.tsx,С5
+С,app/+not-found.tsx,С6
+С,app/_layout.tsx,С7
+С,app/auth/callback.tsx,С8
+С,app/auth/company.tsx,С9
+С,app/auth/invite.tsx,С10
+С,app/auth/sign-in.tsx,С11
+С,app/auth/terms.tsx,С12
+С,app/auth/trade.tsx,С13
+С,app/catalog/[id].tsx,С14
+С,app/catalog/index.tsx,С15
+С,app/change-order/[id].tsx,С16
+С,app/client/[id].tsx,С17
+С,app/client/edit.tsx,С18
+С,app/client/files/[id].tsx,С19
+С,app/client/import.tsx,С20
+С,app/client/imports.tsx,С21
+С,app/company/[section].tsx,С22
+С,app/company/checklist/[id].tsx,С23
+С,app/company/checklists.tsx,С24
+С,app/company/index.tsx,С25
+С,app/company/intake.tsx,С26
+С,app/company/leads.tsx,С27
+С,app/company/modules.tsx,С28
+С,app/company/modules/[key].tsx,С29
+С,app/company/payments.tsx,С30
+С,app/company/schedule.tsx,С31
+С,app/credit-note/[id].tsx,С32
+С,app/estimate/[id].tsx,С33
+С,app/estimate/signature.tsx,С34
+С,app/estimate/templates.tsx,С35
+С,app/estimates.tsx,С36
+С,app/expense/[id].tsx,С37
+С,app/expense/new.tsx,С38
+С,app/f/[token].tsx,С39
+С,app/figures/[metric].tsx,С40
+С,app/help.tsx,С41
+С,app/invoice/[id].tsx,С42
+С,app/invoice/index.tsx,С43
+С,app/job/[id].tsx,С44
+С,app/job/new.tsx,С45
+С,app/job/plan.tsx,С46
+С,app/job/schedule.tsx,С47
+С,app/jobs.tsx,С48
+С,app/lead/[id].tsx,С49
+С,app/lead/new.tsx,С50
+С,app/legal/[doc].tsx,С51
+С,app/messages/[key].tsx,С52
+С,app/module/[key]/[screen].tsx,С53
+С,app/money.tsx,С54
+С,app/notifications.tsx,С55
+С,app/p/[token].tsx,С56
+С,app/payments/index.tsx,С57
+С,app/property/[id].tsx,С58
+С,app/purchase-order/[id].tsx,С59
+С,app/purchase-orders/index.tsx,С60
+С,app/receipt/[id].tsx,С61
+С,app/reports/[id].tsx,С62
+С,app/reports/index.tsx,С63
+С,app/search.tsx,С64
+С,app/settings/delete-account.tsx,С65
+С,app/settings/design-system/[section].tsx,С66
+С,app/settings/design-system/index.tsx,С67
+С,app/settings/index.tsx,С68
+С,app/settings/profile.tsx,С69
+С,app/settings/trash.tsx,С70
+С,app/suppliers/[id].tsx,С71
+С,app/tasks.tsx,С72
+С,app/team.tsx,С73
+С,app/visit/[id].tsx,С74
+С,features/AttentionCards.tsx,С75
+С,features/ClosedCompanyView.tsx,С76
+С,features/CompanySwitcher.tsx,С77
+С,features/ContractStatement.tsx,С78
+С,features/DemoBadgeView.tsx,С79
+С,features/EstimateCard.tsx,С80
+С,features/EstimateConflictSheet.tsx,С81
+С,features/EstimateView.tsx,С82
+С,features/EventForm.tsx,С83
+С,features/JobLinesBlock.tsx,С84
+С,features/JobMaterialSheet.tsx,С85
+С,features/JobOrderNotices.tsx,С86
+С,features/JobOrdersBlock.tsx,С87
+С,features/LineMarks.tsx,С88
+С,features/LocationParts.tsx,С89
+С,features/NotesBlock.tsx,С90
+С,features/PhotoStrip.tsx,С91
+С,features/PlanParts.tsx,С92
+С,features/PoSendSheet.tsx,С93
+С,features/PushSettings.tsx,С94
+С,features/QuickPriceSheet.tsx,С95
+С,features/RecountDrafts.tsx,С96
+С,features/RejectedEstimateChoice.tsx,С97
+С,features/ServiceCategoryPicker.tsx,С98
+С,features/SetupCards.tsx,С99
+С,features/SignedCopy.tsx,С100
+С,features/StripeCheckout.tsx,С101
+С,features/StuckOps.tsx,С102
+С,features/ThumbtackScreen.tsx,С103
+С,features/TrashResend.tsx,С104
+С,features/UpdateBar.tsx,С105
+С,features/VisitChecklist.tsx,С106
+С,features/VisitForm.tsx,С107
+С,features/card/useEnRoute.tsx,С108
+С,features/changeOrder/ChangeOrderPortal.tsx,С109
+С,features/changeOrder/ChangeOrderSheet.tsx,С110
+С,features/client/ClientCard.tsx,С111
+С,features/client/ClientFiles.tsx,С112
+С,features/client/ClientResave.tsx,С113
+С,features/client/ClientSections.tsx,С114
+С,features/client/ClientSheets.tsx,С115
+С,features/client/DocLanguageField.tsx,С116
+С,features/client/PropertySections.tsx,С117
+С,features/client/PropertySheets.tsx,С118
+С,features/client/useNewClientMatch.tsx,С119
+С,features/comms/CallSheet.tsx,С120
+С,features/comms/CommsScreen.tsx,С121
+С,features/comms/MessageSheet.tsx,С122
+С,features/comms/MessagesScreen.tsx,С123
+С,features/estimate/DrawingPagePick.tsx,С124
+С,features/estimate/EstimateBuilder.tsx,С125
+С,features/estimate/LineProfit.tsx,С126
+С,features/estimate/LineRow.tsx,С127
+С,features/estimate/NotesTermsView.tsx,С128
+С,features/estimate/OptionsCard.tsx,С129
+С,features/estimate/TotalsBreakdown.tsx,С130
+С,features/estimate/UnsentEdits.tsx,С131
+С,features/estimate/card/ModuleNoteCard.tsx,С132
+С,features/estimate/card/SignedParts.tsx,С133
+С,features/estimate/send/SendCheck.tsx,С134
+С,features/estimate/send/SendSheet.tsx,С135
+С,features/estimate/sign/CountersignCard.tsx,С136
+С,features/estimate/sign/LegacyBody.tsx,С137
+С,features/estimate/sign/OnSiteSign.tsx,С138
+С,features/estimate/useEstimateActions.tsx,С139
+С,features/fields.tsx,С140
+С,features/invoice/InvoiceCard.tsx,С141
+С,features/invoice/RemindQueueSheet.tsx,С142
+С,features/invoice/VoidInvoice.tsx,С143
+С,features/invoice/useRemind.ts,С144
+С,features/job/CancelJob.tsx,С145
+С,features/job/JobLineView.tsx,С146
+С,features/lead/LeadCard.tsx,С147
+С,features/lead/LeadParts.tsx,С148
+С,features/lead/LeadSheets.tsx,С149
+С,features/lead/SourcePicker.tsx,С150
+С,features/lead/useLeadMatch.tsx,С151
+С,features/notices.tsx,С152
+С,features/payments/AdvanceSheet.tsx,С153
+С,features/payments/CreditNoteChoice.tsx,С154
+С,features/payments/CreditNoteSheet.tsx,С155
+С,features/payments/PayBackToggle.tsx,С156
+С,features/payments/PayMethodField.tsx,С157
+С,features/payments/PaySheet.tsx,С158
+С,features/payments/RefundSheet.tsx,С159
+С,features/sheets.tsx,С160
+С,features/showcase/ArcPicker.tsx,С161
+С,features/showcase/Buttons.tsx,С162
+С,features/showcase/Choice.tsx,С163
+С,features/showcase/ChoiceLists.tsx,С164
+С,features/showcase/Fields.tsx,С165
+С,features/showcase/Notices.tsx,С166
+С,features/showcase/PartsGuide.tsx,С167
+С,features/showcase/PartsLists.tsx,С168
+С,features/showcase/PartsObject.tsx,С169
+С,features/showcase/PartsTemplates.tsx,С170
+С,features/showcase/PartsVisual.tsx,С171
+С,features/showcase/Rows.tsx,С172
+С,features/showcase/Selectors.tsx,С173
+С,features/showcase/ThemeSwitch.tsx,С174
+С,features/showcase/Windows.tsx,С175
+С,features/tasks/TaskSheet.tsx,С176
+С,features/useDraftToast.ts,С177
+С,features/usePhotoPick.ts,С178
+С,features/useTrash.tsx,С179
+С,features/useTrialEndWrite.ts,С180
+С,features/useWorkOrder.ts,С181
+С,features/visits.tsx,С182
+С,modules/gutters/bench/BenchScreen.tsx,С183
+С,modules/gutters/draw/AttrPanel.tsx,С184
+С,modules/gutters/draw/BarNumber.tsx,С185
+С,modules/gutters/draw/ChecksSheet.tsx,С186
+С,modules/gutters/draw/CornerSketch.tsx,С187
+С,modules/gutters/draw/DrawScreen.tsx,С188
+С,modules/gutters/draw/HandPoint.tsx,С189
+С,modules/gutters/draw/LengthBody.tsx,С190
+С,modules/gutters/draw/LinkSheet.tsx,С191
+С,modules/gutters/draw/MaterialQuestions.tsx,С192
+С,modules/gutters/draw/PhotoDim.tsx,С193
+С,modules/gutters/draw/Photos.tsx,С194
+С,modules/gutters/draw/usePlanRuler.tsx,С195
+С,modules/gutters/list/MeasurementsScreen.tsx,С196
+С,modules/gutters/prices/PricesScreen.tsx,С197
+С,modules/gutters/prices/SupplierGroups.tsx,С198
+С,modules/gutters/prices/TransitionSheet.tsx,С199
+С,modules/gutters/settings/DownspoutPage.tsx,С200
+С,modules/gutters/settings/EstimatePage.tsx,С201
+С,modules/gutters/settings/GutterPage.tsx,С202
+С,modules/gutters/settings/MeasurePage.tsx,С203
+С,modules/gutters/settings/MorePage.tsx,С204
+С,modules/gutters/settings/useGutterSettings.tsx,С205
+С,modules/gutters/view/CardHead.tsx,С206
+С,modules/gutters/view/MeasurementObject.tsx,С207
+С,modules/gutters/view/ViewScreen.tsx,С208
+С,nav/CompanyGate.tsx,С209
+С,nav/Fab.tsx,С210
+С,nav/HomeHeader.tsx,С211
+С,nav/LegalGate.tsx,С212
+С,nav/RouteGuard.tsx,С213
+С,nav/TabBar.tsx,С214
+С,ui/actionList.tsx,С215
+С,ui/arcColorPicker.tsx,С216
+С,ui/colorField.tsx,С217
+С,ui/controls.tsx,С218
+С,ui/dateField.tsx,С219
+С,ui/dayStrip.tsx,С220
+С,ui/docViewer.tsx,С221
+С,ui/emptyStates.tsx,С222
+С,ui/figures.tsx,С223
+С,ui/groupedList.tsx,С224
+С,ui/guideStep.tsx,С225
+С,ui/headSummary.tsx,С226
+С,ui/listPanel.tsx,С227
+С,ui/mainStep.tsx,С228
+С,ui/metaLine.tsx,С229
+С,ui/nowCard.tsx,С230
+С,ui/numberField.tsx,С231
+С,ui/objectHeader.tsx,С232
+С,ui/peopleField.tsx,С233
+С,ui/photoCrop.tsx,С234
+С,ui/pullRefresh.ts,С235
+С,ui/pullRefreshBox.tsx,С236
+С,ui/queueCard.tsx,С237
+С,ui/selectBar.tsx,С238
+С,ui/selectField.tsx,С239
+С,ui/statusMenu.tsx,С240
+С,ui/stepLine.tsx,С241
+С,ui/surfaces.tsx,С242
+С,ui/templates/CalendarScreen.tsx,С243
+С,ui/templates/ListScreen.tsx,С244
+С,ui/templates/ModulePage.tsx,С245
+С,ui/templates/OverviewScreen.tsx,С246
