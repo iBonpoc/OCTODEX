@@ -260,7 +260,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           a11y: t("proto.client.createFor", { name: c.name }),
           items: [
             { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
-            ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
+            ...(measureAct && !measureAct.opens ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
             ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
           ],
         }
@@ -273,7 +273,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           { key: "note", label: t("proto.client.note"), icon: "note" as const, testID: "client-create-note" },
           { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
           // #4259: «Замер» left the head's row of icons for «＋» (what is made for the client)
-          ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
+          ...(measureAct && !measureAct.opens ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
           ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
         ],
       };
@@ -409,7 +409,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       {trash.sheet}
       <NotifySheet visitId={notifyId} onClose={() => setNotifyId(null)} />
       <ObjectScreen<ClientSectionKey>
-        protoRelated={measureAct?.opens ? <ProtoRelated modules={[measureAct]} /> : null}
+        protoRelated={measureAct?.opens ? <ProtoRelated measure={[measureAct]} /> : null}
         testID="client-screen"
         help={help}
         back={back}
@@ -421,7 +421,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           avatar: initials(c.name),
           // v2 макет 3: «◷ Активный» — the clock for an active client
           // #3023: the status changes from here — the word with «⌄» (HeadStatus); an active client — the ok mark (the clock read «ждёт»)
-          status: { name: chip.s, label: statusWord, menu: { title: t("client.statusTitle"), items: statusItems } },
+          status: { name: chip.s, label: statusWord, menu: { title: t("client.statusTitle"), items: statusItems.map((x) => (x.next ? { ...x, next: false, title: `${x.title}…` } : x)) } },
           open: info,
           onToggle: setInfo,
           detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },

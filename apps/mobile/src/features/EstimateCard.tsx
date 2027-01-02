@@ -28,7 +28,7 @@ import { Button, IconButton, StatusChip } from "@/ui/controls";
 import { useRequiredForm } from "@/ui/requiredForm";
 import { T } from "@/ui/primitives";
 import { HelpButton, Menu } from "@/ui/overlays";
-import { Card, RowView, useFooterShown } from "@/ui/surfaces";
+import { Card, RowView, useFooterShown , Empty } from "@/ui/surfaces";
 import { CardBar } from "@/ui/actionBar";
 import { cardSide } from "@/features/card/cardSide";
 import { cardHint, estimateMain } from "@/features/card/mainAction";
@@ -47,7 +47,7 @@ import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { MainStep } from "@/ui/mainStep";
 import { useDevice } from "@/theme/ThemeProvider";
 import { hasRelatedRows } from "@/features/relatedRows";
-import { ProtoRelated } from "@/features/protoRelated";
+import { ProtoEstimateRow, ProtoPerson } from "@/features/protoRelated";
 import { estimateSum } from "./estimate/sumText";
 import { Banner } from "@/ui/banner";
 import { estimateNoPrice, noPriceIds, openIds, totalShown } from "./estimate/noPrice";
@@ -300,6 +300,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   // #4822 п.Б: «Связано» of the row of actions opens the header's panel (the client's people, the place, «Связано» with the drawing)
   const [relOpen, setRelOpen] = useState(false);
   // #5105: the direction is picked in its own sheet — «⌄» steps aside first and comes back after (two sheets never stand together)
+  const [protoTab, setProtoTab] = useState<"sheet" | "files" | "log">("sheet");
   const [pickDir, setPickDir] = useState(false);
   const afterRel = useRef<(() => void) | null>(null);
   const leaveRel = (then: () => void) => {
@@ -462,7 +463,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       name={who}
       places={[]}
       factsHead={false}
-      related={{ of: { type: "estimate", id: e.id }, hide: footerOn ? ["estimate"] : ["estimate", "customer"] }}
+      related={{ of: { type: "estimate", id: e.id }, hide: ["lead", "customer", "property", "estimate", "job", "invoice"] }}
       facts={
         db.serviceCategories.length || validShown ? (
           <ListGroup>
@@ -502,7 +503,8 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   const depositLine = e.depositCents && !foreign && shown?.kind !== "noPrice" ? t("c5105.deposit", { sum: moneyWhole(e.depositCents) }) : undefined;
   const streetTown = rowAddress(property ?? undefined) || addr || (property ? t("lead.noAddress") : undefined);
   const twoLines = streetTown?.replace(/, /, "\n");
-  const subtitle = (figs ? [depositLine, marginLine] : [twoLines, marginLine]).filter(Boolean).join("\n");
+  void twoLines;
+  const subtitle = (figs ? [depositLine, marginLine] : [marginLine]).filter(Boolean).join("\n");
   const depositInvoice = job ? db.invoices.find((i) => i.jobId === job.id && i.kind === "deposit") : undefined;
   const moneyCard = figs ? (
     <HeadSummary
@@ -684,7 +686,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
   return (
     <>
       <ObjectScreen<"sheet" | "files" | "log">
-        protoRelated={<ProtoRelated of={{ type: "estimate", id: e.id }} kinds={["lead", "job"]} />}
+        protoRelated={<>{footerOn && customer ? <ProtoPerson named customerId={customer.id} propertyId={e.propertyId} /> : null}<ProtoEstimateRow estimateId={e.id} onPdf={universal && !hidden ? () => void pdf() : undefined} /></>}
         testID="estimate-screen"
         help={help}
         back={back}
@@ -711,7 +713,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         }}
         subtitle={subtitle || (hidden ? t("foreign.hidden") : undefined)}
         statusLine
-        subtitleAside={universal && !hidden ? <Button testID="est-act-pdf" label={t("c5105.pdf")} accessibilityLabel={t("pdf4093.open")} icon="doc" size="phone" variant="secondary" onPress={() => void pdf()} /> : undefined}
+        
         // #5105 (actions.md): «Изменить» — the pencil of the top bar, only where it was a button before
         edit={canEdit ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => act("edit"), testID: "est-act-edit" } : undefined}
         // on a phone the client's row is the bar's Call · Text · Route
@@ -719,13 +721,22 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
         cardBar={cardBar}
         summary={summary}
         sections={[{ key: "sheet", label: "Смета" }, { key: "files", label: "Файлы" }, { key: "log", label: "История" }]}
-        section="sheet"
-        onSection={() => {}}
+        section={protoTab}
+        onSection={setProtoTab}
         sectionsLabel="Разделы сметы"
         more={moreList}
         onMore={onMore}
       >
-        {body}
+        {protoTab === "sheet" ? body : protoTab === "files" ? (
+          <ListGroup>
+            <GroupRow testID="est-file-pdf" lead={{ icon: "doc" }} title={`Смета ${e.number ?? ""} · PDF`} subtitle="Документ клиенту · английский" chevron onPress={() => void pdf()} />
+          </ListGroup>
+        ) : (() => {
+          const ev = ([["Отправлена клиенту", e.sentAt, "send"], ["Клиент открыл", e.viewedAt, "invoice"], ["Подписана", e.approvedAt, "check"], ["Депозит получен", e.depositPaidAt, "dollar"]] as const).filter((x) => !!x[1]);
+          return ev.length ? (
+            <ListGroup>{[...ev].sort((a, b) => b[1]!.localeCompare(a[1]!)).map(([title, at, icon]) => <GroupRow key={title} compact testID="est-hist" lead={{ icon }} title={title} subtitle={day(at!)} />)}</ListGroup>
+          ) : <Empty icon="invoice" title="Событий пока нет" />;
+        })()}
       </ObjectScreen>
       {sheets}
       <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} onExited={() => setRelOpen(true)} />

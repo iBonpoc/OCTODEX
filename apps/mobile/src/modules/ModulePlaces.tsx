@@ -83,7 +83,7 @@ export function ModulePlaces({ place, ctx, proto }: { proto?: "row" | "rest"; pl
   const { press, ui } = useModulePress(actions);
   if (proto === "row") {
     const links = actions.filter((a) => a.opens);
-    return links.length ? <><ProtoRow items={links.map((a) => ({ key: a.id, label: t(a.labelKey), icon: a.icon, onPress: () => press(a) }))} />{ui}</> : null;
+    return links.length ? <><ProtoRow items={links.map((a) => ({ key: a.id, label: "Замер", onPress: () => press(a) }))} />{ui}</> : null;
   }
   const shown = proto === "rest" ? actions.filter((a) => !a.opens) : actions;
   if (!shown.length) return null;

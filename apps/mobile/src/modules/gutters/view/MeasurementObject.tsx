@@ -16,6 +16,7 @@ import { useI18n } from "@/i18n";
 import { estimateView } from "@/features/estimateStatus";
 import { StatusChip } from "@/ui/controls";
 import { mapsUrl, type OS } from "@/ui/listCardLayout";
+import { ContactRow } from "@/ui/contactRow";
 import { ObjectScreen } from "@/ui/templates/ObjectScreen";
 import { viewHelp } from "./viewHelp";
 import { initialsOf } from "@/features/invoice/moneySummary";
@@ -72,7 +73,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
   // founder 29.11 (#3182): «Позвонить · SMS · Маршрут» and «Лид» are the client's, not the measurement's — no row of actions on its card;
   // the lead / the client opens from «⋯»
   const more = [
-    ...(parent ? [{ key: "parent", label: parent.label, testID: "view-open-who" }] : []),
     ...(extra ? [{ key: "extra", label: extra.label, testID: extra.testID }] : []),
     ...acts.whoItems,
     // «Удалить замер» asks its own question (which estimates stand on it, #2013) or gives «Отменить»: red and last, but not the frame's
@@ -85,7 +85,7 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
       <ObjectScreen<S>
         testID="view"
         cardBar={protoBar}
-        protoRelated={protoRelated}
+        protoRelated={<>{client && prop ? <ContactRow testID="view-contact" title={prop.address} subtitle={prop.city.split(",")[0]} kind="document" route contact={{ addr: where }} onContact={() => void Linking.openURL(mapsUrl(where!, Platform.OS as OS)).catch(() => {})} onOpen={() => router.push(`/client/${client.id}` as Href)} /> : undefined}{protoRelated}</>}
         edit={{ icon: "pencil", a11y: t("mod.gutters.view.edit"), onPress: onEdit, testID: "view-edit" }}
         back={back}
         // #4925 (founder #5014; DS Б7): the measurement's «?» in four parts, a tech's without the prices
@@ -95,7 +95,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
           title,
           record: m.updatedAt ? `Замер ${new Date(m.updatedAt).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })}` : "Замер 01.01",
           ...(status ? { status } : {}),
-          ...(where ? { address: { text: where, onPress: () => void Linking.openURL(mapsUrl(where, Platform.OS as OS)).catch(() => {}) } } : {}),
           ...(client || lead ? { avatar: initialsOf(title) } : {}),
           ...(flags.length ? { details: <View style={{ gap: space[2] }}>{flags}</View>, defaultOpen: false } : {}),
           labels: { expand: t("proto.client.expand"), collapse: t("proto.client.collapse"), more: (n) => t("cw4.moreTags", { n }) },

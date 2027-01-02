@@ -635,9 +635,9 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {/* #4795 (founder 19.12: «Открыл сметы там её нет»): the tab with no estimate says why (DS §13.2, rule 33) — the step itself is «Сейчас»
             on this same screen, never a second button here (rule 34) */}
         {obj && section === "estimates" && !estimates.length ? (
-          <View testID="view-estimates-none"><Empty icon="invoice" title={t("mod.gutters.view.estNone")} hint={estNoneWhy} /></View>
+          <View testID="view-estimates-none"><Empty icon="invoice" title={t("mod.gutters.view.estNone")} hint={drawing.runs.length ? "Сделайте смету — кнопка внизу." : estNoneWhy} /></View>
         ) : null}
-        {!obj && drawing.runs.length ? (
+        {on("estimates") && drawing.runs.length ? (
           <View testID="view-docs">
           <Card style={{ gap: space[1] }}>
             <T v="heading" w="semibold">{clientEst ? t("mod.gutters.card.attached", { n: clientEst.number ?? "" }) : t("mod.gutters.card.docs")}</T>
@@ -685,7 +685,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
         {on("overview") && drawing.runs.length ? (
           <View style={{ gap: space[1] }}>
-            <Collapsible testID="view-drawing-fold" title="Схема" open={drawingOpen} onToggle={setDrawingOpen}>
+            <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
               {/* the sheet is built for the width it gets (measured once open) */}
               <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
                 {sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}
@@ -783,16 +783,8 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
   void nowCard;
   const now = topBanner;
   // proto #5151: the step at the bottom, as on the other cards; no call / text (founder 29.11)
-  const protoBar = <CardBar testID="view-bar" hint={{ text: reason, tone: "info" }} hintLines={2} side={[]} main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined} />;
-  const protoRelated = (
-    <ProtoRow
-      items={[
-        ...(m.leadId ? [{ key: "lead", label: "Лид", icon: "inbox" as const, onPress: () => router.push(`/lead/${m.leadId}` as Href) }] : []),
-        ...(drawing.runs.length ? [{ key: "drawing", label: t("mod.gutters.card.docDrawing"), icon: "ruler" as const, onPress: () => pdf("client") }] : []),
-        ...(drawing.runs.length && money$ ? [{ key: "order", label: "Материалы", icon: "box" as const, onPress: () => order() }] : []),
-      ]}
-    />
-  );
+  const protoBar = <CardBar testID="view-bar" hint={other && action.kind === "make" ? { text: `${other.number} ${other.status === "approved" ? "подписана" : "отправлена"} без этого чертежа`, tone: "warn" } : { text: reason, tone: "info" }} side={[]} main={main ? { label: main.label, onPress: main.onPress, testID: main.testID } : undefined} />;
+  const protoRelated = m.leadId ? <ProtoRow items={[{ key: "lead", label: "Лид", onPress: () => router.push(`/lead/${m.leadId}` as Href) }]} /> : null;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
     { key: "photos" as const, label: t("mod.gutters.sec.photos") },

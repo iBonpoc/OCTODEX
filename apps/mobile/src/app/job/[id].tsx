@@ -1,4 +1,4 @@
-import { ProtoRelated } from "@/features/protoRelated";
+import { ProtoPerson, ProtoRelated } from "@/features/protoRelated";
 import { lateAfterOf, companyTz } from "@/features/scheduleSettings";
 import { estimateSum } from "@/features/estimate/sumText";
 import { joinAddress } from "@/features/addressLine";
@@ -408,7 +408,7 @@ export default function JobScreen() {
     ...makes.map((m) => ({ key: m.id, label: t(m.label), icon: m.icon, testID: `job-create-${m.id}` })),
     // #4140 (design-review): the camera step says what it takes — «Фото до» / «Фото после», as the visit's own button; else «Добавить фото»
     { key: "photo", label: photoTarget.to === "camera" ? t(photoTarget.kind === "after" ? "visit.photosAfter" : photoTarget.kind === "during" ? "c4185.photosDuring" : "visit.photosBefore") : t("path.photoAdd"), icon: "camera" as const, testID: "job-photo" },
-    ...modules.map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
+    ...modules.filter((a) => !a.opens).map((a) => ({ key: `module:${a.module}:${a.id}`, label: t(a.labelKey), icon: a.icon, testID: `module-${a.module}-${a.id}` })),
   ];
   const create = { a11y: `${t("proto.job.create")}: ${j.title}`, items: createItems };
   const addExpense = () => router.push(`/expense/new?jobId=${j.id}`);
@@ -494,7 +494,7 @@ export default function JobScreen() {
       plainPeople
       onAdd={c && store.role !== "tech" && !foreign ? (what) => leaveInfo(() => setAddPeople(what)) : undefined}
       // with the bottom bar (a phone) the client's row is gone — the client and the property are the «⌄» panel's «Связано» rows
-      related={{ of: { type: "job", id: j.id }, hide: footerOn ? ["job", "property"] : ["customer", "property", "job"] }}
+      related={{ of: { type: "job", id: j.id }, hide: ["lead", "customer", "property", "estimate", "job", "invoice"] }}
       facts={
         // one group of rows (design review PR2): «Команда · Тип работы · Метки · Направление»
         <View testID="job-kind">
@@ -555,9 +555,8 @@ export default function JobScreen() {
   ) : null;
   // under the name: the tail of the job's name, then «2 выезда · Alex Petrov» (the status stands in the kind line over the name)
   const line = jobShortLine(headRest, visits.length, tn("px1.visitsN" as never, visits.length, { n: visits.length }), crew);
-  const addrLine = db.properties.find((x) => x.id === j.propertyId);
   const fact0 = (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) ? line?.replace(/(\n|$)/, " · Подробнее$1") : line;
-  const fact = [addrLine ? `${addrLine.address}, ${addrLine.city.split(",")[0]}` : "", fact0].filter(Boolean).join("\n");
+  const fact = [fact0].filter(Boolean).join("\n");
   const words: RowWords = { t: t as RowWords["t"], tn: tn as RowWords["tn"], day: (iso) => day(iso), time };
 
   /* ---------- «Доп. работы» (#3131 В3а; #3849 — on «Обзор» too, spec 82 §14.4) ---------- */
@@ -914,7 +913,7 @@ export default function JobScreen() {
       {shotSheet}
       {enRoute.sheet}
       <ObjectScreen<JobSectionKey>
-        protoRelated={<ProtoRelated of={{ type: "job", id: j.id }} kinds={["lead", "estimate"]} modules={modules.filter((a) => a.opens)} />}
+        protoRelated={<>{footerOn ? <ProtoPerson named customerId={c?.id} propertyId={j.propertyId} /> : null}<ProtoRelated measure={modules} before={j.estimateId && canOpen(store.role, `/estimate/${j.estimateId}`) ? [{ key: "estimate", label: "Смета", onPress: () => router.push(`/estimate/${j.estimateId}` as never) }] : []} after={[{ key: "wo", label: t("wo.title"), onPress: () => void workOrder() }]} /></>}
         testID="job-screen"
         help={help}
         back={back}
@@ -927,7 +926,6 @@ export default function JobScreen() {
           status: { name: st.status, label: t(st.label) },
           // #5105: the number over the name (the client is the row's «‹ Sarah Mitchell»); #4102 п.2: the only place of the number
           record: j.number || undefined,
-          recordOwner: c?.name,
           // the client's row, the sum the summary's (DS §12.13.0; nothing twice, #2350)
           details,
           open: info,
@@ -944,7 +942,7 @@ export default function JobScreen() {
         }}
         subtitle={fact}
         statusLine
-        subtitleAside={<Button testID="job-pdf" label={t("wo.title")} icon="doc" size="phone" variant="secondary" onPress={() => void workOrder()} />}
+        factsPlain
         now={
           lateCard || restCredit ? (
             <>

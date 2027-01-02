@@ -9,6 +9,7 @@
  * «Задачи» → «Вернуть сейчас» → «Вернуть в работу». «＋» makes from the lead (estimate, task, the estimate visit); «⋯» holds the rare:
  * status, «Сделать клиентом», «Отложить», «Закрыть лид». Built on `ObjectScreen` — nothing of its own; the rules are only called.
  */
+import { ProtoPerson } from "@/features/protoRelated";
 import { estimateSum } from "@/features/estimate/sumText";
 import { NO_MONEY, isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
@@ -235,7 +236,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       name={l.name}
       places={[{ id: "addr", title: (addr && place.title) || addr || t("lead.noAddress"), sub: addr ? place.sub : undefined, addr }]}
       onPlace={() => open_({ kind: "address" })}
-      related={{ of: { type: "lead", id: l.id }, hide: ["lead"] }}
+      related={{ of: { type: "lead", id: l.id }, hide: ["lead", "customer", "property", "estimate", "job", "invoice"] }}
       onContact={onFoldContact}
       onMail={(url) => touch("email", url)}
       onEditPeople={canEditPeople ? () => open_({ kind: "people" }) : undefined}
@@ -586,7 +587,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   return (
     <>
       <ObjectScreen<LeadSectionKey>
-        protoRelated={<ModulePlaces place="lead" proto="row" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />}
+        protoRelated={<>{barOn ? <ProtoPerson customerId={l.customerId} propertyId={l.propertyId} /> : null}<ModulePlaces place="lead" proto="row" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} /></>}
         testID="lead-screen"
         help={help}
         back={back}
@@ -596,7 +597,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           // #3850: «LEA-0001» over the name — the number only, as the client (#3023: the kind word is not said twice — «‹ Лиды» says it)
           record: l.number?.trim() || undefined,
           avatar: initials(l.name),
-          status: { name: sv.status, label: statusLabel, menu: { title: t("lead.status.title"), items: statusItems } },
+          status: { name: sv.status, label: statusLabel, menu: { title: t("lead.status.title"), items: statusItems.map((x) => (x.next ? { ...x, next: false, title: `${x.title}…` } : x)) } },
           // #4259: one «⌄» on every object — the same panel in place and over the page; it says what it opens (founder 21.11)
           details: fold,
           open: info,
@@ -610,7 +611,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         // column right of the rule (390: «Смета отпра…»)
         statusLine
         // #5105 (lead1): the source, its price and who works it — one line under the name; the request — one card over the sections
-        subtitle={(addr ? addr + "\n" : "") + [src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
+        subtitle={[src?.name, office && l.costCents ? t("c5105.lead.cost", { v: moneyWhole(l.costCents) }) : undefined, assignee ? t("c5105.lead.works", { name: memberLabel(assignee, t) ?? "" }) : t("lead.unassigned")].filter(Boolean).join(" · ")}
         edit={{ a11y: t("common.edit"), icon: "pencil", testID: "lead-edit", onPress: () => open_({ kind: "request" }) }}
         // the step's card (820/1280), then the request — both over the sections, in the left column (not `summary`: at 1280 that
         // takes the right column with the person's row, and the number is cut)
