@@ -18,6 +18,7 @@ import { CATALOG_MARKUP_MAX_BPS, catalogPrice } from "@octo/estimating-engine";
 import { companyMarkupBps, followCompanyMarkup, markupCandidates, ownMarkupOnSave, withCompanyMarkup } from "@/data/companyMarkup";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Crypto from "expo-crypto";
+import { heldStore } from "@/nav/holdRule";
 import { motion } from "@octo/design-tokens";
 import { useAuth, type DbRole } from "@/cloud/auth";
 import { keepTakenBack, keptHere, setMemoryRecords, sweepSoon } from "./localFiles";
@@ -5171,3 +5172,11 @@ export function useStore(): StoreCtx {
 }
 
 export { isToday, isOverdue, visitContext, minutesSince, daysSince, customerBalance, jobProfit } from "./selectors";
+
+/** #5693: what a screen under the open one reads — what it had, until it is in front again (nav/holdRule) */
+export function StoreHold({ behind, children }: { behind: boolean; children: ReactNode }) {
+  const live = useStore();
+  const held = useRef(live);
+  held.current = heldStore(held.current, live, behind);
+  return <Ctx.Provider value={held.current}>{children}</Ctx.Provider>;
+}

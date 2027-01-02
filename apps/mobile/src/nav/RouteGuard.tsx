@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { router, usePathname } from "expo-router";
-import { useStore } from "@/data/store";
+import { router, usePathname, useIsFocused } from "expo-router";
+import { StoreHold, useStore } from "@/data/store";
+import { holdsWhenBehind } from "./holdRule";
 import { useI18n } from "@/i18n";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useToast } from "@/ui/overlays";
@@ -41,5 +42,11 @@ export function RouteGuard() {
  */
 export function GuardedScreen({ route, children }: { route: { name: string }; children: React.ReactNode }) {
   const { role } = useStore();
-  return <>{canOpen(role, `/${route.name}`) ? children : null}</>;
+  const body = canOpen(role, `/${route.name}`) ? children : null;
+  // #5693: a list or a card under the open screen is not drawn again at every write
+  return holdsWhenBehind(route.name) ? <HeldBehind>{body}</HeldBehind> : <>{body}</>;
+}
+
+function HeldBehind({ children }: { children: React.ReactNode }) {
+  return <StoreHold behind={!useIsFocused()}>{children}</StoreHold>;
 }
