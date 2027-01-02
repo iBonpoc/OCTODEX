@@ -99,7 +99,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       }
       saved(() => (k === "sign" ? setSigning(true) : actNow.current(k as EstAction)));
     },
-    reason: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : t("proto.est.reason.notSeen"),
+    reason: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : undefined, // never sent: «Черновик» in the header says it
     above: (saved) => (
       <>
         {hasFacts ? (
@@ -134,6 +134,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
             name={customer?.name ?? ""}
             places={[]}
             related={{ of: { type: "estimate", id: e.id }, hide: ["estimate"] }}
+            factsHead={false}
             facts={
               db.serviceCategories.length || e.validUntil ? (
                 <ListGroup>

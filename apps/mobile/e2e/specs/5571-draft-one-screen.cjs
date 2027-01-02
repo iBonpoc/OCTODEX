@@ -63,7 +63,14 @@ exports.run = async (h) => {
   await line.ready(h);
   for (const x of ["ue-save", "est-edit", "hdr-close", "estimate-head-status"]) await no(x, `С1: no «${x}» on a draft`);
   h.expect((await all("est-bar-send").count()) === 1, "С1: one «Отправить»");
-  h.expect(/2 |Ocean|\d/.test(await tid("est-client-card").innerText()), "С1: the client with the address");
+  const home1 = base && first.db.properties.find((x) => x.id === base.propertyId), town = home1.city.split(",")[0];
+  h.expect((await tid("est-client-card").innerText()).replace(/\s+/g, " ").includes(town), `С1: the client with the street and the town (${town})`);
+  await no("est-send-reason", "С1: never sent — «Черновик» in the header says it, nothing over the button");
+  await no("ue-save-reason", "С1: … on the wide screens too");
+  await tid("est-facts-open").click();
+  await h.sheet().getByText(/^Направление$/).first().waitFor({ timeout: 8000 });
+  h.expect((await h.sheet().getByText("Сведения", { exact: true }).locator("visible=true").count()) === 1, "С1: «Сведения» is said once in its window");
+  await require("../sheet.cjs").pressEscUntilClosed(p, h.sheet());
   await openR();
   h.expect(path() === URL1, "С1: the line opens here");
 
@@ -118,6 +125,8 @@ exports.run = async (h) => {
   await put({ doc: noPrice.doc });
   await h.go(URL1);
   await line.ready(h);
+  const textX = (await tid("est-times-r").boundingBox()).x, markX = (await p.locator('[data-testid="ue-line-mark-module-r"] svg').locator("visible=true").first().boundingBox()).x;
+  h.expect(Math.abs(textX - markX) <= 2, `«Из замера» stands on the left line of the text (${textX}, ${markX})`);
   await line.editorMenu(h, "est-act-sign");
   await tid("sign-check-edit").getByRole("button").click();
   await tid("est-price-r").waitFor({ timeout: 8000 });

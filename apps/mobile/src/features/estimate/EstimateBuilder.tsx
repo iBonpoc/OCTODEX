@@ -134,7 +134,7 @@ export interface DraftHome {
   onMore: (key: string, saved: (then: () => void) => void, /** the edits go into the estimate if they can; what cannot waits on the phone */ tried: () => void) => void;
   /** over the lines: the facts of the estimate, the modules' words, the client's drawing */
   above: (saved: (then: () => void) => void) => ReactNode;
-  /** over the send: what the client has of it («не отправлена», «отправляли 12/24», «клиент видит прежнюю версию») */
+  /** over the send: what the client has of it («отправляли 12/24», «клиент видит прежнюю версию»; never sent — nothing) */
   reason?: string;
   /** the editor opens a line, a variant in place (the send's «Исправить», a module's word) */
   openHere: RefObject<(at: { line?: string; option?: string }) => void>;
@@ -2410,6 +2410,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               testID="est-client-card"
               title={customer.name || customer.phone}
               subtitle={joinAddress(property?.address, property?.city.split(",")[0]) || t("lead.noAddress")}
+              city
               initials={initials(customer.name)}
               kind="document"
               contact={{ phone: customer.phone, email: customer.email, addr: estimateAddress(property, customer.billing, db.properties.filter((x) => x.customerId === customer.id), (n) => t("lst.moreN", { n })) }}
