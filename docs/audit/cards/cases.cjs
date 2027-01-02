@@ -92,4 +92,9 @@ module.exports = {
   "team": { url: "/team" },
   "files": { url: "/client/files/c1", prep: async (h) => { await h.page.waitForTimeout(800); const pic = await D.roof(h.page, 800, 600, [[200, 150], [600, 150], [600, 450], [200, 450]]); await edit(h, (d) => { d.files = [...(d.files || []), { id: "0b9a2c1e-5576-4000-8000-00000000f11e", kind: "photo", customerId: "c1", uri: pic.uri, at: "2026-12-30T18:00:00Z" }]; }); } },
   "portal": { url: "/p/demo0handyman0estimate0000000001" },
+  // связки, которых нет в демо: чтобы «перехода не найдено» не значило «нет связанной записи»
+  "est-measured": { prep: async (h) => { let id; await withEstimate(h, false, (e) => { id = e.id; e.status = "sent"; e.sentAt = "2026-12-30T18:00:00Z"; }); return `/estimate/${id}`; } },
+  "lead-measured": { url: "/lead/l3", prep: (h) => edit(h, (d) => { const m = d.moduleData.gutters.measurements[0]; m.leadId = "l3"; m.propertyId = null; }) },
+  "client-linked": { url: "/client/c6", prep: (h) => edit(h, (d) => { d.leads.find((x) => x.id === "l2").customerId = "c6"; d.tasks.push({ ...d.tasks[0], id: "t-c6", subjectType: "customer", subjectId: "c6", title: "Call about the panel" }); d.activities.push({ ...d.activities[0], id: "a-c6", subjectType: "customer", subjectId: "c6" }); }) },
+  "job-measured": { url: "/job/j1", prep: async (h) => { await withEstimate(h, true, (e, d) => { d.jobs.find((j) => j.id === "j1").estimateId = e.id; }); } },
 };

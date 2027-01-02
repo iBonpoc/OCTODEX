@@ -80,7 +80,7 @@ async function grow(page) {
   }
 }
 
-const SKIP = /^(Назад|‹|Закрыть$|Главная$|Gutters$|Клиенты$|Деньги$|Лиды$|Календарь$)/; // шапка «назад», «×» окна, нижнее меню приложения — одинаковы везде
+const SKIP = /^(Назад|‹|Закрыть$)/; const APPBAR = (p) => /^(tab-|tabbar|bottom-tab)/.test(p.tid); // шапка «назад», «×» окна, нижнее меню приложения — одинаковы везде
 const key = (p) => `${p.role}|${p.name}|${p.n}`;
 const calm = async (page) => { await settle(page, { quietMs: 200, maxMs: 2500 }).catch(() => {}); await page.waitForTimeout(350); };
 
@@ -89,7 +89,8 @@ async function main() {
   const srv = await serveDist(path.resolve(opt("dist", path.join(ROOT, "apps/mobile/dist"))));
   const browser = await chromium.launch();
   for (const name of names) {
-    const c = CASES[name];
+    const [base, as] = name.split("@"); // имя@роль: то же состояние глазами другой роли
+    const c = { ...CASES[base], ...(as ? { role: as } : {}) };
     const shots = path.join(OUT, "shots", name);
     fs.rmSync(shots, { recursive: true, force: true });
     fs.mkdirSync(shots, { recursive: true });
@@ -150,7 +151,7 @@ async function main() {
       for (const n of level) {
         const known = new Set([...n.known, ...(n.r.after.kind === "экран" ? [] : [])]);
         for (const p of n.r.after.press) {
-          if (SKIP.test(p.name) || known.has(key(p)) || p.off || /^(input|textarea)$/.test(p.role)) continue;
+          if (SKIP.test(p.name) || APPBAR(p) || known.has(key(p)) || p.off || /^(input|textarea)$/.test(p.role)) continue;
           todo.push({ trail: [...n.trail, p], known: new Set([...known, ...n.r.after.press.map(key)]) });
         }
       }
@@ -164,7 +165,7 @@ async function main() {
             rows.push({ trail: t.trail, ...r });
             const same = r.url.split("?")[0] === href.split("?")[0];
             // глубже: только то, что осталось на этой карточке (вкладка, окно, меню, раскрытие)
-            if (same && !r.chooser && r.after.press.some((p) => !(r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : t.known).has(key(p)) && !SKIP.test(p.name))) next.push({ trail: t.trail, r, known: r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : new Set(r.after.kind === r.before.kind && r.after.title === r.before.title ? t.known : []) });
+            if (same && !r.chooser && r.after.press.some((p) => !(r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : t.known).has(key(p)) && !SKIP.test(p.name) && !APPBAR(p))) next.push({ trail: t.trail, r, known: r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : new Set(r.after.kind === r.before.kind && r.after.title === r.before.title ? t.known : []) });
           } catch (e) { rows.push({ trail: t.trail, error: String(e.message).split("\n")[0] }); }
         }
       }));
