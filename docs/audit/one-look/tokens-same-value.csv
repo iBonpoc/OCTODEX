@@ -1,0 +1,165 @@
+значение,имена_с_одним_значением (имя@файл:строка),число_имён
+1,--print-block-rule-w@print.css:50 --print-classic-head-rule@print.css:58 --print-compact-head-rule@print.css:82 --print-doc-work-table-rule-pt@print.css:108 --print-doc-strong-rule-pt@print.css:122 --print-photo-lead-w@print.css:167 --motion-ease-out-3@tokens.css:104 --motion-ease-in-2@tokens.css:107 --motion-ease-in-3@tokens.css:108 --motion-ease-spring-3@tokens.css:112 --motion-ease-liquid-3@tokens.css:116 --motion-ease-in-out-3@tokens.css:120 --motion-ease-brand-way-3@tokens.css:124 --motion-ease-brand-fold-3@tokens.css:128 --z-over@tokens.css:164 --layout-grid-cols-phone@tokens.css:180 --component-sheet-flick-velocity@tokens.css:309 --component-time-slot-meridiem-shift@tokens.css:379 --component-time-slot-meridiem-shift-lg@tokens.css:382 --component-header-flick@tokens.css:448,20
+2,--print-block-group-rows@print.css:36 --print-block-sums-pad@print.css:39 --print-classic-brand-band@print.css:59 --print-compact-row-pad@print.css:81 --print-doc-heading-gap-mm@print.css:115 --print-doc-key-radius-mm@print.css:119 --print-photo-dot-on@print.css:158 --font-fit-lines@tokens.css:31 --z-dragged@tokens.css:165 --z-nav@tokens.css:166 --layout-grid-cols-tablet@tokens.css:181 --component-float-field-focus-w@tokens.css:192 --component-toolbar-bar-r@tokens.css:231 --component-sign-ink-slow@tokens.css:251 --component-urgent-frame@tokens.css:276 --component-selected-border@tokens.css:277 --component-shadow-sm-elevation@tokens.css:281 --component-toast-ring@tokens.css:314 --component-option-tile-picture-line@tokens.css:345 --component-header-ring-gap@tokens.css:416,20
+4,--print-block-title-gap@print.css:30 --print-block-heading-gap@print.css:31 --print-block-indent-rows@print.css:34 --print-block-tot-pad@print.css:40 --print-block-card-radius@print.css:44 --print-classic-row-pad@print.css:57 --print-doc-block-top-mm@print.css:113 --print-doc-key-pad-v-mm@print.css:117 --print-doc-box-mm@print.css:143 --print-photo-dash-off@print.css:161 --print-photo-phone-corner@print.css:175 --print-photo-phone-ds@print.css:176 --motion-blink-steps@tokens.css:97 --z-fab@tokens.css:167 --component-float-field-notch-pad@tokens.css:191 --component-chart-bar-min@tokens.css:258 --component-step-bar@tokens.css:274 --component-main-step-reason-gap@tokens.css:404,18
+8,--print-block-head-pad@print.css:28 --print-block-cell-gap@print.css:33 --print-block-card-gap@print.css:42 --print-block-card-pad@print.css:43 --print-compact-fs-small@print.css:80 --print-compact-section-gap@print.css:86 --print-doc-head-gap-mm@print.css:112 --print-doc-sig-line-mm@print.css:141 --z-toast@tokens.css:171 --component-chart-bar-radius@tokens.css:257 --component-card-bar-pad-top@tokens.css:296 --component-time-slot-notch@tokens.css:376 --component-time-slot-meridiem-lg@tokens.css:380 --component-header-bell-dot@tokens.css:425 --component-header-root-mini-shift@tokens.css:431 --component-header-object-mini-shift@tokens.css:444 --component-header-panel-close-scroll@tokens.css:451,17
+8px,--space-2@tokens.css:35 --rhythm-card-gap@tokens.css:44 --rhythm-head-gap@tokens.css:48 --radius-filter@tokens.css:54 --radius-tab@tokens.css:55 --radius-segment@tokens.css:56 --radius-badge@tokens.css:57 --radius-tip@tokens.css:58 --component-tip-px@tokens.css:215 --component-tip-radius@tokens.css:217 --component-chart-track@tokens.css:259 --component-shadow-sm-radius@tokens.css:279 --component-quick-action-gap@tokens.css:402 --component-icon-row-gap@tokens.css:403 --component-header-demo-px@tokens.css:420 --c-shadow-offset-y@tokens.css:570 --c-shadow-offset-y@tokens.css:647,17
+10,--print-contract-min@print.css:21 --print-contract-heading@print.css:22 --print-block-logo-gap@print.css:29 --print-block-note-top@print.css:41 --print-block-tick@print.css:48 --print-modern-fs-body@print.css:67 --print-compact-fs-heading@print.css:78 --print-doc-page-bottom-mm@print.css:92 --print-doc-col-gap-mm@print.css:116 --print-doc-col-mm-check@print.css:130 --print-photo-swatch-line@print.css:171 --print-photo-paper-fs@print.css:178 --component-toolbar-word-col@tokens.css:224 --component-step-dot@tokens.css:246 --component-sheet-body-slop@tokens.css:311,15
+24px,--chip-h@components.css:7 --space-6@tokens.css:39 --radius-sheet@tokens.css:63 --component-chip-h@tokens.css:193 --component-mode-toggle-knob@tokens.css:202 --component-switch-h@tokens.css:210 --component-toolbar-bar-w@tokens.css:229 --component-select-swatch-row@tokens.css:328 --component-header-chevron@tokens.css:414 --c-blur-overlay@tokens.css:495 --c-shadow-radius@tokens.css:569 --c-blur-overlay@tokens.css:572 --c-shadow-radius@tokens.css:646 --c-blur-overlay@tokens.css:649,14
+12px,--radius-button@foundation.css:8 --font-size-micro@tokens.css:15 --font-min-size@tokens.css:28 --space-3@tokens.css:36 --rhythm-row-gap@tokens.css:46 --rhythm-block-gap@tokens.css:47 --radius-button@tokens.css:49 --radius-field@tokens.css:50 --radius-icon-button@tokens.css:51 --radius-fab@tokens.css:52 --radius-toast@tokens.css:53 --radius-inner@tokens.css:61 --component-banner-radius@tokens.css:386 --component-tab-bar-badge-text@tokens.css:395,14
+6,--print-block-band-gap@print.css:32 --print-block-sums-top@print.css:38 --print-modern-row-pad@print.css:69 --print-modern-brand-band@print.css:71 --print-photo-paper-line@print.css:179 --z-sheet@tokens.css:169 --component-select-menu-gap@tokens.css:322 --component-select-menu-max-items@tokens.css:323 --component-time-slot-meridiem@tokens.css:377 --component-time-slot-meridiem-line-lg@tokens.css:381,10
+12,--print-contract-notice@print.css:23 --print-block-head-gap@print.css:27 --print-modern-fs-heading@print.css:66 --print-doc-font-pt-heading@print.css:94 --print-doc-logo-mm@print.css:109 --print-photo-phone-fs@print.css:173 --component-toolbar-word-line@tokens.css:225 --component-figure-row-icon-radius@tokens.css:372 --component-header-object-actions-shift@tokens.css:436,9
+16,--print-block-box@print.css:35 --print-doc-page-side-mm@print.css:91 --motion-spring-damping@tokens.css:138 --component-tape-tick@tokens.css:233 --component-pair-label-max@tokens.css:269 --component-card-bar-main-text@tokens.css:294 --component-drag-handle@tokens.css:299 --component-header-root-title-from@tokens.css:428 --component-header-root-hold@tokens.css:433,9
+#FFFFFF,--print-paper@print.css:7 --print-doc-work-fill@print.css:105 --c-knob-off@tokens.css:466 --c-drawing-photo-aim-edge@tokens.css:514 --c-drawing-pick-flash-edge@tokens.css:517 --c-drawing-photo-aim-edge@tokens.css:591 --c-drawing-pick-flash-edge@tokens.css:594 --c-drawing-photo-aim-edge@tokens.css:668 --c-drawing-pick-flash-edge@tokens.css:671,9
+#EEEFF1,--c-on-toast@tokens.css:484 --c-ink@tokens.css:534 --c-knob-off@tokens.css:543 --c-on-toast@tokens.css:561 --c-status-neutral-on@tokens.css:588 --c-ink@tokens.css:611 --c-knob-off@tokens.css:620 --c-on-toast@tokens.css:638 --c-status-neutral-on@tokens.css:665,9
+0,--z-under@foundation.css:31 --print-modern-head-rule@print.css:70 --print-compact-brand-band@print.css:83 --motion-ease-in-1@tokens.css:106 --motion-ease-in-out-1@tokens.css:118 --motion-ease-brand-way-1@tokens.css:122 --motion-ease-brand-fold-1@tokens.css:126 --z-under@tokens.css:163,8
+40,--print-block-sig-line@print.css:46 --print-photo-swatch-w@print.css:169 --component-button-phone@tokens.css:185 --component-dock-btn@tokens.css:222 --component-row-compact@tokens.css:261 --component-round-button-header@tokens.css:383 --component-header-root-title-fade-from@tokens.css:429 --component-header-root-mini-from@tokens.css:430,8
+40px,--field-h@components.css:6 --size-control-lg@tokens.css:77 --component-field-h@tokens.css:188 --component-select-thumb@tokens.css:326 --component-collapsible-preview-h@tokens.css:330 --component-figure-row-icon@tokens.css:371 --component-header-circle@tokens.css:411 --component-header-rule@tokens.css:417,8
+18px,--help-visible@components.css:10 --font-size-figure-sm@tokens.css:18 --size-icon-sm@tokens.css:81 --component-switch-knob@tokens.css:211 --component-select-swatch-field@tokens.css:327 --component-stat-tile-glyph@tokens.css:356 --component-tab-bar-fade@tokens.css:393 --component-tab-bar-badge@tokens.css:394,8
+4px,--space-1@tokens.css:34 --radius-canvas-label@tokens.css:60 --radius-nest-min@tokens.css:71 --component-mode-toggle-dot@tokens.css:203 --component-tip-py@tokens.css:216 --component-grabber-h@tokens.css:273 --component-day-pill-dot@tokens.css:359 --component-check-list-bar@tokens.css:369,8
+20px,--space-5@tokens.css:38 --component-card-bar-icon@tokens.css:293 --component-banner-icon@tokens.css:387 --component-header-demo-h@tokens.css:418 --c-shadow-radius@tokens.css:492 --c-blur@tokens.css:494 --c-blur@tokens.css:571 --c-blur@tokens.css:648,8
+3,--print-doc-mark-min-contrast@print.css:103 --print-doc-block-pad-mm@print.css:114 --print-photo-word-r@print.css:166 --font-fit-lines-large@tokens.css:32 --z-lift@tokens.css:172 --layout-grid-cols-desktop@tokens.css:182 --component-status-edge@tokens.css:275,7
+18,--print-fs-title@print.css:15 --print-block-foot-reserve@print.css:49 --print-classic-fs-title@print.css:53 --print-modern-section-gap@print.css:74 --print-doc-col-mm-qty@print.css:126 --component-help-visible@tokens.css:212 --component-option-tile-picture-crop@tokens.css:344,7
+32,--print-compact-logo@print.css:84 --component-tab-fade-w@tokens.css:208 --component-choice-row-avatar@tokens.css:339 --component-status-pill-h-menu@tokens.css:364 --component-round-button-card@tokens.css:384 --component-header-sheet-close@tokens.css:412 --component-header-object-sub-from@tokens.css:437,7
+56,--print-modern-logo@print.css:72 --component-toolbar-cell@tokens.css:228 --component-stepper-value-w@tokens.css:267 --component-choice-row-sub@tokens.css:338 --component-header-object-title-from@tokens.css:439 --component-header-object-parent-from@tokens.css:441 --component-header-object-hold@tokens.css:446,7
+36px,--seg-h@components.css:8 --control-md-phone@foundation.css:11 --size-control-md-phone@tokens.css:78 --component-button-md@tokens.css:184 --component-segmented-h@tokens.css:195 --component-avatar-md@tokens.css:244 --component-grabber-w@tokens.css:272,7
+44px,--statusbar-h@foundation.css:13 --size-hit-min@tokens.css:75 --size-field-phone@tokens.css:79 --size-statusbar-h@tokens.css:85 --component-check-list-row@tokens.css:366 --component-time-slot-time-w@tokens.css:374 --component-quick-action-row@tokens.css:399,7
+#000000,--print-doc-work-ink@print.css:104 --print-photo-edge@print.css:154 --c-drawing-photo-aim-shade@tokens.css:515 --c-shadow-color@tokens.css:567 --c-drawing-photo-aim-shade@tokens.css:592 --c-shadow-color@tokens.css:644 --c-drawing-photo-aim-shade@tokens.css:669,7
+0.5,--print-photo-hollow@print.css:162 --print-photo-lead-edge@print.css:168 --motion-ease-spring-2@tokens.css:111 --motion-ease-liquid-2@tokens.css:115 --component-sheet-medium-ratio@tokens.css:237 --component-sheet-dismiss-ratio@tokens.css:306 --component-toast-flick-velocity@tokens.css:313,7
+6px,--space-half-tight@tokens.css:42 --radius-checkbox@tokens.css:59 --component-tip-gap@tokens.css:219 --component-checkbox-radius@tokens.css:302 --component-day-pill-gap@tokens.css:360 --component-header-demo-dot@tokens.css:419 --c-shadow-offset-y@tokens.css:493,7
+999px,--radius-round-avatar@tokens.css:64 --radius-round-dot@tokens.css:65 --radius-round-count@tokens.css:66 --radius-round-radio@tokens.css:67 --radius-round-done@tokens.css:68 --radius-pill@tokens.css:69 --radius-chip@tokens.css:70,7
+64px,--component-collapsible-preview-w@tokens.css:329 --component-arc-picker-strip-h@tokens.css:334 --component-list-row-inset@tokens.css:350 --component-day-pill-h@tokens.css:358 --component-figure-row-h@tokens.css:370 --component-figure-row-col-w@tokens.css:373 --component-quick-action-label-w@tokens.css:401,7
+#E2C15E,--c-acc@tokens.css:471 --c-acc@tokens.css:548 --c-focus@tokens.css:551 --c-acc-text@tokens.css:552 --c-acc@tokens.css:625 --c-focus@tokens.css:628 --c-acc-text@tokens.css:629,7
+5,--print-doc-key-pad-h-mm@print.css:118 --print-photo-dot-off@print.css:159 --print-photo-phone-line@print.css:174 --print-photo-paper-ds@print.css:181 --z-scrim@tokens.css:168 --component-sign-ink-levels@tokens.css:254,6
+14,--print-page-pad-mm@print.css:12 --print-classic-section-gap@print.css:62 --print-compact-fs-title@print.css:77 --print-doc-page-top-mm@print.css:90 --print-doc-col-mm-unit@print.css:131 --print-photo-swatch-h@print.css:170,6
+24,--print-block-sig-gap@print.css:45 --component-toolbar-pic@tokens.css:227 --component-sheet-radius@tokens.css:234 --component-sign-ink-fast@tokens.css:252 --component-object-header-collapse-at@tokens.css:406 --component-header-root-kick-end@tokens.css:427,6
+48px,--brand-mark@components.css:15 --row-option@components.css:20 --size-hit-min-android@tokens.css:76 --size-row-min@tokens.css:89 --component-brand-mark@tokens.css:284 --component-header-row@tokens.css:408,6
+28px,--control-sm@foundation.css:10 --size-control-sm@tokens.css:72 --size-icon-lg@tokens.css:83 --component-avatar-sm@tokens.css:243 --component-stat-tile-icon@tokens.css:355 --component-queue-line-h@tokens.css:396,6
+1.5,--print-doc-work-head-rule-pt@print.css:107 --print-doc-key-facts-gap-mm@print.css:120 --print-doc-cell-pad-head-mm@print.css:123 --font-label-max-scale@tokens.css:29 --component-check-list-dash@tokens.css:367 --component-header-avatar-ring@tokens.css:415,6
+0.6,--print-doc-link-pt@print.css:139 --print-doc-link-offset-mm@print.css:140 --motion-ease-brand-way-2@tokens.css:123 --motion-brand-bounce-lift@tokens.css:159 --component-sign-ink-thin@tokens.css:249 --component-swipe-action-full@tokens.css:283,6
+16px,--font-size-input@tokens.css:16 --space-4@tokens.css:37 --rhythm-screen@tokens.css:43 --rhythm-card-pad@tokens.css:45 --radius-card@tokens.css:62 --component-status-pill-icon@tokens.css:361,6
+0.35,--motion-ease-brand-fold-2@tokens.css:127 --component-sign-ink-follow@tokens.css:253 --component-lift-shadow@tokens.css:300 --component-toast-swipe-ratio@tokens.css:312 --c-shadow-opacity@tokens.css:568 --c-shadow-opacity@tokens.css:645,6
+#3A3C42,--c-surf2@tokens.css:538 --c-in@tokens.css:540 --c-status-neutral-fill@tokens.css:586 --c-surf2@tokens.css:615 --c-in@tokens.css:617 --c-status-neutral-fill@tokens.css:663,6
+#F4F5F7,--c-drawing-node@tokens.css:589 --c-drawing-part-fitting@tokens.css:600 --c-drawing-part-guard@tokens.css:601 --c-drawing-node@tokens.css:666 --c-drawing-part-fitting@tokens.css:677 --c-drawing-part-guard@tokens.css:678,6
+11,--draw-sign-near-far@foundation.css:22 --shop-w-in@foundation.css:25 --print-fs-heading@print.css:16 --print-classic-fs-heading@print.css:54 --component-toolbar-word@tokens.css:223,5
+44,--component-button-hit@tokens.css:186 --component-field-phone@tokens.css:189 --component-card-bar-side@tokens.css:292 --component-round-button-quick@tokens.css:385 --component-main-bar@tokens.css:407,5
+48,--print-classic-logo@print.css:60 --component-row-option@tokens.css:337 --component-header-root-avatar-from@tokens.css:432 --component-header-object-actions-end@tokens.css:435 --component-header-object-shift-x@tokens.css:447,5
+56px,--choice-row-sub@components.css:22 --size-tabbar-h@tokens.css:86 --component-brand-wait@tokens.css:285 --component-list-row-h@tokens.css:349 --component-banner-row@tokens.css:388,5
+52px,--size-fab@tokens.css:88 --component-fab@tokens.css:221 --component-card-bar-h@tokens.css:291 --component-list-row-time-w@tokens.css:351 --component-header-bar@tokens.css:410,5
+500ms,--motion-long-press-ms@tokens.css:94 --motion-tip-delay-ms@tokens.css:95 --motion-skeleton-min-ms@tokens.css:137 --motion-step-arm-ms@tokens.css:147 --motion-dur-brand-wait-min@tokens.css:162,5
+#FF9A95,--c-toast-bad@tokens.css:486 --c-toast-bad@tokens.css:563 --c-status-bad-on@tokens.css:585 --c-toast-bad@tokens.css:640 --c-status-bad-on@tokens.css:662,5
+9,--print-fs-small@print.css:18 --print-classic-fs-small@print.css:56 --print-modern-fs-small@print.css:68 --print-doc-font-pt-small@print.css:96,4
+22,--print-block-sig-date@print.css:47 --print-doc-font-pt-title@print.css:93 --component-select-menu-max-chars@tokens.css:324 --component-value-icon@tokens.css:347,4
+26,--print-doc-col-mm-price@print.css:127 --print-doc-way-label-mm@print.css:136 --print-doc-sig-date-mm@print.css:142 --component-time-slot-interval@tokens.css:375,4
+72,--component-nav-rail@tokens.css:240 --component-qty-field-w@tokens.css:265 --component-photo-thumb@tokens.css:304 --component-header-object-sub-end@tokens.css:438,4
+80,--component-mode-toggle-field-narrow-w@tokens.css:205 --component-header-object-title-fade-from@tokens.css:440 --component-header-object-parent-end@tokens.css:442 --component-header-object-mini-from@tokens.css:443,4
+32px,--btn-sm@components.css:4 --space-8@tokens.css:40 --size-control-md@tokens.css:73 --component-button-sm@tokens.css:183,4
+30px,--fs-display@foundation.css:4 --font-size-display@tokens.css:9 --component-mode-toggle-h@tokens.css:201 --component-tab-h@tokens.css:207,4
+1.15,--lh-tight@foundation.css:5 --print-doc-cell-pad-mm@print.css:124 --font-line-height-tight@tokens.css:21 --component-button-row-two-rows-from-scale@tokens.css:391,4
+2px,--space-hair@foundation.css:7 --draw-ring-w@foundation.css:20 --space-half-hair@tokens.css:41 --component-shadow-sm-offset-y@tokens.css:278,4
+22px,--font-size-title@tokens.css:10 --component-button-glyph@tokens.css:187 --component-checkbox-size@tokens.css:301 --component-check-list-dot@tokens.css:365,4
+#7A6418,--c-acc-edge@tokens.css:473 --c-focus@tokens.css:474 --c-acc-edge@tokens.css:550 --c-acc-edge@tokens.css:627,4
+#1F2024,--c-page@tokens.css:532 --c-tab@tokens.css:559 --c-page@tokens.css:609 --c-tab@tokens.css:636,4
+#B3B6BE,--c-mut@tokens.css:535 --c-drawing-part-remove@tokens.css:602 --c-mut@tokens.css:612 --c-drawing-part-remove@tokens.css:679,4
+#303237,--c-surf@tokens.css:537 --c-surf-solid@tokens.css:539 --c-surf@tokens.css:614 --c-surf-solid@tokens.css:616,4
+#44464D,--c-surf3@tokens.css:555 --c-toast@tokens.css:560 --c-surf3@tokens.css:632 --c-toast@tokens.css:637,4
+#FF817A,--c-status-bad-text@tokens.css:584 --c-tape-value@tokens.css:603 --c-status-bad-text@tokens.css:661 --c-tape-value@tokens.css:680,4
+7,--print-photo-dash-on@print.css:160 --z-modal@tokens.css:170 --component-arc-picker-step-deg@tokens.css:335,3
+30,--print-doc-col-mm-date@print.css:129 --component-mode-toggle-cell@tokens.css:200 --component-card-bar-pad-bottom@tokens.css:297,3
+60,--component-mode-toggle-sum-min-w@tokens.css:206 --component-sheet-expand-drag@tokens.css:310 --component-list-row-time-stack-w@tokens.css:352,3
+64,--component-mode-toggle-title-min-w@tokens.css:204 --component-header-big@tokens.css:409 --component-header-root-end@tokens.css:426,3
+96,--component-est-row-qty@tokens.css:289 --component-option-tile-picture-h@tokens.css:346 --component-header-object-plus-from@tokens.css:445,3
+160,--motion-liquid-stretch@tokens.css:129 --component-media-h@tokens.css:262 --component-crumb-max@tokens.css:317,3
+220,--motion-spring-stiffness@tokens.css:139 --component-tip-max@tokens.css:218 --component-back-max@tokens.css:315,3
+560,--component-palette-w@tokens.css:242 --component-menu-list-max@tokens.css:255 --component-sheet-form-max@tokens.css:264,3
+96px,--est-qty-w@components.css:17 --component-mode-row-field-w@tokens.css:197 --component-logo@tokens.css:245,3
+160ms,--liquid-stretch@components.css:24 --dur-fast@foundation.css:14 --motion-dur-fast@tokens.css:91,3
+14px,--icon-xs@foundation.css:12 --size-icon-xs@tokens.css:80 --component-check-list-glyph@tokens.css:368,3
+0.75,--print-doc-rule-pt@print.css:121 --font-fit-min-scale@tokens.css:30 --component-float-field-label-scale@tokens.css:190,3
+#7FD4FF,--print-photo-story1@print.css:148 --c-drawing-story-0@tokens.css:595 --c-drawing-story-0@tokens.css:672,3
+#FF90C6,--print-photo-story2@print.css:149 --c-drawing-story-1@tokens.css:596 --c-drawing-story-1@tokens.css:673,3
+#C0A2FE,--print-photo-story3@print.css:150 --c-drawing-story-2@tokens.css:597 --c-drawing-story-2@tokens.css:674,3
+#F0D2BC,--print-photo-story4@print.css:151 --c-drawing-story-3@tokens.css:598 --c-drawing-story-3@tokens.css:675,3
+#8FE86A,--print-photo-downspout@print.css:152 --c-drawing-part-ds@tokens.css:599 --c-drawing-part-ds@tokens.css:676,3
+0.2,--print-photo-veil@print.css:155 --motion-ease-out-0@tokens.css:101 --motion-ease-out-2@tokens.css:103,3
+1.3,--print-photo-word-w@print.css:164 --font-fit-lines-large-from@tokens.css:33 --component-sign-ink-thick@tokens.css:250,3
+300ms,--motion-double-tap-ms@tokens.css:96 --motion-spinner-delay-ms@tokens.css:144 --motion-toast-arm-ms@tokens.css:146,3
+0.45,--motion-ease-in-out-0@tokens.css:117 --motion-ease-brand-fold-0@tokens.css:125 --component-dim-opacity@tokens.css:318,3
+120px,--component-chart-h@tokens.css:256 --component-brand-splash@tokens.css:287 --component-option-tile-max-w@tokens.css:342,3
+0.25,--component-shadow-sm-opacity@tokens.css:280 --component-sheet-slow-velocity@tokens.css:308 --component-header-slow@tokens.css:449,3
+#E3E4DE,--c-surf@tokens.css:460 --c-surf-solid@tokens.css:462 --c-tab@tokens.css:482,3
+#1C1A12,--c-on-acc@tokens.css:472 --c-on-acc@tokens.css:549 --c-on-acc@tokens.css:626,3
+#26282C,--c-toast@tokens.css:483 --c-bg@tokens.css:533 --c-bg@tokens.css:610,3
+#F6E19B,--c-toast-action@tokens.css:485 --c-toast-action@tokens.css:562 --c-toast-action@tokens.css:639,3
+rgba(28;26;18;0.12),--c-on-acc-tint@tokens.css:487 --c-on-acc-tint@tokens.css:564 --c-on-acc-tint@tokens.css:641,3
+rgba(28;26;18;0.78),--c-on-acc-mut@tokens.css:488 --c-on-acc-mut@tokens.css:565 --c-on-acc-mut@tokens.css:642,3
+#111215,--c-drawing-node@tokens.css:512 --c-drawing-part-fitting@tokens.css:523 --c-drawing-part-guard@tokens.css:524,3
+#FF0000,--c-drawing-photo-aim-mark@tokens.css:513 --c-drawing-photo-aim-mark@tokens.css:590 --c-drawing-photo-aim-mark@tokens.css:667,3
+13,--print-doc-col-mm-received@print.css:133 --component-select-search-from@tokens.css:325,2
+20,--print-modern-fs-title@print.css:65 --print-doc-qr-min-mm@print.css:138,2
+50,--print-block-sums-w@print.css:37 --print-doc-pay-col-mm@print.css:135,2
+88,--print-doc-sums-mm@print.css:134 --component-est-row-unit@tokens.css:290,2
+92,--component-count-row-label-w@tokens.css:266 --component-stat-tile-h-sm@tokens.css:354,2
+360,--component-popover-w@tokens.css:238 --component-panel-w@tokens.css:239,2
+380,--component-modal-w@tokens.css:235 --component-sheet-list-max@tokens.css:263,2
+400,--fw-regular@foundation.css:6 --font-weight-regular@tokens.css:24,2
+42px,--switch-w@components.css:9 --component-switch-w@tokens.css:209,2
+11px,--toolbar-word@components.css:12 --component-help-icon@tokens.css:213,2
+2600ms,--toast-info-ms@foundation.css:17 --motion-toast-info-ms@tokens.css:142,2
+#8FA2FF,--draw-water@foundation.css:19 --st-info@status.css:4,2
+1600ms,--dur-brand@foundation.css:30 --motion-dur-brand@tokens.css:150,2
+9.5,--print-fs-body@print.css:17 --print-classic-fs-body@print.css:55,2
+left,--print-classic-logo-side@print.css:61 --print-modern-logo-side@print.css:73,2
+1.4,--print-doc-line-height@print.css:97 --print-photo-mark-w@print.css:163,2
+0.08,--print-doc-tint-alpha@print.css:102 --c-shadow-opacity@tokens.css:491,2
+3.5,--print-doc-logo-gap-mm@print.css:110 --print-doc-head-pad-mm@print.css:111,2
+4.5,--print-photo-paper-corner@print.css:180 --component-time-slot-meridiem-line@tokens.css:378,2
+15px,--font-size-body@tokens.css:12 --font-size-button@tokens.css:13,2
+13px,--font-size-caption@tokens.css:14 --component-tip-fs@tokens.css:214,2
+26px,--font-size-figure@tokens.css:17 --component-tab-bar-icon@tokens.css:392,2
+1.35,--font-line-height-snug@tokens.css:23 --motion-ease-liquid-1@tokens.css:114,2
+34px,--size-field@tokens.css:74 --size-safe-bottom@tokens.css:87,2
+0.4,--motion-ease-in-0@tokens.css:105 --motion-ease-brand-way-0@tokens.css:121,2
+0.3,--motion-ease-spring-0@tokens.css:109 --motion-ease-liquid-0@tokens.css:113,2
+0.55,--motion-ease-in-out-2@tokens.css:119 --component-chart-muted-opacity@tokens.css:260,2
+1.06,--motion-alert-scale@tokens.css:135 --motion-brand-exit-scale@tokens.css:156,2
+0.9,--motion-spring-mass@tokens.css:140 --component-header-avatar-fold@tokens.css:423,2
+10000ms,--motion-toast-undo-a11y-ms@tokens.css:143 --motion-action-timeout-ms@tokens.css:145,2
+1000ms,--motion-tab-jump-guard-ms@tokens.css:148 --motion-dur-brand-hold@tokens.css:155,2
+3px,--component-segmented-pad@tokens.css:196 --component-toolbar-bar-h@tokens.css:230,2
+80px,--component-mode-row-sum-w@tokens.css:198 --component-swipe-action-w@tokens.css:282,2
+112px,--component-mode-row-title-w@tokens.css:199 --component-stat-tile-h@tokens.css:353,2
+7px,--component-toolbar-mark@tokens.css:232 --component-status-pill-pad-l@tokens.css:362,2
+300px,--component-arc-picker-card-w@tokens.css:331 --component-action-strip-w@tokens.css:397,2
+#17181B,--c-ink@tokens.css:457 --c-status-neutral-on@tokens.css:511,2
+#42454B,--c-mut@tokens.css:458 --c-drawing-part-remove@tokens.css:525,2
+#CDCEC8,--c-surf2@tokens.css:461 --c-status-neutral-fill@tokens.css:509,2
+#3E4147,--c-track-off@tokens.css:467 --c-status-neutral-text@tokens.css:510,2
+#8D4000,--c-status-warn-text@tokens.css:504 --c-status-warn-on@tokens.css:505,2
+#B10011,--c-status-bad-text@tokens.css:507 --c-tape-value@tokens.css:526,2
+#A6A9B1,--c-ph@tokens.css:536 --c-ph@tokens.css:613,2
+rgba(255;255;255;0.07),--c-bd@tokens.css:541 --c-bd@tokens.css:618,2
+#80838C,--c-bd-field@tokens.css:542 --c-bd-field@tokens.css:619,2
+#5A5D64,--c-track-off@tokens.css:544 --c-track-off@tokens.css:621,2
+rgba(255;255;255;0.10),--c-track@tokens.css:545 --c-track@tokens.css:622,2
+rgba(44;46;51;0.86),--c-ov@tokens.css:546 --c-ov@tokens.css:623,2
+#2C2E33,--c-ov-solid@tokens.css:547 --c-ov-solid@tokens.css:624,2
+rgba(226;193;94;0.16),--c-tint@tokens.css:553 --c-tint@tokens.css:630,2
+rgba(226;193;94;0.20),--c-tint2@tokens.css:554 --c-tint2@tokens.css:631,2
+rgba(255;255;255;0.05),--c-hl@tokens.css:556 --c-hl@tokens.css:633,2
+#4A4D54,--c-off@tokens.css:557 --c-off@tokens.css:634,2
+#93979E,--c-dash@tokens.css:558 --c-dash@tokens.css:635,2
+rgba(0;0;0;0.5),--c-scrim@tokens.css:566 --c-scrim@tokens.css:643,2
+dark,--c-blur-tint@tokens.css:573 --c-blur-tint@tokens.css:650,2
+#30563B,--c-status-ok-fill@tokens.css:574 --c-status-ok-fill@tokens.css:651,2
+#32D74B,--c-status-ok-text@tokens.css:575 --c-status-ok-text@tokens.css:652,2
+#4BDC61,--c-status-ok-on@tokens.css:576 --c-status-ok-on@tokens.css:653,2
+#374B63,--c-status-info-fill@tokens.css:577 --c-status-info-fill@tokens.css:654,2
+#5FABFF,--c-status-info-text@tokens.css:578 --c-status-info-text@tokens.css:655,2
+#85BFFF,--c-status-info-on@tokens.css:579 --c-status-info-on@tokens.css:656,2
+#5E4A2D,--c-status-warn-fill@tokens.css:580 --c-status-warn-fill@tokens.css:657,2
+#FF9F0A,--c-status-warn-text@tokens.css:581 --c-status-warn-text@tokens.css:658,2
+#FFB036,--c-status-warn-on@tokens.css:582 --c-status-warn-on@tokens.css:659,2
+#5E3E40,--c-status-bad-fill@tokens.css:583 --c-status-bad-fill@tokens.css:660,2
+#B9BCC4,--c-status-neutral-text@tokens.css:587 --c-status-neutral-text@tokens.css:664,2
+#D65B55,--c-drawing-pick-flash-mark@tokens.css:593 --c-drawing-pick-flash-mark@tokens.css:670,2

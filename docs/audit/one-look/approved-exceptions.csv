@@ -1,0 +1,9 @@
+сторож:ключ,место,мест
+solutionNear.test.ts:NO_ACTION,features/estimate/LineProfit.tsx,2
+solutionNear.test.ts:NO_ACTION,features/estimate/EstimateBuilder.tsx,1
+solutionNear.test.ts:NO_ACTION,app/f/[token].tsx,1
+solutionNear.test.ts:NO_ACTION,features/estimate/NotesTermsView.tsx,1
+solutionNear.test.ts:NO_ACTION,features/estimate/TotalsBreakdown.tsx,1
+choiceControls.test.ts:PLACES,OptionTiles,4
+designSystem.test.ts:RULE2_PLACES,modules/gutters/canvas/SightMark.tsx,1
+designSystem.test.ts:RULE2_PLACES,modules/gutters/canvas/PickFlash.tsx,1
