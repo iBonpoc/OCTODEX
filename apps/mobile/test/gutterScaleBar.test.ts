@@ -72,8 +72,24 @@ describe("white with a dark edge, over the panel of a place (Google Earth on a p
     for (const p of [
       photo([205, 205, 205]).bar(60, 460, Y, { rim: null }), edged(photo(), 37, 372, 1100), edged(photo(), 37, 372, Y, { right: 0 }), edged(photo(), 37, 372, Y, { up: 120 }),
       edged(photo(), 37, 372, Y).box(37, Y - 21, 372, Y - 19, [250, 250, 250]).box(41, Y - 18, 368, Y - 17, [45, 45, 45]), // a button's frame
+      photo().bar(60, 460, 1330, { c: [185, 185, 185], rim: null }), // a plain one the old rules would take, were they asked so high
+      photo().box(300, 1268, 460, 1292, [245, 245, 245]).box(300, 1290, 302, 1331, [245, 245, 245]).box(458, 1290, 460, 1331, [245, 245, 245]).box(300, 1329, 460, 1331, [245, 245, 245]).box(303, 1293, 457, 1328, [40, 40, 40]), // a window: thin trim, a wide white board over it
+      edged(photo(), 100, 250, Y, { up: 46 }).box(99, Y - 60, 251, Y - 44, [250, 250, 250]), // a dialog: its title stands on the sides
+      edged(photo(), 100, 900, Y), // wider than any map draws
     ]) expect(find(p)).toBeNull();
   });
+  it("does not push out a bar that proves itself another way: two different — none, never the wrong one", () => {
+    const bay = (p: Pic) => edged(p, 300, 460, 1330, { up: 40 });
+    expect(find(bay(two(600, 643, 840, 1950, new Pic(945, 2048, [110, 104, 92]))))).toBeNull();
+    expect(find(bay(strip(330, 80, 3, 128, new Pic(945, 2048, [110, 104, 92]))))).toBeNull();
+  });
+  it("a dark bar in a white rim: its own ends, not the rim's", () => {
+    for (const [x1, g] of [[840, [110, 104, 92]], [680, [70, 92, 62]]] as const) {
+      const b = find(new Pic(945, 2048, g, 4).bar(600, x1, 1950, { c: DARK, rim: [250, 250, 250] }))!;
+      expect(Math.abs(b.a[0] - 600) + Math.abs(b.b[0] - x1)).toBeLessThanOrEqual(2);
+    }
+  });
+  it("a plain bar where the old rows begin", () => at(new Pic(945, 2048, [110, 104, 92]).bar(60, 460, 1538, { rim: null, c: [185, 185, 185] }), 60, 460, 1538));
 });
 
 describe("where there is none — none", () => {

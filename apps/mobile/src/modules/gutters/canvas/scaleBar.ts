@@ -17,7 +17,7 @@
 /** a level strip of the picture, `y0` rows down from its top; RGBA */
 export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray; /** above this row of it only an outlined bar is looked for */ from?: number }
 /** the bar's ends, px of the picture */
-export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true; /** drawn with a dark edge all round: surer than any without */ edged?: true }
+export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true; /** white, dark all round it: surer than a plain one without */ edged?: true; /** darker than the picture */ dark?: true }
 
 /** the bar is looked for in this part of the picture from its top and from its bottom */
 export const STRIP_PART = 0.25;
@@ -131,7 +131,7 @@ function bracket(l: Lum, y: number, x0: number, x1: number, pol: number): Bar | 
       for (let x = x0 + 6; x <= x1 - 6; x++) if (Math.abs(l.v[yy * l.w + x]! - level) <= EVEN && (edge(l, x, yy, -1, pol) || edge(l, x, yy, 1, pol))) on++;
       closed = on > (x1 - x0 - 11) * 0.4;
     }
-    if (!closed) return { a: [a.x, y], b: [b.x, y] };
+    if (!closed) return { a: [a.x, y], b: [b.x, y], ...(pol < 0 ? { dark: true } : null) };
   }
   return pair(l, y, x0, x1, pol, level);
 }
@@ -193,7 +193,8 @@ function outlined(l: Lum, y: number): Bar[] {
           if (!white(j) || Math.abs(l.v[j]! - level) > EVEN || (d >= 4 && !(rim(j, 1) && rim(j, -1)))) break;
           k = d;
         }
-        if (k < TICK_MIN * 2) continue;
+        // its end is dark as well: a window's trim goes on into the wide white over it
+        if (k < TICK_MIN * 2 || ![1, 2, 3, 4].some((d) => l.v[o - (k + d) * l.w + c]! < level - CONTRAST)) continue;
         if (k > len + 2) cols.length = 0;
         if (k >= len - 2) cols.push(c);
         len = Math.max(len, k);
@@ -316,12 +317,18 @@ export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | n
   for (const s of strips) all.push(...(yield* barsOf(s)));
   if (!all.length) return null;
   const edged = all.filter((b) => b.edged);
-  if (edged.length) all = edged; // a roof's edge that looks like a bar does not argue with a real one
+  // a roof's edge that looks like a bar does not argue with one drawn with an edge; what proves itself otherwise (two units, equal pieces), and the dark line
+  // of a bar whose white rim this is, is kept: two different ones — none is taken
+  const near = (p: Bar, q: Bar) => Math.abs(p.a[1] - q.a[1]) <= 14 && Math.abs(p.a[0] - q.a[0]) <= 12 && Math.abs(p.b[0] - q.b[0]) <= 12;
+  if (edged.length) all = all.filter((b) => b.edged || b.from || b.last || (b.dark && edged.some((e) => near(b, e))));
   const len = (b: Bar) => b.b[0] - b.a[0];
   const top = all.reduce((p, q) => (len(q) > len(p) ? q : p));
   // one bar says it many times: each of its rows, the light line and its dark rim, a shorter one of the two units
   if (!all.every((b) => b.a[0] >= top.a[0] - 12 && b.b[0] <= top.b[0] + 12 && Math.abs(b.a[1] - top.a[1]) <= 14)) return null;
   const same = all.filter((b) => !!b.from === !!top.from && b.last === top.last && b.a[0] - top.a[0] <= 12 && top.b[0] - b.b[0] <= 12).sort((p, q) => len(p) - len(q));
-  const { edged: _, ...bar } = same[same.length >> 1]!;
+  const middle = (bs: Bar[]) => bs[bs.length >> 1];
+  // a white line in a dark rim, or a dark one in a white rim: the line is the inner of the two
+  const white = middle(same.filter((b) => b.edged)), black = middle(same.filter((b) => !b.edged && b.dark));
+  const { edged: _e, dark: _d, ...bar } = white && black ? (len(white) <= len(black) ? white : black) : middle(same)!;
   return bar;
 }
