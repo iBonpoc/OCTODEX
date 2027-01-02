@@ -960,7 +960,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     toast.show(t("est.row.duplicated"), localUndo(() => setOption((o) => ({ ...o, lines: dropLine(o.lines, d.copyId) }))));
   };
   /* ---- sections (DS §8.5): every change undoes itself only (the layout it changed), never the whole document ---- */
-  /** the kinds as the prototype calls them: «Услуги» is «Другое» here (#5571); the client's paper keeps its own words */
+  /** a kind by its own word, the same as in the client's paper: the app renames no group (#5571) */
   const kindName = (k: LineGroup) => t(`est.sec.${k}`);
   const secTitle = (x: EstimateSection) => x.title ?? (x.kind && x.kind !== "module" ? kindName(x.kind) : t("est.sec.untitled"));
   // «Вернуть» takes back this change only (what the person did to the layout meanwhile stays — #1227, #1231, #1241)
