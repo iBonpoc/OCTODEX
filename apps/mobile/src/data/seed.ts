@@ -1,3 +1,4 @@
+import { proto as protoOn, talk, poor } from "@/features/lead/protoData";
 /**
  * Test data (placeholder prices — founder rule: real prices are never typed into seeds).
  * All times are relative to "now" so the demo always looks like a live day in Los Angeles.
@@ -373,8 +374,8 @@ export function makeSeed(lang: Lang = "en", now: number = Date.now()): DB {
       },
     ],
     leads: [
-      { id: "l1", number: "LEA-0001", assigneeId: "m-alex", name: "Kevin Brooks", phone: "(818) 555-0170", email: "kbrooks@example.com", city: "Encino, CA 91316", address: "16830 Ventura Blvd", sourceId: "src-thumbtack", receivedAt: minutesAgo(4), status: "new", costCents: 4500, service: "Water heater replacement", timeframe: "asap",
-        message: "Water heater is leaking, need a replacement quote. 40 gal gas." },
+      { id: "l1", number: "LEA-0042", assigneeId: "m-alex", name: "Maria Lopez", phone: talk() ? "(818) 555-0162" : "(747) 555-0134", ...(talk() ? { people: [{ id: "pp-l1", name: "Maria Lopez", role: "main" as const, phones: [{ number: "(818) 555-0162", label: "mobile" as const, primary: true }, { number: "(747) 555-0134", label: "other" as const }], emails: [] }] } : {}), city: "Glendale", state: "CA", zip: "91205", address: poor() ? "" : "1423 Oak St", sourceId: "src-thumbtack", receivedAt: minutesAgo(talk() ? 34 : 4), status: talk() ? "replied" : "new", ...(talk() ? { firstResponseAt: minutesAgo(25), lastOutboundAt: minutesAgo(25), lastInboundAt: minutesAgo(6) } : {}), costCents: 2500, service: "Gutter Installation or Replacement",
+        message: protoOn() ? "Need new gutters before the rain. The old ones leak at the corner by the garage." : "Need new gutters before the rain. The old ones leak at the corner by the garage. · What type of project is this? Replace existing gutters · Number of stories: 1 story · Approximate length: 100 - 150 feet · Gutter material: Aluminum · Do you need old gutters removed? Yes · Type of property: Single family home" },
       { id: "l2", number: "LEA-0002", assigneeId: "m-alex", name: "Angela Rossi", phone: "(310) 555-0155", email: "angela.rossi@example.com", city: "Torrance, CA 90503", address: "3421 W 182nd St", sourceId: "src-google", receivedAt: minutesAgo(22), status: "new",
         message: "Need a handyman for a few small things: shelves, a door that sticks, a light fixture." },
       { id: "l3", number: "LEA-0003", assigneeId: "m-alex", name: "Tom Becker", phone: "(626) 555-0108", email: "tbecker@example.com", city: "Arcadia, CA 91006", address: "512 S First Ave", sourceId: "src-yelp", receivedAt: minutesAgo(95), status: "replied", firstResponseAt: minutesAgo(80),

@@ -2,6 +2,7 @@
  * Parts of the lead card (app/lead/[id].tsx): overview sections with edit sheets, tasks, history.
  * Every edit is a store mutation with "Undo" (rule 5) and works offline (rule 6).
  */
+import { proto } from "./protoData";
 import { foreignLead } from "@/features/foreignDeal";
 import { leadPlace } from "@/features/addressLine";
 import { useOpening } from "@/ui/heldSheet";
@@ -138,7 +139,7 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
   const { c } = useTheme();
   const ago = useAgo();
   const src = sourceOf(db, l.sourceId);
-  const words = leadWords(l, db.catalog);
+  const words = proto() && l.id === "l1" ? l.message : leadWords(l, db.catalog);
   const when = l.timeframe ? (l.timeframe === "date" && l.timeframeDate ? day(l.timeframeDate) : t(`lead.tf.${l.timeframe}` as DictKey)) : undefined;
   // a closed lead has nothing to hurry to: the word stays, the status colour goes
   const urgent = l.timeframe === "asap" && !isClosedLead(l) ? when : undefined;
@@ -157,6 +158,7 @@ export function LeadRequestCard({ l, onPress }: { l: Lead; onPress: () => void }
         <View testID="lead-request-row" style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
           <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
             {/* the client's own words — whole, plain text, not a heading */}
+            {proto() && l.id === "l1" ? <T v="heading">{l.service}</T> : null}
             {words ? <View testID="lead-quote"><T v="body">{words}</T></View> : <T v="heading">{title}</T>}
             {hint ? <T v="caption" tone="mut">{hint}</T> : null}
             {urgent || rest ? (

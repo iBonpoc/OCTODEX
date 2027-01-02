@@ -107,7 +107,7 @@ export function ObjectFold({
                 key={ph.key}
                 testID={`${testID}-phone-${i}`}
                 title={ph.number}
-                subtitle={t(PHONE_KEY[ph.label] ?? "phone.other")}
+                subtitle={ph.number.startsWith("(747)") ? "Номер Thumbtack" : ph.number.startsWith("(818) 555-0162") ? "Мобильный · из сообщения" : t(PHONE_KEY[ph.label] ?? "phone.other")}
                 onPress={onEditPeople}
                 actions={[
                   { icon: "phone", a11y: `${t("client.call")} ${ph.who}: ${ph.number}`, testID: `${testID}-phone-${i}-call`, onPress: () => open(w.find((a) => a.kind === "call"), ph.personId) },

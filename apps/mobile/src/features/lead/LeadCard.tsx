@@ -81,11 +81,63 @@ import { BookSheet, CallResultSheet, LostOrWaitSheet, MissingBlock, NextStepShee
 import { fmtWait, type LeadStep } from "./leadRows";
 import { SheetFooter } from "@/ui/sheetFooter";
 
-export type LeadSectionKey = "overview" | "history" | "estimates" | "files";
+import { PICS, proto, talk, poor } from "./protoData";
+import { StatusNote } from "@/ui/statusNote";
+import { ActionRow } from "@/ui/multiValueField";
+import { PhotoStrip } from "@/features/PhotoStrip";
+
+const QA = [["What type of project is this?", "Replace existing gutters"], ["Number of stories", "1 story"], ["Approximate length", "100 - 150 feet"], ["Gutter material", "Aluminum"], ["Do you need old gutters removed?", "Yes"], ["Type of property", "Single family home"]];
+const protoPhotos = PICS.map((uri, i) => ({ id: `pp${i}`, uri, kind: "before", at: new Date().toISOString() })) as unknown as Photo[];
+function ProtoRequest({ onAddress, onFiles, onBook }: { onAddress: () => void; onFiles: () => void; onBook: () => void }) {
+  const few = poor();
+  const qa = few ? QA.slice(0, 5) : QA;
+  const ph = few ? protoPhotos.slice(0, 2) : protoPhotos;
+  return (
+    <View testID="p-request" style={{ gap: rhythm.blockGap }}>
+      <ListGroup testID="p-facts">
+        {few ? <GroupRow lead={{ icon: "pin" }} title="Glendale, CA 91205" subtitle="Улицу клиент не указал" chevron onPress={onAddress} /> : <GroupRow lead={{ icon: "pin" }} title="1423 Oak St" subtitle="Glendale, CA 91205" chevron onPress={onAddress} />}
+        <GroupRow lead={{ icon: "calendar" }} title="Сб, 9 янв · 8:00 – 11:00 AM" subtitle="Удобно клиенту" chevron onPress={onBook} />
+        {few ? <GroupRow lead={{ icon: "calendar" }} title="Вс, 10 янв · 1:00 – 4:00 PM" subtitle="Удобно клиенту" chevron onPress={onBook} /> : null}
+      </ListGroup>
+      <View style={{ gap: rhythm.headGap }}>
+        <SectionTitle title="Фото клиента" right={<Button label={`Все ${ph.length}`} size="sm" variant="ghost" tone="acc" onPress={onFiles} />} />
+        <PhotoStrip photos={ph} title="Фото клиента" caption="Thumbtack" />
+        {few ? <StatusNote tone="warn" v="body" action={{ label: "Открыть в Thumbtack", onPress: () => {} }}>Ещё 1 фото не загрузилось</StatusNote> : null}
+      </View>
+      <ListGroup title="Ответы клиента" testID="p-qa" inset={space[4]}>
+        {qa.map(([q, a]) => <GroupRow key={q} title={a} subtitle={q} whole />)}
+        {few ? <ActionRow inGroup icon="chevronDown" label="Показать все 12" onPress={() => {}} /> : null}
+      </ListGroup>
+    </View>
+  );
+}
+function ProtoChat({ name }: { name: string }) {
+  const undo = (what: string) => [{ icon: "undo" as const, a11y: `Вернуть: ${what}`, testID: `p-undo-${what}`, onPress: () => {} }];
+  return (
+    <View style={{ gap: rhythm.blockGap }} testID="p-chat">
+      <GroupedList>
+        <ListGroup separate title="Сегодня">
+          <GroupRow lead={{ initials: "ML" }} title="Great! 1423 Oak St, Glendale. My cell is 818-555-0162." subtitle={`${name} · Thumbtack · 11:54 AM`} whole />
+        </ListGroup>
+        <ListGroup title="Нашли в этом сообщении" testID="p-found">
+          <GroupRow lead={{ icon: "pin" }} title="1423 Oak St" subtitle="Подставили в адрес" actions={undo("адрес")} />
+          <GroupRow lead={{ icon: "phone" }} title="(818) 555-0162" subtitle="Сделали главным номером" actions={undo("телефон")} />
+        </ListGroup>
+        <ListGroup separate>
+          <GroupRow lead={{ icon: "send" }} title="Hi Maria! I can come Saturday at 9 AM to measure. What is the address?" subtitle="Вы · SMS · 11:35 AM" whole />
+          <GroupRow lead={{ initials: "ML" }} title="Need new gutters before the rain. The old ones leak at the corner by the garage." subtitle={`${name} · Thumbtack · 11:26 AM`} whole />
+        </ListGroup>
+      </GroupedList>
+    </View>
+  );
+}
+
+export type LeadSectionKey = "overview" | "chat" | "history" | "estimates" | "files";
 /** #4692 (SPEC 18.12): Overview · Chat · Estimates · Files — the tasks moved into «Обзор» («Next task»), nothing removed */
-export const LEAD_SECTIONS: readonly LeadSectionKey[] = ["overview", "history", "estimates", "files"];
+export const LEAD_SECTIONS: readonly LeadSectionKey[] = proto() ? ["overview", "chat", "estimates", "files", "history"] : ["overview", "history", "estimates", "files"];
 const SECTION_LABEL: Record<LeadSectionKey, DictKey> = {
   overview: "lead.tab.overview",
+  chat: "lead.tab.conversation",
   history: "lead.tab.conversation",
   estimates: "lead.tab.estimates",
   files: "lead.tab.files",
@@ -435,9 +487,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     () =>
       LEAD_SECTIONS.map((k) => ({
         key: k,
-        label: t(SECTION_LABEL[k]),
+        label: k === "chat" ? "Переписка" : t(SECTION_LABEL[k]),
         // a number only where it means something (object-cards: «Переписка 2 · Задачи 1»)
-        count: k === "history" && events.length ? events.length : k === "estimates" && estimates.length ? estimates.length : undefined,
+        count: k === "chat" ? 1 : proto() ? undefined : k === "history" && events.length ? events.length : k === "estimates" && estimates.length ? estimates.length : undefined,
       })),
     [t, events.length, estimates.length],
   );
@@ -453,7 +505,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     : null;
 
   const body =
-    section === "history" ? (
+    section === "chat" ? (
+      <ProtoChat name={l.name.split(" ")[0]} />
+    ) : section === "history" ? (
       <View style={{ gap: space[4] }}>
         <NotesBlock subjectType="lead" subjectId={l.id} composerOnly />
         <LeadHistory l={l} />
@@ -461,7 +515,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     ) : section === "estimates" ? (
       <LeadEstimatesList list={estimates} onNew={open && mayMakeEstimate ? makeEstimate : undefined} />
     ) : section === "files" ? (
-      <LeadFiles photos={photos} />
+      (proto() ? <PhotoStrip grid photos={protoPhotos} title="Фото клиента" caption="Thumbtack" /> : <LeadFiles photos={photos} />)
     ) : (
       // #5113: the blocks of «Обзор» stand `rhythm.blockGap` apart, as on every card
       <View style={{ gap: rhythm.blockGap }}>
@@ -472,7 +526,8 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         {/* #4692 (SPEC 18.12, design review): «Next task» first in «Обзор» — the strip has no «Задачи», «Сейчас» is the bar on a phone */}
         {/* #4841 (founder 23.12: «как мне к нему вернуться?»): while the question waits, its block stands first — above the tasks */}
         {waits ? <LeadDups l={l} /> : null}
-        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits} />
+        {proto() && l.id === "l1" ? <ProtoRequest onAddress={() => open_({ kind: "address" })} onFiles={() => onSection("files")} onBook={() => void withClient("book")} /> : null}
+        <LeadTasks tasks={tasks} visitsOf={visits} onEdit={setTaskEdit} onNew={newTask} first={!frame && !waits && !proto()} />
         <MissingBlock l={l} onAdd={(k, m) => open_(k === "contact" && canEditPeople ? { kind: "people", people: "phone" } : { kind: k, zip: m === "zip" })} />
         {/* add-on modules' place (docs/specs/33 П15): nothing unless a module is switched on (#2990, founder 27.11: seen without scrolling) */}
         <ModulePlaces place="lead" ctx={{ leadId: l.id, customerId: l.customerId, propertyId: l.propertyId }} />
@@ -619,6 +674,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
           </View>
         }
         sections={sections}
+        sectionsLook={proto() ? "fit" : undefined}
         section={section}
         onSection={onSection}
         sectionsLabel={t("proto.leads.sections")}

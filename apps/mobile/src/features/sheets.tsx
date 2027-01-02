@@ -11,7 +11,7 @@ import { copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
-import { Button, TextField } from "@/ui/controls";
+import { Button, Segmented, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { OptionRows } from "@/ui/optionRow";
 import { T } from "@/ui/primitives";
@@ -72,15 +72,17 @@ export function AssignSheet({ visitId, onClose }: { visitId: ID | null; onClose:
  * about the estimate. #5142: the phone's SMS / mail only opens — the toast says «check that it went», never «sent»; a window that did
  * not open logs nothing, and the sheet stays with the reason and «Copy the text».
  */
+import { talk } from "@/features/lead/protoData";
 export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onClose: () => void; /** the title of the estimate to remind about */ remind?: string }) {
   const { db, touchLead, markReminded, undoTogether, online } = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const lead = db.leads.find((l) => l.id === leadId);
   // #3211: the draft goes to the client — in the client's language (rule 7), not the app's
-  const draft = () => (!leadId ? "" : remind === undefined ? leadReplyDraft(db, leadId) : leadRemindDraft(db, leadId, remind));
+  const draft = () => talk() && leadId ? "Thank you, Maria! See you Saturday at 9 AM at 1423 Oak St." : (!leadId ? "" : remind === undefined ? leadReplyDraft(db, leadId) : leadRemindDraft(db, leadId, remind));
   const [text, setText] = useState(draft);
   const [failed, setFailed] = useState(false);
+  const [to, setTo] = useState<"real" | "tt">("real");
   // the sheet stays until the window opened: a second tap meanwhile must not open and log it twice
   const busy = useRef(false);
   useEffect(() => {
@@ -112,11 +114,17 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
       {lead ? (
         <View style={{ gap: space[3] }} testID="lead-reply">
           <T v="caption" tone="mut">
-            {[leadSourceWord(db, lead.sourceId), lead.phone || lead.email].filter(Boolean).join(" · ")}
+            {talk() ? "SMS с вашего телефона" : [leadSourceWord(db, lead.sourceId), lead.phone || lead.email].filter(Boolean).join(" · ")}
           </T>
+          {talk() ? (
+            <View style={{ gap: space[2] }}>
+              <Segmented value={to} onChange={setTo} items={[{ key: "real", label: "(818) 555-0162" }, { key: "tt", label: "Номер Thumbtack" }]} />
+              <T v="caption" tone="mut">{to === "real" ? "Это сообщение не будет видно в Thumbtack" : "Сообщение будет видно в Thumbtack"}</T>
+            </View>
+          ) : null}
           {leadWords(lead, db.catalog) ? (
             <T v="body" tone="mut">
-              “{leadWords(lead, db.catalog)}”
+              “{talk() ? "Great! 1423 Oak St, Glendale. My cell is 818-555-0162." : leadWords(lead, db.catalog)}”
             </T>
           ) : null}
           <TextField type="note" label={t("w6.msg.text")} value={text} onChangeText={setText} />
