@@ -319,6 +319,8 @@ function LineRowView(p: LineRowProps) {
       </T>
     </View>
   );
+  const told = hidden || spend !== null || !!p.unhiddenMark || !!p.checkPrice;
+  const markLines = <LineMarks marks={rowMarks} lineId={l.id} />;
   // the folded row's face (the open line has its own short head: the name stands once, in its field, #5481)
   const face = full ? (
           <View style={{ minHeight: size.rowMin, paddingVertical: space[3], paddingHorizontal: space[4], gap: space[1] }}>
@@ -355,21 +357,25 @@ function LineRowView(p: LineRowProps) {
         ) : (
           // #2387: the folded line is a GroupRow's inside (one look with every list of the app): the name 15/600 over
           // «кол-во × цена» 13, the sum 15 on the right; a hidden or optional line reads `mut`; its marks under the line
-          <GroupRowBody
-            title={l.name || t("est.row.unnamed")}
-            subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
-            value={right}
-            quiet={hidden || !!l.optional}
-            whole
-            padRight={0}
-            ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
-            below={
-              <>
-                {hidden || spend !== null || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
-                <LineMarks marks={rowMarks} lineId={l.id} />
-              </>
-            }
-          />
+          <>
+            <GroupRowBody
+              title={l.name || t("est.row.unnamed")}
+              subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
+              value={right}
+              quiet={hidden || !!l.optional}
+              whole
+              padRight={0}
+              ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
+              below={told ? undefined : markLines}
+            />
+            {/* #5571: what is said of the line takes the whole width — «Скрыто от клиента» and «расход» in one line, as in «Подробно» */}
+            {told ? (
+              <View style={{ paddingLeft: space[4], paddingBottom: space[2], gap: space[1] }}>
+                <RowView style={{ flexWrap: "wrap" }}>{briefChips}</RowView>
+                {markLines}
+              </View>
+            ) : null}
+          </>
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)

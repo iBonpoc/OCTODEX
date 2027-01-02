@@ -44,6 +44,15 @@ exports.run = async (h) => {
   h.expect(/\$0\.00\b/.test(await tid(`est-sum-${id}`).innerText()), "the sum on the right is $0.00 — the client pays nothing for it");
   h.expect((await count(`[data-testid="est-noprice-${id}"]`)) === 0, "a hidden line has no «Нет цены»");
   await h.shot("hidden");
+  // the founder 01.01: «Скрыто от клиента» and «расход» stand in one line in both looks of the list
+  const oneLine = async (what) => {
+    const m = await tid(`est-hidden-${id}`).boundingBox(), x = await tid(`est-spend-${id}`).boundingBox();
+    h.expect(x.x >= m.x + m.width && x.y + x.height / 2 > m.y && x.y + x.height / 2 < m.y + m.height, `${what}: «расход» is in the line of «Скрыто от клиента» (${JSON.stringify([m, x])})`);
+  };
+  await oneLine("as the list opens");
+  await line.editorMenu(h, "est-row-view");
+  await oneLine("the other look");
+  await line.editorMenu(h, "est-row-view");
 
   // the tech does not see costs: $0 on the right, no «расход»
   // (this new estimate has saved itself: it opens again for the tech, then for the owner)
