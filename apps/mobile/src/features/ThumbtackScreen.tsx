@@ -334,7 +334,12 @@ export function ThumbtackScreen() {
         <T>{strong(t("tt.enabled"))}</T>
       </GuideStep>
       <GuideStep n={4} title={t("tt.s4")}>{shot(PICTURES.create, t("tt.alt.create"))}</GuideStep>
-      <GuideStep n={5} title={t("tt.s5")} />
+      <GuideStep n={5} title={t("tt.s5")}>
+        <T>{t("tt.s5where")}</T>
+        {shot(PICTURES.test, t("tt.alt.test"))}
+        <T>{t("tt.s5sent")}</T>
+        {shot(PICTURES.sent, t("tt.alt.sent"))}
+      </GuideStep>
     </View>
   );
 
