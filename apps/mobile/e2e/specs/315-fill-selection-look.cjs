@@ -13,7 +13,8 @@ exports.run = async (h) => {
   await bar.waitFor({ timeout: 8000 });
   // the Pressable is the outer node; the chip's own style is on the node inside it: the first with a fill, else the outer one
   const look = (sel) => bar.locator(`[role="radio"][aria-checked="${sel}"]`).first().evaluate((el) => {
-    const nodes = [el, ...el.querySelectorAll("*")].map((n) => getComputedStyle(n));
+    // the number's circle inside a chip (#5644, 18 high) has its own `surf3` — it is not the chip's fill
+    const nodes = [el, ...[...el.querySelectorAll("*")].filter((n) => n.getBoundingClientRect().height > 20)].map((n) => getComputedStyle(n));
     const framed = nodes.find((st) => parseFloat(st.borderTopWidth) >= 2);
     return { frame: framed ? framed.borderTopColor : "none", bg: nodes.map((st) => st.backgroundColor).find((x) => !/rgba\(0, 0, 0, 0\)|transparent/.test(x)) ?? "none" };
   });

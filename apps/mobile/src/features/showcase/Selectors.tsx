@@ -11,6 +11,7 @@ import { T } from "@/ui/primitives";
 import { Card, FieldGroup, SectionTitle } from "@/ui/surfaces";
 import { SECTIONS } from "./registry";
 import { StatusNote } from "@/ui/statusNote";
+import { CountCircle } from "@/ui/countCircle";
 import { ViewTabs } from "@/ui/viewTabs";
 import { ScrollFadeRow } from "@/ui/scrollFade";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -82,8 +83,13 @@ export function SelectorsSection() {
         <T v="heading">{t("ds.vtabs.title")}</T>
         <T v="caption" tone="mut">{t("ds.vtabs.hint")}</T>
         <ViewTabs testID="showcase-vtabs" label={t("cl6.tabs")} value={vtab} onChange={setVtab} items={VTABS.map(([k, l, n]) => ({ key: k, label: t(l), count: n }))} />
-        {/* #5105: `fit` — the five sections of a card, seen whole at 390 */}
-        <ViewTabs testID="showcase-vtabs-fit" look="fit" label={t("cl6.tabs")} value={vtab} onChange={setVtab} items={([["overview", "client.tab.overview"], ["jobs", "proto.client.sec.work"], ["estimates", "cl6.tab.estimates"], ["invoices", "cl6.tab.invoices"], ["history", "c5105.history"]] as const).map(([k, l]) => ({ key: k as string, label: t(l) }))} />
+        {/* #5644: the one count circle — «99+» past 99, the ink one for new messages */}
+        <View testID="showcase-count" style={{ flexDirection: "row", gap: space[2] }}>
+          <CountCircle n={4} />
+          <CountCircle n={13} />
+          <CountCircle n={120} />
+          <CountCircle n={2} fresh />
+        </View>
         <View testID="showcase-vtabs-picked">
           <T v="caption">{t("ds.vtabs.picked", { name: t(VTABS.find(([k]) => k === vtab)![1]) })}</T>
         </View>

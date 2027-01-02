@@ -70,7 +70,8 @@ describe("ChoiceChips / MultiChips layout=\"strip\" (BUILD-SPEC §1)", () => {
     const s = src("controls.tsx");
     expect(s).toMatch(/layout\?: "wrap" \| "strip"/);
     expect(s).toMatch(/if \(layout === "strip"\) return <ChipStrip[^\n]*<ChipsRow[^\n]*nowrap/);
-    expect(s).toMatch(/function ChipStrip[\s\S]{0,200}<ScrollView horizontal/);
+    // #5644: the row fades at an edge with more past it (ScrollFadeRow is the horizontal scroll)
+    expect(s).toMatch(/function ChipStrip[\s\S]{0,200}<ScrollFadeRow ground=/);
   });
 });
 

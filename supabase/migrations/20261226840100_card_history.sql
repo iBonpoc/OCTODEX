@@ -283,7 +283,9 @@ begin
     -- to another client. Left out by what they are, never by the time: a change order's steps (its statuses tell them) and «in work», which
     -- followed an estimate or a visit by itself (meta.via)
     select 'ac:' || a.id, a.at, case when a.kind = 'status' and a.subject_type = 'lead' then 'stage' when a.kind in ('status', 'edited') then coalesce(a.meta ->> 'action', case when a.meta ->> 'what' = 'client' then 'moved' end, a.kind) else a.kind end,
-           a.subject_type, a.subject_id, s.number, case when a.actor_id is null then 'system' else 'user' end, a.actor_id, null,
+           a.subject_type, a.subject_id, s.number,
+           -- a service's message (#5594) has no person: the client wrote it, or the company in the service
+           case when a.actor_id is not null then 'user' when a.kind = 'marketplace' and a.direction = 'in' then 'customer' else 'system' end, a.actor_id, null,
            jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'from', a.meta ->> 'from', 'reason', a.meta ->> 'reason', 'outcome', a.meta ->> 'outcome',
              -- the words of a lead lost: kept at the lead, so only for the loss that stands now
              'text', case when a.subject_type = 'lead' and a.meta ->> 'to' in ('lost', 'declined') then (select l.lost_reason_text from public.leads l where l.id = a.subject_id and l.lost_reason = a.meta ->> 'reason') end,

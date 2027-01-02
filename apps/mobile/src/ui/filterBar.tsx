@@ -8,6 +8,8 @@ import { Icon, Press, T } from "./primitives";
 import { Sheet } from "./overlays";
 import { Button, TextField } from "./controls";
 import { ButtonPair } from "./pairs";
+import { CountCircle } from "./countCircle";
+import { useScrollFade } from "./scrollFade";
 import { activeFilterCount, chosenFilters, chosenLabel, filterLabel, SEARCH_FROM, searchAfter, sheetOptions, searchState, laneFilters, type FilterGroup, type FilterItem, type SearchState } from "./filterBarRules";
 import { fillStyle } from "./fill";
 import { SelectedCheck } from "./selectedCheck";
@@ -94,6 +96,8 @@ export function FilterBar<K extends string>({
   const [sheetQ, setSheetQ] = useState("");
   const closeSheet = () => { setOpen(null); setSheetQ(""); };
   const scroller = useRef<ElementRef<typeof ScrollView>>(null);
+  // #5644: a lane wider than its place fades at the edge, as the view tabs
+  const fade = useScrollFade(scroller, c.bg, 0, true);
   const shown = groups.filter((g) => g.options.length > 0);
   const active = activeFilterCount(shown);
   const chosen = chosenFilters(shown);
@@ -115,7 +119,7 @@ export function FilterBar<K extends string>({
   }, [hasLane]);
 
   const h = desktop ? component.button.sm : component.button.md;
-  const pill = (key: string, label: string, sel: boolean, onPress: () => void, a11y: { role: "radio" | "button"; label: string }, icon?: ReactNode, testID?: string) => (
+  const pill = (key: string, label: string, sel: boolean, onPress: () => void, a11y: { role: "radio" | "button"; label: string }, icon?: ReactNode, testID?: string, count?: number) => (
     <Press
       key={key}
       onPress={onPress}
@@ -141,22 +145,29 @@ export function FilterBar<K extends string>({
       <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }}>
         {label}
       </T>
+      <CountCircle n={count} />
     </Press>
   );
 
   const lane = (
+    <View style={desktop ? { position: "relative", flexShrink: 1 } : { position: "relative" }}>
     <ScrollView
+      onLayout={fade.onLayout}
+      onContentSizeChange={fade.onContentSizeChange}
+      onScroll={fade.onScroll}
+      scrollEventThrottle={16}
       ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={desktop ? { flexShrink: 1 } : undefined}
       contentContainerStyle={{ gap: space[1], paddingVertical: space[1] }}
       accessibilityRole="radiogroup"
       testID="filter-lane"
     >
       {/* each chip by its key (tests find a filter by it, not by its words — CHECKS §9 п.2) */}
-      {chips.map((it) => pill(it.key, filterLabel(it), it.key === value, () => onChange(it.key), { role: "radio", label: filterLabel(it) }, undefined, `filter-lane-${it.key}`))}
+      {chips.map((it) => pill(it.key, it.label, it.key === value, () => onChange(it.key), { role: "radio", label: filterLabel(it) }, undefined, `filter-lane-${it.key}`, it.count))}
     </ScrollView>
+    {fade.overlay}
+    </View>
   );
 
   // phone / tablet: one square button next to the search, always visible (spec 31 §6 п.3)
