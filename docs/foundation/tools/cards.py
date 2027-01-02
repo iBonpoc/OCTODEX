@@ -14,7 +14,7 @@ for f in sorted(glob.glob(D+'src/*.md')):
         p=[x.strip() for x in re.split(r' \| ',ln)];assert len(p) in(6,7),(name,len(p),ln)
         p+=['']*(7-len(p));assert p[4] in V,(name,p[4],ln);rows.append([g]+p)
     fr=[]
-    for ln in open(f'{facts}/{fm}.md'):
+    for ln in (open(f'{facts}/{fm}.md') if fm!='нет' else []): # «нет» — нажатием таблицей не снято, по коду и описанию
         c=[x.strip() for x in ln.split('|')]
         if len(c)>8 and c[1] not in('Откуда','---'): fr.append((c[1].replace('карточка','')+' → '+c[2]).removeprefix(' → '))
     miss=[x for x in fr if not any(r[2]!='-' and re.search(r[2],x) for r in rows)]
