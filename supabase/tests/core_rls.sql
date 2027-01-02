@@ -33217,7 +33217,7 @@ update public.jobs set title = 'Renamed job' where id = tst.co_id('839', '31');
 reset role; reset request.jwt.claim.sub;
 select tst.co_inv('839', 'final', 1000) as inv \gset t839_
 select tst.co_as('839', '12'); set role authenticated;
-update public.invoices set due_date = current_date + 9 where id = :'t839_inv';
+update public.invoices set due_date = tst.today(tst.co_id('839', '01')) + 9 where id = :'t839_inv';
 select tst.t839_end();
 reset role; reset request.jwt.claim.sub;
 update public.visits set starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day' where id = tst.co_id('839', '41');
