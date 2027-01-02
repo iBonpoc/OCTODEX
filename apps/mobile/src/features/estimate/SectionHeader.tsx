@@ -30,11 +30,13 @@ export interface SectionHeaderProps {
   depth: 0 | 1;
   /** the words shown: the person's title, a kind's name from the dictionary, or «Без названия» */
   title: string;
-  total: string;
-  /** a group of expenses only: its sum is a minus, `mut` */
-  spend?: boolean;
+  /** none — nothing in it is sold: `spent` alone */
+  total?: string;
+  /** what its expenses cost, a minus: quiet, under the sum (#5571) */
+  spent?: string;
   /** it has a place to go up / down to */
-  moves?: { up: boolean; down: boolean };
+  up?: boolean;
+  down?: boolean;
   lineCount: number;
   /** #2363: a group title over its card keeps a gap above it (not the first row) */
   gapAbove?: boolean;
@@ -80,8 +82,8 @@ function SectionHeaderView(p: SectionHeaderProps) {
       ...(p.depth === 0 ? [{ key: "addSub" as const, label: t("est.sec.addSub"), icon: "plus" as const, testID: `est-sec-act-addSub-${s.id}` }] : []),
       // #4590 (rule 34, DS §8.2а): adding a line here is the group's own «＋ Позиция · Каталог» row at its end — not again in «⋯»
     ] as MenuItem<SectionAction>[])),
-    ...(plain && p.moves?.up ? [{ key: "up" as const, label: t("est.sec.moveUp"), icon: "chevronUp" as const, testID: `est-sec-act-up-${s.id}` }] : []),
-    ...(plain && p.moves?.down ? [{ key: "down" as const, label: t("est.sec.moveDown"), icon: "chevronDown" as const, testID: `est-sec-act-down-${s.id}` }] : []),
+    ...(plain && p.up ? [{ key: "up" as const, label: t("est.sec.moveUp"), icon: "chevronUp" as const, testID: `est-sec-act-up-${s.id}` }] : []),
+    ...(plain && p.down ? [{ key: "down" as const, label: t("est.sec.moveDown"), icon: "chevronDown" as const, testID: `est-sec-act-down-${s.id}` }] : []),
     { key: "delete", label: t("est.sec.delete"), icon: "trash", destructive: true, undoable: true, testID: `est-sec-act-delete-${s.id}` },
   ];
   const commit = () => p.api.rename(s.id, draft);
@@ -108,7 +110,7 @@ function SectionHeaderView(p: SectionHeaderProps) {
               // founder 21.11 («двоечка наезжает на цифру»): the count only on a folded group (DS §8.5) — an open one shows its lines
               count={p.collapsed ? p.lineCount : undefined}
               value={p.total}
-              valueQuiet={p.spend}
+              valueNote={p.spent}
               fold={{ after: true, open: !p.collapsed, onToggle: () => p.api.toggle(s.id), label: held ? p.title : t("est.sec.toggle"), testID: `est-sec-toggle-${s.id}`, ...(held ? { onHold: openMenu, actions: items.map((x) => ({ name: x.key, label: x.label })), onAction: (k: string) => p.api.action(s.id, k as SectionAction) } : {}) }}
               actions={p.locked || plain ? null : (
                 // in the column of the lines' trash: by the «⠿» at the right edge, `space[6]` away from the sum

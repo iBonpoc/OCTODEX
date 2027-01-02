@@ -56,16 +56,20 @@ export function ClientDocument(p: {
     setDraft(which === "title" ? (p.title?.value ?? "") : which === "note" ? (p.doc.note ?? "") : terms.text);
     setOpen(which);
   };
-  const done = () => {
-    if (open === "title") {
-      if (draft.trim() !== p.title?.value) p.title?.onChange(draft.trim());
-    } else if (open === "note") {
-      if (draft !== (p.doc.note ?? "")) p.onNote(draft);
-    } else if (open === "terms") {
+  // every key goes into the estimate, as from a field of the page: the phone keeps it with the rest (#5571). Opened and closed — nothing is written, so a
+  // version that came from another device meanwhile is not put back
+  const type = (v: string) => {
+    setDraft(v);
+    if (open === "title") p.title?.onChange(v);
+    else if (open === "note") p.onNote(v);
+    else if (open === "terms") {
       // an old estimate keeps no key until its text is really changed (its client goes on reading the default)
-      const v = termsToWrite(p.doc, terms.text, cleanTerms(draft) ?? "");
-      if (v !== null) p.onTerms(v);
+      const own = termsToWrite(p.doc, terms.text, cleanTerms(v) ?? "");
+      if (own !== null) p.onTerms(own);
     }
+  };
+  const done = () => {
+    if (open === "title" && draft === p.title?.value && draft !== draft.trim()) p.title.onChange(draft.trim());
     setOpen(null);
   };
   const empty = t("est.nt.empty");
@@ -94,12 +98,12 @@ export function ClientDocument(p: {
       >
         {open === "title" ? (
           <View testID="ue-title-field">
-            <TextField type="title" value={draft} onChangeText={setDraft} label={t("proto.est.titleLabel")} placeholder={p.title?.placeholder} float autoFocus onSubmit={done} />
+            <TextField type="title" value={draft} onChangeText={type} label={t("proto.est.titleLabel")} placeholder={p.title?.placeholder} float autoFocus onSubmit={done} />
           </View>
         ) : (
         <View testID={open === "terms" ? "est-terms-sheet" : "est-notes-sheet"} style={{ gap: space[3] }}>
           <View testID={open === "terms" ? "est-terms-field" : "est-notes-field"}>
-            <TextField type="note" value={draft} onChangeText={(v) => setDraft(open === "terms" ? Array.from(v).slice(0, TERMS_MAX).join("") : v)} label={open === "terms" ? t("est.nt.termsLabel") : t("est.nt.notesLabel")} hint={open === "terms" ? t("est.nt.termsHint") : t("est.nt.notesHint")} float />
+            <TextField type="note" value={draft} onChangeText={(v) => type(open === "terms" ? Array.from(v).slice(0, TERMS_MAX).join("") : v)} label={open === "terms" ? t("est.nt.termsLabel") : t("est.nt.notesLabel")} hint={open === "terms" ? t("est.nt.termsHint") : t("est.nt.notesHint")} float />
           </View>
           {open === "terms" ? (
             <>

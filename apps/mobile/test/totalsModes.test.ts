@@ -1,6 +1,7 @@
 // Скидка / Налог / Депозит — one line each, «%» and «$» right in the row, an empty field is «none» (#5571)
 import { describe, expect, it } from "vitest";
-import { depositFor, depositMode, discountFor, discountMode, MONEY_MODES, noZeroDeposit, noZeroDiscount, remember, TAX_MODES } from "../src/features/estimate/totalsModes";
+import type { Discount } from "@octo/estimating-engine";
+import { depositFor, depositMode, discountFor, discountMode, forget, MONEY_MODES, noZeroDeposit, noZeroDiscount, remember, TAX_MODES, type ModeMemo } from "../src/features/estimate/totalsModes";
 
 describe("the totals' switch", () => {
   it("reads the setting", () => {
@@ -41,6 +42,14 @@ describe("the totals' switch", () => {
     expect(depositFor("pct", { kind: "none" }, m2)).toEqual(dep);
     expect(remember(m2, { kind: "none" })).toBe(m2);
     expect(remember({}, null)).toEqual({});
+  });
+  it("emptied by hand stays empty: a press of the squares does not bring the old number back", () => {
+    let memo: ModeMemo<NonNullable<Discount>> = remember<Discount>({}, { kind: "pct", value: "0.1" });
+    memo = remember<Discount>(memo, { kind: "fixed", cents: 5000 });
+    memo = forget(memo, "pct");
+    expect(discountFor("pct", null, memo)).toBeNull();
+    expect(discountFor("fixed", null, memo)).toEqual({ kind: "fixed", cents: 5000 });
+    expect(depositFor("pct", { kind: "none" }, forget(remember({}, { kind: "pct" as const, bps: 1000 }), "pct"))).toEqual({ kind: "none" });
   });
   it("the tax has no $ until the engine takes a tax sum (#2404)", () => {
     expect(MONEY_MODES).toEqual(["pct", "fixed"]);

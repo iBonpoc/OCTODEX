@@ -24,6 +24,12 @@ export function remember<T extends { kind: string } | null>(memo: ModeMemo<NonNu
   return { ...memo, [now.kind]: now };
 }
 
+/** emptied by hand: what was there is not to come back with a press of a square — a discount nobody typed again would change the client's sum */
+export function forget<T extends { kind: string }>(memo: ModeMemo<T>, kind: "pct" | "fixed"): ModeMemo<T> {
+  const { [kind]: _gone, ...rest } = memo;
+  return rest as ModeMemo<T>;
+}
+
 /** a discount switched to % or $: what it had there before in this editor, else empty (the person types it; a number of our own would change
  *  the client's sum by itself) */
 export function discountFor(mode: TotalsMode, now: Discount, memo: ModeMemo<NonNullable<Discount>> = {}): Discount {

@@ -8,7 +8,7 @@ import { Linking } from "react-native";
 import { router, useLocalSearchParams, useRoute, type Href } from "expo-router";
 import { component } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
-import { canServe } from "@/features/clients";
+import { canServe, visibleClients } from "@/features/clients";
 import { mailtoHref } from "@/features/contactLinks";
 import { clientWaitsForChange, draftWentOut, sentOnceAt } from "@/features/estimateStatus";
 import { useRelatedRows } from "@/features/RelatedBlock";
@@ -67,8 +67,9 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   const mail = mailtoHref(customer?.email);
   const page = useDrawingPage(e);
   const changeDir = (cid: string | undefined) => void toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid));
-  // the lead is behind the client (the founder 31.12: «сверху там уже есть имя»); a draft with no client yet keeps its way to it
-  const related = useRelatedRows({ of: { type: "estimate", id: e.id }, hide: e.customerId ? ["estimate", "lead", "customer", "property"] : ["estimate"], ordered: true });
+  // the lead is behind the client (the founder 31.12: «сверху там уже есть имя»); no client yet, or not this person's to open — the rows stay
+  const clientOpens = !!e.customerId && visibleClients(db, store.role).some((x) => x.id === e.customerId);
+  const related = useRelatedRows({ of: { type: "estimate", id: e.id }, hide: clientOpens ? ["estimate", "lead", "customer", "property"] : ["estimate"], ordered: true });
   const home: DraftHome = {
     canSend: maySend,
     noSend: !canServe(db, e.customerId) ? t("client.noServiceHint") : undefined,

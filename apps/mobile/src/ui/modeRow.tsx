@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { component, size, space } from "@octo/design-tokens";
-import { ReadOnly, Toggle } from "./controls";
+import { component, space } from "@octo/design-tokens";
+import { ReadOnly } from "./controls";
 import { useFontScale } from "./fontScale";
 import { modeFieldScale, modeRowShape } from "./modeRowLayout";
-import { ModePick, modePickW } from "./modePick";
+import { ModePick, modePickW } from "./pctUsdField";
 import { T } from "./primitives";
+import { ToggleRow } from "./toggleRow";
 
 /**
  * A totals row of a group (DS §8.7а): the word, what the value is counted in, the value field right in the row and the sum on the right —
@@ -69,9 +70,7 @@ export function ModeRow<K extends string, O extends string>({
   const way = (
     <ReadOnly value={!!locked}>
       {single ? (
-        <View testID={testID ? `${testID}-mode` : undefined} style={{ width: component.switch.w, height: size.hitMin, justifyContent: "center" }}>
-          <Toggle on={on} onChange={(v) => onMode(v ? modes[0]!.key : off)} label={title} />
-        </View>
+        <ToggleRow bare testID={testID ? `${testID}-mode` : undefined} label={title} value={on} onChange={(v) => onMode(v ? modes[0]!.key : off)} />
       ) : (
         <ModePick items={modes} value={shown} onChange={pick} label={title} testID={testID ? `${testID}-mode` : undefined} />
       )}

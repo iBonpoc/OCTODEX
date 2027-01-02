@@ -9,7 +9,7 @@ import { telHref } from "@/features/contactLinks";
 import { router, type Href, useIsFocused, useLocalSearchParams, useNavigation } from "expo-router";
 import { haptics } from "@/ui/haptics";
 import { component, layout, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
-import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, sumCents, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
+import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, sumCents, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type Discount, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
 import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
 import type { CatalogItem, Estimate, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
@@ -51,7 +51,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { Labeled, MoneyField, PctField, RatePctField } from "@/features/fields";
-import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, noZeroDeposit, noZeroDiscount, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow, zeroDeposit, zeroDiscount } from "@/features/estimate/totalsModes";
+import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, forget, noZeroDeposit, noZeroDiscount, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow, zeroDeposit, zeroDiscount } from "@/features/estimate/totalsModes";
 import { useTypedRows, wordsOf } from "@/features/estimate/typedRows";
 import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { formatBps } from "@/ui/numberInput";
@@ -562,7 +562,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const auto = savesItself({ template: !!tplEdit, aside: keptAside, gone: !!openId0 && !existing, status: existing?.status });
   /** #5571: on its own screen, while it is a draft (sent or signed meanwhile — the editor goes on as with any estimate that went out) */
   const home = existing && auto ? ownHome : undefined;
-  const help = useHelp("estimate");
+  const help = useHelp("estimateEditor");
   const unsaved = auto && (snap !== opened.snapshot || opened.restored ? !!existing || draftWorthKeeping(held) : !!existing && dirty);
   const [holdUp, setHoldUp] = useState<Hold | null>(null);
   const [savedHere, setSavedHere] = useState(false);
@@ -597,6 +597,14 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     setSettings({ tax: ch.tax });
   };
   const setSettings = (patch: Partial<EstimateDoc["settings"]>) => setDoc((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const typeDiscount = (d: NonNullable<Discount>) => {
+    if (zeroDiscount(d)) discMemo.current = forget(discMemo.current, d.kind);
+    setSettings({ discount: noZeroDiscount(d) });
+  };
+  const typeDeposit = (d: Exclude<DepositSetting, { kind: "none" }>) => {
+    if (zeroDeposit(d)) depMemo.current = forget(depMemo.current, d.kind);
+    setSettings({ deposit: noZeroDeposit(d) });
+  };
   const patchLine = (id: string, patch: Partial<CustomLine>) => {
     const was = option.lines.find((l) => l.id === id);
     setOption((o) => ({ ...o, lines: o.lines.map((l) => (l.id === id ? applyPatch(l, patch) : l)) }));
@@ -962,7 +970,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   };
   const addSectionBtn = (parentId?: string) => {
     if (signed || !leaveRow(false, () => latest.current.addSectionBtn(parentId))) return;
-    const r = addSection(option, { parentId });
+    const r = addSection(parentId ? layoutOpt : option, { parentId });
     if (!r) return void toast.show(t("est.sec.limit"), undefined, { tone: "bad" });
     setOption(() => r.option);
     setCollapsedIds((c) => c.filter((x) => x !== parentId));
@@ -1134,7 +1142,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       },
       action: (id, a) => latest.current.sectionAction(id, a),
       rename: (id, title) => {
-        setOption((o) => renameSection(o, id, title));
+        // a group by kind is shown, not kept (`autoGroups`): its name makes the layout the option's own, as a move does
+        setOption((o) => renameSection(autoGroups(o) ?? o, id, title));
         setRenamingId(null);
       },
     }),
@@ -2089,21 +2098,26 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const firstLineId = view.find((r): r is Extract<typeof r, { type: "line" }> => r.type === "line")?.line.id;
   const secTotals = useMemo(() => sectionSubtotals(layoutOpt, s), [layoutOpt, s]);
   // #5314: a group with a line that waits for a choice has no sum either (its parent group neither)
-  const seen = { costsVisible: seeCosts, clientScreen };
-  const inSection = (id: string) => { const ids = new Set([id, ...(layoutOpt.sections ?? []).filter((x) => x.parentId === id).map((x) => x.id)]); return layoutOpt.lines.filter((l) => l.sectionId && ids.has(l.sectionId)); };
-  /** the figure by a group's name; something in it waits for the client's choice — none yet */
-  const sectionSum = (id: string) => {
-    if (openSections.has(id)) return { total: DASH };
-    const g = groupSum(inSection(id), secTotals.bySection[id] ?? 0, seen);
-    return { total: docMoney(g.cents), spend: g.spend };
-  };
-  const sectionMoves = (x: EstimateSection) => { const peers = (layoutOpt.sections ?? []).filter((y) => y.parentId === x.parentId), at = peers.findIndex((y) => y.id === x.id); return { up: at > 0, down: at < peers.length - 1 }; };
+  const seen = useMemo(() => ({ costsVisible: seeCosts, clientScreen }), [seeCosts, clientScreen]);
   const openSections = useMemo(() => {
     const parent = new Map((layoutOpt.sections ?? []).map((x) => [x.id, x.parentId] as const));
     const out = new Set<string>();
     if (!signed) for (const l of activeLines(layoutOpt.lines)) if (!zeroQty(l) && lineOpen(l)) for (let at = l.sectionId; at && !out.has(at); at = parent.get(at) ?? undefined) out.add(at);
     return out;
   }, [layoutOpt, signed]);
+  /** what the client pays; under it, quiet, what the group's expenses cost — nothing sold: that alone */
+  const groupFigures = (g: ReturnType<typeof groupSum>) => ({ total: g.soldCents === null ? undefined : docMoney(g.soldCents), spent: g.spentCents ? `−${docMoney(g.spentCents)}` : undefined });
+  /** the figures by every group's name, a subsection's lines in its parent's too; and whether it has a place to go up / down to */
+  const sectionFacts = useMemo(() => {
+    const all = layoutOpt.sections ?? [];
+    return new Map(all.map((x) => {
+      const ids = new Set([x.id, ...all.filter((y) => y.parentId === x.id).map((y) => y.id)]);
+      const peers = all.filter((y) => y.parentId === x.parentId), at = peers.indexOf(x);
+      return [x.id, { sum: groupSum(layoutOpt.lines.filter((l) => l.sectionId && ids.has(l.sectionId)), secTotals.bySection[x.id] ?? 0, seen), up: at > 0, down: at < peers.length - 1 }] as const;
+    }));
+  }, [layoutOpt, secTotals, seen]);
+  /** something in it waits for the client's choice — no sum yet */
+  const sectionSum = (id: string) => (openSections.has(id) ? { total: DASH } : groupFigures(sectionFacts.get(id)!.sum));
   const hasGroups = (layoutOpt.sections ?? []).length > 0;
   const totalById = new Map(act.map((l, i) => [l.id, totals.lineTotals[i] ?? 0] as const));
 
@@ -2325,11 +2339,11 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       hintKey="estimate-builder"
       // #2935 п.1 (founder 27.11, «как у Джобер»; replaces #2379 «Отправить — вверху» in this part): the send is the main one of the
       // bottom bar — the header keeps only «⋯» (one place for one action)
-      help={home ? help : undefined}
+      help={!tplEdit ? help : undefined}
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
       footer={stepRow ?? undefined}
       footerWide
-      form={device === "tablet" ? "center" : undefined}
+      form="wide"
     >
       <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
       <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
@@ -2528,7 +2542,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                     depth={r.depth}
                     title={secTitle(r.section)}
                     {...sectionSum(r.section.id)}
-                    moves={sectionMoves(r.section)}
+                    up={sectionFacts.get(r.section.id)!.up}
+                    down={sectionFacts.get(r.section.id)!.down}
                     lineCount={r.lineCount}
                     collapsed={r.collapsed}
                     renaming={renamingId === r.section.id}
@@ -2538,7 +2553,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                 </View>
               ) : r.type === "kind" ? (
                 <View key={`k-${r.sectionId}-${r.group}`} testID={`est-sec-kind-${r.group}`} style={{ paddingLeft: r.depth === 1 ? space[4] : 0, paddingTop: space[3], paddingBottom: space[2] }}>
-                  <GroupHead sub title={kindName(r.group)} value={!signed && activeLines(r.lines).some((l) => !zeroQty(l) && lineOpen(l)) ? DASH : docMoney(groupSum(r.lines, sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0, seen).cents)} />
+                  <GroupHead sub title={kindName(r.group)} {...(({ total, spent }) => ({ value: total, valueNote: spent }))(!signed && activeLines(r.lines).some((l) => !zeroQty(l) && lineOpen(l)) ? { total: DASH, spent: undefined } : groupFigures(groupSum(r.lines, sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0, seen)))} />
                 </View>
               ) : r.type === "add" ? (
                 addRow(r.sectionId, r.depth, `a:${r.sectionId ?? ""}` === lastAddKey)
@@ -2606,9 +2621,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               }}
               field={(k) =>
                 k === "pct" ? (
-                  <View key="pct" testID="est-discount-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onTyped={typed.on("discount")} place={totalsPlace("discount")} bps={s.discount?.kind === "pct" ? discountBps(s.discount.value) : 0} onChange={(b) => setSettings({ discount: noZeroDiscount({ kind: "pct", value: String(b / 10000) }) })} /></View>
+                  <View key="pct" testID="est-discount-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onTyped={typed.on("discount")} place={totalsPlace("discount")} bps={s.discount?.kind === "pct" ? discountBps(s.discount.value) : 0} onChange={(b) => typeDiscount({ kind: "pct", value: String(b / 10000) })} /></View>
                 ) : (
-                  <View key="fixed" testID="est-discount-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onTyped={typed.on("discount")} place={totalsPlace("discount")} cents={s.discount?.kind === "fixed" ? s.discount.cents : 0} onChange={(c) => setSettings({ discount: noZeroDiscount({ kind: "fixed", cents: c }) })} /></View>
+                  <View key="fixed" testID="est-discount-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onTyped={typed.on("discount")} place={totalsPlace("discount")} cents={s.discount?.kind === "fixed" ? s.discount.cents : 0} onChange={(c) => typeDiscount({ kind: "fixed", cents: c })} /></View>
                 )
               }
               sum={totals.discount ? `−${docMoney(totals.discount)}` : DASH}
@@ -2681,9 +2696,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               }}
               field={(k) =>
                 k === "pct" ? (
-                  <View key="pct" testID="est-deposit-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} bps={s.deposit.kind === "pct" ? s.deposit.bps : 0} onChange={(b) => setSettings({ deposit: noZeroDeposit({ kind: "pct", bps: b }) })} /></View>
+                  <View key="pct" testID="est-deposit-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} bps={s.deposit.kind === "pct" ? s.deposit.bps : 0} onChange={(b) => typeDeposit({ kind: "pct", bps: b })} /></View>
                 ) : (
-                  <View key="fixed" testID="est-deposit-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.kind === "fixed" ? s.deposit.cents : 0} onChange={(c) => setSettings({ deposit: noZeroDeposit({ kind: "fixed", cents: c }) })} /></View>
+                  <View key="fixed" testID="est-deposit-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.kind === "fixed" ? s.deposit.cents : 0} onChange={(c) => typeDeposit({ kind: "fixed", cents: c })} /></View>
                 )
               }
               sum={totals.deposit && !noSum ? docMoney(totals.deposit) : DASH}

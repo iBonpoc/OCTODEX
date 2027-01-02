@@ -717,9 +717,10 @@ export function Screen({
    *  unsaved edits asks «Сохранить изменения?»). The trail's crumbs and the tabs leave as before (the edits stay on the phone) */
   onLeave?: (proceed: () => void) => void;
   /** a form screen (sign-in, a company, a client link): the column is at most `layout.formMax` wide, on the same left line as the title (DS §12.3, #1594); not together with `tabs` (their sticky offset is measured on the plain column).
+   *  `"wide"` — an editor (the estimate, #5571): in the middle, formMax on a tablet, the whole column from 1280; one tree on every width, so a turned tablet keeps what is open and typed.
    *  `"center"` — a public page of the client with no side menu (the request form /f/): the column with its title stands in the middle
    *  of a wide screen, not at its left edge with the right side empty (DS §12.3, 1.15.8, #1728) */
-  form?: boolean | "center";
+  form?: boolean | "center" | "wide";
   /** a tab root: what stands on the LEFT of the icons row instead of nothing — the Overview's Greeting (avatar · «Доброе утро, Алекс» ·
    *  the date); with it the big title is usually `titleHidden` */
   headerLead?: ReactNode;
@@ -1089,7 +1090,7 @@ export function Screen({
             }
           : undefined
       }
-      style={{ width: "100%", maxWidth: form ? layout.formMax : layout.contentMax, alignSelf: form && form !== "center" ? "flex-start" : "center", gap: FORM_COLUMN_GAP }}
+      style={{ width: "100%", maxWidth: form && !(form === "wide" && device === "desktop") ? layout.formMax : layout.contentMax, alignSelf: form === true ? "flex-start" : "center", gap: FORM_COLUMN_GAP }}
     >
       {header}
       {children}
@@ -1202,16 +1203,21 @@ export function Screen({
     scrollToNode: (node, margin, animated, done) => {
       const sv = scrollRef.current;
       if (!sv) return void done?.();
-      sv.measureInWindow((_sx, sy) => {
-        node.measureInWindow((_x, y) => {
-          // #5495: from where the page IS (the browser), not from the last scroll event: a jump made a moment after the page moved
-          // (a finger, the browser holding the view as a card grows above) read the old place and threw the page elsewhere
-          sv.scrollTo({ y: scrollTargetY({ offset: realTop() ?? offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
-          // the scroll event of a jump comes a frame later: a caller that focuses a field waits for it (a scroll right after
-          // the focus is a drag to «on-drag» keyboard dismiss, and the field loses it)
-          if (done) requestAnimationFrame(() => requestAnimationFrame(done));
-        });
-      });
+      const go = (sy: number, y: number) => {
+        // #5495: from where the page IS (the browser), not from the last scroll event: a jump made a moment after the page moved
+        // (a finger, the browser holding the view as a card grows above) read the old place and threw the page elsewhere
+        sv.scrollTo({ y: scrollTargetY({ offset: realTop() ?? offset.current, nodeY: y, viewY: sy, covered: coveredTop.current, margin }), animated });
+        // the scroll event of a jump comes a frame later: a caller that focuses a field waits for it (a scroll right after
+        // the focus is a drag to «on-drag» keyboard dismiss, and the field loses it)
+        if (done) requestAnimationFrame(() => requestAnimationFrame(done));
+      };
+      // the browser: measured at once. `measureInWindow` there is a timer each, and a busy phone ran them only after the whole page was drawn: an estimate
+      // opened on a line stood at its top for a second and more (#5571)
+      const top = (x: unknown) => (x as { getBoundingClientRect?: () => { top: number } } | null)?.getBoundingClientRect?.().top;
+      const page = Platform.OS === "web" ? top((sv as unknown as { getScrollableNode?: () => unknown }).getScrollableNode?.()) : undefined;
+      const at = page === undefined ? undefined : top(node);
+      if (page !== undefined && at !== undefined) return go(page, at);
+      sv.measureInWindow((_sx, sy) => node.measureInWindow((_x, y) => go(sy, y)));
     },
   }).current;
   // DS §7.3 (З35): the lit tab pressed again on its root — the focused page goes to its top (at once under reduced motion)

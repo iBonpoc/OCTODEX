@@ -130,7 +130,7 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
  */
-export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueQuiet, valueTestID, fold, actions, help, helpTestID, testID }: {
+export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueNote, valueTestID, fold, actions, help, helpTestID, testID }: {
   title: string;
   /** a group under a section's title (#5146 Б1, «What's in Better» → «Services»): quieter, `body` `mut` */
   sub?: boolean;
@@ -143,8 +143,8 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
   /** a kind's icon before the word (an estimate group: materials, labor, services) */
   icon?: IconKey;
   value?: string;
-  /** not what the client pays (an estimate's group of expenses): `mut` */
-  valueQuiet?: boolean;
+  /** a second figure, quiet, under the first — or in its place when there is no first (an estimate's group: what its expenses cost) */
+  valueNote?: string;
   valueTestID?: string;
   /** `after` — the chevron right after the word (an estimate's group, #5571) */
   fold?: { open: boolean; onToggle: () => void; label: string; testID?: string; after?: boolean; /** a hold, and what the screen reader offers on the title (#5571) */ onHold?: () => void; actions?: { name: string; label: string }[]; onAction?: (name: string) => void };
@@ -159,7 +159,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
       {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too). #5381: one word beside a sum has
           nowhere to wrap — with the phone's bigger text «Материалы» ran over «$152.84»; it shrinks to its room, then breaks */}
-      {fold && value != null && !sub && !/\s/.test(title) ? (
+      {fold && (value != null || valueNote) && !sub && !/\s/.test(title) ? (
         <FitText v="heading" text={title} floor={font.fitMinScale} wrapPast />
       ) : (
         <T v={sub ? "body" : "heading"} w={sub ? "semibold" : undefined} tone={sub ? "mut" : undefined} style={{ flexShrink: 1, minWidth: 0 }} numberOfLines={2}>
@@ -196,11 +196,18 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
           </RowView>
         </Press>
       ) : null}
-      {value != null ? (
-        <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0 }}>
-          <T v="heading" tone={valueQuiet ? "mut" : undefined} tabular numberOfLines={1}>
-            {value}
-          </T>
+      {value != null || valueNote ? (
+        <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0, alignItems: "flex-end" }}>
+          {value != null ? (
+            <T v="heading" tabular numberOfLines={1}>
+              {value}
+            </T>
+          ) : null}
+          {valueNote ? (
+            <T v={value != null ? "caption" : "heading"} tone="mut" tabular numberOfLines={1}>
+              {valueNote}
+            </T>
+          ) : null}
         </View>
       ) : null}
       {actions}

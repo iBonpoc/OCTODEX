@@ -37,7 +37,7 @@ const LISTS: Record<string, string[]> = {
 const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 374;
+const DEBT_MAX = 373;
 
 /** #5571: a file whose code was taken out of another one as it was — its exceptions are the old ones at a new address. Together the two never
  *  have more than the first had: a move, never a way to add one */
