@@ -73,7 +73,7 @@ exports.run = async (h) => {
     await waitFor(async () => Math.abs((await lies()).deg) < 2, `${what}: and back: ${(await lies()).deg}°`);
   };
   /** a short pull of a finger, `px` of the screen, from a point of the picture */
-  const pull = async (x, y, px, down = 0) => { const n = (await mine()).length, a = await spot(x, y); await finger(a, [a[0] + px, a[1] + down]); await waitFor(async () => (await mine()).length === n + 1, `a pull of ${px} px draws`); return (await mine())[n]; };
+  const pull = async (x, y, px, down = 0) => { const n = (await mine()).length, a = await spot(x, y); await finger(a, [a[0] + px, a[1] + down], undefined, 350); await waitFor(async () => (await mine()).length === n + 1, `a pull of ${px} px draws`); return (await mine())[n]; };
   const barNumber = async (bar, unit, n) => {
     await h.go("/module/gutters/draw");
     await newCanvas();

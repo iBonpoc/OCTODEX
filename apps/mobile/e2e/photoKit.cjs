@@ -2,7 +2,7 @@
  * A picture of a roof on the canvas of Gutters and what is drawn over it (#3557): the steps the specs 3560–3562 share.
  * `photoKit(h, shot)` — finders by testID, waits on a condition, a stroke between two points of the PICTURE (its own pixels, 240×520), the length window.
  */
-const { sheetGone, canvasAt, pickAttr, photoPlate } = require("./gutters.cjs");
+const { heldFor, sheetGone, canvasAt, pickAttr, photoPlate } = require("./gutters.cjs");
 const { settle } = require("./settle.cjs");
 const { roofPng } = require("./roofPng.cjs");
 const KEY = "octo.db.v5";
@@ -72,10 +72,11 @@ exports.photoKit = (h, SHOT = ROOF) => {
     await p.mouse.up();
   };
   /** a finger: down at `s`, to `e` if there is one, `during` — what is looked at while it is still down */
-  const finger = async (s, e, during) => {
+  const finger = async (s, e, during, /** stands first, ms: a finger draws only then (#5707) */ stand = 0) => {
     const cdp = (cdpOf ??= await p.context().newCDPSession(p));
     const send = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
     await send("touchStart", s);
+    if (stand) await heldFor(p, stand);
     if (e) for (let i = 1; i <= 14; i++) await send("touchMove", [s[0] + ((e[0] - s[0]) * i) / 14, s[1] + ((e[1] - s[1]) * i) / 14]);
     if (during) await during();
     await send("touchEnd");

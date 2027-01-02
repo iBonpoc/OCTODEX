@@ -77,6 +77,6 @@ it("the whole view is not counted again for a colour, a pick or the same covers"
 it("the canvas asks through them: the compass — the opening's fit; a tap, a drag and a hold — one answer", () => {
   const src = readFileSync(new URL("../src/modules/gutters/draw/DrawScreen.tsx", import.meta.url), "utf8");
   expect(src).toContain("setView(fit(d, s, end));");
-  expect(src.match(/\bunder\(/g)).toHaveLength(6); // …a tap in «Смотреть», which only says how to change it (#5546); with the aim on — a tap, and a slow finger on a part, which is a tap and no way of the sheet (#5523)
+  expect(src.match(/\bunder\(/g)).toHaveLength(7); // …the ring of a finger that stood (#5707); a tap in «Смотреть», which only says how to change it (#5546); with the aim on — a tap, and a slow finger on a part, which is a tap and no way of the sheet (#5523)
   expect(src).not.toMatch(/\bhitTest\(/);
 });

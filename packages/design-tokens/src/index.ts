@@ -212,6 +212,8 @@ export const z = { /** DS §14.6: the plain level — under its neighbours */ un
 export const gesture = {
   /** a finger holds a folded card / row this long to lift it (otherwise it is a scroll) */
   dragHoldMs: 230,
+  /** a finger stands this long on the canvas and then draws; going at once it moves the drawing (#5707) — shorter than `motion.longPressMs`, which picks a part up */
+  drawHoldMs: 250,
   /** a mouse (or a handle) moves this far to start a drag, px */
   dragStart: 5,
   /** near the top / bottom edge of the screen this wide the page scrolls while a row is held, px */
@@ -905,7 +907,7 @@ export const print = {
  *  free part of the sheet. How strong the photo is by default: `underlayShot` /
  *  `underlayShotDark` (a sheet of lines kept before — `underlayOpacity` / `underlayOpacityDark`: every drawing colour ≥ 3:1 over its white
  *  paper AND its black ink); the person sets it 0–100 % («⋯ → Прозрачность фото») */
-export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, penW: 1.5, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, aimY: 0.38, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
+export const drawing = { ringW: 2, modeW: 3, runW: 4, runWSel: 6, penW: 1.5, readyR: 32, dsR: 7, nodeR: 5, labelGap: 4, liftScale: 1.5, guardTickStep: 8, guardTickW: 2, guardTickLen: 14, dsStripeW: 2, dsStripeGap: 1.5, removeDash: 6, removeGap: 4, behindW: 1.5, behindDash: 4, behindGap: 3, endCapLen: 14, endCapW: 3, edgeW: 1.5, rulerW: 1.5, loupe: 120, loupeZoom: 2.5, loupeGap: 24, sight: 22, sightIn: 5, sightOut: 16, sightDot: 2.5, sightW: 1, sightEdge: 0.5, aimY: 0.38, underlayOpacity: 0.15, underlayOpacityDark: 0.25, underlayShot: 0.85, underlayShotDark: 0.85 } as const;
 /** the signs of a module's drawing on the canvas (foundation.css --draw-sign-*, #5521): px on the SCREEN, never on the plan — a sign does not grow with the
  *  drawing. A pair is «far → near»: the size flows from the first to the second while the drawing comes nearer (`near` px to a foot, `ds` for a downspout's mark).
  *  `ds` a downspout's mark (`outlet` of it — an outlet alone, `dsMin` the least; in the hand it stays this size, a flag stands over it (#5546): `flagPole` the stick from the mark to the flag, past the finger, `flagSide` as far beside it where there is no room above, `flagW` thick); `pickFlash…` what was just picked lights red (#5521): once, in and out in `Ms`, no stronger than `Op`, a thin outline `W` with a light edge `Edge` on each side, `Out` off the part's own frame, `c.drawing.pickFlash`; `tight` two marks nearer than this stand in one frame;

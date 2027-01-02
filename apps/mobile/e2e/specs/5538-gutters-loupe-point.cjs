@@ -6,7 +6,7 @@
  * - a downspout and a whole gutter carried: no loupe; a mouse has none.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
-const { enableGutters, canvasAt, pastDoubleTap, pickTool, sheetGone } = require("../gutters.cjs");
+const { heldFor, enableGutters, canvasAt, pastDoubleTap, pickTool, sheetGone } = require("../gutters.cjs");
 const { pressEscUntilClosed } = require("../sheet.cjs");
 const { settle } = require("../settle.cjs");
 const { photoKit, KEY } = require("../photoKit.cjs");
@@ -29,9 +29,10 @@ exports.run = async (h) => {
   const cdp = await p.context().newCDPSession(p);
   const send = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
   /** a finger: down (held till the thing is picked up), along the way, `during` before the lift */
-  const hand = async (from, to, during, ring) => {
+  const hand = async (from, to, during, ring, stand = 0) => {
     await canvasAt(p, ...from);
     await send("touchStart", from);
+    if (stand) await heldFor(p, stand);
     if (ring) await waitFor(ring, "held: it is picked up");
     for (let i = 1; i <= 12; i++) await send("touchMove", [from[0] + ((to[0] - from[0]) * i) / 12, from[1] + ((to[1] - from[1]) * i) / 12]);
     await settle(p);
@@ -74,24 +75,28 @@ exports.run = async (h) => {
     const s = await right([f[0], A[1]], f, "a new gutter");
     h.expect(s.chip && s.chip.says === "0°", "held level: it says so — " + JSON.stringify(s.chip));
     await h.shot("new");
-  });
+  }, undefined, 350);
   await waitFor(async () => (await runs()).length === 1, "a gutter");
   h.expect((await p.getByTestId("draw-loupe").count()) === 0, "let go: no loupe");
   await closeWindow();
 
+  /** under the pencil an end is moved once it is picked: a hold draws on from it (#5707) */
+  const pickEnd = async (q) => { await p.mouse.click(...q); await pastDoubleTap(p); await settle(p); };
   // its free end, taken 15 px off and moved: the loupe is of the END, not of the finger
   const G = (await runs())[0].id, e0 = (await ends(G))[1], from = [e0[0] - 5, e0[1] + 14];
+  await pickEnd(e0);
   await hand(from, [from[0] - 30, from[1] - 60], async (f) => {
     const e1 = (await ends(G))[1];
     h.expect(Math.hypot(e1[0] - f[0], e1[1] - f[1]) > 10, `the finger is off the end: ${e1} / ${f}`);
     await right(e1, f, "an end");
     await h.shot("end");
-  }, () => p.evaluate(() => !!document.querySelector('[data-testid="draw-loupe"]')));
+  });
   await closeWindow();
 
   // …up under the header: beside the finger, on no button
   const e2 = (await ends(G))[1];
-  await hand(e2, [e2[0] - 10, h.layout.width < 820 ? 140 : 130], async (f) => { await right((await ends(G))[1], f, "by the top"); await h.shot("top"); }, () => p.evaluate(() => !!document.querySelector('[data-testid="draw-loupe"]')));
+  await pickEnd(e2);
+  await hand(e2, [e2[0] - 10, h.layout.width < 820 ? 140 : 130], async (f) => { await right((await ends(G))[1], f, "by the top"); await h.shot("top"); });
   await closeWindow();
 
   // a whole gutter carried, a downspout carried: no point is put — no loupe
