@@ -49,6 +49,8 @@ export interface ObjectHeaderProps {
   /** the address line 13 — opens the route in the platform's maps (#2353), with the «Маршрут» icon beside it (#5562); hidden
    *  while the panel is open */
   address?: { text: string; onPress: () => void };
+  /** proto #5151: the name belongs to another card — «›» after it opens that card */
+  titleOpen?: { label: string; onPress: () => void; testID?: string };
   /** the parent object («Клиент») */
   link?: { label: string; onPress: () => void };
   /** initials (36, `avatar.md`) */

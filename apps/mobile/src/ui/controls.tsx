@@ -146,7 +146,7 @@ export function Button({
   const bg = off
     ? c.surf2
     : variant === "primary" ? c.acc : variant === "over" ? c.ov : variant === "secondary" ? c.surf2 : variant === "danger" ? c.status.bad.fill : "transparent";
-  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.accText) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
+  const fg = off ? c.mut : variant === "primary" ? c.onAcc : variant === "secondary" ? (tone === "bad" ? c.status.bad.text : c.ink) : variant === "danger" ? c.status.bad.on : tone === "acc" ? c.accText : c.ink;
   return (
     <Press
       testID={testID}

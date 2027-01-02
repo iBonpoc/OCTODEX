@@ -39,6 +39,7 @@ import { clientMeasureActions, clientPlaceCtx } from "@/features/client/clientMe
 import { useModulePress } from "@/modules/ModulePlaces";
 import { ClientDetails, ClientEstimates, ClientLog, ClientMoney, ClientOverview, ClientSum, ClientWork, clientStepOf, useClientFacts } from "@/features/client/ClientSections";
 import { TaskSheet, type TaskDraft } from "@/features/tasks/TaskSheet";
+import { ClientFiles } from "@/features/client/ClientFiles";
 import { ClientLine, type ClientLinePanel } from "@/features/client/ClientLine";
 import { lookAfterToggle, lookItems, useClientLook } from "@/features/client/clientLook";
 import { cleanPhone, mailtoHref } from "@/features/contactLinks";
@@ -64,6 +65,7 @@ const SECTION_LABEL: Record<ClientSectionKey, DictKey> = {
   work: "proto.client.sec.work",
   estimates: "cl6.tab.estimates",
   money: "cl6.tab.invoices",
+  files: "c5105.files" as DictKey,
   log: "c5105.history",
 };
 
@@ -258,22 +260,21 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       ? {
           a11y: t("proto.client.createFor", { name: c.name }),
           items: [
-            { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
-            ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
-            ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
+            { key: "property", label: "Адрес", icon: "home2" as const, testID: "client-create-property" },
+            ...(measureNew ? [{ key: "measureNew", label: "Замер", icon: measureNew.icon, testID: "client-measure-new" }] : measureAct && !measureAct.opens ? [{ key: "measure", label: "Замер", icon: measureAct.icon, testID: "client-measure" }] : []),
           ],
         }
       : undefined
     : {
         a11y: t("proto.client.createFor", { name: c.name }),
         items: [
-          ...made.map((i) => ({ key: i.id, label: t(i.label), icon: i.icon, testID: `client-create-${i.id}` })),
-          { key: "task", label: t("task.new"), icon: "check" as const, testID: "client-create-task" },
+          // proto #5151: только новое, существительным, в порядке частоты; «Чертёж» (открыть) — в «Работах»
+          ...made.map((i) => ({ key: i.id, label: i.id === "estimate" ? "Смета" : t(i.label), icon: i.icon, testID: `client-create-${i.id}` })),
+          ...(measureNew ? [{ key: "measureNew", label: "Замер", icon: measureNew.icon, testID: "client-measure-new" }] : measureAct && !measureAct.opens ? [{ key: "measure", label: "Замер", icon: measureAct.icon, testID: "client-measure" }] : []),
+          { key: "task", label: "Задача", icon: "check" as const, testID: "client-create-task" },
           { key: "note", label: t("proto.client.note"), icon: "note" as const, testID: "client-create-note" },
-          { key: "property", label: t("prop.add"), icon: "home2" as const, testID: "client-create-property" },
+          { key: "property", label: "Адрес", icon: "home2" as const, testID: "client-create-property" },
           // #4259: «Замер» left the head's row of icons for «＋» (what is made for the client)
-          ...(measureAct ? [{ key: "measure", label: measureAct.opens ? t(measureAct.labelKey) : t("w2b.client.measure"), icon: measureAct.icon, testID: "client-measure" }] : []),
-          ...(measureNew ? [{ key: "measureNew", label: t(measureNew.labelKey), icon: measureNew.icon, testID: "client-measure-new" }] : []),
         ],
       };
   const onCreate = (k: string) => {
@@ -303,11 +304,10 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
       ? [
           // with tags the tag itself opens them (one action — one place, DS §12.2а)
           ...(tags.length ? [] : [{ key: "tags", label: t("proto.client.tags"), icon: "tag" as const, testID: "client-act-tags" }]),
-          { key: "people", label: t("client.people"), icon: "users" as const, testID: "client-act-people" },
         ]
       : []),
     ...(look === "line" ? [{ key: "history", label: t("line.history"), icon: "history" as const, testID: "client-act-history" }] : []),
-    ...lookItems(look, t, "client"),
+    ...(look === "line" ? lookItems(look, t, "client") : []),
     ...trash.items,
   ];
   const onMore = (k: string) => {
@@ -343,7 +343,6 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     work: office ? r.jobs.length : f.visits.length,
     estimates: r.estimates.length,
     money: r.invoices.length,
-    log: clientHistory(db, c.id, role).length,
   };
   const sections = useMemo(
     () => keys.map((k) => ({ key: k, label: k === "work" && !office ? t("jobs.visits") : t(SECTION_LABEL[k]), count: counts[k] })),
@@ -355,11 +354,13 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
     look === "line" ? (
       <ClientLine c={c} f={f} panel={panel} onPanel={setPanel} onRoute={route} />
     ) : current === "work" ? (
-      <ClientWork c={c} f={f} />
+      <ClientWork c={c} f={f} measure={measureAct?.opens ? { label: "Замер", icon: measureAct.icon, onPress: () => measure.press(measureAct) } : undefined} />
     ) : current === "estimates" ? (
       <ClientEstimates f={f} />
     ) : current === "money" ? (
       <ClientMoney c={c} f={f} />
+    ) : current === "files" ? (
+      <ClientFiles c={c} embedded />
     ) : current === "log" ? (
       <ClientLog c={c} f={f} />
     ) : (
@@ -422,7 +423,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           status: { name: chip.s, label: statusWord, menu: { title: t("client.statusTitle"), items: statusItems } },
           open: info,
           onToggle: setInfo,
-          detailsSheet: { title: t("c5105.contacts"), onExited: infoGone },
+          detailsSheet: { title: t("proto.client.contacts"), onExited: infoGone },
           details: (
             <ClientDetails
               c={c}
@@ -430,6 +431,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
               onCall={(p) => leaveInfo(() => callDone(p))}
               onSms={(p) => leaveInfo(() => sms(p))}
               onRoute={route}
+              onEditPeople={office ? () => leaveInfo(() => { backToInfo.current = true; setSheet("people"); }) : undefined}
               onOpen={(href) => leaveInfo(() => router.push(href))}
               // the tech has no «＋» here (his address — «＋» of the header, #4503)
               onAdd={office ? (what) => leaveInfo(() => { backToInfo.current = true; setAddFocus(what); setSheet("people"); }) : undefined}
@@ -438,7 +440,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
           ),
           // #4259: one «⌄» on every object — the same panel in place and over the page (no separate contacts strip)
           // «⌄» says what it opens (the founder 21.11: «стрелочка вниз возле имени — не понимаю, что делает»)
-          labels: { expand: t("c5105.contacts"), collapse: t("c5105.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
+          labels: { expand: t("proto.client.contacts"), collapse: t("c5105.contactsHide"), more: (n) => t("cw4.moreTags", { n }) },
         }}
         // the contact row stays in the line look too (crm review PR5: the call is one tap in both looks)
         contact={barOn ? undefined : contact}
@@ -446,7 +448,7 @@ export function ClientObject({ c, section, onSection, back }: { c: Customer; sec
         // #5124 / #5105: under the name one line — the tag, then «2 работы · 2 адреса» in grey
         statusLine
         factsLead={tagLead ?? null}
-        subtitle={[lateCalls, r.jobs.length ? tn("c5105.jobsN" as never, r.jobs.length, { n: r.jobs.length }) : null, r.properties.length ? tn("c5105.addrN" as never, r.properties.length, { n: r.properties.length }) : null].filter(Boolean).join(" · ")}
+        subtitle={lateCalls ?? ""}
         // #5124 (founder 23.12): «Изменить» is the pencil of the top bar, left of «⋯» — no row of its own
         edit={office ? { icon: "pencil", a11y: t("ue.edit"), onPress: () => router.push(`/client/edit?id=${c.id}`), testID: "client-act-edit" } : undefined}
         // the line look: no «Сейчас» card — its job is a row of «Идут» (two answers about one job, design review); the money is a line

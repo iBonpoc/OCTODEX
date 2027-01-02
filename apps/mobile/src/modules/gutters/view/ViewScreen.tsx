@@ -43,6 +43,9 @@ import { addToLabel, autoStepDecide, autoStepStart, joinedSaid, type AutoStepSta
 import { estimateHref } from "./exitStep";
 import { estimateFromDrawing } from "./estimateInput";
 import { estimateView } from "@/features/estimateStatus";
+import { estimateRow } from "@/features/recordRows";
+import { estimateSum } from "@/features/estimate/sumText";
+import { useRowWords } from "@/features/client/ClientSections";
 import { CardHead } from "./CardHead";
 import { MeasurementObject } from "./MeasurementObject";
 import { GroupRow, ListGroup } from "@/ui/groupedList";
@@ -105,7 +108,7 @@ export default function ViewScreen() {
  * «Обновить из замера» came with estimate=1: asked once (a press writes); `from` — "draw": «Править чертёж» goes back to that canvas.
  */
 /** the sections of the measurement's own screen (spec 67 §8.9 п.3) */
-export type MSection = "overview" | "photos" | "estimates" | "history";
+export type MSection = "overview" | "files" | "history";
 
 /** a link made in the sheet, said by the card (review K1 #3186 №3) */
 type LinkDone = { undo: GuardedUndo | null; who: string };
@@ -113,6 +116,7 @@ type LinkDone = { undo: GuardedUndo | null; who: string };
 export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGone, panel, route }: { mid: string; estimate?: boolean; from?: string; /** #3247: opened from a job — «Документы бригады» at once (the drawing, the cut G-1, the shop drawings G-2) */ crew?: boolean; /** the measurement was deleted from its card */ onGone: () => void; /** in the 1280 panel beside «Замеры»: one column */ panel?: boolean; /** its own screen (#2995): the object frame — the name, the row of actions, the one step, «⋯» */ route?: { back: () => void } }) {
   const store = useStore();
   const { device } = useDevice();
+  const rowWords = useRowWords();
   const cols = device !== "phone" && !panel;
   /** its own screen (#2995): the head, the step and the actions are the object frame's, not the body's */
   const obj = !!route;
@@ -542,7 +546,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {/* 820 / 1280 on its own page: two columns — the sheet and the action on the left, the documents, the photos and
             the rest on the right (П25.3 Б); a phone and the 1280 panel — one column, the same order */}
         <View style={cols ? { flexDirection: "row", alignItems: "flex-start", gap: space[4] } : { gap: space[4] }}>
-        <View style={{ gap: space[4], ...(cols ? { flex: 1, minWidth: 0 } : {}) }}>
+        <View style={{ gap: space[4], ...(cols ? { flex: 1, minWidth: 0 } : {}), ...(obj && section !== "overview" ? { display: "none" as const } : {}) }}>
         {on("overview") ? (<>
         {/* came by a link to make / update the estimate: the question on top, above the content (DS Б9) — a press writes */}
         {ask && (action.kind === "make" || action.kind === "update") ? (
@@ -564,10 +568,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {!obj ? priceTop : null}
         {/* #4331 (founder 13.12, #4308 А1: «если у позиции нет цены — предупреждение и решение, что с ними делать»): what the estimate
             will be, first — a whole sum by the company's prices; lines without a price — no sum (it would mislead), «Назначить цены» */}
-        {money$ && preview ? (
+        {obj && money$ && estimates.length ? (
+          <ListGroup separate testID="view-estimates">
+            {estimates.map((e) => (
+              <GroupRow key={e.id} testID={`view-estimate-${e.id}`} {...estimateRow(e, estimateSum(e, moneyWholeText, t), { status: estimateView(e).s, label: t(estimateView(e).l) }, rowWords)} subtitle={undefined} onPress={() => router.push(`/estimate/${e.id}` as Href)} />
+            ))}
+          </ListGroup>
+        ) : null}
+        {money$ && preview && !(obj && estimates.length) ? (
           <Card style={{ gap: space[1] }}>
             <View testID="view-total" style={{ gap: space[1] }}>
-              <T v="caption" tone="mut">{t(samples.length ? "mod.gutters.view.sumBySamples" : "mod.gutters.view.sumByPrices")}</T>
+              <T v="caption" tone="mut">{obj ? (samples.length ? "Выйдет по ценам-образцам" : "Выйдет по вашим ценам") : t(samples.length ? "mod.gutters.view.sumBySamples" : "mod.gutters.view.sumByPrices")}</T>
               {preview.open ? (
                 <View testID="view-total-open"><T v="body">{t("est.open.sum")}</T></View>
               ) : shown!.kind === "sum" && !shown!.noPrice ? (
@@ -588,7 +599,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
 
         {/* the main action by the state (#699) and «Править чертёж» — one main and one secondary in a row; where to go next — rows «›»
             (#3065, founder #3064: «никаких столбиков кнопок») */}
-        <View style={{ gap: space[2] }}>
+        {obj ? null : <View style={{ gap: space[2] }}>
           {/* what comes next once it is linked (#2990): whose it is now, an estimate they already have without this drawing */}
           {!obj && linkedTo ? (
             <View testID="view-next" style={{ gap: space[1] }}>
@@ -602,10 +613,10 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               on its own card the step and the pencil stand in «Сейчас» (#3182, #3183) — here «Править чертёж» only without a step */}
           {panelMain ? (
             <ButtonPair main={panelMain.props} second={{ label: t("mod.gutters.view.edit"), icon: "pencil", onPress: edit }} ids={{ main: panelMain.id, second: "view-edit" }} />
-          ) : !obj || !money$ || !["needLead", "make", "update", "open"].includes(action.kind) ? (
+          ) : !obj ? (
             <View testID="view-edit" style={{ alignItems: "flex-start" }}><Button label={t("mod.gutters.view.edit")} icon="pencil" variant="secondary" onPress={edit} /></View>
           ) : null}
-          {action.kind === "update" ? (
+          {!obj && action.kind === "update" ? (
             <View testID="view-stale"><T v="caption" tone="mut">{t("mod.gutters.view.stale")}</T></View>
           ) : null}
           {!obj && ((money$ && other && action.kind === "make") || linkedTo) ? (
@@ -618,7 +629,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
               ) : null}
             </ListGroup>
           ) : null}
-        </View>
+        </View>}
         </>) : null}
         </View>
         <View style={{ gap: space[4], ...(cols ? { flex: 1, minWidth: 0 } : {}) }}>
@@ -630,35 +641,17 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
             until the job's card has them (#2729) */}
         {/* #4795 (founder 19.12: «Открыл сметы там её нет»): the tab with no estimate says why (DS §13.2, rule 33) — the step itself is «Сейчас»
             on this same screen, never a second button here (rule 34) */}
-        {obj && section === "estimates" && !estimates.length ? (
-          <View testID="view-estimates-none"><Empty icon="invoice" title={t("mod.gutters.view.estNone")} hint={estNoneWhy} /></View>
-        ) : null}
-        {on("estimates") && drawing.runs.length ? (
+        {on("files") && drawing.runs.length ? (
           <View testID="view-docs">
-          <Card style={{ gap: space[1] }}>
-            <T v="heading" w="semibold">{clientEst ? t("mod.gutters.card.attached", { n: clientEst.number ?? "" }) : t("mod.gutters.card.docs")}</T>
-            {clientEst ? (
-              <View testID="view-doc-estimate">
-                <ListRow title={t("mod.gutters.card.estRow", { n: clientEst.number ?? "" })} left={<Icon name="invoice" />} chevron onPress={() => router.push(`/estimate/${clientEst.id}` as Href)} />
-              </View>
-            ) : null}
-            <DocRow
-              id="client"
-              icon="pencil"
-              title={t("mod.gutters.card.docDrawing")}
-              sub={clientEst ? t("mod.gutters.card.docDrawingEst", { n: clientEst.number ?? "", lang: clientLang.toUpperCase() }) : t("mod.gutters.card.docDrawingSub", { lang: clientLang.toUpperCase() })}
-              openTestID="view-pdf-client"
-              onOpen={() => pdf("client")}
-              onSend={() => pdf("client", "send")}
-            />
-            {money$ ? (
-              <DocRow id="shop-order" icon="box" title={t("mod.gutters.shop.docOrder")} sub={t("mod.gutters.shop.docOrderSub")} openTestID="view-pdf-shop-order" onOpen={() => order()} onSend={() => order("send")} />
-            ) : null}
-          </Card>
+          <ListGroup separate title={t("mod.gutters.card.docs")}>
+            <GroupRow testID="view-pdf-client" lead={{ icon: "ruler" }} title="Чертёж для клиента" subtitle={`PDF · без цен · ${clientLang.toUpperCase()}`} chevron onPress={() => pdf("client")} />
+            {money$ ? <GroupRow testID="view-pdf-shop-order" lead={{ icon: "box" }} title={t("mod.gutters.shop.docOrder")} subtitle="PDF · поставщику · EN" chevron onPress={() => order()} /> : null}
+            <GroupRow testID="view-pdf-crew" lead={{ icon: "crew" }} title="Раскрой для бригады" subtitle={`PDF · деталей: ${spec.parts.length}`} chevron onPress={() => pdf("crew")} />
+          </ListGroup>
           </View>
         ) : null}
 
-        {on("photos") ? (
+        {on("files") ? (
         <View testID="view-photos">
           <MeasurePhotos framed measurementId={m.id} testID="view-photo-strip" readOnly={!moduleActive(store.db.company, KEY)} />
         </View>
@@ -666,10 +659,13 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         {/* «История» (#3028): what happened to the drawing and its estimates, newest first */}
         {obj && section === "history" ? (
           <View testID="view-history">
-            <ListGroup>
+            <ListGroup separate>
               {[
-                ...(m.updatedAt ? [{ key: "drawn", icon: "pencil" as const, title: t("mod.gutters.hist.drawn"), at: m.updatedAt }] : []),
-                ...estimates.map((e) => ({ key: e.id, icon: "invoice" as const, title: t("mod.gutters.hist.est", { n: e.number ?? "", state: t(estimateView(e).l) }), at: e.sentAt ?? "" })),
+                ...(m.updatedAt ? [{ key: "drawn", icon: "pencil" as const, title: "Чертёж изменён", at: m.updatedAt }] : []),
+                ...estimates.flatMap((e) => [
+                  ...(e.sentAt ? [{ key: `${e.id}-sent`, icon: "send" as const, title: `Смета ${e.number ?? ""} отправлена`, at: e.sentAt }] : []),
+                  ...(e.approvedAt ? [{ key: `${e.id}-ok`, icon: "signature" as const, title: `Смета ${e.number ?? ""} подписана`, at: e.approvedAt }] : []),
+                ]),
               ].sort((a, b) => b.at.localeCompare(a.at)).map((x) => (
                 <GroupRow key={x.key} compact lead={{ icon: x.icon }} title={x.title} subtitle={x.at ? day(x.at) : undefined} testID={`view-hist-${x.key}`} />
               ))}
@@ -679,7 +675,14 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
 
         {/* the drawing — folded to one line (#4331, founder: «предпросмотр в развёрнутом виде, должен сворачиваться»); open — the sheet
             whole, to look at only: no gestures, nothing to tap. #4925 (review): above «Что на доме» — the drawing first, then what is on it (DS §8.14) */}
-        {drawing.runs.length ? (
+        {obj && on("overview") && drawing.runs.length ? (
+          <ListGroup separate>
+            <FoldRow testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} qty={drawing.runs.some((r) => r.byPhoto) ? "Длины по фото, примерно" : undefined} open={drawingOpen} onToggle={() => setDrawingOpen((o) => !o)}>
+              <View testID="view-drawing" pointerEvents="none" onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>{sheet ? <DocSheet sheet={sheet} testID="view-svg" /> : null}</View>
+            </FoldRow>
+          </ListGroup>
+        ) : null}
+        {!obj && drawing.runs.length ? (
           <View style={{ gap: space[1] }}>
             <Collapsible testID="view-drawing-fold" title={t("mod.gutters.view.drawingFold")} open={drawingOpen} onToggle={setDrawingOpen}>
               {/* the sheet is built for the width it gets (measured once open) */}
@@ -727,7 +730,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
         ) : null}
 
         {/* the estimates of this measurement (#707): compact cards */}
-        {on("estimates") && money$ && estimates.length ? (
+        {!obj && money$ && estimates.length ? (
           <View testID="view-estimates" style={{ gap: space[2] }}>
             <T v="heading" w="semibold">{t("mod.gutters.view.estimates")}</T>
             <CardList>
@@ -774,17 +777,24 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     : action.kind === "update" ? t("mod.gutters.now.update")
     : action.kind === "open" ? t(action.signed ? "mod.gutters.now.signed" : "mod.gutters.now.open")
     : t("mod.gutters.view.empty");
-  const nowCard = <NowCard testID="view-now" kicker={t("proto.client.now")} title={reason} main={main} icon={pencil} />;
-  const topBanner = priceTop;
-  const now = topBanner ? <>{nowCard}{topBanner}</> : nowCard;
+  void reason; void pencil;
+  const ready = action.kind === "open" && clientEst && estimateView(clientEst).d ? clientEst : undefined;
+  const step = !drawing.runs.length ? { label: "Начертить", onPress: edit, testID: "view-edit-main", hint: "Чертежа ещё нет", tone: "info" as const }
+    : !money$ ? undefined
+    : action.kind === "needLead" ? { label: "Выбрать клиента", onPress: () => setLinkOpen(true), testID: "view-action-link", hint: "Без клиента сметы не сделать", tone: "info" as const }
+    : action.kind === "make" ? { label: joinTo ? addToLabel(t, joinTo.number) : "Сделать смету", onPress: () => doEstimate(), testID: "view-action-make", hint: other ? `${other.number ?? "Смета"} — без этого чертежа` : "Чертёж готов", tone: "info" as const }
+    : action.kind === "update" ? { label: "Обновить смету", onPress: () => doEstimate(), testID: "view-action-update", hint: "Чертёж изменён после сметы", tone: "warn" as const }
+    : ready ? { label: "Отправить смету", onPress: () => router.push(`/estimate/${ready.id}?send=1` as Href), testID: "view-action-send", hint: hints.length ? "Сначала проверьте чертёж" : "Смета ещё не отправлена", tone: hints.length ? "warn" as const : "info" as const }
+    : undefined;
+  void main;
+  const now = priceTop;
   const sections = [
     { key: "overview" as const, label: t("mod.gutters.sec.overview") },
-    { key: "photos" as const, label: t("mod.gutters.sec.photos") },
-    { key: "estimates" as const, label: t("mod.gutters.sec.estimates"), ...(estimates.length ? { count: estimates.length } : {}) },
+    { key: "files" as const, label: "Файлы" },
     { key: "history" as const, label: t("mod.gutters.sec.history") },
   ];
   return (
-    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} extra={extra} sections={sections} section={section} onSection={setSection}>
+    <MeasurementObject m={m} drawn={drawing.runs.length > 0} back={route.back} onGone={onGone} onEdit={edit} onCrewDocs={drawing.runs.length ? () => setCrewDocs(true) : undefined} now={now} step={step} extra={extra} sections={sections} section={section} onSection={setSection}>
       {content}
     </MeasurementObject>
   );

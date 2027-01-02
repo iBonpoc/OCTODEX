@@ -113,15 +113,15 @@ export function clientCurrent(step: NextStep | null, estimates: Estimate[], jobs
  * The client's sections (#5105, founder 23.12: one template for the six cards): Обзор · Работы · Сметы · Счета · История — five, one
  * strip. «Выезды» are inside «Работы» (and the nearest in «Обзор»), «Объекты» are «Адреса» of «Обзор», «Журнал» is «История».
  */
-export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "log";
+export type ClientSectionKey = "overview" | "work" | "estimates" | "money" | "files" | "log";
 
 /**
  * The sections a role sees: the tech — Обзор · Выезды · История (no money, no estimates, canSeeClientMoney); the office and sales —
  * Обзор · Работы · Сметы · (Счета, once there is money: an invoice, a payment, an advance or something left to bill) · История.
  */
 export function clientSectionKeys(role: Role, hasMoney: boolean): ClientSectionKey[] {
-  if (role === "tech") return ["overview", "work", "log"];
-  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "log"];
+  if (role === "tech") return ["overview", "work", "files", "log"];
+  return ["overview", "work", "estimates", ...(hasMoney ? (["money"] as const) : []), "files", "log"];
 }
 
 /** An address of before (`?tab=` / `?s=` of the 11 and of the 7 sections) opens the section that holds it now. */
@@ -138,6 +138,8 @@ export function clientSectionOf(v: unknown): ClientSectionKey {
     case "invoices":
     case "billing":
       return "money";
+    case "files":
+      return "files";
     case "log":
     case "history":
     case "notes":

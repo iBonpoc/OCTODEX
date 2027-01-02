@@ -74,7 +74,7 @@ import {
 import { Button, StatusChip } from "@/ui/controls";
 import { NumberTrio } from "@/ui/figures";
 import { HeadSummary } from "@/ui/headSummary";
-import { estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
+import { rowAddress, estimateRow, invoiceRow, jobRow, visitRow, type RowWords } from "@/features/recordRows";
 import { hasApprovedChangeOrder } from "@/features/changeOrder/changeOrderSheetRule";
 import { creditAside, moneyBack } from "@/features/contractKind";
 import { useDayWord } from "@/features/useDayWord";
@@ -154,6 +154,14 @@ function useWhen() {
 
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
+/** proto #5151: строка без того, что уже сказано заголовком группы (название работы, адрес) */
+function shortRow<R extends { subtitle?: string; lines?: { text: string }[] }>(row: R, said: (string | undefined)[]): R {
+  const drop = (x?: string) => !!x && said.some((w) => !!w && w === x);
+  const rest = [...(row.subtitle && !drop(row.subtitle) ? [row.subtitle] : []), ...(row.lines ?? []).filter((l) => !drop(l.text)).map((l) => l)];
+  const [first, ...lines] = rest;
+  return { ...row, subtitle: typeof first === "string" ? first : first?.text, lines: lines as never };
+}
+
 /* ============================== Обзор ============================== */
 
 export function ClientOverview({ c, f, onSection, onRoute, places }: {
@@ -184,6 +192,8 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
   // what moves with the client and has no row elsewhere on this page: the estimates with him and the drafts (#5570), a lead just come
   const open = clientOpenEstimates(r.estimates);
   const lead = f.now?.kind === "lead" ? f.now.lead : undefined;
+  const pinned = db.notes.filter((n) => n.pinned && (n.visibility === "team" || n.authorId === db.me) && ((n.subjectType === "customer" && n.subjectId === c.id) || (n.subjectType === "lead" && r.leadIds.includes(n.subjectId)))).slice(0, 2);
+  const [taskEdit, setTaskEdit] = useState<TaskDraft | null>(null);
   const openTasks = r.tasks.filter((x) => !x.doneAt);
   const toggleTask = (x: (typeof openTasks)[number]) => {
     const res = store.saveTask({ ...x, doneAt: x.doneAt ? undefined : new Date().toISOString() });
@@ -204,6 +214,11 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
   return (
     <View style={{ gap: space[4] }} testID="client-overview">
       {plate}
+      <ListGroup separate testID="client-pinned">
+        {pinned.map((x) => (
+          <GroupRow key={x.id} testID={`client-pinned-${x.id}`} lead={{ icon: "pushpin" }} title={x.body} wrap onPress={() => onSection("log")} />
+        ))}
+      </ListGroup>
       {/* #3060: every record is its own frame (#3017, #3022) */}
       <GroupedList testID="client-top">
         <ListGroup separate title={t("today.attention")} testID="client-need-step">
@@ -242,7 +257,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
         </ListGroup>
       </GroupedList>
       <ClientDupCards c={c} />
-      {debt ? (
+      {debt && places ? (
         <GroupedList>
           <ListGroup separate title={t("c3400.debtTotal", { sum: cashOr(debt.totalHidden, debt.totalCents, debt.totalCents < 100 ? money : moneyWhole) })} testID="client-debt">
             {debt.rows.map(({ invoice: inv, owesCents, hidden }) => {
@@ -284,7 +299,7 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
             />
           ))}
         </ListGroup>
-        {places ? <ListGroup separate title={t("proto.client.addresses")} testID="client-places">
+        {r.properties.length ? <ListGroup separate title={t("proto.client.addresses")} testID="client-places">
           {r.properties.map((p) => (
             <GroupRow
               key={p.id}
@@ -292,32 +307,36 @@ export function ClientOverview({ c, f, onSection, onRoute, places }: {
               lead={{ icon: "home2" }}
               title={propertyTitle(p) || t("lead.noAddress")}
               subtitle={[p.label, propertySub(p)].filter(Boolean).join(" · ") || undefined}
-              // the street may take 2 lines beside the route button (an address is never cut)
               wrap
+              lines={[
+                ...(p.gateCode ? [{ text: canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater"), wrap: true }] : []),
+                ...(p.accessNotes?.trim() ? [{ text: `${t("proto.client.access")} · ${p.accessNotes.trim()}`, wrap: true }] : []),
+              ]}
               actions={propertyMapQuery(p) ? [{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, onPress: () => onRoute(p), testID: `client-property-route-${p.id}` }] : undefined}
               onPress={() => router.push(`/property/${p.id}`)}
             />
           ))}
-          {addProperty ? <GroupRow testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={addProperty} /> : null}
+          {places && addProperty ? <GroupRow testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={addProperty} /> : null}
         </ListGroup> : null}
-        <ListGroup separate title={t("ov3061.tasks")} count={openTasks.length > 2 ? openTasks.length : undefined} testID="client-tasks">
-          {openTasks.slice(0, 2).map((x) => (
+        <ListGroup separate title={t("ov3061.tasks")} testID="client-tasks">
+          {openTasks.map((x) => (
             <GroupRow
               key={x.id}
               testID={`client-ov-task-${x.id}`}
               lead={{ done: !!x.doneAt, onToggle: () => toggleTask(x), label: x.title, testID: `client-task-done-${x.id}` }}
               title={x.title}
               subtitle={x.dueAt ? when(x.dueAt) : undefined}
-              onPress={() => onSection("log")}
+              onPress={() => setTaskEdit(x)}
             />
           ))}
         </ListGroup>
         <ListGroup separate title={t("proto.client.lastTalk")} all={{ label: t("ov3061.all"), onPress: () => onSection("log"), testID: "client-log-all" }} testID="client-last-talk">
-          {f.talks.slice(0, 2).map((h) => (
+          {f.talks.slice(0, 1).map((h) => (
             <GroupRow key={h.id} lead={{ icon: h.icon }} title={t(h.title)} subtitle={[ago(h.at), h.detail].filter(Boolean).join(" · ")} />
           ))}
         </ListGroup>
       </GroupedList>
+      <TaskSheet value={taskEdit} onClose={() => setTaskEdit(null)} />
       <PropertySheet value={newProp} onClose={() => setNewProp(null)} />
     </View>
   );
@@ -339,57 +358,25 @@ function jobVisitLine(visits: Visit[], j: Job, t: (k: DictKey, p?: Record<string
   return t("proto.client.visitOf", { n: Math.min(doneN + 1, mine.length), m: mine.length });
 }
 
-/**
- * #5105 «Сумма одной карточкой»: what is left to collect of the job going now (the same figures as «Сейчас» had: the engine's
- * contract statement, whole dollars that add up), with «Смета» and «Оплачено» beside it; no such job — the debt («К оплате»).
- * `main` — the one step on 820/1280 (on a phone it is the bottom bar). The tech sees no money: only the step.
- */
-export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; /** 820/1280: no bottom bar says it */ showOverdue?: boolean }) {
+/** proto #5151: деньги клиента один раз — долг, иначе невыставленное, иначе оплаченное; открывает то, что считает */
+export function ClientSum({ f, main, showOverdue }: { f: ClientFacts; main?: MainAction; showOverdue?: boolean }) {
   const { t, money, moneyWhole: whole } = useI18n();
-  // #5105: nothing paid / left is «$0», not «$0.00» (less than a dollar still keeps its cents, rule 31)
-  const moneyWhole = (cents: number) => (cents === 0 ? "$0" : whole(cents));
-  const { db, r, office, now: n } = f;
+  const m = (cents: number) => (cents > 0 && cents < 100 ? money : whole)(cents);
+  const { db, r, office } = f;
   const step = main ? { label: main.label, onPress: main.onPress, testID: main.testID ?? "client-next", outline: main.outline } : undefined;
-  let label: string | undefined, figure: string | undefined, aside: string[] | undefined, note: string | undefined;
-  const job = n?.kind === "working" || n?.kind === "scheduled" ? n.job : undefined;
-  const exact = office && job && !foreignJob(db, job.id) ? jobFigures(job, { ...db, invoices: r.invoices }) : null;
-  const x = exact ? wholeFigures(exact, moneyBack({ ...db, invoices: r.invoices }, job!)) : null;
-  const nameOf = (j: Job) => r.estimates.find((e) => e.id === j.estimateId)?.title || j.title || j.number || "";
-  // what the client is owed by the job's credit notes: said whether the card shows the job's figure or the debt (#5093, #5122)
-  const owedWords = () => {
-    const owed = x ? owedByJob({ ...db, invoices: r.invoices }, job!) : null;
-    return owed && owed.cents > 0 ? `${t(owed.word)} ${(x!.exact ? money : moneyWhole)(owed.cents)}` : undefined;
-  };
-  // the card opens the job it speaks of
-  let opens: Job | undefined;
-  if (x && !(x.remaining === 0 && f.m.owesCents > 0)) {
-    // the job is named: the figure is this job's, not the client's whole debt
-    opens = job;
-    label = t("c5105.left", { job: nameOf(job!) });
-    // whole dollars that add up (#3631); to the cent when they cannot say it (#5093)
-    const m = x.exact ? money : moneyWhole;
-    figure = m(x.remaining);
-    const contract = hasApprovedChangeOrder(db, job!.id)
-      ? `${t("chg.estimatePlus")} ${m(x.contract)}`
-      : t(r.estimates.some((e) => e.id === job!.estimateId) ? "c5105.estimate" : "c5105.total", { sum: m(x.contract) });
-    // #5093: with a credit — the sum − paid − credit = left; what the client is owed — a line under the figures
-    aside = [contract, t("c5105.paid", { sum: m(x.paid) }), ...creditAside({ ...db, invoices: r.invoices }, job!, x.credit, t, m)];
-    note = owedWords();
-  } else if (office && f.m.owesCents > 0) {
-    const jobId = dueJobOf(unpaidInvoices(r.invoices).map((u) => u.invoice));
-    opens = r.jobs.find((j) => j.id === jobId);
-    label = opens ? t("c5105.dueJob", { job: nameOf(opens) }) : t("c5105.due");
-    // the same rule as «Долг всего»: a deal whose sums this person does not see — «—»
-    const hidden = !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
-    figure = cashOr(hidden, f.m.owesCents, f.m.owesCents < 100 ? money : moneyWhole);
-    note = owedWords();
-  }
-  const late = showOverdue && office && f.overdue && figure ? f.overdue : null;
-  const lateWord = late ? t("card.sign.overdueDays", { d: late.days }) : undefined;
-  const lateInvoice = late ? unpaidInvoices(r.invoices)[0]?.invoice : undefined;
-  const jobId = opens?.id;
-  const open = jobId ? { onPress: () => router.push(`/job/${jobId}`), testID: "client-sum-open" } : undefined;
-  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} row={lateWord && lateInvoice ? { label: lateWord, tone: "bad", onPress: () => router.push(`/invoice/${lateInvoice.id}`), testID: "client-sum-overdue" } : null} />;
+  const owes = office ? f.m.owesCents : 0, toBill = f.toBillCents, paid = office ? f.m.paidTotalCents : 0;
+  const hidden = !!clientDebt(r.invoices, undefined, (i) => foreignJob(db, i.jobId))?.totalHidden;
+  const unpaid = unpaidInvoices(r.invoices).map((u) => u.invoice);
+  const live = r.jobs.filter((j) => j.status !== "done" && !j.cancelledAt);
+  const one = owes > 0 && unpaid.length === 1 ? unpaid[0]! : undefined;
+  const job = !owes && toBill > 0 && live.length === 1 ? live[0]! : undefined;
+  const label = owes > 0 ? "Долг" : toBill > 0 ? "Ещё не выставлено" : paid > 0 ? "Оплачено всего" : undefined;
+  const figure = owes > 0 ? cashOr(hidden, owes, m) : toBill > 0 ? m(toBill) : paid > 0 ? m(paid) : undefined;
+  const aside = [owes > 0 && toBill > 0 ? `Не выставлено ${m(toBill)}` : null, (owes > 0 || toBill > 0) && paid > 0 ? `Оплачено ${m(paid)}` : null].filter(Boolean) as string[];
+  const note = one ? [one.number, findJob(db, one.jobId)?.title].filter(Boolean).join(" · ") : owes > 0 ? `Счетов без оплаты: ${unpaid.length}` : job ? r.estimates.find((e) => e.id === job.estimateId)?.title || job.title : undefined;
+  const open = one ? { onPress: () => router.push(`/invoice/${one.id}`), testID: "client-sum-open" } : job ? { onPress: () => router.push(`/job/${job.id}`), testID: "client-sum-open" } : undefined;
+  const late = showOverdue && office && f.overdue && figure ? t("card.sign.overdueDays", { d: f.overdue.days }) : undefined;
+  return <HeadSummary testID="client-sum" label={label} figure={figure} aside={aside} note={note} open={open} main={step} row={late && unpaid[0] ? { label: late, tone: "bad", onPress: () => router.push(`/invoice/${unpaid[0]!.id}`), testID: "client-sum-late" } : undefined} />;
 }
 
 /* ============================== Работы ============================== */
@@ -400,11 +387,11 @@ export function useClientVisitRow(f: ClientFacts) {
   const { t } = useI18n();
   const words = useRowWords();
   const { db } = f;
-  return (v: Visit, testID = `client-visit-${v.id}`, step = false) => (
+  return (v: Visit, testID = `client-visit-${v.id}`, step = false, inJob = false) => (
     <GroupRow
       key={v.id}
       testID={testID}
-      {...visitRow(db, v, words)}
+      {...(inJob ? shortRow(visitRow(db, v, words), [findJob(db, v.jobId)?.title, rowAddress(db.properties.find((p) => p.id === visitPropertyId(db, v)))]) : visitRow(db, v, words))}
       // a missed visit's one step (DS §5.5): «Перенести» opens the visit, whose main step it is; only who can plan moves a visit
       verb={step && canPlan([f.role]) && canReschedule(v) ? { label: t("vw.reschedule"), onPress: () => router.push(`/visit/${v.id}`), testID: `${testID}-reschedule` } : undefined}
       onPress={() => router.push(`/visit/${v.id}`)}
@@ -446,7 +433,7 @@ export function ClientVisits({ f }: { f: ClientFacts }) {
   );
 }
 
-export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
+export function ClientWork({ c, f, measure }: { c: Customer; f: ClientFacts; measure?: { label: string; icon: string; onPress: () => void } }) {
   const { t, day, moneyWhole } = useI18n();
   const words = useRowWords();
   const { db, r, office } = f;
@@ -470,7 +457,7 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
     <GroupRow
       key={j.id}
       testID={`client-job-${j.id}`}
-      {...jobRow(db, j, f.visits.filter((v) => v.jobId === j.id), office ? jobSum(db, j, moneyWhole, t("c3072.noPrice")) : undefined, words)}
+      {...shortRow(jobRow(db, j, f.visits.filter((v) => v.jobId === j.id), office ? jobSum(db, j, moneyWhole, t("c3072.noPrice")) : undefined, words), liveIds.has(j.id) ? [j.title] : [])}
       valueMark={!foreignJob(db, j.id) && !j.amountCents}
       onPress={() => router.push(`/job/${j.id}`)}
     />
@@ -487,10 +474,15 @@ export function ClientWork({ c, f }: { c: Customer; f: ClientFacts }) {
         {live.map((j) => (
           <ListGroup separate key={j.id} title={j.title || j.number || t("cc.kind.job")} testID={`client-work-job-${j.id}`}>
             {jobLine(j)}
-            {rest.filter((v) => v.jobId === j.id).sort(openFirst).map((v) => visitRowOf(v))}
+            {rest.filter((v) => v.jobId === j.id).sort(openFirst).map((v) => visitRowOf(v, undefined, false, true))}
             {planner ? <GroupRow testID={`client-visit-plan-${j.id}`} lead={{ icon: "plus" }} title={t("c5105.addVisit")} onPress={() => router.push(`/job/schedule?jobId=${j.id}` as Href)} /> : null}
           </ListGroup>
         ))}
+        {measure ? (
+          <ListGroup separate title="Замеры" testID="client-measures">
+            <GroupRow testID="client-measure-open" lead={{ icon: measure.icon as never }} title={measure.label} subtitle={r.properties[0] ? propertyTitle(r.properties[0]) : undefined} chevron onPress={measure.onPress} />
+          </ListGroup>
+        ) : null}
         <ListGroup separate title={t("c5105.noJob")} testID="client-visits-ahead">
           {loose.map((v) => visitRowOf(v))}
         </ListGroup>
@@ -554,15 +546,6 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
   const voided = (db.voidInvoices ?? []).filter((i) => i.customerId === c.id);
   return (
     <View style={{ gap: space[4] }} testID="client-money">
-      {/* v2 «тройка цифр»: Долг · Ещё выставить · Оплачено (the advance is its own block below) */}
-      <NumberTrio
-        testID="client-money-figures"
-        items={[
-          { value: moneyWhole(f.m.owesCents), label: f.overdue ? `${t("w2b.client.debt")} · ${t("card.sign.overdueDays", { d: f.overdue.days })}` : t("w2b.client.debt") },
-          { value: moneyWhole(f.toBillCents), label: t("proto.client.tile.toBill") },
-          { value: moneyWhole(f.m.paidTotalCents), label: t("proto.client.tile.paid") },
-        ]}
-      />
       <GroupedList>
         {/* #3867 (spec 82 §15.7): «Переплата клиента $X · N дн.» — the client's credit notes, the open ones first (the office's) */}
         <ListGroup separate title={t("cn.listTitle")} testID="client-credit-notes">
@@ -596,7 +579,7 @@ export function ClientMoney({ c, f }: { c: Customer; f: ClientFacts }) {
             );
           })}
         </ListGroup>
-        <ListGroup separate title={t("client.receipts")} testID="client-receipts">
+        <ListGroup separate title="Оплаты" testID="client-receipts">
           {[...r.receipts].sort((a, b) => b.at.localeCompare(a.at)).map((p) => (
             <GroupRow
               key={p.id}
@@ -753,7 +736,7 @@ function PlaceCard({ p, n, f, onRoute, onCall, onSms }: { p: Property; n: number
  */
 export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
   const store = useStore();
-  const { t, money, day } = useI18n();
+  const { t, moneyWhole, day } = useI18n();
   const toast = useToast();
   const ago = useAgo();
   const { db, r, office } = f;
@@ -778,30 +761,6 @@ export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
         <NotesBlock subjectType="customer" subjectId={c.id} extraSubjects={r.leadIds.map((id) => ({ type: "lead" as const, id }))} />
       </View>
       <GroupedList testID="client-feed">
-        {/* #3076 (crm-reviewer): over the feed — a long history never hides it */}
-        {/* #3085: always there — the way to «＋» even before the first photo; the number only when there is one */}
-        <ListGroup separate>
-          <GroupRow lead={{ icon: "image" }} title={t("c3076.title")} value={files ? String(files) : undefined} chevron onPress={() => router.push(`/client/files/${c.id}`)} testID="client-files-row" />
-        </ListGroup>
-        <ListGroup
-          separate
-          title={t("client.row.tasks")}
-          all={office ? { label: t("task.new"), onPress: newTask, testID: "client-task-new" } : undefined}
-          testID="client-tasks-open"
-        >
-          {openT.map((x) => (
-            <GroupRow
-              key={x.id}
-              testID={`client-task-${x.id}`}
-              lead={{ icon: "check" }}
-              title={x.title}
-              subtitle={[x.dueAt ? day(x.dueAt) : null, memberName(db, x.assigneeId, t)].filter(Boolean).join(" · ")}
-              actions={[{ icon: "check", a11y: `${t("client.taskDone")}: ${x.title}`, testID: `client-task-done-btn-${x.id}`, onPress: () => toast.show(t("client.taskDoneToast"), store.saveTask({ ...x, doneAt: new Date().toISOString() }).undo) }]}
-              onPress={() => setTaskEdit(x)}
-            />
-          ))}
-          {doneN ? <GroupRow compact key="done" testID="client-tasks-done" lead={{ icon: "history" }} title={t("client.doneTasks", { n: doneN })} onPress={() => router.push("/tasks")} /> : null}
-        </ListGroup>
         {days.map(([k, hs]) => (
           <ListGroup separate key={k} title={k}>
             {hs.map((h) => (
@@ -812,7 +771,7 @@ export function ClientLog({ c, f }: { c: Customer; f: ClientFacts }) {
                 title={t(h.title)}
                 // #4503: «Клиент добавлен · <кто>» — a member who left reads «бывший сотрудник» (memberName)
                 subtitle={[h.detail, memberName(db, h.by, t)].filter(Boolean).join(" · ") || undefined}
-                value={h.cents !== undefined ? money(h.cents) : undefined}
+                value={h.cents !== undefined ? moneyWhole(h.cents) : undefined}
                 onPress={h.href ? () => router.push(h.href as never) : undefined}
               />
             ))}
@@ -833,7 +792,7 @@ const PHONE_KEY: Record<string, DictKey> = { mobile: "phone.mobile", home: "phon
  * phone with its type, ★ the main one and its own «тел» / «смс»; «Адреса · N» with «путь»; «Сведения» — the number, created and
  * responsible (not in the model: prototype), source, tax, where invoices go. A phone calls through dialThenAsk («Чем кончился?»).
  */
-export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onAddAddress }: { c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** a way out of the sheet (an address, the client's form) */ onOpen: (href: Href) => void; /** #5105: «＋ Добавить» at the end of the contacts — the office */ onAdd?: (what: PeopleFocus) => void; /** #5124: «＋ Адрес» — the office */ onAddAddress?: () => void }) {
+export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onAddAddress, onEditPeople }: { onEditPeople?: () => void;  c: Customer; f: ClientFacts; onCall: (p: Person, number: string) => void; onSms: (p: Person) => void; onRoute: (p: Property) => void; /** a way out of the sheet (an address, the client's form) */ onOpen: (href: Href) => void; /** #5105: «＋ Добавить» at the end of the contacts — the office */ onAdd?: (what: PeopleFocus) => void; /** #5124: «＋ Адрес» — the office */ onAddAddress?: () => void }) {
   const { t } = useI18n();
   const addRef = useRef<ComponentRef<typeof View>>(null);
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -843,7 +802,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
   const star = (on: boolean | undefined, many: number) => (on && many > 1 ? " ★" : "");
   return (
     <View style={{ gap: space[4] }} testID="client-details">
-      <ListGroup title={`${t("proto.client.contacts")} · ${people.length}`} testID="client-people">
+      <ListGroup  testID="client-people">
         {people.flatMap((p, pi) => {
           // the client himself is the header's name: his phones come first, without his name again (#2350, audit 2.4)
           const self = pi === 0 && (!p.name || p.name === c.name);
@@ -860,6 +819,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
             compact
             wrap
             testID={`client-person-${p.id}`}
+            onPress={onEditPeople}
             title={p.name || c.name}
             lines={[{ text: who, wrap: true }, ...(lang ? [{ text: lang }] : [])]}
             actions={first ? [
@@ -873,6 +833,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
               compact
               testID={`client-phone-${p.id}-${i}`}
               title={ph.number}
+              onPress={onEditPeople}
               subtitle={`${t(PHONE_KEY[ph.label] ?? "phone.other")}${star(ph.primary, p.phones.length)}`}
               actions={[
                 { icon: "phone", a11y: `${t("client.call")} ${p.name || c.name}: ${ph.number}`, testID: `client-phone-call-${p.id}-${i}`, onPress: () => dial(ph.number, () => onCall(p, ph.number)) },
@@ -885,6 +846,7 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
               key={`${p.id}-em${i}`}
               compact
               title={e.address}
+              onPress={onEditPeople}
               subtitle={`${t("co.email")}${star(e.primary, p.emails.length)}`}
               actions={[{ icon: "mail", a11y: `${t("visit.message")}: ${e.address}`, testID: `client-mail-${p.id}-${i}`, onPress: () => { const u = mailtoHref(e.address); if (u) Linking.openURL(u).catch(() => {}); } }]}
             />
@@ -911,27 +873,6 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
           onClose={() => setAddAt(null)}
         />
       ) : null}
-      <ListGroup title={`${t("proto.client.addresses")} · ${r.properties.length}`} testID="client-addresses">
-        {r.properties.map((p) => (
-          <GroupRow
-            key={p.id}
-            compact
-            testID={`client-address-${p.id}`}
-            title={propertyTitle(p) || t("lead.noAddress")}
-            subtitle={[p.city, p.label].filter(Boolean).join(" · ") || undefined}
-            // #5124: the gate code is not lost with the addresses of «Обзор» — by the same right as on the address's screen; a line of
-            // its own, never cut, and the words of the way in under it
-            lines={[
-              ...(p.gateCode ? [{ text: canSeeGateCode(db, f.role, p.id) ? t("proto.client.gateIs", { code: p.gateCode }) : t("proto.client.gateLater"), wrap: true, testID: `client-address-gate-${p.id}` }] : []),
-              ...(p.accessNotes?.trim() ? [{ text: `${t("proto.client.access")} · ${p.accessNotes.trim()}`, wrap: true, testID: `client-address-access-${p.id}` }] : []),
-            ]}
-            wrap
-            actions={propertyMapQuery(p) ? [{ icon: "navigate", a11y: `${t("client.route")}: ${propertyTitle(p)}`, testID: `client-address-route-${p.id}`, onPress: () => onRoute(p) }] : undefined}
-            onPress={() => onOpen(`/property/${p.id}` as Href)}
-          />
-        ))}
-        {onAddAddress ? <GroupRow compact testID="client-add-property" lead={{ icon: "plus" }} title={t("c5105.addAddress")} onPress={onAddAddress} /> : null}
-      </ListGroup>
       {/* #3023 (founder: «сведения пересобрать… адрес для счетов, налог»; design review 27.11): what the invoices need — only when it is
           not the default (a billing address of its own, no sales tax); the value large, its name small under it, as iOS Contacts */}
       {office && (c.billing || c.taxExempt) ? (
@@ -940,9 +881,8 @@ export function ClientDetails({ c, f, onCall, onSms, onRoute, onOpen, onAdd, onA
           {c.taxExempt ? <GroupRow compact title={[t("client.f.taxExempt"), c.taxExemptNote].filter(Boolean).join(" · ")} subtitle={t("proto.client.tax")} /> : null}
         </ListGroup>
       ) : null}
-      {c.number || office ? (
+      {office ? (
         <ListGroup title={t("proto.client.facts")} testID="client-facts">
-          {c.number ? <GroupRow compact title={c.number} subtitle={t("proto.client.number")} /> : null}
           {office && c.sourceId ? <GroupRow compact title={sourceName(db, c.sourceId)} subtitle={t("proto.client.tile.source")} /> : null}
           {/* #4368, rule 33 (DS §13.2): no source — said, and «Указать» opens the client's form where the source is chosen */}
           {office && !c.sourceId ? (

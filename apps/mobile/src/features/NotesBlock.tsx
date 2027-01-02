@@ -43,7 +43,7 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [], compose
       {/* #3072 (crm review): the composer over the notes, as Jobber / HCP «Add note» — not under the whole feed */}
       {/* a composer, as a message (founder 21.11, #2350: «две кнопки рядом — не нравится… более компактное»): one field; inside it
           on the right «Кто видит» (eye — the team, lock — only me; a menu) and «Добавить» (send); the default stays «team» */}
-      {subjectType === "property" || subjectType === "job" || subjectType === "customer" ? (
+      {subjectType === "property" || subjectType === "job" ? (
         <T v="caption" tone="mut">{t("notes.accessHint")}</T>
       ) : null}
       <View ref={composer} collapsable={false}>

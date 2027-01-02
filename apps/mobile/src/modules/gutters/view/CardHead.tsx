@@ -82,15 +82,15 @@ export function useMeasurementActions(m: MeasurementRow, onGone: () => void, onC
     doDelete();
   };
   const whoItems = canSave && linked ? [
-    { key: "relink", label: t("mod.gutters.link.relink"), testID: "view-more-relink" },
-    { key: "unlink", label: t("mod.gutters.link.unlink"), testID: "view-more-unlink" },
+    { key: "relink", icon: "user" as const, label: "Другой клиент", testID: "view-more-relink" },
+    { key: "unlink", icon: "close" as const, label: "Отвязать от клиента", testID: "view-more-unlink" },
   ] : [];
   const moreItems = [
     ...(onCrewDocs ? [{ key: "crew", label: t("mod.gutters.card.crewDocs"), testID: "view-more-crew" }] : []),
     // the module not active (S0b): the card only looks — the crew's documents, no copy, no delete
     ...(canSave ? [
-      { key: "dup", label: t("mod.gutters.card.duplicate") },
-      { key: "delete", label: t("mod.gutters.draw.mDelete"), destructive: true, testID: "view-more-delete" },
+      { key: "dup", icon: "copy" as const, label: "Сделать копию" },
+      { key: "delete", icon: "trash" as const, label: "Удалить", destructive: true, testID: "view-more-delete" },
     ] : []),
   ];
   const sheets = (

@@ -233,6 +233,8 @@ function useObjectParts<S extends string>(p: ObjectScreenProps<S>) {
     sub: p.subtitle !== undefined || (p.statusLine && p.header.status) ? undefined : p.sub ?? { line1: objectHeadSub(p.header).line1 },
     expand: p.header.details
       ? { open: sheet ? false : open, sheet: !!sheet, onToggle: setOpen, expandLabel: p.header.labels.expand, collapseLabel: p.header.labels.collapse, testID: `${p.header.testID}-toggle`, inRow: p.header.toggleInRow, panel: sheet ? undefined : p.header.contacts ?? <View testID={`${p.header.testID}-details`}><Card>{p.header.details}</Card></View> }
+      : p.header.titleOpen
+      ? ({ open: false, next: true, sheet: true, onToggle: p.header.titleOpen.onPress, expandLabel: p.header.titleOpen.label, collapseLabel: p.header.titleOpen.label, testID: p.header.titleOpen.testID } as never)
       : undefined,
   };
   const bar = place === "cardBar" ? p.cardBar : below && p.main ? <MainStep placement="bar" main={p.main} /> : null;

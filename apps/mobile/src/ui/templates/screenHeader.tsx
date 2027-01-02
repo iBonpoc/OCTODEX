@@ -254,14 +254,14 @@ export function HeaderClose({ label, onPress, testID = "hdr-close" }: { label: s
 }
 
 /** a client's «⌄» 24 after the name (and in the folded row) */
-function Chevron({ open, label, onPress, testID }: { open: boolean; label: string; onPress: () => void; testID?: string }) {
+function Chevron({ open, next, label, onPress, testID }: { next?: boolean; open: boolean; label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   const bound = useContext(HitBound);
   return (
     <Press testID={testID} onPress={onPress} hitBound={bound} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
       {/* the square 24 (`radius.filter`) on the cell tone (DS `.chev`); open — «⌃» */}
       <View style={{ width: H.chevron, height: H.chevron, borderRadius: radius.filter, backgroundColor: c.surf2, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
+        <Icon name={next ? "chevronRight" : open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.ink} />
       </View>
     </Press>
   );
@@ -688,6 +688,7 @@ export function HeaderBig({
   const chevron = expand ? (
     <Chevron
       testID={expand.testID}
+      next={(expand as { next?: boolean }).next}
       open={expand.open}
       label={expand.open ? expand.collapseLabel : expand.expandLabel}
       onPress={() => expand.onToggle(!expand.open)}
