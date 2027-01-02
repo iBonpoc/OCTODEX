@@ -18,7 +18,11 @@ exports.press = async (h, kind) => {
   const under = h.page.getByTestId(UNDER[kind]).locator("visible=true");
   const add = h.page.getByTestId("est-add").locator("visible=true");
   await under.or(add).first().waitFor({ timeout: 8000 });
-  if (await under.count()) return under.first().click(); // a tile's box or the quiet button itself
+  if (await under.count()) {
+    // to the middle first: at the edge of the window a toast («Вернуть») lies over it, and the press would wait for the toast to go
+    await exports.toMiddle(h, under.first());
+    return under.first().click(); // a tile's box or the quiet button itself
+  }
   await add.first().click();
   await h.page.getByTestId(`est-add-menu-${kind}`).locator("visible=true").first().click();
 };
