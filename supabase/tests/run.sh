@@ -51,6 +51,8 @@ mkdir -p "$DATA" "$SOCK"
 WORK="$TMP/sql"; mkdir -p "$WORK"
 cp "$HERE"/auth_stub.sql "$HERE"/core_rls.sql "$HERE"/catalog.sql "$WORK"/
 cp "$ROOT"/migrations/*.sql "$WORK"/
+# the files beside a migration (what it will change, the way back): run by its upgrade test (#5482). «check_» keeps them out of the migrations below
+for f in "$ROOT"/checks/*.sql; do cp "$f" "$WORK/check_$(basename "$f")"; done
 # one rule on the phone and on the server: the same examples as apps/mobile/test/matchKeys.test.ts (T139)
 cp "$ROOT"/../apps/mobile/test/fixtures/matchKeys.json "$WORK"/
 # the attached pages (spec 33 П24.7): the same examples as apps/mobile/test/docPages.test.ts (T165)
