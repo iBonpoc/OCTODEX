@@ -60,12 +60,13 @@ export function useCardFeed(type: CardKind, id: string, notes: boolean) {
 
   const read = useCallback(async () => {
     const n = ++turn.current;
+    const askedAt = new Date().toISOString();
     const a = await readCardHistory(type, id, { notes });
     // another card, another lane or a later read took over
     if (now.current !== key || turn.current !== n) return;
     if (a.ok) {
       before = false;
-      keep(key, joinPages(a.page, kept.get(key), (note) => notesNow.current.some((x) => x.id === note)));
+      keep(key, { ...joinPages(a.page, kept.get(key), (note) => notesNow.current.some((x) => x.id === note)), askedAt });
       setLost(null);
     } else if (a.old) { before = true; told(); setOld(true); }
     else setLost(key);

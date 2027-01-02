@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { PAGE } from "@/cloud/cardHistory";
 import { useStore } from "@/data/store";
-import { cardNotes, eventLine, localLines, underLine, withNotes, type CardKind, type FeedCtx, type FeedLine } from "@/features/card/historyLines";
+import { cardNotes, eventLine, localLines, sinceAnswer, underLine, withNotes, type CardKind, type FeedCtx, type FeedLine } from "@/features/card/historyLines";
 import { forgetNote, useCardFeed } from "@/features/card/useCardFeed";
 import { clientHistory } from "@/features/clients";
 import { jobHistory } from "@/features/jobHistory";
@@ -49,18 +49,20 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
 
   useEffect(() => { for (const id of gone.current) forgetNote(id); });
 
-  const { page } = feed;
+  // every record the server has tells at least that it was made: nothing at all — it is still only on this phone
+  const page = feed.page && !only && feed.page.total === 0 ? undefined : feed.page;
+  const behind = feed.state === "offline" || feed.state === "failed";
   const view = useMemo(() => {
     const waiting = new Set(waitingNotes);
+    const own = only ? [] : localLines(subjectType === "job" ? jobHistory(db, subjectId, role) : clientHistory(db, subjectId, role), x);
     if (page) {
       const floor = page.more ? page.items[page.items.length - 1]?.at : undefined;
       const lines = (l: typeof page.items) => l.map((e) => eventLine(e, x)).filter((v): v is FeedLine => !!v);
-      return withNotes(lines(page.items), notes, gone.current, x, { waiting, floor, total: lines(page.pinned).map((l) => ({ ...l, pinned: true })) });
+      return withNotes(behind ? [...sinceAnswer(own, page.askedAt), ...lines(page.items)] : lines(page.items), notes, gone.current, x, { waiting, floor, total: lines(page.pinned).map((l) => ({ ...l, pinned: true })) });
     }
-    const own = only ? [] : localLines(subjectType === "job" ? jobHistory(db, subjectId, role) : clientHistory(db, subjectId, role), x);
     return withNotes(own, notes, gone.current, x, { waiting });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- x and notes are made of these
-  }, [page, db, role, mode, only, subjectType, subjectId, i18n, waitingNotes]);
+  }, [page, behind, db, role, mode, only, subjectType, subjectId, i18n, waitingNotes]);
 
   const days: { key: string; title: string; lines: FeedLine[] }[] = [];
   if (view.pinned.length) days.push({ key: "pinned", title: t("s5381.pinned"), lines: view.pinned });
@@ -101,6 +103,14 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
           <Button testID="card-feed-notes" size="sm" variant="ghost" label={t(only ? "h5639.allEvents" : "h5639.onlyNotes")} onPress={() => setOnly(!only)} />
         </RowView>
       ) : null}
+      {/* not all of it is here: said before the lines, a long feed would hide it at its end */}
+      {feed.state === "offline" ? <View testID="card-feed-lost"><T v="caption" tone="mut">{t("h5639.lost")}</T></View> : null}
+      {feed.state === "failed" ? (
+        <View style={{ gap: space[2] }} testID="card-feed-failed">
+          <T v="caption" tone="mut">{t("h5639.notAll")}</T>
+          <Button testID="card-feed-again" variant="secondary" label={t("h5639.again")} onPress={() => void feed.again()} />
+        </View>
+      ) : null}
       {feed.state === "loading" ? (
         <Skeleton shape="list" label={t("h5639.loading")} />
       ) : (
@@ -110,14 +120,7 @@ export function CardHistory({ subjectType, subjectId, focusNote, above, testID =
           ))}
         </GroupedList>
       )}
-      {feed.state !== "loading" && !days.length ? <Empty icon={only ? "note" : "history"} title={t(only ? "h5639.noNotes" : "job3.h.empty")} /> : null}
-      {feed.state === "offline" ? <View testID="card-feed-lost"><T v="caption" tone="mut">{t("h5639.lost")}</T></View> : null}
-      {feed.state === "failed" ? (
-        <View style={{ gap: space[2] }} testID="card-feed-failed">
-          <T v="caption" tone="mut">{t("h5639.notAll")}</T>
-          <Button testID="card-feed-again" variant="secondary" label={t("h5639.again")} onPress={() => void feed.again()} />
-        </View>
-      ) : null}
+      {(feed.state === "ready" || feed.state === "local") && !days.length ? <Empty icon={only ? "note" : "history"} title={t(only ? "h5639.noNotes" : "job3.h.empty")} /> : null}
       {page?.more && feed.state === "ready" ? (
         <View style={{ gap: space[2] }}>
           {feed.moreFailed ? <T v="caption" tone="mut">{t("h5639.moreFailed")}</T> : null}

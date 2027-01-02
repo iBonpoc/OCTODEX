@@ -1,6 +1,6 @@
 /** #5639: the feed of a card — an event of public.card_history in words, the notes of the phone laid over, the pages put together. */
 import { describe, expect, it } from "vitest";
-import { cardNotes, eventLine as lineOf, feedCount, joinPages, localLines, underLine, withNotes, type CardEvent, type FeedCtx } from "../src/features/card/historyLines";
+import { cardNotes, eventLine as lineOf, feedCount, joinPages, localLines, sinceAnswer, underLine, withNotes, type CardEvent, type FeedCtx } from "../src/features/card/historyLines";
 import { clientHistory } from "../src/features/clients";
 import { makeSeed } from "../src/data/seed";
 import { moneyText, plural, translate, type Lang } from "../src/i18n/translate";
@@ -170,11 +170,19 @@ describe("feedCount: the number on the tab is the feed's", () => {
   const o = { cloud: true, online: true, total: undefined, own: 3 };
   it("the server's word; not read yet — none; the phone's own only where the tab shows it", () => {
     expect(feedCount({ ...o, total: 62 })).toBe(62);
-    expect(feedCount({ ...o, total: 0 })).toBe(0);
+    expect(feedCount({ ...o, total: 0 })).toBe(3); // a record not on the server yet: an empty answer, the phone's own is shown
     expect(feedCount(o)).toBeUndefined();
     expect(feedCount({ ...o, online: false })).toBe(3);
     expect(feedCount({ ...o, online: false, total: 62 })).toBe(62);
     expect(feedCount({ ...o, cloud: false })).toBe(3);
+  });
+});
+describe("sinceAnswer: my own action without network is not lost under the last answer", () => {
+  const l = (id: string, at: string) => ({ id, at, icon: "phone" as const, title: id, lines: [] });
+  it("only what is later than the answer", () => {
+    const own = [l("new", "2026-12-31T23:50:00.000Z"), l("old", "2026-12-31T20:00:00.000Z")];
+    expect(sinceAnswer(own, AT).map((x) => x.id)).toEqual(["new"]);
+    expect(sinceAnswer(own, undefined)).toEqual([]);
   });
 });
 describe("joinPages", () => {

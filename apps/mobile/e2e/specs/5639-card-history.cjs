@@ -16,7 +16,7 @@ exports.run = async (h) => {
   const p = h.page;
   const now = Date.now();
   const ago = (hours) => new Date(now - hours * 3600e3).toISOString();
-  /** "ok" | "old" (no such function) | "bad" (500) */
+  /** "ok" | "old" (no such function) | "bad" (500) | "empty" (no such record there yet) */
   let feed = "ok";
   const asked = [];
   const ev = (id, hours, event, et, eid, o = {}) => ({ id, at: ago(hours), event, et, eid, number: null, actor_type: "user", actor_id: UID, cents: null, data: {}, ...o });
@@ -66,6 +66,7 @@ exports.run = async (h) => {
       const b = JSON.parse(req.postData() || "{}");
       asked.push(b);
       if (feed === "old") return json({ code: "PGRST202", message: "no function" }, 404);
+      if (feed === "empty") return json({ items: [], pinned: [], more: false, total: 0 });
       if (feed === "bad") return json({ message: "boom" }, 500);
       return json(answer(b));
     }
@@ -139,6 +140,11 @@ exports.run = async (h) => {
   await h.go(`/client/${CU}?tab=log`);
   await tid("client-feed").filter({ hasText: "Смета отправлена" }).waitFor({ timeout: 30000 });
   h.expect((await count("card-feed-failed")) === 0, "nothing is said of it");
+
+  // 5a. a client the server does not have yet (the queue has not gone): an empty answer is not «nothing happened»
+  feed = "empty";
+  await h.go(`/client/${CU}?tab=log`);
+  await tid("client-feed").filter({ hasText: "Смета отправлена" }).waitFor({ timeout: 30000 });
 
   // 6. the job
   feed = "ok";

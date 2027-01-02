@@ -31,7 +31,9 @@ export interface CardEvent {
   data?: Record<string, unknown> | null;
 }
 /** an answer of the server: 50 events, the pinned notes, how many there are in all */
-export interface CardPage { items: CardEvent[]; pinned: CardEvent[]; more: boolean; total: number | null }
+export interface CardPage { items: CardEvent[]; pinned: CardEvent[]; more: boolean; total: number | null   /** when the phone asked for it */
+  askedAt?: string;
+}
 export interface FeedLine {
   id: string;
   at: string;
@@ -414,9 +416,13 @@ function older(a: { at: string; id: string }, b: { at: string; id: string }): nu
 }
 
 /** how many lines «История» has, for the number on its tab: the server's word when it was read; not read yet — no number (the phone's own history is
- *  shorter, and a number that is not the feed's is wrong); the phone's own — only where the tab shows it: the demo, an old server, no network */
+ *  shorter, and a number that is not the feed's is wrong); the phone's own — only where the tab shows it: the demo, an old server, no network, a record the server does not have yet (an empty answer) */
 export const feedCount = (o: { cloud: boolean; online: boolean; total: number | undefined; own: number }): number | undefined =>
-  !o.cloud ? o.own : (o.total ?? (o.online ? undefined : o.own));
+  !o.cloud || o.total === 0 ? o.own : (o.total ?? (o.online ? undefined : o.own));
+
+/** what this phone did after the last answer and the server has not told yet: no network, or it did not answer (rule 6) */
+export const sinceAnswer = (own: readonly FeedLine[], askedAt: string | undefined): FeedLine[] =>
+  askedAt ? own.filter((l) => Date.parse(l.at) > Date.parse(askedAt)) : [];
 
 /** the first page read again: what was read below it stays under it — when the two meet (else there is a gap: read on from the new page) and
  *  without the notes deleted since (`noteLives` — the phone still has it) */
