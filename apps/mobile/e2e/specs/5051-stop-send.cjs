@@ -7,7 +7,8 @@
  * - a DOUBLE press is not that second press: the stop puts the cursor in the field by itself — 120 / 300 / 500 ms between the two, on both
  *   buttons, with the reduced motion and without: nothing is written, no send sheet;
  * - seen and gone on: the words are not red any more;
- * - a saved estimate whose value came back whole (no edits at all): «Готово» and «Отправить» stop the same way;
+ * - a saved estimate whose value came back whole (no edits at all): «Готово» and «Отправить» stop the same way (#5571: a saved draft is its
+ *   own screen with «Отправить» only; «Готово» is of what the client has — the estimate is then seeded as sent);
  * - the tax, the deposit, «.» in the deposit's «$», the price of the open line — the same rule;
  * - the comma of a percent is the decimal: «8,875» in the tax is 8.875 %, «0,500» in the discount is 0.5 %;
  * - a line with a wrong price that was removed holds nothing;
@@ -124,7 +125,21 @@ exports.run = async (h) => {
   const st = saved.doc.settings;
   h.expect(st.discount.value === "0.1" && st.tax.ratePpm === 88750 && st.deposit.cents === 5000, `saved with what the screen said: ${JSON.stringify(st)}`);
 
-  // a saved estimate, the value comes back whole — no edits: «Отправить» used to go on at once
+  // a saved estimate, the value comes back whole — no edits: «Отправить» used to go on at once. The draft's own screen first
+  await line.open(h, saved.id);
+  await tid("est-discount-pct").waitFor({ timeout: 8000 });
+  await typeOver("est-discount-pct", "150");
+  await press("est-bar-send");
+  await focusIn("est-discount-pct");
+  await tid("est-discount-bad").getByText("Осталось 10 %").first().waitFor({ timeout: 3000 });
+  h.expect((await input("est-discount-pct").inputValue()) === "10" && new URL(p.url()).pathname === `/estimate/${saved.id}` && (await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "a saved draft, «Отправить»: the field shows 10, the screen stays, no send sheet");
+  // the client has it: «Готово» and «Отправить»
+  {
+    await h.go("/today");
+    const raw2 = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), DB);
+    Object.assign(raw2.db.estimates.find((e) => e.id === saved.id), { status: "sent", sentAt: new Date().toISOString() });
+    await h.seed(DB, raw2);
+  }
   await line.open(h, saved.id);
   await tid("est-discount-pct").waitFor({ timeout: 8000 });
   await typeOver("est-discount-pct", "150");

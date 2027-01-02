@@ -37,8 +37,10 @@ exports.makeEstimate = async (h) => {
   const p = h.page;
   await h.go(`/module/gutters/view?m=${MID}`);
   await p.getByTestId("view-action-make").locator("visible=true").first().click();
-  await p.waitForURL(/\/estimate\/new\?id=/, { timeout: 8000 });
-  const id = new URL(p.url()).searchParams.get("id");
+  // #5571: a draft moves on to its own address at once — either of the two is it
+  await p.waitForURL(/\/estimate\/(new\?id=|(?!new)[^/?]+)/, { timeout: 8000 });
+  const at = new URL(p.url());
+  const id = at.searchParams.get("id") ?? at.pathname.split("/").pop();
   await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.some((e) => e.id === i), [KEY, id], { timeout: 8000 });
   return id;
 };

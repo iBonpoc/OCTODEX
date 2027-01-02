@@ -7,7 +7,8 @@
  * - С2 ДАНО that estimate sent, the cost raised КОГДА «Готово» ТОГДА the window `est-loss-ask` with the loss; «Назад» — the editor stays;
  * - С3 КОГДА «Готово» → «Сохранить» ТОГДА saved;
  * - С4 ДАНО that saved estimate КОГДА «Отправить» ТОГДА the send sheet has the `warn` line «Смета в минус…» (`send-loss`), no window;
- * - С5 ДАНО it opened again, its name changed (the same loss) КОГДА «Готово» ТОГДА no window, saved at once;
+ * - С5 ДАНО the draft opened again, its name changed (the same loss) КОГДА ушли ТОГДА no window, saved; the sent one (after С3), its
+ *   name changed КОГДА «Готово» ТОГДА no window, saved at once;
  * - С6 ДАНО a line in profit ($1,000 at $600) КОГДА «Готово» ТОГДА no window, saved at once.
  * The rule itself (the discount, the tech, hidden lines, options, «deeper») — unit test/lossCheck.test.ts.
  */
@@ -47,18 +48,19 @@ exports.run = async (h) => {
   const id = new URL(p.url()).pathname.split("/").pop();
 
   // С4: «Отправить» — no window; the send sheet says it in a `warn` line
-  await tid("est-send").click(); // the MainStep: its testID is on the button itself
+  await p.getByTestId(line.SEND).locator("visible=true").first().click();
   const note = tid("send-loss");
   await note.waitFor({ timeout: 3000 });
   h.expect(/−\$200/.test(await note.innerText()), `the send sheet: the loss line (${await note.innerText()})`);
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "the send: no window");
   await h.shot("send");
 
-  // С5: the same loss again (only the name changed) — «Готово» saves at once
+  // С5: the same loss again (only the name changed) — the draft saves itself, no window
   await line.open(h, id);
-  await tid("ue-save").waitFor({ timeout: 8000 });
+  await line.ready(h);
   await vis('[data-testid="ue-title"] input').first().fill("Gutters (renamed)");
   await line.save(h);
+  await p.waitForFunction(([k, i]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i)?.title === "Gutters (renamed)", [DB_KEY, id], { timeout: 8000 });
   await p.waitForURL(savedScreen, { timeout: 8000 });
   h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "the same loss: no window again");
 
@@ -99,4 +101,19 @@ exports.run = async (h) => {
   await tid("est-loss-go").waitFor({ timeout: 3000 });
   await tid("est-loss-go").click();
   await p.waitForURL(savedScreen, { timeout: 8000 });
+
+  // С5 for what the client has: the same loss (only the name changed) — «Готово» saves at once
+  // (saved with changes, it is a draft again — sent once more, as the client has it)
+  {
+    await h.go("/today");
+    const raw = await p.evaluate((x) => JSON.parse(localStorage.getItem(x)), DB_KEY);
+    Object.assign(raw.db.estimates.find((e) => e.id === id), { status: "sent", sentAt: new Date().toISOString() });
+    await h.seed(DB_KEY, raw);
+  }
+  await line.open(h, id);
+  await tid("ue-save").waitFor({ timeout: 8000 });
+  await vis('[data-testid="ue-title"] input').first().fill("Gutters (sent, renamed)");
+  await line.save(h);
+  await p.waitForURL(savedScreen, { timeout: 8000 });
+  h.expect((await p.getByTestId("est-loss-ask").count()) === 0, "the same loss: no window again");
 };

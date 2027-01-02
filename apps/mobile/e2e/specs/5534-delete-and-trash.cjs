@@ -9,6 +9,7 @@
 const { objMore, objMoreText } = require("../objectScreen.cjs");
 const { sheetGone, pressEscUntilClosed } = require("../sheet.cjs");
 
+const line = require("../estimateLine.cjs");
 exports.run = async (h) => {
   const p = h.page;
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
@@ -46,7 +47,8 @@ exports.run = async (h) => {
   };
   /** «⋯» open: «Удалить» is the last word of it, red — or pale with the reason; no other word is red */
   const menuShot = async (screen, item, name, red = true) => {
-    await tid(`${screen}-more`).getByRole("button").first().click();
+    // #5571: the «⋯» of a draft is its editor's own (`est-menu`)
+    await tid(screen === "estimate-editor" ? "est-menu" : `${screen}-more`).getByRole("button").first().click();
     await tid(item).waitFor({ timeout: 5000 });
     await still('[data-testid="menu-items"]');
     const seen = await tid("menu-items").evaluate((m) =>
@@ -119,11 +121,12 @@ exports.run = async (h) => {
   // С1 — 2) its draft estimate: at once, last in «⋯», the screen closes, «Вернуть» brings it back; then for good
   const removeEst = async () => {
     await h.go(`/estimate/${E}`);
-    await objMore(p, "estimate-screen", "est-act-delete");
+    await line.editorMenu(h, "est-act-delete");
     await inTrash(E);
   };
   await h.go(`/estimate/${E}`);
-  await menuShot("estimate-screen", "est-act-delete", "menu-estimate");
+  await line.ready(h);
+  await menuShot("estimate-editor", "est-act-delete", "menu-estimate");
   await removeEst();
   h.expect((await p.locator('[aria-modal="true"]').locator("visible=true").count()) === 0, "no question before a step that has «Вернуть»");
   await h.expectText(/Смета в Корзине/, "the toast");
@@ -165,7 +168,7 @@ exports.run = async (h) => {
   await back(E);
   await h.expectText(/Есть более новая смета EST-9999/, "С10 the newer estimate");
   await p.locator('[data-testid="toast-undo"]:not([aria-busy="true"])').locator("visible=true").first().click();
-  await tid("estimate-screen").waitFor({ timeout: 8000 });
+  await tid("estimate-editor").waitFor({ timeout: 8000 });
   await h.expectText(/EST-9999/, "«Открыть» leads to the newer one");
   h.expect((await h.db()).estimates.find((e) => e.id === E).leadId === L, "back whole, on its lead");
 

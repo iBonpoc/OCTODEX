@@ -302,6 +302,8 @@ export function PartsObject() {
           total={{ label: t("ue.total"), value: "$123,456.78", sub: t("px3.est.tax", { sum: "$9,144.95" }), testID: "showcase-main-resend-total", compact: true }}
           aside={{ label: t("proto.est.done"), onPress: said(t("proto.est.done")), outline: true, testID: "showcase-main-resend-done" }}
         />
+        {/* #5571: a technician's draft — the office sends: the words in the button's place */}
+        <MainStep placement="bar" main={null} words={t("est2.bar.officeSends")} testIDBase="showcase-main-words" total={{ label: t("ue.total"), value: "$772.36", testID: "showcase-main-words-total", compact: true }} />
       </View>
       <View style={{ gap: space[2] }}>
         <T v="heading">{t("ds.proto.outline")}</T>

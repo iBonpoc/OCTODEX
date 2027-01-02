@@ -33,6 +33,7 @@ export function ObjectFold({
   places = [],
   related,
   facts,
+  factsHead = true,
   onContact,
   onMail,
   peopleTitle,
@@ -63,6 +64,8 @@ export function ObjectFold({
   related?: { of: RelatedOf; hide?: RelatedKind[] };
   /** the kind's facts — whole groups of the screen (`ListGroup` of rows, or its card: «Действует до», «Тип работы · Метки»…) */
   facts?: ReactNode;
+  /** `false` — the window is called «Сведения» itself: no second one inside (#5571) */
+  factsHead?: boolean;
   /** the screen writes the contact down (a job: the call's outcome on that person, the SMS to that person) — else the phone's own
    *  app; `personId` — whose row was pressed (its own number is `a.value`); the mail and the route always open the phone's own app */
   onContact?: (a: ContactAction, personId?: string) => void;
@@ -171,7 +174,7 @@ export function ObjectFold({
       {groups.includes("facts") ? (
         // the kind's facts come whole from the screen (a group of rows, or a card of its own rows — the job's type, tags, direction)
         <View testID={`${testID}-facts`} style={{ gap: space[2] }}>
-          <GroupHead title={t("proto.client.facts")} />
+          {factsHead ? <GroupHead title={t("proto.client.facts")} /> : null}
           {facts}
         </View>
       ) : null}

@@ -48,7 +48,7 @@ exports.run = async (h) => {
   raw.db.estimates = raw.db.estimates.map((e) => (e.id !== eid ? e : { ...e, doc: { ...e.doc, options: e.doc.options.map((o) => ({ ...o, lines: o.lines.map((l) => ({ ...l, unitPriceCents: l.unitPriceCents || 100, source: l.source ? { ...l.source, noPrice: false, testPrice: false } : l.source })) })) } }));
   await h.seed(KEY, raw);
   await h.go(`/estimate/${eid}`);
-  await tid("est-send").click(); // the MainStep: its testID is on the button itself
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   const note = tid("send-note-by-photo");
   await note.waitFor({ timeout: 8000 });
   h.expect((await note.innerText()).includes("Длины по фото, примерно") && (await note.innerText()).includes("Проверить длины"), "the send says it, with the way out");

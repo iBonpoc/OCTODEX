@@ -7,6 +7,7 @@
  * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
  * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
  * С6. ДАНО мастер или «Как увидит клиент» ТОГДА ни выручки, ни прибыли, ни «не вписана».
+ * #5571: a draft is its editor — the card (С5, С7) is looked at on the SENT ones; «Сумма не посчитана» — on the draft's own screen.
  * С7. ДАНО скидка съела выручку ТОГДА карточка говорит «Убыток −$60», без процента; одни расходы — «Расходы $60», как низ; «Нет цены» — «Расходы», не «Убыток»; «Сумма не посчитана» — прибыли рядом нет.
  */
 const KEY = "octo.db.v5";
@@ -79,7 +80,13 @@ exports.run = async (h) => {
   await tid("est-tot-profit").scrollIntoViewIfNeeded();
   await h.shot("loss");
 
-  // С5
+  // С5 — the card: the client has these
+  {
+    await h.go("/today");
+    const now = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    for (const e of now.db.estimates) if (["e5529", "e5533", "e5535", "e5536"].includes(e.id)) Object.assign(e, { status: "sent", sentAt: new Date().toISOString() });
+    await h.seed(KEY, now);
+  }
   await h.go("/estimate/e5529");
   await tid("estimate-screen-subtitle").waitFor({ timeout: 8000 });
   h.expect(/Прибыль \$886 \(48%\)/.test(await flat("estimate-screen-subtitle")), `С5: the card (${await flat("estimate-screen-subtitle")})`);
@@ -108,8 +115,12 @@ exports.run = async (h) => {
   await says("est-tot-profit", "Расходы $60.00", "С7: the bottom says the same");
   await require("../estimateLine.cjs").open(h, "e5535");
   await says("est-tot-profit", "Убыток −$60.00", "С7: the bottom says the same of a loss");
-  const open = await card("e5534");
-  h.expect(/Сумма не посчитана/.test(open) && !/Прибыль|Убыток/.test(open), "С7: the sum is not counted — no profit beside it");
+  await require("../estimateLine.cjs").open(h, "e5534");
+  await require("../estimateLine.cjs").ready(h);
+  await p.getByText("Сумма не посчитана").locator("visible=true").first().waitFor({ timeout: 8000 });
+  // (a line says its own profit — what is looked at is the estimate's: its totals and the bar)
+  const open = await p.locator('[data-testid="est-totals"], [data-testid="est-bar-total"]').locator("visible=true").allInnerTexts();
+  h.expect(open.length > 0 && !/Прибыль|Убыток/.test(open.join(" ")), `С7: the sum is not counted — no profit beside it (${open.join(" ").replace(/\s+/g, " ")})`);
   await h.shot("not-counted");
 
   // С6

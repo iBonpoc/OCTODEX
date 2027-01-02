@@ -2,7 +2,7 @@
  * e2e 166 — C5 for the estimate PDF (docs/specs/33-gutters-estimate.md П23.10). Every view.
  * The PDF of an unsigned estimate goes to the client by hand: the same check as «Отправить клиенту» (П23.9).
  * - a draft with a «нет цены» line: «PDF» opens the check «Нельзя отправить», no «Всё равно скачать PDF», no PDF is made;
- *   «Изменить смету» is the way out;
+ *   «Изменить смету» is the way out — #5571: on a draft it opens that line on the same screen;
  * - a draft with only a test price: «Проверьте перед отправкой» → «Всё равно скачать PDF» → the PDF, without module words;
  * - a sent (not signed) one with only a sample price: the PDF at once — the price reminder is said once, before the first
  *   send (#1873, the audit 16.11), a sent estimate has had it;
@@ -54,7 +54,9 @@ exports.run = async (h) => {
   h.expect((await printCount(p)) === 0, "nothing printed with a «нет цены» line");
   await h.shot("blocked");
   await tid("pdf-check-edit").getByRole("button").click();
-  await p.waitForURL(/\/estimate\/new\?id=e-e2e-166a/, { timeout: 8000 });
+  await tid("est-price-l-np").waitFor({ timeout: 8000 });
+  await p.getByTestId("pdf-check").locator("visible=true").first().waitFor({ state: "hidden", timeout: 8000 });
+  h.expect(new URL(p.url()).pathname === "/estimate/e-e2e-166a", "the line without a price opens on the same screen");
 
   // only a test price: confirm → the PDF
   await h.go("/estimate/e-e2e-166b");
