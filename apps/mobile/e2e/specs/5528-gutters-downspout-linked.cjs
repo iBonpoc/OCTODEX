@@ -264,7 +264,6 @@ exports.run = async (h) => {
     await saved4(answer === "change" ? 24 : 27);
   }
 
-  // С12 stands last: it fails today (#5571 — leaving a draft with «Изменить» leaves no «Вернуть» anywhere), the others are checked before it
   await reset();
   await qty(work).fill("8");
   await away();

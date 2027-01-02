@@ -329,12 +329,8 @@ exports.run = async (h, { BASE }) => {
   h.expect((await has77()) && (await cards()) === 3, "С15 other edits refused: the card with the 77 is still there");
   deny = null;
   await qty().fill("85");
-  // put right, it should save itself (2 s); what does not — is said at the end of the spec, and «Отправить» (the «Готово» of a draft) goes on
   await p.clock.runFor(4500);
-  await settle(p);
-  const selfSent = qtyOf(e()) === "85";
-  if (!selfSent) await tid("est-bar-send").click();
-  await until(() => qtyOf(e()) === "85", "С14 put right, «Отправить»: sent, the card is not asked to go first");
+  await until(() => qtyOf(e()) === "85", "С14 put right: it saves itself, the card is not asked to go first");
   if (await p.locator('[aria-modal="true"]').count()) await require("../sheet.cjs").pressEscUntilClosed(p);
   h.expect((await has77()) && (await cards()) === 2, "С15 only its own card went");
 
@@ -428,7 +424,4 @@ exports.run = async (h, { BASE }) => {
   h.expect(saves.length === asked && e().status === "sent" && qtyOf(e()) === "84", "С9 a sent one never saves itself");
   await close();
   await tid("k1-close-ask").waitFor({ timeout: 5000 });
-
-  // С14, last: it fails today (#5571 — after a refusal of a value the draft no longer saves by itself, nor on the way out)
-  h.expect(selfSent, "С14 a refused value put right saves itself");
 };

@@ -3,7 +3,7 @@
  * again by itself when the app is opened — no button. Every view, by testID:
  * - «Сегодня»: a toast with the sums, no «Вернуть»; what was typed by hand stays; the list, the card and the store say one sum;
  * - opened again: nothing is written, nothing is said; a changed hanger's step in the settings — counted again;
- * - opened to be sent (`?send=1`) or in its editor — not under the person's hands: after he left; a price list changed on another phone while the editor
+ * - opened to be sent (`?send=1`) or a line of it open — not under the person's hands: after he left; a price list changed on another phone while the editor
  *   is open gives no «Кто-то изменил…» at «Готово», the cost typed there stays, the other lines take the new prices (#5571: a draft's screen
  *   is its editor — «Готово» is leaving it);
  * - the old gutter off, by the foot and with a price: not replaced by the one service while that has none; priced — one line of it;
@@ -99,8 +99,9 @@ exports.run = async (h) => {
   let old;
   await age((e) => (old = JSON.stringify(e.doc)));
   await still("opened to be sent", old, `/estimate/${eid}?send=1`);
-  await still("in its editor, untouched", old, `/estimate/new?id=${eid}`);
-  await h.go("/today");
+  await still("a line of it is open", old, `/estimate/${eid}?line=${encodeURIComponent(hand)}`);
+  // its own screen with nothing typed and no line open reads as the card did (#5571): counted, and the screen shows the sum of now
+  await h.go(`/estimate/${eid}`);
   await p.waitForFunction(([k, i, c]) => JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).totalCents === c, [KEY, eid, now.totalCents], { timeout: 8000 });
 
   // the editor is open, the price list changes on another phone: nothing under his hands, «Готово» meets no other version

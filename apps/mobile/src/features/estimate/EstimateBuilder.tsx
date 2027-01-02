@@ -78,7 +78,7 @@ import { useConfirm } from "@/ui/confirmDialog";
 import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
 import { useAuth } from "@/cloud/auth";
-import { NO_UNDO, localUndo, withAfter } from "@/data/undo";
+import { NO_UNDO, localUndo, withAfter, type GuardedUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
 import { useHelp } from "@/features/help/useHelp";
@@ -123,6 +123,9 @@ export interface DraftHome {
   sendAtOpen?: boolean;
   /** once the edits are saved */
   openSend: () => void;
+  /** the send is open over the editor; the server refuses the edits saved for it — it closes, the two versions are compared here first */
+  sending: boolean;
+  closeSend: () => void;
   /** «⋯» below the editor's own items */
   more: MenuItem<string>[];
   /** … and above them */
@@ -569,7 +572,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   /** what is wrong and what to change; the client or the lead in «Корзина» — the card's own words; not known — where the edits are */
   const refusedWhy = (r: RejectedOp): string | undefined =>
     r.cause === "customer_merged" ? t("as5571.cause.merged") : r.cause === "property_deleted" ? t("as5571.cause.address") : r.again && r.reason ? t(rejectReasonKey(r.reason)) : r.cause ? t(rejectReasonKey(r.cause)) : drafts.writeFailed ? undefined : t("as5571.refusedWhy");
-  const sameRefusal = () => stillRefused(refusedAt, { customerId, propertyId }, (x) => (x.kind === "lead" ? store.dbNow().leads : store.dbNow().customers).some((r) => r.id === x.id));
+  /** not where it goes but what is in it was refused: the very same is not sent again, put right — it is */
+  const refusedSnap = useRef<string | null>(null);
+  const sameRefusal = () => refusedSnap.current !== null ? snap === refusedSnap.current : stillRefused(refusedAt, { customerId, propertyId }, (x) => (x.kind === "lead" ? store.dbNow().leads : store.dbNow().customers).some((r) => r.id === x.id));
   /** …as of now, for what runs on the way out, when nothing is drawn any more: what was saved last, the lead linked with it */
   const saves = useRef<{ snap: string | null; any: boolean; linked: boolean; /** the server's version under the saves that wait: refused — the edits are over it again */ over?: { mark: string | undefined; server: EstimateBase | undefined; from: EstimateClientOpened | undefined } }>({ snap: null, any: false, linked: false });
 
@@ -735,6 +740,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     lateTap.current = false;
     if (!late) f();
   };
+  /** the related lines were changed by the answer given on the way out */
+  const linkedOut = useRef(false);
   const answerLinked = (change: boolean) => {
     const held = linkedHeld.current;
     if (!linked || !linkedUp || !held || held.answered) return;
@@ -750,6 +757,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       if (qtyAsked.current?.id === linked.line.id) qtyAsked.current.qty = linked.line.from;
     }));
     // saved right after: the save's own «Вернуть» takes all of it back; not saved after all — this one is shown then
+    linkedOut.current = held.leaves === true;
     if (held.leaves) Object.assign(held, { undo, stands: () => optionNow.current.lines.some((l) => ws.some((w) => w.id === l.id && String(l.quantity) === w.to)) });
     else undo();
   };
@@ -1522,9 +1530,12 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     if (holdLinked(() => closeNow.current(proceed), true)) return;
     // #5571: a draft is saved on the way out and nothing is asked; what could not be saved waits on the phone, and that is said
     if (auto) {
-      const ok = persist("leave");
+      // the related lines were changed by the answer on the way out: that is said, with «Вернуть» — of all this save wrote, if nothing was saved here before it
+      const back: GuardedUndo[] = [];
+      const ok = persist("leave", linkedOut.current && !saves.current.any ? back : undefined);
       leaving.current = true;
       if (!ok && existing) toast.show(t("k1.kept"));
+      else if (back.length) toast.show(savedWords(saves.current.linked), store.undoTogether(back));
       return proceed();
     }
     if (!(existing && dirty)) {
@@ -1705,7 +1716,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
    * «leave» — the screen closes (the open line folds first); «gone» — it is not on the screen any more. False — not saved: the edits stay on the
    * phone, and the screen says why (`holdUp`)
    */
-  const persist = (how: "rest" | "leave" | "gone"): boolean => {
+  const persist = (how: "rest" | "leave" | "gone", /** what takes this save back is put here — and it waits for «Вернуть» */ back?: GuardedUndo[]): boolean => {
     // the open line's «в каталог» is written when the line is left: the way out is that too
     const rowToGo = how !== "rest" && wantCatalog.length > 0;
     if (!auto || !asked || savingRef.current || leaving.current || (!rowToGo && (!unsaved || saves.current.snap === snap))) return true;
@@ -1733,7 +1744,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     }
     const settled = how === "rest" ? undefined : settleNow(true);
     const docNow = settled?.closed ? docWith(settled.option) : doc;
-    const done = write({ clean: cleanOf(docNow, customer.taxExempt), items: settled?.closed ? settled.newItems : [], cust: customer, prop: property, ans, now: true });
+    const done = write({ clean: cleanOf(docNow, customer.taxExempt), items: settled?.closed ? settled.newItems : [], cust: customer, prop: property, ans, ...(back ? {} : { now: true }) });
+    if (done) back?.push(...done.undos);
     const now = done ? store.dbNow().estimates.find((e) => e.id === estimateId) : undefined;
     if (!done || !now) {
       setHoldUp("later");
@@ -1757,10 +1769,13 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
    */
   useEffect(() => {
     if (!refusedCard || leaving.current) return;
+    const was = saves.current.snap;
     saves.current.snap = null;
     if (opened.snapshot !== "") setOpened({ snapshot: "", restored: false });
     if (!noPlace) return;
     setRefusedAt(refusedAtOf(noPlace));
+    if (isPlaceRefusal(noPlace)) refusedSnap.current = null;
+    else if (was) refusedSnap.current = was;
     // the server has what it had: the edits are over that one, not over the save it did not take — once it is read here. Until then the refused save
     // stands in its place, and «Готово» would compare the edits with themselves
     const over = saves.current.over;
@@ -1772,7 +1787,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refusedCard?.id, refusedCard?.at, opened.snapshot, nowMark]);
   useEffect(() => {
-    if (!refused || !dirty || drafts.writeFailed) return;
+    if (!refused || !dirty || drafts.writeFailed || home?.sending) return;
     let off = false;
     const look = async () => {
       flushAllWriters();
@@ -1785,7 +1800,15 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       clearInterval(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refused?.id, dirty, drafts.writeFailed, snap, keyOfDrafts, ctx]);
+  }, [refused?.id, dirty, drafts.writeFailed, snap, keyOfDrafts, ctx, home?.sending]);
+  // «Отправить» was pressed, the save behind it is refused — another version is on the server: no way to send the one not seen here. The send closes, the two
+  // are compared as at any save, and the send goes on with the one chosen
+  useEffect(() => {
+    if (!refused || !behind || !home?.sending) return;
+    home.closeSend();
+    later(() => void saveNow.current(true, undefined, undefined, home.openSend), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused?.id, behind, home?.sending]);
   const [saveTick, setSaveTick] = useState(0);
   useEffect(() => {
     if (saveTick) persistNow.current("rest");

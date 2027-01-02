@@ -11,7 +11,7 @@
  * С4. ДАНО смету отправили, пока правка ждала ТОГДА «Смету отправили клиенту», «Взять» нет — копия.
  * С5. ДАНО открытая смета и правка на другом устройстве ТОГДА новая сумма видна за ~10 с; КОГДА вкладка возвращается ТОГДА сразу; скрытая — не спрашивает.
  * С7. ДАНО отправленная смета, «Взять» и под вопросом об убытке пришла ещё одна версия КОГДА «Сохранить» ТОГДА сервер отказывает, та версия цела, правки — карточкой.
- * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА способов отправки нет, ссылка не делается, а кнопка ведёт в сравнение.
+ * С8. ДАНО «Отправить» с правками КОГДА сервер отказал сохранению ТОГДА окно отправки закрыто, ссылка не делается, открыто сравнение версий; выбрали — отправить можно.
  * С9. ДАНО курсор стоит в поле, правок нет КОГДА пришла версия ТОГДА тихая строка; вышел из поля — версия на месте.
  * С10 (стык с #5517). ДАНО раскрыта строка downspout из замера, 9 шт. КОГДА с другого устройства встала версия с 8 и строку закрывают ТОГДА окна про elbow
  *     нет (число меняли не здесь); КОГДА здесь вписали 7 — окно есть.
@@ -317,38 +317,19 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     [bump, links] = [160, 0];
     await (await box("150")).fill("51");
     await tid("est-bar-send").click();
-    // held: the words and no way to send, no link. Said at the end of the spec (it fails today), the rest is looked at first
-    await p.getByTestId("send-changed").or(p.getByTestId("send-copy")).locator("visible=true").first().waitFor({ timeout: 20000 });
-    await settle(p, { quietMs: 1500 });
-    const held8 = { words: await p.getByTestId("send-changed").locator("visible=true").count(), ways: await p.getByTestId("send-copy").locator("visible=true").count(), links };
-    const heldOk = held8.words === 1 && held8.ways === 0 && held8.links === 0;
-    if (heldOk) {
-      await h.shot("send-changed");
-      // iOS shows no window over one that is still leaving
-      await p.evaluate(() => {
-        window.e2eBoth = false;
-        const has = (x) => !!document.querySelector(`[data-testid="${x}"]`);
-        new MutationObserver(() => { if (has("estimate-conflict") && has("send-changed")) window.e2eBoth = true; }).observe(document.body, { childList: true, subtree: true });
-      });
-      await tid("send-changed-go").click();
-      await tid("estimate-conflict").waitFor({ timeout: 8000 });
-      h.expect(!(await p.evaluate(() => window.e2eBoth)), "С8 the two versions open once «Отправить» has gone");
-      await settle(p);
-      const held = (await h.sheet().innerText()).replace(/\s+/g, " ");
-      h.expect(/\$1,440\.00/.test(held) && /\$459\.00/.test(held), `С8 the two versions (${held})`);
-      await tid("conflict-keep").click();
-      await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
-      await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
-      await tid("send-copy").waitFor({ timeout: 20000 });
-      for (let i = 0; i < 50 && !links; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
-      h.expect(links === 1 && (await p.getByTestId("send-changed").count()) === 0, `С8 chosen: it can be sent (${links})`);
-    } else {
-      // on with the rest from a clean phone: no edits waiting, no card
-      await h.shot("send-changed");
-      queue = "[]";
-      await p.goto(BLANK);
-      await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("octo.drafts.v1.") || k === "octo.cloud.v1.rejected").forEach((k) => localStorage.removeItem(k)));
-    }
+    // the send goes, the two versions are compared first: no way to send the one not seen here, no link of it
+    await tid("estimate-conflict").waitFor({ timeout: 20000 });
+    await settle(p);
+    h.expect((await p.getByTestId("send-copy").locator("visible=true").count()) === 0 && links === 0, `С8 no way to send, no link made when the server refused the save (${links})`);
+    const held = (await h.sheet().innerText()).replace(/\s+/g, " ");
+    h.expect(/\$1,440\.00/.test(held) && /\$459\.00/.test(held), `С8 the two versions (${held})`);
+    await h.shot("send-changed");
+    await tid("conflict-keep").click();
+    await p.getByTestId("estimate-conflict").waitFor({ state: "detached", timeout: 8000 });
+    await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
+    await tid("send-copy").waitFor({ timeout: 20000 });
+    for (let i = 0; i < 50 && !links; i++) await p.waitForFunction((t) => Date.now() - t > 200, await p.evaluate(() => Date.now()));
+    h.expect(links === 1 && (await p.getByTestId("send-changed").count()) === 0, `С8 chosen: it can be sent (${links})`);
 
     // С10: the number of downspouts came from the other device
     const nine = await nineDownspouts(browser, installClock, BASE);
@@ -394,9 +375,6 @@ exports.run = async (h, { browser, layout, BASE, installClock }) => {
     const sent = (await h.sheet().innerText()).replace(/\s+/g, " ");
     h.expect(/Смету отправили клиенту/.test(sent) && /Сделать копию с правками/.test(sent) && !/Взять с этого/.test(sent), `С4 a copy, never into the sent one (${sent})`);
     await h.shot("sent");
-    // last: #5571 — «Отправить» of a draft, the save refused: the editor takes the refused edits back (the card goes) and the send sheet then offers
-    // the OTHER device's version, with a link made for it
-    h.expect(heldOk, `С8 no way to send, no link made when the server refused the save (words ${held8.words}, ways ${held8.ways}, links ${held8.links})`);
   } finally {
     await ctx.close();
   }

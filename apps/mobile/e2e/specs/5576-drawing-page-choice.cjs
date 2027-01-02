@@ -97,9 +97,8 @@ exports.run = async (h) => {
   const first = await give();
   await h.go(`/estimate/${eid}`);
   await line5571.ready(h);
-  // what the opening leaves is said at the end of the spec (it fails today), the rest is looked at first
-  const dropped = await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo)).then(() => true, () => false);
-  const row = await p.getByTestId("est-drawing-page").count();
+  await until(([k, i]) => !(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === i).doc.pages || []).some((x) => x.photo));
+  h.expect((await p.getByTestId("est-drawing-page").count()) === 0, "another house: no drawing to show, nothing to choose");
   await h.go(`/estimate/${eid}?send=1`);
   await tid("send-check-page-house-open").waitFor({ timeout: 8000 });
   await h.shot("other-house");
@@ -136,8 +135,4 @@ exports.run = async (h) => {
   await h.go(`/p/${token}`);
   await open();
   h.expect((await inDoc("photo-page-photo").count()) === 0, "no photo here: the drawing stands on white");
-
-  // last: #5571 — a draft is its editor, and the app counts nothing under an open editor: the page of the first house stays in it (and in the
-  // client's document of «Подписать сейчас», with that house's address)
-  h.expect(dropped && row === 0, `another house: no drawing to show, nothing to choose (the page is dropped: ${dropped}, rows: ${row})`);
 };
