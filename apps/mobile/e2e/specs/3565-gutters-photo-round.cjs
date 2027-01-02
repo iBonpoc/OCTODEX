@@ -31,7 +31,7 @@ exports.run = async (h) => {
   /** the disc as the person sees it: across and down, px */
   const disc = async () => {
     await stands();
-    const shot = (await p.screenshot()).toString("base64");
+    const shot = (await p.screenshot({ style: `[data-testid="draw-ruler-aim"] { visibility: hidden }` })).toString("base64"); // (the aim stands over the disc)
     return p.evaluate(async (s) => {
       const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(s), (x) => x.charCodeAt(0))], { type: "image/png" }));
       const cv = Object.assign(document.createElement("canvas"), { width: bmp.width, height: bmp.height }), c = cv.getContext("2d");
