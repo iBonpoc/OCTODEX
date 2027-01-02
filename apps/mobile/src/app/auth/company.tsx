@@ -29,6 +29,8 @@ export default function CompanySetup() {
   const another = second === "1" && !!auth.company;
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  /** #5671: the company is made — nothing of the form is lost by leaving any more */
+  const [created, setCreated] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   // #2437 Б (founder 13.12, #4343): «Ваша наценка на материалы» — asked, never filled for the owner (no ready 15 %)
   const [markup, setMarkup] = useState<number | null>(null);
@@ -50,6 +52,7 @@ export default function CompanySetup() {
     if (markup === null || bad) return void form.submit([{ id: "markup", text: bad ? percentWords(bad === "over", CATALOG_MARKUP_MAX_BPS) : t("cmk.need") }], () => {});
     setBusy(true);
     const e = await auth.createCompany(name.trim(), markup);
+    if (!e) setCreated(true);
     setBusy(false);
     // no consent (7а-1): the gate asks for it; an old app with an old text — «update the app»
     const k = legalErrorKey(e);
@@ -63,7 +66,7 @@ export default function CompanySetup() {
   };
   // #5671: a typed name or markup is not lost by «назад»
   const guard = useLeaveGuard({
-    dirty: !busy && (name.trim() !== "" || markup !== null),
+    dirty: !busy && !created && (name.trim() !== "" || markup !== null),
     back: () => (router.canGoBack() ? router.back() : router.replace("/")),
     save: name.trim().length < 2 ? undefined : () => void create(),
   });

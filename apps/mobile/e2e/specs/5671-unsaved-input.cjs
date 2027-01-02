@@ -12,7 +12,7 @@
  */
 const { sheetGone, waited } = require("../sheet.cjs");
 const { estAct } = require("../estimateMenu.cjs");
-const { objOpenHead } = require("../objectScreen.cjs");
+const { objOpenHead, objMore } = require("../objectScreen.cjs");
 const { visitAct } = require("../visitScreen.cjs");
 const { rcptAct } = require("../receiptMenu.cjs");
 
@@ -69,6 +69,12 @@ exports.run = async (h) => {
   await onPath(/^\/catalog$/, "С3: «Сохранить» — saved and gone");
   await waited(p.waitForFunction(() => JSON.parse(localStorage.getItem("octo.db.v5") || "{}").db?.catalog?.find((x) => x.id === "cat-haul")?.priceCents === 17500, null, { timeout: 5000 }));
   h.expect((await item()).priceCents === 17500, `С3: the price is saved (${(await item()).priceCents})`);
+
+  // an untouched item deleted — no question (the item goes away under the form)
+  await openItem();
+  await objMore(p, "catalog-item", "catalog-act-delete");
+  await onPath(/^\/catalog$/, "an untouched item deleted — gone at once");
+  await noAsk("«Удалить» of an untouched item asks nothing about saving");
 
   // ── С4: «Запланировать работу» ──
   // opened in the app, from the job waiting for a date (the browser's back is then the app's own)

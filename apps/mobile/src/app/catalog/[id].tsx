@@ -101,6 +101,8 @@ export default function CatalogItemScreen() {
   const coBps = companyMarkupBps(store.db.company);
   const coSet = store.db.company?.materialMarkupBps !== undefined;
   const [fromCo, setFromCo] = useState(found ? !!found.markupFromCompany : true);
+  // #5671: as it was when the screen opened — `found` goes away with «Удалить», and the question must not come up then
+  const [openedFromCo] = useState(fromCo);
   // #5146 А4: the client price typed for a material — kept in the field while typing; the markup is counted from it
   const [typedPrice, setTypedPrice] = useState<number | null>(null);
   const [priceWhy, setPriceWhy] = useState<"below" | "over" | "nocost" | null>(null);
@@ -174,7 +176,7 @@ export default function CatalogItemScreen() {
   const submit = () => form.submit(wrong(), () => (ok ? save() : setNeed(true)));
   const trash = useTrash("catalog_item", found?.id, { after: () => { leave.current?.(); back(); }, testID: "catalog-act-delete" }); // #5432
   // #5671: «как у компании» is the item's own property; a price or a number still in its field counts too
-  const dirty = typed(it) !== typed(opened) || fromCo !== (found ? !!found.markupFromCompany : true) || typedPrice !== null || Object.keys(badFields).length > 0;
+  const dirty = typed(it) !== typed(opened) || fromCo !== openedFromCo || typedPrice !== null || Object.keys(badFields).length > 0;
 
   // what a unit leaves: the same line as at the bottom of an estimate's position (engine `lineFigures`)
   const profit = (
