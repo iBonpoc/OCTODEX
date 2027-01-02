@@ -18,12 +18,15 @@ jobs:
       OL_OUT: ${{ github.workspace }}/one-look-out
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm ci
-      - run: bash ../../scripts/playwrightInstall.sh
+      - run: |
+          bash ../../scripts/aptRetries.sh
+          bash ../../scripts/playwrightInstall.sh
         working-directory: apps/mobile
       # the list of windows and how to open them lives on the screenshot audit's branch
       - name: The list of windows
