@@ -56,8 +56,8 @@ exports.run = async (h) => {
   // the group's own menu
   await tid("est-sec-toggle-auto-1").click({ button: "right" });
   await tid("est-sec-act-rename-auto-1").click();
-  await tid("est-sec-name-auto-1").fill("Roof parts");
-  await tid("est-sec-name-auto-1").press("Enter");
+  await tid("est-sec-name-auto-1").locator("input").fill("Roof parts");
+  await tid("est-sec-name-auto-1").locator("input").press("Enter");
   await until(`(e.doc.options[0].sections || []).some((x) => x.title === "Roof parts")`, "the group's new name is saved");
   h.expect((await saved()).doc.options[0].lines.length === 4, "every line is there");
 

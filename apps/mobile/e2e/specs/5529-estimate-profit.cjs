@@ -2,7 +2,7 @@
  * e2e 5529 — #5516, the founder's words of 30.12 («выручка минус себестоимость, получается прибыль», «прибыль, да, 48%»). Every view:
  * С1. ДАНО смета на $1,842.00 с налогом клиента, себестоимость $956.00 КОГДА открыт низ сметы ТОГДА «Выручка $1,842.00», расходы по группам («Материалы −$506.00»,
  *     «Другие расходы −$450.00», пустой группы нет; #5571), «Прибыль $886.00 (48%)», слов «маржа» и «наценка» нет;
- * С3. ДАНО позиция без себестоимости КОГДА нажато «Не вписан расход: 1 ›» ТОГДА открыто её поле; вписали — процент появился;
+ * С3. ДАНО позиция без себестоимости КОГДА нажато «Нет себестоимости: 1 ›» ТОГДА открыто её поле; вписали — процент появился;
  * С4. ДАНО себестоимость больше выручки ТОГДА «Убыток −$114.00 (−6%)»;
  * С5. ДАНО карточка этой сметы ТОГДА «Прибыль $886 (48%)»; подписанная — те же числа, строки не нажимаются;
  * С6. ДАНО мастер или «Как увидит клиент» ТОГДА ни выручки, ни прибыли, ни «не вписана».
@@ -54,7 +54,7 @@ exports.run = async (h) => {
   // С3
   await require("../estimateLine.cjs").open(h, "e5530");
   await says("est-tot-profit", "Прибыль до $1,036.00", "С3: no percent while a cost is not written");
-  await says("est-own-missing", "Не вписан расход: 1", "С3: how many");
+  await says("est-own-missing", "Нет себестоимости: 1", "С3: how many");
   await tid("est-own-missing").scrollIntoViewIfNeeded();
   await h.shot("missing");
   await tid("est-own-missing").click();
@@ -83,7 +83,7 @@ exports.run = async (h) => {
   await require("../estimateLine.cjs").open(h, "e5532");
   await says("est-tot-profit", "Прибыль $886.00 (48%)", "С5: a signed one — the same");
   await require("../estimateLine.cjs").open(h, "e5537");
-  await says("est-own-missing", "Не вписан расход: 1", "С5: signed with a cost not written — said");
+  await says("est-own-missing", "Нет себестоимости: 1", "С5: signed with a cost not written — said");
   h.expect((await p.locator('[data-testid="est-own-missing"] [role="button"]').count()) === 0 && (await tid("est-own-missing").getAttribute("role")) !== "button", "С5: a signed estimate's lines do not open");
 
   // С7

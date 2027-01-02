@@ -25,7 +25,7 @@ exports.run = async (h) => {
   await says("est-sum-ads", /^−\$250\.00$/, "the line says its expense");
   h.expect(!/Нет цены/.test(await flat("est-line-ads")), "an expense asks for no price");
   await says("est-tot-profit", /^Прибыль до \$881\.60$/, "the ads are taken off, the salary has no cost yet");
-  await says("est-own-missing", /Не вписан расход: 1$/, "and it says so");
+  await says("est-own-missing", /Нет себестоимости: 1$/, "and it says so");
 
   // the cost typed: the totals change while the field is in focus
   await tid("est-line-pay").click();

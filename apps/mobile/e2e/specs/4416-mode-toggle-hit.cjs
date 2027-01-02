@@ -4,7 +4,7 @@
  * - #5571: two squares 44 × 44 side by side (the totals row stays one line — 820 column 320), no «Выкл.»;
  * - a press at a square's corner picks it: every point of a square is its own (no dead place);
  * - the discount: a press on the chosen one changes nothing (code review of #2454);
- * - the tax (on or off) is a switch (crm-review of #4416): its box is 44 high and a press anywhere flips it — at the edge too.
+ * - the tax (on or off) is a switch (crm-review of #4416): its box is as high as a field and a press anywhere flips it — at the edge too.
  * The presses go by the mouse at points of the box (not `click()` on a zone's centre): what is tested is the dead places.
  */
 exports.run = async (h) => {
@@ -60,7 +60,9 @@ exports.run = async (h) => {
   const read = () => sw.getAttribute("aria-checked");
   const turns = (v) => p.waitForFunction((x) => [...document.querySelectorAll('[data-testid="est-tax-row-mode"]')].some((e) => e.offsetParent !== null && e.getAttribute("aria-checked") === x), v, { timeout: 3000 });
   h.expect((await read()) === "false", "the tax's toggle is a switch, read off");
-  h.expect(Math.round((await box(`${t}-mode`)).height) === 44, "the switch's box is 44 high");
+  const tall = p.viewportSize().width < 600 ? 44 : 40; // the height of a field there (DS §9 А5); its zone is 44 on every view
+  const swBox = await box(`${t}-mode`);
+  h.expect(Math.round(swBox.height) === tall, `the switch's box is ${tall} high (${Math.round(swBox.height)})`);
   // the top edge, above the track — it turns ON
   await pressAt(`${t}-mode`, 0.95, 0.04);
   await turns("true");

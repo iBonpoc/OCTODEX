@@ -66,7 +66,7 @@ exports.run = async (h) => {
   await line.open(h, "own-5146");
   await tid("est-tot-own").waitFor({ timeout: 8000 });
   await tid("est-tot-own").scrollIntoViewIfNeeded();
-  h.expect(/Прибыль до \$900\.00$/.test(await said("est-tot-profit")) && /Не вписан расход: 1/.test(await said("est-own-missing")), `one cost not written: no percent, how many (${await said("est-tot-own")})`);
+  h.expect(/Прибыль до \$900\.00$/.test(await said("est-tot-profit")) && /Нет себестоимости: 1/.test(await said("est-own-missing")), `one cost not written: no percent, how many (${await said("est-tot-own")})`);
   await tid("est-own-sections").click();
   const front = await said("est-own-sec-own-s1");
   h.expect(/Прибыль \$400\.00 \(40%\)/.test(front) && /себестоимость \$600\.00/.test(front), `the section says its profit and cost (${front})`);
