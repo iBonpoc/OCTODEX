@@ -141,7 +141,7 @@ for l in rd('dec.tsv').strip().split('\n'):
 day='';had=collections.Counter();dd=re.compile(r'(\d\d\.\d\d\.20\d\d|\d\d?[–-]\d\d\.\d\d\.20\d\d)')
 for i,l in enumerate(open(HERE+'../../notes/review-v2/founder-answers-1.md').read().split('\n'),1):
     if l.startswith('#'): m=dd.search(l);day=m[1] if m else day
-    elif re.match(r'^(- |\d+\. |\| )',l) and ('«' in l or 'решен' in l.lower()) and len(l)>40: h=hashlib.sha1(l.encode()).hexdigest()[:8];had[h]+=1;D.append(['ж'+h+(f'-{had[h]}' if had[h]>1 else ''),day,re.sub(r'\*\*','',l)[:170].strip('|- '),f'журнал основателя, стр. {i}','',''])
+    elif re.match(r'^(- |\d+\. |\| )',l) and ('«' in l or 'решен' in l.lower()) and len(l)>40: h=hashlib.sha1(l.encode()).hexdigest()[:8];had[h]+=1;own=re.search(r'\d\d\.\d\d\.20\d\d',l[:60]);D.append(['ж'+h+(f'-{had[h]}' if had[h]>1 else ''),own[0] if own else day,re.sub(r'\*\*','',l)[:170].strip('|- '),f'журнал основателя, стр. {i}','',''])
 od={}
 if os.path.exists(HERE+'decisions.csv'): od={r[0]:r for r in csv.reader(open(HERE+'decisions.csv'))}
 for d in D:
