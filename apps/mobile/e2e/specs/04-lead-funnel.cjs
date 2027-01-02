@@ -57,7 +57,7 @@ exports.run = async (h) => {
   await h.go("/client/c1?s=notes");
   // client notes: codes go to the property's "Access" field (shown to the tech only on the visit day)
   await h.expectText(/Код ворот и пароли пишите в поле «Доступ»/, "notes: access hint on a client");
-  await h.page.getByPlaceholder(/Собака во дворе/).fill("Call before arrival");
+  await h.page.getByPlaceholder("Заметка: собака во дворе, где парковаться…").fill("Call before arrival");
   await h.click("Добавить заметку");
   db = await h.db();
   h.expect(db.notes.some((n) => n.body === "Call before arrival"), "note saved");
