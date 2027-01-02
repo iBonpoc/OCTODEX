@@ -7,7 +7,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { CountCircle } from "./countCircle";
 import { fillStyle } from "./fill";
 import { Icon, Press, T } from "./primitives";
-import { fadedEdges, nudgeDistance, stepStates, tailRoom, wholeOffset } from "./viewTabsLogic";
+import { fadedEdges, nudgeDistance, peekGap, stepStates, tabPlaces, tailRoom, wholeOffset } from "./viewTabsLogic";
 
 /** the rows that have nudged already (one nudge per row and app run — «при первом открытии», DS §9 А1п) */
 const nudged = new Set<string>();
@@ -60,22 +60,27 @@ function Tabs<K extends string>({
   const { c } = useTheme();
   const reduce = useReducedMotion();
   const strip = useRef<ScrollViewInstance>(null);
-  const [boxes, setBoxes] = useState<Record<string, { x: number; w: number }>>({});
+  const [widths, setWidths] = useState<Record<string, number>>({});
   /** the tab under the mouse (web, iPad with a mouse): an unselected one shows a light `track` plate — a button, not words (DS А1п) */
   const [hover, setHover] = useState<string | null>(null);
   const [view, setView] = useState(0);
   const [content, setContent] = useState(0);
   const [offset, setOffset] = useState(0);
-  const ready = Object.keys(boxes).length === items.length && view > 0;
+  const ready = items.every((it) => widths[it.key] !== undefined) && view > 0;
+  const list = ready ? items.map((it) => widths[it.key]!) : [];
+  const gap = peekGap(list, view, bleed, space[3]);
+  // the places from the widths: the web reports no new layout when a pill only moves
+  const places = tabPlaces(list, bleed, gap);
   // #3060: room after the last tab, so the row can stop on a whole tab at its end too (no sliver «4» at the left edge)
-  const tail = ready ? tailRoom(items.map((it) => boxes[it.key]).filter((x): x is { x: number; w: number } => !!x), view) : 0;
+  const tail = ready ? tailRoom(places, view) : 0;
 
   // the selected pill to the middle (a remembered tab past the edge comes into view too)
   useEffect(() => {
-    const b = boxes[value];
-    if (!ready || !b) return;
-    strip.current?.scrollTo({ x: wholeOffset(b, items.map((it) => boxes[it.key]).filter((x): x is { x: number; w: number } => !!x), view, content), animated: !reduce });
-  }, [value, ready, boxes, view, content, reduce, items]);
+    const b = places[items.findIndex((it) => it.key === value)];
+    if (!b) return;
+    strip.current?.scrollTo({ x: wholeOffset(b, places, view, content), animated: !reduce });
+    // `places` is made anew each render — its parts are the widths and the gap
+  }, [value, ready, widths, gap, view, content, reduce, items]);
 
   // the one nudge: out and back, only when the row is longer than the screen
   useEffect(() => {
@@ -129,7 +134,7 @@ function Tabs<K extends string>({
         accessibilityRole="tablist"
         accessibilityLabel={label}
         // stops at a pill's start (the padding before it), not between two pills
-        snapToOffsets={ready ? items.map((it) => Math.max(0, (boxes[it.key]?.x ?? 0) - bleed)) : undefined}
+        snapToOffsets={ready ? places.map((b) => Math.max(0, b.x - bleed)) : undefined}
         decelerationRate="fast"
         scrollEventThrottle={16}
         onScroll={(e) => setOffset(e.nativeEvent.contentOffset.x)}
@@ -139,7 +144,7 @@ function Tabs<K extends string>({
       >
         {/* #5200: the pills share THIS row's width, and the tail stands after it — in one row the tail took the width back, the pills
             shrank, no tail was needed, they grew, and so without end (no tab could be pressed) */}
-        <View style={{ flexDirection: "row", gap: space[2], alignItems: "center" }}>
+        <View style={{ flexDirection: "row", gap, alignItems: "center" }}>
         {items.map((it) => {
           const sel = it.key === value;
           return (
@@ -156,8 +161,7 @@ function Tabs<K extends string>({
               onHoverOut={() => setHover((h) => (h === it.key ? null : h))}
               onLayout={(e: LayoutChangeEvent) => {
                 const { width: w } = e.nativeEvent.layout;
-                const x = e.nativeEvent.layout.x + bleed; // a place in the scrolled content, its side padding included
-                setBoxes((p) => (p[it.key]?.x === x && p[it.key]?.w === w ? p : { ...p, [it.key]: { x, w } }));
+                setWidths((p) => (p[it.key] === w ? p : { ...p, [it.key]: w }));
               }}
               // the zone is the whole 44 (a real box, not a hit slop: a slop is cut at the strip's edge and the web has none;
               // nor do two neighbours' zones overlap) — the visible tab of 30 sits in its middle (#1343 review)

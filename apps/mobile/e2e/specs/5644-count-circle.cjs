@@ -4,8 +4,6 @@
  *   «Обзор» has none and there is no «0»;
  * - the filter chips of «Лиды» and «Клиенты»: the same circle beside the word, the radio is named «слово N».
  */
-const role = (h, r) => h.page.evaluate((v) => localStorage.setItem("octo.role.v1", JSON.stringify(v)), r);
-
 /** what each tab / chip of the row shows: its words, the number's circle (height) and whether the two share a line */
 const look = (loc) =>
   loc.evaluateAll((els) =>
@@ -37,7 +35,8 @@ const circles = (h, where, items) => {
 exports.run = async (h) => {
   const p = h.page;
   await h.go("/today");
-  await role(h, "director");
+  await h.seed("octo.role.v1", "director");
+  await h.go("/today");
   await p.waitForFunction(() => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.leads ?? []).length > 0, null, { timeout: 8000 });
   const db = await h.db();
   const lead = db.leads.find((l) => db.estimates.some((e) => e.leadId === l.id));
@@ -55,6 +54,16 @@ exports.run = async (h) => {
     h.expect(items[0].n === null, `${where}: no number on «Обзор»`);
     h.expect(items.some((x) => x.n !== null), `${where}: some tab says how many are inside`);
     circles(h, where, items);
+    // the row says it has more: the last tab is on the screen, or some word or number runs under the fade at the edge (#5644)
+    const hint = await tabs.getByRole("tab").evaluateAll((els) => {
+      const inside = els.map((el) => {
+        const r = [...el.querySelectorAll("*")].filter((n) => !n.children.length && n.textContent.trim()).map((n) => n.getBoundingClientRect());
+        return { left: Math.min(...r.map((x) => x.left)), right: Math.max(...r.map((x) => x.right)) };
+      });
+      const mark = innerWidth - 16;
+      return els[els.length - 1].getBoundingClientRect().right <= innerWidth + 0.5 || inside.some((w) => w.left < mark && w.right > mark);
+    });
+    h.expect(hint, `${where}: the row does not end in a clean edge`);
     await h.shot(`${where}-tabs`);
   }
 
