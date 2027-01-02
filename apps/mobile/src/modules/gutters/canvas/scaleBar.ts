@@ -17,7 +17,7 @@
 /** a level strip of the picture, `y0` rows down from its top; RGBA */
 export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray; /** above this row of it only an outlined bar is looked for */ from?: number }
 /** the bar's ends, px of the picture */
-export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true; /** white, dark all round it: surer than a plain one without */ edged?: true; /** darker than the picture */ dark?: true }
+export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true; /** white, dark all round it: surer than a plain one without */ edged?: true; /** darker than the picture */ dark?: true; /** Google Earth's: one white line with a dark edge, one unit — its picture is a camera's, not a map's (planSide.ts, the height of the storey) */ earth?: true }
 
 /** the bar is looked for in this part of the picture from its top and from its bottom */
 export const STRIP_PART = 0.25;
@@ -316,11 +316,11 @@ export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | n
   let all: Bar[] = [];
   for (const s of strips) all.push(...(yield* barsOf(s)));
   if (!all.length) return null;
-  const edged = all.filter((b) => b.edged);
+  const rimmed = all.filter((b) => b.edged);
   // a roof's edge that looks like a bar does not argue with one drawn with an edge; what proves itself otherwise (two units, equal pieces), and the dark line
   // of a bar whose white rim this is, is kept: two different ones — none is taken
   const near = (p: Bar, q: Bar) => Math.abs(p.a[1] - q.a[1]) <= 14 && Math.abs(p.a[0] - q.a[0]) <= 12 && Math.abs(p.b[0] - q.b[0]) <= 12;
-  if (edged.length) all = all.filter((b) => b.edged || b.from || b.last || (b.dark && edged.some((e) => near(b, e))));
+  if (rimmed.length) all = all.filter((b) => b.edged || b.from || b.last || (b.dark && rimmed.some((e) => near(b, e))));
   const len = (b: Bar) => b.b[0] - b.a[0];
   const top = all.reduce((p, q) => (len(q) > len(p) ? q : p));
   // one bar says it many times: each of its rows, the light line and its dark rim, a shorter one of the two units
@@ -329,6 +329,7 @@ export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | n
   const middle = (bs: Bar[]) => bs[bs.length >> 1];
   // a white line in a dark rim, or a dark one in a white rim: the line is the inner of the two
   const white = middle(same.filter((b) => b.edged)), black = middle(same.filter((b) => !b.edged && b.dark));
-  const { edged: _e, dark: _d, ...bar } = white && black ? (len(white) <= len(black) ? white : black) : middle(same)!;
-  return bar;
+  const chosen = white && black ? (len(white) <= len(black) ? white : black) : middle(same)!;
+  const { edged, dark: _d, ...bar } = chosen;
+  return edged && !bar.from && !bar.last ? { ...bar, earth: true } : bar;
 }

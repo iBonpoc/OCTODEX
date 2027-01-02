@@ -13,6 +13,8 @@ export interface ShotTo {
   fresh?: FreshDrawing;
   /** the lines drawn by then: they stay, the picture is fitted to them */
   lines: () => readonly DrawnRun[];
+  /** `planSide.wholeScreen` of the picture it was cut from */
+  screen?: number;
   /** another picture lay there: gone with this one's coming — the way back */
   onReplaced?: (undo: GuardedUndo) => void;
 }
@@ -21,5 +23,5 @@ export interface ShotTo {
 export async function placeShot(store: () => ModuleStore, uri: string, x: ShotTo): Promise<boolean> {
   const aspect = await new Promise<number>((done) => Image.getSize(uri, (w, h) => done(w > 0 && h > 0 ? w / h : 0), () => done(0)));
   const sheet = shotSheet(aspect);
-  return !!sheet && putPlan(store(), { measurementId: x.measurementId, uri, at: new Date().toISOString(), fresh: x.fresh, onReplaced: x.onReplaced, underlay: waitingPlan(Crypto.randomUUID(), sheet, x.lines()) });
+  return !!sheet && putPlan(store(), { measurementId: x.measurementId, uri, at: new Date().toISOString(), fresh: x.fresh, onReplaced: x.onReplaced, underlay: waitingPlan(Crypto.randomUUID(), sheet, x.lines(), x.screen) });
 }

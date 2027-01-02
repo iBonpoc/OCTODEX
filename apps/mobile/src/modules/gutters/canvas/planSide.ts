@@ -13,6 +13,7 @@
 import type { History } from "./edit";
 import { LEN_UNITS, type LenUnit } from "./format";
 import { setLength } from "./edit";
+import { onTicks } from "./scaleBar";
 import { apply, calibrate, invert, MIN_CALIBRATION_PAPER_IN, straighten, type H, type Paper, type Pt, type Underlay } from "./underlay";
 import { boxCorners, planArea, UNDERLAY_BOX } from "./underlayPlace";
 import { drawnLengthIn, runLengthIn, type Drawing, type DrawnDownspout, type DrawnRun, type P } from "../geometry";
@@ -37,8 +38,8 @@ const ownOf = (u: Underlay): Own | null => {
 };
 
 /** a new picture's underlay: on the canvas at once; `shot` — a photo or a screenshot, drawn brighter than a paper sheet. `lines` — what is drawn already */
-export function waitingPlan(photoId: string, s: Sheet, lines: readonly DrawnRun[] = []): Underlay {
-  const u: Underlay = { photoId, corners: s.corners, paper: s.paper, landscape: s.landscape, scale: null, trace: true, shot: true };
+export function waitingPlan(photoId: string, s: Sheet, lines: readonly DrawnRun[] = [], /** `wholeScreen` */ screen?: number): Underlay {
+  const u: Underlay = { photoId, corners: s.corners, paper: s.paper, landscape: s.landscape, scale: null, trace: true, shot: true, ...(screen ? { screen } : {}) };
   if (!lines.length) return u;
   const xs = lines.flatMap((r) => [r.a[0], r.b[0]]), ys = lines.flatMap((r) => [r.a[1], r.b[1]]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -55,6 +56,67 @@ export function unitTick(a: P, from: { ft: P; m: P }, unit: "ft" | "m"): P {
   const far = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
   const on = [from.ft, from.m].find((q) => far(a, q) < far(from.ft, from.m) / 2);
   return on ? [from[unit][0] + a[0] - on[0], from[unit][1] + a[1] - on[1]] : a;
+}
+
+/**
+ * The same bar gives two scales — the founder's: 50 ft in 146 px, 20 m in 195 px, 1.8 % apart: a map draws each to a whole point of the screen. The one that gives MORE inches to a pixel is
+ * taken («главное, чтобы не в меньшую», docs/specs/83 §8.3): the number and the unit stay as picked, the line's beginning goes aside by a pixel or so. Not on its tick, or the
+ * number is not this bar's — as it is.
+ */
+export function moreTick(line: { a: P; b: P }, from: { ft: P; m: P; end: P; mPerFt: number }, unit: "ft" | "m", lengthIn: number): { a: P; b: P } {
+  const far = (p: P, q: P) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const mine = lengthIn / far(line.a, line.b), other = unit === "ft" ? "m" : "ft";
+  const ft = lengthIn / 12, its = unit === "ft" ? ft * from.mPerFt * M_IN : ((lengthIn / M_IN) / from.mPerFt) * 12;
+  const more = its / far(from[other], from.end), k = mine / more;
+  if (!onTicks(line, from[unit], from.end) || !(k < 1) || k < 1 - TICKS_APART) return line;
+  return { a: [line.b[0] + (line.a[0] - line.b[0]) * k, line.b[1] + (line.a[1] - line.b[1]) * k], b: line.b };
+}
+const M_IN = 1000 / 25.4;
+/** two ticks of one bar are not farther apart than this; farther — the number entered is another bar's */
+const TICKS_APART = 0.04;
+
+/**
+ * The height of the storey (docs/specs/83 §8, the founder 02.01.2027: «правка на высоту… когда я меняю этажность»). Google Earth looks straight down from a height `H`; an eave `h` above the
+ * ground is nearer to it and looks larger than the ground its scale bar is of: H ÷ (H − h) times. So a gutter read off such a picture is its length by the ruler × (1 − h ÷ H).
+ *  - `H` — from how much ground the WHOLE screen took and the camera's angle (35° over the screen's height, measured on the web app);
+ *  - `h` — a careful height of the eave: real ones are mostly higher, so what is left is a little more than the truth, never less;
+ *  - only a picture marked `earth`, of a whole phone's screen (`screen`): a drawing made before has neither and stays as it is.
+ * The line itself stays on the roof's edge; the length is always worked out anew from where it lies — storeys changed there and back give the same number.
+ */
+const LOOK = 2 * Math.tan((17.5 * Math.PI) / 180);
+const EAVE_IN = 8 * 12, STOREY_IN = 9 * 12;
+/** the picked picture is a phone's whole screen: how many times taller it is than the part left by the crop; undefined — a camera's photo, or cut before us: its height is not known */
+export function wholeScreen(pic: { width: number; height: number }, crop: { h: number }): number | undefined {
+  const r = pic.height / pic.width;
+  return r >= 1.7 && r <= 2.3 && crop.h > 0 ? Math.round((1 / crop.h) * 1e4) / 1e4 : undefined;
+}
+/** its scale bar is Google Earth's (`Bar.earth`), looked at by the person */
+export const markEarth = (u: Underlay): Underlay => (typeof u.screen === "number" ? { ...u, earth: true } : u);
+/** what a length by the ruler is multiplied by on this storey; 1 — nothing is known of the height */
+export function storeyK(u: Underlay | null | undefined, story: unknown): number {
+  if (!u || u.earth !== true || typeof u.screen !== "number" || !u.scale) return 1;
+  const l = lie(u);
+  return l ? kOf(u, l, story) : 1;
+}
+function kOf(u: Underlay, l: Lie, story: unknown): number {
+  const n = Math.min(4, Math.max(1, Math.round(Number(story)) || 1)), H = (planArea(u, l.size).h * l.per * Number(u.screen)) / LOOK;
+  const k = 1 - (EAVE_IN + STOREY_IN * (n - 1)) / H;
+  return k > 0.5 && k < 1 ? k : 1;
+}
+/** every gutter of the photo at the length of its storey; the same drawing back when it is so already */
+export function atStorey(d: Drawing, u: Underlay | null | undefined): Drawing {
+  if (!u || u.earth !== true || typeof u.screen !== "number" || !traced(u) || !u.scale) return d;
+  const l = lie(u);
+  if (!l) return d;
+  let any = false;
+  const runs = d.runs.map((r) => {
+    if (!onPhoto(r, u) || typed(r)) return r;
+    const want = Math.round(drawnLengthIn(r) * kOf(u, l, r.attrs.story));
+    if (r.lengthIn === want) return r;
+    any = true;
+    return { ...r, lengthIn: want, byPhoto: true as const };
+  });
+  return any ? { ...d, runs, downspouts: ridden(d, runs) } : d;
 }
 
 /** the sheet's top-left corner, so that a picture under lines keeps its middle on theirs at any scale; none of its own — where it was */
@@ -196,7 +258,8 @@ function hold(d: Drawing, u: Underlay, l: Lie, also: ReadonlySet<string> = new S
 }
 
 /** the drawing as the plan is now: every gutter of its photo where its ends on the photo are. The same drawing back when nothing moved */
-export function follow(d: Drawing, u: Underlay | null | undefined): Drawing {
+export const follow = (d: Drawing, u: Underlay | null | undefined): Drawing => atStorey(endsOf(d, u), u);
+function endsOf(d: Drawing, u: Underlay | null | undefined): Drawing {
   const l = traced(u) && u.scale ? lie(u) : null;
   if (!u || !l || !d.runs.some((r) => onPhoto(r, u))) return d;
   // an end joined to a line that stays (one from before the picture) stays with it
@@ -235,7 +298,7 @@ function ridden(d: Drawing, runs: readonly DrawnRun[]): DrawnDownspout[] {
 /** what a person's edit made: a gutter of the photo that was moved is remembered where it is now. The same drawing back when none was */
 export function settle(d: Drawing, u: Underlay | null | undefined): Drawing {
   const l = traced(u) && u.scale ? lie(u) : null;
-  return !u || !l || follow(d, u) === d ? d : hold(d, u, l);
+  return !u || !l || endsOf(d, u) === d ? d : hold(d, u, l);
 }
 
 /**
@@ -260,7 +323,7 @@ export function anchor(next: Drawing, prev: Drawing, u: Underlay | null | undefi
     return x;
   });
   const d = any ? { ...next, runs } : next;
-  return settle(fresh.size ? hold(d, u, l, fresh, raw) : d, u);
+  return atStorey(settle(fresh.size ? hold(d, u, l, fresh, raw) : d, u), u);
 }
 
 /**

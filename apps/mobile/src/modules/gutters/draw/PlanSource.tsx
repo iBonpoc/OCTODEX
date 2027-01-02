@@ -10,9 +10,10 @@ import { ActionList } from "@/ui/actionList";
 import type { CropRect } from "@/ui/cropRule";
 import { Sheet } from "@/ui/overlays";
 import { PhotoCrop } from "@/ui/photoCrop";
+import { wholeScreen } from "../canvas/planSide";
 import { cutPlanPhoto, hasCameraSource, pickPlanPhoto } from "./planPick";
 
-export function usePlanSource(/** the picture put on the canvas (draw/placeShot.ts) */ place: (uri: string) => Promise<void>): { pick: () => void; node: ReactNode } {
+export function usePlanSource(/** the picture put on the canvas (draw/placeShot.ts) */ place: (uri: string, screen?: number) => Promise<void>): { pick: () => void; node: ReactNode } {
   const { t } = useI18n();
   const [ask, setAsk] = useState(false);
   const [shot, setShot] = useState<ImagePickerAsset | null>(null);
@@ -33,7 +34,7 @@ export function usePlanSource(/** the picture put on the canvas (draw/placeShot.
     setBusy(false);
     if (!uri) return setFail({ crop });
     setShot(null);
-    await place(uri);
+    await place(uri, wholeScreen(shot, crop));
   };
   return {
     pick: () => (hasCameraSource ? setAsk(true) : void go("library")),

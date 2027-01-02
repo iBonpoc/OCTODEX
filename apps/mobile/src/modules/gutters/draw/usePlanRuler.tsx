@@ -15,7 +15,7 @@ import { useToast } from "@/ui/overlays";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fmtLen, type LenFormat, type LenUnit } from "../canvas/format";
 import type { History } from "../canvas/edit";
-import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced, unitTick } from "../canvas/planSide";
+import { mapHistory, oddWidth, photoPoint, planPer, planWaits, putScale, rescale, rulerOf, rulerUnit, setRuler, settle, tooClose, traced, unitTick, markEarth, moreTick } from "../canvas/planSide";
 import type { LoupeOf } from "../canvas/Loupe";
 import type { View as PlanView } from "../canvas/scene";
 import { onTicks, unitDoubt } from "../canvas/scaleBar";
@@ -75,6 +75,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const [line, setLine] = useState<{ a: P; b: P } | null>(null);
   const [known, setKnown] = useState<number | null>(null); // the line came with its length: the window has it already
   const [found, setFound] = useState(false); // the points stand on a scale bar the program found
+  const [earth, setEarth] = useState(false); // …and it is Google Earth's
   const [last, setLast] = useState(false); // numbers stand all along the bar: the last one is asked
   /** the bar is feet and metres on one line: where each begins, their common end. Null — it has one unit */
   const [from, setFrom] = useState<{ ft: P; m: P; end: P; mPerFt: number } | null>(null);
@@ -174,7 +175,11 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   };
   const enter = (lengthIn: number, by: LenUnit = unitNow) => {
     // its points were put by moving the photo: all of it again, for the walls
-    if (waits) return void (line && set((u) => setRuler(u, lengthIn, line, by)) && refit());
+    if (waits) {
+      const l = line && from && (by === "ftin" || by === "m") ? moreTick(line, from, by === "m" ? "m" : "ft", lengthIn) : line; // (two ticks of a Google Maps bar: the one that gives more)
+      const scaled = (u: Underlay | undefined) => { const r = l && setRuler(u, lengthIn, l, by); return r && found && earth ? { ...r, underlay: markEarth(r.underlay) } : r; };
+      return void (l && set(scaled) && refit());
+    }
     const was = plan?.scale, wasUnit = rulerUnit(plan);
     // only the unit: the label says it so, nothing is counted anew
     if (was && plan && measurementId && was.lengthIn === lengthIn && !line && unit && unit !== (wasUnit ?? fmt)) return void setUnderlay(store, measurementId, { ...plan, rulerUnit: unit }, "now");
@@ -226,6 +231,7 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
       setFound(true);
       const ft = bar.from && photoPoint(u, bar.from.ft), m = bar.from && photoPoint(u, bar.from.m);
       setLast(!!bar.last);
+      setEarth(!!bar.earth);
       setRead(bar.read ?? []);
       // (not read: half the bar before it, where a map in a browser writes it; of two units both stand over and under the line)
       const before = bar.side ?? (bar.read || bar.from || bar.last ? null : ([Math.max(0, bar.a[0] - (bar.b[0] - bar.a[0]) * 0.45), bar.a[1]] as const));

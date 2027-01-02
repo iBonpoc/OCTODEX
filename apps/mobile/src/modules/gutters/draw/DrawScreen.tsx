@@ -117,7 +117,7 @@ import { PlanStart } from "./PlanStart";
 import type { FreshDrawing } from "./planBegin";
 import { placeShot } from "./placeShot";
 import { takePhotoOff } from "./planBegin";
-import { planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver } from "../canvas/planSide";
+import { atStorey, storeyK, planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver } from "../canvas/planSide";
 import { drawingOf, drawnNow } from "../canvas/readDrawing";
 import type { Underlay } from "../canvas/underlay";
 import { RulerLine } from "../canvas/RulerLine";
@@ -266,7 +266,7 @@ function DrawCanvas() {
    *  in the parts' order (canvas/seq.ts); the numbered drawing is returned for `cur` */
   const planAt = useRef<Underlay | undefined>(undefined); // the plan the drawing's inches are of (usePlanRuler.tsx)
   const setDrawing = useCallback((next: Drawing): Drawing => {
-    const n = withSeq(next, cur.current.drawing);
+    const n = withSeq(atStorey(next, planAt.current), cur.current.drawing); // (a side of a Google Earth picture says the length of its storey under the finger too, #5707)
     setDrawingRaw(n);
     return n;
   }, []);
@@ -2056,8 +2056,12 @@ function DrawCanvas() {
     const after = cur.current.drawing;
     const lines = run ? before.runs.filter((r) => r.attrs.story !== after.runs.find((x) => x.id === r.id)?.attrs.story).length : 0;
     const taller = dsHeightsChanged(before, after);
+    // the length went with the storey (a Google Earth picture, docs/specs/83 §8.4): said, never silently
+    const sumOf = (d: Drawing) => d.runs.filter((r) => before.runs.some((b) => b.id === r.id && b.attrs.story !== after.runs.find((x) => x.id === r.id)?.attrs.story)).reduce((s, r) => s + runLengthIn(r), 0);
+    const [len0, len1] = [sumOf(before), sumOf(after)], lenChanged = len0 === len1 ? [] : [`${fmtLen(len0, ch.lenFormat)} → ${fmtLen(len1, ch.lenFormat)}`];
     const text = [
       t(ds ? "mod.gutters.draw.storyDs" : lines > 1 ? "mod.gutters.draw.storyChain" : "mod.gutters.draw.storyRun", { n, m: lines }),
+      ...lenChanged,
       ...(taller ? [t("mod.gutters.draw.storyDsHeight", { k: taller })] : []),
     ].join(" · ");
     // «Вернуть» takes the storeys back and keeps what was drawn after (code-review №1)
@@ -2375,7 +2379,7 @@ function DrawCanvas() {
   ];
   const newDrawing: FreshDrawing | undefined = m && !inStore ? { m, newDefaults: newDef } : undefined;
   /** «Обвести по фото»: the picture lies on the canvas at once, whatever is drawn already (#3557) */
-  const placePlan = async (uri: string) => {
+  const placePlan = async (uri: string, screen?: number) => {
     if (!m) return;
     const walls = tracedOver(cur.current.drawing, planKept);
     const way = walls.length ? await askWin(askWalls(t)) : "keep";
@@ -2387,7 +2391,7 @@ function DrawCanvas() {
       if (took) put(took.left);
       toast.show(t("mod.gutters.plan.replaced"), took ? withAfter(u, () => put(took.back(cur.current.drawing))) : u);
     };
-    if (!(await placeShot(() => storeRef.current, uri, { measurementId: m.id, fresh: newDrawing, lines: () => cur.current.drawing.runs.filter((r) => !gone.has(r.id)), onReplaced }))) toast.show(t("mod.gutters.plan.err.open"), undefined, { tone: "bad" });
+    if (!(await placeShot(() => storeRef.current, uri, { measurementId: m.id, screen, fresh: newDrawing, lines: () => cur.current.drawing.runs.filter((r) => !gone.has(r.id)), onReplaced }))) toast.show(t("mod.gutters.plan.err.open"), undefined, { tone: "bad" });
   };
   const planSource = usePlanSource(placePlan);
   const onWho = (k: WhoKey) => {
@@ -3282,7 +3286,7 @@ function DrawCanvas() {
       {aimHere && view ? (
         <AimLayer
           live={live} size={size} at={aimAt} drawing={seen} tool={tool === "ds" ? "ds" : "line"} pen={pen} story={story} photo={planShown} rest={restAt} down={fingerDown}
-          fmt={(n) => fmtLen(Math.round(n), ch.lenFormat)}
+          fmt={(n) => fmtLen(Math.round(n * storeyK(planShown ? planU : undefined, pen?.story ?? story)), ch.lenFormat)}
           onAim={onAimed}
           onType={aimRow ? typeSide : undefined}
         />
@@ -3440,7 +3444,7 @@ function DrawCanvas() {
           }}
           style={{ position: "absolute", opacity: ghostChip.w ? 1 : 0, ...ghostChipAt(gAo!, gBo!, ghostChip, ghostBox, dt.labelGap + dt.runWSel) }}
         >
-          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}><T v="caption" w="semibold">{fmtLen(ghostLen, ch.lenFormat)}</T></View>
+          <View style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.badge, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}><T v="caption" w="semibold">{fmtLen(Math.round(ghostLen * storeyK(planNode ? planU : undefined, story)), ch.lenFormat)}</T></View>
         </View>
       ) : null}
 
