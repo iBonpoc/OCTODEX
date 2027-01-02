@@ -14,7 +14,8 @@
  * one trusted header and kept only as an HMAC with the function's secret. Nothing of the request is logged.
  */
 
-import { thumbtack, type Signal } from "./thumbtack.ts";
+import { field } from "./text.ts";
+import { thumbtack, type Details, type Signal } from "./thumbtack.ts";
 
 /** the app's own site that may post a request and pass the captcha's hostname: gorix.expo.app and its PR previews
  *  (https://gorix--<id>.expo.app — only the owner of the name deploys those). Not octodex (#656 слой 2): that name was
@@ -34,6 +35,8 @@ export interface Res {
   status: number;
   body: string;
   headers: Record<string, string>;
+  /** work for after the answer (the spare copy, the photos): the sender never waits for it */
+  after?: () => Promise<unknown>;
 }
 export interface IntakeCall {
   kind: "form" | "webhook";
@@ -54,6 +57,8 @@ export interface Checks {
   /** a webhook's body nothing could be made of (#5588): why; its payload is empty */
   unread?: "unknown_event" | "too_big" | "not_json";
   consent_version?: string;
+  /** what a service's request says beside the fields (#5633): here, not in the payload — its 16 KB would refuse a paid lead for long answers */
+  details?: Details;
 }
 export interface Payload {
   name?: string;
@@ -74,7 +79,15 @@ export interface Payload {
 }
 export interface IntakeDeps {
   /** public.intake_submit → {status, …}; throws on a database error */
-  submit: (c: IntakeCall) => Promise<{ status?: string; reason?: string | null } | null>;
+  submit: (c: IntakeCall) => Promise<{ status?: string; reason?: string | null; event_id?: string } | null>;
+  /** public.intake_photos_add: the links of the request's photos, by its event; the number taken */
+  addPhotos: (eventId: string, urls: string[]) => Promise<number>;
+  /** copies the waiting photos, this event's first (photos.ts); never throws */
+  copyPhotos: (eventId: string | null) => Promise<unknown>;
+  /** public.intake_keep_original: the body as it came, for the server alone */
+  keep: (tokenHash: string, kind: Signal | "lead" | "unknown", body: string) => Promise<unknown>;
+  /** the secret of the schedule's call (LEAD_PHOTOS_KEY); null — no such door */
+  photosKey: string | null;
   /** public.intake_signal (#5588): the key is checked and its link marked «something came»; {status: "ok" | "unknown"}; throws on a database error */
   signal: (tokenHash: string, kind: Signal) => Promise<{ status?: string } | null>;
   /** public.intake_form → {} or {company, language, captcha, sms_consent, categories} */
@@ -132,17 +145,6 @@ export function cors(origin: string): Record<string, string> {
   };
 }
 
-/** a text field: a string (or a number), control characters out, trimmed, cut; anything else → absent */
-function field(v: unknown, max: number): string | undefined {
-  if (typeof v === "number" && Number.isFinite(v)) v = String(v);
-  if (typeof v !== "string") return undefined;
-  // control (C0, DEL, C1), bidi overrides and zero-width characters out: a name never flips or hides the text around it
-  // eslint-disable-next-line no-control-regex, no-misleading-character-class
-  const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/ {2,}/g, " ").trim().slice(0, max)
-    // half an emoji (the cut, or sent so) out: Postgres takes no such text, the whole request would be lost
-    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
-  return s || undefined;
-}
 /** only the known fields, each a short string; utm only its known keys */
 export function cleanPayload(raw: Record<string, unknown>, kind: "form" | "webhook"): Payload {
   const out: Payload = {};
@@ -229,6 +231,21 @@ export function pathKey(url: string): string {
   return last.startsWith("gxk_") ? last : "";
 }
 
+/** the schedule's own door, «…/lead-intake/photos» (spec 94 §4.3): verify_jwt is off, so the key is checked here, before anything is read */
+export const isPhotosDoor = (url: string): boolean => /\/lead-intake\/photos\/?$/.test(new URL(url).pathname);
+/** compared without telling by the time how much of it was right */
+export function sameKey(a: string | null, b: string | null): boolean {
+  if (!a || !b || b.length < 32 || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+/** how long the links of the photos may keep the answer: Thumbtack waits 5 seconds in all */
+export const ADD_PHOTOS_MS = 1000;
+/** not in time — an error */
+const within = <T,>(p: Promise<T>, ms: number, wait: (ms: number) => Promise<void>): Promise<T> =>
+  Promise.race([p, wait(ms).then(() => Promise.reject(new Error("late")))]);
+
 /** the body's text; null — longer than the limit */
 async function readText(req: Req, max: number): Promise<string | null> {
   const len = Number(req.header("content-length") ?? "0");
@@ -247,6 +264,10 @@ function parseBody(raw: string | null): Record<string, unknown> | null {
 }
 
 export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
+  if (isPhotosDoor(req.url)) {
+    if (req.method !== "POST" || !sameKey(req.header("x-photos-key"), d.photosKey)) return json(401, { ok: false, code: "unauthorized" });
+    return { ...json(200, { ok: true }), after: () => d.copyPhotos(null) };
+  }
   const origin = req.header("origin");
   const auth = req.header("authorization") ?? "";
   const key = hookKey(auth) || pathKey(req.url);
@@ -283,6 +304,10 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
     const raw = await readText(req, MAX_HOOK_BODY);
     const body = parseBody(raw);
     const tt = body && thumbtack(body);
+    // the spare copy (spec 94 §4.2), after the answer and whatever becomes of it
+    const keep = (kind: Signal | "lead" | "unknown") => async () => {
+      if (raw) await d.keep(tokenHash, kind, raw).catch(() => d.log?.("intake: no copy kept"));
+    };
     const empty = raw?.trim() === "" || (!!body && !Object.keys(body).length);
     // a message, a review, an empty body: nothing to make a lead of. The key is checked and its link marked all the same (#5588)
     if (empty || tt?.kind === "other") {
@@ -294,7 +319,7 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
         return busy(RETRY_BUSY_S);
       }
       d.log?.(`intake: webhook ${tt?.kind === "other" ? tt.type : "empty"} taken, not kept`);
-      return json(200, { ok: true });
+      return { ...json(200, { ok: true }), after: keep(tt?.kind === "other" ? tt.signal : "other") };
     }
     const flat = body && tt?.kind !== "unknown" ? cleanPayload(tt ? tt.fields : body, "webhook") : ({} as Payload);
     // not read: too long, not JSON, an event or fields we do not know. A paid lead may be there — a line in the company's journal without a word of
@@ -313,15 +338,16 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
         return busy(RETRY_BUSY_S);
       }
       d.log?.(`intake: webhook not read: ${unread}${tt?.kind === "unknown" ? ` ${tt.type}` : ""}`);
-      return body ? json(422, { ok: false, code: "invalid" }) : json(400, { ok: false, code: "bad_request" });
+      return { ...(body ? json(422, { ok: false, code: "invalid" }) : json(400, { ok: false, code: "bad_request" })), after: keep("unknown") };
     }
     const payload = flat;
-    const payloadHash = await d.sha256(canonical(payload));
+    const details = tt?.kind === "lead" ? tt.details : undefined;
+    const payloadHash = await d.sha256(canonical(payload) + (details ? JSON.stringify(details) : ""));
     const given = field(tt?.kind === "lead" ? tt.eventId && `tt:${tt.eventId}` : body.event_id, 198); // + «e:» = the database's 200
     try {
       const r = await d.submit({
         kind: "webhook", tokenHash, eventKey: given ? `e:${given}` : `h:${payloadHash}`, payloadHash,
-        ipHash: null, payload, checks: { bot: "false", captcha: "none", consent: "false" },
+        ipHash: null, payload, checks: { bot: "false", captcha: "none", consent: "false", ...(details ? { details } : {}) },
       });
       const s = r?.status;
       if (tt?.kind === "lead" && s !== "unknown") d.log?.(`intake: thumbtack lead ${s ?? "none"} ${tt.shape}`); // what came, never a value
@@ -331,7 +357,20 @@ export async function handleIntake(req: Req, d: IntakeDeps): Promise<Res> {
         d.log?.("intake: webhook over the day's limit, asked to send it later");
         return busy(RETRY_FLOOD_S);
       }
-      return json(200, { ok: true }); // accepted / merged / held — the company's own key: it may know it was taken
+      const event = r?.event_id ?? null;
+      const links = tt?.kind === "lead" && event && s !== "rejected" ? tt.photos : [];
+      // written down before the answer (a stopped worker loses nothing), copied after it. Its trouble is never the lead's
+      if (links.length) {
+        const add = () => within(d.addPhotos(event!, links), ADD_PHOTOS_MS, d.wait);
+        await add().catch(add).catch(() => d.log?.(`intake: ${links.length} photos not written down`));
+      }
+      return { // accepted / merged / held — the company's own key: it may know it was taken
+        ...json(200, { ok: true }),
+        after: async () => {
+          await keep("lead")();
+          if (links.length) await d.copyPhotos(event);
+        },
+      };
     } catch {
       d.log?.("intake: webhook submit failed");
       return busy(RETRY_BUSY_S);

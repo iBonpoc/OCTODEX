@@ -168,7 +168,7 @@ values ('e8360000-0000-4000-8000-000000000001', 'ca000000-0000-0000-0000-0000000
        ('e8360000-0000-4000-8000-000000000002', 'ca000000-0000-0000-0000-000000000000', 'webhook', app.sha256_hex('T836M2'), 'hint', '1a000000-0000-0000-0000-000000000001', app.sha256_hex('T836M1'), now() + interval '30 days', now());
 create function tst.t836_hit(p_token text, p_ref text, p_cost int) returns text language sql security definer set search_path = '' as $$
   select public.intake_submit('webhook', app.sha256_hex(p_token), 'e:tt:' || p_ref, app.sha256_hex(p_ref), null,
-    jsonb_build_object('phone', '(747) 555-8360', 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost), '{}') ->> 'status';
+    jsonb_build_object('name', 'Maria Lopez', 'phone', '(747) 555-8360', 'provider', 'thumbtack', 'provider_ref', p_ref, 'cost_cents', p_cost), '{}') ->> 'status';
 $$;
 SQL
   # T811 (#5384): an estimate sent to the client; the company card «A», its license «A», the client «A»
