@@ -22,6 +22,7 @@ import { focusBack } from "./sheetFocus";
 import { helpBack, helpClosed, helpOpen, pageSwitch, sheetHeader, type HelpPage } from "./sheetHelp";
 import { useScrollFade } from "./scrollFade";
 import { noteQuestionCancelled, registerDirtySheet } from "./dirtySheets";
+import { SheetBackHold } from "./sheetBackHold";
 import { BlurView } from "expo-blur";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -944,8 +945,16 @@ export function Sheet({
   }, [kb]);
   const fullH = winH - insets.top - space[2];
   const maxH = full || height === "large" ? fullH : height === "medium" ? winH * component.sheetMediumRatio : winH * component.sheetHeightRatio;
+  // Android «Назад», Esc and the browser's «назад» (#5674) do the same: first what is open inside, then the sheet itself
+  const systemBack = () => {
+    if (leaving.current || childEscape.current.some((f) => f())) return;
+    if (onBack) onBack();
+    else if (!live.current.onEscape?.()) requestClose();
+  };
   return (
-    <Modal visible={open} transparent animationType="none" onDismiss={onDismiss} onRequestClose={() => { if (leaving.current || childEscape.current.some((f) => f())) return; if (onBack) onBack(); else if (!live.current.onEscape?.()) requestClose(); }} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+    <Modal visible={open} transparent animationType="none" onDismiss={onDismiss} onRequestClose={systemBack} statusBarTranslucent supportedOrientations={ALL_ORIENTATIONS}>
+      {/* #5674: the browser's «назад» asks too, while there is something typed */}
+      {visible && dirty ? <SheetBackHold onBack={systemBack} /> : null}
       {/* a form in a sheet scrolls the sheet's own body, never the screen under it (DS §11 п.3) */}
       <ScreenScrollCtx.Provider value={null}>
       <SheetEscapeCtx.Provider value={escapeApi}>
