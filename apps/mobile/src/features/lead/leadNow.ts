@@ -46,9 +46,15 @@ export interface LeadDocWhy {
   params: Record<string, string | number>;
 }
 /** while the lead waits for an answer: what the step is about and why; other states keep their own words */
-export function leadDocWhy(x: Pick<ReturnType<typeof leadNow>, "step" | "sent" | "sentDays" | "draft" | "draftName" | "draftPlace">, turn: LeadTurn): LeadDocWhy | undefined {
+export function leadDocWhy(x: Pick<ReturnType<typeof leadNow>, "step" | "sent" | "sentDays" | "draft" | "draftName">, turn: LeadTurn): LeadDocWhy | undefined {
   if (turn.kind !== "wait") return undefined;
-  if (x.step === "send" && x.draft) return { key: "c5632.sendNew", att: "c5632.att.sendNew", chip: "c5632.chip.notSent", params: { n: x.draftName, cents: x.draft.totalCents, at: x.draftPlace && ` · ${x.draftPlace}` } };
+  if (x.step === "send" && x.draft) {
+    // changed after it went (the client cannot sign) — or a new one, never sent
+    const went = sentOnceAt(x.draft);
+    return went
+      ? { key: "c5632.changed", att: "c5632.att.changed", chip: "c5381.attChip", params: { n: x.draftName, sentAt: went } }
+      : { key: "c5632.sendNew", att: "c5632.att.sendNew", chip: "c5632.chip.notSent", params: { n: x.draftName, cents: x.draft.totalCents } };
+  }
   // only our message waits (#2760): nothing to remind about yet — the next step is chosen
   if (x.step === "next" && turn.about === "message") return { key: "proto.leads.why.waitMessage", att: "c5632.att.next", chip: "att.noReplyDays", params: {} };
   const sentAt = x.sent && sentOnceAt(x.sent);

@@ -102,11 +102,12 @@ describe("the estimate is the step, not «⚠ Нет шага»", () => {
       expect(pick(sent, of("B", "m2", { totalCents: 700, savedAt: iso(60) }))).toEqual(["B", true]);
       expect(pick(sent, of("B", "m2", { totalCents: 700, savedAt: iso(60) }), of("H", null, { totalCents: 900, savedAt: iso(5) }))).toEqual(["B", true]);
     });
-    it("a forgotten draft of nothing or of the same measurement, an empty one, the sent one edited after, nothing sent — as before", () => {
+    it("a forgotten draft of nothing or of the same measurement, an empty one, nothing sent — as before; the sent one edited after goes", () => {
       expect(pick(sent, of("H", null, { totalCents: 900 }))).toEqual(["H", false]);
       expect(pick(sent, of("B", "m1", { totalCents: 900 }))).toEqual(["B", false]);
       expect(pick(sent, of("B", "m2", { totalCents: 0 }))).toEqual(["B", false]);
-      expect(pick({ ...sent, status: "draft", lastSentAt: iso(500) })).toEqual(["S", false]);
+      // #5632: the sent one changed and not sent goes before «Remind»
+      expect(pick({ ...sent, status: "draft", lastSentAt: iso(500) })).toEqual(["S", true]);
       expect(pick(of("B", "m2", { totalCents: 900 }))).toEqual(["B", false]);
     });
   });

@@ -47,7 +47,7 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
 
 export function useHomeQueue(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, day, moneyWhole } = useI18n();
+  const { t, monthDay, day, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   // my own late visit: «В пути», never «call the client» over my own step (#4894)
   const mineLate = items.find((x) => x.kind === "late" && db.visits.some((v) => v.id === x.refId && v.step === "scheduled" && isAssigned(v, db.me)));
@@ -56,16 +56,16 @@ export function useHomeQueue(items: AttentionItem[]) {
   const view = (it: AttentionItem) => {
     const s = subjectOf(db, it);
     const person = (s.customerId ? db.customers.find((c) => c.id === s.customerId)?.name : undefined) ?? (s.leadId ? db.leads.find((l) => l.id === s.leadId)?.name : undefined);
-    const reason = t(it.label, waitParams(it.params, t, day, moneyWhole));
+    const reason = t(it.label, waitParams(it.params, t, monthDay, moneyWhole));
     const name = person ?? (it.name || reason);
-    const chip = it.kind === "unassigned" && it.label === "att.unassigned" ? t("proto.home.noTech") : t(it.chip, waitParams(it.params, t, day, moneyWhole));
+    const chip = it.kind === "unassigned" && it.label === "att.unassigned" ? t("proto.home.noTech") : t(it.chip, waitParams(it.params, t, monthDay, moneyWhole));
     const visit = it.kind === "late" ? db.visits.find((v) => v.id === it.refId) : undefined;
     // «late»: the item's `name` is the tech — the card is the client's, the tech stands in the reason
     // a refused change has no person: its reason is the title, the line under it says what to do
     // the chip already says why a lead waits (but not «nobody owns it») and how long an estimate is silent
     const said = it.kind === "late" ? t("home5124.lateTech", { name: it.name })
       : name === reason ? (it.hint ? t(it.hint) : "")
-      : (it.kind === "lead" && it.label !== "fr7.leadReplyOrphan") || it.kind === "estimate" ? ""
+      : (it.kind === "lead" && it.label !== "fr7.leadReplyOrphan") || it.label === "att.estimate" ? ""
       : withoutName(reason, name);
     const why = said && !said.toLowerCase().includes(chip.toLowerCase()) ? said.charAt(0).toUpperCase() + said.slice(1) : undefined;
     const address = visit ? visitContext(db, visit).property?.address : s.leadId && it.kind === "lead" ? db.leads.find((l) => l.id === s.leadId)?.address : undefined;
@@ -92,7 +92,8 @@ export function useHomeQueue(items: AttentionItem[]) {
     }
     step ??= { label: t("lead.open"), onPress: open };
     const kind = t(it.kind === "rejected" ? "home5124.kind.rejected" : (KIND_WORD[it.kind] ?? "home5124.kind.other"));
-    return { name, kind, chip, line: note ?? address ?? amount ?? why, step, open };
+    // #5632: a line that names the document goes before the sum
+    return { name, kind, chip, line: note ?? (it.label.startsWith("c5632.") ? why : address ?? amount ?? why), step, open };
   };
 
   const list = items.map((it) => ({ it, ...view(it) }));
@@ -105,7 +106,7 @@ export function useHomeQueue(items: AttentionItem[]) {
     status: { status: urgency(x.it) ?? x.it.status, label: x.chip },
     name: x.name,
     line: x.line,
-    ...((x.it.label.startsWith("c5632.") || x.it.chip.startsWith("c5632.")) ? { lineLines: 2 as const } : {}),
+    ...((x.it.label === "c5632.att.next" || x.it.chip === "c5632.chip.estimate" || x.it.chip === "c5632.chip.update") ? { lineLines: 2 as const } : {}),
     a11y: [x.kind, x.name, x.chip].join(", "),
     onPress: x.open,
     main: { label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: "home-main-verb" },

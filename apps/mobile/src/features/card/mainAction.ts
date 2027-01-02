@@ -22,6 +22,7 @@ import type { CustomerStatus, EstimateStatus, JobStatus, LeadStatus, Role, Visit
 import { CUSTOMER_STATUSES, ESTIMATE_STATUSES, JOB_STATUSES, LEAD_STATUSES } from "@/data/types";
 import { canBill } from "@/features/billRights";
 import { canPlan } from "@/features/schedule";
+import { draftWentOut } from "@/features/estimateStatus";
 import { buttonNeed } from "@/ui/pairLayout";
 import type { Lead } from "@/data/types";
 import type { LeadTurn } from "@/features/leads";
@@ -45,7 +46,8 @@ export type MainAction =
   | { key: "on_my_way" }
   | { key: "start_measurement" }
   | { key: "create_estimate" }
-  | { key: "send" }
+  /** `again` — it went before and was changed: «Отправить снова» */
+  | { key: "send"; again?: boolean }
   | { key: "remind"; name?: string }
   | { key: "schedule_job" }
   | { key: "open_job" }
@@ -311,7 +313,7 @@ export function clientMain(step: ClientMainStep | null): MainAction | null {
     case "bill":
       return { key: "create_invoice", rest: step.invoiced };
     case "send":
-      return { key: "send" };
+      return draftWentOut(step.estimate) ? { key: "send", again: true } : { key: "send" };
     case "estimate":
       return { key: "new_estimate" };
     case "restore":

@@ -459,6 +459,12 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     if (draftWentOut(e)) {
       const lead = e.leadId ? db.leads.find((l) => l.id === e.leadId) : undefined;
       const since = changedAfterSend(e) ? Date.parse((e.doc?.savedAt ?? e.savedAt)!) : now;
+      // #5632: a new estimate after it — that one is the step (the lead's button), not this one's changes
+      const newer = e.leadId ? insteadOfRemind.get(e.leadId) : undefined;
+      if (newer?.label === "c5632.att.sendNew") {
+        if (!out.includes(newer)) out.push(newer);
+        continue;
+      }
       if (office3 && now - since >= UNSENT_AFTER_MS && !(lead && (["won", "lost", "declined"].includes(lead.status) || lead.archivedAt))) {
         if (e.leadId) pairedLeads.add(e.leadId);
         out.push({ id: `uns-${e.id}`, kind: "estimateUnsent", refId: e.id, name: who, label: "c5381.att", params: { name: who }, chip: "c5381.attChip", status: "warn", amountCents: e.pricesHidden ? undefined : estimateCents(e), score: 690 });
@@ -493,7 +499,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     const c = db.customers.find((x) => x.id === e.customerId);
     // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes
     if (e.leadId) pairedLeads.add(e.leadId);
-    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", label: "att.estimate", params: { d, name: c?.name ?? "" }, chip: "att.noReplyDays", status: sign.tone, amountCents: estimateCents(e), score: 700 + d });
+    out.push({ id: `est-${e.id}`, kind: "estimate", refId: e.id, name: c?.name ?? "", // #5632: a lead's estimate is named with the day it went, as on the lead's bar
+      ...(e.leadId ? { label: "c5632.att.remind" as const, params: { d, name: c?.name ?? "", n: e.number || e.title, sentAt } } : { label: "att.estimate" as const, params: { d, name: c?.name ?? "" } }), chip: "att.noReplyDays", status: sign.tone, amountCents: estimateCents(e), score: 700 + d });
   }
   // #3867 (spec 82 §15.7): an open credit note — «Кредит-нота CN-… $X — вернуть или зачесть?» (the office); 30 days without a
   // move — up again («кредит лежит 30 дней — вернуть?»); a refund by it that did not go through — its own words, first

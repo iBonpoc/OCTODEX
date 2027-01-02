@@ -62,6 +62,7 @@ import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardBar } from "@/ui/actionBar";
 import { waitParams } from "@/features/shortTime";
+import { draftWentOut } from "@/features/estimateStatus";
 import { leadDocWhy, leadNow } from "./leadNow";
 import { useFooterShown } from "@/ui/surfaces";
 import { leadMainWithStep, routeAction } from "@/features/card/mainAction";
@@ -105,7 +106,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   useTick();
   const store = useStore();
   const { db, role } = store;
-  const { t, tn, day, time, moneyWhole } = useI18n();
+  const { t, tn, day, monthDay, time, moneyWhole } = useI18n();
   const help = useHelp("lead");
   const toast = useToast();
   const dial = useDialThenAsk();
@@ -282,7 +283,11 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const lostWhy = (x: Lead): string => (x.lostReason === "other" && x.lostReasonText ? x.lostReasonText : (`lead.reason.${x.lostReason}` in ru ? t(`lead.reason.${x.lostReason}` as DictKey) : t("lead.reason.other")));
   const docWhy = leadDocWhy(ladder, turn);
   const reasonOf = (s: LeadStep): string | undefined => {
-    if (docWhy && s === ladder.step) return t(docWhy.key, waitParams(docWhy.params, t, day, moneyWhole));
+    if (docWhy && s === ladder.step) {
+      // «нет ответа 5 дней» — the days are counted words
+      if (docWhy.key === "c5632.remind") return `${docWhy.params.n} · ${tn("c5632.noReply", Number(docWhy.params.d))}`;
+      return t(docWhy.key, waitParams(docWhy.params, t, monthDay, moneyWhole));
+    }
     switch (s) {
       case "reply":
         // #4530: the client called and nobody took it — say how many times, the step is to call back
@@ -334,7 +339,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
       case "remind":
         return { ...base, testID: "lead-next-remind", label: t("lead.remind"), onPress: remind };
       case "send":
-        return { ...base, testID: "lead-next-send", label: t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
+        return { ...base, testID: "lead-next-send", label: draft && draftWentOut(draft) ? mainLabel(t as never, { key: "send", again: true }, moneyWhole) : t("cc.next.send"), onPress: () => draft && router.push(`/estimate/${draft.id}?send=1`) };
       case "on_my_way":
         return { ...base, testID: "lead-next-visit", label, onPress: () => enRoute.run(visits.find((v) => v.id === todayVisit?.id), { customerId: l.customerId, tel }) };
       case "start_measurement":
@@ -511,7 +516,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     <CardBar
       testID="lead-bar"
       hint={barHint}
-      hintLines={docWhy ? 2 : 1}
+      hintLines={docWhy?.att === "c5632.att.next" ? 2 : 1}
       side={[
         tel
           ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }

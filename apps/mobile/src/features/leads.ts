@@ -279,10 +279,10 @@ const madeNo = (e: Pick<Estimate, "number">): number | undefined => {
   return n ? Number(n) : undefined;
 };
 /**
- * The draft the lead's card offers to send. `other` — it goes before «Remind» about what went out; it was never sent, has a price and:
+ * The draft the lead's card offers to send. `other` — it goes before «Remind» about what went out. A new one (never sent, priced) that:
  * #5632: was made after every estimate that went out (by the number; none yet — made on this phone just now), or
  * #5509 (`thing`): is of ANOTHER thing of a module (a second measurement) — none of what it is made of is in what went out.
- * Else the newest saved one: an older or an empty draft is a forgotten one, it hides no reminder. `may` — which drafts the person may send.
+ * Else the waiting estimate itself when it was changed after the send. Else the newest saved one: an older or an empty draft is a forgotten one, it hides no reminder. `may` — which drafts the person may send.
  */
 export function leadDraftOf(db: Pick<DB, "estimates">, l: Pick<Lead, "id">, may: (e: Estimate) => boolean = () => true): { draft?: Estimate; other: boolean; thing?: boolean } {
   const own = db.estimates.filter((e) => e.leadId === l.id);
@@ -300,7 +300,11 @@ export function leadDraftOf(db: Pick<DB, "estimates">, l: Pick<Lead, "id">, may:
     const n = madeNo(e);
     return out.every((x) => (madeNo(x) ?? Infinity) < (n ?? Infinity));
   });
-  return { draft: newer ?? drafts[0], other: !!newer };
+  if (newer) return { draft: newer, other: true };
+  // #5632 (manager 02.01): the sent one was changed and not sent — the client cannot sign it, so its send goes before «Remind»
+  const sent = leadSentEstimate(db, l.id);
+  if (sent && sent.status === "draft" && sent.totalCents > 0 && may(sent)) return { draft: sent, other: true };
+  return { draft: drafts[0], other: false };
 }
 /** the estimate the lead waits an answer on: the last that went out and is not answered (#3059: also one edited after — a draft again) */
 export function leadSentEstimate(db: Pick<DB, "estimates">, leadId: string): Estimate | undefined {

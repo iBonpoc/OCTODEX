@@ -37,12 +37,24 @@ describe("#5632 one step for «Требует действия» and the lead's 
   it("a new estimate after the sent one: both say «send Б»", () => {
     const d = dbWith(A, B);
     expect(bar(d)).toEqual({ step: "send", draft: "B" });
-    expect(card(d)).toMatchObject({ label: "c5632.att.sendNew", params: { n: "EST-0002", cents: 120_000, at: "" }, chip: "c5632.chip.notSent" });
+    expect(card(d)).toMatchObject({ label: "c5632.att.sendNew", params: { n: "EST-0002", cents: 120_000 }, chip: "c5632.chip.notSent" });
   });
-  it("nothing new: both say «remind about А», with the estimate, the day it went and the days of silence", () => {
+  it("changed after the send and not sent: «send the changes», never «remind» — the client cannot sign it", () => {
     const d = dbWith(A);
+    expect(bar(d)).toEqual({ step: "send", draft: "A" });
+    expect(card(d)).toMatchObject({ label: "c5632.att.changed", params: { n: "EST-0001", sentAt: A.lastSentAt }, chip: "c5381.attChip" });
+  });
+  it("…a day after the edit: the «changed, not sent» card alone; with a newer estimate — «send Б» instead of it", () => {
+    const edited = { ...A, savedAt: ago(3) };
+    const kinds = (d: DB) => buildAttention(d, "director", NOW).filter((x) => x.refId === "L" || x.refId === "A" || x.refId === "B").map((x) => x.label);
+    expect(kinds(dbWith(edited))).toEqual(["c5381.att"]);
+    expect(kinds(dbWith(edited, B))).toEqual(["c5632.att.sendNew"]);
+  });
+  it("sent and waiting: the estimate's card names it with the day it went, the lead says «remind»", () => {
+    const d = dbWith(est("A", 1, { status: "sent", sentAt: ago(5) }));
     expect(bar(d).step).toBe("remind");
-    expect(card(d)).toMatchObject({ label: "c5632.att.remind", params: { n: "EST-0001", sentAt: A.lastSentAt, d: 5 }, chip: "att.noReplyDays" });
+    const mine = buildAttention(d, "director", NOW).filter((x) => x.refId === "A");
+    expect(mine).toMatchObject([{ kind: "estimate", label: "c5632.att.remind", params: { n: "EST-0001", sentAt: ago(5), d: 5 }, chip: "att.noReplyDays" }]);
   });
   it("a forgotten draft made BEFORE the sent one, or an empty new one, hides no reminder", () => {
     const sent = est("S", 3, { status: "sent", sentAt: ago(5) });
@@ -51,9 +63,9 @@ describe("#5632 one step for «Требует действия» and the lead's 
       expect(bar(d).step).toBe("remind");
     }
   });
-  it("our own message after the send does not restart the days in the line", () => {
+  it("our own message after the send does not turn the changed one into «what next?»", () => {
     const d = { ...dbWith(A), activities: [{ id: "m", subjectType: "lead" as const, subjectId: "L", kind: "sms" as const, at: ago(4), actorId: "me" }] };
-    expect(card(d)).toMatchObject({ label: "c5632.att.remind", params: { d: 5 } });
+    expect(card(d)).toMatchObject({ label: "c5632.att.changed" });
   });
   it("only our message waits: the card says «what next?», as the lead's button", () => {
     const d: DB = { ...dbWith(), leads: [{ ...lead, status: "replied" }], activities: [{ id: "m", subjectType: "lead", subjectId: "L", kind: "sms", at: ago(5), actorId: "me" }] };

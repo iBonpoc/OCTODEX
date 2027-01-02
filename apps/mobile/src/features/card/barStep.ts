@@ -34,6 +34,7 @@ export function mainLabel(t: (key: string, params?: Record<string, string | numb
   if (a.key === "collect") return t("card.main.collect", { amount: money(a.cents) });
   if (a.key === "remind" && a.name) return t("card.main.remindName", { name: a.name });
   if (a.key === "create_invoice" && a.rest) return t("w2b.job.rest");
+  if (a.key === "send" && a.again) return t("r1.est.sendChanges");
   return t(`card.main.${a.key}`);
 }
 

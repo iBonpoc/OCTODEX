@@ -130,14 +130,14 @@ export interface AttentionLine {
  */
 export function useAttentionNow(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, day, moneyWhole } = useI18n();
+  const { t, monthDay, day, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   const lines: AttentionLine[] = attentionPeople(db, items).map((p) => {
     const c = p.customerId ? db.customers.find((x) => x.id === p.customerId) : undefined;
     const l = p.leadId ? db.leads.find((x) => x.id === p.leadId) : undefined;
     const worst = p.items[0]!;
-    const name = c?.name ?? l?.name ?? (worst.name || t(worst.label, waitParams(worst.params, t, day, moneyWhole)));
+    const name = c?.name ?? l?.name ?? (worst.name || t(worst.label, waitParams(worst.params, t, monthDay, moneyWhole)));
     const more = p.items.length > 1 ? ` · ${t("card.reasons", { n: p.items.length })}` : "";
     return {
       key: p.key,
@@ -145,9 +145,9 @@ export function useAttentionNow(items: AttentionItem[]) {
       refId: worst.refId,
       name,
       // the chip's short words («Ждёт ответа 22 мин»), not the sentence that names the person again (П7)
-      reason: `${t(worst.chip, waitParams(worst.params, t, day, moneyWhole))}${more}`,
+      reason: `${t(worst.chip, waitParams(worst.params, t, monthDay, moneyWhole))}${more}`,
       status: worst.status,
-      chip: t(worst.chip, waitParams(worst.params, t, day, moneyWhole)),
+      chip: t(worst.chip, waitParams(worst.params, t, monthDay, moneyWhole)),
       debt: office && p.debtCents > 0 ? moneyWhole(p.debtCents) : undefined,
       lead: !!l,
       verb: verb(worst),
@@ -268,7 +268,7 @@ export function useGreeting() {
  */
 export function AttentionRows({ items }: { items: AttentionItem[] }) {
   const { db, role } = useStore();
-  const { t, day, moneyWhole } = useI18n();
+  const { t, monthDay, day, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   const office = role !== "tech";
   return (
@@ -279,8 +279,8 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
           const who = s.customerId ? db.customers.find((c) => c.id === s.customerId) : undefined;
           const lead = s.leadId ? db.leads.find((x) => x.id === s.leadId) : undefined;
           // a reason with no client or lead (a refused money change): its status word, not empty initials
-          const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t, day, moneyWhole)));
-          const label = t(it.label, waitParams(it.params, t, day, moneyWhole));
+          const name = who?.name ?? lead?.name ?? (it.name || t(it.chip, waitParams(it.params, t, monthDay, moneyWhole)));
+          const label = t(it.label, waitParams(it.params, t, monthDay, moneyWhole));
           // «Мастер опаздывает»: its «verb» is a call — a contact way, so an icon with the visit's client, and an SMS beside it
           const visit = it.kind === "late" ? db.visits.find((x) => x.id === it.refId) : undefined;
           const client = visit ? visitContext(db, visit).customer : undefined;
@@ -305,7 +305,7 @@ export function AttentionRows({ items }: { items: AttentionItem[] }) {
                 // a refused change is the person's own money: its amount for every role, as on top of «Разобрать» (review #263 №8);
                 // an overview's sum — whole dollars (rule 31)
                 value={(office || it.kind === "rejected") && it.amountCents ? moneyWhole(it.amountCents) : undefined}
-                status={{ status: it.status, label: t(it.chip, waitParams(it.params, t, day, moneyWhole)) }}
+                status={{ status: it.status, label: t(it.chip, waitParams(it.params, t, monthDay, moneyWhole)) }}
                 statusBelow
                 actions={actions}
                 verb={v ? { label: v.label, onPress: v.onPress, a11y: `${v.label} ${name}`, testID: `triage-verb-${it.id}` } : undefined}

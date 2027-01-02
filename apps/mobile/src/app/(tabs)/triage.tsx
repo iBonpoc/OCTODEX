@@ -30,7 +30,7 @@ import { useHelp } from "@/features/help/useHelp";
 /** Dispatcher home: one item at a time, most urgent first; resolve with one tap or snooze. */
 export default function Triage() {
   useTick();
-  const { t, moneyWhole, dayOf, day } = useI18n();
+  const { t, monthDay, moneyWhole, dayOf, day } = useI18n();
   const help = useHelp("triage");
   const { db, role, rejectedOps, dismissRejected, online, reviewVisitMissed, mode, snoozeAttention } = useStore();
   const toast = useToast();
@@ -159,14 +159,14 @@ export default function Triage() {
             <T v="caption" tone="mut" tabular>
               {t("triage.of", { i: 1, n: all.length })}
             </T>
-            <StatusChip status={cur.status} label={t(cur.chip, waitParams(cur.params, t, day, moneyWhole))} />
+            <StatusChip status={cur.status} label={t(cur.chip, waitParams(cur.params, t, monthDay, moneyWhole))} />
           </RowView>
           {/* a reason with no client or lead (a refused money change): its own words as the title */}
           <View testID={`triage-top-${cur.id}`}>
-            <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t, day, moneyWhole))}</T>
+            <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t, monthDay, moneyWhole))}</T>
           </View>
           <T v="body" tone="mut">
-            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t, day, moneyWhole)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
+            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t, monthDay, moneyWhole)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
           {cur.kind === "priceRecalc" ? (
             <T v="body" tone="mut">
