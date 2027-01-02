@@ -93,6 +93,7 @@ function __trial(name: string, obj: any) {
 /** patches index.ts; returns the function that puts it back */
 function instrument() {
   const src = fs.readFileSync(FILE, "utf8");
+  if (src.includes("__trial(")) throw new Error("index.ts is still patched by an earlier run — git checkout packages/design-tokens/src/index.ts");
   const sf = ts.createSourceFile(FILE, src, ts.ScriptTarget.Latest, true);
   const cuts = [];
   for (const s of sf.statements) {

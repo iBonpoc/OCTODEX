@@ -41,6 +41,8 @@ fs.writeFileSync(path.join(OUT, "names.json"), JSON.stringify(names()));
 fs.rmSync(path.join(OUT, "records.jsonl"), { force: true });
 
 if (!args.includes("--no-build")) {
+  // Ctrl-C or a timeout stops the export; this process lives on until the tokens are put back
+  for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => {});
   const restore = instrument();
   try {
     execFileSync("npx", ["expo", "export", "--platform", "web", "--no-minify", "--clear"], { cwd: APP, stdio: "inherit" });

@@ -29,14 +29,14 @@ const kindsIn = (source: string, rel = "app/x.tsx") => scan(source, rel).map((h)
 
 describe("#5151 one look: each matcher reds on its example", () => {
   const red: [string, string[]][] = [
-    ["arrow", ['<Icon name="chevronDown" />', "<T>Настроить ›</T>"]],
-    ["number", ["<View style={{ height: big ? 44 : 40 }} />", "<Row gap={6} />", "<View hitSlop={8} />"]],
+    ["arrow", ['<Icon name="chevronDown" />', "<T>Настроить ›</T>", "const a = `${label} ›`;"]],
+    ["number", ["<View style={{ height: big ? 44 : 40 }} />", "<Row gap={6} />", "<View hitSlop={8} />", "const H = 44; const a = <View style={{ height: H }} />;", "const height = 44; const s = { height };"]],
     ["math", ["<View style={{ paddingTop: space[4] + space[1] }} />"]],
     ["spacing", ["<View style={{ marginTop: space[3] }} />"]],
     ["height", ["<View style={{ minHeight: size.controlLg }} />"]],
     ["icon", ['<Icon name="ok" s={space[5]} />']],
     ["text", ['<T w="bold">a</T>', "<T style={{ fontSize: font.size.title }}>a</T>"]],
-    ["motion", ["x.value = withTiming(1);", "x.value = withTiming(1, { duration: 250 });", "x.value = withSpring(1);", "<V entering={FadeIn} />"]],
+    ["motion", ["x.value = withTiming(1);", "x.value = withTiming(1, { duration: 250 });", "x.value = withSpring(1);", "<V entering={FadeIn} />", "<V entering={still ? undefined : FadeIn} />", "const cfg = { duration: 250 }; x.value = withTiming(1, cfg);"]],
     ["color", ['const a = on ? "#FF0000" : c.ink;']],
   ];
   it("every kind has an example", () => expect(red.map(([k]) => k)).toEqual(Object.keys(KINDS)));
@@ -49,7 +49,11 @@ describe("#5151 one look: each matcher reds on its example", () => {
       '<Icon name="ok" s={size.iconSm} />',
       "<Icon s={big ? component.button.glyph : size.iconMd} />",
       "<View style={{ left: w / 2 }} />",
+      "<Icon s={small ? size.iconSm : undefined} />",
+      "<Icon s={(big ? size.iconLg : size.iconMd)} />",
+      "<V entering={FadeIn.duration(motion.durFast)} />",
     ]) expect(kindsIn(`const a = ${e};`), e).toEqual([]);
+    expect(kindsIn("const SPRING = motion.spring; x.value = withSpring(1, SPRING); save({ resize: { width: 1600 } });")).toEqual([]);
     expect(kindsIn("x.value = withTiming(1, { duration: motion.durFast }); y.value = withSpring(0, motion.spring);")).toEqual([]);
     expect(kindsIn("const a = <View style={{ marginTop: space[3] }} />; // ds-allow: sample (#1)")).toEqual([]);
     expect(kindsIn("const a = <View style={{ marginTop: space[3] }} />;", "ui/x.tsx"), "a part of src/ui gives the spacing").toEqual([]);

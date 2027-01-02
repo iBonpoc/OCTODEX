@@ -10,7 +10,7 @@ const ts = require("typescript");
 
 const SRC = path.join(__dirname, "../../apps/mobile/src");
 /** not the look: words, the showcase, demo data, the colours of materials (rule 2 names them) */
-const SKIP = /^(i18n\/|features\/showcase\/|legal\/)|(^|\/)(seed|colorHex)\.ts$|demo/i;
+const SKIP = /^(i18n\/|features\/showcase\/|legal\/)|(^|\/)(seed|demoDates|colorHex)\.ts$/;
 
 const KINDS = {
   arrow: "стрелка или «›» написана на месте",
@@ -62,6 +62,24 @@ function scan(source, rel) {
   const lines = source.split("\n");
   const screen = !rel.startsWith("ui/");
   const hits = [];
+  /** names this file gives to a bare number (`const H = 44`) and to an object of settings */
+  const numbers = new Set();
+  const objects = new Map();
+  (function declared(n) {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+      if (ts.isNumericLiteral(n.initializer) && Number(n.initializer.text) > 1) numbers.add(n.name.text);
+      if (ts.isObjectLiteralExpression(n.initializer)) objects.set(n.name.text, n.initializer);
+    }
+    ts.forEachChild(n, declared);
+  })(sf);
+  const named = (v) => {
+    let found = false;
+    (function walk(x) {
+      if (ts.isIdentifier(x) && numbers.has(x.text) && !(ts.isPropertyAccessExpression(x.parent) && x.parent.name === x)) found = true;
+      ts.forEachChild(x, walk);
+    })(v);
+    return found;
+  };
   const add = (kind, node, text) => {
     const line = sf.getLineAndCharacterOfPosition(node.getStart()).line;
     if (!lines[line].includes("ds-allow")) hits.push({ kind, line: line + 1, text: one(text ?? node.getText()) });
@@ -69,7 +87,7 @@ function scan(source, rel) {
   const value = (name, v, node) => {
     if (!LOOK.test(name) || /<\w/.test(v.getText())) return; // `top:` of a layout object that holds a part, not a style
     const text = `${name}: ${v.getText()}`;
-    if (literals(v)) return add("number", node, text);
+    if (literals(v) || named(v)) return add("number", node, text);
     if (isMath(v)) return add("math", node, text);
     if (!screen) return;
     if (SPACING.test(name) && /\bspace(Half)?\b/.test(v.getText())) add("spacing", node, text);
@@ -78,7 +96,10 @@ function scan(source, rel) {
   const tagOf = (attr) => attr.parent.parent.tagName?.getText();
   const visit = (node) => {
     if (ts.isImportDeclaration(node) || ts.isLiteralTypeNode(node)) return;
-    if (ts.isPropertyAssignment(node)) value(node.name.getText(), node.initializer, node);
+    // `resize: { width: 1600 }` is the size of a stored picture, not of the screen
+    const picture = ts.isPropertyAssignment(node.parent?.parent ?? node) && node.parent.parent.name.getText() === "resize";
+    if (ts.isPropertyAssignment(node) && !picture) value(node.name.getText(), node.initializer, node);
+    if (ts.isShorthandPropertyAssignment(node) && numbers.has(node.name.text)) value(node.name.getText(), node.name, node);
     if (ts.isJsxAttribute(node) && node.initializer) {
       const name = node.name.getText();
       const v = ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
@@ -86,8 +107,9 @@ function scan(source, rel) {
       if (v) {
         if ((tag === "Icon" && (name === "s" || name === "size")) || /^icon(Size|S)$/.test(name)) {
           const t = v.getText();
-          if (TOKENS.test(t) && !t.split(/[?:]/).slice(t.includes("?") ? 1 : 0).every((p) => ICON_OK.test(p.trim()))) add("icon", node, `${tag} ${name}={${t}}`);
-          else if (literals(v)) add("icon", node, `${tag} ${name}={${t}}`);
+          const branches = (x) => (ts.isParenthesizedExpression(x) ? branches(x.expression) : ts.isConditionalExpression(x) ? [...branches(x.whenTrue), ...branches(x.whenFalse)] : [x.getText()]);
+          if (TOKENS.test(t) && !branches(v).every((b) => b === "undefined" || ICON_OK.test(b))) add("icon", node, `${tag} ${name}={${t}}`);
+          else if (literals(v) || named(v)) add("icon", node, `${tag} ${name}={${t}}`);
         } else if (tag === "T" && name === "w") add("text", node, `T w=${node.initializer.getText()}`);
         else value(name, v, node);
       }
@@ -97,27 +119,34 @@ function scan(source, rel) {
           ts.forEachChild(x, walk);
         })(v);
     }
-    if (ts.isStringLiteralLike(node) || ts.isJsxText(node)) {
+    if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       const t = node.text.trim();
       if (ARROWS.test(t)) add("arrow", node, t);
-      if (/^(#[0-9a-fA-F]{3,8}|rgba?\([\d.,\s]+\))$/.test(t)) add("color", node, t);
+      if (/^(#[0-9a-fA-F]{3,8}|rgba?\([\d.,\s]+\))$/.test(t) || (ts.isTemplateHead(node) && /^rgba?\(/.test(t))) add("color", node, t);
     }
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText();
-      const [, config] = node.arguments;
+      let [, config] = node.arguments;
+      if (config && ts.isIdentifier(config)) config = objects.get(config.text) ?? config;
       if (ANIM.test(name)) {
         // the time is written here, or nobody gave one (the library's 300 ms / its own spring)
         const timed = config && (!ts.isObjectLiteralExpression(config) || config.properties.some((p) => p.name?.getText() === "duration" && !(p.initializer && literals(p.initializer))));
-        const sprung = /spring$/i.test(name) && config && /motion\.|Spring|spring/.test(config.getText());
+        const sprung = /spring$/i.test(name) && config && /motion\.|spring/i.test(config.getText());
         if (/spring$/i.test(name) ? !sprung : !timed) add("motion", node, node.getText());
       }
       if (/\.(duration|delay)$/.test(name) && node.arguments.some((a) => literals(a))) add("motion", node, `.${name.split(".").pop()}(${node.arguments[0].getText()})`);
       if (/LayoutAnimation\.(configureNext|easeInEaseOut|linear|spring)/.test(name)) add("motion", node);
     }
-    // `entering={FadeIn}` — the library's own time
+    // `entering={FadeIn}` (also inside a condition) — the library's own time
     if (ts.isJsxAttribute(node) && /^(entering|exiting|layout)$/.test(node.name.getText()) && node.initializer) {
-      const t = node.initializer.getText().replace(/^\{|\}$/g, "");
-      if (ENTERING.test(t.split(/[.(]/)[0]) && !/\.(duration|springify)\(/.test(t)) add("motion", node);
+      (function walk(x) {
+        if (ts.isIdentifier(x) && ENTERING.test(x.text)) {
+          let top = x;
+          while (ts.isPropertyAccessExpression(top.parent) || ts.isCallExpression(top.parent)) top = top.parent;
+          if (!/\.(duration|springify)\(/.test(top.getText())) add("motion", node);
+        }
+        ts.forEachChild(x, walk);
+      })(node.initializer);
     }
     ts.forEachChild(node, visit);
   };
