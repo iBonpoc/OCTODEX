@@ -27,7 +27,7 @@
 | Вебхук подрядчика бесплатный, без партнёрства, включается в браузере (не в приложении), отдельно на каждый профиль | [справка](https://help.thumbtack.com/article/how-to-create-a-webhook) |
 | Он односторонний: «To reply to a customer, you still need to log in to your Thumbtack account» | там же |
 | События: лиды, сообщения, отзывы. Ответ ждут 5 с; 5XX повторяют, 4XX и 3XX нет; возможны дубли; подписи и списка адресов нет; защита — Basic Auth или свой заголовок | [self-serve webhooks](https://developers.thumbtack.com/docs/pro-integrations/self-serve-webhooks) (26.10.2026) |
-| Есть тестовый лид: «Test this webhook», журнал «Recent deliveries» | справка выше |
+| Есть тестовый лид: «Test your webhooks» внизу списка, под таблицей (так нажимал основатель 01.01.2027); на странице одного вебхука — «Test this webhook» и журнал «Recent deliveries» | #5633; справка выше |
 | Имя и телефон приходят на всех лидах, почта — никогда. Телефон есть уже в событии нового лида, открывать его отдельно не нужно | справка выше; поле `customer.phone` обязательное в [схеме](https://api.thumbtack.com/docs/thumbtack_api_latest.json) (4.0.0) |
 | Это постоянный номер Thumbtack. Звонить и писать с зарегистрированного телефона, с другого — код из 7 цифр. Юристам, терапевтам и ряду услуг номера не дают | [номера](https://help.thumbtack.com/article/thumbtack-phone-numbers-on-direct-leads) |
 | SMS на этот номер доходит клиенту и видна в приложении Thumbtack, «this may work differently if you have a CRM» | там же |
