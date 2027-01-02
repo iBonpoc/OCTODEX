@@ -532,6 +532,8 @@ interface StoreCtx {
   openDoc: (docType: DocType, docId: ID, channel: DocOpen["channel"]) => ID;
   /** the window did not open, or «Нет, не отправил» */
   dropDocOpen: (openId: ID) => void;
+  /** what the author says without a reminder: «Не ответил», «Позже» — the question goes, «Вернуть» brings it back */
+  closeDocOpen: (openId: ID, outcome: "later" | "no_answer") => Undo;
   /** «Уже отправил»: the reminder with the opening's id and time; «Вернуть» asks again */
   confirmDocOpen: (openId: ID) => Undo;
   /** #2802: «Напомнить» of a sent estimate went out by SMS / email — an event in the client's feed; «Без ответа» counts from it */
@@ -3519,6 +3521,8 @@ export function StoreProvider({
       dropDocOpen: (openId) => {
         if (dbRef.current.docOpens?.some((x) => x.id === openId)) mutate("doc.openRemove", (d) => ({ ...d, docOpens: (d.docOpens ?? []).filter((x) => x.id !== openId) }), { k: "doc.openRemove", id: openId });
       },
+      closeDocOpen: (openId, outcome) =>
+        mutate("doc.openResolve", (d) => ({ ...d, docOpens: (d.docOpens ?? []).map((x) => (x.id === openId ? { ...x, outcome } : x)) }), { k: "doc.openResolve", id: openId, outcome }),
       confirmDocOpen: (openId) => {
         const o = dbRef.current.docOpens?.find((x) => x.id === openId);
         if (!o || dbRef.current.activities.some((a) => a.id === openId)) return NO_UNDO;

@@ -13,7 +13,7 @@ import type { TemplateHelp } from "@/ui/templates/types";
 import { attentionHref, type AttentionItem } from "./attention";
 import { remindHref } from "./attentionRemind";
 import { useAttentionVerbs, useEnRoute } from "./AttentionCards";
-import { openWords, type OpenFormat } from "./comms/openWords";
+import { openWords, openedWhen, type OpenFormat } from "./comms/openWords";
 import { useLater } from "./later";
 import { sameDayIn } from "./schedule";
 import { companyTz } from "./scheduleSettings";
@@ -31,6 +31,7 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
   creditNote: "home5124.kind.money",
   lead: "home5124.kind.lead",
   leadAsk: "home5124.kind.lead",
+  docAsk: "home5124.kind.other",
   leadIdle: "home5124.kind.lead",
   leadNoStep: "home5124.kind.lead",
   leadBack: "home5124.kind.lead",
@@ -56,7 +57,8 @@ export function useHomeQueue(items: AttentionItem[]) {
   const { t, monthDay, day, time, moneyWhole } = useI18n();
   const tz = companyTz(db.company);
   const words: OpenFormat = { t: t as OpenFormat["t"], time, day, today: (at) => sameDayIn(Date.parse(at), Date.now(), tz) };
-  const { verb, sheets, askedOf, confirm, reply } = useAttentionVerbs();
+  const { verb, sheets, askedOf, docAskedOf, confirm, reply } = useAttentionVerbs();
+  const { closeDocOpen } = useStore();
   const { openLater, later } = useLater();
   // my own late visit: «В пути», never «call the client» over my own step (#4894)
   const mineLate = items.find((x) => x.kind === "late" && db.visits.some((v) => v.id === x.refId && v.step === "scheduled" && isAssigned(v, db.me)));
@@ -118,6 +120,15 @@ export function useHomeQueue(items: AttentionItem[]) {
           else second = { label: t("inbox.reply"), onPress: () => reply(it.refId), a11y: `${t("inbox.reply")} ${name}`, testID: "home-ask-second" };
         }
       }
+    } else if (it.kind === "docAsk") {
+      const o = docAskedOf(it);
+      if (o) {
+        const number = (o.docType === "invoice" ? db.invoices : db.estimates).find((x) => x.id === o.docId)?.number;
+        ask = t(`c5646.ask.${o.channel}`, { source: "" });
+        line = [number, t(`c5646.opened.${o.channel}`, { when: openedWhen(words, o.openedAt), source: "" })].filter(Boolean).join(" · ");
+        if (o.channel === "call") second = { label: t("lead.call.no"), onPress: () => closeDocOpen(o.id, "no_answer"), a11y: `${t("lead.call.no")} ${name}`, testID: "home-ask-second" };
+        else if (role !== "tech") second = { label: t("triage.later"), onPress: (at) => openLater(it.id, at), a11y: `${t("triage.later")} ${name}`, testID: "home-ask-second" };
+      }
     } else if (it.kind === "lead") {
       // #5646: «Не ответил» keeps the lead here — the card says the call was made
       const last = db.activities.filter((a) => a.subjectType === "lead" && a.subjectId === it.refId && (a.direction === "in" || a.kind === "call")).sort((a, b) => b.at.localeCompare(a.at))[0];
@@ -138,7 +149,7 @@ export function useHomeQueue(items: AttentionItem[]) {
     second: x.second,
     name: x.name,
     line: x.line,
-    ...((x.it.kind === "leadAsk" || x.it.label === "c5632.att.next" || x.it.chip === "c5632.chip.estimate" || x.it.chip === "c5632.chip.update") ? { lineLines: 2 as const } : {}),
+    ...((x.it.kind === "leadAsk" || x.it.kind === "docAsk" || x.it.label === "c5632.att.next" || x.it.chip === "c5632.chip.estimate" || x.it.chip === "c5632.chip.update") ? { lineLines: 2 as const } : {}),
     a11y: [x.kind, x.name, x.chip, ...(x.ask ? [x.ask] : [])].join(", "),
     onPress: x.open,
     main: { label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: "home-main-verb" },

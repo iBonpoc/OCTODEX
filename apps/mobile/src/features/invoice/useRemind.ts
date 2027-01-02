@@ -13,8 +13,8 @@ import { useToast } from "@/ui/overlays";
 
 /**
  * S20 reminders of an invoice, shared by the invoice's screen and «Деньги → Счета» (#2350): the text in the CLIENT's language
- * (rule 7), the phone's SMS / mail opened with it (`open`; a window that did not open says so). `one` — the single reminder: logged in
- * the client's feed once the window opened (no «Вернуть»: the message has gone, rule 5, #3880). «Напомнить всем · N» asks
+ * (rule 7), the phone's SMS / mail opened with it (`open`; a window that did not open says so). `one` — the single reminder: only the opening
+ * is written (#5646), the card asks «Отправили?». «Напомнить всем · N» asks
  * «Отправили?» before it logs anything (#5374, RemindQueueSheet).
  */
 export function useInvoiceRemind() {
@@ -33,18 +33,20 @@ export function useInvoiceRemind() {
     return reminderMessage(db, inv, company.name, invoiceRemindLanguage(db, inv), Date.now(), token ? clientLink(token) : undefined, dueNotSure(db, inv, store.mode));
   };
   // #1883 C-18: `done` only once the SMS / mail window opened; a window that did not open says so
-  const open = (inv: Invoice, channel: "sms" | "email", done: () => void) => {
+  const open = (inv: Invoice, channel: "sms" | "email", done: () => void, failed?: () => void) => {
     const c = customer(inv);
     if (!c || (channel === "sms" ? !c.phone : !c.email)) return;
     const m = text(inv);
-    void openThen(channel === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text), done, () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }));
+    void openThen(channel === "sms" ? openSms(c.phone, m.text) : openEmail(c.email!, m.subject, m.text), done, () => {
+      failed?.();
+      toast.show(t("err.linkSend"), undefined, { tone: "bad" });
+    });
   };
   const one = (inv: Invoice, channel?: "sms" | "email") => {
     const ch = channel ?? (customer(inv)?.phone ? "sms" : "email");
-    open(inv, ch, () => {
-      store.remindInvoice(inv.id, ch);
-      toast.show(store.online ? t("mny.remind.done") : t("offline.queued"));
-    });
+    // #5646: opening is not sending — only the opening is written, «Отправили?» asks on the card
+    const id = store.openDoc("invoice", inv.id, ch);
+    open(inv, ch, () => toast.show(store.online ? t("w6.msg.opened") : t("offline.queued")), () => store.dropDocOpen(id));
   };
   return { one, open, text, reachable };
 }

@@ -3,7 +3,7 @@
  * killed, and works offline), and taken back when the window did not open at all.
  */
 import { useStore } from "@/data/store";
-import type { CallOutcome, ID, LeadOpen, OpenChannel } from "@/data/types";
+import type { CallOutcome, DocOpen, DocType, ID, LeadOpen, OpenChannel } from "@/data/types";
 import { openThen } from "@/features/sendOrder";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/ui/overlays";
@@ -26,5 +26,22 @@ export function useOpenContact() {
       const key = o.channel !== "call" ? "c5646.saved" : outcome === "answered" ? "lead.call.savedYes" : "lead.call.savedNo";
       toast.show(online ? t(key) : t("offline.queued"), confirmOpen(o.id, outcome));
     },
+  };
+}
+
+/** #5646 PR 2: the same for a reminder of a document */
+export function useOpenDoc() {
+  const { openDoc, dropDocOpen, confirmDocOpen, online } = useStore();
+  const { t } = useI18n();
+  const toast = useToast();
+  return {
+    note: (docType: DocType, docId: ID, channel: "sms" | "email", open: () => Promise<unknown>, x: { opened?: () => void; failed?: () => void } = {}) => {
+      const id = openDoc(docType, docId, channel);
+      void openThen(open(), () => x.opened?.(), () => {
+        if (id) dropDocOpen(id);
+        x.failed?.();
+      });
+    },
+    confirm: (o: DocOpen) => toast.show(online ? t("c5646.saved") : t("offline.queued"), confirmDocOpen(o.id)),
   };
 }

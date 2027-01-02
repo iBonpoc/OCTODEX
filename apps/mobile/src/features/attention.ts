@@ -18,6 +18,8 @@ import { businessHoursOf, companyTz, scheduleSettingsOf } from "./scheduleSettin
 import { dayKeyIn } from "./zone";
 import { isSnoozed } from "@/features/attentionSnooze";
 import { colleagueOpen, pendingOpen } from "@/features/comms/openAsk";
+import { pendingDocOpen } from "@/features/comms/docAsk";
+import type { DocOpen } from "@/data/types";
 import { sourceName } from "@/features/leads";
 import { jobAwaitingClose } from "@/features/jobDone";
 import { jobOfEstimate } from "@/data/jobs";
@@ -41,7 +43,7 @@ export const CREDIT_STALE_DAYS = 30;
 /** #1431: photos the cloud did not take are only on one phone — just under a lead waiting for a reply, above the rest */
 export const PHOTO_FAILED_SCORE = 990;
 
-export type AttentionKind = "lead" | /* #5646: a window was opened for a lead and not confirmed */ "leadAsk" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
+export type AttentionKind = "lead" | /* #5646: a window was opened for a lead and not confirmed */ "leadAsk" | "docAsk" | "overdue" | "unassigned" | "estimate" | "late" | "schedule" | "leadIdle" | "leadNoStep" | "leadBack"
   /* E2b-2 (docs/specs/07 «E2b — экраны подписи» §3, §7, §8) */
   | "estimateSign" | "estimateExpired" | "estimateDeclined"
   /* #5381: a sent estimate changed and not sent again for a day: the client's page says «being updated», he cannot sign */
@@ -103,6 +105,7 @@ export function attentionHref(it: AttentionItem): string {
     case "inspectionNoEstimate": return it.href ?? `/lead/${it.refId}`;
     case "taskOrphan": return `${SUBJECT_PATH[it.subject ?? "lead"]}/${it.refId}`;
     case "overdue": return `/invoice/${it.refId}`;
+    case "docAsk": return it.href!;
     case "deposit": return it.href ?? `/estimate/${it.refId}`;
     case "estimate":
     case "estimateSign":
@@ -183,6 +186,7 @@ export function noShowsToPlan(db: Pick<DB, "visits" | "cancelledVisits" | "jobs"
 export function attentionTier(it: Pick<AttentionItem, "kind" | "label"> & { chip?: string }): number {
   // #5646: an opening of a lead that still waits for a reply stands where «Ответить» stood
   if (it.kind === "leadAsk") return it.chip === "inbox.waiting" ? 1 : 5;
+  if (it.kind === "docAsk") return 3;
   switch (it.kind) {
     case "rejected": return 0;
     case "lead": return 1;
@@ -566,6 +570,25 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   // #4312: the lead's «напомнить» goes whenever its estimate has the card — in any order the items were built
   // #4986 PR-3: a job of another person's deal of a salesman keeps its card (a visit, the plan) — without a sum (it is not real there)
   const shown = out.map((x) => (x.amountCents !== undefined && JOB_KINDS.has(x.kind) && foreignJob(db, x.refId) ? { ...x, amountCents: undefined } : x));
+  // #5646 §7: a reminder of an invoice or a sent estimate whose window was only opened — the document's one card, also where
+  // nothing else would stand yet (not overdue, sent today)
+  const docAsks = new Map<string, DocOpen>();
+  for (const o of db.docOpens ?? []) {
+    if (o.memberId !== db.me) continue;
+    const asked = pendingDocOpen(db, o.docType, o.docId, db.me);
+    if (asked) docAsks.set(o.docId, asked);
+  }
+  if (docAsks.size) {
+    for (let i = shown.length - 1; i >= 0; i--) if (docAsks.has(shown[i]!.refId)) shown.splice(i, 1);
+    for (const [id, o] of docAsks) {
+      const doc = o.docType === "invoice" ? db.invoices.find((x) => x.id === id)! : db.estimates.find((x) => x.id === id)!;
+      const name = db.customers.find((c) => c.id === doc.customerId)?.name ?? "";
+      shown.push({
+        id: `${o.docType === "invoice" ? "inv" : "est"}-${id}`, kind: "docAsk", refId: id, name, label: `c5646.ask.${o.channel}`, params: { name, source: "" },
+        chip: "c5646.chip", status: "warn", score: 810, href: `/${o.docType}/${id}`,
+      });
+    }
+  }
   // #5646 §3: while the question hangs it is the lead's one card — its estimates' cards wait (today's late visit stays)
   const askedLeads = new Set(shown.filter((x) => x.kind === "leadAsk").map((x) => x.refId));
   const askedEstimates = new Set(db.estimates.filter((e) => e.leadId && askedLeads.has(e.leadId)).map((e) => e.id));

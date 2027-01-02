@@ -172,13 +172,14 @@ export function InvoiceObject({ inv, back, pay: payNow, remind: remindNow, frame
     const text = lt("inv.parts.resendText", { number: inv.number ?? "", company: company.name, changes: changed, amount: docMoney(balance) });
     const again = invoiceMessage(db, inv, company, remindLang, link, notSure);
     const full = notSure ? again.text : link ? `${text} ${lt("invMsg.payLink", { link })}` : text;
-    // #1883 C-18: logged only once the window opened; no «Вернуть»: the message has left by the phone's own app (rule 5)
+    // #5646: opening is not sending — only the opening is written, «Отправили?» asks
+    const id = store.openDoc("invoice", inv.id, ch);
     void openThen(ch === "sms" ? openSms(cust!.phone, full) : openEmail(cust!.email!, again.subject, full),
+      () => toast.show(store.online ? t("w6.msg.opened") : t("offline.queued")),
       () => {
-        store.remindInvoice(inv.id, ch);
-        toast.show(store.online ? t("inv.parts.resent") : t("offline.queued"));
+        store.dropDocOpen(id);
+        toast.show(t("err.linkSend"), undefined, { tone: "bad" });
       },
-      () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }),
     );
   };
 

@@ -81,3 +81,18 @@ describe("the words and the dates", () => {
     expect([next.leads[0]!.lastOutboundAt, next.leads[0]!.lastActivityAt, next.leads[0]!.firstResponseAt]).toEqual([at(5), at(5), at(30)]);
   });
 });
+
+describe("§7: a reminder whose window was only opened", () => {
+  const seed = makeSeed();
+  const inv = { ...seed.invoices[0]!, id: "I", sentAt: at(60), totalCents: 10000, paidCents: 0 };
+  const base = (p: Partial<DB> = {}) => db({ leads: [], leadOpens: [], invoices: [inv], docOpens: [{ id: "d1", docType: "invoice", docId: "I", memberId: me, channel: "sms", openedAt: at(10) }], ...p });
+  const of = (d: DB) => buildAttention(d, "director", NOW).filter((x) => x.refId === "I");
+  it("С26: one card asks, also when the invoice is not overdue yet", () => {
+    expect(of(base()).map((x) => [x.id, x.kind, x.label])).toEqual([["inv-I", "docAsk", "c5646.ask.sms"]]);
+  });
+  it("С28/С30: paid or answered elsewhere — gone; «Позже» hides it", () => {
+    expect(of(base({ invoices: [{ ...inv, paidCents: 10000 }] })).filter((x) => x.kind === "docAsk")).toEqual([]);
+    expect(of(base({ docOpens: [{ id: "d1", docType: "invoice", docId: "I", memberId: me, channel: "sms", openedAt: at(10), outcome: "sent" }] })).filter((x) => x.kind === "docAsk")).toEqual([]);
+    expect(of(base({ attentionSnoozes: [{ itemId: "inv-I", until: new Date(NOW + 86_400_000).toISOString(), at: at(5) }] }))).toEqual([]);
+  });
+});

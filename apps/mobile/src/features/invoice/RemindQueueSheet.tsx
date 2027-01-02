@@ -35,6 +35,9 @@ export function useRemindQueue() {
   };
   // one start — one number: the window of a closed run that opens late asks nothing
   const session = useRef(0);
+  /** #5646: the opening of the client on the sheet */
+  const opening = useRef("");
+  const { openDoc, dropDocOpen, confirmDocOpen } = store;
   const invoice = (id: string | undefined) => db.invoices.find((i) => i.id === id);
   const eligible = (id: string) => {
     const i = invoice(id);
@@ -62,15 +65,22 @@ export function useRemindQueue() {
       const r = current();
       if (mine === session.current && r) put(opened(r, id, channel));
     };
-    if (channel !== "call") remind.open(inv, channel, ask);
-    else if (client?.phone) dial(client.phone, ask, () => toast.show(t("err.linkSend"), undefined, { tone: "bad" }));
+    // #5646: written before the window — the sheet closed or the app killed, the card still asks
+    opening.current = openDoc("invoice", id, channel);
+    const drop = () => dropDocOpen(opening.current);
+    if (channel !== "call") remind.open(inv, channel, ask, drop);
+    else if (client?.phone) dial(client.phone, ask, () => {
+      drop();
+      toast.show(t("err.linkSend"), undefined, { tone: "bad" });
+    });
   };
   const reply = (yes: boolean) => {
     const r = current();
     if (!r) return;
     const a = answer(r, yes);
     put(a.run);
-    if (a.mark) store.remindInvoice(a.mark.id, a.mark.channel);
+    if (a.mark) confirmDocOpen(opening.current);
+    else dropDocOpen(opening.current);
   };
   const pass = () => {
     const r = current();

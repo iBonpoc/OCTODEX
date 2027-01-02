@@ -72,6 +72,10 @@ export default function Triage() {
           </>
         );
       }
+      case "docAsk": {
+        const v = verb(it);
+        return v ? <Button label={v.label} icon="check" variant="secondary" onPress={v.onPress} /> : null;
+      }
       case "leadIdle":
         return <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(`/lead/${it.refId}`)} />;
       case "leadOrphan":

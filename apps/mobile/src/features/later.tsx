@@ -13,7 +13,7 @@ import type { DayKey } from "@/features/zone";
 export type Anchor = { x: number; y: number; w: number; h: number };
 
 export function useLater(): { openLater: (itemId: string, at: Anchor) => void; later: ReactNode } {
-  const { snoozeAttention, online } = useStore();
+  const { snoozeAttention, online, db, closeDocOpen, undoTogether } = useStore();
   const { t, dayOf } = useI18n();
   const toast = useToast();
   const [at, setAt] = useState<Anchor | null>(null);
@@ -22,7 +22,10 @@ export function useLater(): { openLater: (itemId: string, at: Anchor) => void; l
   const [pickFor, setPickFor] = useState<string | null>(null);
   const put = (itemId: string, day: DayKey) => {
     if (!canSnoozeTo(day)) return;
-    const undo = snoozeAttention(itemId, snoozeUntil(day));
+    // #5646: «Позже» on a card with a question — the opening is answered «later»; «Вернуть» brings both back
+    const o = (db.docOpens ?? []).find((x) => x.memberId === db.me && !x.outcome && (itemId === `inv-${x.docId}` || itemId === `est-${x.docId}`));
+    const snoozed = snoozeAttention(itemId, snoozeUntil(day));
+    const undo = o ? undoTogether([snoozed, closeDocOpen(o.id, "later")]) : snoozed;
     toast.show(online ? t("triage.laterSaved", { date: dayOf(day) }) : t("offline.queued"), undo);
   };
   return {

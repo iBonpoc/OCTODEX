@@ -78,16 +78,19 @@ function useSendGo(e: Estimate, force: boolean, liveToken?: string) {
   const go = async (how: "sms" | "email" | "copy"): Promise<boolean> => {
     // #1883 C-03: «отправлена» only once the SMS / mail window opened (or the link was copied — the client can sign only a sent
     // estimate, so a copied link must be live); a window that did not open sends nothing
+    // #5646: a sent estimate sent again by SMS / email is a reminder — only the opening is written, «Отправили?» asks
+    const again = e.status === "sent" && how !== "copy" ? store.openDoc("estimate", e.id, how) : "";
     const q = await deliverThenMark(ready, (r) => deliver(how, r.url), (r) => ({ undo: commit(r), url: r.url }));
-    if (!q) return false;
+    if (!q) {
+      if (again) store.dropDocOpen(again);
+      return false;
+    }
     if (!q.undo) {
       toast.show(t("estSend.sentToOther"), undefined, { tone: "bad" });
       return false;
     }
-    // #2802: a sent estimate sent again by SMS / email is «Напомнить» — logged in the client's feed; «Без ответа» counts from it
-    if (e.status === "sent" && how !== "copy") store.remindEstimate(e.id, how);
     // rule 6: without the network the send waits in the queue — the toast says so, not «Отправлено» (crm-reviewer, #3388)
-    toast.show(how === "copy" ? t("est.linkCopiedSend") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
+    toast.show(how === "copy" ? t("est.linkCopiedSend") : again && store.online ? t("w6.msg.opened") : store.online ? t("est.sentToast", { name: customer?.name ?? "" }) : t("offline.queued"), e.status === "draft" ? q.undo : undefined);
     return true;
   };
   return { customer, notes, issues, go, deliver };

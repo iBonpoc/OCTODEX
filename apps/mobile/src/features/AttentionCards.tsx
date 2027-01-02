@@ -35,7 +35,8 @@ import type { IconKey } from "@/ui/primitives";
 import type { CreateAction, IconAction } from "@/ui/templates/types";
 import { waitParams } from "./shortTime";
 import { colleagueOpen, pendingOpen } from "./comms/openAsk";
-import { useOpenContact } from "./comms/useOpenContact";
+import { useOpenContact, useOpenDoc } from "./comms/useOpenContact";
+import { pendingDocOpen } from "./comms/docAsk";
 
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -46,6 +47,8 @@ export function useAttentionVerbs() {
   const [reply, setReply] = useState<string | null>(null);
   const [assign, setAssign] = useState<string | null>(null);
   const contact = useOpenContact();
+  const doc = useOpenDoc();
+  const docAskedOf = (it: AttentionItem) => pendingDocOpen(db, it.id.startsWith("inv-") ? "invoice" : "estimate", it.refId, db.me);
   const askedOf = (it: AttentionItem) => {
     const l = db.leads.find((x) => x.id === it.refId);
     return l ? pendingOpen(db, l, db.me) ?? colleagueOpen(db, l, db.me) : undefined;
@@ -62,6 +65,11 @@ export function useAttentionVerbs() {
         if (o.channel !== "call") return { label: t(o.channel === "marketplace" ? "c5646.answeredIn" : "c5646.sent"), onPress: () => contact.confirm(o) };
         // «Да, поговорили» — then «Что дальше?» on the lead, as the window of a call does
         return { label: t("lead.call.yes"), onPress: () => { contact.confirm(o, "answered"); router.push(`/lead/${it.refId}?next=1`); } };
+      }
+      case "docAsk": {
+        // #5646 §7: «Уже отправил» / «Да, поговорили» writes the reminder with the opening's time
+        const o = docAskedOf(it);
+        return o ? { label: t(o.channel === "call" ? "lead.call.yes" : "c5646.sent"), onPress: () => doc.confirm(o) } : undefined;
       }
       case "unassigned":
         return { label: t("triage.assign"), onPress: () => setAssign(it.refId) };
@@ -104,13 +112,14 @@ export function useAttentionVerbs() {
       <AssignSheet visitId={assign} onClose={() => setAssign(null)} />
     </>
   );
-  return { verb, sheets, askedOf, confirm: contact.confirm, reply: setReply };
+  return { verb, sheets, askedOf, docAskedOf, confirm: contact.confirm, reply: setReply };
 }
 
 /** the icon of a reason's verb on a 56 row (П6: an icon with its words for VoiceOver, the words also in the row's line) */
 const VERB_ICON: Partial<Record<AttentionItem["kind"], IconKey>> = {
   lead: "reply",
   leadAsk: "check",
+  docAsk: "check",
   unassigned: "userCheck",
   schedule: "calendar",
   visitNoShow: "calendar",
