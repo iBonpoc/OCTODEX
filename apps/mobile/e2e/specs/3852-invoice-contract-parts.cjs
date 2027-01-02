@@ -53,16 +53,22 @@ exports.run = async (h) => {
   h.expect(await waited(step.waitFor({ timeout: 4000 })), "the step «Отправить заново»");
   await h.shot("changed");
 
-  // «Отправить заново»: the SMS with the change and the new sum, logged in the client's feed; the step goes, «Изменён» stays
+  // «Отправить заново»: the SMS with the change and the new sum, opened — nothing is logged until «Уже отправил» (#5646); then the step goes, «Изменён» stays
   await p.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
   const logged = async () => (await h.db()).activities.filter((a) => a.meta?.invoiceId === "i2" && a.meta?.reminder === "1").length;
   const n0 = await logged();
   await step.click();
-  await h.expectText(/Отправлено заново/, "toast");
+  await h.expectText(/проверьте, что ушло/, "toast: opened, not «sent»");
   const opened = await p.evaluate(() => window.__opened);
   const txt = decodeURIComponent(opened[0] ?? "");
   h.expect(opened.length === 1 && /^sms:/.test(opened[0]) && /Change order #2/.test(txt) && txt.includes("+$450.00"), `SMS in the client's language with the change: ${txt.slice(0, 160)}`);
+  // #5646: opening is not sending — the queue asks, «Уже отправил» writes it into the client's feed
+  h.expect((await logged()) === n0, "nothing is logged by the opening");
+  await h.go("/triage?id=inv-i2");
+  await p.getByRole("button", { name: "Уже отправил" }).locator("visible=true").first().click();
   h.expect(await waited(p.waitForFunction(([n]) => (JSON.parse(localStorage.getItem("octo.db.v5") || "null")?.db?.activities ?? []).filter((a) => a.meta?.invoiceId === "i2" && a.meta?.reminder === "1").length === n + 1, [n0], { timeout: 4000 })), "logged in the client's feed");
+  await h.go("/invoice/i2");
+  await tid("invoice-changed").waitFor({ timeout: 8000 });
   h.expect(await waited(p.getByTestId("invoice-resend").locator("visible=true").first().waitFor({ state: "detached", timeout: 4000 })), "the step is gone after sending");
   h.expect(await tid("invoice-changed").isVisible(), "«Изменён» stays — a fact");
   h.expect(inv0.totalCents + 45000 === (await h.db()).invoices.find((i) => i.id === "i2").totalCents && !!job0, "the same invoice, the new sum");
