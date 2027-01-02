@@ -5,7 +5,7 @@
 --   after it has answered. The link itself is never read by the app. A copied one is a row of public.files with files.lead_id.
 -- * app.intake_originals — the body as it came, the server's spare copy: 90 days, 30 for what was not read; gone at once with its link.
 -- * lead_provider_requests.relay_key — the service's own phone number for this client (Thumbtack's): contact_phones.is_relay and leads.phone_is_relay follow
---   it, whoever writes the phone. It is nobody's sign: a client or a person is not recognised by it, an open lead — only with the same name.
+--   it, whoever writes the phone. A client is not recognised by it when a request comes, an open lead — only with the same name.
 -- * leads.geo_status = 'approx' — the town and the ZIP without a street.
 -- The request never falls because of any of this: each part is written apart, a failure is a warning.
 -- Rule 16: tables, columns, functions and triggers are added; every signature stays; the function of today works on.
@@ -27,6 +27,7 @@ create table public.lead_request_details (
   travel          text[] check (cardinality(travel) <= 5),
   access_code     text check (char_length(access_code) <= 20),-- asked when the service's number is called from a phone it does not know
   asked_at        timestamptz,
+  charge_state    text check (charge_state in ('Created', 'Pending', 'Charged', 'Refunded')),  -- as the service said it then; it tells of no change later
   photos          int not null default 0 check (photos >= 0), -- how many were sent; the copied ones are in lead_photos
   cut             int not null default 0 check (cut >= 0),    -- answers that did not fit
   received_at     timestamptz not null default now(),
@@ -184,10 +185,16 @@ alter table public.lead_provider_requests add column relay_key text check (relay
 create index lead_provider_requests_relay_idx on public.lead_provider_requests (company_id, relay_key) where relay_key is not null;
 alter table public.contact_phones add column is_relay boolean not null default false;
 
+-- the key of a number without its extension: app.phone_key takes the last ten digits, «(747) 555-0199 ext. 1234» would be another number
+create function app.plain_phone_key(p text)
+returns text language sql immutable set search_path = '' as $$
+  select app.phone_key(regexp_replace(p, '\s*(extension|ext|x|#)\s*[.:]?\s*\d+\s*$', '', 'i'));
+$$;
+revoke all on function app.plain_phone_key(text) from public, anon, authenticated;
 create function app.is_relay_phone(p_company uuid, p_phone text)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select app.phone_key(p_phone) is not null
-     and exists (select 1 from public.lead_provider_requests r where r.company_id = p_company and r.relay_key = app.phone_key(p_phone));
+  select app.plain_phone_key(p_phone) is not null
+     and exists (select 1 from public.lead_provider_requests r where r.company_id = p_company and r.relay_key = app.plain_phone_key(p_phone));
 $$;
 revoke all on function app.is_relay_phone(uuid, text) from public, anon, authenticated;
 
@@ -208,37 +215,28 @@ create trigger t14_phone_relay before insert or update on public.contact_phones 
 -- after t12_lead_member_guard: a tech changes the phone of his lead, the mark follows by itself
 create trigger t14_phone_relay before insert or update of phone, phone_is_relay on public.leads for each row execute function app.tg_phone_relay();
 
--- the service's number is nobody's sign: two people are not one because of it (the body of 20261105120000 and the two conditions)
-create or replace function app.contact_phone_keys(p_contact_id uuid)
-returns setof text language sql stable set search_path = '' as $$
-  select app.phone_key(p.number) from public.contact_phones p where p.contact_id = p_contact_id and p.deleted_at is null and not p.is_relay
-  union
-  select app.phone_key(c.phone) from public.contacts c where c.id = p_contact_id
-     and not exists (select 1 from public.contact_phones p where p.contact_id = c.id and p.is_relay and app.phone_key(p.number) = app.phone_key(c.phone));
-$$;
-
 -- the number of a request is the service's own. Not when the company knew it before from elsewhere: a link that got to strangers must not turn a client's
 -- phone into «Thumbtack's number»
 create function app.intake_set_relay(p_company uuid, p_lead uuid, p_provider text, p_ref text, p_phone text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare v_key text := app.phone_key(p_phone);
+declare v_key text := app.plain_phone_key(p_phone);
 begin
-  if p_provider is distinct from 'thumbtack' or v_key is null or p_phone ~* '(ext|x|#)\.?\s*\d+\s*$' then return; end if;
+  if p_provider is distinct from 'thumbtack' or v_key is null then return; end if;
   if not app.is_relay_phone(p_company, p_phone) and (
-       exists (select 1 from public.leads l where l.company_id = p_company and l.id <> p_lead and app.phone_key(l.phone) = v_key)
+       exists (select 1 from public.leads l where l.company_id = p_company and l.id <> p_lead and app.plain_phone_key(l.phone) = v_key)
     or exists (select 1 from public.leads l join public.intake_events e on e.id = l.intake_event_id and e.company_id = l.company_id
-                where l.company_id = p_company and l.id = p_lead and app.phone_key(l.phone) = v_key and l.provider_ref is distinct from p_ref)
+                where l.company_id = p_company and l.id = p_lead and app.plain_phone_key(l.phone) = v_key and l.provider_ref is distinct from p_ref)
     or exists (select 1 from public.leads l where l.company_id = p_company and l.id = p_lead and l.intake_event_id is null)
-    or exists (select 1 from public.contacts c where c.company_id = p_company and c.lead_id is distinct from p_lead and app.phone_key(c.phone) = v_key)
+    or exists (select 1 from public.contacts c where c.company_id = p_company and c.lead_id is distinct from p_lead and app.plain_phone_key(c.phone) = v_key)
     or exists (select 1 from public.contact_phones p join public.contacts c on c.id = p.contact_id
-                where p.company_id = p_company and c.lead_id is distinct from p_lead and app.phone_key(p.number) = v_key)) then
+                where p.company_id = p_company and c.lead_id is distinct from p_lead and app.plain_phone_key(p.number) = v_key)) then
     return;
   end if;
   update public.lead_provider_requests set relay_key = v_key
    where company_id = p_company and provider = p_provider and provider_ref = p_ref and lead_id = p_lead and relay_key is distinct from v_key;
   -- the lead and its person were made a moment before the request was written
-  update public.contact_phones set is_relay = true where company_id = p_company and not is_relay and app.phone_key(number) = v_key;
-  update public.leads set phone_is_relay = true where company_id = p_company and not phone_is_relay and app.phone_key(phone) = v_key;
+  update public.contact_phones set is_relay = true where company_id = p_company and not is_relay and app.plain_phone_key(number) = v_key;
+  update public.leads set phone_is_relay = true where company_id = p_company and not phone_is_relay and app.plain_phone_key(phone) = v_key;
 end;
 $$;
 revoke all on function app.intake_set_relay(uuid, uuid, text, text, text) from public, anon, authenticated;
@@ -253,20 +251,26 @@ begin
    where l.company_id = p_company and l.deleted_at is null and l.archived_at is null
      and l.status not in ('won', 'lost', 'declined', 'archived') and l.received_at > now() - interval '30 days'
      and coalesce(p_name, '') <> '' and lower(regexp_replace(btrim(l.contact_name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(p_name), '\s+', ' ', 'g'))
-     and exists (select 1 from public.lead_provider_requests r where r.company_id = p_company and r.lead_id = l.id and r.relay_key = app.phone_key(p_phone))
+     and exists (select 1 from public.lead_provider_requests r where r.company_id = p_company and r.lead_id = l.id and r.relay_key = app.plain_phone_key(p_phone))
    order by l.received_at desc limit 1;
   return coalesce(v_id, case when p_email is not null then app.intake_open_lead(p_company, null, p_email) end);
 end;
 $$;
 revoke all on function app.intake_open_lead(uuid, text, text, text) from public, anon, authenticated;
 
--- a client of this company with this phone or email (the body of 20261108210000): never by the service's number
+-- a client of this company with this phone or email: never by the service's number. The same answer as 20261108210000, the company's phones and emails read
+-- once, not once a person (as app.lead_existing_client, 20261225100000): the request holds the company's lock, and Thumbtack waits five seconds
 create or replace function app.intake_customer(p_company uuid, p_phone text, p_email text)
 returns uuid language sql stable security definer set search_path = '' as $$
+  with k as materialized (select case when not app.is_relay_phone(p_company, p_phone) then app.phone_key(p_phone) end as phone, lower(btrim(p_email)) as email),
+  people as (
+    select p.contact_id as id from k join public.contact_phones p on p.company_id = p_company and p.deleted_at is null and app.phone_key(p.number) = k.phone
+    union select c.id from k join public.contacts c on c.company_id = p_company and c.customer_id is not null and app.phone_key(c.phone) = k.phone
+    union select e.contact_id from k join public.contact_emails e on e.company_id = p_company and e.deleted_at is null and lower(trim(e.address)) = k.email
+    union select c.id from k join public.contacts c on c.company_id = p_company and c.customer_id is not null and position('@' in coalesce(c.email, '')) > 1 and lower(trim(c.email)) = k.email
+  )
   select c.customer_id from public.contacts c
-   where c.company_id = p_company and c.customer_id is not null and c.deleted_at is null
-     and ((app.phone_key(p_phone) is not null and not app.is_relay_phone(p_company, p_phone) and app.phone_key(p_phone) in (select app.contact_phone_keys(c.id)))
-       or (p_email is not null and p_email in (select app.contact_email_keys(c.id))))
+   where c.company_id = p_company and c.customer_id is not null and c.deleted_at is null and c.id in (select id from people)
    order by c.created_at limit 1;
 $$;
 revoke all on function app.intake_customer(uuid, text, text) from public, anon, authenticated;
@@ -514,6 +518,7 @@ begin
                     where x in ('CustomerTravelToProvider', 'ProviderTravelToCustomer', 'Remote')),
          access_code = case when p ->> 'access_code' ~ '^[0-9]{3,12}$' then p ->> 'access_code' end,
          asked_at = app.intake_moment(p ->> 'asked_at'),
+         charge_state = case when p ->> 'charge' in ('Created', 'Pending', 'Charged', 'Refunded') then p ->> 'charge' end,
          photos = case when p ->> 'photos' ~ '^\d{1,4}$' then (p ->> 'photos')::int else 0 end,
          cut = case when p ->> 'cut' ~ '^\d{1,4}$' then (p ->> 'cut')::int else 0 end + greatest(0, v_all - 40)
    where id = v_id;
@@ -644,6 +649,8 @@ begin
   v_path := p.company_id::text || '/' || p.file_id::text || case p_mime when 'image/jpeg' then '.jpg' when 'image/png' then '.png' when 'image/webp' then '.webp' when 'image/heic' then '.heic' end;
   if v_path is null then return null; end if;
   if p.path is distinct from v_path then perform app.photo_path_erase(p.path); end if;
+  -- an earlier try may have sent this very name to the eraser: it is wanted again
+  delete from app.storage_erase_queue where bucket = 'files' and path = v_path;
   update public.lead_photos set path = v_path, mime = p_mime, size = p_size where id = p.id;
   return v_path;
 end;
@@ -693,6 +700,8 @@ grant execute on function public.intake_photo_failed(uuid, int, text, boolean) t
 -- switched on again: nothing goes. A held request keeps its fields for 4 days more — a person may still take it
 create function app.intake_forget(p_endpoint uuid)
 returns void language sql security definer set search_path = '' as $$
+  select app.photo_path_erase(p.path) from public.lead_photos p join public.lead_request_details d on d.id = p.details_id
+   where d.endpoint_id = p_endpoint and p.state = 'wait' and p.path is not null;
   delete from app.intake_originals where endpoint_id = p_endpoint;
   update public.lead_request_details set access_code = null where endpoint_id = p_endpoint and access_code is not null;
   update public.lead_photos p set url = null, state = case when p.state = 'wait' then 'failed' else p.state end, reason = case when p.state = 'wait' then 'gone' else p.reason end
@@ -720,6 +729,7 @@ begin
   for r in select e.id from public.intake_endpoints e join public.companies c on c.id = e.company_id where e.deleted_at is not null or c.closed_at is not null loop
     perform app.intake_forget(r.id);
   end loop;
+  perform app.photo_path_erase(p.path) from public.lead_photos p where p.state = 'wait' and p.path is not null and p.created_at < now() - interval '30 days';
   update public.lead_photos set url = null, state = case when state = 'wait' then 'failed' else state end, reason = case when state = 'wait' then 'gone' else reason end
    where url is not null and created_at < now() - interval '30 days';
   -- a request nobody took: its photos and words go

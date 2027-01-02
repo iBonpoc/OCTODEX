@@ -21,6 +21,8 @@ export interface Details {
   travel?: string[];
   access_code?: string;
   asked_at?: string;
+  /** chargeState as it was when the event was sent; Thumbtack does not say what «Created» and «Pending» become, and sends no event about it */
+  charge?: string;
   /** how many photos were sent; their links go apart (photos) — a link is signed anew at each repeat, and would make the same request another one */
   photos: number;
   /** answers that did not fit */
@@ -86,6 +88,7 @@ export function thumbtack(body: Obj): Thumbtack {
     ...(list(ask.travelPreferences).length ? { travel: list(ask.travelPreferences).slice(0, 5).map((x) => field(x, 40) ?? "") } : {}),
     access_code: field(obj(data.business).accessCode, 20),
     asked_at: field(data.createdAt, 40),
+    charge: field(data.chargeState, 20),
     photos,
     cut: Math.max(0, said.length - MAX_ANSWERS),
   };
@@ -103,11 +106,12 @@ export function thumbtack(body: Obj): Thumbtack {
       message: [str(ask.description), ...answers].filter(Boolean).join(" · "),
       provider: "thumbtack",
       provider_ref: id,
-      cost_cents: priceCents(data.leadPrice) ?? str(data.leadPrice), // not read — as it is: the base marks the lead «check»
+      // given back already: the price is the original one, nothing was spent. Any other state is counted: no later event would bring the spending back
+      cost_cents: str(data.chargeState) === "Refunded" ? "0" : priceCents(data.leadPrice) ?? str(data.leadPrice), // not read — as it is: the base marks the lead «check»
     },
     details,
     photos: list(ask.attachments).slice(0, MAX_PHOTOS).map((x) => str(obj(x).url)).filter(Boolean),
     // for the log: what came, never a value of the client's
-    shape: `phone:${str(who.phone) ? 1 : 0} street:${street ? 1 : 0} photos:${photos} hosts:${photoHosts(ask.attachments)} times:${list(ask.proposedTimes).length} booking:${ask.booking ? 1 : 0}`,
+    shape: `phone:${str(who.phone) ? 1 : 0} street:${street ? 1 : 0} photos:${photos} hosts:${photoHosts(ask.attachments)} times:${list(ask.proposedTimes).length} booking:${ask.booking ? 1 : 0} charge:${/^[A-Za-z]{1,20}$/.test(str(data.chargeState)) ? str(data.chargeState) : "-"}`,
   };
 }

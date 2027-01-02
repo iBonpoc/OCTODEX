@@ -218,6 +218,13 @@ describe("what the request says beside the fields (#5633, spec 94)", () => {
     expect(did).toEqual(["lead", "add ev1 2", "copy ev1"]);
     expect(kept.map(([k]) => k)).toEqual(["lead"]);
   });
+  it("#5638: the state of the charge is kept and named in the log; given back already — nothing is spent", async () => {
+    const of = async (chargeState: unknown) => { const r = await hook(lead({ chargeState })); return [r.calls[0].payload.cost_cents, r.calls[0].checks.details!.charge, / charge:(\S+)/.exec(r.logs.join())?.[1]]; };
+    expect(await of("Pending")).toEqual(["4550", "Pending", "Pending"]);
+    expect(await of("Refunded")).toEqual(["0", "Refunded", "Refunded"]);
+    expect(await of(undefined)).toEqual(["4550", undefined, "-"]);
+    expect((await of("x y\nz"))[2]).toBe("-");
+  });
   it("С8: a link signed anew is the same request; another answer is not", async () => {
     const hash = async (ask: Record<string, unknown>) => (await hook(lead({}, ask))).calls[0].payloadHash;
     const at = (sig: string) => ({ attachments: [{ url: `https://cdn.thumbtack.com/1.jpg?sig=${sig}` }] });

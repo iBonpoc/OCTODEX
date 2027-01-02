@@ -32792,10 +32792,10 @@ create temp table t838_r (k text primary key, r jsonb) on commit drop;
 -- С1: everything the request says is there; С19: its phone is known for the service's own at once; the town without a street; the kind of work
 insert into t838_r values ('a', tst.t838_in('a1', 'Maria Lopez', '(747) 555-0134', '{"service":"Gutter Installation or Replacement"}', '{"text":"Need new gutters","answers":[{"q":"How many stories?","a":"1 story"},{"q":"Empty","a":" "},{"q":"Material","a":"Aluminum"}],
   "times":[{"start":"2027-01-10T17:00:00Z","end":"2027-01-10T19:00:00Z"},{"start":"2027-01-09T16:00:00Z","end":"2027-01-09T19:00:00Z"},{"start":"2027-01-09T16:00:00Z","end":"2027-01-09T15:00:00Z"},{"start":"soon","end":"later"}],
-  "booking":{"start":"2027-01-09T17:00:00Z","minutes":"60"},"travel":["ProviderTravelToCustomer","Mars"],"access_code":"1234567","asked_at":"2027-01-01T20:00:00Z","photos":"3"}'));
+  "booking":{"start":"2027-01-09T17:00:00Z","minutes":"60"},"travel":["ProviderTravelToCustomer","Mars"],"access_code":"1234567","charge":"Pending","asked_at":"2027-01-01T20:00:00Z","photos":"3"}'));
 select tst.ok((select r ->> 'status' = 'accepted' and (r ->> 'details')::boolean from t838_r where k = 'a'), 'T838 С1 taken with its details');
 select tst.ok((select d.body = 'Need new gutters' and d.answers = '[{"a": "1 story", "q": "How many stories?"}, {"a": "Aluminum", "q": "Material"}]' and jsonb_array_length(d.times) = 2
-                 and (d.times -> 0 ->> 'start')::timestamptz = '2027-01-09T16:00:00Z' and (d.booking ->> 'minutes')::int = 60 and d.travel = array['ProviderTravelToCustomer'] and d.access_code = '1234567'
+                 and (d.times -> 0 ->> 'start')::timestamptz = '2027-01-09T16:00:00Z' and (d.booking ->> 'minutes')::int = 60 and d.travel = array['ProviderTravelToCustomer'] and d.access_code = '1234567' and d.charge_state = 'Pending'
                  and d.photos = 3 and d.asked_at = '2027-01-01T20:00:00Z' and d.lead_id = tst.t838_lead('a1') from tst.t838_d('a1') d), 'T838 С1 the answers, the times in order, the booking; what is not one — left out');
 select tst.ok((select l.phone_is_relay and l.geo_status = 'approx' and c.name = 'Gutters' from public.leads l left join public.service_categories c on c.id = l.service_category_id where l.id = tst.t838_lead('a1')), 'T838 С19, С10 the service''s number, the approximate place, the kind of work by its words');
 select tst.ok((select bool_and(p.is_relay) and count(*) = 1 from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.lead_id = tst.t838_lead('a1')), 'T838 С19 the person''s phone is marked too');
@@ -32826,6 +32826,7 @@ begin
   perform tst.ok(public.intake_photo_path(v_id, 2, 'image/jpeg', 10) like '%.jpg' and public.intake_photo_path(v_id, 2, 'image/png', 10) like '%.png' and public.intake_photo_path(v_id, 2, 'text/html', 10) is null
              and public.intake_photo_path(v_id, 2, 'image/png', 10485761) is null, 'T838 the path by the kind; no other kind, no bigger one');
   perform tst.ok((select count(*) = 1 from app.storage_erase_queue q, public.lead_photos p where p.id = v_id and q.path like p.company_id || '/' || p.file_id || '.jpg' and q.done_at is null), 'T838 С7 the object under another name goes to the eraser');
+  perform tst.ok(public.intake_photo_path(v_id, 2, 'image/jpeg', 10) like '%.jpg' and not exists (select 1 from app.storage_erase_queue q, public.lead_photos p where p.id = v_id and q.path = p.path), 'T838 wanted again: off the eraser''s list');
   perform public.intake_photo_failed(v_id, 2, 'timeout', true);
   perform tst.ok((select state = 'wait' and next_at = now() + interval '10 minutes' from public.lead_photos where id = v_id), 'T838 once more, later');
   for i in 3..5 loop
@@ -32899,8 +32900,17 @@ select tst.ok((select not is_relay from public.contact_phones where contact_id =
 insert into public.leads (id, company_id, source_id, contact_name, phone) values (tst.co_id('838', '81'), tst.co_id('838', '01'), tst.co_id('838', '71'), 'Own Lead', '(626) 555-0839');
 select tst.t838_in('x2', 'Own Lead', '(626) 555-0839');
 select tst.ok(tst.t838_lead('x2') = tst.co_id('838', '81') and (select not phone_is_relay from public.leads where id = tst.co_id('838', '81')), 'T838 С18 …nor the phone of a lead written by hand');
--- two people of a client and a lead are not one because of the service's number
-select tst.ok(not exists (select 1 from app.contact_phone_keys((select id from public.contacts where lead_id = tst.t838_lead('b1') limit 1)) k where k is not null), 'T838 the service''s number is nobody''s sign');
+-- the lead becomes a client: its person is there once, the service's number too (the app makes the client with the lead's own person, then links it)
+insert into public.customers (id, company_id, display_name) values (tst.co_id('838', '62'), tst.co_id('838', '01'), 'Other Person');
+insert into public.contacts (id, company_id, customer_id, name, role, is_primary, phone) values (tst.co_id('838', '63'), tst.co_id('838', '01'), tst.co_id('838', '62'), 'Other Person', 'main', true, '(747) 555-0134');
+insert into public.contact_phones (company_id, contact_id, number, is_primary) values (tst.co_id('838', '01'), tst.co_id('838', '63'), '(747) 555-0134', true), (tst.co_id('838', '01'), tst.co_id('838', '63'), '(626) 555-0777', false);
+update public.leads set customer_id = tst.co_id('838', '62') where id = tst.t838_lead('b1');
+select tst.ok((select count(*) = 1 from public.contacts where customer_id = tst.co_id('838', '62') and deleted_at is null)
+          and (select string_agg(p.number || '=' || p.is_relay, ' ' order by p.number) = '(626) 555-0777=false (747) 555-0134=true' from public.contact_phones p join public.contacts c on c.id = p.contact_id where c.customer_id = tst.co_id('838', '62') and p.deleted_at is null), 'T838 the lead becomes a client: one person, each number once, the mark stays');
+select tst.ok(app.intake_customer(tst.co_id('838', '01'), '(747) 555-0134', null) is null and app.intake_customer(tst.co_id('838', '01'), '626-555-0777', null) = tst.co_id('838', '62')
+          and app.intake_customer(tst.co_id('838', '01'), null, null) is null, 'T838 a client is found by his own number, not by the service''s');
+select tst.t838_in('e1', 'With Extension', '(747) 555-0199 ext. 1234');
+select tst.ok((select phone_is_relay from public.leads where id = tst.t838_lead('e1')) and app.is_relay_phone(tst.co_id('838', '01'), '747-555-0199') and not app.is_relay_phone(tst.co_id('838', '01'), '(550) 199-1234'), 'T838 the number with an extension is the number');
 
 -- С2: long answers in other letters, every field at its most
 insert into t838_r values ('long', tst.t838_in('l1', repeat('長', 120), '(747) 555-0140', jsonb_build_object('message', repeat('長', 2000), 'address', repeat('長', 200), 'service', repeat('長', 120)),
