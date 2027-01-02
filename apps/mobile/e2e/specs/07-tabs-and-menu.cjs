@@ -41,5 +41,5 @@ exports.run = async (h) => {
   await h.go("/jobs");
   // the job filters, by key (the words follow the status: a job is «Запланирована», #1417)
   await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().waitFor({ timeout: 5000 });
-  h.expect(/ \d+$/.test(await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().innerText()), "job filters: «scheduled» with its count");
+  h.expect(/\s\d+$/.test(await h.page.getByTestId("filter-lane-scheduled").locator("visible=true").first().innerText()), "job filters: «scheduled» with its count");
 };

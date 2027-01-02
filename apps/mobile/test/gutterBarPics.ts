@@ -3,6 +3,7 @@
  * repository. `pngOf` — the same picture as a phone saves it: every way a PNG writes a row, 8 or 16 bits, with or without the transparent part.
  */
 import { deflateSync } from "node:zlib";
+import { BAR_GLYPHS } from "../src/modules/gutters/canvas/barGlyphs";
 import { findScaleBar, stripsOfHeight, type Bar, type Strip } from "../src/modules/gutters/canvas/scaleBar";
 
 export type C = readonly [number, number, number];
@@ -60,6 +61,34 @@ export const strip = (x0: number, step: number, n: number, y: number, p = new Pi
 /** Google Earth's app on a phone: white, 3 px, a dark edge `rim` px thick all round, its left end at the picture's side */
 export const edged = (p: Pic, x0: number, x1: number, y: number, { up = 20, rim = 2, right = up }: { up?: number; rim?: number; right?: number } = {}) => {
   for (const [g, c] of [[rim, [45, 45, 45]], [0, [250, 250, 250]]] as const) p.box(x0 - 1 - g, y - 1 - g, x1 + 1 + g, y + 1 + g, c).box(x0 - 1 - g, y - up - g, x0 + 1 + g, y, c).box(x1 - 1 - g, y - right - g, x1 + 1 + g, y, c);
+  return p;
+};
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/** the `font`-th shape of a letter (12 × 16, 0..15) and its width ÷ height */
+const shape = (c: string, font: number) => {
+  const rows = BAR_GLYPHS.split("\n").filter((r) => r.startsWith(`${c} `)), [, a, d] = rows[font % rows.length]!.split(" ") as [string, string, string];
+  const bits = [...d].map((x) => B64.indexOf(x).toString(2).padStart(6, "0")).join("");
+  return { a: Number(a), v: Array.from({ length: 192 }, (_, i) => parseInt(bits.slice(i * 4, i * 4 + 4).padEnd(4, "0"), 2)) };
+};
+/** a map's words `tall` px high, their left top at `x`, `y`; `_` — a digit that cannot be seen; a dark edge round them, as maps draw */
+export const words = (p: Pic, text: string, x: number, y: number, { tall = 22, font = 0, c = [250, 250, 250], rim = [40, 40, 40] }: { tall?: number; font?: number; c?: C; rim?: C | null } = {}) => {
+  const low = (k: string) => "mмтуpes".includes(k) ? 0.74 : 1, ink = new Map<number, number>();
+  let at = x;
+  for (const k of text) {
+    if (k === " ") { at += tall * 0.38; continue; }
+    if (k === "_") { at += tall * 0.75; continue; }
+    if (k === "i") { const w = Math.max(2, Math.round(tall * 0.12)); for (let j = Math.round(tall * 0.26); j < tall; j++) for (let i = 0; i < w; i++) ink.set((Math.round(y) + j) * p.w + Math.round(at) + i, 1); at += w + Math.max(2, tall * 0.1); continue; }
+    const g = k === "." ? null : shape(k, font), down = k === "ф" ? 0.28 : k === "у" || k === "p" ? 0.26 : 0, h = Math.round(tall * (g ? low(k) + (k === "ф" ? 0.28 : down) : 0.14)), w = Math.max(2, Math.round(h * (g?.a ?? 1))), top = Math.round(y + tall * (1 + down) - h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const fx = Math.max(0, Math.min(11, ((i + 0.5) * 12) / w - 0.5)), fy = Math.max(0, Math.min(15, ((j + 0.5) * 16) / h - 0.5)), ix = Math.floor(fx), iy = Math.floor(fy), jx = Math.min(11, ix + 1), jy = Math.min(15, iy + 1), u = fx - ix, t = fy - iy;
+      const q = (xx: number, yy: number) => (g ? g.v[yy * 12 + xx]! / 15 : 1);
+      ink.set((top + j) * p.w + Math.round(at) + i, (q(ix, iy) * (1 - u) + q(jx, iy) * u) * (1 - t) + (q(ix, jy) * (1 - u) + q(jx, jy) * u) * t);
+    }
+    at += w + Math.max(2, tall * 0.1);
+  }
+  if (rim) for (const [i, k] of ink) if (k > 0.4) p.box((i % p.w) - 2, Math.floor(i / p.w) - 2, (i % p.w) + 2, Math.floor(i / p.w) + 2, rim);
+  for (const [i, k] of ink) for (let n = 0; n < 3; n++) p.data[i * 4 + n] = p.data[i * 4 + n]! * (1 - k) + c[n]! * k;
   return p;
 };
 

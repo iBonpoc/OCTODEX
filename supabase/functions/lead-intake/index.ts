@@ -15,7 +15,7 @@ const TURNSTILE = Deno.env.get("TURNSTILE_SECRET");
 /** the schedule's key (app.lead_photos_kick, the vault's lead_photos_key); without it only the photos of a new request are copied */
 const PHOTOS_KEY = Deno.env.get("LEAD_PHOTOS_KEY") ?? null;
 const admin = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-// service_role calls (public.intake_submit / intake_signal / intake_form grant EXECUTE to service_role only — T120, T836); the error text of the
+// service_role calls (public.intake_submit / intake_message / intake_signal / intake_form grant EXECUTE to service_role only — T120, T836); the error text of the
 // database is never passed on, only its code
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await admin.rpc(name, args);
@@ -81,6 +81,7 @@ async function serve(req: Request): Promise<Response> {
           log: (m) => console.warn(m),
         }),
       signal: (h, kind) => rpc<{ status?: string }>("intake_signal", { p_token_hash: h, p_kind: kind }),
+      message: (h, m) => rpc<{ status?: string; reason?: string | null }>("intake_message", { p_token_hash: h, p_data: m }),
       formInfo: async (h) => (await rpc<Record<string, unknown> | null>("intake_form", { p_token_hash: h })) ?? {},
       verifyCaptcha: TURNSTILE
         ? async (token, ip) => {

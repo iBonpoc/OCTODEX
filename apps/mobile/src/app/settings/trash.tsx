@@ -43,7 +43,7 @@ export default function Trash() {
   const facts = (x: TrashEntry) => trashFacts(db, x, { money, moneyWhole, day });
   const need = q.trim().toLowerCase();
   const rows = all.filter((x) => (chip === "all" || x.kind === chip) && `${name(x)} ${facts(x) ?? ""} ${x.place ?? ""}`.toLowerCase().includes(need));
-  const label = (c: Chip) => [t(c === "all" ? "c5432.f.all" : KINDS[c].many), count(c) || ""].join(" ").trim();
+  const label = (c: Chip) => ({ label: t(c === "all" ? "c5432.f.all" : KINDS[c].many), count: count(c) });
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings/profile"));
   // an estimate deleted long ago may not be the measurement's one any more: when it is back on this phone (another phone's — with the next read) say so
   const [came, setCame] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export default function Trash() {
       separate
       help={help}
       search={{ placeholder: t("c5432.search"), value: q, onChange: setQ }}
-      chips={all.length ? { items: (["all", ...Object.keys(KINDS)] as Chip[]).filter((c) => c === "all" || count(c)).map((c) => ({ key: c, label: label(c) })), value: chip, onChange: (k) => setChip(k as Chip) } : undefined}
+      chips={all.length ? { items: (["all", ...Object.keys(KINDS)] as Chip[]).filter((c) => c === "all" || count(c)).map((c) => ({ key: c, ...label(c) })), value: chip, onChange: (k) => setChip(k as Chip) } : undefined}
       groups={[{ key: "trash", rows }]}
       row={(x) => ({
         key: x.id,

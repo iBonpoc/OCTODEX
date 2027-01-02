@@ -22,8 +22,9 @@ exports.run = async (h) => {
   for (const k of ["overview", "work", "estimates", "money", "log"]) {
     h.expect((await p.getByTestId(`${S}-sections-${k}`).locator("visible=true").count()) === 1, `section «${k}» on the client`);
   }
-  // #5105: no numbers on the tabs — how many jobs says the line under the name
-  h.expect((await p.locator(`[data-testid^="${S}-sections-"][data-testid$="-count"]`).count()) === 0, "no numbers on the tabs");
+  // #5644: each list tab says how many are inside; the line under the name says the jobs too
+  h.expect((await tid(`${S}-sections-work-count`).innerText()).trim() === String(jobsOfSarah.length), `«Работы ${jobsOfSarah.length}»`);
+  h.expect((await p.getByTestId(`${S}-sections-overview-count`).count()) === 0, "no number on «Обзор»");
   h.expect((await tid(`${S}-subtitle`).innerText()).includes(`${jobsOfSarah.length} работы`), `the line under the name says ${jobsOfSarah.length} jobs`);
   await h.shot("tabs");
 
