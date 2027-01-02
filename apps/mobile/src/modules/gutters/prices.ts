@@ -138,7 +138,7 @@ function oneForAll(catalog: readonly CatalogItem[], p: Pick<PartQty, "key" | "ki
 }
 
 /** #2227: the part as its one item for every colour sees it: no colour, «painted» when it had a colour and no finish */
-export function colourlessPart<P extends Pick<PartQty, "key" | "kind" | "attrs" | "unit">>(p: P): P {
+export function colourlessPart<P extends Pick<PartQty, "key" | "kind" | "attrs">>(p: P): P {
   const { color, ...attrs } = p.attrs;
   const part = matchAttrs(p).part ?? "";
   const finishless = FINISHLESS_PARTS.has(part) || NO_FINISH_ATTR_PARTS.has(part);
@@ -496,10 +496,13 @@ function withGroup(unit: string, attrs: Record<string, string>): Record<string, 
   return { ...attrs, priceGroup: priceGroupKey({ unit, attributes: attrs }) };
 }
 
-/** «Привязать»: an item of the list without properties gets the part's (one with properties is another part's) */
+/**
+ * «Привязать»: an item of the list without properties gets the part's (one with properties is another part's). Of a coloured part — less the
+ * colour (#5701, the founder 01.01: «цвет у гаттерса это спецификация только… у него цена одинаковая»): one price for every colour, as the module's own items
+ */
 export const bindable = (catalog: readonly CatalogItem[], p: Pick<PartQty, "unit">) =>
   catalog.filter((it) => live(it) && !Object.keys(it.attributes ?? {}).length && it.unit.trim().toLowerCase() === p.unit.trim().toLowerCase());
-export const bindItem = (it: CatalogItem, p: Pick<PartQty, "key" | "kind" | "attrs">): CatalogItem => ({ ...it, attributes: matchAttrs(p) });
+export const bindItem = (it: CatalogItem, p: Pick<PartQty, "key" | "kind" | "attrs">): CatalogItem => ({ ...it, attributes: matchAttrs(colourVariantPart(p) ? colourlessPart(p) : p) });
 
 /* ---------- the $ under the drawing ---------- */
 
