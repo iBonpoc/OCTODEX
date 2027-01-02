@@ -2,7 +2,12 @@
  * Rule 2 / unslop 05.11: at most one visible yellow (acc) element on a screen — the main action — besides the «＋» of
  * the shell (the floating «＋», «＋ Создать» in the menu). Used by the specs of the screens already fixed (11, 12, 21); 08-layouts gets it when all screens are.
  */
-const ACC = "rgb(251, 255, 0)"; // design-tokens: acc #FBFF00 (both themes)
+const { load, rgb } = require("../../../scripts/one-look/tokens.cjs");
+
+/** the accent as the page computes it — read from the tokens, never written here: a number of the old accent (#FBFF00) kept this
+ *  check green on any screen for weeks (#5151; test/oneLook.test.ts holds the e2e to the colours of today) */
+const ACC = `rgb(${rgb(load().accents.yellow.dark.acc).slice(0, 3).join(", ")})`;
+exports.ACC = ACC;
 
 /** `within`: a CSS selector to count inside (e.g. the open sheet on 820 / 1280, where the page stays visible behind it) */
 exports.accentCount = (page, within) =>

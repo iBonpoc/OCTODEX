@@ -8,7 +8,7 @@
  * Finds things by testID; waits on what it checks.
  */
 const { enableGutters } = require("../gutters.cjs");
-const ACC = "rgb(251, 255, 0)"; // design-tokens: acc #FBFF00 (both themes), as e2e/accent.cjs
+const { ACC } = require("../accent.cjs");
 
 exports.run = async (h) => {
   const p = h.page;

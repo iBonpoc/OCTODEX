@@ -10,8 +10,8 @@ const { addDays, atMinute, minuteOf, todayKey, weekday } = require("../companyTi
 const { expectOneAccent } = require("../accent.cjs");
 const { useFontScale } = require("../fontScale.cjs");
 const ACC = "rgb(226, 193, 94)";
-// design-tokens ink: #F2F3F5 dark, #15161A light
-const INKS = ["rgb(242, 243, 245)", "rgb(21, 22, 26)"];
+const { load, rgb } = require("../../../../scripts/one-look/tokens.cjs");
+const INKS = Object.values(load().themes).map((t) => `rgb(${rgb(t.ink).slice(0, 3).join(", ")})`);
 
 /**
  * #3655 (the bug «10:20 AM» cut to «10:…»; review of PR #3672: a larger system text ran the hour into the name): every hour of the
