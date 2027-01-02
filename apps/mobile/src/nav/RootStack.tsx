@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Stack } from "expo-router";
 import { useTheme } from "@/theme/ThemeProvider";
+import { sameDraft } from "./openDrafts";
 import { GuardedScreen } from "./RouteGuard";
 import { tabJump } from "./sectionJump";
 import { appearedTop } from "./tabJump";
@@ -22,6 +23,9 @@ export function RootStack() {
           if (top) tabJump.settled(top);
         },
       })}
-    />
+    >
+      {/* #5571: a draft opened again from the card over it (estimate → client → the estimate) is the same editor, never a second one */}
+      <Stack.Screen name="estimate/[id]" dangerouslySingular={sameDraft} />
+    </Stack>
   );
 }

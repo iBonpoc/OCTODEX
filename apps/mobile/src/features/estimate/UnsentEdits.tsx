@@ -1,6 +1,6 @@
 /** #5381: «Есть неотправленные правки · Продолжить» on the estimate's and the lead's card (the rule — unsentRule.ts) */
 import { useCallback, useEffect, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { useAuth } from "@/cloud/auth";
 import { useStore } from "@/data/store";
 import type { Estimate } from "@/data/types";
@@ -11,6 +11,7 @@ import { companyToday } from "@/features/zone";
 import { useI18n } from "@/i18n";
 import { Banner } from "@/ui/banner";
 import { StatusNote } from "@/ui/statusNote";
+import { estimateEditHref } from "./estimateScreen";
 import { UNSENT_HINT, unsentEdits } from "./unsentRule";
 
 const NONE: EstimateDraft[] = [];
@@ -51,7 +52,7 @@ export function UnsentEdits({ list, named, quiet }: { list: readonly Estimate[];
   if (!found) return null;
   const { e, kind } = found;
   const title = [named ? e.number || e.title : undefined, t("uns5381.title")].filter(Boolean).join(" · ");
-  const go = () => router.push(`/estimate/new?id=${e.id}`);
+  const go = () => router.push(estimateEditHref(e) as Href);
   if (quiet)
     return (
       <StatusNote tone="warn" testID="est-unsent" action={{ label: t("uns5381.continue"), onPress: go, testID: "est-unsent-action" }}>

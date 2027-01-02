@@ -460,6 +460,7 @@ export function EstimateObject({ e, openSend, back }: { e: Estimate; openSend?: 
       people={[]}
       name={who}
       places={[]}
+      factsHead={false}
       related={{ of: { type: "estimate", id: e.id }, hide: footerOn ? ["estimate"] : ["estimate", "customer"] }}
       facts={
         db.serviceCategories.length || validShown ? (

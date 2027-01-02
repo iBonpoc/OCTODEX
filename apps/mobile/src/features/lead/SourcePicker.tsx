@@ -64,6 +64,13 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
   const { c } = useTheme();
   const [edit, setEdit] = useState<(Omit<Source, "id"> & { id?: string }) | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  /** #5671: what is written over `edit`. Held here, not in the form: the sheet unmounts its body while it asks, and «Продолжить правку» must find it */
+  const [draft, setDraft] = useState<Partial<Source>>({});
+  const dirty = !!edit && (["name", "kind", "phone", "email", "note"] as const).some((k) => k in draft && (draft[k] ?? "") !== (edit[k] ?? ""));
+  const leaveForm = () => {
+    setEdit(null);
+    setDraft({});
+  };
   const groups = sourceGroups(db, value);
   const hidden = db.sources.filter((s) => !s.active && s.id !== value);
   const row = (s: Source) => (
@@ -86,9 +93,9 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
     </View>
   );
   return (
-    <Sheet visible={visible} onClose={onClose} title={edit ? (edit.id ? t("src.editTitle") : t("src.new")) : t("lead.source")}>
+    <Sheet visible={visible} onClose={() => { leaveForm(); onClose(); }} dirty={dirty} title={edit ? (edit.id ? t("src.editTitle") : t("src.new")) : t("lead.source")}>
       {edit ? (
-        <SourceForm value={edit} onDone={(id) => { setEdit(null); if (id) onPick(id); }} />
+        <SourceForm d={{ ...edit, ...draft }} set={(p) => setDraft((x) => ({ ...x, ...p }))} onDone={(id) => { leaveForm(); if (id) onPick(id); }} />
       ) : (
         <View style={{ gap: space[3] }}>
           {!pickOnly ? <Button label={t("src.new")} icon="plus" variant="secondary" full onPress={() => setEdit({ name: "", kind: "person", active: true })} /> : null}
@@ -119,12 +126,10 @@ export function SourceSheet({ visible, value, onClose, onPick, pickOnly }: {
   );
 }
 
-function SourceForm({ value, onDone }: { value: Omit<Source, "id"> & { id?: string }; onDone: (id?: string) => void }) {
+function SourceForm({ d, set, onDone }: { d: Omit<Source, "id"> & { id?: string }; set: (p: Partial<Source>) => void; onDone: (id?: string) => void }) {
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
-  const [d, setD] = useState(value);
-  const set = (p: Partial<Source>) => setD((x) => ({ ...x, ...p }));
   const taken = store.db.sources.some((s) => s.id !== d.id && s.name.trim().toLowerCase() === d.name.trim().toLowerCase());
   const ok = d.name.trim().length >= 2 && !taken;
   const used = d.id ? sourceInUse(store.db, d.id) : false;

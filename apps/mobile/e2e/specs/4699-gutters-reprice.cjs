@@ -6,11 +6,13 @@
  * - С2: a price typed by hand stays;
  * - #5461: a draft takes the new prices by itself — the word and its button are for one whose edits wait on this phone (not touched under the
  *   person's hands); without them the same prices come at the next opening, with no press.
+ * #5571: a draft's screen is its editor — the edits that wait began from the estimate as it is (`baseSavedAt`), else it asks which of the two to keep.
  * Finds things by testID; waits on what it checks (CHECKS §9).
  */
 const { skipLength, savedOnce, enableGutters, freeLead, openView, autoEstimateOf, pressUndo } = require("../gutters.cjs");
 const { settle } = require("../settle.cjs");
 const { waited } = require("../sheet.cjs");
+const { estMore } = require("../estimateMenu.cjs");
 const DB_KEY = "octo.db.v5";
 // the module's demo price list (#4533, the founder's starting costs): the lines of a drawing have prices to change
 exports.moduleDemo = "on";
@@ -58,7 +60,7 @@ exports.run = async (h) => {
 
   // С5: the price list as it was — no word
   await h.go(`/estimate/${eid}`);
-  await p.getByTestId("est-act-pdf").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await estMore(p);
   h.expect((await tid("module-gutters-prices").count()) === 0, "С5: no word while the prices are the list's");
 
   // С2: one price typed by hand; С1: the price list changes (+$1.00 on every item of the lines)
@@ -71,7 +73,7 @@ exports.run = async (h) => {
     if (typeof it.costCents === "number") it.costCents += 100;
   }
   await h.seed(DB_KEY, st);
-  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: st.db.estimates.find((x) => x.id === eid).doc, checkPrice: [] }]);
+  await h.seed("octo.drafts.v1.demo", [{ ctx: `edit|${eid}`, at: new Date().toISOString(), estimateId: eid, title: "Edited", doc: st.db.estimates.find((x) => x.id === eid).doc, checkPrice: [], baseSavedAt: st.db.estimates.find((x) => x.id === eid).doc.savedAt }]);
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-prices").waitFor({ timeout: 8000 });
   h.expect(/Цены в прайсе изменились/.test(await tid("module-gutters-prices").innerText()), "С1: the estimate says the price list changed");
@@ -103,6 +105,6 @@ exports.run = async (h) => {
   }, "#5461: the draft took the new prices by itself");
   h.expect((await linesOf(eid, mid)).find((l) => l.id === hand.id)?.unitPriceCents === 4242, "#5461: the price typed by hand stays");
   await h.go(`/estimate/${eid}`);
-  await p.getByTestId("est-act-pdf").locator("visible=true").first().waitFor({ timeout: 8000 });
+  await estMore(p);
   h.expect((await tid("module-gutters-prices").count()) === 0, "#5461: no word on prices");
 };

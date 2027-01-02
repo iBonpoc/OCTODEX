@@ -150,7 +150,7 @@ export function RefundSheet({
       onClose={busy ? () => {} : onClose}
       title={t("mny.refund.title")}
       help={{ body: t("c5280.sheet.refund") }}
-      dirty={step === "form" && amount !== max && !busy}
+      dirty={step === "form" && !busy && (amount !== max || kind !== "goodwill" || reason.trim() !== "")}
     >
       {step === "form" ? (
         <View style={{ gap: space[3] }} testID="refund-form">

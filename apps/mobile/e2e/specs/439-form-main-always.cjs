@@ -7,7 +7,7 @@
  *   a person's sheet: «Сохранить» with nothing changed is there to press and just closes the sheet.
  * «There to press» = not disabled and not dimmed (opacity 1) — a pale main button read ≈2:1 in the light theme.
  */
-const { pressEscUntilClosed } = require("../sheet.cjs");
+const { sheetGone } = require("../sheet.cjs");
 
 exports.run = async (h) => {
   const p = h.page;
@@ -58,7 +58,10 @@ exports.run = async (h) => {
   await vis(form.getByText("Укажите имя и email", { exact: true })).waitFor({ timeout: 4000 });
   h.expect((await h.db()).members.length === m0, "no one invited");
   await h.shot("invite");
-  await pressEscUntilClosed(p, form);
+  // #5671: what was typed is asked about — «Не сохранять»
+  await vis(p.getByTestId("sheet-close")).click();
+  await vis(p.getByTestId("unsaved-discard")).click();
+  await sheetGone(p);
 
   // a person's sheet with nothing changed: «Сохранить» is there to press and just closes it
   const me = (await h.db()).me;

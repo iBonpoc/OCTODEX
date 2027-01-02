@@ -45,7 +45,7 @@ exports.run = async (h) => {
   // the estimate: not sent again
   await h.go("/estimate/e6");
   await h.expectText(/Linda Alvarez/, "the estimate opens");
-  h.expect((await p.getByTestId("est-send").count()) === 0, "no «Отправить» for her estimate");
+  h.expect((await p.getByTestId(require("../estimateLine.cjs").SEND).count()) === 0, "no «Отправить» for her estimate");
 
   // a new estimate: she is not in the client picker
   await h.go("/estimate/new");
@@ -123,7 +123,7 @@ exports.run = async (h) => {
   await p.getByRole("switch", { name: "Без налога" }).click();
   await p.getByRole("button", { name: "Сохранить", exact: true }).last().click(); await p.waitForTimeout(600);
   await h.go(`/estimate/${est.id}`);
-  await p.getByTestId("est-send").locator("visible=true").first().click(); // DS: the estimate's main step «Отправить клиенту»
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click(); // the main step «Отправить»
   await h.sheet().getByRole("button", { name: "Копировать ссылку" }).click(); await p.waitForTimeout(800);
   const sent = (await h.db()).estimates.find((e) => e.id === est.id);
   h.expect(sent.status === "sent", `the draft is sent (${sent.status})`);

@@ -728,7 +728,7 @@ export default function PurchaseOrderScreen() {
           </View>
         </View>
       </Sheet>
-      <Sheet visible={!!receiving} onClose={() => setReceiving(null)} title={t("po.receive")}>
+      <Sheet visible={!!receiving} onClose={() => setReceiving(null)} title={t("po.receive")} dirty={!!receiving && JSON.stringify(receiving) !== JSON.stringify(fieldsOf(recvTotal))}>
         <View style={{ gap: space[3] }}>
           {someCame ? (
             <View testID="po-recv-mode">
