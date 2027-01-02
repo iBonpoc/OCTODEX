@@ -8,8 +8,8 @@ import { Keyboard, Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
 import { router, type Href, useIsFocused, useLocalSearchParams, useNavigation } from "expo-router";
 import { haptics } from "@/ui/haptics";
-import { component, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
-import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
+import { component, layout, motion, radius, rhythm, space, spaceHalf, size } from "@octo/design-tokens";
+import { LINE_GROUPS, activeLines, countedSections, discountBps, ppmToPctText, sectionSubtotals, sumCents, taxRatePpm, type TaxSettings, type EstimateSection, type CustomLine, type CustomOption, type DepositSetting, type LineGroup } from "@octo/estimating-engine";
 import { useStore, type LeadEstimatePlan } from "@/data/store";
 import { canCopyRejectedEstimate, canMakeEstimateAt, canSeeEstimate, keepCosts, seeCosts as seesCosts } from "@/features/access";
 import type { CatalogItem, Estimate, EstimateBase, EstimateClientAt, EstimateClientOpened, EstimateDoc, EstimateTemplate } from "@/data/types";
@@ -33,10 +33,11 @@ import { LooseHeader, SectionHeader, type SectionAction, type SectionApi } from 
 import { OptionsCard } from "@/features/estimate/OptionsCard";
 import { shortName } from "@/features/estimate/compareOptions";
 import { ClientView } from "@/features/estimate/ClientView";
-import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
+import { groupSum } from "@/features/estimate/groupSum";
+import { OwnCard, TotalsExtra } from "@/features/estimate/TotalsBreakdown";
 import { ownProfit } from "@/features/estimate/ownProfit";
 import { allOptionalFor, totalsRows } from "@/features/estimate/totalsRows";
-import { NotesTerms } from "@/features/estimate/NotesTermsView";
+import { ClientDocument } from "@/features/estimate/NotesTermsView";
 import { isSignedEstimate } from "@/features/estimate/notesTerms";
 import { docLanguageFor } from "@/data/people";
 import { addTarget, autoGroups, insertAfter, canAddSection, addSection, deleteSection, foldForDrag, layoutByKind, moveLine, moveSection, putBack, layoutUndo, looseOwnLines, nameLoose, renameSection, sameLayout, shiftLine, viewRows, type Opt } from "@/features/sectionLayout";
@@ -50,7 +51,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useDevice, useTheme } from "@/theme/ThemeProvider";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { Labeled, MoneyField, PctField, RatePctField } from "@/features/fields";
-import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow } from "@/features/estimate/totalsModes";
+import { MONEY_MODES, TAX_MODES, depositFor, depositMode, discountFor, discountMode, noZeroDeposit, noZeroDiscount, remember, totalWhileTyping, type ModeMemo, type TotalsMode, type TotalsRow, zeroDeposit, zeroDiscount } from "@/features/estimate/totalsModes";
 import { useTypedRows, wordsOf } from "@/features/estimate/typedRows";
 import { keptPercent, keptRate, stopText, TypedNote } from "@/features/estimate/stopWords";
 import { formatBps } from "@/ui/numberInput";
@@ -62,14 +63,16 @@ import { CountPill, FigureRow } from "@/ui/figures";
 import type { IconKey } from "@/ui/primitives";
 import { companyToday, dayKeyIn } from "@/features/zone";
 import { dayOffsetOf, todayKey } from "@/features/calendar";
-import { GroupHead, GroupRow, ListGroup, useRecordEdge } from "@/ui/groupedList";
+import { GroupHead, useRecordEdge } from "@/ui/groupedList";
 import { canServe, sameClient, visibleClients } from "@/features/clients";
 import { rowCardGap, rowCardLook } from "@/features/estimate/rowCards";
 import { ButtonPair, ButtonRow } from "@/ui/pairs";
 import { useDayWord } from "@/features/useDayWord";
 import { Icon, Press, T } from "@/ui/primitives";
 import { HelpButton, Menu, Sheet, useToast, type MenuItem } from "@/ui/overlays";
-import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, useFooterShown } from "@/ui/surfaces";
+import { SumRow } from "@/ui/sumRow";
+import { TitledCard, TitledCardRow } from "@/ui/titledCard";
+import { Card, Divider, Empty, ListRow, MainSide, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
@@ -132,8 +135,12 @@ export interface DraftHome {
   /** … and above them */
   first: MenuItem<string>[];
   onMore: (key: string, saved: (then: () => void) => void, /** the edits go into the estimate if they can; what cannot waits on the phone */ tried: () => void) => void;
-  /** over the lines: the facts of the estimate, the modules' words, the client's drawing */
+  /** over the lines: the modules' words */
   above: (saved: (then: () => void) => void) => ReactNode;
+  /** rows of «Документ клиента»: the client's drawing; till when the estimate stands */
+  document: (saved: (then: () => void) => void) => { drawing?: ReactNode; after?: ReactNode };
+  /** «Замер и направление» under it */
+  links: (saved: (then: () => void) => void) => ReactNode;
   /** over the send: what the client has of it («отправляли 12/24», «клиент видит прежнюю версию»; never sent — nothing) */
   reason?: string;
   /** the editor opens a line, a variant in place (the send's «Исправить», a module's word) */
@@ -945,7 +952,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     toast.show(t("est.row.duplicated"), localUndo(() => setOption((o) => ({ ...o, lines: dropLine(o.lines, d.copyId) }))));
   };
   /* ---- sections (DS §8.5): every change undoes itself only (the layout it changed), never the whole document ---- */
-  const secTitle = (x: EstimateSection) => x.title ?? (x.kind && x.kind !== "module" ? t(`est.sec.${x.kind}` as DictKey) : t("est.sec.untitled"));
+  /** the kinds as the prototype calls them: «Услуги» is «Другое» here (#5571); the client's paper keeps its own words */
+  const kindName = (k: LineGroup) => t(k === "service" ? "lk5571.service" : `est.sec.${k}`);
+  const secTitle = (x: EstimateSection) => x.title ?? (x.kind && x.kind !== "module" ? kindName(x.kind) : t("est.sec.untitled"));
   // «Вернуть» takes back this change only (what the person did to the layout meanwhile stays — #1227, #1231, #1241)
   const showUndo = (text: DictKey, before: Opt, after: Opt) => {
     const restore = layoutUndo(before, after);
@@ -991,6 +1000,10 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     if (signed) return;
     if (a === "rename") return setRenamingId(id);
     if (a === "addSub") return addSectionBtn(id);
+    if (a === "up" || a === "down") {
+      const peers = (option.sections ?? []).filter((x) => x.parentId === option.sections?.find((y) => y.id === id)?.parentId), at = peers.findIndex((x) => x.id === id);
+      return void dropRow({ kind: "section", id, to: { parentId: peers[at]?.parentId, beforeId: (a === "up" ? peers[at - 1] : peers[at + 2])?.id } });
+    }
     const next = deleteSection(option, id);
     setOption(() => next);
     showUndo("est.sec.deleted", option, next);
@@ -1352,7 +1365,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   }, [missing, customer, doc]);
   /** a second press while the first one saves (the buttons are always active) does nothing: no second estimate write, no second catalog item */
   const savingRef = useRef(false);
-  const { wide } = useDevice();
+  const { wide, device } = useDevice();
   const { c } = useTheme();
   /** #2381: the edit of a saved estimate as it was saved (theirs taken, or «Сбросить правки»): the screen shows the store's estimate */
   const resetToSaved = (/** the variant on the screen stays */ here = false) => {
@@ -2076,6 +2089,15 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const firstLineId = view.find((r): r is Extract<typeof r, { type: "line" }> => r.type === "line")?.line.id;
   const secTotals = useMemo(() => sectionSubtotals(layoutOpt, s), [layoutOpt, s]);
   // #5314: a group with a line that waits for a choice has no sum either (its parent group neither)
+  const seen = { costsVisible: seeCosts, clientScreen };
+  const inSection = (id: string) => { const ids = new Set([id, ...(layoutOpt.sections ?? []).filter((x) => x.parentId === id).map((x) => x.id)]); return layoutOpt.lines.filter((l) => l.sectionId && ids.has(l.sectionId)); };
+  /** the figure by a group's name; something in it waits for the client's choice — none yet */
+  const sectionSum = (id: string) => {
+    if (openSections.has(id)) return { total: DASH };
+    const g = groupSum(inSection(id), secTotals.bySection[id] ?? 0, seen);
+    return { total: docMoney(g.cents), spend: g.spend };
+  };
+  const sectionMoves = (x: EstimateSection) => { const peers = (layoutOpt.sections ?? []).filter((y) => y.parentId === x.parentId), at = peers.findIndex((y) => y.id === x.id); return { up: at > 0, down: at < peers.length - 1 }; };
   const openSections = useMemo(() => {
     const parent = new Map((layoutOpt.sections ?? []).map((x) => [x.id, x.parentId] as const));
     const out = new Set<string>();
@@ -2111,8 +2133,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   // so one compact row «Итого ˅ $… · кнопка по словам»): no line yet — «Добавить позицию» (the price list when there is one, else
   // a line of its own); lines — «Готово» (saves and opens the estimate: send, sign, deposit are there). Always active: a press with
   // something missing says what (DS §11 п.3).
-  // where the screen has no pinned bar (820/1280) the same row stands in the page
-  const barShown = useFooterShown();
+  // #5571: pinned on every width
   const firstLine = !signed && !hasContent(doc);
   const addFirst = () => (db.catalog.length ? openCatalog() : addNew());
   // #2387 (CRM review: «одни слова — два разных действия»): the empty estimate's step says what it does — «Из каталога» when there is one
@@ -2130,7 +2151,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const noPriceStops = !!home && estimateNoPrice(doc).all > 0;
   const sendOff = { disabled: noPriceStops, reason: noPriceStops ? t("est.np.hint") : home?.reason };
   const step: MainAction | null =
-    chooseFirst ? { label: barShown ? t("est.open.choose") : chooseFirst.step(t), a11y: chooseFirst.step(t), onPress: () => goHold(chooseFirst.href), reason: home?.reason, testID: "est-choose" }
+    chooseFirst ? { label: t("est.open.choose"), a11y: chooseFirst.step(t), onPress: () => goHold(chooseFirst.href), reason: home?.reason, testID: "est-choose" }
     : bar.main === "add" ? { label: db.catalog.length ? t("px3.est.fromCatalog") : t("px3.est.newLine"), onPress: addFirst, testID: "est-bar-add" }
     // the header ➤'s words for VoiceOver (it said «Сохранить и отправить» / «Отправить изменения») stay with the press that took its place
     : bar.main === "send" ? { label: t("est.bar.send"), a11y: t("proto.est.saveSend"), onPress: home ? () => saved(home.openSend, true) : () => void save(true), ...sendOff, testID: "est-bar-send" }
@@ -2152,7 +2173,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       </View>
     ) : null;
   // (compact bar: «Сумма не посчитана» says itself — beside it «Итого» had no room and was cut to «И..»)
-  const total = { label: noSum ? "" : doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), sub: totals.tax && !noSum ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total", compact: true };
+  const total = { label: noSum ? "" : doc.options.length > 1 ? `${t("ue.total")} · ${shortName(option.name)}` : t("ue.total"), value: noSum ? t("est.open.sum") : rowSum(totals.total), // (one of several variants is named there: beside it the tax had no room)
+    sub: totals.tax && !noSum && doc.options.length < 2 ? t("px3.est.tax", { sum: rowSum(totals.tax) }) : undefined, testID: "est-bar-total", compact: true };
   // (there the totals card says «Итого» already — the row is the button only, П7)
   // #2381 (founder 21.11: «внизу „Готово“. И „Отменить“» · «Отменить видно, только когда есть правки — да»)
   const cancelStep: MainAction | null = bar.cancel === "bar" ? { label: t("k1.cancel"), onPress: () => void cancelEdits(), testID: "k1-cancel" } : null;
@@ -2161,7 +2183,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   // #5381: «＋ Добавить» beside «Итого», on the screen whatever is scrolled — the four ways to add in its menu
   const [addAt, setAddAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const addRef = useRef<ComponentRef<typeof View>>(null);
-  const addBtn = !barShown || signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: onBar(() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))), testID: "est-add", anchor: addRef };
+  const addBtn = signed || tplEdit || !option.lines.length ? undefined : { label: t("e5381.add"), a11y: t("e5381.addA11y"), onPress: onBar(() => addRef.current?.measureInWindow((x: number, y: number, w: number, h: number) => setAddAt({ x, y, w, h }))), testID: "est-add", anchor: addRef };
   const addItems = (into?: string): MenuItem<"new" | "catalog" | "section" | "template">[] => [
     { key: "new", label: into ? t("e4590.newIn", { name: into }) : t("est.row.addShort"), icon: "plus", testID: "est-add-menu-new" },
     { key: "catalog", label: into ? t("e4590.catalogIn", { name: into }) : t("cat.title"), icon: "catalog", testID: "est-add-menu-catalog" },
@@ -2189,8 +2211,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     </View>
   ) : problemRow;
   const stepRow = tplEdit ? null : (
-    <View onStartShouldSetResponderCapture={() => { lateTap.current = !!linkedHeld.current?.answered; return false; }}>
-      <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step && { ...step, onPress: onBar(step.onPress) }} words={home?.noSend ?? t(barShown ? "est2.bar.officeSends" : "est.tech.officeSends")} aside={aside && { ...aside, onPress: onBar(aside.onPress) }} total={barShown ? total : null} above={barShown ? aboveStep : null} />
+    <View style={{ width: "100%", maxWidth: device === "tablet" ? layout.formMax : layout.contentMax, alignSelf: "center" }} onStartShouldSetResponderCapture={() => { lateTap.current = !!linkedHeld.current?.answered; return false; }}>
+      <MainStep add={addBtn} placement="bar" testIDBase={bar.main === "add" ? undefined : "ue-save"} main={step && { ...step, onPress: onBar(step.onPress) }} words={home?.noSend ?? t("est2.bar.officeSends")} aside={aside && { ...aside, onPress: onBar(aside.onPress) }} total={total} above={aboveStep} />
     </View>
   );
   function onAdd(k: string) {
@@ -2232,31 +2254,20 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     // #4590 (crm review): VoiceOver names the group the line goes to — «Новая позиция в «Крыша»»
     const sec = sectionId ? layoutOpt.sections?.find((x) => x.id === sectionId) : undefined;
     const name = sec ? secTitle(sec) : "";
-    // #5381 (rule 34): with the bar's «＋ Добавить» the four tiles are gone from under the list; the quiet pair of a group (#4590)
-    // stays only where it chooses the group (two or more take a line). No bar (from 820, the template editor) — the four stay, right
-    // under the lines: the column of the totals ends below the screen
-    const tiles = (tplEdit || !barShown) && !signed;
-    if (!tiles && !choosesGroup) return null;
-    if (last && tiles) {
-      return (
-        <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: space[3] }}>
-          {addRowFour({
-            newLine: () => addHere(sectionId),
-            catalog: () => catalogHere(sectionId),
-            newLabel: name ? t("e4590.newIn", { name }) : undefined,
-            catalogLabel: name ? t("e4590.catalogIn", { name }) : undefined,
-          })}
-        </View>
-      );
-    }
+    // #5571 (the prototype): the quiet pair stands at the end of every group, on the left in the line of the names; the rest of the ways to add is the bar's «＋».
+    // No bar (the template editor) — the four, right under the lines
+    if (signed) return null;
+    const go = { newLine: () => addHere(sectionId), catalog: () => catalogHere(sectionId), newLabel: name ? t("e4590.newIn", { name }) : undefined, catalogLabel: name ? t("e4590.catalogIn", { name }) : undefined };
     return (
-      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: last ? space[3] : 0 }}>
-        <ButtonPair
-          main={{ label: t("est.row.addShort"), icon: "plus", variant: "ghost", accessibilityLabel: name ? t("e4590.newIn", { name }) : t("px3.est.newLine"), onPress: () => addHere(sectionId) }}
-          second={{ label: t("cat.title"), icon: "catalog", variant: "ghost", accessibilityLabel: name ? t("e4590.catalogIn", { name }) : t("px3.est.fromCatalog"), onPress: () => catalogHere(sectionId) }}
-          ids={last ? { main: "est-add-new", second: "est-add-catalog" } : { main: `est-add-here-${at}`, second: `est-cat-here-${at}` }}
-          equal
-        />
+      <View key={`a:${sectionId ?? ""}`} testID={`est-add-row-${at}`} style={{ paddingLeft: depth === 1 ? space[4] : 0, marginTop: last && tplEdit ? space[3] : 0 }}>
+        {last && tplEdit ? (
+          addRowFour(go)
+        ) : (
+          <RowView gap={space[1]} style={{ flexWrap: "wrap" }}>
+            <Button testID={last ? "est-add-new" : `est-add-here-${at}`} label={t("est.row.addShort")} icon="plus" variant="ghost" accessibilityLabel={go.newLabel ?? t("px3.est.newLine")} onPress={go.newLine} />
+            <Button testID={last ? "est-add-catalog" : `est-cat-here-${at}`} label={t("cat.title")} icon="catalog" variant="ghost" accessibilityLabel={go.catalogLabel ?? t("px3.est.fromCatalog")} onPress={go.catalog} />
+          </RowView>
+        )}
       </View>
     );
   };
@@ -2316,7 +2327,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
       // bottom bar — the header keeps only «⋯» (one place for one action)
       help={home ? help : undefined}
       right={tplEdit ? undefined : <MoreButton items={moreList} onMore={onMore} a11y={t("est.actions")} testID="est-menu" whole />}
-      footer={barShown && stepRow ? stepRow : undefined}
+      footer={stepRow ?? undefined}
+      footerWide
+      form={device === "tablet" ? "center" : undefined}
     >
       <Menu visible={!!addAt} anchor={addAt} items={addItems(addAt && choosesGroup ? addInto() : undefined)} onSelect={onAddMenu} onClose={() => setAddAt(null)} />
       <RevealOnTick tick={revealTick} target={missing === "client" || techNoAddress ? clientRef : linesRef} />
@@ -2395,7 +2408,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
           </RowView>
         </View>
       ) : null}
-      <Grid>
+      <MainSide>
         <View style={{ gap: space[3] }}>
           {tplEdit ? (
             <View testID="est-tpl-editing">
@@ -2414,6 +2427,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               initials={initials(customer.name)}
               kind="document"
               contact={{ phone: customer.phone, email: customer.email, addr: estimateAddress(property, customer.billing, db.properties.filter((x) => x.customerId === customer.id), (n) => t("lst.moreN", { n })) }}
+              link={t("lk5571.clientCard")}
               onOpen={clientCard ? () => router.push(`/client/${clientCard}`) : undefined}
             />
           ) : (
@@ -2439,12 +2453,13 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
           </View>
           )}
           {home?.above(saved)}
-          <View testID="ue-title">
-            {/* the label over the field (LAYOUT-RULES «Редактор»): «Название» */}
-            <Labeled label={tplEdit ? t("est.tpl.name") : t("proto.est.titleLabel")}>
-              <TextField type="title" required={!!tplEdit} value={title} onChangeText={setTitle} placeholder={tplEdit ? t("est.tpl.name") : t("ue.jobTitle")} />
-            </Labeled>
-          </View>
+          {tplEdit ? (
+            <View testID="ue-title">
+              <Labeled label={t("est.tpl.name")}>
+                <TextField type="title" required value={title} onChangeText={setTitle} placeholder={t("est.tpl.name")} />
+              </Labeled>
+            </View>
+          ) : null}
 
           {/* one option: nothing to choose — «Вариант» is in «＋» of the lines; several: the segments and their totals (DS §8.10) */}
           {doc.options.length > 1 ? (
@@ -2466,15 +2481,6 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
           ) : null}
 
 
-          {/* «Позиции · 7» and ONE «＋» (design/gorix-ds/GORIX-DS.md §12.11 №9): the ways to add are its menu; «Кратко / Подробно» is in «⋯» */}
-          {/* DS §12.12 №5: «Позиции  7» and the round 32 on the right — the catalog (the measured things), sections and options,
-              a template, «＋» a new line (the ways to add as buttons, not a menu: one press each) */}
-          {/* #2387 + founder 21.11 (q3: «кнопки над списком — 40», a row with words): the group title «Позиции 7» as every group's
-              (GroupHead), the sections and a template as quiet icons on its right; under it «＋ Новая позиция · Из каталога» — a ButtonPair of
-              two secondary 40 (the screen's one yellow stays «Готово» of the bar) */}
-          <View testID="est-items-head" style={{ marginTop: space[3], gap: rhythm.headGap }}>
-            <GroupHead title={doc.options.length > 1 ? `${t("ue.items")} · ${option.name}` : t("ue.items")} count={act.length ? act.length : undefined} countTestID="est-items-count" />
-          </View>
           <View ref={linesRef} collapsable={false} style={{ gap: space[1] }}>
           {option.lines.length === 0 ? (
               // #2363 (founder 21.11: «Позиций пока нет — блок некрасивый»): DS §13 «Пусто — данных нет вообще» — the object's icon,
@@ -2500,6 +2506,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               rowGap={(r, i) => rowCardGap(view, r, i, rhythm.cardGap)}
               // #2424: a hidden line's dashed frame goes around the whole line, its «≡» too
               rowFrame={(r) => r.type === "line" && isHidden(r.line)}
+              noHandle={(r) => r.type === "section" && !!r.section.kind && r.section.kind !== "module"}
               rows={view}
               openKey={openId ? `l:${openId}` : renamingId ? `s:${renamingId}` : null}
               locked={signed}
@@ -2520,7 +2527,8 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                     section={r.section}
                     depth={r.depth}
                     title={secTitle(r.section)}
-                    total={openSections.has(r.section.id) ? DASH : docMoney(secTotals.bySection[r.section.id] ?? 0)}
+                    {...sectionSum(r.section.id)}
+                    moves={sectionMoves(r.section)}
                     lineCount={r.lineCount}
                     collapsed={r.collapsed}
                     renaming={renamingId === r.section.id}
@@ -2530,7 +2538,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                 </View>
               ) : r.type === "kind" ? (
                 <View key={`k-${r.sectionId}-${r.group}`} testID={`est-sec-kind-${r.group}`} style={{ paddingLeft: r.depth === 1 ? space[4] : 0, paddingTop: space[3], paddingBottom: space[2] }}>
-                  <GroupHead sub title={t(`est.sec.${r.group}` as DictKey)} value={!signed && activeLines(r.lines).some((l) => !zeroQty(l) && lineOpen(l)) ? DASH : docMoney(sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0)} />
+                  <GroupHead sub title={kindName(r.group)} value={!signed && activeLines(r.lines).some((l) => !zeroQty(l) && lineOpen(l)) ? DASH : docMoney(groupSum(r.lines, sectionSubtotals({ ...layoutOpt, lines: r.lines }, s).bySection[r.sectionId] ?? 0, seen).cents)} />
                 </View>
               ) : r.type === "add" ? (
                 addRow(r.sectionId, r.depth, `a:${r.sectionId ?? ""}` === lastAddKey)
@@ -2578,34 +2586,32 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
         </View>
 
         <View style={{ gap: space[3] }}>
-          {/* #5571: a draft's own screen from 820 — the send on top of the column, where the view had its step */}
-          {home && !barShown ? stepRow : null}
           {/* #4403: what is wrong with the lines — said once, over «Итого» (a phone: under the list; from 820: beside it), with the way
               to the first one. Under the lines, never over them: a banner that comes or goes never moves the row under the finger */}
-          {barShown && stepRow ? null : problemRow}
-          {/* #2387: the totals are a group of GroupRows (one look with Деньги and a client): the word, the figure on the right, «›» where it opens */}
-          <ListGroup inset={space[4]} testID="est-totals">
-            <GroupRow title={t("ue.subtotal")} value={noSum ? DASH : docMoney(totals.subtotal)} />
-            {/* founder 23.11 (MAP §12 п.8, DS §8.7а): Скидка / Налог / Депозит — one line each: the word · [% · Выкл. · $] · the value ·
-                the sum, set right in the row (no sheet); applies at once */}
+          {stepRow ? null : problemRow}
+          <TitledCard title={t("lk5571.clientPays")} testID="est-totals">
+            <TitledCardRow>
+              <SumRow firm testID="est-subtotal" label={t("lk5571.sub")} value={noSum ? DASH : docMoney(totals.subtotal)} />
+            </TitledCardRow>
+            {/* DS §8.7а: Скидка / Налог / Депозит — one line each, set right in the row (no sheet); applies at once. An empty field is «none» (#5571) */}
             <ModeRow
               title={t("ue.discount")}
               modes={moneyModes}
-              mode={discountMode(s.discount)}
+              mode={s.discount && !zeroDiscount(s.discount) ? discountMode(s.discount) : "off"}
               off="off"
               onMode={(k) => {
                 discMemo.current = remember(discMemo.current, s.discount);
                 setSettings({ discount: discountFor(k, s.discount, discMemo.current) });
                 focusTotals("discount", k);
               }}
-              field={
-                s.discount?.kind === "pct" ? (
-                  <View testID="est-discount-pct"><PctField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onTyped={typed.on("discount")} place={totalsPlace("discount")} bps={discountBps(s.discount.value)} onChange={(b) => setSettings({ discount: { kind: "pct", value: String(b / 10000) } })} /></View>
-                ) : s.discount?.kind === "fixed" ? (
-                  <View testID="est-discount-fixed"><MoneyField unit a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onTyped={typed.on("discount")} place={totalsPlace("discount")} cents={s.discount.cents} onChange={(c) => setSettings({ discount: { kind: "fixed", cents: c } })} /></View>
-                ) : undefined
+              field={(k) =>
+                k === "pct" ? (
+                  <View key="pct" testID="est-discount-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} maxBps={10000} onTyped={typed.on("discount")} place={totalsPlace("discount")} bps={s.discount?.kind === "pct" ? discountBps(s.discount.value) : 0} onChange={(b) => setSettings({ discount: noZeroDiscount({ kind: "pct", value: String(b / 10000) }) })} /></View>
+                ) : (
+                  <View key="fixed" testID="est-discount-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.discount")} focusNow={focusOf("discount")} onTyping={typingOf("discount")} barNote={hintText} onTyped={typed.on("discount")} place={totalsPlace("discount")} cents={s.discount?.kind === "fixed" ? s.discount.cents : 0} onChange={(c) => setSettings({ discount: noZeroDiscount({ kind: "fixed", cents: c }) })} /></View>
+                )
               }
-              sum={!s.discount ? DASH : totals.discount ? `−${docMoney(totals.discount)}` : docMoney(0)}
+              sum={totals.discount ? `−${docMoney(totals.discount)}` : DASH}
               locked={signed}
               testID="est-discount-row"
               note={<>{totalNote("discount")}{typedNote("discount")}{signed && !taxRow ? <View testID="est-totals-signed"><T v="caption" tone="mut">{t("ue.totalsSigned")}</T></View> : null}</>}
@@ -2629,7 +2635,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                   }
                   focusTotals("tax", k);
                 }}
-                field={
+                field={() =>
                   partialTax ? (
                     <T v="caption" tone="mut">{`${ppmToPctText(taxRatePpm(s.tax))}%`}</T>
                   ) : (
@@ -2657,47 +2663,49 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
                 }
               />
             ) : null}
-            {/* the total once (П7): in the pinned bar on a phone, here only where there is no bar (820/1280) */}
-            {barShown ? null : (
-              <View style={{ paddingHorizontal: space[4] }}>
-                <RowView style={{ justifyContent: "space-between", minHeight: component.listRow.h }}>
-                  <T v="title">{t("ue.total")}</T>
-                  <T v={noSum ? "title" : "display"} tabular>
-                    {noSum ? t("est.open.sum") : docMoney(totals.total)}
-                  </T>
-                </RowView>
-              </View>
-            )}
+            <TitledCardRow>
+              <Divider />
+            </TitledCardRow>
+            <TitledCardRow>
+              <SumRow strong testID="est-total" label={t("ue.total")} value={noSum ? t("est.open.sum") : docMoney(totals.total)} />
+            </TitledCardRow>
             <ModeRow
               title={t("ue.deposit")}
               modes={moneyModes}
-              mode={depositMode(s.deposit)}
+              mode={zeroDeposit(s.deposit) ? "off" : depositMode(s.deposit)}
               off="off"
               onMode={(k) => {
                 depMemo.current = remember(depMemo.current, s.deposit);
                 setSettings({ deposit: depositFor(k, s.deposit, depMemo.current) });
                 focusTotals("deposit", k);
               }}
-              field={
-                s.deposit.kind === "pct" ? (
-                  <View testID="est-deposit-pct"><PctField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} bps={s.deposit.bps} onChange={(b) => setSettings({ deposit: { kind: "pct", bps: b } })} /></View>
-                ) : s.deposit.kind === "fixed" ? (
-                  <View testID="est-deposit-fixed"><MoneyField unit a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.cents} onChange={(c) => setSettings({ deposit: { kind: "fixed", cents: c } })} /></View>
-                ) : undefined
+              field={(k) =>
+                k === "pct" ? (
+                  <View key="pct" testID="est-deposit-pct"><PctField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} maxBps={10000} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} bps={s.deposit.kind === "pct" ? s.deposit.bps : 0} onChange={(b) => setSettings({ deposit: noZeroDeposit({ kind: "pct", bps: b }) })} /></View>
+                ) : (
+                  <View key="fixed" testID="est-deposit-fixed"><MoneyField unit signless zeroEmpty a11yLabel={t("ue.deposit")} focusNow={focusOf("deposit")} onTyping={typingOf("deposit")} barNote={hintText} onTyped={typed.on("deposit")} place={totalsPlace("deposit")} cents={s.deposit.kind === "fixed" ? s.deposit.cents : 0} onChange={(c) => setSettings({ deposit: noZeroDeposit({ kind: "fixed", cents: c }) })} /></View>
+                )
               }
-              sum={s.deposit.kind === "none" || noSum ? DASH : docMoney(totals.deposit)}
+              sum={totals.deposit && !noSum ? docMoney(totals.deposit) : DASH}
               locked={signed}
               testID="est-deposit-row"
               note={<>{totalNote("deposit")}{typedNote("deposit")}</>}
             />
-            {/* «если клиент включит всё на выбор» and «Только для вас» — every width (founder 21.11, С5: no «Итого» sheet) */}
-            {!noSum && (ifAllRows.length || own) ? (
-              <View style={{ padding: space[4] }}>
-                <TotalsBreakdown client={ifAllRows} own={own} onLine={signed ? undefined : (id) => goProblem([{ lineId: id, optionId: option.id, optionIndex: cur, kind: "noCost" }])} testID="est-card-breakdown" />
-              </View>
+            {totals.deposit && !noSum ? (
+              <TitledCardRow>
+                <SumRow firm testID="est-left" label={t("lk5571.left")} value={docMoney(sumCents([totals.total, -totals.deposit]))} />
+              </TitledCardRow>
             ) : null}
-          </ListGroup>
-          <NotesTerms
+            {!noSum && ifAllRows.length ? (
+              <TitledCardRow>
+                <TotalsExtra client={ifAllRows} testID="est-card-breakdown" />
+              </TitledCardRow>
+            ) : null}
+          </TitledCard>
+          {noSum ? null : <OwnCard own={own} onLine={signed ? undefined : (id) => goProblem([{ lineId: id, optionId: option.id, optionIndex: cur, kind: "noCost" }])} />}
+          <ClientDocument
+            title={tplEdit ? undefined : { value: title, placeholder: t("ue.jobTitle"), onChange: setTitle }}
+            {...home?.document(saved)}
             doc={doc}
             company={db.company}
             lang={docLanguageFor(db, { customerId, leadId: leadOf })}
@@ -2707,6 +2715,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
             locked={signed}
             signed={signed}
           />
+          {home?.links(saved)}
           {tplEdit ? (
             <View testID="est-tpl-save">
               <Button label={t("est.tpl.saveTemplate")} icon="check" full disabled={!title.trim()} onPress={saveTemplate} />
@@ -2722,12 +2731,10 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
               ) : null}
               {/* the tech saves; the office sends (#1113, DS §8.9) */}
               {canSend || home ? null : <View testID="est-bar-office"><T v="caption" tone="mut" numberOfLines={1}>{t("est2.bar.officeSends")}</T></View>}
-              {/* a phone: the step is the pinned bar (Screen footer); from 820 — here, in the column of the totals */}
-              {barShown || home ? null : stepRow}
             </>
           )}
         </View>
-      </Grid>
+      </MainSide>
 
       <Sheet visible={picker !== null && db.catalog.length === 0} onClose={() => setPicker(null)} title={t("est.row.pickTitle")}>
         <View testID="est-catalog-empty" style={{ gap: space[3] }}>

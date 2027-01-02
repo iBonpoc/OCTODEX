@@ -130,7 +130,7 @@ export function ListGroup({ title, note, count, all, help, children, inset = com
  * own so a group's «⋯» stands over its rows' trash). `fold` makes the title a button that folds the group («˅»/«›» before the
  * word, `aria-expanded`). One title for every group of the app: Главная, Деньги, a client, an estimate's groups (#2387).
  */
-export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueTestID, fold, actions, help, helpTestID, testID }: {
+export function GroupHead({ title, sub, count, countTestID, all, icon, value, valueQuiet, valueTestID, fold, actions, help, helpTestID, testID }: {
   title: string;
   /** a group under a section's title (#5146 Б1, «What's in Better» → «Services»): quieter, `body` `mut` */
   sub?: boolean;
@@ -143,8 +143,11 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
   /** a kind's icon before the word (an estimate group: materials, labor, services) */
   icon?: IconKey;
   value?: string;
+  /** not what the client pays (an estimate's group of expenses): `mut` */
+  valueQuiet?: boolean;
   valueTestID?: string;
-  fold?: { open: boolean; onToggle: () => void; label: string; testID?: string };
+  /** `after` — the chevron right after the word (an estimate's group, #5571) */
+  fold?: { open: boolean; onToggle: () => void; label: string; testID?: string; after?: boolean; /** a hold, and what the screen reader offers on the title (#5571) */ onHold?: () => void; actions?: { name: string; label: string }[]; onAction?: (name: string) => void };
   actions?: ReactNode;
   testID?: string;
 }) {
@@ -152,7 +155,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
   const words = (
     <RowView gap={space[2]} style={{ flex: 1, minWidth: 0 }}>
       {/* (the marks keep their size: only the title gives way) */}
-      {fold ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
+      {fold && !fold.after ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronDown" : "chevronRight"} s={size.iconSm} color={c.mut} /></View> : null}
       {icon ? <View style={{ flexShrink: 0 }}><Icon name={icon} s={size.iconSm} color={c.mut} /></View> : null}
       {/* the title wraps (never «Материа…»: a narrow column of 820 holds the sum, «⋯» and «⠿» too). #5381: one word beside a sum has
           nowhere to wrap — with the phone's bigger text «Материалы» ran over «$152.84»; it shrinks to its room, then breaks */}
@@ -164,6 +167,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
         </T>
       )}
       {count != null ? <CountPill n={count} testID={countTestID} /> : null}
+      {fold?.after ? <View style={{ flexShrink: 0 }}><Icon name={fold.open ? "chevronUp" : "chevronDown"} s={size.iconSm} color={c.mut} /></View> : null}
       {help ? (
         <View style={{ flexShrink: 0 }}>
           <HelpButton title={title} text={typeof help === "string" ? help : help.body} to={typeof help === "string" ? undefined : help.to} testID={helpTestID} />
@@ -176,7 +180,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
     <View testID={testID}>
     <RowView gap={0} style={{ justifyContent: "space-between", alignItems: fold || actions || help ? "center" : "baseline", minHeight: fold || actions ? size.hitMin : undefined }}>
       {fold ? (
-        <Press onPress={fold.onToggle} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={{ flex: 1, minWidth: 0 }}>
+        <Press onPress={fold.onToggle} onLongPress={fold.onHold} accessibilityActions={fold.actions} onAccessibilityAction={fold.onAction ? (e: AccessibilityActionEvent) => fold.onAction?.(e.nativeEvent.actionName) : undefined} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={fold.label} accessibilityState={{ expanded: fold.open }} testID={fold.testID} containerStyle={{ flex: 1, minWidth: 0 }}>
           {words}
         </Press>
       ) : (
@@ -194,7 +198,7 @@ export function GroupHead({ title, sub, count, countTestID, all, icon, value, va
       ) : null}
       {value != null ? (
         <View testID={valueTestID} style={{ marginLeft: space[3], flexShrink: 0 }}>
-          <T v="heading" tabular numberOfLines={1}>
+          <T v="heading" tone={valueQuiet ? "mut" : undefined} tabular numberOfLines={1}>
             {value}
           </T>
         </View>
@@ -318,7 +322,7 @@ export interface GroupRowProps {
 }
 
 /** one more quiet line of a row (`GroupRowProps.lines`) */
-export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean };
+export type RowLine = { text: string; address?: boolean; testID?: string; /** #5146: a mark before the words («★ рекомендуем») */ icon?: IconKey; /** #5105, #5146: the line wraps whole instead of a cut (an address is never cut on a detailed row) */ wrap?: boolean; /** where the row's press goes, in the link's colour (#5571) */ link?: boolean };
 /** the word step of a row (`GroupRowProps.verb`); `a11y` — what is read when the word alone does not name the record */
 export type RowVerb = { label: string; onPress: () => void; testID?: string; a11y?: string };
 
@@ -506,7 +510,7 @@ export function GroupRowBody({ title, titleNote, extra, extraStatus, figureRight
                 </T>
               </RowView>
             ) : (
-              <T v="caption" tone="mut" tabular numberOfLines={x.wrap || whole ? undefined : 1}>
+              <T v="caption" tone="mut" style={x.link ? { color: c.accText } : undefined} tabular numberOfLines={x.wrap || whole ? undefined : 1}>
                 {x.text}
               </T>
             )}

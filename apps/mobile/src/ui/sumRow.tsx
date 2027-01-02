@@ -10,7 +10,7 @@ import { RowView } from "./surfaces";
  * line the block is for («К оплате»): the word `heading` in ink, the sum `title`. `tone="bad"` (#5516): the
  * strong line says a loss — the tone's icon before the word, both in its colour (rule 2). No frame of its own: stands in a Card or on a sheet.
  */
-export function SumRow({ label, value, strong, tone, testID }: { label: string; value: string; strong?: boolean; tone?: "bad"; testID?: string }) {
+export function SumRow({ label, value, strong, firm, tone, testID }: { label: string; value: string; strong?: boolean; /** the sum 600 — a column of sums to be read down (the estimate's money, #5571) */ firm?: boolean; tone?: "bad"; testID?: string }) {
   const { c } = useTheme();
   return (
     <View testID={testID}>
@@ -19,7 +19,7 @@ export function SumRow({ label, value, strong, tone, testID }: { label: string; 
         <T v={strong ? "heading" : "body"} tone={tone ?? (strong ? "ink" : "mut")} style={{ flex: 1 }}>
           {label}
         </T>
-        <T v={strong ? "title" : "body"} tone={tone} tabular>
+        <T v={strong ? "title" : "body"} w={firm && !strong ? "semibold" : undefined} tone={tone} tabular>
           {value}
         </T>
       </RowView>

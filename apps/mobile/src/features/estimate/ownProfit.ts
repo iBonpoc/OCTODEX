@@ -3,7 +3,7 @@
  * discount, without tax: revenue − cost = profit (#5516, founder 30.12); a section — only the lines whose cost is known. Pure: test/ownProfit5146.test.ts. Never in the document: the
  * screen counts it only for who sees costs and not on «Как увидит клиент» (`show`).
  */
-import { countedSections, isSubsection, wholePct, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart, type WholeProfit } from "@octo/estimating-engine";
+import { countedSections, isSubsection, wholePct, type CustomLine, type CustomOption, type CustomSettings, type EstimateSection, type ProfitPart, type WholeProfit } from "@octo/estimating-engine";
 import { optionResult, type ProfitResult } from "../estimateDoc";
 import { profitFacts } from "./lineProfitWords";
 
@@ -11,9 +11,8 @@ export interface OwnProfit {
   whole: WholeProfit;
   /** what stands on the last line (`optionResult`, the estimate's card the same) */
   result: ProfitResult;
-  /** what the cost is made of: the materials in one sum, every other line by its name (a $0 one is left out) */
-  materialCents: number;
-  costs: { id: string; name: string; costCents: number }[];
+  /** what the cost is made of, by the lines' groups (#5571, the founder 31.12: «по группам разбить: материалы, зарплаты, другие расходы»); together they are the cost */
+  groups: Record<CustomLine["group"], number>;
   /** the top sections with lines, then «Без раздела»; empty when one part holds everything */
   sections: { id: string; title: string; part: ProfitPart }[];
   /** an add-on not taken is out of the figures (`addOnsOut`) — said under them */
@@ -30,12 +29,12 @@ export function ownProfit(x: { option: CustomOption; settings: CustomSettings; s
     { id: "", title: x.loose, part: p.unsectioned },
   ].filter((r) => r.part.counted > 0);
   const w = p.whole;
-  const name = new Map(x.option.lines.map((l) => [l.id, l.name.trim()]));
+  const groups = { material: 0, labor: 0, service: 0 };
+  for (const c of w.costs) groups[c.group] += c.costCents;
   return {
     whole: w,
     result,
-    materialCents: w.costs.reduce((n, c) => n + (c.group === "material" ? c.costCents : 0), 0),
-    costs: w.costs.filter((c) => c.group !== "material" && c.costCents !== 0).map((c) => ({ id: c.id, name: name.get(c.id) ?? "", costCents: c.costCents })),
+    groups,
     sections: parts.length > 1 ? parts : [], addOns: addOnsOut(x.option),
   };
 }

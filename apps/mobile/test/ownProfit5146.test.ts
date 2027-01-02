@@ -33,15 +33,15 @@ describe("«Только для вас»: whose it is", () => {
 });
 
 describe("revenue − cost = profit (#5516, founder 30.12)", () => {
-  it("С1: $1,842 of revenue, $956 of cost → «$886.00 (48%)»; the materials in one sum, the rest line by line", () => {
+  it("С1: $1,842 of revenue, $956 of cost → «$886.00 (48%)»; what it goes on — by the groups, to the cent", () => {
     const x = of(O([
       L("g", 65000, { group: "material", unitCostCents: 39000 }), L("d", 19200, { group: "material", unitCostCents: 11600 }), L("i", 100000, { group: "labor", unitCostCents: 0 }),
       L("w", 0, { name: "Wages", unitCostCents: 30000, clientVisible: false }), L("ad", 0, { name: "Ads", unitCostCents: 10000, clientVisible: false }), L("n", 0, { name: "Tools", unitCostCents: 5000, clientVisible: false }),
     ]))!;
     expect(x.whole).toMatchObject({ revenueCents: 184200, costCents: 95600, profitCents: 88600, pct: "48", missing: [] });
-    expect([x.result, x.materialCents]).toEqual(["profit", 50600]);
-    expect(x.costs).toEqual([{ id: "w", name: "Wages", costCents: 30000 }, { id: "ad", name: "Ads", costCents: 10000 }, { id: "n", name: "Tools", costCents: 5000 }]);
-    expect(x.materialCents + x.costs.reduce((n, c) => n + c.costCents, 0)).toBe(x.whole.costCents);
+    expect(x.result).toBe("profit");
+    expect(x.groups).toEqual({ material: 50600, labor: 0, service: 45000 });
+    expect(x.groups.material + x.groups.labor + x.groups.service).toBe(x.whole.costCents);
     expect(profitValue({ profit: x.whole.profitCents, pct: x.whole.pct }, money)).toBe("$886.00 (48%)");
   });
   it("after the discount and without the client's tax: the estimate's own net, cost and margin", () => {
@@ -78,7 +78,7 @@ describe("revenue − cost = profit (#5516, founder 30.12)", () => {
   });
   it("a cost typed before the name counts at once; a line that waits for the client's choice (#5314) is no expense", () => {
     const a = L("a", 100000, { unitCostCents: 40000 });
-    expect(of(O([a, L("n", 0, { name: "", unitCostCents: 5000 })]))!).toMatchObject({ whole: { profitCents: 55000 }, costs: [{ id: "a" }, { id: "n", name: "" }] });
+    expect(of(O([a, L("n", 0, { name: "", unitCostCents: 5000 })]))!).toMatchObject({ whole: { profitCents: 55000 }, groups: { service: 45000 } });
     const open = { ...L("o", 0, { unitCostCents: 80000 }), source: { open: ["style"] } } as unknown as CustomLine;
     expect(of(O([a, open]))!.whole).toMatchObject({ profitCents: 60000, missing: ["o"] });
   });

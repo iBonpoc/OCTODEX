@@ -21,7 +21,7 @@ import { revealThenFocus } from "./reveal";
 import { lineProblems, marksBeside } from "./lineProblems";
 import { LineProfit } from "./LineProfit";
 import { bottomFacts } from "./lineProfitWords";
-import { canHide, fullSwipeRuns, hiddenAtZero, hiddenSpend, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
+import { canHide, fullSwipeRuns, hiddenAtZero, hiddenSpend, spendFaced, isHidden, rowActions, rowPriceTimes, actOfName, type RowAct } from "@/features/estimateRows";
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
@@ -125,7 +125,7 @@ export interface LineRowProps {
   stopNote?: string;
   /** `false` — a document with no hidden lines (a change order): no «Скрыть от клиента» */
   hides?: boolean;
-  /** #2424: `false` — the list draws the hidden line's dashed frame around the whole row with its «≡» (`SortableList rowFrame`) */
+  /** #2424: `false` — the list draws the line's card and the frames (a hidden line's dashes, the open line's), around its «≡» too (`SortableList`) */
   frame?: boolean;
 }
 
@@ -265,9 +265,10 @@ function LineRowView(p: LineRowProps) {
   const rowMarks = marksBeside(marks, probs);
   // open, the words with both prices stand in place of the «Проверьте цену» mark
   const openMarks = rowMarks.filter((m) => m !== "priceKept");
-  // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); $0 for one hidden at $0: its
-  // «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
-  const right = hiddenAtZero(l) ? rowSum(0) : rowSum(p.total, noPriceNow);
+  // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); an expense (a cost and no price) — what it
+  // costs, a minus, and its «price × quantity» is of the cost: for who sees costs, never on the client's screen (`hiddenSpend`)
+  const faced = spend ? spendFaced(l) : l;
+  const right = spend ? `−${docMoney(spend)}` : hiddenAtZero(l) ? rowSum(0) : rowSum(p.total, noPriceNow);
   // what the estimate tells of the line: shown again, a price to check
   const toldChips = (
     <>
@@ -283,19 +284,11 @@ function LineRowView(p: LineRowProps) {
       ) : null}
     </>
   );
-  const spendWords = spend !== null ? (
-    <View testID={`est-spend-${l.id}`}>
-      <T v="caption" tone="mut" tabular>
-        {t("est2.row.spend", { spend: docMoney(spend) })}
-      </T>
-    </View>
-  ) : null;
   const chipsOf = (withOptional: boolean) => (
     <>
       {hidden ? (
         <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} />
       ) : null}
-      {spendWords}
       {withOptional && l.optional ? (
         <View testID={`est-optional-${l.id}`}>
           <RowView gap={space[1]}>
@@ -314,12 +307,12 @@ function LineRowView(p: LineRowProps) {
   const briefChips = chipsOf(false);
   const sum = (
     <View testID={`est-sum-${l.id}`}>
-      <T v="body" w="semibold" tabular tone={hidden || l.optional ? "mut" : "ink"}>
+      <T v="body" w="semibold" tabular tone={hidden || spend || l.optional ? "mut" : "ink"}>
         {right}
       </T>
     </View>
   );
-  const told = hidden || spend !== null || !!p.unhiddenMark || !!p.checkPrice;
+  const told = hidden || !!p.unhiddenMark || !!p.checkPrice;
   const markLines = <LineMarks marks={rowMarks} lineId={l.id} />;
   // the folded row's face (the open line has its own short head: the name stands once, in its field, #5481)
   const face = full ? (
@@ -340,13 +333,13 @@ function LineRowView(p: LineRowProps) {
             <RowView style={{ justifyContent: "space-between" }}>
               <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
                 <T v="caption" tone="mut" tabular>
-                  {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
+                  {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(faced, docMoney)}
                 </T>
               </View>
               {sum}
             </RowView>
             {/* under the sum: the profit on the right, in one row with the marks when both fit */}
-            {hidden || spend !== null || l.optional || p.unhiddenMark || p.checkPrice || hasBottom ? (
+            {hidden || l.optional || p.unhiddenMark || p.checkPrice || hasBottom ? (
               <RowView style={{ flexWrap: "wrap" }}>
                 {chips}
                 {hasBottom ? <View style={{ marginLeft: "auto" }}>{bottom}</View> : null}
@@ -360,7 +353,7 @@ function LineRowView(p: LineRowProps) {
           <>
             <GroupRowBody
               title={l.name || t("est.row.unnamed")}
-              subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
+              subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(faced, noPriceNow)].filter(Boolean).join(" · ") || undefined}
               value={right}
               quiet={hidden || !!l.optional}
               whole
@@ -379,7 +372,7 @@ function LineRowView(p: LineRowProps) {
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
-    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, spend ? t("est2.row.spend", { spend: docMoney(spend) }) : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t)?.facts ?? [])].filter(Boolean).join(", ");
+    const said = [l.name || t("est.row.unnamed"), hidden ? t("est.row.hidden") : null, right === "—" ? null : right, kept && !p.clientScreen ? t("ue.src.priceKept") : null, ...(bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t)?.facts ?? [])].filter(Boolean).join(", ");
     const body = (
       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
@@ -403,7 +396,6 @@ function LineRowView(p: LineRowProps) {
     // long press (a mouse) and the screen reader's actions; the open line has the same actions on its head (#5481)
     const row = (
       <View ref={rowRef} collapsable={false}>
-        {hidden && p.frame !== false ? <DashedFrame testID={`est-hidden-frame-${l.id}`} /> : null}
         <View {...(items.length && !p.locked && !finePointer() ? fingerHold : null)}>{body}</View>
         <Menu visible={!!menu} anchor={menu} items={items} onSelect={pick} onClose={() => setMenu(null)} />
       </View>
@@ -516,7 +508,7 @@ function LineRowView(p: LineRowProps) {
       <RowView style={{ justifyContent: "space-between", marginTop: -space[2] }}>
         <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
           <T v="caption" tone="mut" tabular>
-            {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
+            {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(faced, docMoney)}
           </T>
         </View>
         {sum}
@@ -529,13 +521,12 @@ function LineRowView(p: LineRowProps) {
           </View>
         ) : null}
         <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
+          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(g === "service" ? "lk5571.service" : `ue.group.${g}`) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
         </View>
       </RowView>
-      {spendWords || l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (
+      {l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (
         <View testID={`est-figures-${l.id}`} style={{ gap: space[1], marginTop: -space[2] }}>
-          {spendWords}
-          {l.optional ? (
+              {l.optional ? (
             <T v="caption" tone="mut">
               {t("est2.row.optionalNote")}
             </T>

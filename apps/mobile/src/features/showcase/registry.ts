@@ -65,7 +65,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "selectors", screen: "selectors", ds: "§9", title: "ds.sec.selectors", tokenGroups: [], components: ["ViewTabs", "ViewSwitch", "ScrollFadeRow", "Stepper", "ReadOnly", "SelectField", "PickerSheet", "LeadingMark", "ColorField", "FieldError", "Anchored"] },
   { id: "checklist", screen: "choice", ds: "§9", title: "ds.chk.title", tokenGroups: [], components: ["ChecklistProgress", "CheckList"] },
   { id: "arc-picker", screen: "selectors", ds: "§9б.6а", title: "ds.arc.title", tokenGroups: [], components: ["ArcColorPicker", "FullscreenOverlay"] },
-  { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "FactLine", "SumRow", "StatusChip", "DoneCircle", "DoneMark", "FracKeys", "Slider", "PhotoCrop"] },
+  { id: "choice", screen: "choice", ds: "§9", title: "ds.scr.choice", tokenGroups: [], components: ["OptionRow", "OptionRows", "OptionTiles", "CheckMark", "ToggleRow", "Toggle", "PctUsdField", "MultiValueField", "ActionRow", "MetaLine", "FactLine", "SumRow", "TitledCard", "TitledCardRow", "StatusChip", "DoneCircle", "DoneMark", "FracKeys", "Slider", "PhotoCrop"] },
   // #3388 (founder «да» 02.12.2026, #3429): the rows of choice windows — a value (ChoiceList) and do-now actions (ActionList)
   { id: "choice-windows", screen: "choice", ds: "§9в", title: "ds.cw.title", tokenGroups: [], components: ["ChoiceRow", "ChoiceList", "ChoiceGroup", "ActionList", "PeopleField", "PeoplePicker", "StatusMenu"] },
   { id: "fields", screen: "fields", ds: "§9", title: "ds.scr.fields", tokenGroups: [], components: ["RequiredMark", "FieldHint", "NumberField", "NumberBar", "TextField", "FieldGroup", "FormMain", "DateField", "FieldRow"] },
@@ -82,7 +82,7 @@ export const SECTIONS: ShowcaseSection[] = [
   { id: "parts-object", screen: "parts", ds: "§12.11", title: "ds.sec.protoObject", tokenGroups: [], components: ["ObjectHeader", "ContactRow", "HeadSummary", "MetaTag", "IconRow", "MainStep", "SummaryLine", "Collapsible", "AccessNote", "ViewSteps", "StepLine"] },
   // the visual language (DS §12.12, founder 21.11, #2350): the parts by its numbers, as the screens use them
   { id: "parts-visual", screen: "parts", ds: "§12.12", title: "ds.sec.visual", tokenGroups: ["rhythm"], components: ["NumberTrio", "ProgressWords", "TonePill", "FigureRow", "CountPill", "TimerLine", "IntervalPlate", "TimeSlot", "TimeStack", "HatchPlate", "ProgressBar", "Segmented"] },
-  { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SelectBar", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FoldRow", "FoldFact", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "QueueCard", "ModeRow", "ModeToggle"] },
+  { id: "parts-lists", screen: "parts", ds: "§12.11", title: "ds.sec.protoLists", tokenGroups: [], components: ["DayCell", "WeekStrip", "MonthHead", "MonthArrows", "MonthPick", "DayStrip", "GroupedList", "ListGroup", "GroupRow", "SelectBar", "SwipeRow", "GroupHead", "GroupRowBody", "GroupHairline", "FoldRow", "FoldFact", "FilterBar", "ChoiceChips", "StatTile", "StatGrid", "StatusPill", "NowCard", "QueueCard", "ModeRow", "ModePick"] },
   // поток Г: the five screen templates (src/ui/templates/*) and their shared parts, in their showcase frame
   { id: "parts-templates", screen: "parts", ds: "§12.11", title: "ds.sec.protoTemplates", tokenGroups: [], components: ["OverviewScreen", "ListScreen", "PullRefreshBox", "ObjectScreen", "EditorScreen", "CalendarScreen", "ViewScreen", "ModulePage", "GuideScreen", "CreateButton", "MoreButton", "HeaderIcons", "HeaderIcon", "HeaderButton", "HeaderBar", "HeaderBig", "HeaderAvatar", "HeaderBack", "HeaderClose", "HeaderPlate", "HeaderFade", "HeaderScroll", "HeaderStill", "FitTitle", "HeadStatus", "SheetHead", "DemoPlate", "DemoDot", "TemplateFrame"] },
   // DS §8.14 (#5582): the step-with-a-picture of a set-up on another site
@@ -97,7 +97,7 @@ export const SECTIONS: ShowcaseSection[] = [
 export const UI_PENDING: readonly string[] = [
   "Columns", "Meter", "TagChip", "Avatar", "Steps",
   "MultiChips", "FilterRow", "HintsProvider", "ListCard", "CardGrid", "ListCardHeader", "StatusPicker",
-  "ListPanel", "Glass", "Menu", "T", "Card", "RowView", "Grid", "SectionTitle", "ListRow", "CardList",
+  "ListPanel", "Glass", "Menu", "T", "Card", "RowView", "Grid", "MainSide", "SectionTitle", "ListRow", "CardList",
   "Divider", "Screen",
 ];
 

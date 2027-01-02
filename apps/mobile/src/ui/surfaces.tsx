@@ -206,6 +206,19 @@ export function Grid({ children, raise }: { children: ReactNode[] | ReactNode; /
   );
 }
 
+/** What the screen is about and, from 1280, a column `layout.sidePanel` at its right (the estimate: the lines · the money and the client's document, #5571, DS §12.3); narrower — one
+ *  under the other. The right width from the first frame, as `Grid` */
+export function MainSide({ children: [main, side] }: { children: [ReactNode, ReactNode] }) {
+  const { device } = useDevice();
+  const beside = device === "desktop";
+  return (
+    <View style={{ gap: space[3], flexDirection: beside ? "row" : "column", alignItems: beside ? "flex-start" : undefined }}>
+      <View style={beside ? { flex: 1, minWidth: 0 } : undefined}>{main}</View>
+      <View style={beside ? { width: layout.sidePanel } : undefined}>{side}</View>
+    </View>
+  );
+}
+
 /** `under` (#5105) — first right under the sections strip, which keeps its own room: none added above (as `FieldGroup under`).
  * `required` (#5229) — the section's choice must be made and no field says it (two buttons «pick · new») */
 export function SectionTitle({ title, right, under, required }: { title: string; right?: ReactNode; under?: boolean; required?: boolean }) {

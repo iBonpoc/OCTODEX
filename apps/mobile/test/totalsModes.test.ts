@@ -1,6 +1,6 @@
-// #2424-wave (MAP §12 п.8, founder 23.11): Скидка / Налог / Депозит — one line each, `[% · Выкл. · $]` right in the row
+// Скидка / Налог / Депозит — one line each, «%» and «$» right in the row, an empty field is «none» (#5571)
 import { describe, expect, it } from "vitest";
-import { depositFor, depositMode, discountFor, discountMode, MONEY_MODES, remember, TAX_MODES } from "../src/features/estimate/totalsModes";
+import { depositFor, depositMode, discountFor, discountMode, MONEY_MODES, noZeroDeposit, noZeroDiscount, remember, TAX_MODES } from "../src/features/estimate/totalsModes";
 
 describe("the totals' switch", () => {
   it("reads the setting", () => {
@@ -11,13 +11,19 @@ describe("the totals' switch", () => {
     expect(depositMode({ kind: "pct", bps: 1000 })).toBe("pct");
     expect(depositMode({ kind: "fixed", cents: 0 })).toBe("fixed");
   });
-  it("a press on another position starts it (a discount — empty, the person types it; a deposit % — the usual 10)", () => {
-    expect(discountFor("pct", null)).toEqual({ kind: "pct", value: "0" });
-    expect(discountFor("fixed", null)).toEqual({ kind: "fixed", cents: 0 });
+  it("a press on the other way: nothing typed there yet — none (no number of our own, the deposit's too)", () => {
+    expect(discountFor("pct", null)).toBeNull();
+    expect(discountFor("fixed", { kind: "pct", value: "0.1" })).toBeNull();
     expect(discountFor("off", { kind: "pct", value: "0.1" })).toBeNull();
-    expect(depositFor("pct", { kind: "none" })).toEqual({ kind: "pct", bps: 1000 });
-    expect(depositFor("fixed", { kind: "pct", bps: 2500 })).toEqual({ kind: "fixed", cents: 0 });
+    expect(depositFor("pct", { kind: "none" })).toEqual({ kind: "none" });
+    expect(depositFor("fixed", { kind: "pct", bps: 2500 })).toEqual({ kind: "none" });
     expect(depositFor("off", { kind: "fixed", cents: 100 })).toEqual({ kind: "none" });
+  });
+  it("an empty field or 0 is «none»", () => {
+    expect([noZeroDiscount({ kind: "pct", value: "0" }), noZeroDiscount({ kind: "fixed", cents: 0 }), noZeroDiscount(null)]).toEqual([null, null, null]);
+    expect(noZeroDiscount({ kind: "pct", value: "0.005" })).toEqual({ kind: "pct", value: "0.005" });
+    expect([noZeroDeposit({ kind: "pct", bps: 0 }), noZeroDeposit({ kind: "fixed", cents: 0 })]).toEqual([{ kind: "none" }, { kind: "none" }]);
+    expect(noZeroDeposit({ kind: "fixed", cents: 1 })).toEqual({ kind: "fixed", cents: 1 });
   });
   it("a press on the position already chosen keeps the typed value", () => {
     const d = { kind: "pct" as const, value: "0.12" };
@@ -25,19 +31,19 @@ describe("the totals' switch", () => {
     const dep = { kind: "fixed" as const, cents: 7700 };
     expect(depositFor("fixed", dep)).toBe(dep);
   });
-  it("«Выкл.» and back brings the typed value back (CRM review: a miss on «Выкл.» must not lose it)", () => {
+  it("the other way and back brings the typed value back (CRM review: a miss must not lose it)", () => {
     const typed = { kind: "fixed" as const, cents: 2500 };
     const memo = remember({}, typed);
     expect(discountFor("fixed", discountFor("off", typed, memo), memo)).toEqual(typed);
-    expect(discountFor("pct", typed, memo)).toEqual({ kind: "pct", value: "0" });
+    expect(discountFor("pct", typed, memo)).toBeNull();
     const dep = { kind: "pct" as const, bps: 2500 };
     const m2 = remember({}, dep);
     expect(depositFor("pct", { kind: "none" }, m2)).toEqual(dep);
     expect(remember(m2, { kind: "none" })).toBe(m2);
     expect(remember({}, null)).toEqual({});
   });
-  it("the order: % · Выкл. · $ (Выкл. in the middle); the tax has no $ until the engine takes a tax sum (#2404)", () => {
-    expect(MONEY_MODES).toEqual(["pct", "off", "fixed"]);
-    expect(TAX_MODES).toEqual(["pct", "off"]);
+  it("the tax has no $ until the engine takes a tax sum (#2404)", () => {
+    expect(MONEY_MODES).toEqual(["pct", "fixed"]);
+    expect(TAX_MODES).toEqual(["pct"]);
   });
 });

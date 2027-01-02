@@ -99,7 +99,7 @@ function FillSample() {
 }
 
 /** the estimate line live (DS §8.3, #1307 «а»): «Кратко / Подробно», the trash, a tap opens it in place (one open),
- *  the open line in its yellow frame (OpenFrame), a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента» and «расход» (tests prices) */
+ *  the open line in its yellow frame (OpenFrame), a hidden line in its dashed frame (DashedFrame) with «Скрыто от клиента», an expense with a minus (tests prices) */
 function LineSample() {
   const { t } = useI18n();
   const toast = useToast();
@@ -187,7 +187,7 @@ function TaxSample() {
   const { t } = useI18n();
   const [mode, setMode] = useState<"pct" | "off">("pct");
   const [ppm, setPpm] = useState(88750);
-  const modes = [{ key: "pct" as const, label: "%" }, { key: "off" as const, label: t("ue.off") }];
+  const modes = [{ key: "pct" as const, label: "%" }];
   return (
     <Card>
       <View testID="showcase-rows-tax" style={{ gap: space[2] }}>
@@ -199,10 +199,10 @@ function TaxSample() {
           mode={mode}
           off="off"
           onMode={setMode}
-          field={<RatePctField unit a11yLabel={t("ue.taxRate")} ppm={ppm} onChange={setPpm} />}
+          field={() => <RatePctField unit a11yLabel={t("ue.taxRate")} ppm={ppm} onChange={setPpm} />}
           sum={mode === "off" ? "—" : t("ds.rows.taxSum")}
         />
-        <ModeRow title={t("ue.tax")} modes={modes} mode="off" off="off" onMode={() => {}} sum="—" locked note={<T v="caption" tone="mut">{t("ue.taxExemptClient")}</T>} />
+        <ModeRow title={t("ue.tax")} modes={modes} mode="off" off="off" field={() => null} onMode={() => {}} sum="—" locked note={<T v="caption" tone="mut">{t("ue.taxExemptClient")}</T>} />
       </View>
     </Card>
   );

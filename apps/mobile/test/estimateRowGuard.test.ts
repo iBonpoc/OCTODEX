@@ -18,7 +18,7 @@ describe("design system: the estimate line (DS §8.3)", () => {
     expect(folded).toContain("const face = ");
     expect(folded).toContain("  if (!open) {");
   });
-  it("a folded line writes no profit, margin or cost by itself — `LineProfit` and the hidden line's «расход» do", () => {
+  it("a folded line writes no profit, margin or cost by itself — `LineProfit` and the expense's «−$800.00» (`hiddenSpend`) do", () => {
     for (const bad of ["est.row.profit", "marginPct", "unitCostCents", "figures.", "est.row.cost"]) expect(folded, bad).not.toContain(bad);
     expect(folded).toContain("hiddenSpend(l, { costsVisible: p.costsVisible, clientScreen: !!p.clientScreen })");
     expect(src).toContain("<LineProfit mine line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={");

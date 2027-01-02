@@ -16,8 +16,7 @@ import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { ActionRow } from "@/ui/multiValueField";
 import { Icon, Press, T } from "@/ui/primitives";
 import { DEFAULT_TAX, computeAllOptional, computeCustomOption, type CustomOption, type CustomSettings } from "@octo/estimating-engine";
-import { TotalsBreakdown } from "@/features/estimate/TotalsBreakdown";
-import { ownProfit } from "@/features/estimate/ownProfit";
+import { TotalsExtra } from "@/features/estimate/TotalsBreakdown";
 import { totalsRows } from "@/features/estimate/totalsRows";
 
 import { Card, RowView, SectionTitle } from "@/ui/surfaces";
@@ -53,7 +52,6 @@ export function ButtonsSection() {
   const work = () => new Promise<void>((res) => setTimeout(() => { press(); res(); }, 1500));
   const sampleTotals = computeCustomOption(SAMPLE, SAMPLE_SETTINGS);
   const rows = totalsRows({ totals: sampleTotals, allOptional: computeAllOptional(SAMPLE, SAMPLE_SETTINGS) });
-  const own = ownProfit({ option: SAMPLE, settings: SAMPLE_SETTINGS, show: true, title: (s) => s.title ?? "", loose: "" });
   const press = () => setN((x) => x + 1);
   const b = component.button;
   const { c } = useTheme();
@@ -151,7 +149,7 @@ export function ButtonsSection() {
             summary={
               // «Итого ˅» (DS §8.9, #1362): live — the engine counts a sample estimate (тестовые цены)
               <View style={{ gap: space[1] }}>
-                {barOpen ? <TotalsBreakdown client={rows.filter((r) => r.key !== "total")} own={own} testID="showcase-bar-breakdown" /> : null}
+                {barOpen ? <TotalsExtra client={rows.filter((r) => r.key !== "total")} testID="showcase-bar-breakdown" /> : null}
                 <Press onPress={() => setBarOpen((o) => !o)} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityState={{ expanded: barOpen }} {...({ "aria-expanded": barOpen } as object)} testID="showcase-bar-total">
                   <RowView style={{ justifyContent: "space-between", minHeight: size.hitMin }}>
                     <T v="body" tone="mut">{t("ue.total")}</T>

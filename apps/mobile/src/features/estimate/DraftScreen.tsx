@@ -4,18 +4,17 @@
  * stays for who may not change it (`estimateScreen`).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking } from "react-native";
 import { router, useLocalSearchParams, useRoute, type Href } from "expo-router";
-import { space } from "@octo/design-tokens";
+import { component } from "@octo/design-tokens";
 import type { Estimate } from "@/data/types";
 import { canServe } from "@/features/clients";
 import { mailtoHref } from "@/features/contactLinks";
 import { clientWaitsForChange, draftWentOut, sentOnceAt } from "@/features/estimateStatus";
-import { hasRelatedRows } from "@/features/relatedRows";
-import { ObjectFold } from "@/features/objectFold/ObjectFold";
+import { useRelatedRows } from "@/features/RelatedBlock";
 import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
 import { useTrash } from "@/features/useTrash";
-import { DrawingPagePick } from "@/features/estimate/DrawingPagePick";
+import { useDrawingPage } from "@/features/estimate/DrawingPagePick";
 import { EstimateBuilderScreen, type DraftHome } from "@/features/estimate/EstimateBuilder";
 import { EstimateHere, type HereAt } from "@/features/estimate/here";
 import { ModuleNoteCard } from "@/features/estimate/card/ModuleNoteCard";
@@ -24,8 +23,8 @@ import { useEstimateActions, type EstAction } from "@/features/estimate/useEstim
 import { useI18n } from "@/i18n";
 import { draftOpen, holdsEdits } from "@/nav/openDrafts";
 import { Banner } from "@/ui/banner";
-import { GroupRow, ListGroup } from "@/ui/groupedList";
-import { Sheet } from "@/ui/overlays";
+import { GroupRow } from "@/ui/groupedList";
+import { TitledCard } from "@/ui/titledCard";
 
 export function DraftScreen(p: { e: Estimate; openSend?: boolean; back: () => void; free: DraftHome["free"] }) {
   const open = useRef<(at: HereAt) => void>(() => {});
@@ -47,7 +46,6 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   const actNow = useRef(act);
   actNow.current = act;
   const [signing, setSigning] = useState(false);
-  const [facts, setFacts] = useState(false);
   const [pickDir, setPickDir] = useState(false);
   const trash = useTrash("estimate", e.id, {
     after: back,
@@ -56,7 +54,7 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
   });
   // the editor says when nothing typed waits; while the client signs, the screen does not change under the phone in his hands
   const typed = useRef<() => boolean>(() => true);
-  free.current = () => !signing && !facts && !pickDir && typed.current();
+  free.current = () => !signing && !pickDir && typed.current();
   // the same draft asked for again, at another line or variant (`sameDraft`): this screen goes there
   const at = useLocalSearchParams<{ line?: string; option?: string }>();
   const shown = useRef(`${at.line}|${at.option}`);
@@ -67,7 +65,10 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
     if (at.line || at.option) openHere.current({ line: at.line, option: at.option });
   }, [at.line, at.option, openHere]);
   const mail = mailtoHref(customer?.email);
-  const hasFacts = db.serviceCategories.length > 0 || !!e.validUntil || hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, ["estimate"]);
+  const page = useDrawingPage(e);
+  const changeDir = (cid: string | undefined) => void toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid));
+  // the lead is behind the client (the founder 31.12: «сверху там уже есть имя»); a draft with no client yet keeps its way to it
+  const related = useRelatedRows({ of: { type: "estimate", id: e.id }, hide: e.customerId ? ["estimate", "lead", "customer", "property"] : ["estimate"], ordered: true });
   const home: DraftHome = {
     canSend: maySend,
     noSend: !canServe(db, e.customerId) ? t("client.noServiceHint") : undefined,
@@ -102,11 +103,6 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
     reason: clientWaitsForChange(e, store.queue) ? t("c5381.clientSees") : draftWentOut(e) ? t("proto.est.reason.sentOn", { date: day(sentOnceAt(e)!) }) : undefined, // never sent: «Черновик» in the header says it
     above: (saved) => (
       <>
-        {hasFacts ? (
-          <ListGroup>
-            <GroupRow compact testID="est-facts-open" lead={{ icon: "link" }} title={t("c5105.estSheet")} chevron onPress={() => saved(() => setFacts(true))} />
-          </ListGroup>
-        ) : null}
         {/* #5314: what is not chosen, in the module's words; what stops the send has its button as the screen's main step */}
         {notes.filter((n) => n.hold).map((n) => (
           <Banner key={`${n.module}-${n.id}`} tone={n.hold!.stops ? "warn" : "info"} testID={`module-${n.module}-${n.id}`} title={t(n.hold!.titleKey, { what: n.hold!.what(t) })} hint={t(n.hintKey)} action={n.hold!.stops && maySend ? undefined : { label: t(n.labelKey), onPress: () => saved(() => router.push(n.hold!.href as Href)) }} />
@@ -114,8 +110,17 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
         {notes.filter((n) => !n.hold).map((n) => (
           <ModuleNoteCard key={`${n.module}-${n.id}`} n={n} first={saved} />
         ))}
-        <DrawingPagePick e={e} first={saved} />
       </>
+    ),
+    document: (saved) => ({
+      drawing: page?.row(saved),
+      after: e.validUntil ? <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={t("card.fact.valid")} subtitle={day(e.validUntil)} /> : null,
+    }),
+    links: (saved) => (
+      <TitledCard list inset={component.listRow.inset} title={t("lk5571.links")} testID="est-links">
+        {related.rows}
+        {db.serviceCategories.length ? <ServiceCategoryRow group lead value={e.serviceCategoryId} onChange={changeDir} onOpen={() => saved(() => setPickDir(true))} /> : null}
+      </TitledCard>
     ),
     openHere,
     onHeld: (held) => holdsEdits(routeKey, held),
@@ -126,27 +131,9 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
       <EstimateBuilderScreen home={home} />
       {sheets}
       <SignNow e={e} visible={signing} onClose={() => setSigning(false)} />
-      <Sheet visible={facts} onClose={() => setFacts(false)} title={t("c5105.estSheet")}>
-        <View style={{ gap: space[3] }}>
-          <ObjectFold
-            testID="est-fold"
-            people={[]}
-            name={customer?.name ?? ""}
-            places={[]}
-            related={{ of: { type: "estimate", id: e.id }, hide: ["estimate"] }}
-            factsHead={false}
-            facts={
-              db.serviceCategories.length || e.validUntil ? (
-                <ListGroup>
-                  {db.serviceCategories.length ? <ServiceCategoryRow group value={e.serviceCategoryId} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onOpen={() => { setFacts(false); setPickDir(true); }} /> : null}
-                  {e.validUntil ? <GroupRow testID="est-fold-valid" lead={{ icon: "calendar" }} title={day(e.validUntil)} subtitle={t("card.fact.valid")} /> : null}
-                </ListGroup>
-              ) : undefined
-            }
-          />
-        </View>
-      </Sheet>
-      <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={(cid) => toast.show(q(t("dir.changed")), store.setEstimateCategory(e.id, cid))} onClose={() => setPickDir(false)} />
+      {page?.sheet}
+      {related.ui}
+      <ServiceCategorySheet value={e.serviceCategoryId} visible={pickDir} onChange={changeDir} onClose={() => setPickDir(false)} />
       {trash.sheet}
     </>
   );

@@ -25,6 +25,7 @@ export function ContactRow({
   route,
   mail,
   onOpen,
+  link,
   onAddPhone,
   onContact,
   testID,
@@ -42,6 +43,8 @@ export function ContactRow({
   mail?: boolean;
   /** the row opens the person */
   onOpen?: () => void;
+  /** the row says where its press goes («Карточка клиента», the estimate, #5571) */
+  link?: string;
   /** a person with no phone: the quiet «Добавить телефон» circle */
   onAddPhone?: () => void;
   /** the screen writes the contact down and opens it itself (a job: the call's outcome, the SMS sheet); without it — the phone's own app */
@@ -74,6 +77,7 @@ export function ContactRow({
         onPress={onOpen}
         chevron={!!onOpen && !icons.length}
         actions={icons}
+        lines={link && onOpen ? [{ text: link, link: true }] : undefined}
       />
     </ListGroup>
   );
