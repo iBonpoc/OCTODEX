@@ -160,7 +160,7 @@ module.exports = (ctx) => {
 
   // полнота: по каждому компоненту
   const names = ["Button", "IconButton", "HeaderButton", "HeaderIcon", "ToolButton", "CreateButton", "MoreButton", "HelpButton", "LinkRow", "Press", "Pressable", "TouchableOpacity", "MainStep", "ToolCell", "FracKey", "Fab", "ButtonPair", "ButtonRow", "ButtonMenu", "ActionBar", "CardBar", "HeaderIcons", "ActionRow", "FracKeys"];
-  for (const t of names) ctx.check("<" + t, rows.filter((x) => x.компонент === t).map((x) => x.файл + ":" + x.строка), new RegExp("(?<![\\w$.\\]])<" + t + "(?![\\w.])(?=\\s|/|>|$)", "g"));
+  for (const t of names) ctx.check("<" + t, rows.filter((x) => x.компонент === t).map((x) => x.файл + ":" + x.строка), new RegExp("(?<![\\w$.\\]])<" + t + "(?![\\w.])(?=\\s|/|>|<|$)", "g"));
 
   ctx.diff.push({
     file: "РАСХОЖДЕНИЯ-кнопки.md",
