@@ -57,7 +57,7 @@ export default function Profile() {
           <T v="caption" tone="mut">
             {t("profile.name.hint")}
           </T>
-          {changed ? <Button testID="profile-name-save" label={t("profile.name.save")} icon="check" variant="primary" onPress={saveName} /> : null}
+          {changed ? <Button testID="profile-name-save" label={t("profile.name.save")} icon="check" variant={mode !== "cloud" && auth.session ? "secondary" : "primary"} onPress={saveName} /> : null}
         </FieldGroup>
       ) : null}
       <SectionTitle title={t("account.title")} />
