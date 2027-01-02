@@ -2,7 +2,7 @@ import { useConflictFmt, useVersionChoice } from "@/features/EstimateConflictShe
 import { changedTitle } from "@/features/estimateConflict";
 import { useWatchEstimate } from "@/features/useWatchEstimate";
 import { hidesPrices, officeEstimate } from "@/features/techPrices";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { canSeeClientLinkOf } from "@/features/estimateSign";
 import { Keyboard, Linking, Platform, View } from "react-native";
 import { telHref } from "@/features/contactLinks";
@@ -1289,8 +1289,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   const [revealRow, setRevealRow] = useState<{ id: string; n: number; field?: "price" | "cost"; /** #5505: the jump of arrival */ instant?: true }>({ id: "", n: 0 });
   const docOrder = useMemo(() => doc.options.flatMap((o) => o.lines.map((l) => l.id)), [doc]);
   // #5381: came by a press on a line of the card — that line is open and in view (its option is picked above)
+  // before the first paint (a layout effect): drawn first at its top, a long estimate on a busy phone stood there for as long as it takes to draw it again
   const lineAsked = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lineAsked.current || !params.line) return;
     lineAsked.current = true;
     if (signed || !docOrder.includes(params.line)) return;
