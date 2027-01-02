@@ -57,6 +57,10 @@ describe("arrows (#5151)", () => {
     const code = files.filter((f) => /\{[^}\n]+\} ›\s*$|\} ›`/m.test(readFileSync(f, "utf8"))).map(rel);
     expect(code).toEqual([]);
   });
+  it("a card that opens a window says so — no «›»", () => {
+    expect(read("ui/listCard.tsx")).toContain("p.onPress && !p.sheet");
+    for (const f of ["app/team.tsx", "app/estimate/templates.tsx", "features/ServiceCategoryPicker.tsx", "features/client/ClientDuplicates.tsx"]) expect(read(f), f).toMatch(/<ListCard\b[^>]*?\bsheet\b/);
+  });
   it("a choice field shows «⌄», open «⌃»; a folded group the same", () => {
     expect(read("ui/selectField.tsx")).not.toContain('"chevronRight"');
     expect(read("ui/selectField.tsx")).toMatch(/\? "chevronUp" : "chevronDown"/);

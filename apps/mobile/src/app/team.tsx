@@ -107,6 +107,7 @@ export default function Team() {
     const director = store.role === "director";
     return (
       <ListCard
+        sheet
         key={m.id}
         title={m.name}
         when={tech ? tn("visits.today", vs.length) : undefined}

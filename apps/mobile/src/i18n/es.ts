@@ -7339,7 +7339,7 @@ export const es: Dict = {
   "ui.people.done": "Listo · {n}",
   "ui.status.change": "{what}: {name}, cambiar",
   "ds.cw.peopleTitle": "PeopleField — elegir a una persona",
-  "ds.cw.peopleHint": "Equipo pequeño — menú junto al campo con avatares («⌄»), todas las filas a la vista. Más de 6 filas — lista en hoja («›»); desde 13 personas — búsqueda arriba: por nombre, apellido, iniciales. Un toque elige y cierra. Varias — la hoja, «Listo · N».",
+  "ds.cw.peopleHint": "Equipo pequeño — menú junto al campo con avatares («⌄»), todas las filas a la vista. Más de 6 filas — lista en hoja («⌄»); desde 13 personas — búsqueda arriba: por nombre, apellido, iniciales. Un toque elige y cierra. Varias — la hoja, «Listo · N».",
   "ds.cw.who": "Quién",
   "ds.cw.crewSmall": "Equipo de 4 — menú junto al campo",
   "ds.cw.crewBig": "Equipo de 20 — hoja con búsqueda",

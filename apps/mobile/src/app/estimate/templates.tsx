@@ -133,7 +133,7 @@ export default function EstimateTemplates() {
           <CardGrid>
             {starters.map(({ module, starter }) => (
               <View key={`${module}-${starter.key}`} testID={`est-starter-${module}-${starter.key}`}>
-                <ListCard
+                <ListCard sheet
                   density="compact"
                   lead={{ kind: "icon", icon: "copy" }}
                   title={t(starter.nameKey)}

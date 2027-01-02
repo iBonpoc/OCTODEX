@@ -7339,7 +7339,7 @@ export const en: Dict = {
   "ui.people.done": "Done · {n}",
   "ui.status.change": "{what}: {name}, change",
   "ds.cw.peopleTitle": "PeopleField — pick a person",
-  "ds.cw.peopleHint": "A small team — a menu at the field with avatars (“⌄”), every row in view. More than 6 rows — a sheet list (“›”); from 13 people — search on top: by name, last name, initials. A tap picks and closes. Several — the sheet, “Done · N”.",
+  "ds.cw.peopleHint": "A small team — a menu at the field with avatars (“⌄”), every row in view. More than 6 rows — a sheet list (“⌄”); from 13 people — search on top: by name, last name, initials. A tap picks and closes. Several — the sheet, “Done · N”.",
   "ds.cw.who": "Who",
   "ds.cw.crewSmall": "Team of 4 — menu at the field",
   "ds.cw.crewBig": "Team of 20 — sheet with search",

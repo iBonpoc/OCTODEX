@@ -73,7 +73,7 @@ export function ServiceCategoryRow({
       ) : group ? (
         <GroupRow compact testID="dir-row" title={t("dir.title")} subtitle={label} chevron={!fixed} onPress={fixed ? undefined : press} />
       ) : (
-        <ListRow title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : press} />
+        <ListRow chevron="down" title={t("dir.title")} subtitle={label} onPress={fixed ? undefined : press} />
       )}
       {onOpen ? null : <ServiceCategorySheet value={value} visible={open} onChange={onChange} onClose={() => setOpen(false)} />}
     </Box>
@@ -120,7 +120,7 @@ export function ServiceCategoryEditor() {
         // Settings → directions: a list of the company's objects (not a picker in a sheet) — compact cards (06 «Серия B», B4)
         <CardGrid>
           {active.map((c) => (
-            <ListCard key={c.id} density="compact" testID={`dir-${c.id}`} lead={{ kind: "icon", icon: "toolbox" }} title={label(c)} when={c.seedKey && !c.name ? t("dir.preset") : t("dir.own")} onPress={() => setEditing(c)} />
+            <ListCard sheet key={c.id} density="compact" testID={`dir-${c.id}`} lead={{ kind: "icon", icon: "toolbox" }} title={label(c)} when={c.seedKey && !c.name ? t("dir.preset") : t("dir.own")} onPress={() => setEditing(c)} />
           ))}
         </CardGrid>
       ) : (

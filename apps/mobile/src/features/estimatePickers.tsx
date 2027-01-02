@@ -53,7 +53,7 @@ export function CatalogPicker({ visible, onClose, onPick, exclude }: { visible: 
             items.map((it, i) => (
               <View key={it.id}>
                 {i > 0 ? <Divider /> : null}
-                <ListRow
+                <ListRow chevron={false}
                   title={nameOf(it)}
                   subtitle={`${t(kindLabel(it.kind))} · ${money(itemPrice(it, db.catalog))} / ${it.unit}`}
                   onPress={() => onPick(it)}

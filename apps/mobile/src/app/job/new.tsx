@@ -306,7 +306,7 @@ export default function NewJob() {
               return (
                 <View key={c.id}>
                   {i > 0 ? <Divider /> : null}
-                  <ListRow
+                  <ListRow chevron={false}
                     title={c.name}
                     subtitle={[c.phone, ps[0]?.address].filter(Boolean).join(" · ")}
                     onPress={() => {

@@ -234,6 +234,8 @@ export interface ListCardProps {
    * (a tap opens the map) — and one small «Написать» with a menu «SMS / Почта». No row of round buttons.
    */
   quickContact?: boolean;
+  /** the press opens a window over this screen, not the next screen — no «›» (#5151) */
+  sheet?: boolean;
   /**
    * reasons of a «people» card (attention): each row — tone icon + text (+ a grey detail), opens its own record;
    * an optional verb action (secondary, small) — never «open», the row itself opens
@@ -432,7 +434,7 @@ export function ListCard(p: ListCardProps) {
       </View>
       ) : null}
       </View>
-      {p.onPress && !(compact && p.quickContact) ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
+      {p.onPress && !p.sheet && !(compact && p.quickContact) ? <Icon name="chevronRight" s={size.iconSm} color={c.mut} /> : null}
       </View>
       </NestRadius>
     </Press>

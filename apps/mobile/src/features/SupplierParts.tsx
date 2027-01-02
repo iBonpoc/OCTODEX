@@ -82,7 +82,7 @@ export function SupplierPicker({
           {list.map((s, i) => (
             <View key={s.id} testID={`sup-pick-${s.id}`}>
               {i > 0 ? <Divider /> : null}
-              <ListRow
+              <ListRow chevron={false}
                 title={s.name}
                 subtitle={[s.phone, s.taxBps !== undefined ? t("sup.taxShort", { pct: (s.taxBps / 100).toString() }) : ""].filter(Boolean).join(" · ") || undefined}
                 onPress={() => onPick(s)}

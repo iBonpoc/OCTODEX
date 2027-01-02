@@ -248,7 +248,7 @@ export default function DeleteAccount() {
             {transfer.co.admins.map((a, i) => (
               <View key={a.id}>
                 {i > 0 ? <Divider /> : null}
-                <ListRow title={a.name} onPress={() => setTransfer({ ...transfer, to: a })} />
+                <ListRow chevron={false} title={a.name} onPress={() => setTransfer({ ...transfer, to: a })} />
               </View>
             ))}
           </View>

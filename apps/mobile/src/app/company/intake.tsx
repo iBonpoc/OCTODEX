@@ -218,6 +218,7 @@ export default function CompanyIntake() {
             {heldFirst(events).map((e) => (
               <ListCard
                 key={e.id}
+                sheet={e.status === "held"}
                 density="compact"
                 testID={`intake-event-${e.id}`}
                 lead={{ kind: "icon", icon: "inbox" }}
