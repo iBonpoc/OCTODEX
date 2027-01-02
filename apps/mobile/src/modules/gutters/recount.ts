@@ -11,8 +11,9 @@ import { hiddenAtZero } from "@/features/estimateRows";
 import { isForeign } from "@/features/foreignDeal";
 import { NO_UNDO } from "@/data/undo";
 import { NOT_READ, type KnownCosts, type Recounted } from "../registry";
+import { partOfKey } from "./colourLines";
 import { gutterData } from "./data";
-import { KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
+import { colourMarks, KEY, KEYS_MAX, keysOf, sectionOf, writtenMarks, type ModuleSection } from "./deletedLines";
 import { putExpense, costOfList, isHeld, isRemovalKey, linesOfAll, type LineSource, type ModuleLine } from "./estimate";
 import { engineStaleMeasurements, estimateOfMeasurement, measurementsOfEstimate, ordered, pricesNowOf, repricedDoc } from "./estimateLink";
 import { bandKeyOf } from "./prices";
@@ -36,7 +37,7 @@ type Ours = ModuleLine & { source: LineSource };
 function asPriced(l: Ours, b: Ours): ModuleLine {
   const { noPrice: _n, testPrice: _t, variant: _v, open: _o, listed: _c, free: _f, ...src } = l.source;
   const { noPrice, testPrice, variant, open, listed, free, priceCents } = b.source;
-  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(free ? { free } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
+  const out: ModuleLine = { ...l, unitPriceCents: b.unitPriceCents, source: { ...src, priceCents, ...(noPrice ? { noPrice } : {}), ...(free ? { free } : {}), ...(testPrice ? { testPrice } : {}), ...(variant ? { variant: _v ?? variant } : {}), ...(open?.length ? { open } : {}), ...(listed ? { listed } : {}), ...putExpense(b) } };
   delete out.unitCostCents;
   delete out.catalogItemId;
   return { ...out, ...(b.unitCostCents !== undefined ? { unitCostCents: b.unitCostCents } : {}), ...(b.catalogItemId ? { catalogItemId: b.catalogItemId } : {}) };
@@ -56,8 +57,12 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
   const billed = (l: ModuleLine) => l.unitPriceCents > 0 && Number(l.quantity) > 0;
   const bare = (l: ModuleLine) => l.unitPriceCents <= 0;
   const off = (l: ModuleLine) => isByFoot(l) || (isOurs(l) && isServiceKey(l.source.key));
-  const went = old.filter(isOurs).filter((l) => !l.source.gone && !after.has(l.id));
-  const came = next.filter(isOurs).filter((l) => !before.has(l.id));
+  // #5624: a line whose part is there in another colour is in that line, and a part that had a line in another colour is no new one
+  const partAt = (l: Ours) => { const p = partOfKey(l.source.key); return p === undefined ? undefined : `${l.source.measurementId}|${p}`; };
+  const here = (ls: readonly ModuleLine[]) => new Set(ls.filter(isOurs).filter((l) => !l.source.gone).map(partAt));
+  const partsWere = here(old), partsAre = here(next), only = (ps: ReadonlySet<string | undefined>) => (l: Ours) => partAt(l) === undefined || !ps.has(partAt(l));
+  const went = old.filter(isOurs).filter((l) => !l.source.gone && !after.has(l.id)).filter(only(partsAre));
+  const came = next.filter(isOurs).filter((l) => !before.has(l.id)).filter(only(partsWere));
   const back = new Set<ModuleLine>(), drop = new Set<ModuleLine>();
   const putBack: Service[] = [];
   for (const v of SERVICES) {
@@ -103,7 +108,7 @@ function keepReplaced(o0: Option, o1: Option, catalog: DB["catalog"], counted: C
     if (!x) continue;
     const gone = new Set([...drop].filter((l) => kept(l, id)).map((l) => l.source!.key));
     const had = [...back].filter((l) => kept(l, id)).map((l) => l.source!.key);
-    const mine = { ...x, keys: [...new Set([...keysOf(x).filter((k) => !gone.has(k)), ...had])].slice(0, KEYS_MAX), ...("w" in x ? { w: writtenMarks(lines, id) } : {}) };
+    const mine = { ...x, keys: [...new Set([...keysOf(x).filter((k) => !gone.has(k)), ...had])].slice(0, KEYS_MAX), ...("w" in x ? { w: writtenMarks(lines, id) } : {}), ...("cw" in x ? { cw: colourMarks(lines, id) } : {}) };
     out = { ...out, sections: (out.sections as ModuleSection[]).map((s) => (s === x ? mine : s)) };
   }
   // the service was written and put back: no section remembers it as deleted
@@ -125,7 +130,9 @@ export function keepPrices(before: EstimateDoc, after: EstimateDoc, unknown: Rea
     const o0 = before.options.find((x) => x.id === o1.id);
     const o = o0 ? keepReplaced(o0, o1, catalog, counted) : o1;
     return { ...o, lines: (o.lines as ModuleLine[]).map((l) => {
-      const b = was.get(l.id);
+      // (#5624: a part of a line, in another colour: the price is that line's)
+      const b = was.get(l.id) ?? (o0 && isOurs(l) && !isHeld(l) && l.unitPriceCents <= 0 && partOfKey(l.source.key) !== undefined
+        ? (o0.lines as ModuleLine[]).find((x) => isOurs(x) && !x.source.gone && x.unitPriceCents > 0 && x.source.measurementId === l.source.measurementId && partOfKey(x.source.key) === partOfKey(l.source.key)) : undefined);
       if (!b || b === l || !isOurs(b) || !isOurs(l)) return l;
       // #5457: the price and the cost of version 18 are in the line already
       if (isHeld(l)) return l;

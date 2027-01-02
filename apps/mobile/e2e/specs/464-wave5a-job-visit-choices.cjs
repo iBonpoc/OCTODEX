@@ -1,6 +1,6 @@
 /**
  * e2e 464 — spec 56 wave 5а (#1869): the job and the visit choose by rows, not chips or segments. Every view, by testID and the store.
- * - the job's history: the filter is the list's lane (FilterBar), the tabs stay segments;
+ * - the job's history: no filter over it (#5639);
  * - «Новая работа»: the address is a row that opens the list with search, the type a row with a menu, «Назначить дату» a row with
  *   a switch and the visit's fields under it; «Весь день» a switch; the people — rows with a check;
  * - a note «Только мне» (a row with a menu, default «Для команды»): written as `private`, not seen by another person (privacy);
@@ -14,14 +14,12 @@ exports.run = async (h) => {
   const tid = (id) => p.getByTestId(id).locator("visible=true").first();
   const old = (root) => root.locator('[role="tab"], [role="tablist"], [role="checkbox"]').locator("visible=true").count();
 
-  // — the job's history: the filter lane
+  // — the job's history
   await h.go("/job/j1");
   // DS: the job is the Object template — «Заметки» is a section of its strip
   await p.getByTestId("job-screen-sections-history").locator("visible=true").first().click();
-  await tid("job-history-filter").waitFor({ timeout: 8000 });
-  h.expect((await old(tid("job-history-filter"))) === 0, "the history filter is no segments");
-  await tid("job-history-filter").getByRole("radio", { name: "Заметки", exact: true }).click();
-  h.expect((await tid("job-history-filter").getByRole("radio", { name: "Заметки", exact: true }).getAttribute("aria-checked")) === "true", "«Заметки» is on in the lane");
+  await tid("note-composer").waitFor({ timeout: 8000 });
+  h.expect((await p.getByTestId("job-history-filter").count()) === 0, "#5639: the history has no filter");
 
   // — a note «Только мне» on a lead (its «История» has the notes)
   await h.go("/lead/l1");

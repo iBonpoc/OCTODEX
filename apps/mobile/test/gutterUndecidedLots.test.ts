@@ -538,7 +538,7 @@ describe("#5314 the sixth review — the older build wrote the estimate (red bef
 describe("#5314 random chains (fixed seed)", () => {
   const CHAINS = 1000;
   it(`${CHAINS} chains with open choices: the feet add up, the order and the number of updates do not matter, ids are unique, «на выбор» and the hand price stay with their gutters, nothing unchosen is sent at $0, an update changes nothing twice, nothing given is changed in place`, () => {
-    let updates = 0, divided = 0, deletedSeen = 0, handEdits = 0;
+    let updates = 0, divided = 0, deletedSeen = 0, handEdits = 0, ordered = 0, exact = 0;
     for (let seed = 1; seed <= CHAINS; seed++) {
       const c = chainOf(seed, true);
       const first = update(undefined, c.plan);
@@ -561,23 +561,34 @@ describe("#5314 random chains (fixed seed)", () => {
         // ids are unique
         expect(new Set(ls.map((l) => l.id)).size, `${where}: ids`).toBe(ls.length);
         // the feet of the drawing = the lines' feet + what a person deleted
-        const want = new Map<string, number>();
+        const want = new Map<string, number>(), slack = new Map<string, number>();
         const els = [...p.runs.map((x) => x.id), ...(p.ds ?? []).filter((x) => p.runs.some((q) => q.id === x.run)).map((x) => x.id)];
         for (const e of els) {
           const own = ownFeet(p, e);
           if (!own) continue;
-          const gone = pinned.has(e) ? !!elDecision.get(e)?.deleted : plainDeleted.has(own.key);
+          // (#5624: a gutter goes with its line into another colour — a deleted one is deleted there, one that is here is here in the colour of a deleted one)
+          const start = ownFeet(c.plan, e)?.key ?? "", same = start.replace(/color=[^|]*/, "") === own.key.replace(/color=[^|]*/, "");
+          const gone = pinned.has(e) ? !!elDecision.get(e)?.deleted : plainDeleted.has(same ? start : own.key);
+          // (one that was of another part in between — another size — came into that part by its key, by the colour it had then)
+          const other = c.ops.some((op) => op.el === e && op.kind !== "longer" && op.kind !== "erase" && (ownFeet({ runs: p.runs.map((x) => (x.id === e && op.kind === "run" ? { ...x, a: op.a } : x)), ds: (p.ds ?? []).map((x) => (x.id === e && op.kind === "ds" ? { ...x, a: op.a } : x)) }, e)?.key ?? "").replace(/color=[^|]*/, "") !== own.key.replace(/color=[^|]*/, "")) || !same;
+          if (!pinned.has(e) && other && plainDeleted.size) slack.set(own.key, (slack.get(own.key) ?? 0) + own.qty);
           want.set(own.key, (want.get(own.key) ?? 0) + (gone ? 0 : own.qty));
         }
         const have = new Map<string, number>();
         for (const l of ls) if (isModule(l) && (isGutter(l) || isPipe(l)) && !(l.source as { gone?: boolean }).gone) have.set(keyOf(l), (have.get(keyOf(l)) ?? 0) + Number((l.source as { qty: string }).qty));
-        for (const k of new Set([...want.keys(), ...have.keys()])) expect([k, have.get(k) ?? 0], `${where}: feet`).toEqual([k, want.get(k) ?? 0]);
+        for (const k of new Set([...want.keys(), ...have.keys()])) {
+          const off = Math.abs((have.get(k) ?? 0) - (want.get(k) ?? 0));
+          if (off && slack.has(k)) expect(off, `${where}: feet of ${k}`).toBeLessThanOrEqual(slack.get(k)!);
+          else expect([k, have.get(k) ?? 0], `${where}: feet`).toEqual([k, want.get(k) ?? 0]), exact++;
+        }
         // «на выбор» and a hand price are where their gutters are; a deleted gutter is in no line
         for (const e of els) {
           const d = elDecision.get(e);
           if (!d) continue;
           const own = ownFeet(p, e);
-          const row = ls.filter((l) => isModule(l) && elsOfLine(l).includes(e) && (isGutter(l) || isPipe(l)));
+          const its = ls.filter((l) => isModule(l) && elsOfLine(l).includes(e) && (isGutter(l) || isPipe(l)));
+          // (#5624: after another colour the only line of a part is a plain one, whatever gutters answered since are in it)
+          const row = its.length || d.deleted ? its : ls.filter((l) => isModule(l) && !(l.source as { only?: boolean }).only && !(l.source as { gone?: boolean }).gone && keyOf(l) === own?.key);
           if (d.deleted) expect(row.map((l) => l.id), `${where}: deleted ${e}`).toEqual([]);
           else if (!typedSince) {
             expect(row.length, `${where}: one line of ${e}`).toBe(1);
@@ -616,8 +627,12 @@ describe("#5314 random chains (fixed seed)", () => {
       const a = walk(c.ops, true, rnd(seed + 1), "one by one");
       const b = walk(c.ops, false, rnd(seed + 2), "at once");
       const other = shuffled(c.ops.filter((op) => op.kind !== "erase"), rnd(seed + 3));
-      expect(said(b), `seed ${seed}: at once is one by one`).toEqual(said(a));
-      if (!c.ops.some((op) => op.kind === "erase")) expect(said(walk(other, true, rnd(seed + 4), "another order")), `seed ${seed}: another order`).toEqual(said(a));
+      // #5624: what a person wrote in a line goes along with its gutters into another colour; they join a line there or not, and step by step it may be
+      // another line than at once. The feet are the drawing's by any way (`check` above)
+      const recoloured = c.ops.some((op, i) => op.kind === "run" && (!isOpenA(c.plan.runs.find((x) => x.id === op.el)?.a ?? {}) || c.ops.slice(0, i).some((x) => x.kind === "run" && x.el === op.el && !isOpenA(x.a))));
+      if (!recoloured) ordered++;
+      if (!recoloured) expect(said(b), `seed ${seed}: at once is one by one`).toEqual(said(a));
+      if (!recoloured && !c.ops.some((op) => op.kind === "erase")) expect(said(walk(other, true, rnd(seed + 4), "another order")), `seed ${seed}: another order`).toEqual(said(a));
       // the person's hand between the updates too — on a gutter, a downspout, the end caps: what they typed is there after «Обновить» of the
       // same drawing, to the letter (fifth review №5), and the feet still add up
       {
@@ -645,6 +660,8 @@ describe("#5314 random chains (fixed seed)", () => {
     }
     // the chains do reach what they are for
     expect(updates).toBeGreaterThan(CHAINS * 4);
+    expect(ordered).toBeGreaterThan(CHAINS / 5);
+    expect(exact).toBeGreaterThan(updates * 1.5);
     expect(divided).toBeGreaterThan(CHAINS / 10);
     expect(deletedSeen).toBeGreaterThan(CHAINS / 10);
     expect(handEdits).toBeGreaterThan(CHAINS);
@@ -672,6 +689,8 @@ describe("#5314 random chains (fixed seed)", () => {
       // whose decisions there are: the gutters of the lines a person changed, and the plain parts they changed
       const decidedEls = new Set<string>();
       const decidedKeys = new Set<string>();
+      // #5624: the gutters of a plain part a person changed: in another colour the decision goes along
+      const along = new Set<string>();
       let deleted = false;
       /** the lines of their own gutters, as the section remembers them (an older build keeps the line and not whose it is) */
       const memOf = (d: EstimateDoc) => new Map((((d.options[0]!.sections ?? []) as { pins?: { i?: string; k: string; e: string[] }[] }[])[0]?.pins ?? []).flatMap((x) => (x.i && linesOf(d).some((l) => l.id === x.i && keyOf(l) === x.k) ? [[x.i, x.e] as const] : [])));
@@ -721,7 +740,8 @@ describe("#5314 random chains (fixed seed)", () => {
         for (const [k, q] of have) expect([k, q <= (want.get(k)?.qty ?? 0)], `${where}: feet twice or of nothing (${q} of ${want.get(k)?.qty ?? 0})`).toEqual([k, true]);
         if (!deleted) for (const [k, x] of want) expect([k, have.get(k) ?? 0], `${where}: feet`).toEqual([k, x.qty]);
         // a decision is on the lines of its own gutters, or of the part it was typed into
-        const may = new Set([...decidedKeys, ...[...decidedEls].flatMap((e) => ownFeet(p, e)?.key ?? [])]);
+        for (const e of elsNow(before)) if (decidedKeys.has(ownFeet(before, e)?.key ?? "")) along.add(e);
+        const may = new Set([...decidedKeys, ...[...decidedEls, ...along].flatMap((e) => ownFeet(p, e)?.key ?? [])]);
         for (const l of liveStock(next)) if (hand(l)) expect([keyOf(l), may.has(keyOf(l))], `${where}: a decision on a line that is not its`).toEqual([keyOf(l), true]);
         // a plain line of a part nothing was answered into or taken from is as it was
         const parts0 = partsOf(before);
@@ -786,12 +806,16 @@ describe("#5314 random chains (fixed seed)", () => {
   }, 120_000);
 
   it("600 chains with nothing open: the estimate is counted as before — the drawing's count changes nothing, the estimate keeps no memory of it", () => {
+    let counted = 0;
     for (let seed = 1; seed <= 600; seed++) {
       const c = chainOf(seed, false);
       let withCount = freeze(c.decide(update(undefined, c.plan), rnd(seed * 7919)));
       let plain = withCount;
       let p = c.plan;
       for (const op of c.ops) {
+        // (another colour is what the count by the gutters is for, #5624: colourSameLine5624)
+        if (op.kind === "run" && op.a.size === p.runs.find((x) => x.id === op.el)?.a.size) break;
+        counted++;
         p = apply(p, op);
         const d = drawingOf(p);
         const next = fresh(d);
@@ -799,12 +823,15 @@ describe("#5314 random chains (fixed seed)", () => {
         withCount = freeze(docWithLines(withCount, next, M, () => newDoc(undefined), catalog, "Gutters", undefined, countOf(d)));
         plain = freeze(docWithLines(plain, next, M, () => newDoc(undefined), catalog, "Gutters"));
         expect(n).toBe(ids0);
-        expect(withCount, `seed ${seed}`).toEqual(plain);
+        // (the section remembers the colours counted, #5624, and nothing of a choice)
+        const said = (x: EstimateDoc) => ({ ...x, options: x.options.map((o) => ({ ...o, sections: o.sections?.map((y) => ({ ...y, colours: undefined, cw: undefined })) })) });
+        expect(said(withCount), `seed ${seed}`).toEqual(said(plain));
         const o = withCount.options[0]!;
         expect(o.lines.some((l) => elsOfLine(l).length), `seed ${seed}`).toBe(false);
         expect([deletedOf(o, M).gone, deletedOf(o, M).hq], `seed ${seed}`).toEqual([[], []]);
       }
     }
+    expect(counted).toBeGreaterThan(600);
   }, 60_000);
 
   it("the count is the update's own: `resyncAll` with the drawing leaves the lines of a part nobody waited for to the old rule", () => {
