@@ -1,8 +1,8 @@
-"""Полный поимённый список GoRix (#5689, этап 0): python3 build.py <папка с исходниками>
-Исходники: spisok.md (код, чат «Карточки»), index.csv (съёмка), map.csv и inv.csv (обход), dec.tsv и open.tsv (GitHub), groups.txt (#5667).
+"""Полный поимённый список GoRix (#5689, этап 0): python3 docs/foundation/list/build.py
+Исходники в src/: spisok.md (код, чат «Карточки»), index.csv (съёмка), map.csv и inv.csv (обход), dec.tsv и open.tsv (GitHub), groups.txt (#5667).
 Пишет list.csv, decisions.csv, diff.md. Отметки, причины и позиции, проставленные раньше, сохраняются по номеру."""
 import csv,re,sys,os,glob,collections
-SRC=sys.argv[1]+'/';HERE=os.path.dirname(os.path.abspath(__file__))+'/';APP=HERE+'../../../apps/mobile/src/'
+HERE=os.path.dirname(os.path.abspath(__file__))+'/';SRC=HERE+'src/';APP=HERE+'../../../apps/mobile/src/'
 rd=lambda f:open(SRC+f).read()
 sp=rd('spisok.md');ix=list(csv.DictReader(open(SRC+'index.csv')));mp=list(csv.DictReader(open(SRC+'map.csv')));inv=list(csv.DictReader(open(SRC+'inv.csv')))
 A='адрес или файл:строка'
@@ -20,7 +20,7 @@ rows=[];seen=set()
 def add(id,kind,name,where,code,shot,walk,note=''):
     assert id not in seen,id
     seen.add(id);rows.append(dict(zip(H,[id,kind,name,where,code,shot,walk,note,'','','','нет' if kind=='вещь в данных' or name.startswith('карточка: ') else 'да'])))
-H=['№','вид','название','где','код или данные','съёмка','обход','расхождение','отметка','причина','позиция','в счёт']
+H=['№','вид','название','где','код или данные','съёмка','обход','расхождение','отметка','причина','позиция','в счёт','объяснение']
 yn=lambda b:'есть' if b else 'нет'
 # --- экраны
 shotU={norm(x[A]) for x in ix if x[A].startswith('/') and x['отметка']!='не снято'};walkU={norm(x['что открылось']) for x in mp if x['что открылось'].startswith('/')}|{norm(x['откуда']) for x in mp if x['откуда'].startswith('/')}
@@ -122,7 +122,7 @@ if os.path.exists(HERE+'list.csv'): old={r['№']:r for r in csv.DictReader(open
 for r in rows:
     o=old.get(r['№'])
     if o and o['где'].split(':')[0]==r['где'].split(':')[0]:
-        for c in('отметка','причина','позиция'): r[c]=o[c]
+        for c in('отметка','причина','позиция','объяснение'): r[c]=o.get(c,'')
 w=csv.DictWriter(open(HERE+'list.csv','w',newline=''),H,lineterminator='\n');w.writeheader();w.writerows(rows)
 # --- решения
 D=[];
@@ -141,10 +141,10 @@ w=csv.writer(open(HERE+'decisions.csv','w',newline=''),lineterminator='\n');w.wr
 op={l.split('\t')[0]:l.split('\t') for l in rd('open.tsv').strip().split('\n')};gr=set(re.findall(r'#(\d{2,5})',rd('groups.txt')))
 un=sorted((n for n in op if n not in gr),key=int)
 # --- сводка
-bad=lambda r:re.search('нет в списке|адреса нет|только в',r['расхождение'])
-C=collections.Counter(r['вид'] for r in rows);R=collections.Counter(r['вид'] for r in rows if bad(r));G=collections.Counter(r['вид'] for r in rows if r['расхождение'] and not bad(r))
+bad=lambda r:not r.get('объяснение') and re.search('нет в списке|адреса нет|только в',r['расхождение'])
+C=collections.Counter(r['вид'] for r in rows);R=collections.Counter(r['вид'] for r in rows if bad(r));G=collections.Counter(r['вид'] for r in rows if r['расхождение'] and not r.get('объяснение') and not bad(r))
 CN=[r for r in rows if r['в счёт']=='да'];DONE=[r for r in CN if r['отметка'] in('разобрано','убираем','после запуска')]
 out=['# Полный список: сверка источников','','Статус: этап 0, считает `list/build.py` · не править руками.','',f'**Разобрано {len(DONE)} из {len(CN)}.** В счёт не идут: «вещи в данных» (их разбирает позиция «Вещи») и экраны, которые уже названы карточкой.','','| Вид | Строк | Источники спорят | Снимали или обходили не всё |','|---|---|---|---|']+[f'| {k} | {v} | {R[k]} | {G[k]} |' for k,v in C.items()]+[f'| **Всего** | **{len(rows)}** | **{sum(R.values())}** | **{sum(G.values())}** |','',f'Решений основателя: {len(D)}. Открытых задач: {len(op)}, из них вне групп #5667: {len(un)}'+(' — '+', '.join('#'+n for n in un[:40]) if un else '')+'.','','## Расхождения','','| № | Вид | Что | Где | Что не так |','|---|---|---|---|---|']
-out+=[f"| {r['№']} | {r['вид']} | {r['название'][:80].replace('|','/')} | `{r['где'][:80]}` | {r['расхождение']} |" for r in rows if r['расхождение'] and r['вид']!='вещь в данных']
+out+=[f"| {r['№']} | {r['вид']} | {r['название'][:80].replace('|','/')} | `{r['где'][:80]}` | {r['расхождение']} |" for r in rows if r['расхождение'] and not r.get('объяснение') and r['вид']!='вещь в данных']
 open(HERE+'diff.md','w').write('\n'.join(out)+'\n')
 print(dict(C));print('спорят',dict(R),'не дошли',dict(G),'счёт',len(DONE),len(CN));print('решений',len(D),'задач',len(op),'вне групп',len(un))

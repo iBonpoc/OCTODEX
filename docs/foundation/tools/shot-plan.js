@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const o=(process.argv[2]||'.')+'/';
+for(const [n,w,c,t] of [['m-dark',390,'dark'],['m-light',390,'light'],['w-dark',1280,'dark'],['t-light',360,'dark','light']]){const p=await b.newPage({viewport:{width:w,height:844},colorScheme:c});await p.goto('file:///home/user/octodex/docs/foundation/plan-page.html');if(t)await p.evaluate(t=>document.documentElement.dataset.theme=t,t);await p.waitForTimeout(400);
+console.log(n,await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.body.scrollHeight]));await p.screenshot({path:o+n+'.png',fullPage:true});await p.close()}await b.close()})()
