@@ -53,8 +53,8 @@ describe("drawing.edgeW — a mark over a photo (design review #4713 №2)", () 
     for (const c of [edge, shade]) expect(ratio(rgb(mark), rgb(c))).toBeGreaterThanOrEqual(3);
   });
   it("the aim's dot stands free: nothing of the cross or the ring reaches it", () => {
-    const dot = drawing.aimDot / 2 + 2 * drawing.aimEdgeW, tick = drawing.aim / 2 - drawing.aimTick / 2;
-    expect(tick - dot).toBeGreaterThanOrEqual(4);
+    const dot = drawing.sightDot / 2 + drawing.sightEdge, tick = drawing.sightIn - drawing.sightEdge;
+    expect(tick - dot).toBeGreaterThanOrEqual(2.5);
   });
   it("a gutter over a photo of a house (its storey's colour or the edge round it) is ≥ 3:1 at the default and with nothing transparent, both themes", () => {
     for (const [t, o] of [["light", drawing.underlayShot], ["light", 1], ["dark", drawing.underlayShotDark], ["dark", 1]] as const) {

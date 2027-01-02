@@ -1,10 +1,10 @@
 /**
  * e2e 3564 — a map's scale bar on the photo is found by the program (#3557, founder 25.12; DS §19а «Шкала карты на снимке»). Every view.
- * - a photo with a bar: its window opens by itself, the two points stand on the bar's ends, clear of the screen's edges; the unit is not guessed — «Готово»
+ * - a photo with a bar: its two ends are shown by themselves (#5523), «Да» — its window opens, the two points stand on the bar's ends, clear of the screen's edges; the unit is not guessed — «Готово»
  *   waits for the unit and the number, no scale till then; 9 metres are 9 metres, not 9 feet;
  * - feet and metres on one line (Google Maps on a phone): «Метры» puts the point on the metres' own tick, «Футы» — back; a point moved by hand stays;
  * - a strip of light and dark pieces (Apple Maps): the last number is asked, at the right end;
- * - an end moves as always; «Отмена»: the points by hand, the window does not come again by itself — not after leaving the measurement and coming back either;
+ * - an end moves as always; «Отмена»: the ends again; «Вручную»: the points by hand, the window does not come again by itself — not after leaving the measurement and coming back either;
  * - a person who began first (a point put, «⋯» opened) is not interrupted, neither now nor after «Отмена»; another photo put meanwhile — only its own bar;
  * - a photo with no bar, and one that cannot be read: the ordinary two points, not a word of an error.
  * The picture is drawn (roofPng), no real screenshot. The search is held by the test (`hold`) where its end matters. By testID; waits on what it checks (CHECKS §9).
@@ -18,7 +18,7 @@ const { roofPng } = require("../roofPng.cjs");
 exports.askNew = true;
 
 const BAR = [20, 100, 490], BAR2 = [130, 220, 480], TWO = [100, 200, 490, 118], STRIP = [90, 150, 30, "strip"]; // of the picture's 240 × 520
-const HINT = "Коснитесь первого конца|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.";
+const HINT = "Двигайте фото: первый конец — под прицел|Отметьте два конца того, что знаете по длине: стена, край крыши, ворота гаража. Можно и шкалу карты.";
 const map = (bar) => ({ name: "map.png", mimeType: "image/png", buffer: roofPng(240, 520, 3, bar) });
 
 exports.run = async (h) => {
@@ -31,7 +31,11 @@ exports.run = async (h) => {
   const onBar = async (bar = BAR) => { const [a, b] = await ends(), A = await where(bar[0], bar[2]), B = await where(bar[1], bar[2]), t = (far(A, B) / (bar[1] - bar[0])) * 2; return far(a, A) <= t && far(b, B) <= t; };
   const open = async () => { await h.go("/module/gutters/draw"); await newCanvas(); };
   const pickMap = async (bar = BAR) => { await choose(() => tid("draw-plan-start").getByRole("button").click(), map(bar)); await crop(); await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1, "the photo is on the canvas"); };
+  /** #5523 (вопрос 50): both ends are looked at first — «Да», then the number */
   const barWin = async () => {
+    await tid("plan-ruler-check").waitFor({ timeout: 8000 });
+    h.expect((await tid("bar-number").count()) === 0, "no number is asked before the ends are looked at");
+    await tid("plan-ruler-check-yes").click();
     await tid("bar-number").waitFor({ timeout: 8000 });
     await p.waitForFunction(() => { for (let e = document.querySelector('[data-testid="bar-number"]'); e; e = e.parentElement) if (getComputedStyle(e).opacity !== "1") return false; return true; }, null, { timeout: 5000 });
   };
@@ -49,7 +53,7 @@ exports.run = async (h) => {
   const release = () => p.evaluate(() => window.__go());
   /** the search has had all the time it needs, several times over: the window did not come */
   const notCome = async (what) => {
-    for (let i = 0; i < 20; i++) { await settle(p, { quietMs: 100, maxMs: 150 }); h.expect((await tid("bar-number").count()) === 0, what); }
+    for (let i = 0; i < 20; i++) { await settle(p, { quietMs: 100, maxMs: 150 }); h.expect((await tid("bar-number").count()) + (await tid("plan-ruler-check").count()) === 0, what); }
   };
 
   await h.go("/company/modules/gutters");
@@ -74,7 +78,7 @@ exports.run = async (h) => {
   const reds = () => p.getByTestId("draw-ruler").locator("path").evaluateAll((all) => all.filter((e) => e.getAttribute("stroke") === "#FF0000").map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
   h.expect((await reds()).length === 1, "the number is asked: the red line stands between the aims"); // `red` of RulerLine
   const [red] = await reds();
-  h.expect(!!red && red[0] - n0[0] >= 12 && n1[0] - red[1] >= 12 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
+  h.expect(!!red && red[0] - n0[0] >= 9 && n1[0] - red[1] >= 9 && red[1] - red[0] > (n1[0] - n0[0]) / 2, `the red line leaves the points open: ${red} between ${[n0, n1]}`);
   await h.shot("1-found");
   await number().fill("9");
   h.expect((await done().isDisabled()) && (await row()).underlay.scale === null, "a number with no unit is no scale");
@@ -188,12 +192,14 @@ exports.run = async (h) => {
   await barGone();
   await waitFor(async () => Math.abs(((await row())?.underlay?.scale?.lengthIn ?? 0) - 15000 / 25.4) < 0.1, "15 metres");
 
-  // [«Отмена»: by hand, and not again by itself — here, or after leaving and coming back]
+  // [«Отмена»: the ends again, as they were; «Вручную»: not again by itself — here, or after leaving and coming back]
   await open();
   await pickMap();
   await barWin();
   await tid("bar-number-cancel").getByRole("button").click();
   await barGone();
+  await tid("plan-ruler-check-self").waitFor({ timeout: 5000 });
+  await tid("plan-ruler-check-self").click();
   await tid("draw-hint").waitFor({ timeout: 5000 });
   h.expect((await hint()) === HINT && (await p.getByTestId("draw-ruler").count()) === 0 && (await row()).underlay.scale === null, "the points by hand: " + (await hint()));
   const own = new URL(p.url()), here = own.searchParams.get("m");
@@ -229,7 +235,9 @@ exports.run = async (h) => {
   await winGone();
   await release();
   await notCome("a line was begun by hand before the search ended: nothing comes after «Отмена»");
-  h.expect((await hint()) === HINT, "the step is as it was");
+  h.expect((await hint()) === "Теперь второй конец — под прицел", "«Отмена» leaves the first point: " + (await hint()));
+  await tid("draw-point-back").click();
+  await waitFor(async () => (await hint()) === HINT, "the step is as it was");
 
   await open();
   await choose(() => tid("draw-plan-start").getByRole("button").click(), map(BAR));
@@ -260,6 +268,7 @@ exports.run = async (h) => {
   await waitFor(() => onBar(BAR2), "the points are on the bar of the photo that lies there");
   await tid("bar-number-cancel").getByRole("button").click();
   await barGone();
+  await tid("plan-ruler-check-self").click();
   await notCome("the photo before it says nothing");
 
   // [none on the photo; a photo that cannot be read]

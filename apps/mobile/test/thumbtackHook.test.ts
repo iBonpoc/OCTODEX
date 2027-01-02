@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { MAX_BODY, MAX_HOOK_BODY, RETRY_BUSY_S, RETRY_FLOOD_S, handleIntake, hookKey, pathKey, type IntakeCall, type IntakeDeps, type Req } from "../../../supabase/functions/lead-intake/handler";
-import { priceCents, thumbtack } from "../../../supabase/functions/lead-intake/thumbtack";
+import { photoHosts, priceCents, thumbtack } from "../../../supabase/functions/lead-intake/thumbtack";
 
 const KEY = `gxk_${"b".repeat(64)}`;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -56,6 +56,15 @@ describe("Thumbtack's webhook (#5582)", () => {
   it("the street, when Thumbtack has one; «Bearer» works as before", async () => {
     const { calls } = await run(lead({}, { location: { address1: "1423 Oak St", address2: "Apt 2", city: "Glendale", state: "CA", zipCode: "91205" } }), { auth: `Bearer ${KEY}` });
     expect(calls[0].payload.address).toBe("1423 Oak St, Apt 2");
+  });
+  it("#5633: the log names the hosts of the photos and nothing else of their links", async () => {
+    const at = (...url: unknown[]) => ({ attachments: url.map((u) => ({ url: u })) });
+    const { logs } = await run(lead({}, at("https://cdn.x.test/maria-lopez/1.jpg?sig=SECRET", "https://cdn.x.test/2.jpg", "https://u:PASS@y.test:8443/3#z")));
+    expect(logs.join("\n")).toContain("photos:3 hosts:cdn.x.test,y.test ");
+    expect(logs.join("\n")).not.toMatch(/maria|SECRET|PASS|\.jpg|8443/i);
+    expect(photoHosts(at("http://a.test/1", "javascript:alert(1)", "", null, 7).attachments)).toBe("?");
+    expect(photoHosts([1, 2, 3, 4].map((n) => ({ url: `https://h${n}.test/` })))).toBe("h1.test,h2.test,h3.test");
+    expect(photoHosts(undefined)).toBe("-");
   });
   it("a message and a review are taken and make no lead", async () => {
     for (const eventType of ["MessageCreatedV4", "ReviewCreatedV4"]) {

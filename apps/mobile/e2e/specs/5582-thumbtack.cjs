@@ -37,6 +37,10 @@ exports.run = async (h) => {
   h.expect(server.made.length === 1 && server.made[0].p_source_id === SRC && server.made[0].p_kind === "webhook" && server.made[0].p_made_for === "thumbtack", `one link of the source «Thumbtack» (${JSON.stringify(server.made)})`);
   await h.expectText(/Новые лиды сами появятся в GoRix/, "what it is for");
   await h.expectText(/Это картинки\. Нажимать нужно/, "the steps are pictures");
+  // #5633: the button is under the table of the webhooks' list and is called «Test your webhooks»; the green message says it went
+  await h.expectText(/Нажмите Test your webhooks и вернитесь сюда/, "step 5 names the button as their page does");
+  await h.expectText(/Кнопка внизу страницы, под таблицей/, "where the button is");
+  h.expect((await p.getByLabel(/Test your webhooks под таблицей|Test lead sent successfully/).locator("visible=true").count()) === 2, "the button and the green message are shown");
   await none(["tt-working", "tt-to-leads", "tt-waiting"], "nothing has come");
   await h.shot("start");
 

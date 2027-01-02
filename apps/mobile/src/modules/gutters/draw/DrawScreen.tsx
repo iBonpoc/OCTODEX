@@ -108,7 +108,6 @@ import { makeModuleStore, restoreStatus } from "../canvas/moduleStore";
 import { gutterData, measurementOf, photosOf, retryPhoto, retryable, setNewDefaults, setUnderlay, UNDERLAY_TOO_BIG } from "../data";
 import { UnderlayLayer } from "../canvas/UnderlayLayer";
 import { planBounds, underlayOpacityOf } from "../canvas/underlayPlace";
-import { Loupe, type LoupeRef } from "../canvas/Loupe";
 import { PhotoDim } from "./PhotoDim";
 import { usePlanSource } from "./PlanSource";
 import { usePlanPhoto } from "./usePlanPhoto";
@@ -137,6 +136,8 @@ import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { newFeet, pipeFeet, summaryOf } from "./summary";
 import { ActionRow, AimRow } from "./ActionRow";
 import { AimLayer, type Aimed } from "./AimLayer";
+import { RulerAim } from "./RulerAim";
+import { RulerCheck } from "./RulerCheck";
 import { aimWord, endsFree, carryPen, handOn, leadTo, ledStep, lineOf, notYet, onLine, penBook, penLine, penNow, splitMiddle, tooNear, type Pen } from "../canvas/trace";
 import { saveStep } from "./saveStep";
 import { toElements, type MeasurementRow } from "../canvas/model";
@@ -173,6 +174,8 @@ const SNAP_PX = sizes.hitMin / 4;
 const MULTI_TAP_MS = motion.durSlow * 2;
 /** with the aim on: this far a finger has moved the sheet, it did not tap (half of what a stroke needs) */
 const NUDGE_PX = DRAW_SLOP_PX / 2;
+/** an end of a map's scale bar put right (вопрос 50): the whole bar would be this long on the screen then, px — the prototype's ×2.2 */
+const BAR_NEAR_PX = 650;
 const SAVE_AFTER_MS = 1000;
 const EMPTY: Drawing = { runs: [], downspouts: [] };
 
@@ -385,7 +388,6 @@ function DrawCanvas() {
   const [dimSide, setDimSide] = useState<{ a: P; b: P } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [dimLive, setDimLive] = useState<number | null>(null);
-  const loupe = useRef<LoupeRef>(null);
   /** the gutter just drawn: its length by hand at once (просьба основателя 08.11) */
   const [quickRun, setQuickRun] = useState<string | null>(null);
   // #3919: the unit picked in a length window — the next length windows of this canvas open in it; leaving the canvas (or another
@@ -585,6 +587,8 @@ function DrawCanvas() {
   const coverRef = useRef<Insets>({ t: 0, r: 0, b: 0, l: 0 });
   /** `covers` of the last layout, for the words of the canvas: none stands under the header or the plate (#5149) */
   const [clear, setClear] = useState<Insets>();
+  /** the top of the row over the toolbar, px: what is under it is not seen */
+  const [rowY, setRowY] = useState(0);
   /** the free space of the canvas: what lies over it (the header, the toolbar, the chips) and the room for the labels */
   const freeInsets = useCallback((): Insets => {
     const c = coverRef.current;
@@ -721,12 +725,9 @@ function DrawCanvas() {
   const snapIn = (): Tol => { const w = SNAP_PX / (cur.current.view?.k ?? 1); return overPhoto.current ? { in: w, deg: SNAP_PHOTO_DEG, ray: w / 2 } : w; };
   /** …of a line being drawn: as narrow across as a pulled end's, however long the line */
   const snapDeg = (a: P, b: P) => (overPhoto.current ? Math.min(SNAP_PHOTO_DEG, (Math.asin(Math.min(1, SNAP_PX / 2 / Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]) * (cur.current.view?.k ?? 1)))) * 180) / Math.PI) : undefined);
-  /** #3557: the picture waits for its ruler — the next line, whatever the tool, is the ruler (usePlanRuler.tsx) */
-  const ruler = useRef<Pick<ReturnType<typeof usePlanRuler>, "waits" | "ready" | "touch" | "press" | "shown">>({ waits: false, ready: false, touch: () => {}, press: () => {}, shown: null });
+  /** #3557: the picture waits for its ruler — its two points are put by the aim, whatever the tool (usePlanRuler.tsx) */
+  const ruler = useRef<Pick<ReturnType<typeof usePlanRuler>, "waits" | "press" | "shown">>({ waits: false, press: () => {}, shown: null });
   const holdSaid = useRef(false); // «подержите его полсекунды» was said on this opening
-  const rulerHeld = useRef<boolean | null>(null); // a finger puts a point of the ruler; true — it stood still first
-  /** the glass beside the finger — only while it puts a point of the ruler (#5546, the founder 30.12: «при перетаскивании downspout появляется увеличительное стекло… это не надо») */
-  const finger = (e: { pointerType?: PointerType }, at: [number, number]) => { if (rulerHeld.current !== null && e.pointerType !== PointerType.MOUSE) loupe.current?.show(at); };
   const handAt = useRef<[number, number] | null>(null); // where a finger (not a mouse: it covers nothing) is on the canvas
   const ofPhoto = (id: string) => !!cur.current.drawing.runs.find((x) => x.id === id)?.ph;
   const plan = (x: number, y: number): P => (cur.current.view ? toPlan(cur.current.view, [x, y]) : [0, 0]);
@@ -830,12 +831,8 @@ function DrawCanvas() {
       setLifted(null);
       clearHold();
       if (!ruler.current.waits) holdTimer.current = setTimeout(liftAtHold, motion.longPressMs);
-      else if (ruler.current.ready) { rulerHeld.current = false; ruler.current.touch("down", plan(...pt(e)), false); finger(e, pt(e)); }
     },
     onFinalize: (e) => {
-      loupe.current?.show(null);
-      // let go without moving — the point stays there; a second finger came — it was a zoom, no point
-      if (rulerHeld.current !== null) { rulerHeld.current = null; ruler.current.touch(e.numberOfPointers > 1 ? "cancel" : "up", plan(...downAt.current), false); }
       setTouching(false);
       fingerDown.current = false;
       if (e.numberOfPointers > 1 && hold.current === "lifted" && !dragRef.current) haptics.warning(); // picked up and not moved yet: the second finger puts it back
@@ -847,8 +844,7 @@ function DrawCanvas() {
       if (aiming.current || jointNow.current) hushNow.current();
       clearHold(); // moved: before the hold it is drawing as ever; after it the pick-up was made already
       lineSnap.current = null;
-      if (rulerHeld.current !== null) rulerHeld.current = Date.now() - downTime.current >= motion.longPressMs;
-      if (ruler.current.waits) return;
+      if (ruler.current.waits && !aiming.current) return;
       const { drawing: d, tool: tl } = cur.current;
       // nothing here is the finger's to move: the drawing goes under it (#5521)
       const goUnder = () => {
@@ -943,8 +939,6 @@ function DrawCanvas() {
         return canvas.mouse.drag(e.absoluteX - x, e.absoluteY - y);
       }
       if (handAt.current) handAt.current = pt(e);
-      finger(e, pt(e));
-      if (rulerHeld.current !== null) return ruler.current.touch("move", plan(...pt(e)), rulerHeld.current);
       const g = dragRef.current;
       if (!g) return;
       const p = plan(...pt(e));
@@ -1056,12 +1050,6 @@ function DrawCanvas() {
         panAt.current = null;
         return canvas.mouse.dragEnd();
       }
-      if (rulerHeld.current !== null) {
-        const held = rulerHeld.current;
-        rulerHeld.current = null;
-        liftTap.current = true;
-        return ruler.current.touch(e.canceled ? "cancel" : "up", plan(...pt(e)), held);
-      }
       if (!g) return;
       // the final point is the lift itself; a cancelled stroke (a second finger came) keeps nothing
       const d = cur.current.drawing;
@@ -1125,7 +1113,7 @@ function DrawCanvas() {
       liftTap.current = false;
     },
     onActivate: (e) => {
-      if (ruler.current.waits) return;
+      if (ruler.current.waits && !aiming.current) return;
       if (panned.current) { panned.current = false; return; } // the lift of the finger that moved the drawing
       if (liftTap.current && jointHeld.current) return; // …or pulled the joint: it, or the corner it is now, is the picked one
       dropSheetTimer(); // a tap after a downspout was put: its sheet does not open over what the tap does
@@ -1139,7 +1127,7 @@ function DrawCanvas() {
       // (a label is level on the SCREEN: the finger is measured from its centre turned with the layer, #4246)
       const th = live.r.value;
       const labelAt = () => sceneRef.current?.labels.find((l) => { const q = th ? toOuter(th, l.x, l.y, ex, ey) : { x: ex, y: ey }; return Math.abs(q.x - l.x) <= l.w / 2 && Math.abs(q.y - l.y) <= l.h / 2; });
-      if (tl === "view") {
+      if (tl === "view" && !aiming.current) {
         // «Смотреть» (#5546): a tap picks, opens and changes nothing — on a part it says how to change it; two on the empty place — the whole drawing
         tapped1.current = null;
         const on = !!under([ex, ey]) || !!labelAt();
@@ -1152,7 +1140,7 @@ function DrawCanvas() {
       if (aiming.current) {
         // the corner brought right under the aim: a short slow way of the finger moves the sheet by as much; only a touch that stood is «bring this place here»
         const d = [e.absoluteX - downAbs.current[0], e.absoluteY - downAbs.current[1]] as const, way = Math.hypot(d[0], d[1]);
-        if (way >= NUDGE_PX || (way >= NUDGE_PX / 3 && Date.now() - downTime.current >= motion.doubleTapMs && !under([ex, ey]) && !labelAt()) /* (a slow finger on a part picks it) */) {
+        if (way >= NUDGE_PX || (way >= NUDGE_PX / 3 && Date.now() - downTime.current >= motion.doubleTapMs && (ruler.current.waits || (!under([ex, ey]) && !labelAt()))) /* (a slow finger on a part picks it) */) {
           lastTap.current = null;
           touched.current = mine.current = true;
           canvas.mouse.drag(d[0], d[1]);
@@ -1328,17 +1316,25 @@ function DrawCanvas() {
       at: planAt,
       withDs: autoDs && canSave ? (d, prev) => followHouse(cur.current.drawing, commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() })) : null,
       storedDs: () => (m ? drawingOf(gutterData(storeRef.current.db), m.id).downspouts : []),
-      view, setView, size, turn: turnRad, touched,
+      view, setView, size, turn: turnRad, touched, clear, half: flat, busy: () => fingerDown.current,
     },
   });
-  ruler.current = planRuler;
   /** the picture is seen: always while its ruler is to be drawn */
   // a photo that waits for its ruler has no feet yet: nothing to look at in volume, and the ruler is put on the plan — it stays there after
   useEffect(() => { if (planRuler.waits) setWant3(false); }, [planRuler.waits]);
   const planOn = showPlan || planRuler.waits;
   const planShown = planOn && !!planU?.scale; // the photo lies under the drawing: no words over it but the step's own line (founder 25.12) and, once an opening, how a part is opened and moved (#5546)
-  const rulerNow = planOn ? planRuler.shown : null;
-  const rulerSaid = useMemo(() => (rulerNow && rulerNow.lengthIn !== null && !planRuler.asking ? { a: rulerNow.a, b: rulerNow.b, text: t("mod.gutters.plan.ruler.tag", { len: rulerLen(t, rulerNow.lengthIn, rulerUnit(planKept) ?? ch.lenFormat) }), edit: canSave } : undefined), [planKept, planOn, t, ch.lenFormat, planRuler.asking]); // eslint-disable-line react-hooks/exhaustive-deps -- the ruler is the plan's
+  const rulerAll = planOn ? planRuler.shown : null;
+  // gone under the row and the toolbar, only an edge of it was seen between them (#5523): it is not drawn till it is back in the free part
+  const rulerOut = !!rulerAll && !planRuler.open && !!view && !!clear && size.w > 0 && (() => {
+    const q = [rulerAll.a, rulerAll.b].map((p) => { const s = toScreen(view, p); return toOuter(turnRad, size.w / 2, size.h / 2, s[0], s[1]); }), x = q.map((e) => e.x), y = q.map((e) => e.y);
+    // (the row is there with the aim, or over a pick; the pencil alone has none)
+    const low = rowY + (tool !== "view" && (way === "aim" || selected || pickedCorner) ? 0 : sizes.hitMin + space[2]);
+    return (rowY > 0 && Math.min(...y) > low - space[4]) || Math.max(...x) < clear.l || Math.min(...x) > size.w - clear.r;
+  })();
+  const rulerNow = rulerOut ? null : rulerAll;
+  ruler.current = { ...planRuler, shown: rulerNow }; // what is not drawn is not pressed
+  const rulerSaid = useMemo(() => (rulerNow && rulerNow.lengthIn !== null && !planRuler.asking ? { a: rulerNow.a, b: rulerNow.b, text: t("mod.gutters.plan.ruler.tag", { len: rulerLen(t, rulerNow.lengthIn, rulerUnit(planKept) ?? ch.lenFormat) }), edit: canSave } : undefined), [planKept, planOn, rulerOut, t, ch.lenFormat, planRuler.asking]); // eslint-disable-line react-hooks/exhaustive-deps -- the ruler is the plan's
   /** a gutter's length in words: «≈» while it is read off the photo (#3557) */
   const lenWord = (r: DrawnRun) => `${r.byPhoto ? ABOUT : ""}${fmtLen(runLengthIn(r), ch.lenFormat)}`;
 
@@ -2631,7 +2627,9 @@ function DrawCanvas() {
   const partRow = canDelete && calm && tool !== "view";
   /** #5523: the aim stands on the sheet: «Gutter» or «Downspout» by points. Its button is in the same row, while nothing is picked */
   const aimHere = way === "aim" && tool !== "view" && !on3 && !planRuler.waits && !waitRead && size.w > 0;
-  aiming.current = aimHere;
+  /** …and over a photo that waits for its ruler: the same aim puts the ruler's two points (вопрос 50) */
+  const rulerHere = planRuler.aiming && canSave && size.w > 0 && !dimOpen; // («Фото под чертежом» open: one panel at a time)
+  aiming.current = aimHere || rulerHere;
   const aimRow = aimHere && calm && !partRow && !quickRun;
   const acts = partRow || aimRow;
   // (its height is known, so what is measured is told without it in the very same layout: «Весь рисунок» never flashes as it comes)
@@ -2648,30 +2646,35 @@ function DrawCanvas() {
   const overRow = wide && level && !beside ? sizes.hitMin + space[2] : 0;
   // (a phone: the compass stands over the toolbar while the view is turned — the turned drawing is kept clear of it too)
   const turnH = wide ? (level && lay.current.tbW > 0 ? sizes.hitMin + overRow : 0) : !flat && place === "bottom" && (normAngle(turnRad) || 0) !== 0 ? component.button.phone + space[2] : 0;
+  /** over a photo the sheet is kept clear of the row too: it is always there with the aim, and the photo's lower edge — where a map's scale bar is — would stand under it (#5523) */
+  // (820 / 1280: the line of the round buttons is kept clear already, and the row stands on it or under it)
+  const photoRow = planShown && canSave && !planRuler.waits && !(wide && turnH) ? sizes.hitMin + space[2] : 0;
   const covers = useMemo((): Insets => {
     const L = lay.current;
     const H = size.h;
     if (!H || L.colY < 0) return { t: L.header, r: 0, b: 0, l: 0 };
     if (side) {
       const w = L.tbW + space[3];
-      return { t: L.header, b: Math.max(0, H - (L.colY + Math.max(L.sumY, 0))), l: at === "left" ? w + ins.left : 0, r: at === "right" ? w + ins.right : 0 };
+      return { t: L.header, b: Math.max(0, H - (L.colY + Math.max(L.sumY, 0))) + photoRow, l: at === "left" ? w + ins.left : 0, r: at === "right" ? w + ins.right : 0 };
     }
-    return { t: L.header, b: Math.max(0, H - L.colY) + turnH, l: 0, r: 0 };
-  }, [layN, size.h, at, side, ins.left, ins.right, turnH]);
+    return { t: L.header, b: Math.max(0, H - L.colY) + turnH + photoRow, l: 0, r: 0 };
+  }, [layN, size.h, at, side, ins.left, ins.right, turnH, photoRow]);
   coverRef.current = covers;
   useEffect(() => setClear(covers), [covers]);
   /** where the aim stands: in the middle, `aimY` down the sheet's free part — between the header and the row over the toolbar. By what is always there, not by what comes and
    *  goes (the figures, a banner, the row): the aim never jumps */
-  const aimAt = useMemo((): [number, number] => {
+  const [aimX, aimY, rowTop] = useMemo((): [number, number, number] => {
     const bar = plateBox(STORY_CELL_FALLBACK, undefined, wide).row.h + space[3], under = side || (at === "top" && !flat) ? space[3] : bar;
     const top = ins.top + space[2] + sizes.hitMin + space[3] + (at === "top" && !flat ? bar : 0), bottom = size.h - ins.bottom - under - sizes.hitMin - space[2];
-    return [Math.round((covers.l + size.w - covers.r) / 2), Math.round(top + Math.max(0, bottom - top) * dt.aimY)];
+    return [Math.round((covers.l + size.w - covers.r) / 2), Math.round(top + Math.max(0, bottom - top) * dt.aimY), bottom];
   }, [covers.l, covers.r, size.w, size.h, ins.top, ins.bottom, side, at, flat, wide]);
+  const aimAt = useMemo((): [number, number] => [aimX, aimY], [aimX, aimY]);
+  useEffect(() => setRowY(rowTop), [rowTop]);
   useEffect(() => {
-    live.aimOn.value = aimHere ? 1 : 0;
+    live.aimOn.value = aimHere || rulerHere ? 1 : 0;
     live.ax.value = aimAt[0];
     live.ay.value = aimAt[1];
-  }, [aimHere, aimAt, live]);
+  }, [aimHere, rulerHere, aimAt, live]);
   // the sheet goes by itself, a little: to what the aim is held by, to the place tapped, to the line's end
   const glide = useRef<number | null>(null);
   const quietSettle = useRef(false);
@@ -2720,6 +2723,7 @@ function DrawCanvas() {
   }));
   /** a tap while the aim is on: a part under the finger is picked as ever (false); the sheet's empty place, or an end while a line is led, comes under the aim */
   aimTap.current = (h, onLabel, p) => {
+    if (planRuler.waits) return rulerTap(p), true;
     const d = cur.current.drawing, end = h?.kind === "end" ? h : null;
     const toEnd = !!end && !!penNow(d, penRef.current) && endsFree(d, end);
     if (cur.current.tool === "ds" ? h?.kind === "ds" : (h && !toEnd) || onLabel) return hushNow.current(), false;
@@ -2734,6 +2738,35 @@ function DrawCanvas() {
     if (v.act.do === "fit") { stopGlide.current(); haptics.light(); setView(fit(d, cur.current.size, normAngle(live.r.value) || 0)); }
     else glideTo(end ? (d.runs.find((x) => x.id === end.id)![end.end ? "b" : "a"]) : p, motion.durBase, true);
     return true;
+  };
+  /** the photo's ruler by the aim (вопрос 50): what of the plan is under it now */
+  const rulerAt = useRef<{ p: P; px: number } | null>(null);
+  const onRulerAim = (x: Aimed & { p: P }) => { aimed.current = x; rulerAt.current = x; };
+  const putRuler = () => {
+    const now = rulerAt.current;
+    if (!now) return;
+    stopGlide.current();
+    const r = planRuler.put(now.p, now.px);
+    if (r !== "close" && r !== "off") return haptics.medium();
+    haptics.warning();
+    sayFor(t(r === "off" ? "mod.gutters.plan.ruler.off" : "mod.gutters.plan.ruler.closeAim"), motion.toastInfoMs);
+  };
+  /** the end of a found bar comes near under the aim: the photo this wide on the screen, its marks are told apart by eye */
+  const holdEnd = (i: 0 | 1) => {
+    const c = planRuler.check, p = c?.[i ? "b" : "a"], L = c ? Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]) : 0;
+    if (!p || !(L > 0) || !view) return;
+    planRuler.hold(i);
+    touched.current = true;
+    const k = Math.max(view.k, BAR_NEAR_PX / L), q = toInner(normAngle(live.r.value) || 0, size.w / 2, size.h / 2, aimAt[0], aimAt[1]);
+    setView({ k, ox: q.x - p[0] * k, oy: q.y + p[1] * k });
+  };
+  /** a tap over the photo: a place comes under the aim; the first point — it is taken up again; an end of a found bar — it is put right */
+  const rulerTap = (p: P) => {
+    const near = (q: P) => { const on = aimed.current?.on, a = on?.(q), b = on?.(p); return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) <= sizes.hitMin / 2; };
+    const { check, held } = planRuler, one = check ? null : planRuler.stands;
+    if (check && held === null) return near(check.a) ? holdEnd(0) : near(check.b) ? holdEnd(1) : undefined;
+    if (one && near(one)) { planRuler.lift(); return glideTo(one, motion.durBase, true); }
+    glideTo(p, motion.durBase, true);
   };
   // its length typed, the line's end may be elsewhere
   const typing = useRef(false);
@@ -3016,7 +3049,7 @@ function DrawCanvas() {
     : tool === "ds" ? (hint === "ds" && !onTarget ? t("mod.gutters.trace.hint.ds") : null)
     : drawing.runs.length ? null
     : t(`mod.gutters.trace.hint.${pen ? "next" : "first"}${planShown ? "Photo" : ""}`);
-  const hintText = aimHint ? aimHint : aimHere && hint === "ds" ? null : planRuler.waits ? t(planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && (!planShown || hint === "move" || hint === "aim" || hint === "hold" || hint === "view") ? t(`mod.gutters.draw.hint.${hint === "view" && closed ? "viewClosed" : hint === "aim" && wide ? "aimWide" : hint}`)
+  const hintText = aimHint ? aimHint : aimHere && hint === "ds" ? null : planRuler.check && planRuler.held === null ? null : planRuler.waits ? t(planRuler.held !== null ? "mod.gutters.plan.check.move" : planRuler.second ? "mod.gutters.plan.ruler.hint2" : planRuler.ready ? "mod.gutters.plan.ruler.hint" : store.online ? "mod.gutters.plan.loading" : "mod.gutters.plan.loadingOffline") : traced(planU) && !drawing.runs.length ? t("mod.gutters.plan.ruler.next") : hint && (!planShown || hint === "move" || hint === "aim" || hint === "hold" || hint === "view") ? t(`mod.gutters.draw.hint.${hint === "view" && closed ? "viewClosed" : hint === "aim" && wide ? "aimWide" : hint}`)
     // an empty drawing with «Gutter» on: how the first line is drawn, until it is there
     : tool === "line" && !drawing.runs.length && !planU && !flat ? t(fine ? "mod.gutters.draw.hint.lineMouse" : "mod.gutters.draw.hint.line") : null;
   // a chain short of downspouts (#1570, founder 14.11: «удалил водосток — пусть пишет, что не хватает»): a warning while it lasts, with «Поставить водосток»
@@ -3152,7 +3185,7 @@ function DrawCanvas() {
   const gBo = gB ? outerPt(gB) : null;
   // no line and no plan yet: «Обвести по фото» stands beside «Как рисовать» — the row of «⋯», the same step (#3557)
   const planStart = canSave && m && !planU?.scale ? <PlanStart onPress={() => onWho("plan")} /> : undefined;
-  const rulerSeen = planRuler.aim ?? (planNode ? rulerNow : null);
+  const rulerSeen = planNode ? rulerNow : null;
   const pipe3 = on3 ? Math.round(pipeFeet(settledParts, rules.over.dsPerStory === false)) : 0;
 
   return (
@@ -3175,7 +3208,7 @@ function DrawCanvas() {
         >
           <GestureDetector gesture={fingers}>
             <View style={{ width: size.w, height: size.h }} testID="draw-surface">
-              {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={rulerSeen.b && toScreen(view, rulerSeen.b)} aim={!!planRuler.aim} red={planRuler.open} w={size.w} h={size.h} pad={pad} /> : null}
+              {rulerSeen && view ? <RulerLine a={toScreen(view, rulerSeen.a)} b={toScreen(view, rulerSeen.b)} red={planRuler.open} w={size.w} h={size.h} pad={pad} /> : null}
               {scene ? <SvgPainter overPhoto={!!planNode} scene={scene} w={size.w} h={size.h} pad={pad} turnDeg={-labelTurnDeg(turnRad)} testID="draw-svg" /> : null}
               {joint && view ? (() => {
                 // the joint «Добавить угол» put in a gutter: the same ring as round a picked corner
@@ -3204,6 +3237,7 @@ function DrawCanvas() {
           onType={aimRow ? typeSide : undefined}
         />
       ) : null}
+      {rulerHere && view ? <RulerAim live={live} size={size} at={aimAt} from={planRuler.stands} ends={planRuler.held === null ? planRuler.check : null} onAim={onRulerAim} /> : null}
       {/* the house in volume (#5149): over the canvas, under the header; the column on the right stays */}
       {on3 ? (
         <HouseView
@@ -3371,7 +3405,7 @@ function DrawCanvas() {
         <View testID="draw-hint" pointerEvents="none" style={{ position: "absolute", top: covers.t + space[2], left: (at === "left" && side ? covers.l : ins.left) + space[3], right: ins.right + space[3] + panelSide, alignItems: "flex-start" }}>
           <View testID={plateWords ? "plate-say" : undefined} accessibilityLiveRegion="polite" style={{ paddingVertical: space[1], paddingHorizontal: space[2], borderRadius: radius.card, backgroundColor: c.ov, borderWidth: component.hairline, borderColor: c.bd }}>
             <T v="caption" w="semibold">{plateWords || hintText}</T>
-            {!plateWords && planRuler.ready && !planRuler.second ? <T v="caption" tone="mut">{t("mod.gutters.plan.ruler.eg")}</T> : null}
+            {!plateWords && planRuler.ready && !planRuler.second && !planRuler.check ? <T v="caption" tone="mut">{t("mod.gutters.plan.ruler.eg")}</T> : null}
           </View>
         </View>
       ) : null}
@@ -3444,6 +3478,17 @@ function DrawCanvas() {
           </View>
         ) : null}
         {dimOpen && planU && canSave ? <PhotoDim opacity={planDim} uri={planUri} seen={!!planNode && !planRuler.waits} onLive={setDimLive} onKeep={keepDim} onReplace={() => { setDimOpen(false); setDimSide(null); planSource.pick(); }} onRemove={planOff} onClose={() => { setDimOpen(false); setDimSide(null); }} /> : null}
+        {/* the photo's ruler: its points by the aim, or the ends of a found bar to be looked at (вопрос 50) */}
+        {rulerHere && planRuler.check && planRuler.held === null ? <RulerCheck {...planRuler.check} half={flat} of={loupeOf} onEnd={holdEnd} onSelf={planRuler.self} onYes={planRuler.yes} /> : rulerHere ? (
+          <AimRow
+            width={wide ? component.modalW : undefined}
+            word={t("mod.gutters.trace.point")}
+            widest={t("mod.gutters.trace.point")}
+            off={false}
+            onPoint={putRuler}
+            back={planRuler.held !== null ? { label: t("common.cancel"), onPress: () => void planRuler.back() } : planRuler.second ? { label: t("common.back"), onPress: () => { const p = planRuler.back(); if (p) glideTo(p, motion.durBase, true); } } : undefined}
+          />
+        ) : null}
         {/* what can be done with what is picked (#5523) */}
         {aimRow ? (
           <AimRow
@@ -3781,7 +3826,6 @@ function DrawCanvas() {
       </Sheet>
       {planSource.node}
       <Sheet visible={helpOpen} onClose={() => setHelpOpen(false)} title={help.q}><T v="body">{help.text}</T></Sheet>
-      {planNode ? <Loupe ref={loupe} {...loupeOf} /> : null}
       <Sheet visible={!wide && photoSheet && !!mPhotos} onClose={() => setPhotoSheet(false)}>
         {mPhotos}
       </Sheet>

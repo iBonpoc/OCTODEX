@@ -14,7 +14,7 @@ const { photoKit, KEY } = require("../photoKit.cjs");
 exports.askNew = true;
 
 exports.run = async (h) => {
-  const { p, tid, els, runs, waitFor, newCanvas, pickShot, where, stands, finger, enter } = photoKit(h);
+  const { rule, p, tid, els, runs, waitFor, newCanvas, pickShot, where, stands, finger, enter } = photoKit(h);
   await h.go("/company/modules/gutters");
   await enableGutters(p);
   await p.waitForFunction((k) => !!(JSON.parse(localStorage.getItem(k) || "null") || {}).db?.company?.modules?.gutters?.enabled, KEY, { timeout: 8000 });
@@ -22,7 +22,7 @@ exports.run = async (h) => {
   await newCanvas();
   await pickShot();
   await stands();
-  for (const at of [[50, 90], [190, 90]]) { const q = await where(...at); await finger([q[0], q[1] + 16], q); }
+  await rule([50, 90], [190, 90]);
   await enter("30");
   await stands();
 

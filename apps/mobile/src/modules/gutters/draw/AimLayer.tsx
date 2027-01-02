@@ -32,6 +32,28 @@ const path = (...p: Pt[]) => p.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).j
 const unit = (a: Pt, b: Pt): Pt => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
 const go = (a: Pt, u: Pt, n: number): Pt => [a[0] + u[0] * n, a[1] + u[1] * n];
 
+/** the view as it is on the screen NOW, under the finger too: only the layer of the aim is drawn again at every step, not the drawing */
+export function useLiveView(live: Live) {
+  const read = () => ({ k: live.vk.value, ox: live.vox.value, oy: live.voy.value, S: live.s.value, Tx: live.tx.value, Ty: live.ty.value, r: live.r.value });
+  const [v, setV] = useState(read);
+  useAnimatedReaction(
+    () => [live.vk.value, live.vox.value, live.voy.value, live.s.value, live.tx.value, live.ty.value, live.r.value] as const,
+    ([k, ox, oy, S, Tx, Ty, r], was) => {
+      if (was && was[0] === k && was[1] === ox && was[2] === oy && was[3] === S && was[4] === Tx && was[5] === Ty && was[6] === r) return;
+      scheduleOnRN(setV, { k, ox, oy, S, Tx, Ty, r });
+    },
+  );
+  return v;
+}
+/** what of the plan is under the aim `at`, the inches of one pixel, and where a point of the plan stands on the screen */
+export function underAim(v: ReturnType<typeof useLiveView>, size: { w: number; h: number }, at: Pt): { p: P; px: number; on: (p: P) => Pt } | null {
+  if (!(v.k > 0)) return null;
+  const view: PlanView = { k: v.k, ox: v.ox, oy: v.oy }, cx = size.w / 2, cy = size.h / 2;
+  const on = (p: P): Pt => { const s = toScreen(view, p), o = toOuter(v.r, cx, cy, s[0] * v.S + v.Tx, s[1] * v.S + v.Ty); return [o.x, o.y]; };
+  const q = toInner(v.r, cx, cy, at[0], at[1]);
+  return { p: toPlan(view, [(q.x - v.Tx) / v.S, (q.y - v.Ty) / v.S]), px: 1 / (v.k * v.S), on };
+}
+
 export function AimLayer({ live, size, at, drawing, tool, pen, story, photo, rest, fmt, onAim, onType, down }: {
   live: Live;
   size: { w: number; h: number };
@@ -51,21 +73,12 @@ export function AimLayer({ live, size, at, drawing, tool, pen, story, photo, res
   down: { current: boolean };
 }) {
   const { c } = useTheme();
-  const read = () => ({ k: live.vk.value, ox: live.vox.value, oy: live.voy.value, S: live.s.value, Tx: live.tx.value, Ty: live.ty.value, r: live.r.value });
-  const [v, setV] = useState(read);
-  useAnimatedReaction(
-    () => [live.vk.value, live.vox.value, live.voy.value, live.s.value, live.tx.value, live.ty.value, live.r.value] as const,
-    ([k, ox, oy, S, Tx, Ty, r], was) => {
-      if (was && was[0] === k && was[1] === ox && was[2] === oy && was[3] === S && was[4] === Tx && was[5] === Ty && was[6] === r) return;
-      scheduleOnRN(setV, { k, ox, oy, S, Tx, Ty, r });
-    },
-  );
+  const v = useLiveView(live);
   const [ax, ay] = at, cx = size.w / 2, cy = size.h / 2;
   const seen = useMemo(() => {
-    if (!(v.k > 0)) return null;
-    const view: PlanView = { k: v.k, ox: v.ox, oy: v.oy };
-    const on = (p: P): Pt => { const s = toScreen(view, p), o = toOuter(v.r, cx, cy, s[0] * v.S + v.Tx, s[1] * v.S + v.Ty); return [o.x, o.y]; };
-    const q = toInner(v.r, cx, cy, ax, ay), p = toPlan(view, [(q.x - v.Tx) / v.S, (q.y - v.Ty) / v.S]), px = 1 / (v.k * v.S);
+    const u = underAim(v, { w: 2 * cx, h: 2 * cy }, [ax, ay]);
+    if (!u) return null;
+    const { p, px, on } = u;
     if (rest.current) { const r = on(rest.current); if (Math.hypot(r[0] - ax, r[1] - ay) > sizes.hitMin / 2) rest.current = null; }
     return { aim: aimTarget(drawing, p, { tool, pen, story, px, photo, rest: rest.current }), px, on };
   }, [v, ax, ay, cx, cy, drawing, tool, pen, story, photo, rest]);

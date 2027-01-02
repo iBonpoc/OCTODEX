@@ -4,10 +4,10 @@ import { peekView, type Band } from "../canvas/sidePeek";
 import type { View } from "../canvas/scene";
 import type { P } from "../geometry";
 
-export function usePeek({ side, band, view, setView, size, turn, touched, free = false, near = false }: { side: { a: P; b: P } | null; band: Band | null; view: View | null; setView: (f: (v: View | null) => View | null) => void; size: { w: number; h: number }; turn: number; touched: MutableRefObject<boolean>; /** the canvas is used meanwhile: a view the person moved is theirs, it is not put back */ free?: boolean; /** the side is brought nearer too, not only in sight (`peekView`) */ near?: boolean }) {
+export function usePeek({ side, band, view, setView, size, turn, touched, free = false, near = false, pause = false }: { side: { a: P; b: P } | null; band: Band | null; view: View | null; setView: (f: (v: View | null) => View | null) => void; size: { w: number; h: number }; turn: number; touched: MutableRefObject<boolean>; /** the canvas is used meanwhile: a view the person moved is theirs, it is not put back */ free?: boolean; /** the side is brought nearer too, not only in sight (`peekView`) */ near?: boolean; /** the person moves the view meanwhile: it is let be, and brought to the side again after it */ pause?: boolean }) {
   const base = useRef<{ v: View; touched: boolean } | null>(null);
   const put = useRef<View | null>(null);
-  const key = side && band ? JSON.stringify([side, band, size, turn, near]) : null;
+  const key = side && band ? JSON.stringify([side, band, size, turn, near, pause]) : null;
   useEffect(() => {
     if (!side) {
       const b = base.current;
@@ -16,7 +16,7 @@ export function usePeek({ side, band, view, setView, size, turn, touched, free =
       if (b && mine) { touched.current = b.touched; setView(() => ({ ...b.v })); }
       return;
     }
-    if (!band || !view || size.w <= 0) return;
+    if (pause || !band || !view || size.w <= 0) return;
     base.current ??= { v: view, touched: touched.current };
     touched.current = true; // the canvas does not fit itself under the window
     const next = peekView(base.current.v, side, band, size, turn, near);

@@ -1,8 +1,7 @@
 /**
  * e2e 3563 — «Обвести по фото» with fingers, from the crop to the first wall, and a photo that does not go through (#3557, founder 25.12). Every view.
  * - the crop: the frame is round the whole photo at once; a side pulled — only that part is kept, straight and not stretched; «Отмена» leaves nothing;
- * - the points: «Коснитесь первого конца» → «Коснитесь второго конца» → the length; no line before a touch; the finger down moves its point, the loupe
- *   beside it, on the other side at the screen's edge, gone at the lift; two fingers put no point; a mouse has no loupe;
+ * - the points (#5523): a finger moves the photo under the aim that stands, two zoom — none of them puts a point, no loupe; the button puts both → the length;
  * - «9 м» is entered in metres: the ruler says so, the walls after it are in feet;
  * - «Готово» pressed and Esc («Назад») while the photo is being cut: the crop stays till the photo is on the canvas (review of #5363 №5);
  * - a wall under a finger: the loupe shows its end (#5546; e2e 5546); how a part is moved is said over the photo too, once; «⋯ → Убрать фото» → «Обвести по фото» is in sight again at once;
@@ -17,7 +16,7 @@ const { photoKit, KEY } = require("../photoKit.cjs");
 exports.askNew = true;
 
 exports.run = async (h) => {
-  const { p, tid, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, where, stands, finger, win, stillWin, winGone, labels, menu } = photoKit(h);
+  const { p, tid, g, els, runs, len, waitFor, newCanvas, choose, crop, pickShot, where, stands, finger, bring, win, stillWin, winGone, labels, menu } = photoKit(h);
   const mid = () => new URL(p.url()).searchParams.get("m");
   const row = async () => (await g()).measurements.find((m) => m.id === mid());
   const hint = async () => (await tid("draw-hint").innerText()).trim().split(/\n+/)[0];
@@ -50,13 +49,10 @@ exports.run = async (h) => {
   h.expect(near(kw / kh, left.w / left.h, 0.02), `only that part is kept: ${kw}×${kh}`);
   await stands();
 
-  // two points
-  h.expect((await hint()) === "Коснитесь первого конца" && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "asked for the first point; no line before a touch");
+  // two points, by the aim that stands (#5523, вопрос 50)
+  h.expect((await hint()) === "Двигайте фото: первый конец — под прицел" && (await p.getByTestId("draw-ruler").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0, "asked for the first point; no line before it");
   h.expect((await strong()) === 1, "the photo is as it is while the points are put");
   await h.shot("2-first");
-  const A = await where(50, 90), S = await p.getByTestId("draw-surface").boundingBox();
-  const loupe = async () => { const b = await tid("draw-loupe").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2, b.width / 2]; };
-  const aside = async (at) => { await tid("draw-loupe").waitFor({ timeout: 5000 }); const [x, y, r] = await loupe(); h.expect(Math.hypot(x - at[0], y - at[1]) > r + 20 && x - r >= S.x - 1 && x + r <= S.x + S.width + 1 && y - r >= S.y - 1, `the loupe is beside the finger, whole on the screen: ${[x, y, r]} of ${at}`); };
   /** the aim (founder 25.12.2026: bright red, a dot right on the point): red ring, cross and dot, the dot in the middle of `inside`'s mark; where it is */
   const aim = async (inside) => {
     const { colors, at } = await inside.evaluate((el) => {
@@ -69,22 +65,32 @@ exports.run = async (h) => {
   };
   // the last step of the finger is drawn a frame after it is sent: the mark is read once it has come to it (one step back is 1.86 px, more than the 1.5)
   const onPoint = async (mark, q0, what) => { let at, q; await waitFor(async () => { q = typeof q0 === "function" ? await q0() : q0; at = await aim(mark); return Math.hypot(at[0] - q[0], at[1] - q[1]) < 1.5; }, `${what}: the dot is right on the point`); };
-  // two fingers: a zoom, no point
+  const sight = tid("draw-ruler-aim").getByTestId("draw-sight");
+  const eye = async () => { const b = await sight.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // two fingers: a zoom about the aim, no point; one finger: the photo goes with it, no point and no loupe
   const cdp = await p.context().newCDPSession(p);
+  const A = await where(50, 90), E0 = await eye();
   const two = (type, d) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: d === null ? [] : [{ x: A[0] - d, y: A[1] + 60, id: 1 }, { x: A[0] + 40 + d, y: A[1] + 60, id: 2 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: A[0] - 4, y: A[1] + 60, id: 1 }] });
   await two("touchStart", 4);
   await two("touchMove", 6);
   await two("touchMove", 4);
   await two("touchEnd", null);
-  await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && (await p.getByTestId("draw-aim-a").count()) === 0 && (await hint()) === "Коснитесь первого конца", "two fingers put no point");
   await stands();
-  const [A1, B1] = [await where(50, 90), await where(190, 90)];
-  await finger([A1[0] + 14, A1[1] + 22], A1, async () => { await aside(A1); h.expect((await p.getByTestId("draw-ruler").count()) === 0, "one point — no line"); await onPoint(tid("draw-aim-a"), A1, "under the finger"); await onPoint(tid("draw-loupe"), loupe, "in the loupe"); await h.shot("3-first-loupe"); });
-  await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && (await hint()) === "Коснитесь второго конца", "let go: the loupe is gone, the second is asked");
+  const w0 = await where(50, 90);
+  await finger([E0[0] + 60, E0[1] + 120], [E0[0] + 20, E0[1] + 170], async () => h.expect((await p.getByTestId("draw-loupe").count()) === 0, "nothing is under the finger: no loupe"));
+  await stands();
+  const w1 = await where(50, 90);
+  h.expect(near(w1[0] - w0[0], -40, 3) && near(w1[1] - w0[1], 50, 3), `the photo goes by the finger's way: ${[w0, w1]}`);
+  h.expect((await p.getByTestId("draw-aim-a").count()) === 0 && (await hint()) === "Двигайте фото: первый конец — под прицел", "fingers put no point");
+  await bring(50, 90);
+  await onPoint(sight, eye, "the aim");
+  await tid("draw-point").click();
+  await waitFor(async () => (await hint()) === "Теперь второй конец — под прицел", "the second is asked");
   h.expect((await tid("quick-length").count()) === 0, "no window yet");
+  await bring(190, 90);
   await h.shot("4-second");
-  await finger([B1[0] - 14, B1[1] + 22], B1, async () => { await aside(B1); h.expect((await p.getByTestId("draw-ruler").count()) === 1, "the line follows the finger"); });
+  await tid("draw-point").click();
   await win();
   await stillWin();
   h.expect((await p.getByTestId("draw-hint").count()) === 0, "the steps are over");
@@ -94,6 +100,19 @@ exports.run = async (h) => {
     h.expect(z.width >= 44 && z.height >= 44, `the end ${end} is taken by a finger: ${z.width}×${z.height}`);
     await onPoint(tid(`plan-ruler-end-${end}`), q, `the end ${end}`);
   }
+
+  // an end under a finger: the loupe beside it, whole on the screen, its sight on the point; gone at the lift
+  const endB = async () => { const z = await tid("plan-ruler-end-b").boundingBox(); return [z.x + z.width / 2, z.y + z.height / 2]; };
+  const b0 = await endB(), S = await p.getByTestId("draw-surface").boundingBox();
+  await finger(b0, [b0[0] - 30, b0[1]], async () => {
+    await tid("draw-loupe").waitFor({ timeout: 5000 });
+    const b = await tid("draw-loupe").boundingBox(), r = b.width / 2, x = b.x + r, y = b.y + r;
+    h.expect(Math.hypot(x - b0[0] + 30, y - b0[1]) > r + 20 && b.x >= S.x - 1 && b.x + b.width <= S.x + S.width + 1 && b.y >= S.y - 1, `the loupe is beside the finger, whole on the screen: ${[x, y, r]} of ${b0}`);
+    await h.shot("3-end-loupe");
+  });
+  await waitFor(async () => (await p.getByTestId("draw-loupe").count()) === 0 && Math.abs((await endB())[0] - b0[0] + 30) < 3, "let go: the loupe is gone, the end is there");
+  await finger(await endB(), b0);
+  await waitFor(async () => Math.abs((await endB())[0] - b0[0]) < 3, "and back");
 
   // «9 м»
   await tid("quick-length-unit").click();
@@ -196,7 +215,7 @@ exports.run = async (h) => {
   await choose(start, { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: big });
   await crop();
   await waitFor(async () => (await p.getByTestId("draw-plan").count()) === 1 && (await kept())[0] === 2048, "12 MP: on the canvas, 2048 px wide");
-  h.expect((await hint()) === "Коснитесь первого конца", "and ready for its points");
+  h.expect((await hint()) === "Двигайте фото: первый конец — под прицел", "and ready for its points");
   await h.shot("7-big");
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
