@@ -80,7 +80,7 @@ async function grow(page) {
   }
 }
 
-const SKIP = /^(Назад|‹)/;
+const SKIP = /^(Назад|‹|Закрыть$|Главная$|Gutters$|Клиенты$|Деньги$|Лиды$|Календарь$)/; // шапка «назад», «×» окна, нижнее меню приложения — одинаковы везде
 const key = (p) => `${p.role}|${p.name}|${p.n}`;
 const calm = async (page) => { await settle(page, { quietMs: 200, maxMs: 2500 }).catch(() => {}); await page.waitForTimeout(350); };
 
@@ -154,11 +154,12 @@ async function main() {
             rows.push({ trail: t.trail, ...r });
             const same = r.url.split("?")[0] === href.split("?")[0];
             // глубже: только то, что осталось на этой карточке (вкладка, окно, меню, раскрытие)
-            if (same && !r.chooser && r.after.press.some((p) => !t.known.has(key(p)))) next.push({ trail: t.trail, r, known: r.after.kind === "экран" ? t.known : new Set(r.after.kind === r.before.kind && r.after.title === r.before.title ? t.known : []) });
+            if (same && !r.chooser && r.after.press.some((p) => !(r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : t.known).has(key(p)) && !SKIP.test(p.name))) next.push({ trail: t.trail, r, known: r.after.kind === "экран" ? new Set([...t.known, ...root.after.press.map(key)]) : new Set(r.after.kind === r.before.kind && r.after.title === r.before.title ? t.known : []) });
           } catch (e) { rows.push({ trail: t.trail, error: String(e.message).split("\n")[0] }); }
         }
       }));
       level = next;
+      fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify({ name, href, role: c.role || "director", rows }, null, 1));
       console.log(`${name}: глубина ${d}, нажато ${todo.length}, глубже ${next.length}`);
     }
     fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify({ name, href, role: c.role || "director", rows }, null, 1));
