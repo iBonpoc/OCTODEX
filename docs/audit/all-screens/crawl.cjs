@@ -26,7 +26,7 @@ const ROLE = opt("role", "director");
 const ROLE_RU = { director: "владелец", tech: "мастер", dispatcher: "офис" };
 const stateFile = (r) => path.join(OUT, r === "director" ? "state.json" : `state-${r}.json`);
 const STATE = stateFile(ROLE);
-const LIMIT = { depth: ROLE === "director" ? 9 : 6, states: ROLE === "director" ? 3000 : 900, bytes: 300e6, perRoute: 70, perGroup: 4 };
+const LIMIT = { depth: ROLE === "director" ? 9 : 6, states: ROLE === "director" ? 3000 : 900, bytes: 300e6, perRoute: ROLE === "director" ? 70 : 25, perGroup: 4 };
 const W = 390, H = 844;
 
 const ROOTS = [
@@ -319,6 +319,8 @@ async function crawl() {
         continue;
       }
       if (hist) hist.n++;
+      // у ролей глубже обход идёт только по новым адресам: повторные варианты одного экрана отбрасываются
+      if (OWNER && task.from && S.states.filter((x) => x.route === S.states[task.from - 1].route).length > LIMIT.perRoute) continue;
       running.set(wi, task);
       const f = task.ck ? S.found[task.ck] : null;
       const row = { from: task.from, what: task.path.length ? task.path[task.path.length - 1].name.slice(0, 90) || task.path[task.path.length - 1].tid : task.root, tid: task.path.at(-1)?.tid || "", depth: task.path.length, to: "", result: "", section: task.section };
@@ -445,8 +447,10 @@ function diffOf(st) {
   if (!p) return "такого экрана или окна у владельца не снято";
   const keys = new Set(st.els.map(([t, n]) => labelOf(t, n)));
   const say = (k) => k.split("|")[1] || k.split("|")[0];
-  const miss = [...p.inter].filter((k) => !keys.has(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
-  const extra = [...keys].filter((k) => !p.union.has(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
+  // карточки-записи (имена, суммы, даты) — это данные роли, а не вид: в отличия не идут
+  const data = (k) => (say(k).match(/N|#/g) || []).length > 2 || /-row(-|\|)/.test(k);
+  const miss = [...p.inter].filter((k) => !keys.has(k) && !data(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
+  const extra = [...keys].filter((k) => !p.union.has(k) && !data(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
   return [miss.length ? `нет: ${miss.slice(0, 12).join(", ")}` : "", extra.length ? `только у роли: ${extra.slice(0, 12).join(", ")}` : ""].filter(Boolean).join("; ");
 }
 

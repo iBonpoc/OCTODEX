@@ -4289,3 +4289,222 @@
 владелец,2103,/triage · Отложить до дня,"День, сб, 6 февр.",triage-pick-date-row-button,2134,/triage · февраль 2027 г.,новое состояние,2134.png,8,glavnaya,
 владелец,2104,/triage · Отложить до дня,"День, вс, 7 февр.",triage-pick-date-row-button,2135,/triage · февраль 2027 г.,новое состояние,2135.png,8,glavnaya,
 владелец,2106,/purchase-order/:id · Circuit breaker 20A,Заказать,mat-choice-order,2136,/purchase-order/:id · Circuit breaker 20A,новое состояние,2136.png,8,klienty,
+владелец,2111,/tasks · февраль 2027 г.,"Когда, Завтра 9:00",task-when-button,2039,/tasks · февраль 2027 г. > Сегодня 17:00 > Сегодня 17:00,уже снятое состояние,2039.png,8,zadachi,
+владелец,2114,/tasks · февраль 2027 г.,"Когда, Без срока",task-when-button,2039,/tasks · февраль 2027 г. > Сегодня 17:00 > Сегодня 17:00,уже снятое состояние,2039.png,8,zadachi,
+владелец,2115,/tasks · февраль 2027 г.,"В Календаре, Со временем",task-plan-mode-button,2040,/tasks · февраль 2027 г. > Без времени > Без времени,уже снятое состояние,2040.png,8,zadachi,
+владелец,2115,/tasks · февраль 2027 г.,Начало −30 мин,,2115,/tasks · февраль 2027 г.,ничего не изменилось,2115.png,8,zadachi,
+владелец,2115,/tasks · февраль 2027 г.,Длительность −15,,2115,/tasks · февраль 2027 г.,ничего не изменилось,2115.png,8,zadachi,
+владелец,2115,/tasks · февраль 2027 г.,Начало +30 мин,,2115,/tasks · февраль 2027 г.,ничего не изменилось,2115.png,8,zadachi,
+владелец,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,Сегодня 17:00,task-when-today,2137,/tasks · март 2027 г.,новое состояние,2137.png,8,zadachi,
+владелец,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,Завтра 9:00,task-when-tomorrow,2138,/tasks · март 2027 г.,новое состояние,2138.png,8,zadachi,
+владелец,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,Через 3 дня,task-when-in3,2139,/tasks · март 2027 г.,новое состояние,2139.png,8,zadachi,
+владелец,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,Через неделю,task-when-week,2140,/tasks · март 2027 г.,новое состояние,2140.png,8,zadachi,
+владелец,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,Без срока,task-when-none,2141,/tasks · март 2027 г.,новое состояние,2141.png,8,zadachi,
+владелец,2117,/tasks · март 2027 г. > Без времени > Без времени,Без времени,task-plan-mode-none,2037,/tasks · Задача,уже снятое состояние,2037.png,8,zadachi,
+владелец,2117,/tasks · март 2027 г. > Без времени > Без времени,Весь день,task-plan-mode-allDay,2041,/tasks · март 2027 г.,уже снятое состояние,2041.png,8,zadachi,
+владелец,2117,/tasks · март 2027 г. > Без времени > Без времени,Со временем,task-plan-mode-time,2142,/tasks · март 2027 г.,новое состояние,2142.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"Когда, вс, 3 янв.",task-when-button,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,новое состояние,2143.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"В Календаре, Весь день",task-plan-mode-button,2144,/tasks · апрель 2027 г. > Без времени > Без времени,новое состояние,2144.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,Другая дата,,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,Предыдущий месяц,,2041,/tasks · март 2027 г.,уже снятое состояние,2041.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,Следующий месяц,,2145,/tasks · май 2027 г.,новое состояние,2145.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"понедельник, 29 марта",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"вторник, 30 марта",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"среда, 31 марта",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"четверг, 1 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"пятница, 2 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"суббота, 3 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"воскресенье, 4 апреля, выходной",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"понедельник, 5 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"вторник, 6 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"среда, 7 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"суббота, 1 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"воскресенье, 2 мая, выходной",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"понедельник, 3 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"вторник, 4 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"среда, 5 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"четверг, 6 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"пятница, 7 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,"Кто, Alex Petrov",task-who-button,2146,/tasks · апрель 2027 г. > Alex Petrov > Alex Petrov,новое состояние,2146.png,8,zadachi,
+владелец,2118,/tasks · апрель 2027 г.,Сохранить,task-save,1981,/tasks,уже снятое состояние,1981.png,8,zadachi,
+владелец,2108,/purchase-order/:id,Назад: Заказ поставщику,hdr-back,1972,/purchase-order/:id,уже снятое состояние,1972.png,8,klienty,
+владелец,2120,/triage · май 2027 г.,"День, Выберите",triage-pick-date-row-button,744,/triage · Отложить до дня,уже снятое состояние,0744.png,9,glavnaya,
+владелец,2120,/triage · май 2027 г.,Следующий месяц,triage-pick-date-day-next,2147,/triage · июнь 2027 г.,новое состояние,2147.png,9,glavnaya,
+владелец,2120,/triage · май 2027 г.,"понедельник, 26 апреля",triage-pick-date-day-2027-04-26,2148,/triage · Отложить до дня,новое состояние,2148.png,9,glavnaya,
+владелец,2120,/triage · май 2027 г.,"вторник, 27 апреля",triage-pick-date-day-2027-04-27,2149,/triage · Отложить до дня,новое состояние,2149.png,9,glavnaya,
+владелец,2120,/triage · май 2027 г.,"среда, 28 апреля",triage-pick-date-day-2027-04-28,2150,/triage · Отложить до дня,новое состояние,2150.png,9,glavnaya,
+владелец,2120,/triage · май 2027 г.,"четверг, 29 апреля",triage-pick-date-day-2027-04-29,2121,/triage · Отложить до дня,уже снятое состояние,2121.png,9,glavnaya,
+владелец,2121,/triage · Отложить до дня,"День, чт, 1 апр.",triage-pick-date-row-button,2151,/triage · апрель 2027 г.,новое состояние,2151.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,"День, пн, 1 мар.",triage-pick-date-row-button,2091,/triage · Отложить до дня,уже снятое состояние,2091.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,"пятница, 5 марта",triage-pick-date-day-2027-03-05,2127,/triage · Отложить до дня,уже снятое состояние,2127.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,"суббота, 6 марта",triage-pick-date-day-2027-03-06,2128,/triage · Отложить до дня,уже снятое состояние,2128.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,"воскресенье, 7 марта, выходной",triage-pick-date-day-2027-03-07,2129,/triage · Отложить до дня,уже снятое состояние,2129.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,"четверг, 1 апреля",triage-pick-date-day-2027-04-01,2121,/triage · Отложить до дня,уже снятое состояние,2121.png,9,glavnaya,
+владелец,2122,/triage · март 2027 г.,Отложить,triage-pick-do,2152,/triage,новое состояние,2152.png,9,glavnaya,
+владелец,2123,/triage · март 2027 г.,"День, вт, 2 мар.",triage-pick-date-row-button,2092,/triage · Отложить до дня,уже снятое состояние,2092.png,9,glavnaya,
+владелец,2123,/triage · март 2027 г.,"пятница, 2 апреля",triage-pick-date-day-2027-04-02,2153,/triage · Отложить до дня,новое состояние,2153.png,9,glavnaya,
+владелец,2123,/triage · март 2027 г.,"суббота, 3 апреля",triage-pick-date-day-2027-04-03,2154,/triage · Отложить до дня,новое состояние,2154.png,9,glavnaya,
+владелец,2123,/triage · март 2027 г.,"воскресенье, 4 апреля, выходной",triage-pick-date-day-2027-04-04,2155,/triage · Отложить до дня,новое состояние,2155.png,9,glavnaya,
+владелец,2123,/triage · март 2027 г.,"понедельник, 5 апреля",triage-pick-date-day-2027-04-05,2148,/triage · Отложить до дня,уже снятое состояние,2148.png,9,glavnaya,
+владелец,2124,/triage · март 2027 г.,"День, ср, 3 мар.",triage-pick-date-row-button,2093,/triage · Отложить до дня,уже снятое состояние,2093.png,9,glavnaya,
+владелец,2124,/triage · март 2027 г.,"вторник, 6 апреля",triage-pick-date-day-2027-04-06,2149,/triage · Отложить до дня,уже снятое состояние,2149.png,9,glavnaya,
+владелец,2124,/triage · март 2027 г.,"среда, 7 апреля",triage-pick-date-day-2027-04-07,2150,/triage · Отложить до дня,уже снятое состояние,2150.png,9,glavnaya,
+владелец,2125,/triage · март 2027 г.,"День, чт, 4 мар.",triage-pick-date-row-button,2094,/triage · Отложить до дня,уже снятое состояние,2094.png,9,glavnaya,
+владелец,2127,/triage · Отложить до дня,"День, пт, 5 мар.",triage-pick-date-row-button,2156,/triage · март 2027 г.,новое состояние,2156.png,9,glavnaya,
+владелец,2128,/triage · Отложить до дня,"День, сб, 6 мар.",triage-pick-date-row-button,2157,/triage · март 2027 г.,новое состояние,2157.png,9,glavnaya,
+владелец,2129,/triage · Отложить до дня,"День, вс, 7 мар.",triage-pick-date-row-button,2158,/triage · март 2027 г.,новое состояние,2158.png,9,glavnaya,
+владелец,2130,/triage · январь 2027 г.,"День, чт, 7 янв.",triage-pick-date-row-button,2099,/triage · Отложить до дня,уже снятое состояние,2099.png,9,glavnaya,
+владелец,2131,/triage · январь 2027 г.,"День, пт, 8 янв.",triage-pick-date-row-button,2100,/triage · Отложить до дня,уже снятое состояние,2100.png,9,glavnaya,
+владелец,2132,/triage · январь 2027 г.,"День, сб, 9 янв.",triage-pick-date-row-button,2101,/triage · Отложить до дня,уже снятое состояние,2101.png,9,glavnaya,
+владелец,2133,/triage · февраль 2027 г.,"День, пт, 5 февр.",triage-pick-date-row-button,2102,/triage · Отложить до дня,уже снятое состояние,2102.png,9,glavnaya,
+владелец,2134,/triage · февраль 2027 г.,"День, сб, 6 февр.",triage-pick-date-row-button,2103,/triage · Отложить до дня,уже снятое состояние,2103.png,9,glavnaya,
+владелец,2135,/triage · февраль 2027 г.,"День, вс, 7 февр.",triage-pick-date-row-button,2104,/triage · Отложить до дня,уже снятое состояние,2104.png,9,glavnaya,
+владелец,2138,/tasks · март 2027 г.,"Когда, Завтра 9:00",task-when-button,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,уже снятое состояние,2116.png,9,zadachi,
+владелец,2141,/tasks · март 2027 г.,"Когда, Без срока",task-when-button,2116,/tasks · март 2027 г. > Сегодня 17:00 > Сегодня 17:00,уже снятое состояние,2116.png,9,zadachi,
+владелец,2142,/tasks · март 2027 г.,Начало −30 мин,,2142,/tasks · март 2027 г.,ничего не изменилось,2142.png,9,zadachi,
+владелец,2142,/tasks · март 2027 г.,Длительность −15,,2142,/tasks · март 2027 г.,ничего не изменилось,2142.png,9,zadachi,
+владелец,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,Сегодня 17:00,task-when-today,2159,/tasks · апрель 2027 г.,новое состояние,2159.png,9,zadachi,
+владелец,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,Завтра 9:00,task-when-tomorrow,2160,/tasks · апрель 2027 г.,новое состояние,2160.png,9,zadachi,
+владелец,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,Через 3 дня,task-when-in3,2161,/tasks · апрель 2027 г.,новое состояние,2161.png,9,zadachi,
+владелец,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,Через неделю,task-when-week,2162,/tasks · апрель 2027 г.,новое состояние,2162.png,9,zadachi,
+владелец,2143,/tasks · апрель 2027 г. > Сегодня 17:00 > Сегодня 17:00,Без срока,task-when-none,2163,/tasks · апрель 2027 г.,новое состояние,2163.png,9,zadachi,
+владелец,2144,/tasks · апрель 2027 г. > Без времени > Без времени,Без времени,task-plan-mode-none,2037,/tasks · Задача,уже снятое состояние,2037.png,9,zadachi,
+владелец,2144,/tasks · апрель 2027 г. > Без времени > Без времени,Весь день,task-plan-mode-allDay,2118,/tasks · апрель 2027 г.,уже снятое состояние,2118.png,9,zadachi,
+владелец,2144,/tasks · апрель 2027 г. > Без времени > Без времени,Со временем,task-plan-mode-time,2164,/tasks · апрель 2027 г.,новое состояние,2164.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"Когда, вс, 3 янв.",task-when-button,2165,/tasks · май 2027 г. > Сегодня 17:00 > Сегодня 17:00,новое состояние,2165.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"В Календаре, Весь день",task-plan-mode-button,2166,/tasks · май 2027 г. > Без времени > Без времени,новое состояние,2166.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,Другая дата,,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,Следующий месяц,,2167,/tasks · июнь 2027 г.,новое состояние,2167.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"понедельник, 26 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"вторник, 27 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"среда, 28 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"четверг, 29 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"пятница, 30 апреля",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"суббота, 1 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"воскресенье, 2 мая, выходной",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"понедельник, 3 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"вторник, 4 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"среда, 5 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"четверг, 6 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"пятница, 7 мая",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"вторник, 1 июня",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"среда, 2 июня",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"четверг, 3 июня",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"пятница, 4 июня",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"суббота, 5 июня",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"воскресенье, 6 июня, выходной",,1978,/tasks · Задача,уже снятое состояние,1978.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,"Кто, Alex Petrov",task-who-button,2168,/tasks · май 2027 г. > Alex Petrov > Alex Petrov,новое состояние,2168.png,9,zadachi,
+владелец,2145,/tasks · май 2027 г.,Сохранить,task-save,1981,/tasks,уже снятое состояние,1981.png,9,zadachi,
+владелец,2136,/purchase-order/:id · Circuit breaker 20A,"Открыть черновик, ABC Supply",mat-po-900e2ee0-ffbb-4530-85e6-3dc86bfc4598,,,не нажато: не воспроизвелось: элемента нет на повторе,,9,klienty,
+мастер,,,/plan,,1,/plan,корень раздела,tech-0001.png,0,kalendar,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,,,/,,2,/visits,корень раздела,,0,glavnaya,ведёт в другое место (у владельца: /today)
+мастер,,,/clients,,3,/clients,корень раздела,tech-0003.png,0,klienty,"нет: Все #, Должны #, Смета у клиента #, VIP, Постоянный, Избранный, Не звонить после #, В архиве"
+мастер,,,/leads?tab=leads,,4,/leads?tab=leads,корень раздела,tech-0004.png,0,lidy,нет: Мои #
+мастер,,,/jobs,,5,/jobs,корень раздела,tech-0005.png,0,raboty,"нет: Завершена #, Фильтры, включено: #"
+мастер,,,/more,,6,/more,корень раздела,tech-0006.png,0,eshche,"нет: N · Владелец, Счета, Закупки и поставщики, Оплаты, Отчёты, Расходы, Команда, Настройки компании; только у роли: N · Мастер"
+мастер,,,/estimates,,7,/estimates,корень раздела,tech-0007.png,0,smety,"нет: Сметы, Счета, Оплаты"
+мастер,,,TAB:tab-module-gutters-list,,8,/module/gutters/list,корень раздела,tech-0008.png,0,gutters,нет: Ещё действия: Замеры
+мастер,8,/module/gutters/list,Без сметы 1,filter-lane-noEstimate,12,/module/gutters/list,новое состояние,tech-0012.png,1,gutters,нет: Ещё действия: Замеры
+мастер,8,/module/gutters/list,"Sarah Mitchell, 1420 Oak Grove Ave, Pasadena, CA 91103, 56 ft · 1 downspout, Без сметы",measurement-gm-demo-1,13,/module/gutters/view,новое состояние,tech-0013.png,1,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,13,/module/gutters/view,Справка: Sarah Mitchell,,15,/module/gutters/view · Sarah Mitchell,новое состояние,tech-0015.png,2,gutters,нет: Где настроить: цены и прайс
+мастер,13,/module/gutters/view,Фото,view-sections-photos,16,/module/gutters/view,новое состояние,tech-0016.png,2,gutters,нет: Править чертёж
+мастер,13,/module/gutters/view,История,view-sections-history,17,/module/gutters/view,новое состояние,tech-0017.png,2,gutters,нет: Править чертёж
+мастер,13,/module/gutters/view,Сметы,view-sections-estimates,18,/module/gutters/view,новое состояние,tech-0018.png,2,gutters,нет: Править чертёж
+мастер,13,/module/gutters/view,Чертёж,view-drawing-fold,21,/module/gutters/view,новое состояние,tech-0021.png,2,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,13,/module/gutters/view,"Gutter · 5″ · K-Style · White, 2 участка, 56′",,22,/module/gutters/view,новое состояние,tech-0022.png,2,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,13,/module/gutters/view,"Downspout · 2×3 · Square, 1 шт, 10′",,23,/module/gutters/view,новое состояние,tech-0023.png,2,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,16,/module/gutters/view,Чертёж,view-drawing-fold,39,/module/gutters/view,новое состояние,tech-0039.png,3,gutters,нет: Править чертёж
+мастер,17,/module/gutters/view,Чертёж,view-drawing-fold,40,/module/gutters/view,новое состояние,tech-0040.png,3,gutters,нет: Править чертёж
+мастер,18,/module/gutters/view,Чертёж,view-drawing-fold,42,/module/gutters/view,новое состояние,tech-0042.png,3,gutters,нет: Править чертёж
+мастер,45,/property/:id,Sarah Mitchell,prop-contact,48,/client/:id,новое состояние,tech-0048.png,4,gutters,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,48,/client/:id,Контакты и адреса,client-header-toggle,49,/client/:id · Контакты и адреса,новое состояние,tech-0049.png,5,gutters,только у роли: Написать: N@N
+мастер,45,/property/:id,"сб, 2 янв. · 8:30 AM",,50,/visit/:id,новое состояние,tech-0050.png,4,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,48,/client/:id,Справка: Sarah Mitchell,,51,/client/:id · Sarah Mitchell,новое состояние,tech-0051.png,5,gutters,ведёт в другое место (у владельца: окно David Kim); нет: Где настроить: цены и прайс; только у роли: Открыть «Работы»
+мастер,48,/client/:id,Выезды,client-screen-sections-work,52,/client/:id?tab=work,новое состояние,tech-0052.png,5,gutters,"нет: Статус клиента: Активный, изменить, Работы, Сметы, Счета, Запланировать выезд, Назад: Клиенты, Изменить, SMS: David Kim, Принять $#; только у роли: Выезды, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+мастер,48,/client/:id,История,client-screen-sections-log,53,/client/:id?tab=log,новое состояние,tech-0053.png,5,gutters,"нет: Статус клиента: Активный, изменить, Работы, Сметы, Счета, Выезд, N + N, Назад: Клиенты, Изменить, SMS: David Kim, Принять $#; только у роли: Выезды, Ещё действия: N, Выезд, N: N, Смета подписана, N, Смета отправлена, N, Назад: # N, SMS: Sarah Mitchell, Выезжаю"
+мастер,48,/client/:id,"Выезд · сб, 2 янв., 8:30 AM‑12:30 PM · Alex Petrov, Bathroom remodel: vanity, toilet, tile",client-ahead-v1,54,/visit/:id,новое состояние,tech-0054.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,48,/client/:id,"Выезд · вс, 3 янв., 9:00‑10:30 AM · Alex Petrov, Bathroom remodel: vanity, toilet, tile, 1",client-ahead-v7,55,/visit/:id,новое состояние,tech-0055.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,48,/client/:id,Создать для Sarah Mitchell,,56,/client/:id · Добавить объект > Добавить объект,новое состояние,tech-0056.png,5,gutters,ведёт в другое место (у владельца: окно Создать смету > Создать смету); такого экрана или окна у владельца не снято
+мастер,48,/client/:id,Ещё действия,,57,/client/:id · Вид: линия работы > Вид: линия работы,новое состояние,tech-0057.png,5,gutters,"ведёт в другое место (у владельца: окно Метки > Метки); нет: Вид: линия работы, Отменить работу…; только у роли: Вид: линия работы"
+мастер,48,/client/:id,Выезжаю,client-next-trip,60,/client/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0060.png,5,gutters,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,51,/client/:id · Sarah Mitchell,Открыть «Работы»,,62,/jobs,новое состояние,tech-0062.png,6,gutters,"нет: Завершена #, Фильтры, включено: #"
+мастер,52,/client/:id?tab=work,Справка: Sarah Mitchell,,51,/client/:id · Sarah Mitchell,уже снятое состояние,tech-0051.png,6,gutters,ведёт в другое место (у владельца: окно David Kim)
+мастер,52,/client/:id?tab=work,Создать для Sarah Mitchell,,56,/client/:id · Добавить объект > Добавить объект,уже снятое состояние,tech-0056.png,6,gutters,ведёт в другое место (у владельца: окно Создать смету > Создать смету)
+мастер,52,/client/:id?tab=work,Выезжаю,client-next-trip,63,/client/:id?tab=work,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0063.png,6,gutters,"нет: Статус клиента: Активный, изменить, Работы, Сметы, Счета, Запланировать выезд, Назад: Клиенты, Изменить, SMS: David Kim, Принять $#; только у роли: Выезды, Назад: # N, SMS: Sarah Mitchell, Открыть выезд, Вернуть"
+мастер,53,/client/:id?tab=log,Ещё действия: Gate code 4512. Small dog in the backyar,,65,/client/:id?tab=log · Открепить > Открепить,новое состояние,tech-0065.png,6,gutters,такого экрана или окна у владельца не снято
+мастер,53,/client/:id?tab=log,"Ещё действия: Pays fast, asks for a discount every tim",,66,/client/:id?tab=log · Закрепить > Закрепить,новое состояние,tech-0066.png,6,gutters,такого экрана или окна у владельца не снято
+мастер,53,/client/:id?tab=log,"Смета подписана, Bathroom remodel",,68,/estimate/:id,новое состояние,tech-0068.png,6,gutters,нет: Открыть N
+мастер,53,/client/:id?tab=log,Создать для Sarah Mitchell,,56,/client/:id · Добавить объект > Добавить объект,уже снятое состояние,tech-0056.png,6,gutters,ведёт в другое место (у владельца: окно Создать смету > Создать смету)
+мастер,53,/client/:id?tab=log,Выезжаю,client-next-trip,69,/client/:id?tab=log,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0069.png,6,gutters,"нет: Статус клиента: Активный, изменить, Работы, Сметы, Счета, Выезд, N + N, Назад: Клиенты, Изменить, SMS: David Kim, Принять $#; только у роли: Выезды, Ещё действия: N, Выезд, N: N, Смета подписана, N, Смета отправлена, N, Назад: # N, SMS: Sarah Mitchell, Открыть выезд"
+мастер,56,/client/:id · Добавить объект > Добавить объект,Чертёж,client-measure,71,/module/gutters/view,новое состояние,tech-0071.png,6,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,56,/client/:id · Добавить объект > Добавить объект,Новый замер,client-measure-new,72,/module/gutters/new · По какому адресу?,новое состояние,tech-0072.png,6,gutters,нет: Назад
+мастер,57,/client/:id · Вид: линия работы > Вид: линия работы,Вид: линия работы,client-look-line,73,/client/:id,новое состояние,tech-0073.png,6,gutters,"нет: Статус клиента: Активный, изменить, Изменить"
+мастер,60,/client/:id,"Выезд · сб, 2 янв., 8:30 AM‑12:30 PM · Alex Petrov, Bathroom remodel: vanity, toilet, tile",client-ahead-v1,83,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0083.png,6,gutters,"только у роли: Материалы, N · вчера"
+мастер,45,/property/:id,Работа JOB-0001,property-now-job-j1,84,/job/:id,новое состояние,tech-0084.png,4,gutters,только у роли: Назад: # N
+мастер,45,/property/:id,Чертёж,,85,/module/gutters/view,новое состояние,tech-0085.png,4,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,45,/property/:id,Люди объекта,,86,/property/:id,новое состояние,tech-0086.png,4,gutters,только у роли: Назад: # N
+мастер,45,/property/:id,Работы,,87,/property/:id,новое состояние,tech-0087.png,4,gutters,только у роли: Назад: # N
+мастер,45,/property/:id,Сметы,,88,/property/:id,новое состояние,tech-0088.png,4,gutters,"только у роли: Смета N-#, Назад: # N"
+мастер,45,/property/:id,Выезды,,89,/property/:id,новое состояние,tech-0089.png,4,gutters,"только у роли: Bathroom remodel: vanity, toilet, tile, Назад: # N"
+мастер,45,/property/:id,Задачи,,90,/property/:id,новое состояние,tech-0090.png,4,gutters,только у роли: Назад: # N
+мастер,45,/property/:id,Заметки,,91,/property/:id,новое состояние,tech-0091.png,4,gutters,только у роли: Назад: # N
+мастер,45,/property/:id,История,,92,/property/:id,новое состояние,tech-0092.png,4,gutters,"только у роли: Bathroom remodel, Назад: # N"
+мастер,88,/property/:id,Смета EST-0005,property-estimate-e5,94,/estimate/:id,новое состояние,tech-0094.png,5,gutters,нет: Открыть N; только у роли: Назад: Сметы
+мастер,89,/property/:id,"Bathroom remodel: vanity, toilet, tile",property-visit-v7,95,/visit/:id,новое состояние,tech-0095.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,92,/property/:id,Выезд,list-card,97,/visit/:id,новое состояние,tech-0097.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,92,/property/:id,Bathroom remodel,list-card,98,/estimate/:id,новое состояние,tech-0098.png,5,gutters,нет: Открыть N; только у роли: Назад: История
+мастер,96,/property/:id · Новая задача,"Кто, Alex Petrov",task-who-button,101,/property/:id · Новая задача > Alex Petrov > Alex Petrov,новое состояние,tech-0101.png,6,gutters,"нет: Ivan Sokolov, Dmitry Orlov, Valley Electric LLC"
+мастер,50,/visit/:id,Защитить пол и мебель,chk-item-v1-c0,106,/visit/:id,новое состояние,tech-0106.png,5,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,50,/visit/:id,Согласовать объём работ с клиентом,chk-item-v1-c1,107,/visit/:id,новое состояние,tech-0107.png,5,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,50,/visit/:id,Убрать рабочее место,chk-item-v1-c2,108,/visit/:id,новое состояние,tech-0108.png,5,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,50,/visit/:id,Пройти по работе с клиентом,chk-item-v1-c3,109,/visit/:id,новое состояние,tech-0109.png,5,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,50,/visit/:id,Чертёж,,110,/module/gutters/view,новое состояние,tech-0110.png,5,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,50,/visit/:id,Создать от работы: Sarah Mitchell,,111,/visit/:id · Добавить фото > Добавить фото,новое состояние,tech-0111.png,5,gutters,ведёт в другое место (у владельца: окно Создать смету > Создать смету); такого экрана или окна у владельца не снято
+мастер,50,/visit/:id,Ещё действия,,112,/visit/:id · Клиента нет дома > Клиента нет дома,новое состояние,tech-0112.png,5,gutters,ведёт в другое место (у владельца: окно Изменить чек-лист > Изменить чек-лист); такого экрана или окна у владельца не снято
+мастер,50,/visit/:id,Выезжаю,visit-main-en-route,113,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0113.png,5,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,103,/visit/:id · Контакты и адрес,Sarah Mitchell,related-customer,114,/client/:id,новое состояние,tech-0114.png,6,gutters,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,104,/visit/:id · Bathroom remodel,Открыть «Календарь»,,116,/plan,новое состояние,tech-0116.png,6,gutters,"нет: Не назначено · #, Фильтры, включено: #, Добавить в календарь"
+мастер,111,/visit/:id · Добавить фото > Добавить фото,Добавить фото,visit-create-photo,118,/visit/:id,новое состояние,tech-0118.png,6,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,111,/visit/:id · Добавить фото > Добавить фото,Создать лид,visit-create-lead,119,/lead/new,новое состояние,tech-0119.png,6,gutters,только у роли: Назад: N
+мастер,111,/visit/:id · Добавить фото > Добавить фото,Создать расход,visit-create-expense,120,/expense/new,новое состояние,tech-0120.png,6,gutters,только у роли: Назад: N
+мастер,113,/visit/:id,Свернуть чек-лист,visit-timer-fold,122,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0122.png,6,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,113,/visit/:id,На месте,visit-main-on-site,123,/visit/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0123.png,6,gutters,"только у роли: Материалы, N · вчера, Назад: # N"
+мастер,24,/module/gutters/view · Править чертёж > Править чертёж,Открыть клиента,view-open-who,129,/client/:id,новое состояние,tech-0129.png,3,gutters,"нет: Статус клиента: Активный, изменить, Изменить; только у роли: Выезды"
+мастер,129,/client/:id,Назад: Sarah Mitchell,hdr-back,13,/module/gutters/view,уже снятое состояние,tech-0013.png,4,gutters,ведёт в другое место (у владельца: /visit/:id)
+мастер,24,/module/gutters/view · Править чертёж > Править чертёж,Отвязать (в черновики),view-more-unlink,131,/module/gutters/view,новое состояние,tech-0131.png,3,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,24,/module/gutters/view · Править чертёж > Править чертёж,Дублировать,,133,/module/gutters/view,новое состояние,tech-0133.png,3,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,43,/module/gutters/draw · K-Style 5″,Справка: K-Style 5″,sheet-help,144,/module/gutters/draw · Справка: K-Style 5″,новое состояние,tech-0144.png,4,gutters,нет: Где настроить: цены и прайс
+мастер,46,/module/gutters/draw · Обвести по фото > Обвести по фото,Удалить замер,,163,/module/gutters/list,новое состояние,tech-0163.png,4,gutters,нет: Ещё действия: Замеры
+мастер,130,/module/gutters/view · Привязать замер,Angela Rossi,,168,/module/gutters/view,новое состояние,tech-0168.png,4,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,130,/module/gutters/view · Привязать замер,Kevin Brooks,,169,/module/gutters/view,новое состояние,tech-0169.png,4,gutters,нет: Править чертёж; только у роли: Править чертёж
+мастер,131,/module/gutters/view,Справка: Черновик,,170,/module/gutters/view · Черновик,новое состояние,tech-0170.png,4,gutters,нет: Где настроить: цены и прайс
+мастер,167,/module/gutters/view · Привязать замер,Новый клиент,,216,/client/edit,новое состояние,tech-0216.png,5,gutters,"нет: Добавить телефон, Добавить N"
+мастер,183,/module/gutters/draw · Длина gutter,Единица: фут + дюйм — сменить,quick-length-unit,221,/module/gutters/draw · Длина gutter > Единица длины > Единица длины,новое состояние,tech-0221.png,6,gutters,такого экрана или окна у владельца не снято
+мастер,94,/estimate/:id,Раскрыть,estimate-head-toggle,222,/estimate/:id · Сведения,новое состояние,tech-0222.png,6,gutters,"нет: Emily Park; только у роли: Sarah Mitchell, Работа N-#"
+мастер,94,/estimate/:id,Справка: Bathroom remodel,,223,/estimate/:id · Bathroom remodel,новое состояние,tech-0223.png,6,gutters,ведёт в другое место (у владельца: окно Kitchen backsplash tile); нет: Открыть «Календарь»; только у роли: Открыть «Работы»
+мастер,94,/estimate/:id,"Выезд · сб, 2 янв., 8:30 AM‑12:30 PM · Alex Petrov, Bathroom remodel: vanity, toilet, tile",est-visit-v1,224,/visit/:id,новое состояние,tech-0224.png,6,gutters,"только у роли: Материалы, N · вчера"
+мастер,94,/estimate/:id,"Выезд · вс, 3 янв., 9:00‑10:30 AM · Alex Petrov, Bathroom remodel: vanity, toilet, tile, 1",est-visit-v7,225,/visit/:id,новое состояние,tech-0225.png,6,gutters,"только у роли: Материалы, N · вчера"
+мастер,94,/estimate/:id,"Demolition and disposal, per room, 1 room",,226,/estimate/:id,новое состояние,tech-0226.png,6,gutters,нет: Открыть N; только у роли: Назад: Сметы
+мастер,94,/estimate/:id,"Tile install, wall / backsplash, 20 sq ft",,227,/estimate/:id,новое состояние,tech-0227.png,6,gutters,нет: Открыть N; только у роли: Назад: Сметы
+мастер,94,/estimate/:id,"Vanity 36 in. with top, 1 ea",,228,/estimate/:id,новое состояние,tech-0228.png,6,gutters,нет: Открыть N; только у роли: Назад: Сметы
+мастер,94,/estimate/:id,"Paint touch-up, per wall, 4 wall",,229,/estimate/:id,новое состояние,tech-0229.png,6,gutters,нет: Открыть N; только у роли: Назад: Сметы
+мастер,94,/estimate/:id,Ещё действия,,230,/estimate/:id · Почта > Почта,новое состояние,tech-0230.png,6,gutters,"нет: Сохранить как шаблон…, Удалить. Уже отправляли клиенту; только у роли: Изменить заказ"
+мастер,84,/job/:id,"Выезды, 2",job-screen-sections-visits,234,/job/:id?tab=visits,новое состояние,tech-0234.png,5,gutters,только у роли: Назад: # N
+мастер,84,/job/:id,Деньги,job-screen-sections-money,235,/job/:id?tab=money,новое состояние,tech-0235.png,5,gutters,нет: Расход по чеку; только у роли: Назад: # N
+мастер,84,/job/:id,Файлы,job-screen-sections-files,236,/job/:id?tab=files,новое состояние,tech-0236.png,5,gutters,только у роли: Назад: # N
+мастер,84,/job/:id,История,job-screen-sections-history,237,/job/:id?tab=history,новое состояние,tech-0237.png,5,gutters,только у роли: Назад: # N
+мастер,84,/job/:id,"Выезд · сб, 2 янв., 8:30 AM‑12:30 PM · Alex Petrov, Bathroom remodel: vanity, toilet, tile",job-ov-next-v1,238,/visit/:id,новое состояние,tech-0238.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,84,/job/:id,Изменить заказ,,239,/job/:id · Изменение заказа,новое состояние,tech-0239.png,5,gutters,"нет: Новая позиция, Убрать из работ, Отправить ссылку клиенту, Посмотрит и подпишет по ссылке"
+мастер,84,/job/:id,"Выезд · вс, 3 янв., 9:00‑10:30 AM · Alex Petrov, Bathroom remodel: vanity, toilet, tile, 1",job-ov-next-v7,240,/visit/:id,новое состояние,tech-0240.png,5,gutters,"только у роли: Материалы, N · вчера"
+мастер,84,/job/:id,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,новое состояние,tech-0241.png,5,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд); такого экрана или окна у владельца не снято
+мастер,84,/job/:id,Ещё действия,,242,/job/:id · Принять оплату > Принять оплату,новое состояние,tech-0242.png,5,gutters,"нет: Завершить работу, Отменить работу…"
+мастер,84,/job/:id,Выезжаю,job-next-start,243,/job/:id,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0243.png,5,gutters,только у роли: Назад: # N
+мастер,93,/job/:id,Назад: Работы,hdr-back,87,/property/:id,уже снятое состояние,tech-0087.png,6,gutters,ведёт в другое место (у владельца: /jobs)
+мастер,93,/job/:id,Работы,hdr-parent,87,/property/:id,уже снятое состояние,tech-0087.png,6,gutters,ведёт в другое место (у владельца: /jobs)
+мастер,234,/job/:id?tab=visits,Справка: Bathroom remodel,,104,/visit/:id · Bathroom remodel,уже снятое состояние,,6,gutters,ведёт в другое место (у владельца: окно Interior painting)
+мастер,234,/job/:id?tab=visits,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0241.png,6,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
+мастер,234,/job/:id?tab=visits,Ещё действия,,242,/job/:id · Принять оплату > Принять оплату,уже снятое состояние,tech-0242.png,6,gutters,ведёт в другое место (у владельца: окно Вид: линия работы > Вид: линия работы)
+мастер,234,/job/:id?tab=visits,Выезжаю,job-next-start,245,/job/:id?tab=visits,новое состояние (открыть sms:6265550142?body=Hi%20Sarah!%20GoRix%20Demo%20Home%20Services%3A%20your%20technician%20is%20on%20the%20way%20and%20should%20arrive%20around%208%3A30%),tech-0245.png,6,gutters,только у роли: Назад: # N
+мастер,235,/job/:id?tab=money,"Депозит, INV-0105, $0.00",job-invoice-i5,246,/invoice/:id,новое состояние,tech-0246.png,6,gutters,"нет: PDF, Ещё действия"
+мастер,235,/job/:id?tab=money,"PO-0001 · Home Depot, 2 позиции · заберём сами, вчера, Забрать: Home Depot, Отправлен",job-po-po-demo-1,247,/purchase-order/:id,новое состояние,tech-0247.png,6,gutters,"нет: Доставка, Самовывоз, Убрать позицию, Добавить позицию"
+мастер,235,/job/:id?tab=money,"Создать от работы: Bathroom remodel: vanity, toilet, tile",,241,/job/:id · Изменить заказ > Изменить заказ,уже снятое состояние,tech-0241.png,6,gutters,ведёт в другое место (у владельца: окно Добавить выезд > Добавить выезд)
