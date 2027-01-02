@@ -40,7 +40,7 @@ describe("unit:gutterGrab — what a finger takes", () => {
     expect(grabRule({ ...base, tool: "line", hit: "end", held: true, movable: false })).toBe("draw");
     expect(grabRule({ ...base, tool: "ds", hit: "end", held: true, movable: false })).toBe("pan");
   });
-  it("a finger draws only after it stood still (#5707, founder 02.01.2027: «быстро, то Gutters не рисуется… остановился, а потом начал, то оно рисует», red before)", () => {
+  it("С21–С23: a finger draws only after it stood still (#5707, founder 02.01.2027: «быстро, то Gutters не рисуется… остановился, а потом начал, то оно рисует», red before)", () => {
     const f = { ...base, tool: "line" as Tool, finger: true };
     for (const o of [{ hit: null }, { hit: "end" as const }, { hit: "end" as const, ofPicked: true }]) {
       expect(grabRule({ ...f, ...o, ready: false })).toBe("pan");

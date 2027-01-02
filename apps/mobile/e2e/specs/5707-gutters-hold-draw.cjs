@@ -50,7 +50,7 @@ exports.run = async (h) => {
     await settle(p);
     const e1 = (await ends())[1];
     h.expect(went(e1[0] - e[0], d[0]) && went(e1[1] - e[1], d[1]), `${what}: the drawing went with the finger (${e.map(Math.round)} → ${e1.map(Math.round)})`);
-    h.expect((await shown()) === 1, `${what}: nothing is drawn`);
+    h.expect((await shown()) === 1, `С21, ${what}: nothing is drawn`);
     if (off[1]) { h.expect((await tid("draw-hint").innerText()).trim() === "Чтобы рисовать, задержите палец и ведите", "how to draw is said: " + (await tid("draw-hint").innerText())); await h.shot("at-once"); }
   }
 
@@ -67,7 +67,7 @@ exports.run = async (h) => {
     await send("touchMove", a);
     await send("touchEnd");
     await settle(p);
-    h.expect((await shown()) === 1, "slowly: nothing is drawn");
+    h.expect((await shown()) === 1, "С22, slowly: nothing is drawn");
   }
 
   // stood and lifted: nothing
@@ -81,7 +81,7 @@ exports.run = async (h) => {
   await h.shot("ready");
   await send("touchEnd");
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-ready"]'), null, { timeout: 2000 });
-  h.expect((await shown()) === 1, "lifted where it stood: nothing is drawn");
+  h.expect((await shown()) === 1, "С22: lifted where it stood: nothing is drawn");
   await pastDoubleTap(p);
 
   // stood, went, a second finger: the line is taken away
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   await p.waitForFunction(() => !document.querySelector('[data-testid="draw-led"]'), null, { timeout: 2000 });
   await send("touchEnd");
   await settle(p);
-  h.expect((await shown()) === 1, "a second finger: no gutter");
+  h.expect((await shown()) === 1, "С22: a second finger: no gutter");
   await pastDoubleTap(p);
 
   // from an end nobody picked, stood past the half a second: drawn on, the end stays
@@ -114,7 +114,7 @@ exports.run = async (h) => {
   await settle(p);
   await p.waitForFunction(([k, m]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.filter((x) => x.measurementId === m && x.kind === "run" && !x.deletedAt).length === 2, [KEY, M], { timeout: 6000 }).catch(() => h.expect(false, "a gutter on from the end"));
   const [r0, r1] = await runs();
-  h.expect(r0.b.join() === "360,0" && [r1.a, r1.b].some((q) => q.join() === "360,0"), `the old gutter stands, the new one begins at its end (${JSON.stringify([r0, r1])})`);
+  h.expect(r0.b.join() === "360,0" && [r1.a, r1.b].some((q) => q.join() === "360,0"), `С23: the old gutter stands, the new one begins at its end (${JSON.stringify([r0, r1])})`);
   const wide = await p.evaluate((id) => Number([...document.querySelectorAll(`[data-testid="draw-svg"] [id="run-${id}"]`)].find((l) => l.getClientRects().length).getAttribute("stroke-width")), `${M}-w0`);
   h.expect(thin < wide, `thinner while it is led (${thin} / ${wide})`);
 
@@ -127,7 +127,7 @@ exports.run = async (h) => {
   await send("touchStart", f1);
   await way(f1, [40, 0]);
   await send("touchEnd");
-  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.a[0] > 5, [KEY, `${M}-w0`], { timeout: 6000 }).catch(() => h.expect(false, "the picked end went with the finger"));
+  await p.waitForFunction(([k, id]) => JSON.parse(localStorage.getItem(k)).db.moduleData.gutters.elements.find((x) => x.id === id).geom.a[0] > 5, [KEY, `${M}-w0`], { timeout: 6000 }).catch(() => h.expect(false, "С23: the picked end went with the finger"));
   h.expect((await shown()) === 2, "…and drew nothing");
   await sheetGone(p);
   await pastDoubleTap(p);
