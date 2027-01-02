@@ -90,6 +90,9 @@ describe("one filled accent on a screen", () => {
       ["an early return, two after it", `export function A() { if (x) return null; return <View>${B}${B}</View>; }`],
       ["pushed one after another", `export function A() { const o = []; if (x) o.push(${B}); o.push(${B}); return o; }`],
       ["a switch that only picks a part", `export function A() { let a; switch (k) { case 1: a = ${B}; break; default: a = null; } return <View>{a}${B}</View>; }`],
+      ["parts kept in an object", `export function A() { const P = { X: () => ${B}, Y: () => ${B} }; return <View><P.X /><P.Y /></View>; }`],
+      ["a bare return inside a loop", `export function A() { const o = []; xs.forEach((x) => { if (x) { o.push(${B}); return; } o.push(${B}); }); return o; }`],
+      ["a conditional break in a switch", `export function A() { const o = []; switch (k) { case 1: o.push(${B}); if (x) break; return o; default: break; } o.push(${B}); return o; }`],
       ["two exported parts of one file", `export function A() { return ${B}; } export function C() { return ${B}; }`],
     ])
       expect([what, together(code!)]).toEqual([what, 2]);

@@ -194,7 +194,10 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
     expect(grown).toEqual([]);
     if (!base.rules) return; // the section is new: RULES_MAX holds
     const sum = (rows: Rule[], r: Rule) => rows.filter((x) => x.list === r.list && x.key === r.key).reduce((s, x) => s + x.count, 0);
-    const unsigned = rules.filter((r) => sum(rules, r) > sum(base.rules!, r) && !r.founder?.trim()).map((r) => `${r.list} «${r.key}»`);
+    // grown → NEW words of the founder: the ones that stood there before do not cover the new places
+    const said = (r: Rule) => base.rules!.some((x) => x.list === r.list && x.key === r.key && x.founder === r.founder);
+    const grownRules = rules.filter((r) => sum(rules, r) > sum(base.rules!, r));
+    const unsigned = grownRules.filter((r) => !rules.some((x) => x.list === r.list && x.key === r.key && x.founder?.trim() && !said(x))).map((r) => `${r.list} «${r.key}»`);
     expect(unsigned, "a rule that is new or grew carries the founder's words in `founder`").toEqual([]);
   });
 
