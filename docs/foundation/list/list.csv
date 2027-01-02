@@ -245,7 +245,7 @@
 О118,окно,Принять оплату,features/payments/PaySheet.tsx:220 · PaySheet,есть,есть,есть,,разобрано,passports/,9,да,
 О119,окно,Новый способ оплаты / Способ оплаты,features/payments/PayWaysEditor.tsx:156 · PayWaysEditor,есть,есть,есть,,разобрано,passports/,9,да,
 О120,окно,Вернуть деньги,features/payments/RefundSheet.tsx:147 · RefundSheet,есть,есть,нет,обход не дошёл,разобрано,passports/,9,да,"Обход (нажатиями) не открыл. Чтобы открылось (по коду): Кнопка возврата на экране платежа (receipt/[id]), когда платёж можно вернуть (canRefund) и есть сумма к возврату; обход не вводит сумму"
-О121,окно,Кому назначить,features/sheets.tsx:47 · AssignSheet,есть,есть,есть,,,,,да,
+О121,окно,Кому назначить,features/sheets.tsx:47 · AssignSheet,есть,есть,есть,,разобрано,passports/,8,да,
 О122,окно,Ответить / Напомнить о смете,features/sheets.tsx:111 · ReplySheet,есть,есть,есть,,разобрано,passports/,8,да,
 О123,окно,Задача / Новая задача,features/tasks/TaskSheet.tsx:127 · TaskSheetBody,есть,есть,есть,,разобрано,passports/,9,да,
 О124,окно,(меняется) Клиент/объект · какой замер открыть,modules/ModulePlaces.tsx:53 · useModulePress,есть,есть,нет,обход не дошёл,,,,да,"Обход (нажатиями) не открыл. Чтобы открылось (по коду): Действие модуля с выбором (pick): у адреса несколько замеров — нажатие на место модуля выбирает, какой открыть"
@@ -295,8 +295,8 @@
 М15,меню,(меняется) Тост с «Вернуть»,modules/gutters/draw/DrawScreen.tsx:3753 · DrawCanvas,есть,есть,есть,,,,,да,
 М16,меню,"(меняется) Чертёж · окно длины, выбор единиц",modules/gutters/draw/LengthBody.tsx:75 · UnitPick,есть,есть,нет,обход не дошёл,,,,да,Обход (нажатиями) не открыл. Чтобы открылось (по коду): Выбор единиц (фут или дюйм) в окне длины на холсте (шеврон у поля); нужен ввод длины на холсте
 М17,меню,Замеры,modules/gutters/list/MeasurementsScreen.tsx:235 · MeasurementsScreen,есть,есть,есть,,,,,да,
-М18,меню,(меняется) Компания · чипы готовности,modules/gutters/view/CardHead.tsx:222 · CardHead,есть,есть,есть,,,,,да,
-М19,меню,"(меняется) Замеры, панель 1280 (на телефоне этого меню нет) · меню клиента",modules/gutters/view/CardHead.tsx:232 · CardHead,есть,есть,есть,,,,,да,
+М18,меню,(меняется) Компания · чипы готовности,modules/gutters/view/CardHead.tsx:222 · CardHead,есть,есть,есть,,разобрано,passports/,8,да,
+М19,меню,"(меняется) Замеры, панель 1280 (на телефоне этого меню нет) · меню клиента",modules/gutters/view/CardHead.tsx:232 · CardHead,есть,есть,есть,,разобрано,passports/,8,да,
 В1,вопрос,Удалить лиды: {n}?,app/(tabs)/leads.tsx:210 · LeadsList,есть,есть,есть,,,,,да,
 В2,вопрос,Применить наценку {pct}?,app/company/[section].tsx:140 · CompanySection,есть,есть,нет,обход не дошёл,,,,да,Обход (нажатиями) не открыл. Чтобы открылось (по коду): Кнопка «Применить наценку» в разделе компании (co-markup-apply) при материалах с наценкой 0 и праве видеть стоимость
 В3,вопрос,Отключить модуль «{name}»?,app/company/modules/[key].tsx:48 · CompanyModulePage,есть,есть,есть,,,,,да,
@@ -453,7 +453,7 @@
 Ш132,меню «?»,Gutters · Настройки сметы · «?» «что заказывать» · «?»,modules/gutters/settings/EstimatePage.tsx:17,есть,есть,не сверяли,,,,,да,
 Ш133,меню «?»,Gutters · Настройки · «?»,modules/gutters/settings/SettingsScreen.tsx:37,есть,есть,не сверяли,,,,,да,
 Ш134,меню «?»,Gutters · Настройки · раздел · «?»,modules/gutters/settings/useGutterSettings.tsx:271,есть,есть,не сверяли,,,,,да,
-Ш135,меню «⋯»,"Gutters · «Замеры» (1280), панель замера · «⋯»",modules/gutters/view/CardHead.tsx:232,есть,есть,не сверяли,,,,,да,
+Ш135,меню «⋯»,"Gutters · «Замеры» (1280), панель замера · «⋯»",modules/gutters/view/CardHead.tsx:232,есть,есть,не сверяли,,разобрано,passports/,8,да,
 Ш136,меню «⋯»,Gutters · карточка замера · «⋯»,modules/gutters/view/MeasurementObject.tsx:88,есть,есть,не сверяли,,разобрано,passports/,8,да,
 Ш137,меню «?»,Gutters · карточка замера · «?»,modules/gutters/view/MeasurementObject.tsx:88,есть,есть,не сверяли,,разобрано,passports/,8,да,
 Ш138,меню «?»,Gutters · Замер не найден · «?»,modules/gutters/view/ViewScreen.tsx:97,есть,есть,не сверяли,,разобрано,passports/,9,да,
@@ -810,7 +810,7 @@
 С116,состояния файла,"тосты, пусто, ошибки, подсказки: 1",features/client/DocLanguageField.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
 С117,состояния файла,"тосты, пусто, ошибки, подсказки: 8",features/client/PropertySections.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
 С118,состояния файла,"тосты, пусто, ошибки, подсказки: 1",features/client/PropertySheets.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
-С119,состояния файла,"тосты, пусто, ошибки, подсказки: 1",features/client/useNewClientMatch.tsx,есть,есть,не сверяли,,,,,да,
+С119,состояния файла,"тосты, пусто, ошибки, подсказки: 1",features/client/useNewClientMatch.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
 С120,состояния файла,"тосты, пусто, ошибки, подсказки: 1",features/comms/CallSheet.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
 С121,состояния файла,"тосты, пусто, ошибки, подсказки: 2",features/comms/CommsScreen.tsx,есть,есть,не сверяли,,разобрано,passports/,10,да,
 С122,состояния файла,"тосты, пусто, ошибки, подсказки: 3",features/comms/MessageSheet.tsx,есть,есть,не сверяли,,разобрано,passports/,8,да,
