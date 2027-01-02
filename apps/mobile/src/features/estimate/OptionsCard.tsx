@@ -191,7 +191,7 @@ export function OptionsCard(p: {
           </SheetFooter>
         </View>
       </Sheet>
-      <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")}>
+      <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} title={t("est.var.renameTitle")} dirty={!!renaming && renaming.name !== p.options.find((o) => o.id === renaming.id)?.name} onSave={renaming?.name.trim() ? commitRename : undefined}>
         <View testID="est-var-rename" style={{ gap: space[3] }}>
           <TextField type="title" required value={renaming?.name ?? ""} onChangeText={(name) => setRenaming((r) => (r ? { ...r, name } : r))} placeholder={t("est.var.renameTitle")} label={t("est.var.renameTitle")} float />
           <SheetFooter>
