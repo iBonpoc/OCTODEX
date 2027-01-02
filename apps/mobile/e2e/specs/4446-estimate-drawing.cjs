@@ -3,7 +3,8 @@
  * of its own on the screen); the press opens the measurement's card (not the canvas). An estimate without lines of a drawing
  * has no such row. #4450: an estimate of a drawing without a lead and a job still has «⌄ → Связано» with its «Чертёж». Every view. The measurement and the two estimates are put in before the app loads (h.seed); finds by testID.
  */
-const { estDetails } = require("../estimateMenu.cjs");
+const { estDetails, estMore } = require("../estimateMenu.cjs");
+const { SEND } = require("../estimateLine.cjs");
 const { enableGutters } = require("../gutters.cjs");
 const KEY = "octo.db.v5";
 const M = "e2e4435m";
@@ -48,7 +49,7 @@ exports.run = async (h) => {
 
   // С1 (#4822 п.1, founder 19.12 «дублируется кнопка чертёж»): «Чертёж» lives only in «Связано» — no button of its own on the screen
   await h.go(`/estimate/${DRAW}`);
-  await tid("est-act-pdf").waitFor({ timeout: 8000 });
+  await estMore(p);
   h.expect((await tid("est-act-drawing").count()) === 0, "no «Чертёж» button of its own on the screen");
   // С1а (DS §12.2а п.7): the drawing in «Связано», right after the lead
   await estDetails(p);
@@ -68,7 +69,7 @@ exports.run = async (h) => {
 
   // С3: an estimate without lines of a drawing — no «Чертёж» in «Связано»
   await h.go(`/estimate/${PLAIN}`);
-  await tid("est-send").first().waitFor({ timeout: 8000 });
+  await p.getByTestId(SEND).locator("visible=true").first().waitFor({ timeout: 8000 });
   await estDetails(p);
   h.expect((await tid("related-module-gutters-drawing").count()) === 0, "no «Чертёж» on an estimate not made of a drawing");
 

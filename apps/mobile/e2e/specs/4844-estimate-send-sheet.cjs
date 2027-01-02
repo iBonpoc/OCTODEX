@@ -32,7 +32,7 @@ exports.run = async (h) => {
     window.__opened = 0;
     window.open = () => ((window.__opened += 1), null);
   });
-  await tid("est-send").first().click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   await tid("send-sms").click();
   await p.waitForFunction(() => window.__opened > 0, null, { timeout: 8000 });
@@ -52,7 +52,7 @@ exports.run = async (h) => {
     window.__opened = 0;
     window.open = () => ((window.__opened += 1), null);
   });
-  await tid("est-send").first().click();
+  await p.getByTestId(require("../estimateLine.cjs").SEND).locator("visible=true").first().click();
   await tid("send-sms").waitFor({ timeout: 8000 });
   await h.expectText(/Нет сети — ссылка заработает/, "С2: the sheet says there is no network (the ways are pale)");
   await tid("send-sms").click();

@@ -3,6 +3,8 @@
  * - edit it and press «Готово»: it is a draft again (the server's rule), yet its header says «Изменена после отправки» (not «Черновик»);
  * - its card's main step is «Отправить снова» with when it went out, never «Клиент её ещё не видел» (#3160);
  * - open the editor again: the main button is «Отправить снова», not «Отправить» (the client has the older version).
+ * #5571: saved, it is a draft — its screen is the editor: the header says «Изменена после отправки», the main button «Отправить снова»,
+ * the words over it that the client has the older version; the list panel of 1280 is still the card.
  * Before the fix the save wiped the moment it was sent: «Черновик» and «Отправить». By testID; waits on what it checks.
  */
 exports.run = async (h) => {
@@ -21,16 +23,16 @@ exports.run = async (h) => {
   h.expect(!!after.lastSentAt, `the moment it went out is kept (lastSentAt ${after.lastSentAt})`);
 
   await h.go("/estimate/e6");
-  // #4822: the status stands in the kind line over the name («Смета · EST-0006 · ✎ Изменена после отправки»)
-  await tid("estimate-head-status").waitFor({ timeout: 8000 });
-  const head = await tid("estimate-screen").innerText();
-  h.expect(/Изменена после отправки/.test(head), "the header says «Изменена после отправки»");
-  h.expect(/Изменена после отправки/.test(await tid("estimate-head-status").innerText()), "it is the header's status");
-  // #3160: the card's main step says the same as the chip and the editor
-  await tid("est-send").waitFor({ timeout: 8000 });
-  const step = (await tid("est-send").innerText()).trim();
-  h.expect(step.startsWith("Отправить снова"), `the card's step: «Отправить снова» (${step})`);
-  h.expect(!/ещё не видел/.test(await tid("estimate-screen").innerText()), "the card never says «Клиент её ещё не видел» to an estimate that went out");
+  // the draft's own screen: the state line — in the header on a phone, over the title from 820
+  await tid("est-bar-send").waitFor({ timeout: 8000 });
+  await p.getByText(/Изменена после отправки/).locator("visible=true").first().waitFor({ timeout: 8000 });
+  h.expect(!/Черновик ·|Черновик$/m.test(await h.text()), "the screen says «Изменена после отправки», not «Черновик»");
+  // #3160: the main step and the words over it say the same
+  const step = (await tid("est-bar-send").innerText()).trim();
+  h.expect(step === "Отправить снова", `the main step: «Отправить снова» (${step})`);
+  const why = await tid(h.layout.width < 820 ? "est-send-reason" : "ue-save-reason").innerText();
+  h.expect(/прежн|Отправ|Смета обновляется/.test(why), `when it went out, or that the client has the older version (${why})`);
+  h.expect(!/ещё не видел/.test(await tid("estimate-editor").innerText()), "never «Клиент её ещё не видел» to an estimate that went out");
   // 1280: the same estimate in the panel beside the list — its button says the same (the second look of the card)
   if (h.layout.width >= 1280) {
     await h.go("/estimates?open=e6");
@@ -40,6 +42,7 @@ exports.run = async (h) => {
   }
   await h.shot("changed-after-send");
 
+  // opened by the editor's old address: the same screen
   await require("../estimateLine.cjs").open(h, "e6");
   await tid("est-bar-send").waitFor({ timeout: 8000 });
   h.expect((await tid("est-bar-send").innerText()).trim() === "Отправить снова", `the editor: «Отправить снова» (${(await tid("est-bar-send").innerText()).trim()})`);
