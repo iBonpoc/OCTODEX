@@ -1,4 +1,4 @@
-/** DS Б3 (#2381): the confirmation dialog's buttons — two short ones in a row (the way back on the left), else a column (the steps first) */
+/** DS Б3 (#2381): the confirmation dialog's buttons — two answers side by side (the way back on the left); a column — three, or a large system text */
 import { describe, expect, it } from "vitest";
 import { confirmLayout } from "../src/ui/confirmLayout";
 import { confirmQueue } from "../src/ui/confirmQueue";
@@ -14,8 +14,13 @@ describe("ConfirmDialog layout (DS Б3)", () => {
     expect(r.how).toBe("column");
     expect(r.order.map((a) => a.key)).toEqual(["mine", "theirs", "back"]);
   });
-  it("a long label: a column even for two", () => {
-    const r = confirmLayout([{ key: "no", label: "Продолжить правку", tone: "cancel" }, { key: "yes", label: "Отменить изменения", tone: "danger" }]);
+  it("two long ones: still a row — the words take two lines (#5151)", () => {
+    const two = [{ key: "no", label: "Продолжить правку", tone: "cancel" as const }, { key: "yes", label: "Отменить изменения", tone: "danger" as const }];
+    expect(confirmLayout(two).how).toBe("row");
+    expect(confirmLayout(two).order.map((a) => a.key)).toEqual(["no", "yes"]);
+  });
+  it("a large system text: a column, the step on top", () => {
+    const r = confirmLayout([{ key: "no", label: "Назад", tone: "cancel" }, { key: "yes", label: "Удалить", tone: "danger" }], 1.35);
     expect(r.how).toBe("column");
     expect(r.order[0]!.key).toBe("yes");
   });

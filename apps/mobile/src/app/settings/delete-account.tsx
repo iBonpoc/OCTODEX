@@ -175,10 +175,20 @@ export default function DeleteAccount() {
         ) : (
           <>
             <T v="caption" tone="mut">{t("acct.code.hint", { email: email || "—" })}</T>
-            <Button label={t("acct.code.send")} icon="mail" variant="secondary" disabled={busy || unsent > 0} onPress={getCode} />
-            {/* the demo has no account: no code field (review #220 №8) */}
-            {account ? <TextField type="code" value={code} onChangeText={setCode} placeholder={t("acct.code.placeholder")} label={t("acct.code.placeholder")} /> : null}
-            <Button label={t("acct.code.check")} icon="check" variant="secondary" disabled={!account || !codeSent || code.trim().length < 6 || busy || unsent > 0} onPress={checkCode} />
+            {/* the demo has no account: no code field (review #220 №8) — the two buttons stand together, as a pair */}
+            {account ? (
+              <>
+                <Button label={t("acct.code.send")} icon="mail" variant="secondary" disabled={busy || unsent > 0} onPress={getCode} />
+                <TextField type="code" value={code} onChangeText={setCode} placeholder={t("acct.code.placeholder")} label={t("acct.code.placeholder")} />
+                <Button label={t("acct.code.check")} icon="check" variant="secondary" disabled={!codeSent || code.trim().length < 6 || busy || unsent > 0} onPress={checkCode} />
+              </>
+            ) : (
+              <ButtonPair
+                equal
+                main={{ label: t("acct.code.send"), icon: "mail", variant: "secondary", disabled: busy || unsent > 0, onPress: getCode }}
+                second={{ label: t("acct.code.check"), icon: "check", variant: "secondary", disabled: true, onPress: checkCode }}
+              />
+            )}
           </>
         )}
       </FieldGroup>

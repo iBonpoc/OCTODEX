@@ -13,6 +13,7 @@ import { tFor } from "@/i18n/translate";
 import { StaticThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { Icon, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { recordError } from "@/data/errorBuffer";
 import { deviceDocLang, releaseSplash, reload } from "./boot";
 
@@ -30,13 +31,8 @@ export function CrashView({ t, onRetry, onRestart }: { t: Say; onRetry: () => vo
       <T v="body" tone="mut" center>
         {t("crash.body")}
       </T>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
-        <View testID="crash-retry">
-          <Button label={t("crash.retry")} onPress={onRetry} />
-        </View>
-        <View testID="crash-restart">
-          <Button variant="secondary" label={t("crash.restart")} onPress={onRestart} />
-        </View>
+      <View style={{ alignSelf: "stretch" }}>
+        <ButtonPair ids={{ main: "crash-retry", second: "crash-restart" }} main={{ label: t("crash.retry"), onPress: onRetry }} second={{ label: t("crash.restart"), onPress: onRestart }} />
       </View>
     </View>
   );

@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { useRef, useState } from "react";
 import { Linking } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -18,6 +19,7 @@ import { CallResultSheet } from "@/features/lead/LeadSheets";
 import { leadRowLine, leadWaitLabel, leadWaitPlace } from "@/features/lead/leadRows";
 import { ReplySheet, useTick } from "@/features/sheets";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { filterStoreKey } from "@/ui/filterBarRules";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { useToast } from "@/ui/overlays";
@@ -264,11 +266,14 @@ function LeadsList() {
             // the tech sees only his own (13 §2.3): say which, not «from Thumbtack and the website»
             hint={t(office ? "inbox.emptyHint" : "leads.empty.tech")}
             action={
-              <>
-                <Button testID="leads-empty-new" label={t("quick.lead")} icon="plus" variant="secondary" onPress={newLead} />
+              <View style={{ alignSelf: "stretch" }}>
                 {/* #5582: no lead at all yet — the way to get them by themselves (the owner / admin connects) */}
-                {role === "director" && !visible.length ? <Button testID="leads-empty-thumbtack" label={t("tt.connect")} icon="link" variant="secondary" onPress={() => router.push("/company/intake/thumbtack")} /> : null}
-              </>
+                <ButtonPair
+                  main={{ testID: "leads-empty-new", label: t("quick.lead"), icon: "plus", variant: "secondary", onPress: newLead }}
+                  second={role === "director" && !visible.length ? { testID: "leads-empty-thumbtack", label: t("tt.connect"), icon: "link", variant: "secondary", onPress: () => router.push("/company/intake/thumbtack") } : null}
+                  equal
+                />
+              </View>
             }
           />
         }

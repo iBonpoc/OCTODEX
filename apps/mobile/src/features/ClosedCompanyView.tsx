@@ -9,6 +9,7 @@ import { useAuth } from "@/cloud/auth";
 import { useStore } from "@/data/store";
 import { useI18n } from "@/i18n";
 import { Button, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, CardList } from "@/ui/surfaces";
@@ -46,19 +47,21 @@ function ClosedCard({ c }: { c: ClosedCompany }) {
             ) : (
               <View style={{ gap: space[2] }}>
                 <T v="body">{t("fr9.closed.dropSure", { n })}</T>
-                <View testID={`closed-drop-yes-${c.companyId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-                  <Button
-                    label={t("fr9.closed.dropYes")}
-                    icon="trash"
-                    variant="secondary"
-                    onPress={() => {
-                      const ok = dropUnsentIn(c.companyId);
-                      setSure(false);
-                      setBusy(!ok);
-                      if (ok) toast.show(t("fr9.closed.dropped"));
+                <View testID={`closed-drop-yes-${c.companyId}`}>
+                  <ButtonPair
+                    main={{
+                      label: t("fr9.closed.dropYes"),
+                      icon: "trash",
+                      variant: "secondary",
+                      onPress: () => {
+                        const ok = dropUnsentIn(c.companyId);
+                        setSure(false);
+                        setBusy(!ok);
+                        if (ok) toast.show(t("fr9.closed.dropped"));
+                      },
                     }}
+                    second={{ label: t("fr9.closed.keep"), variant: "ghost", onPress: () => setSure(false) }}
                   />
-                  <Button label={t("fr9.closed.keep")} variant="ghost" onPress={() => setSure(false)} />
                 </View>
               </View>
             )}

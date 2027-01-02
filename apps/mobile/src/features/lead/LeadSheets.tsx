@@ -105,10 +105,11 @@ export function NextStepSheet({
           ))}
         </View>
       </Labeled>
-      <RowView style={{ flexWrap: "wrap" }}>
-        <Button label={t("lead.next.close")} icon="close" variant="ghost" size="sm" onPress={() => { onClose(); onCloseLead(); }} />
-        <Button label={t("lead.next.skip")} variant="ghost" size="sm" onPress={onClose} />
-      </RowView>
+      <ButtonPair
+        equal
+        main={{ label: t("lead.next.close"), icon: "close", variant: "ghost", onPress: () => { onClose(); onCloseLead(); } }}
+        second={{ label: t("lead.next.skip"), variant: "ghost", onPress: onClose }}
+      />
     </Sheet>
   );
 }

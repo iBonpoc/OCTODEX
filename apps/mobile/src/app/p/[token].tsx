@@ -28,6 +28,7 @@ import { mainOption, optionTotals, withAddons } from "@/features/estimateDoc";
 import { canSignOnline, estimateFileName, estimateHtml, saveEstimatePdf, portalHasPdf } from "@/features/estimatePdf";
 import { companyToday } from "@/features/zone";
 import { Button, ReadOnly, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { useToast } from "@/ui/overlays";
 import { Arrive, Skeleton, useSkeleton } from "@/ui/skeleton";
@@ -375,6 +376,9 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
               ))}
               <CardList>
                 {data.invoices.map((inv) => {
+                  // #5151: one filled «Оплатить» — the first invoice still owed, or the one whose card form is open
+                  const lead = online ?? data.invoices.find((i) => invoiceOwes(i) > i.pendingCents && !outcome[i.id])?.id;
+                  const payVariant = inv.id === lead ? ("primary" as const) : ("secondary" as const);
                   const bal = invoiceOwes(inv);
                   // ACH on its way is not money yet, but the client must not be asked for it again
                   const toPay = Math.max(0, bal - inv.pendingCents);
@@ -424,27 +428,28 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
                             {t("pay.online.processingHint")}
                           </T>
                         ) : null}
-                        {toPay > 0 && !sent && canOnline && online !== inv.id ? (
-                          <View testID={`portal-pay-online-${inv.id}`}>
-                            <Button label={t("pay.online.button")} icon="wallet" full onPress={() => setOnline(inv.id)} />
-                          </View>
-                        ) : toPay > 0 && !sent && data.onlinePay && Platform.OS !== "web" ? (
+                        {toPay > 0 && !sent && data.onlinePay && !canOnline && online !== inv.id && Platform.OS !== "web" ? (
                           <T v="caption" tone="mut">
                             {t("pay.online.webOnly")}
                           </T>
-                        ) : toPay > 0 && !sent && data.preview ? (
-                          // the office's preview: the button is where the client will see it, but does not pay
-                          <View testID={`portal-pay-preview-${inv.id}`}>
-                            <Button label={t("pay.payByCard")} icon="wallet" full disabled onPress={() => {}} />
-                          </View>
-                        ) : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay ? (
-                          <Button label={t("pay.payByCard")} icon="wallet" full onPress={() => setPaying(inv.id)} />
                         ) : null}
-                        {!view && inv.money ? (
-                          <View testID={`portal-invoice-pdf-${inv.id}`}>
-                            <Button label={t("portal.invoicePdf")} icon="invoice" variant="secondary" full onPress={() => invoicePdf(inv)} />
-                          </View>
-                        ) : null}
+                        {(() => {
+                          // one way to pay (online, the office's preview — it shows where the button will be, but does not pay — or the demo's
+                          // card) and the invoice's PDF: side by side (#5151)
+                          const pay =
+                            toPay > 0 && !sent && canOnline && online !== inv.id
+                              ? { id: `portal-pay-online-${inv.id}`, props: { label: t("pay.online.button"), icon: "wallet" as const, variant: payVariant, onPress: () => setOnline(inv.id) } }
+                              : toPay > 0 && !sent && data.onlinePay && Platform.OS !== "web"
+                                ? null
+                                : toPay > 0 && !sent && data.preview
+                                  ? { id: `portal-pay-preview-${inv.id}`, props: { label: t("pay.payByCard"), icon: "wallet" as const, variant: payVariant, disabled: true, onPress: () => {} } }
+                                  : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay
+                                    ? { id: undefined, props: { label: t("pay.payByCard"), icon: "wallet" as const, variant: payVariant, onPress: () => setPaying(inv.id) } }
+                                    : null;
+                          const pdf = !view && inv.money ? { id: `portal-invoice-pdf-${inv.id}`, props: { label: t("portal.invoicePdf"), icon: "invoice" as const, variant: "secondary" as const, onPress: () => invoicePdf(inv) } } : null;
+                          const main = pay ?? pdf;
+                          return main ? <ButtonPair equal={payVariant === "secondary"} ids={{ main: main.id, second: pay ? pdf?.id : undefined }} main={main.props} second={pay ? pdf?.props : null} /> : null;
+                        })()}
                       </Card>
                       {online === inv.id ? (
                         <StripeCheckout

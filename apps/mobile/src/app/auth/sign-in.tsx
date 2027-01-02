@@ -14,6 +14,7 @@ import { SocialButtons } from "@/features/SocialButtons";
 import { codeAfterFail, codeDigits, CODE_LENGTH, CODE_MIN, errPlace, needsSupport, nextReadyAt, resendLeft, signInError, type SignInErr } from "@/features/signIn";
 import { useI18n } from "@/i18n";
 import { Button, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { Sheet } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { FieldError } from "@/ui/requiredForm";
@@ -300,13 +301,13 @@ export default function SignIn() {
                 error={under("email")}
                 onSubmit={step === "email" ? sendCode : undefined}
               />
-              {typo ? (
-                <Button label={t("auth.typo", { email: typo })} variant="ghost" onPress={() => setEmail(typo)} testID="auth-typo" />
-              ) : null}
-              {/* #3716: an error under the email field that says «напишите в поддержку» has its way there — the same button as a form error */}
-              {err?.place === "email" && err.support && canSupport ? (
-                <Button label={t("auth.support")} variant="ghost" icon="mail" onPress={support} testID="auth-email-support" />
-              ) : null}
+              {(() => {
+                const fix = typo ? { label: t("auth.typo", { email: typo }), variant: "ghost" as const, onPress: () => setEmail(typo), testID: "auth-typo" } : null;
+                // #3716: an error under the email field that says «напишите в поддержку» has its way there — the same button as a form error
+                const help = err?.place === "email" && err.support && canSupport ? { label: t("auth.support"), variant: "ghost" as const, icon: "mail" as const, onPress: support, testID: "auth-email-support" } : null;
+                const one = fix ?? help;
+                return one ? <ButtonPair equal main={one} second={fix ? help : null} /> : null;
+              })()}
             </View>
             <View style={{ gap: space[1] }}>
               <LegalAgree
@@ -396,10 +397,18 @@ export default function SignIn() {
         {/* the quiet ways of the step (DS §7.5: at most two): the code — «Отправить ещё раз» and «Не пришло письмо»; the password — «Войти по коду» */}
         {step === "code" ? (
           <>
-            <View style={{ minHeight: component.button.hit, justifyContent: "center" }}>
-              {ticking ? countdown : <Button label={t("auth.resend")} variant="ghost" icon="send" onPress={sendCode} testID="auth-resend" />}
-            </View>
-            <Button label={t("auth.noMail")} variant="ghost" onPress={() => setNoMail(true)} testID="auth-no-mail" />
+            {ticking ? (
+              <>
+                <View style={{ minHeight: component.button.hit, justifyContent: "center" }}>{countdown}</View>
+                <Button label={t("auth.noMail")} variant="ghost" onPress={() => setNoMail(true)} testID="auth-no-mail" />
+              </>
+            ) : (
+              <ButtonPair
+                equal
+                main={{ label: t("auth.resend"), variant: "ghost", icon: "send", onPress: sendCode, testID: "auth-resend" }}
+                second={{ label: t("auth.noMail"), variant: "ghost", onPress: () => setNoMail(true), testID: "auth-no-mail" }}
+              />
+            )}
           </>
         ) : step === "password" ? (
           <Button
@@ -418,15 +427,10 @@ export default function SignIn() {
           <T v="caption" tone="mut">
             {t("auth.demoNote")}
           </T>
-          <Button label={t("auth.demoGo")} variant="ghost" onPress={() => router.replace("/")} testID="auth-demo" />
-          <Button
-            label={t("auth.usePassword")}
-            variant="ghost"
-            onPress={() => {
-              setErr(null);
-              setStep("password");
-            }}
-            testID="auth-use-password"
+          <ButtonPair
+            equal
+            main={{ label: t("auth.demoGo"), variant: "ghost", onPress: () => router.replace("/"), testID: "auth-demo" }}
+            second={{ label: t("auth.usePassword"), variant: "ghost", onPress: () => { setErr(null); setStep("password"); }, testID: "auth-use-password" }}
           />
         </View>
       ) : null}
@@ -444,19 +448,12 @@ export default function SignIn() {
             }}
           />
           {countdown}
-          {!ticking ? (
-            <Button
-              label={t("auth.resend")}
-              variant="secondary"
-              icon="send"
-              onPress={() => {
-                setNoMail(false);
-                void sendCode();
-              }}
-              testID="auth-no-mail-resend"
-            />
-          ) : null}
-          {resends >= 2 && canSupport ? <Button label={t("auth.support")} variant="ghost" icon="mail" onPress={support} testID="auth-no-mail-support" /> : null}
+          {(() => {
+            const again = !ticking ? { label: t("auth.resend"), variant: "secondary" as const, icon: "send" as const, onPress: () => { setNoMail(false); void sendCode(); }, testID: "auth-no-mail-resend" } : null;
+            const help = resends >= 2 && canSupport ? { label: t("auth.support"), variant: "ghost" as const, icon: "mail" as const, onPress: support, testID: "auth-no-mail-support" } : null;
+            const one = again ?? help;
+            return one ? <ButtonPair equal main={one} second={again ? help : null} /> : null;
+          })()}
         </View>
       </Sheet>
     </Screen>

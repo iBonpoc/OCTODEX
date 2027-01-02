@@ -54,10 +54,11 @@ function StuckCard({ op }: { op: StuckOp }) {
           </View>
         ) : null}
         {!sure ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-            <Button label={t("sync.stuck.retry")} icon="refresh" variant="secondary" disabled={op.sending} onPress={() => retryOp(op.id)} />
-            <Button label={t("sync.stuck.discard")} icon="trash" variant="ghost" disabled={op.sending} onPress={() => (setBusy(false), setSure(true))} />
-          </View>
+          <ButtonPair
+            equal
+            main={{ label: t("sync.stuck.retry"), icon: "refresh", variant: "secondary", disabled: op.sending, onPress: () => retryOp(op.id) }}
+            second={{ label: t("sync.stuck.discard"), icon: "trash", variant: "ghost", disabled: op.sending, onPress: () => (setBusy(false), setSure(true)) }}
+          />
         ) : (
           <View testID={`stuck-confirm-${op.id}`} style={{ gap: space[2] }}>
             <T v="body">
@@ -71,20 +72,20 @@ function StuckCard({ op }: { op: StuckOp }) {
                 <T v="caption">{op.leaving ? t("sync.stuck.money") : t("sync.stuck.moneySelf")}</T>
               </View>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-              <Button
-                label={t("sync.stuck.discardYes")}
-                icon="trash"
-                variant="secondary"
-                disabled={op.sending}
-                onPress={() => {
+            <ButtonPair
+              main={{
+                label: t("sync.stuck.discardYes"),
+                icon: "trash",
+                variant: "secondary",
+                disabled: op.sending,
+                onPress: () => {
                   if (discardOp(op.id)) return;
                   setSure(false);
                   setBusy(true);
-                }}
-              />
-              <Button label={t("sync.stuck.keep")} variant="ghost" onPress={() => setSure(false)} />
-            </View>
+                },
+              }}
+              second={{ label: t("sync.stuck.keep"), variant: "ghost", onPress: () => setSure(false) }}
+            />
           </View>
         )}
       </View>

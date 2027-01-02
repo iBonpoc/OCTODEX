@@ -28,6 +28,7 @@ import { addDays, isoDayKey, todayKey, type DayKey } from "@/features/calendar";
 import { formDayOffset } from "@/features/planFeed";
 import { minuteIn } from "@/features/zone";
 import { Button, ChoiceChips, IconButton, Stepper, labelInside, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { OptionRows } from "@/ui/optionRow";
 import { ToggleRow } from "@/ui/toggleRow";
 import { Icon, T } from "@/ui/primitives";
@@ -411,14 +412,10 @@ export function CancelVisitSheet({ visitId, onClose, onDone }: { visitId: ID | n
       <Divider />
       {leadBack ? <T v="caption" tone="mut">{t("vc.leadBack")}</T> : null}
       {jobBack ? <T v="caption" tone="mut">{t("vc.jobBack")}</T> : null}
-      <RowView style={{ gap: space[2] }}>
-        <View style={{ flex: 1 }}>
-          <Button label={t("vc.keep")} variant="ghost" full onPress={onClose} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label={t("vc.title")} variant="secondary" full disabled={!ok} onPress={cancel} />
-        </View>
-      </RowView>
+      <ButtonPair
+        second={{ label: t("vc.keep"), variant: "ghost", onPress: onClose }}
+        main={{ label: t("vc.title"), variant: "secondary", disabled: !ok, onPress: cancel }}
+      />
     </Sheet>
   );
 }

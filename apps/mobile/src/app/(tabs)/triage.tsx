@@ -125,8 +125,11 @@ export default function Triage() {
       case "visitMissed":
         return (
           <>
-            <Button label={t("lead.open")} icon="chevronRight" onPress={() => router.push(attentionHref(it) as Href)} />
-            <Button label={t("chk2b.reviewed")} icon="check" variant="secondary" onPress={() => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId))} />
+            <ButtonPair
+              equal
+              main={{ label: t("lead.open"), icon: "chevronRight", onPress: () => router.push(attentionHref(it) as Href) }}
+              second={{ label: t("chk2b.reviewed"), icon: "check", variant: "secondary", onPress: () => toast.show(online ? t("chk2b.reviewedToast") : t("offline.queued"), reviewVisitMissed(it.refId)) }}
+            />
           </>
         );
       // #4989 п.3 (code review): «депозит не оплачен — свяжитесь» — the same call as its row (one action — one place, rule 34)

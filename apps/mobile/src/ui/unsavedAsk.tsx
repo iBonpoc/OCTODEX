@@ -17,6 +17,7 @@ import { View } from "react-native";
 import { space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
 import { Button } from "./controls";
+import { ButtonPair } from "./pairs";
 import { T } from "./primitives";
 
 export type UnsavedAnswers = {
@@ -35,10 +36,25 @@ export function UnsavedAsk({ text, onSave, onToForm, onDiscard, onKeep, title = 
     <View style={{ gap: space[3] }} accessibilityLiveRegion="polite" testID="unsaved-ask">
       {title ? <T v="heading">{t("sheet.unsavedTitle")}</T> : null}
       <T v="body" tone="mut">{text ?? t("sheet.unsavedText")}</T>
-      {onSave ? <Button testID="unsaved-save" label={t("ue.save")} variant="primary" size="bar" full onPress={onSave} /> : null}
-      {!onSave && onToForm ? <Button testID="unsaved-to-form" label={t("unsaved.toForm")} variant="primary" size="bar" full onPress={onToForm} /> : null}
-      <Button testID="unsaved-discard" label={t("sheet.discard")} variant="secondary" tone="bad" size="bar" full onPress={onDiscard} />
-      {onToForm && !onSave ? null : <Button testID="unsaved-keep" label={t("sheet.keepEditing")} variant="ghost" size="bar" full onPress={onKeep} />}
+      {onSave ? (
+        // three answers — the one dialog that stands in a column (founder 01.01.2027, #5151)
+        <>
+          <Button testID="unsaved-save" label={t("ue.save")} variant="primary" size="bar" full onPress={onSave} />
+          <Button testID="unsaved-discard" label={t("sheet.discard")} variant="secondary" tone="bad" size="bar" full onPress={onDiscard} />
+          <Button testID="unsaved-keep" label={t("sheet.keepEditing")} variant="ghost" size="bar" full onPress={onKeep} />
+        </>
+      ) : onToForm ? (
+        <ButtonPair
+          main={{ testID: "unsaved-to-form", label: t("unsaved.toForm"), variant: "primary", onPress: onToForm }}
+          second={{ testID: "unsaved-discard", label: t("sheet.discard"), variant: "secondary", tone: "bad", onPress: onDiscard }}
+        />
+      ) : (
+        <ButtonPair
+          equal
+          main={{ testID: "unsaved-discard", label: t("sheet.discard"), variant: "secondary", tone: "bad", size: "bar", onPress: onDiscard }}
+          second={{ testID: "unsaved-keep", label: t("sheet.keepEditing"), variant: "ghost", size: "bar", onPress: onKeep }}
+        />
+      )}
     </View>
   );
 }

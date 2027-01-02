@@ -25,6 +25,7 @@ import { useHelp } from "@/features/help/useHelp";
 import { SourceField } from "@/features/lead/SourcePicker";
 import { guessMapping, IMPORT_FIELDS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, parseCsv, planImport, rowsOf, type ImportField, type ImportMapping, type ImportRow, type SkipReason } from "@/features/client/csvImport";
 import { Button, ProgressBar, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { Sheet, useToast, SheetScroll } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { CardList, Divider, Empty, ListRow, Screen, SectionTitle } from "@/ui/surfaces";
@@ -358,8 +359,10 @@ export default function ImportClients() {
                       ) : null}
                     </CardList>
                   ) : null}
-                  <Button label={t("client.import.report")} icon="note" variant="secondary" full onPress={() => void saveText(`import-report-${(fileName ?? "clients").replace(/\.csv$/i, "")}.csv`, reportCsv(run.answers, run.rows))} />
-                  <Button label={t("client.import.toClients")} icon="users" full onPress={() => router.replace("/clients")} />
+                  <ButtonPair
+                    second={{ label: t("client.import.report"), icon: "note", onPress: () => void saveText(`import-report-${(fileName ?? "clients").replace(/\.csv$/i, "")}.csv`, reportCsv(run.answers, run.rows)) }}
+                    main={{ label: t("client.import.toClients"), icon: "users", onPress: () => router.replace("/clients") }}
+                  />
                 </>
               ) : null}
             </View>
