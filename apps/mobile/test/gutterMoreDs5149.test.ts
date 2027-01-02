@@ -190,7 +190,7 @@ describe("unit:gutterMoreDs5149 — both screens count by the estimate's version
     expect(s).toMatch(/const rules = useMemo\(\s*\(\) => \(\{ over: \(mid \? estimateRules\(\{ estimates: allEstimates, company: ownCompany \}, mid\) : undefined\) \?\? toRulesOverride\(settings\)/);
     expect(s).toContain("computeGutterParts(measured, rules.over)");
     expect(s).toContain("measureSpec(drawing, parts, { rules: rules.over");
-    expect(s).toContain("shownHints(drawing, readRules(settings).runPerDsFt, rules.over)");
+    expect(s).toContain("shownHints(kept, readRules(settings).runPerDsFt, rules.over)");
   });
   it("the canvas: the parts, the findings and the downspout's window", () => {
     const s = src("draw/DrawScreen.tsx");
