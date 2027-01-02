@@ -41,9 +41,9 @@ exports.run = async (h) => {
 
   await seed(true);
   const send = await through("new");
-  const sendLine = "Новая смета EST-0099 · ещё не у клиента";
-  h.expect(send.card.includes(sendLine), `the card names the new estimate (${send.card})`);
-  h.expect(send.lead.includes(sendLine), `the lead says the same line (${send.lead})`);
+  const sendLine = send.card.match(/Новая смета EST-0099 · \$[\d,]+ · ещё не у клиента/i)?.[0];
+  h.expect(!!sendLine, `the card names the new estimate and its sum (${send.card})`);
+  h.expect(!!sendLine && send.lead.toLowerCase().includes(sendLine.toLowerCase()), `the lead says the same line (${send.lead})`);
   h.expect((await vis("lead-next-remind").count()) === 0, "no «Напомнить» over a new estimate");
   await tid("lead-next-send").click();
   await p.waitForURL(/\/estimate\/e-new\?send=1/, { timeout: 5000 });

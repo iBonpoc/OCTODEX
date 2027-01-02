@@ -288,10 +288,11 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
       const why = leadDocWhy(x, turn);
       const todo = !lost && x.step === "module" ? x.modStep?.reasonKey : undefined;
+      const todoChip = x.modStep?.kind === "update" ? "c5632.chip.update" : "c5632.chip.estimate";
       const item: AttentionItem = {
         id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name,
         label: lost ? "att.leadLostOrWait" : (todo ?? why?.att ?? "att.leadRemind"), params: { d: turn.days, name: l.name, ...(lost || todo ? {} : why?.params) },
-        chip: lost ? "att.noReplyDays" : todo ? "c5632.chip.estimate" : (why?.chip ?? "att.noReplyDays"), status: turn.status, score: (lost ? 640 : 620) + turn.days,
+        chip: lost ? "att.noReplyDays" : todo ? todoChip : (why?.chip ?? "att.noReplyDays"), status: turn.status, score: (lost ? 640 : 620) + turn.days,
       };
       if (!lost && (x.step === "send" || todo)) insteadOfRemind.set(l.id, item);
       out.push(item);
@@ -299,7 +300,9 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       // not due yet, but the old estimate may have its own card: it must not say «remind» over a new one
       const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
       const why = x.step === "send" ? leadDocWhy(x, turn) : undefined;
-      if (why) insteadOfRemind.set(l.id, { id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label: why.att, params: { d: turn.days, name: l.name, ...why.params }, chip: why.chip, status: "warn", score: 620 + turn.days });
+      const todo = x.step === "module" ? x.modStep?.reasonKey : undefined;
+      const label = why?.att ?? todo;
+      if (label) insteadOfRemind.set(l.id, { id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label, params: { d: turn.days, name: l.name, ...why?.params }, chip: why?.chip ?? (x.modStep?.kind === "update" ? "c5632.chip.update" : "c5632.chip.estimate"), status: "warn", score: 620 + turn.days });
     } else if (turn.kind === "noStep") {
       out.push({ id: `nostep-${l.id}`, kind: "leadNoStep", refId: l.id, name: l.name, label: "att.leadNoStep", params: { name: l.name }, chip: "lead.noNextStepShort", status: "warn", score: 610 });
     }

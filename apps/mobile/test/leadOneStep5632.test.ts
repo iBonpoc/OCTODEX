@@ -10,6 +10,7 @@ vi.mock("@/cloud/client", () => ({ supabase: { from: () => ({}), rpc: () => Prom
 import { makeSeed } from "../src/data/seed";
 import type { DB, Estimate, Lead } from "../src/data/types";
 import { buildAttention } from "../src/features/attention";
+import { clientMainStep, clientNextStep } from "../src/features/client/nextStep";
 import { leadDraftOf, leadTurn } from "../src/features/leads";
 import { leadStepOf } from "../src/features/lead/leadRows";
 
@@ -36,7 +37,7 @@ describe("#5632 one step for «Требует действия» and the lead's 
   it("a new estimate after the sent one: both say «send Б»", () => {
     const d = dbWith(A, B);
     expect(bar(d)).toEqual({ step: "send", draft: "B" });
-    expect(card(d)).toMatchObject({ label: "c5632.att.sendNew", params: { n: "EST-0002" }, chip: "c5632.chip.notSent" });
+    expect(card(d)).toMatchObject({ label: "c5632.att.sendNew", params: { n: "EST-0002", cents: 120_000, at: "" }, chip: "c5632.chip.notSent" });
   });
   it("nothing new: both say «remind about А», with the estimate, the day it went and the days of silence", () => {
     const d = dbWith(A);
@@ -49,6 +50,22 @@ describe("#5632 one step for «Требует действия» and the lead's 
       const d = dbWith(sent, draft);
       expect(bar(d).step).toBe("remind");
     }
+  });
+  it("our own message after the send does not restart the days in the line", () => {
+    const d = { ...dbWith(A), activities: [{ id: "m", subjectType: "lead" as const, subjectId: "L", kind: "sms" as const, at: ago(4), actorId: "me" }] };
+    expect(card(d)).toMatchObject({ label: "c5632.att.remind", params: { d: 5 } });
+  });
+  it("only our message waits: the card says «what next?», as the lead's button", () => {
+    const d: DB = { ...dbWith(), leads: [{ ...lead, status: "replied" }], activities: [{ id: "m", subjectType: "lead", subjectId: "L", kind: "sms", at: ago(5), actorId: "me" }] };
+    expect(card(d)).toMatchObject({ label: "c5632.att.next" });
+  });
+  it("the client card takes the same draft: a new one goes, a forgotten one of the waiting lead does not", () => {
+    const sent = est("S", 3, { status: "sent", sentAt: ago(5) });
+    const step = (...estimates: Estimate[]) => clientNextStep({ estimates, jobs: [], invoices: [], creditNotes: [], role: "director", newEstimateHref: "/estimate/new" });
+    expect(step(sent, est("B", 4, { savedAt: ago(3) }), est("F", 2))).toMatchObject({ kind: "send", estimate: { id: "B" } });
+    expect(step(sent, est("F", 2))).toMatchObject({ kind: "estimate" });
+    const waiting = clientMainStep({ role: "director", state: "active", step: step(sent, est("F", 2)), now: { kind: "waiting", estimate: sent } });
+    expect(waiting).toMatchObject({ kind: "remind", estimate: { id: "S" } });
   });
   it("the old estimate still «sent» and a new one after it: one card — «send Б», not «remind about А»", () => {
     const d = dbWith(est("A", 1, { status: "sent", sentAt: ago(5) }), B);

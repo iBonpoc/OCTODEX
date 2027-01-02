@@ -281,7 +281,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const lostWhy = (x: Lead): string => (x.lostReason === "other" && x.lostReasonText ? x.lostReasonText : (`lead.reason.${x.lostReason}` in ru ? t(`lead.reason.${x.lostReason}` as DictKey) : t("lead.reason.other")));
   const docWhy = leadDocWhy(ladder, turn);
   const reasonOf = (s: LeadStep): string | undefined => {
-    if (docWhy && s === ladder.step) return t(docWhy.key, waitParams(docWhy.params, t, day));
+    if (docWhy && s === ladder.step) return t(docWhy.key, waitParams(docWhy.params, t, day, moneyWhole));
     switch (s) {
       case "reply":
         // #4530: the client called and nobody took it — say how many times, the step is to call back
@@ -302,7 +302,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return modStep?.reasonKey ? t(modStep.reasonKey) : undefined;
       case "send":
         // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
-        return draft ? t("lead.next.sendWhy", { n: ladder.draftName, sum: moneyWhole(draft.totalCents) }) : undefined;
+        return draft ? t("lead.next.sendWhy", { n: [ladder.draftName, ladder.draftPlace].filter(Boolean).join(" · "), sum: moneyWhole(draft.totalCents) }) : undefined;
       case "tasks":
         return turn.kind === "step" ? [turn.title, turn.dueAt ? `${day(turn.dueAt)} ${time(turn.dueAt)}` : undefined].filter(Boolean).join(" · ") || undefined : undefined;
       case "unsnooze":

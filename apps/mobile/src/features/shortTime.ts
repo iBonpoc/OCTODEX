@@ -3,7 +3,7 @@
  * Pure, no React, no clock: `now` comes in (rule 19), the tests are `test/shortTime.test.ts`.
  * - `waitShort` — one unit only: «45 мин», «20 ч», «2 дн» (never «1217 мин», never «20 ч 26 мин»);
  * - `waitParams` — the attention / lead params `{ m }` (minutes) with `m` as those words, for the keys «Ждёт ответа {m}»,
- *   and `{ sentAt }` with `date` as the day («отправлена {date}»);
+ *   `{ sentAt }` with `date` as the day («отправлена {date}») and `{ cents }` with `sum` as the money;
  * - `roadShort` — «в дороге» of a visit en route: the short wait up to 3 h, past it — since when («с 8:34», «с вчера»);
  * - `visitWho` — who does the visit: the first name of the employee, a sub by its company («субподрядчик»), nobody — «Не назначен».
  */
@@ -22,11 +22,12 @@ export function waitShort(min: number, t: Tr): string {
 }
 
 /** the params of a wait key with `m` in words («Ждёт ответа {m}» → «Ждёт ответа 20 ч») and `sentAt` as a day; other params untouched */
-export function waitParams<P extends Record<string, string | number> | undefined>(p: P, t: Tr, day?: (iso: string) => string): P {
+export function waitParams<P extends Record<string, string | number> | undefined>(p: P, t: Tr, day?: (iso: string) => string, money?: (cents: number) => string): P {
   if (!p) return p;
   const date = day && typeof p.sentAt === "string" ? { date: day(p.sentAt) } : undefined;
-  if (typeof p.m !== "number" && !date) return p;
-  return { ...p, ...date, ...(typeof p.m === "number" ? { m: waitShort(p.m, t) } : {}) };
+  const sum = money && typeof p.cents === "number" ? { sum: money(p.cents) } : undefined;
+  if (typeof p.m !== "number" && !date && !sum) return p;
+  return { ...p, ...date, ...sum, ...(typeof p.m === "number" ? { m: waitShort(p.m, t) } : {}) };
 }
 
 /** past this a running number says nothing — the cell tells since when (bug 20.11: «20 ч 26 мин в дороге») */
