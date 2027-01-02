@@ -33030,7 +33030,7 @@ select tst.ok(not has_table_privilege(r, t, p), format('T838 %s has no %s on %s'
 rollback;
 \echo 'T838 what a service''s request says: the answers, the times, the photos, its own number ok'
 
--- ---------------------------------------------------------------- T839 (#5639, migration 20261226900000): the history of a record — what was changed, opened, sent again
+-- ---------------------------------------------------------------- T839 (#5639, migration 20261226820000): the history of a record — what was changed, opened, sent again
 begin;
 select tst.co_fix('839', false, 50000);
 -- an old client: what comes in the first 5 minutes is his making
