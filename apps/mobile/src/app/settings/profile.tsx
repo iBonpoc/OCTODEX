@@ -16,6 +16,7 @@ import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
 import { Card, Divider, FieldGroup, ListRow, RowView, Screen, SectionTitle } from "@/ui/surfaces";
 import { StuckOps } from "@/features/StuckOps";
+import { useLeaveGuard } from "@/ui/templates";
 import { useHelp } from "@/features/help/useHelp";
 import { AppSettingsSections } from "./index";
 import { useSignOutAsk } from "@/features/SignOutAskView";
@@ -43,6 +44,8 @@ export default function Profile() {
     setName(null);
     toast.show(t("profile.name.saved"), undo);
   };
+  // #5671: a typed name is not lost by «назад»
+  const guard = useLeaveGuard({ dirty: changed, back: () => goTo("/more"), save: saveName });
   // the profile sits above the tabs: go DOWN to the new role's home (dismissTo), navigate would leave this card on top
   // (lesson of #274; goTo = dismissTo when it can, else replace)
   const changeRole = (r: Role) => {
@@ -50,6 +53,7 @@ export default function Profile() {
     goTo(`/${roleHome[r]}`);
   };
   return (
+    <>
     <Screen form title={t("nav.profile")} help={help}>
       {db.members.some((m) => m.id === db.me) ? (
         <FieldGroup title={t("profile.name.title")} testID="profile-name-group">
@@ -151,5 +155,7 @@ export default function Profile() {
       </Card>
       {signOutAsk.sheet}
     </Screen>
+    {guard.sheet}
+    </>
   );
 }

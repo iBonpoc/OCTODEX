@@ -150,6 +150,7 @@ export function LinkSheet({ visible, onClose, measurementId, onLinked, start = "
     <Sheet
       visible={visible && !away}
       onClose={close}
+      dirty={!!(phone || name || email)}
       height="large"
       // #4428 (design review): the address step is a page of this sheet — «‹ Назад» in its head goes back to the list, the search kept
       onBack={client ? () => setClient(null) : undefined}

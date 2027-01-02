@@ -110,7 +110,7 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
     );
   };
   return (
-    <Sheet visible={!!lead} onClose={onClose} title={lead ? `${remind === undefined ? t("inbox.reply") : t("lead.remind")}: ${lead.name}` : ""}>
+    <Sheet visible={!!lead} onClose={() => { setText(draft()); onClose(); }} dirty={!!lead && text !== draft()} title={lead ? `${remind === undefined ? t("inbox.reply") : t("lead.remind")}: ${lead.name}` : ""}>
       {lead ? (
         <View style={{ gap: space[3] }} testID="lead-reply">
           <T v="caption" tone="mut">
