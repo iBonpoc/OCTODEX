@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>План основы GoRix</title>
+<meta name="claude:search" content="Страница на русском: как профессионалы строят приложения и по какому плану будет строиться GoRix. Башня из шести слоёв снизу вверх, шесть шагов, пять мест, где нужно согласие основателя, и советы ему. Светлая и тёмная тема, читается с телефона. Другие названия: план работы, дорожная карта, roadmap.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#D6D7D1,#26282C);--ink:light-dark(#17181B,#EEEFF1);--mut:light-dark(#42454B,#B3B6BE);--surf:light-dark(#E3E4DE,#303237);--surf2:light-dark(#CDCEC8,#3A3C42);--line:light-dark(#B4B6AF,#4A4D54);--acc:#E2C15E;--on:#1C1A12;--link:light-dark(#5E4C0C,#E2C15E)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,60px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+.alt{background:var(--surf)}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.07;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h2{font-size:clamp(25px,4vw,34px);line-height:1.15;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:4px}
+.hero{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+.tower{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tower li{background:var(--surf2);border-radius:12px;padding:11px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.tower b{display:block;line-height:1.3}
+.tower span{color:var(--mut);font-size:15px;line-height:1.4}
+.yes{flex:none;background:var(--acc);color:var(--on)!important;font-weight:700;font-size:14px!important;border-radius:8px;padding:4px 10px;white-space:nowrap}
+.up{font-weight:600;margin:10px 0 0;font-size:15px}
+.ideas{margin-top:26px;display:grid;gap:22px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.ideas p{margin-bottom:6px}
+.src{font-size:15px}
+.step{display:grid;gap:4px 32px;padding:22px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0;padding-top:0}
+dl{margin:0;display:grid;gap:8px}
+dt{font-weight:600;font-size:15px;color:var(--mut)}
+dd{margin:0 0 4px;max-width:66ch}
+.ask{background:var(--acc);color:var(--on);border-radius:12px;padding:12px 14px;margin-top:6px;max-width:66ch}
+ol.tips{margin:0;padding-left:1.3em;display:grid;gap:16px}
+ol.tips li{max-width:66ch;padding-left:4px}
+ol.tips li::marker{font-weight:700}
+.now{background:var(--acc);color:var(--on)}
+.now p:last-child{margin:0}
+@media(min-width:820px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:48px}.step{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="in hero">
+<div>
+<h1>Сначала продумываем, потом рисуем</h1>
+<p>Профессионалы строят приложение как дом: снизу вверх. Сначала кто здесь живёт и что делает, потом комнаты и двери, и только в конце краска.</p>
+<p>Мы начинали с краски, поэтому карточки приходилось переделывать. Теперь идём с самого низа. Ваше «да» нужно пять раз, всего придётся посмотреть девять коротких страниц.</p>
+</div>
+<div>
+<ol class="tower" reversed aria-label="Шесть слоёв, сверху вниз; строим снизу вверх">
+<li><div><b>Вид</b><span>цвет, отступы, красота</span></div><span class="yes">«Да» 5</span></li>
+<li><div><b>Вся схема</b><span>что где, куда ведёт, как вернуться</span></div><span class="yes">«Да» 4</span></li>
+<li><div><b>Остальные карточки</b><span>работа, деньги, клиент, закупки</span></div></li>
+<li><div><b>Меню и один путь целиком</b><span>от звонка до подписи</span></div><span class="yes">«Да» 3</span></li>
+<li><div><b>Из чего всё состоит</b><span>клиент, адрес, смета, счёт и их названия</span></div><span class="yes">«Да» 2</span></li>
+<li><div><b>Люди и их дела</b><span>вы, офис, мастер, бригада, клиент</span></div></li>
+</ol>
+<p class="up">↑ Строим снизу вверх. «Да» 1 — на этот план.</p>
+</div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Как это делают профессионалы</h2>
+<p>Прочитали 124 страницы целиком: Apple, Google, сайт правительства Британии, известных исследователей удобства, Shopify, Stripe, Linear. Вот главное. Все ссылки на английском.</p>
+<div class="ideas">
+<div><h3>Вид — последний слой</h3><p>Он держится на всём, что под ним. Низ не решён — верх придётся переделывать.</p><p class="src"><a href="http://www.jjg.net/elements/pdf/elements_ch02.pdf">Джесси Гарретт, пять слоёв</a></p></div>
+<div><h3>Сначала понять, а не угадывать</h3><p>Человек просит кнопку, а нужно ему быстрее получить деньги. Записывают и то, и другое.</p><p class="src"><a href="https://www.gov.uk/guidance/government-design-principles">Правила сайта правительства Британии</a></p></div>
+<div><h3>Сначала вещи, потом кнопки</h3><p>Клиент, смета, счёт. Как они связаны, так и ходим между экранами. Двери не придумывают отдельно.</p><p class="src"><a href="https://alistapart.com/article/object-oriented-ux/">София Пратер, A List Apart</a></p></div>
+<div><h3>Каждую вещь — один раз</h3><p>Кнопку не заметили? Её переставляют, а не ставят вторую такую же.</p><p class="src"><a href="https://www.nngroup.com/articles/reduce-redundancydecrease-duplicated-design-decisions/">Nielsen Norman Group, о повторах</a></p></div>
+<div><h3>Человек всегда знает, где он</h3><p>Каждый экран отвечает: где я, что могу сделать, куда дальше. «Назад» возвращает туда, откуда пришёл.</p><p class="src"><a href="https://developer.apple.com/videos/play/wwdc2025/359/">Доклад Apple 2025 года</a></p></div>
+<div><h3>Рисуют грубо, пока думают</h3><p>На красивой картинке спорят о цвете и не видят, что дверь ведёт не туда.</p><p class="src"><a href="https://basecamp.com/shapeup/1.3-chapter-04">Basecamp, как делают наброски</a></p></div>
+<div><h3>Дают попробовать людям</h3><p>В руки, на телефоне, без объяснений. Там, где человек застрял, виноват экран.</p><p class="src"><a href="https://developer.apple.com/videos/play/wwdc2014/223/">Доклад Apple о пробных версиях</a></p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Наш план по шагам</h2>
+
+<div class="step"><h3>Шаг 1. Люди и их дела</h3><dl>
+<dt>Что делаем</dt><dd>Записываем, что каждому нужно и где он в этот момент: на крыше, в машине, вечером на кухне.</dd>
+<dt>Что вы увидите</dt><dd>Одну страницу со списком дел. Вычеркните лишнее, отметьте главное.</dd></dl></div>
+
+<div class="step"><h3>Шаг 2. Из чего всё состоит</h3><dl>
+<dt>Что делаем</dt><dd>Перечисляем всё: клиент, адрес, замер, смета, счёт и остальное. Решаем, что с чем связано и как называется. У каждой строчки, например у адреса, появляется один дом.</dd>
+<dt>Что вы увидите</dt><dd>5–10 простых вопросов: «это одно и то же или разное?»</dd></dl>
+<div></div><div class="ask"><b>Ваше «да» 2.</b> На список вещей и их названия.</div></div>
+
+<div class="step"><h3>Шаг 3. Меню и один путь целиком</h3><dl>
+<dt>Что делаем</dt><dd>Проходим весь путь: позвонил клиент, приехали, замерили, посчитали, отправили, он молчит, напомнили, подписал, внёс депозит. Без сети тоже. Сразу сверяем с приложением: что правильно, что исправить, что убрать.</dd>
+<dt>Что вы увидите</dt><dd>Серый черновик в телефоне: это ещё не вид, а проверка, туда ли ведут кнопки. И 2–3 варианта меню с нашим советом.</dd></dl>
+<div></div><div class="ask"><b>Ваше «да» 3.</b> Пройдите путь пальцем. Застряли — скажите где, исправим это место.</div></div>
+
+<div class="step"><h3>Шаг 4. Остальные карточки</h3><dl>
+<dt>Что делаем</dt><dd>Так же разбираем работу, деньги, страницу клиента, закупки, переписку, настройки. И сравниваем карточки между собой, чтобы одинаковое стояло одинаково.</dd>
+<dt>Что вы увидите</dt><dd>Три короткие страницы: «верно» или «не так».</dd></dl></div>
+
+<div class="step"><h3>Шаг 5. Вся схема</h3><dl>
+<dt>Что делаем</dt><dd>Собираем карту всего приложения. Нажимаете на экран и видите, что на нём, куда ведёт каждая кнопка и как вернуться. Программа проверяет, что нет тупиков и повторов.</dd>
+<dt>Что вы увидите</dt><dd>10–15 главных перемен: что убрали, что переехало, что добавили. Остальное рядом, если захотите.</dd></dl>
+<div></div><div class="ask"><b>Ваше «да» 4.</b> На всю схему.</div></div>
+
+<div class="step"><h3>Шаг 6. Вид</h3><dl>
+<dt>Что делаем</dt><dd>Только теперь накладываем наш дизайн. Решаем один раз для всех списков, один раз для всех карточек, а не для каждого экрана заново.</dd>
+<dt>Что вы увидите</dt><dd>«Как есть» и «как будет», рядом.</dd></dl>
+<div></div><div class="ask"><b>Ваше «да» 5.</b> На вид. После него меняем приложение.</div></div>
+</div></section>
+
+<section class="band alt"><div class="in">
+<h2>Что будет с приложением, пока думаем</h2>
+<p>Ошибки с деньгами и данными чиним как раньше, каждый день. Карточки, меню и отступы не трогаем до вашего «да» на схему, чтобы не переделывать второй раз.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Пять советов вам</h2>
+<ol class="tips">
+<li><b>Найдите 3–5 знакомых подрядчиков.</b> Каждому понадобится минут пятнадцать с телефоном. Это самое ценное, что можно добавить к плану. Пока его проверяли только наши помощники-программы, а живые люди нет.</li>
+<li><b>Не просите картинок до шага 3.</b> Спор о цвете уведёт от вопроса, зачем эта кнопка вообще нужна.</li>
+<li><b>Смотрите с телефона, одной рукой.</b> Лучше на улице. На большом экране всё кажется удобным.</li>
+<li><b>Говорите, где застряли.</b> «Искал телефон клиента и не нашёл» помогает больше, чем «не нравится».</li>
+<li><b>Будьте готовы пересмотреть старое.</b> Мы нашли восемь мест, где принятое у нас расходится с правилами. Например, на карточках спрятано нижнее меню, а Apple советует его не прятать. Сами ничего не отменим: покажем оба варианта на шаге 3.</li>
+</ol>
+</div></section>
+
+<section class="band now"><div class="in">
+<h2>Что нужно от вас сейчас</h2>
+<p><b>«Да» 1: начинаем по этому плану?</b> Если что-то не так, скажите, какой шаг.</p>
+<p>И второе: есть ли подрядчики, которым можно показать черновик?</p>
+</div></section>
+
+</body>
+</html>
