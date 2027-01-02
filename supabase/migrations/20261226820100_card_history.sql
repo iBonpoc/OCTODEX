@@ -204,7 +204,7 @@ begin
     select 'st:' || e.id, case when e.to_status = 'en_route' then coalesce(v.en_route_at, e.at) else e.at end, case when e.from_status is null then 'created' else e.to_status end, 'visit', e.entity_id, null,
            e.actor_type, e.actor_id, null,
            jsonb_strip_nulls(jsonb_build_object('kind', v.kind, 'reason', case when e.to_status = 'cancelled' then coalesce(v.cancel_reason, e.reason) else e.reason end,
-             'text', case when e.to_status = 'cancelled' then v.cancel_reason_text end,
+             'text', case when e.to_status in ('cancelled', 'no_show') then v.cancel_reason_text end,
              'starts_at', case when e.from_status is null then coalesce((select h.changes #>> '{starts_at,o}' from hi h where h.entity_type = 'visit' and h.entity_id = v.id and h.changes ? 'starts_at' order by h.started_at limit 1)::timestamptz, v.starts_at) else v.starts_at end,
              'people', case when e.from_status is null then (select jsonb_agg(a.user_id order by a.created_at) from public.visit_assignees a
                                                               where a.visit_id = v.id and a.company_id = v_co and a.created_at <= v.created_at + interval '1 minute') end)), false
@@ -236,6 +236,9 @@ begin
                                 and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))
              or (e.to_status = 'inspection_scheduled' and exists (select 1 from st x join public.visits y on y.id = x.entity_id and y.lead_id = e.entity_id where x.entity_type = 'visit' and x.from_status is null
                                                                                                          and x.at between e.at - interval '1 minute' and e.at + interval '1 minute'))
+             -- his visit cancelled, nobody at home: the server takes the stage back at that very moment
+             or (e.to_status = 'contacted' and exists (select 1 from st x join public.visits y on y.id = x.entity_id and y.lead_id = e.entity_id where x.entity_type = 'visit' and x.to_status in ('cancelled', 'no_show')
+                                                                                                and x.at = e.at))
              or (e.to_status = 'contacted' and exists (select 1 from ac x where x.subject_type = 'lead' and x.subject_id = e.entity_id and x.kind in ('call', 'sms', 'email', 'reply', 'marketplace')
                                                                             and x.created_at between e.at - interval '1 minute' and e.at + interval '1 minute'))))
     union all
@@ -281,7 +284,10 @@ begin
     -- followed an estimate or a visit by itself (meta.via)
     select 'ac:' || a.id, a.at, case when a.kind = 'status' and a.subject_type = 'lead' then 'stage' when a.kind in ('status', 'edited') then coalesce(a.meta ->> 'action', case when a.meta ->> 'what' = 'client' then 'moved' end, a.kind) else a.kind end,
            a.subject_type, a.subject_id, s.number, case when a.actor_id is null then 'system' else 'user' end, a.actor_id, null,
-           jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'from', a.meta ->> 'from', 'reason', a.meta ->> 'reason', 'other_address', a.meta ->> 'other_address')), false
+           jsonb_strip_nulls(jsonb_build_object('body', a.body, 'direction', a.direction, 'to', a.meta ->> 'to', 'from', a.meta ->> 'from', 'reason', a.meta ->> 'reason',
+             -- the words of a lead lost: kept at the lead, so only for the loss that stands now
+             'text', case when a.subject_type = 'lead' and a.meta ->> 'to' in ('lost', 'declined') then (select l.lost_reason_text from public.leads l where l.id = a.subject_id and l.lost_reason = a.meta ->> 'reason') end,
+             'other_address', a.meta ->> 'other_address')), false
       from ac a join s on s.et = a.subject_type and s.eid = a.subject_id
      where not (a.kind = 'edited' and coalesce(a.body, '') in ('change_order_sent', 'change_order_signed', 'change_order_approved', 'change_order_declined'))
        and not (a.kind = 'status' and a.meta ? 'via')
@@ -317,12 +323,13 @@ begin
                                                            order by abs(extract(epoch from q.created_at - c.created_at)), q.id limit 1))
   ),
   pg as (
-    select * from al where not pinned and at is not null and (p_before is null or (at, id) < (p_before, coalesce(p_before_id, ''))) order by at desc, id desc limit v_limit + 1
+    -- pinned past the fiftieth stand in their own day
+    select * from al where (not pinned or id in (select x.id from al x where x.pinned order by x.at desc, x.id desc offset 50)) and at is not null and (p_before is null or (at, id) < (p_before, coalesce(p_before_id, ''))) order by at desc, id desc limit v_limit + 1
   ), nu as (select pg.*, row_number() over (order by at desc, id desc) as n from pg)
   select jsonb_build_object(
     'items', coalesce((select jsonb_agg(to_jsonb(nu) - array['n', 'pinned'] order by nu.n) from nu where nu.n <= v_limit), '[]'::jsonb),
     'more', exists (select 1 from nu where nu.n > v_limit),
-    'pinned', case when p_before is null then coalesce((select jsonb_agg(to_jsonb(x) - 'pinned' order by x.at desc) from (select * from al where al.pinned order by al.at desc limit 50) x), '[]'::jsonb) else '[]'::jsonb end,
+    'pinned', case when p_before is null then coalesce((select jsonb_agg(to_jsonb(x) - 'pinned' order by x.at desc) from (select * from al where al.pinned order by al.at desc, al.id desc limit 50) x), '[]'::jsonb) else '[]'::jsonb end,
     'total', case when p_before is null then (select count(*) from al where at is not null) end) into v_out;
   return v_out;
 end;

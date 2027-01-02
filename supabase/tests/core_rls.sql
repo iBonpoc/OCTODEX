@@ -33403,6 +33403,15 @@ select tst.co_as('841', '11'); set role authenticated;
 select tst.ok(tst.t841_n('lead', '61', 'stage lead', 'price_too_high') = 1 and tst.t841_n('lead', '61', 'stage lead', '"to": "lost"') = 1, 'T841 С7а a lead lost: once, with its reason');
 select tst.ok(tst.t841_n('lead', '61', 'stage lead', '"to": "won"') = 1, 'T841 won by hand in the minute an estimate was made: told');
 select tst.ok(tst.t841_n('lead', '61', 'moved lead') = 1, 'T841 a lead given to another client: told');
+-- the lead's only visit cancelled by the server's call: the visit tells it with the words, the stage it took back is not told
+reset role;
+insert into public.leads (id, company_id, source_id, contact_name, customer_id, property_id) values (tst.co_id('841', '65'), tst.co_id('841', '01'), tst.co_id('841', '60'), 'T841 two', tst.co_id('841', '21'), tst.co_id('841', '22'));
+insert into public.visits (id, company_id, lead_id, kind, starts_at, ends_at, status) values (tst.co_id('841', '45'), tst.co_id('841', '01'), tst.co_id('841', '65'), 'inspection', now() + interval '1 day', now() + interval '25 hours', 'scheduled');
+update public.leads set status = 'inspection_scheduled' where id = tst.co_id('841', '65');
+select tst.co_as('841', '11'); set role authenticated;
+select public.cancel_visit(tst.co_id('841', '45'), 'other', 'the dog is angry') is not null as t841_s \gset
+select tst.ok((select status <> 'inspection_scheduled' from public.leads where id = tst.co_id('841', '65')), 'T841 (the server took the stage back)');
+select tst.ok(tst.t841_n('lead', '65', 'cancelled visit', 'the dog is angry') = 1 and tst.t841_n('lead', '65', 'stage lead') = 0, 'T841 С8 a visit cancelled: one row, with the words: ' || tst.t841_e('lead', '65'));
 -- signed by the client, refused by the company: both, once each, the sum for who sees it, the words of the refusal
 reset role;
 insert into public.estimate_approvals (company_id, estimate_id, version_id, option_id, decision, signer_name, signature_svg, esign_consent, channel, selection)
@@ -33479,6 +33488,17 @@ insert into public.memberships (company_id, user_id, role, status) values (tst.c
 select tst.co_as('841', '17'); set role authenticated;
 select tst.ok(tst.t841_f('job', '31') -> 'items' = '[]', 'T841 a subcontractor: nothing');
 reset role;
+-- an owner elsewhere, a technician here: what he reads here is a technician's
+insert into public.companies (id, name) values (tst.co_id('841', '02'), 'T841 his own');
+insert into public.memberships (company_id, user_id, role, status) values (tst.co_id('841', '02'), tst.co_id('841', '13'), 'owner', 'active');
+select tst.co_as('841', '13'); set role authenticated;
+select tst.ok(tst.t841_f('job', '31')::text !~ '"cents": [0-9]|777700' and tst.t841_e('job', '31') like '%sent invoice%', 'T841 a member of two companies: no sums of this one');
+reset role;
+-- 53 pinned notes: none is lost
+insert into public.notes (company_id, subject_type, subject_id, body, visibility, pinned) select tst.co_id('841', '01'), 'property', tst.co_id('841', '22'), 'pin ' || i, 'team', true from generate_series(1, 53) i;
+select tst.co_as('841', '11'); set role authenticated;
+select tst.ok((select jsonb_array_length(h -> 'pinned') = 50 and jsonb_array_length(h -> 'items') = 3 and (h ->> 'total')::int = 53 from public.card_history('property', tst.co_id('841', '22'), p_notes => true) h), 'T841 53 pinned notes: 50 above, 3 in their day');
+reset role;
 -- a client merged into another: his past is at the kept one
 insert into public.customers (id, company_id, display_name) values (tst.co_id('841', '24'), tst.co_id('841', '01'), 'T841 double');
 insert into public.notes (company_id, subject_type, subject_id, body, visibility) values (tst.co_id('841', '01'), 'customer', tst.co_id('841', '24'), 'Said by the double', 'team');
@@ -33489,7 +33509,7 @@ select tst.co_as('841', '11'); set role authenticated;
 select tst.ok(tst.t841_f('customer', '21', true)::text like '%Said by the double%', 'T841 the merged client''s past is at the kept one');
 select tst.ok(tst.t841_f(t, x) ->> 'total' = '0' and tst.t841_f(t, x) -> 'items' = '[]', 'T841 a card that is not there: ' || t) from (values ('customer', '99'), ('job', '99'), ('nothing', '21')) v(t, x);
 reset role;
-select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T841 nobody signed in calls ' || f) from unnest(array['public.card_history(text, uuid, timestamptz, text, int, boolean)', 'app.card_scope(text, uuid)', 'app.card_in_company(text, uuid, uuid)']) f;
+select tst.ok(not has_function_privilege('anon', f, 'execute'), 'T841 nobody signed in calls ' || f) from unnest(array['public.card_history(text, uuid, timestamptz, text, int, boolean)', 'app.card_scope(text, uuid)', 'app.card_in_company(text, uuid, uuid)', 'app.card_activities(uuid, text, uuid)']) f;
 rollback;
 \echo 'T841 one feed for every card: each fact once, the roles, the pages, the notes ok'
 
