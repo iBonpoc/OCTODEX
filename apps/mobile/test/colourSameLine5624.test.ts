@@ -89,6 +89,8 @@ const elsOf = (l: Line) => !!(l.source as { els?: string[] } | undefined)?.els?.
 const of = (doc: EstimateDoc, on: (l: Line) => boolean = isGutter) => linesOf(doc).filter(on).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents]);
 const edit = (doc: EstimateDoc, on: (l: Line) => boolean, p: Partial<Line> | null): EstimateDoc => ({ ...doc, options: doc.options.map((o) => ({ ...o, lines: o.lines.flatMap((l) => (on(l) ? (p ? [{ ...l, ...p } as Line] : []) : [l])) })) });
 const R = (...xs: [number, RunA][]): Plan => ({ runs: xs.map(([ft, a], i) => ({ id: `r${i}`, ft, a })) });
+/** the list's price of a foot: the demo prices change */
+const LIST = linesOf(update(undefined, R([10, WHITE]))).find(isGutter)!.unitPriceCents;
 const BLACK: RunA = { profile: "k", size: "5", color: "black" };
 /** the sum of the parts that have a colour */
 const sum = (doc: EstimateDoc) => linesOf(doc).filter((l) => isGutter(l) || isCap(l) || isPipe(l)).filter((l) => !l.optional).reduce((a, l) => a + Math.round(Number(l.quantity) * l.unitPriceCents), 0);
@@ -102,7 +104,7 @@ describe("#5624: another colour is the same line", () => {
     const was = go(undefined, R([40, WHITE], [30, { ...WHITE, size: "6" }])), now = go(was, R([40, BROWN], [30, { ...WHITE, size: "6" }]));
     expect(now.options[0]!.lines.map((l) => l.id)).toEqual(was.options[0]!.lines.map((l) => l.id));
     expect(sum(now)).toBe(sum(was));
-    expect(of(now)[0]).toEqual(["brown", "40", 193]);
+    expect(of(now)[0]).toEqual(["brown", "40", LIST]);
     const [a, b] = [linesOf(was)[0]!, linesOf(now)[0]!];
     expect([b.unitCostCents, b.catalogItemId, (b.source as { variant?: object }).variant]).toEqual([a.unitCostCents, a.catalogItemId, { attr: "color", value: "brown" }]);
     expect(b.name).toContain(keyOf(b) && "brown");
@@ -119,31 +121,31 @@ describe("#5624: another colour is the same line", () => {
   });
   it("some of the gutters: the line keeps the rest, the new colour is a line of the same price and decisions; a hand quantity is not billed twice", () => {
     const was = go(undefined, R([30, WHITE], [20, WHITE])), next = R([30, BROWN], [20, WHITE]);
-    expect(of(go(was, next)).sort()).toEqual([["brown", "30", 193], ["white", "20", 193]]);
+    expect(of(go(was, next)).sort()).toEqual([["brown", "30", LIST], ["white", "20", LIST]]);
     expect(of(go(edit(was, isGutter, { unitPriceCents: 1500 }), next)).sort()).toEqual([["brown", "30", 1500], ["white", "20", 1500]]);
-    expect(of(go(edit(was, isGutter, { quantity: "60" }), next)).sort()).toEqual([["brown", "30", 193], ["white", "30", 193]]);
-    expect(of(go(edit(was, isGutter, { quantity: "40" }), next)).sort()).toEqual([["brown", "30", 193], ["white", "10", 193]]);
-    expect(of(go(edit(was, isGutter, { quantity: "0" }), next)).sort()).toEqual([["brown", "0", 193], ["white", "0", 193]]);
+    expect(of(go(edit(was, isGutter, { quantity: "60" }), next)).sort()).toEqual([["brown", "30", LIST], ["white", "30", LIST]]);
+    expect(of(go(edit(was, isGutter, { quantity: "40" }), next)).sort()).toEqual([["brown", "30", LIST], ["white", "10", LIST]]);
+    expect(of(go(edit(was, isGutter, { quantity: "0" }), next)).sort()).toEqual([["brown", "0", LIST], ["white", "0", LIST]]);
     // «на выбор» too
     expect(linesOf(go(edit(was, isGutter, { optional: true, selected: false }), next)).filter(isGutter).map((l) => !!l.optional)).toEqual([true, true]);
   });
   it("two colours at once: two lines still, and each of them may change", () => {
     const was = go(undefined, R([30, WHITE], [20, BROWN]));
-    expect(of(was).sort()).toEqual([["brown", "20", 193], ["white", "30", 193]]);
+    expect(of(was).sort()).toEqual([["brown", "20", LIST], ["white", "30", LIST]]);
     const priced = edit(was, color("white"), { unitPriceCents: 1500 });
-    expect(of(go(priced, R([30, BLACK], [20, BROWN]))).sort()).toEqual([["black", "30", 1500], ["brown", "20", 193]]);
+    expect(of(go(priced, R([30, BLACK], [20, BROWN]))).sort()).toEqual([["black", "30", 1500], ["brown", "20", LIST]]);
     // both to new ones: by their feet
-    expect(of(go(priced, R([30, BLACK], [20, WHITE]))).sort()).toEqual([["black", "30", 1500], ["white", "20", 193]]);
-    expect(of(go(priced, R([30, BROWN], [20, WHITE]))).sort()).toEqual([["brown", "30", 1500], ["white", "20", 193]]);
+    expect(of(go(priced, R([30, BLACK], [20, WHITE]))).sort()).toEqual([["black", "30", 1500], ["white", "20", LIST]]);
+    expect(of(go(priced, R([30, BROWN], [20, WHITE]))).sort()).toEqual([["brown", "30", 1500], ["white", "20", LIST]]);
     // a new gutter of another colour is a new line at the list's price
-    expect(of(go(priced, R([30, WHITE], [20, BROWN], [10, BLACK]))).sort()).toEqual([["black", "10", 193], ["brown", "20", 193], ["white", "30", 1500]]);
+    expect(of(go(priced, R([30, WHITE], [20, BROWN], [10, BLACK]))).sort()).toEqual([["black", "10", LIST], ["brown", "20", LIST], ["white", "30", 1500]]);
   });
   it("С2: two colours became one: one line; typed quantities go along; with two prices — two lines of the one colour, each its own", () => {
     const was = go(undefined, R([30, WHITE], [20, BROWN])), one = R([30, BROWN], [20, BROWN]);
-    expect(of(go(was, one))).toEqual([["brown", "50", 193]]);
+    expect(of(go(was, one))).toEqual([["brown", "50", LIST]]);
     expect(sum(go(was, one))).toBe(sum(was));
-    expect(of(go(edit(was, color("white"), { quantity: "35" }), one))).toEqual([["brown", "55", 193]]);
-    expect(of(go(edit(was, color("brown"), { quantity: "25" }), one))).toEqual([["brown", "55", 193]]);
+    expect(of(go(edit(was, color("white"), { quantity: "35" }), one))).toEqual([["brown", "55", LIST]]);
+    expect(of(go(edit(was, color("brown"), { quantity: "25" }), one))).toEqual([["brown", "55", LIST]]);
     // two prices, or «на выбор» beside an obligatory one: two lines of the one colour, each its own — the sum is the same, the send is not held
     for (const c of ["white", "brown"]) for (const p of [{ unitPriceCents: 1500 }, { optional: true, selected: false }] as Partial<Line>[]) {
       const typed = edit(was, color(c), p), now = go(typed, one), what = `${c} ${JSON.stringify(p)}`;
@@ -164,7 +166,7 @@ describe("#5624: another colour is the same line", () => {
     }
     // the gutter is erased, not of another colour: its line never takes another's of the same feet
     const priced = edit(go(undefined, R([30, WHITE], [30, BROWN])), color("white"), { unitPriceCents: 1500 });
-    expect(of(go(priced, { runs: [{ id: "r1", ft: 30, a: BROWN }] })).sort()).toEqual([["brown", "30", 193], ["white", "30", 1500]]);
+    expect(of(go(priced, { runs: [{ id: "r1", ft: 30, a: BROWN }] })).sort()).toEqual([["brown", "30", LIST], ["white", "30", 1500]]);
     // …nor one whose line a person deleted, nor one their own line stands for; its pieces neither, whatever the feet
     for (const p of [{}, { unitPriceCents: 1500 }]) {
       const cut = edit(edit(go(undefined, R([30, WHITE], [20, BROWN])), (l) => (isGutter(l) || isCap(l)) && prop(l, "color") === "brown", null), (l) => isGutter(l) || isCap(l), p);
@@ -180,7 +182,7 @@ describe("#5624: another colour is the same line", () => {
     expect(linesOf(both).filter(isGutter).map((l) => [String(l.quantity), !!l.selected]).sort()).toEqual([["20", false], ["30", true]]);
     const pinned = go(edit(was, color("white"), { unitPriceCents: 1500 }), one), o3 = pinned.options[0]!;
     const copied: EstimateDoc = { ...pinned, options: [{ ...o3, lines: o3.lines.flatMap((l) => (isGutter(l) && l.unitPriceCents === 1500 ? [l, { ...l, id: "copy", quantity: "5" }] : [l])) }] };
-    expect(of(go(copied, R([30, WHITE], [20, BROWN]))).sort()).toEqual([["brown", "20", 193], ["white", "30", 1500], ["white", "5", 1500]]);
+    expect(of(go(copied, R([30, WHITE], [20, BROWN]))).sort()).toEqual([["brown", "20", LIST], ["white", "30", 1500], ["white", "5", 1500]]);
     // both into a third colour at once
     for (const p of [{ unitPriceCents: 1500 }, { optional: true, selected: false }, { unitPriceCents: 0, clientVisible: false }] as Partial<Line>[]) for (const c of ["white", "brown"]) {
       const typed = edit(was, (l) => (isGutter(l) || isCap(l)) && prop(l, "color") === c, p), now = go(typed, R([30, BLACK], [20, BLACK]));
@@ -188,10 +190,10 @@ describe("#5624: another colour is the same line", () => {
     }
     // some of the gutters into a colour that has a line of another price: they keep theirs
     const some = go(edit(go(undefined, R([30, WHITE], [10, WHITE], [20, BROWN])), color("white"), { unitPriceCents: 1500 }), R([30, WHITE], [10, BROWN], [20, BROWN]));
-    expect(of(some).sort()).toEqual([["brown", "10", 1500], ["brown", "20", 193], ["white", "30", 1500]]);
+    expect(of(some).sort()).toEqual([["brown", "10", 1500], ["brown", "20", LIST], ["white", "30", 1500]]);
     // the typed price made the list's: one line again
     const typed = edit(was, color("white"), { unitPriceCents: 1500 });
-    expect(of(go(edit(go(typed, one), (l) => l.unitPriceCents === 1500, { unitPriceCents: 193, source: { ...linesOf(go(typed, one)).find((l) => l.unitPriceCents === 1500)!.source, by: undefined } as never }), one))).toEqual([["brown", "50", 193]]);
+    expect(of(go(edit(go(typed, one), (l) => l.unitPriceCents === 1500, { unitPriceCents: LIST, source: { ...linesOf(go(typed, one)).find((l) => l.unitPriceCents === 1500)!.source, by: undefined } as never }), one))).toEqual([["brown", "50", LIST]]);
   });
   it("С3: what a person deleted is not back in another colour, and hides no new gutter; a copy of a line goes along", () => {
     const was = go(undefined, R([40, WHITE]));
@@ -203,21 +205,21 @@ describe("#5624: another colour is the same line", () => {
     // erased since, and one of another colour drawn in the same update or later: a new gutter, to be seen
     const cut = edit(go(undefined, R([40, WHITE], [20, { ...WHITE, size: "6" }])), color("white"), null);
     const two6: Plan["runs"][number] = { id: "r1", ft: 20, a: { ...WHITE, size: "6" } };
-    for (const via of [cut, go(cut, { runs: [two6] })]) expect(of(go(via, { runs: [two6, { id: "new", ft: 7, a: BLACK }] })).filter(([c]) => c === "black")).toEqual([["black", "7", 193]]);
+    for (const via of [cut, go(cut, { runs: [two6] })]) expect(of(go(via, { runs: [two6, { id: "new", ft: 7, a: BLACK }] })).filter(([c]) => c === "black")).toEqual([["black", "7", LIST]]);
     // beside another colour, into that colour and into a third: only the deleted gutter is away
     const pair = edit(go(undefined, R([30, WHITE], [20, BROWN])), color("white"), null);
-    for (const a of [BROWN, BLACK, WHITE]) expect(of(go(pair, R([30, a], [20, BROWN])))).toEqual([["brown", "20", 193]]);
+    for (const a of [BROWN, BLACK, WHITE]) expect(of(go(pair, R([30, a], [20, BROWN])))).toEqual([["brown", "20", LIST]]);
     const o = was.options[0]!, two: EstimateDoc = { ...was, options: [{ ...o, lines: o.lines.flatMap((l) => (isGutter(l) ? [{ ...l, quantity: "25" }, { ...l, id: "copy", quantity: "15" }] : [l])) }] };
-    expect(of(go(two, R([40, BROWN])))).toEqual([["brown", "25", 193], ["brown", "15", 193]]);
+    expect(of(go(two, R([40, BROWN])))).toEqual([["brown", "25", LIST], ["brown", "15", LIST]]);
     // the copy above the line its own went into: the line of the part is still the part's, the copy a copy — again and longer
     const p2 = go(undefined, R([30, BLACK], [20, BROWN])), o2 = p2.options[0]!;
     const withCopy: EstimateDoc = { ...p2, options: [{ ...o2, lines: o2.lines.flatMap((l) => (color("black")(l) ? [l, { ...l, id: "copy", quantity: "7" }] : [l])) }] };
-    expect(of(go(withCopy, R([30, BROWN], [20, BROWN])))).toEqual([["brown", "50", 193], ["brown", "7", 193]]);
-    expect(of(go(go(withCopy, R([30, BROWN], [20, BROWN])), R([40, BROWN], [20, BROWN])))).toEqual([["brown", "60", 193], ["brown", "7", 193]]);
+    expect(of(go(withCopy, R([30, BROWN], [20, BROWN])))).toEqual([["brown", "50", LIST], ["brown", "7", LIST]]);
+    expect(of(go(go(withCopy, R([30, BROWN], [20, BROWN])), R([40, BROWN], [20, BROWN])))).toEqual([["brown", "60", LIST], ["brown", "7", LIST]]);
     // the person's own line on the same item holds no part of a line back
     const own = { id: "own", name: "Mine", group: "material", quantity: "1", unit: "ft", unitPriceCents: 900, catalogItemId: linesOf(was).find(isGutter)!.catalogItemId } as Line;
     const two0 = go(undefined, R([30, WHITE], [10, WHITE])), beside: EstimateDoc = { ...two0, options: [{ ...two0.options[0]!, lines: [...two0.options[0]!.lines, own] }] };
-    expect(of(go(beside, R([30, BROWN], [10, WHITE]))).sort()).toEqual([["brown", "30", 193], ["white", "10", 193]]);
+    expect(of(go(beside, R([30, BROWN], [10, WHITE]))).sort()).toEqual([["brown", "30", LIST], ["white", "10", LIST]]);
   });
   it("the lines that stood by their gutters already: typed, a copy in the colour they come to, one a gutter answered into (the fifth review)", () => {
     // a typed 0 beside a deleted colour is never below zero, a typed 60 is 60 in all
@@ -245,9 +247,9 @@ describe("#5624: another colour is the same line", () => {
     // the line of its own gutter is erased (waits again) while another gutter of the part takes a new colour
     const doc = go(edit(go(undefined, R([30, WHITE], [20, BROWN], [15, BROWN])), color("white"), { unitPriceCents: 1500 }), R([30, BROWN], [20, BROWN], [15, BROWN]));
     const live = (d: EstimateDoc) => linesOf(d).filter((l) => isGutter(l) && !l.source!.gone);
-    expect(live(doc).map((l) => [String(l.quantity), l.unitPriceCents]).sort()).toEqual([["30", 1500], ["35", 193]]);
+    expect(live(doc).map((l) => [String(l.quantity), l.unitPriceCents]).sort()).toEqual([["30", 1500], ["35", LIST]]);
     const erased = go(doc, { runs: [{ id: "r1", ft: 20, a: BLACK }, { id: "r2", ft: 15, a: BROWN }] });
-    expect(live(erased).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents]).sort()).toEqual([["black", "20", 193], ["brown", "15", 193]]);
+    expect(live(erased).map((l) => [prop(l, "color"), String(l.quantity), l.unitPriceCents]).sort()).toEqual([["black", "20", LIST], ["brown", "15", LIST]]);
     expect(sendIssues(erased).gone).toHaveLength(1);
     let x = 11, steps = 0;
     const r = () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296);
@@ -275,7 +277,7 @@ describe("#5624: another colour is the same line", () => {
     // that build's lines over ours, its section's memory ours
     const theirs: EstimateDoc = { ...was, options: [{ ...was.options[0]!, lines: linesOf(other), sections: was.options[0]!.sections?.map((x) => ({ ...x, w: undefined })) }] };
     const typed = edit(theirs, color("brown"), { unitPriceCents: 1500 });
-    expect(of(go(typed, R([20, BROWN], [40, BLACK]))).sort()).toEqual([["black", "40", 193], ["brown", "20", 1500]]);
+    expect(of(go(typed, R([20, BROWN], [40, BLACK]))).sort()).toEqual([["black", "40", LIST], ["brown", "20", 1500]]);
   });
   it("an estimate made before the colours were remembered: the whole house in another colour is the same line; a part a person deleted is not taken for it", () => {
     const old = (d: EstimateDoc): EstimateDoc => ({ ...d, options: d.options.map((o) => ({ ...o, sections: o.sections?.map((y) => ({ ...y, colours: undefined, cw: undefined })) })) });
