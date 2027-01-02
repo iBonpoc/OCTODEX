@@ -1,8 +1,9 @@
 /** «Отправить клиенту»: the ways to send, the live link, the check before it. Moved out of features/EstimateCard.tsx as it was (#5571, spec 93 §3). */
-import { useEstimateGo } from "@/features/estimate/here";
+import { EstimateHere, useEstimateGo } from "@/features/estimate/here";
+import { isVersionRefusal } from "@/features/estimate/autosave";
 import { APP_NAME } from "@/config/product";
 import { seeCosts } from "@/features/access";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { rhythm, space } from "@octo/design-tokens";
@@ -102,6 +103,8 @@ type PublishFail = "offline" | "no_service" | "slow" | "stuck" | "server" | "cli
 
 export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boolean; onClose: () => void }) {
   const toEditor = useEstimateGo();
+  // over the draft's own editor another version is compared there, once it is read: the send closes by itself (#5571) — never a second question about it here
+  const own = !!useContext(EstimateHere);
   const store = useStore();
   const { t } = useI18n();
   const [force, setForce] = useState(false);
@@ -219,7 +222,7 @@ export function SendSheet({ e, visible, onClose }: { e: Estimate; visible: boole
             <StatusNote
               tone="warn"
               testID="send-changed"
-              action={{
+              action={own && isVersionRefusal(card) ? undefined : {
                 label: choice.can(card) ? choice.label(card) : t("c5526.send.open"),
                 testID: "send-changed-go",
                 onPress: () => {

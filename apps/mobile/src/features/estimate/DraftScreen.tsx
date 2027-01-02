@@ -14,7 +14,6 @@ import { clientWaitsForChange, draftWentOut, sentOnceAt } from "@/features/estim
 import { hasRelatedRows } from "@/features/relatedRows";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { ServiceCategoryRow, ServiceCategorySheet } from "@/features/ServiceCategoryPicker";
-import { draftRests } from "@/features/estimateDraft";
 import { useTrash } from "@/features/useTrash";
 import { DrawingPagePick } from "@/features/estimate/DrawingPagePick";
 import { EstimateBuilderScreen, type DraftHome } from "@/features/estimate/EstimateBuilder";
@@ -67,8 +66,6 @@ function Draft({ e, openSend, back, free, openHere }: { e: Estimate; openSend?: 
     shown.current = now;
     if (at.line || at.option) openHere.current({ line: at.line, option: at.option });
   }, [at.line, at.option, openHere]);
-  // at rest it is counted again like the card it took the place of (RecountDrafts)
-  useEffect(() => draftRests(() => free.current()), [free]);
   const mail = mailtoHref(customer?.email);
   const hasFacts = db.serviceCategories.length > 0 || !!e.validUntil || hasRelatedRows(db, { type: "estimate", id: e.id }, store.role, ["estimate"]);
   const home: DraftHome = {

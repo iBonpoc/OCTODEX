@@ -73,7 +73,7 @@ import { Card, Divider, Empty, Grid, ListRow, RowView, Screen, SectionTitle, use
 import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import { leadClientMatch, type LeadClientAnswer } from "@/features/leads";
 import { clientOpened, clientToFollow } from "@/data/estimateClient";
-import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, findDraft, isEditCtx, nextDrafts, removeDraft, draftOnDevice, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
+import { draftCtx, editClient, draftSnapshot, draftWorthKeeping, choiceStands, draftTarget, isPicked, draftsKey, draftRests, findDraft, isEditCtx, nextDrafts, removeDraft, draftOnDevice, removeDraftOnDevice, restoreDraftOnDevice, useDraftEditorOpen, useEstimateDrafts, type EstimateDraft } from "@/features/estimateDraft";
 import { useConfirm } from "@/ui/confirmDialog";
 import { awaitChoice, barSteps, baseOfSave, doneAction, gateAtOpen, gateBeforeSave, markOf, takeMine, termsFollowed } from "@/features/estimate/editSession";
 import { lossCheck, lossGrew, lossWords } from "@/features/estimate/lossCheck";
@@ -81,6 +81,7 @@ import { useAuth } from "@/cloud/auth";
 import { NO_UNDO, localUndo, withAfter, type GuardedUndo } from "@/data/undo";
 import { StatusNote } from "@/ui/statusNote";
 import { clientHolds, savedOnPhone } from "@/features/estimate/unsentRule";
+import { useRecountHold } from "@/features/recountHold";
 import { useHelp } from "@/features/help/useHelp";
 import { ContactRow } from "@/ui/contactRow";
 import { estimateAddress } from "@/features/estimate/estimateAddress";
@@ -746,6 +747,7 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
     const held = linkedHeld.current;
     if (!linked || !linkedUp || !held || held.answered) return;
     held.answered = true;
+    linkedOut.current = false;
     setLinkedUp(false);
     // the net for a lost «the window has gone»: what was pressed is done, «Готово» is never dead
     later(linkedExited, motion.durSlow * 2);
@@ -2013,6 +2015,9 @@ function EstimateBuilder({ drafts, trips, home: ownHome }: { drafts: ReturnType<
   }, [home?.sendAtOpen]);
   const unsavedHere = !!ownHome && (dirty || unsaved);
   useEffect(() => ownHome?.onHeld(unsavedHere), [unsavedHere]); // eslint-disable-line react-hooks/exhaustive-deps
+  // at rest it is counted again like the card it took the place of (RecountDrafts) — never while the client looks at it
+  useRecountHold(clientScreen);
+  useEffect(() => (ownHome ? draftRests(() => ownHome.free.current()) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (ownHome) {
     ownHome.free.current = () => !dirty && !unsaved && !savingRef.current && !linkedHeld.current && !openId && !focusedInput();
     ownHome.openHere.current = ({ line, option: optId }) => {
