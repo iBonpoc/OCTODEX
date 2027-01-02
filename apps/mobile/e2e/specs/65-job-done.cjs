@@ -29,23 +29,14 @@ exports.run = async (h) => {
 
   // #5551: going, no visit of it here, nothing paid: the step's line says what is left, not «Счета оплачены»
   await setRole(h, "director");
-  const noVisit = await p.evaluate((jid) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    const was = raw.db.visits.filter((v) => v.jobId === jid);
-    raw.db.visits = raw.db.visits.filter((v) => v.jobId !== jid);
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-    return was;
-  }, job.id);
+  const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("octo.db.v5")));
+  await h.seed("octo.db.v5", { ...stored, db: { ...stored.db, visits: stored.db.visits.filter((v) => v.jobId !== job.id) } });
   await h.go(`/job/${job.id}`);
   await p.getByTestId("job-next-complete").locator("visible=true").first().waitFor({ timeout: 8000 });
   const why = (await p.getByTestId(h.layout.width < 820 ? "job-bar" : "job-now").locator("visible=true").first().innerText()).replace(/\s+/g, " ");
   h.expect(/Осталось получить \$480/.test(why) && !/Счета оплачены/.test(await h.text()), `nothing is paid: what is left is said (${why})`);
   await h.shot("unpaid");
-  await p.evaluate((vs) => {
-    const raw = JSON.parse(localStorage.getItem("octo.db.v5"));
-    raw.db.visits = [...raw.db.visits, ...vs];
-    localStorage.setItem("octo.db.v5", JSON.stringify(raw));
-  }, noVisit);
+  await h.seed("octo.db.v5", stored);
 
   // the technician: nothing to answer
   await setRole(h, "tech");
