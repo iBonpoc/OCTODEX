@@ -6,6 +6,9 @@
  * it may only shrink. A new exception — a new line in any of those lists — is red until `approved` names it with a reason and the
  * number of the task that holds the founder's «да». A `// ds-allow` in the app must carry its reason and that number too.
  * After an exception is removed: `GEN=1 npx vitest run test/dsExceptions.test.ts` rewrites the debt (it never adds).
+ * `rules` (#5151, the inventory of 02.01.2027) — what stands in those lists and is no debt: nothing there is to be fixed (the look
+ * inside a shared component, the places of the brand …). Each row says why. A new row, or a bigger one, only with the founder's
+ * «да», as in `approved`: his words in `founder`, and `RULES_MAX` raised with it. Debt and rules are counted apart.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,7 +40,9 @@ const LISTS: Record<string, string[]> = {
 const LOOKS_LIKE_A_LIST = /(^|_)(ALLOWED|LEFT|LEGACY|EXEMPT|DEBT|PENDING|EXCEPTIONS|PLACES)($|_)|^(NOT_YET|NO_[A-Z]+)$/;
 const WHITELIST = "e2e/layoutWhitelist.json";
 /** the debt of 23.12.2026: lower it with the debt, never raise it — a new exception goes to `approved` */
-const DEBT_MAX = 339;
+const DEBT_MAX = 192;
+/** the rules of 02.01.2027; raised only with the founder's «да» */
+const RULES_MAX = 102;
 
 /** #5571: a file whose code was taken out of another one as it was — its exceptions are the old ones at a new address. Together the two never
  *  have more than the first had: a move, never a way to add one */
@@ -47,6 +52,7 @@ const MOVED_FROM: Record<string, string> = {
 
 type Counts = Record<string, Record<string, number>>;
 interface Approved { list: string; key: string; count?: number; reason: string; task: number }
+interface Rule { list: string; key: string; count: number; reason: string; task: number; founder?: string }
 
 /** how many exceptions one entry of a list allows */
 function weight(v: ts.Expression): number {
@@ -108,7 +114,7 @@ function read(): { now: Counts; unlisted: string[] } {
   return { now, unlisted };
 }
 
-const saved = () => JSON.parse(readFileSync(FILE, "utf8")) as { debt: Counts; approved: Approved[] };
+const saved = () => JSON.parse(readFileSync(FILE, "utf8")) as { debt: Counts; approved: Approved[]; rules: Rule[] };
 const size = (c: Counts) => Object.values(c).reduce((s, l) => s + Object.values(l).reduce((a, b) => a + b, 0), 0);
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
@@ -116,15 +122,19 @@ const sources = (dir: string): string[] =>
 describe("#5151: an exception of the view only with the founder's «да»", () => {
   const { now, unlisted } = read();
   if (process.env.GEN) {
-    const { debt, approved } = saved();
+    const { debt, approved, rules } = saved();
     const next: Counts = {};
     for (const [list, keys] of Object.entries(debt))
-      for (const [key, n] of Object.entries(keys)) if (now[list]?.[key]) (next[list] ??= {})[key] = Math.min(n, now[list][key]);
-    writeFileSync(FILE, `${JSON.stringify({ debt: next, approved }, null, 2)}\n`);
+      for (const [key, n] of Object.entries(keys)) {
+        const left = (now[list]?.[key] ?? 0) - [...approved, ...rules].filter((a) => a.list === list && a.key === key).reduce((s, a) => s + (a.count ?? 1), 0);
+        if (left > 0) (next[list] ??= {})[key] = Math.min(n, left);
+      }
+    writeFileSync(FILE, `${JSON.stringify({ debt: next, approved, rules }, null, 2)}\n`);
   }
-  const { debt, approved } = saved();
-  const allowed = (list: string, key: string) =>
-    (debt[list]?.[key] ?? 0) + approved.filter((a) => a.list === list && a.key === key).reduce((s, a) => s + (a.count ?? 1), 0);
+  const { debt, approved, rules } = saved();
+  /** what the founder and the rules hold of a line — apart from the debt */
+  const held = (list: string, key: string) => [...approved, ...rules].filter((a) => a.list === list && a.key === key).reduce((s, a) => s + (a.count ?? 1), 0);
+  const allowed = (list: string, key: string) => (debt[list]?.[key] ?? 0) + held(list, key);
 
   it("every list of exceptions of these guards is watched", () => {
     expect(unlisted).toEqual([]);
@@ -143,10 +153,16 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
 
   it("the old debt only shrinks", () => {
     const stale = Object.entries(debt).flatMap(([list, keys]) =>
-      Object.entries(keys).filter(([key, n]) => (now[list]?.[key] ?? 0) < n).map(([key, n]) => `${list} «${key}»: ${now[list]?.[key] ?? 0} < ${n}`),
+      Object.entries(keys).filter(([key, n]) => (now[list]?.[key] ?? 0) - held(list, key) < n).map(([key, n]) => `${list} «${key}»: ${(now[list]?.[key] ?? 0) - held(list, key)} < ${n}`),
     );
     expect(stale, "removed an exception — GEN=1 npx vitest run test/dsExceptions.test.ts, and lower DEBT_MAX").toEqual([]);
     expect(size(debt), "the debt and DEBT_MAX go down together").toBe(DEBT_MAX);
+  });
+
+  it("the rules: each row names its reason and task, is still in its list, and their number does not move by itself", () => {
+    expect(rules.filter((r) => !r.reason?.trim() || !Number.isInteger(r.task) || r.task <= 0 || !Number.isInteger(r.count) || r.count <= 0)).toEqual([]);
+    expect(rules.filter((r) => (now[r.list]?.[r.key] ?? 0) < r.count).map((r) => `${r.list} «${r.key}»`), "gone from its list — take the row out of «rules» and lower RULES_MAX").toEqual([]);
+    expect(rules.reduce((s, r) => s + r.count, 0), "a new row of «rules» needs the founder's «да»").toBe(RULES_MAX);
   });
 
   it("a `ds-allow` carries its reason and task — `// ds-allow: <why> (#N)` — and stands in `approved` (list «ds-allow», key — the file)", () => {
@@ -162,7 +178,7 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
   it("the debt never gains a line against the base (a swap of one for another is an exception too)", () => {
     const ref = baseRef(APP); // CI has no origin/main: the PR's base (#5402)
     if (!ref) return; // not a PR and no history: DEBT_MAX holds
-    let base: { debt: Counts };
+    let base: { debt: Counts; rules?: Rule[] };
     try {
       base = JSON.parse(execFileSync("git", ["show", `${ref}:apps/mobile/test/dsExceptions.json`], { cwd: APP, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
     } catch {
@@ -176,6 +192,10 @@ describe("#5151: an exception of the view only with the founder's «да»", () 
     };
     const grown = Object.entries(debt).flatMap(([list, keys]) => Object.entries(atHome(list, keys)).filter(([key, n]) => n > (base.debt[list]?.[key] ?? 0)).map(([key]) => `${list} «${key}»`));
     expect(grown).toEqual([]);
+    if (!base.rules) return; // the section is new: RULES_MAX holds
+    const sum = (rows: Rule[], r: Rule) => rows.filter((x) => x.list === r.list && x.key === r.key).reduce((s, x) => s + x.count, 0);
+    const unsigned = rules.filter((r) => sum(rules, r) > sum(base.rules!, r) && !r.founder?.trim()).map((r) => `${r.list} «${r.key}»`);
+    expect(unsigned, "a rule that is new or grew carries the founder's words in `founder`").toEqual([]);
   });
 
   it("every exception written in DS §8.0 names a task", () => {

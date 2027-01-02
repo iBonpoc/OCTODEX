@@ -7,27 +7,10 @@
     "designSystem.test.ts:RULE29_STYLED_PRESS": {
       "features/LegalAgree.tsx": 1,
       "features/PhotoStrip.tsx": 2,
-      "features/showcase/Rows.tsx": 1,
       "nav/Fab.tsx": 2,
       "nav/NavMenu.tsx": 2,
       "nav/SearchEntry.tsx": 1,
       "nav/SideNav.tsx": 2
-    },
-    "designSystem.test.ts:UI_OWN_STYLED_PRESS": {
-      "ui/dayStrip.tsx": 1,
-      "ui/actionBar.tsx": 2,
-      "ui/arcColorPicker.tsx": 1,
-      "ui/controls.tsx": 7,
-      "ui/filterBar.tsx": 4,
-      "ui/fracKeys.tsx": 1,
-      "ui/headerIcon.tsx": 1,
-      "ui/listCard.tsx": 2,
-      "ui/optionTile.tsx": 1,
-      "ui/pairs.tsx": 1,
-      "ui/pctUsdField.tsx": 1,
-      "ui/selectField.tsx": 1,
-      "ui/surfaces.tsx": 2,
-      "ui/swipeRow.tsx": 1
     },
     "designSystem.test.ts:LISTCARD_LEFT": {
       "app/client/import.tsx": 1,
@@ -54,28 +37,11 @@
       "features/JobLinesBlock.tsx": 1,
       "features/VisitChecklist.tsx": 2
     },
-    "designSystem.test.ts:SUBMIT_ROWS": {
-      "features/JobLinesBlock.tsx": 1,
-      "features/VisitChecklist.tsx": 2,
-      "features/client/ClientSheets.tsx": 1
-    },
     "designSystem.test.ts:BUTTON_COLUMNS_LEFT": {
-      "features/showcase/Buttons.tsx": 2,
-      "ui/confirmDialog.tsx": 2,
-      "ui/unsavedAsk.tsx": 1,
       "ui/dateField.tsx": 1
     },
-    "choiceControls.test.ts:CHECKED_ALLOWED": {
-      "ui/doneCircle.tsx": 1,
-      "ui/toggleRow.tsx": 1,
-      "ui/modeToggle.tsx": 1
-    },
     "choiceControls.test.ts:CHECKED_LEGACY": {
-      "features/LegalAgree.tsx": 2,
-      "features/showcase/Rows.tsx": 1,
-      "ui/controls.tsx": 4,
-      "ui/filterBar.tsx": 2,
-      "ui/listCard.tsx": 2
+      "features/LegalAgree.tsx": 2
     },
     "choiceControls.test.ts:TOGGLE_LEGACY": {
       "app/company/[section].tsx": 5,
@@ -87,24 +53,7 @@
       "app/settings/index.tsx": 2,
       "app/team.tsx": 1,
       "features/EstimateView.tsx": 1,
-      "features/PushSettings.tsx": 2,
-      "features/showcase/Haptics.tsx": 1
-    },
-    "nestedRadius.test.ts:ALLOWED": {
-      "ui/surfaces.tsx": 1,
-      "ui/pickerSheet.tsx": 1,
-      "ui/figures.tsx": 2,
-      "ui/templates/parts.tsx": 1,
-      "ui/statTile.tsx": 1,
-      "ui/toolbar.tsx": 1,
-      "ui/mainStep.tsx": 1,
-      "ui/collapsible.tsx": 1,
-      "ui/arcColorPicker.tsx": 1,
-      "nav/SearchEntry.tsx": 1,
-      "features/dnd.tsx": 2,
-      "features/showcase/Tokens.tsx": 1,
-      "features/showcase/Rows.tsx": 1,
-      "features/estimate/EstimateBuilder.tsx": 1
+      "features/PushSettings.tsx": 2
     },
     "nestedRadius.test.ts:MODULE_LEFT": {
       "modules/gutters/draw/DrawScreen.tsx": 4
@@ -113,15 +62,7 @@
       "modules/gutters/": 1,
       "nav/": 1
     },
-    "radiusRoles.test.ts:BY_NAME": {
-      "features/showcase/Tokens.tsx": 1
-    },
     "templateOnly.test.ts:EXEMPT": {
-      "(tabs)/index.tsx": 1,
-      "(tabs)/inbox.tsx": 1,
-      "module/[key]/[screen].tsx": 1,
-      "estimate/signature.tsx": 1,
-      "auth/callback.tsx": 1,
       "client/files/[id].tsx": 1
     },
     "templateOnly.test.ts:NOT_YET": {
@@ -133,7 +74,6 @@
       "auth/sign-in.tsx": 1,
       "auth/terms.tsx": 1,
       "auth/trade.tsx": 1,
-      "calls.tsx": 1,
       "catalog/index.tsx": 1,
       "client/import.tsx": 1,
       "client/imports.tsx": 1,
@@ -151,7 +91,6 @@
       "expense/new.tsx": 1,
       "f/[token].tsx": 1,
       "figures/[metric].tsx": 1,
-      "finance.tsx": 1,
       "help.tsx": 1,
       "job/new.tsx": 1,
       "job/schedule.tsx": 1,
@@ -167,35 +106,17 @@
       "reports/index.tsx": 1,
       "settings/delete-account.tsx": 1,
       "settings/design-system/index.tsx": 1,
-      "settings/index.tsx": 1,
       "settings/profile.tsx": 1,
       "suppliers/[id].tsx": 1,
-      "suppliers/index.tsx": 1,
       "team.tsx": 1
     },
     "filterGuard.test.ts:EXCEPTIONS": {
-      "app/(tabs)/plan.tsx": 2
-    },
-    "filterGuard.test.ts:NO_FILTER": {
-      "company/intake": 1,
-      "client/imports": 1,
-      "company/payments": 1,
-      "company/checklists": 1,
-      "estimate/templates": 1,
-      "team": 1,
-      "today": 1,
-      "triage": 1,
-      "notifications": 1,
-      "messages": 1,
-      "visits": 1,
-      "figures/[metric]": 1,
-      "reports": 1
+      "app/(tabs)/plan.tsx": 1
     },
     "helpButton.test.ts:LEGACY_CORNER": {
       "ui/surfaces.tsx": 1
     },
     "ownTop.test.ts:OWN_TOP_ALLOWED": {
-      "modules/gutters/draw/DrawScreen.tsx": 1,
       "app/purchase-order/[id].tsx": 1,
       "features/estimate/EstimateBuilder.tsx": 1,
       "features/EstimateCard.tsx": 1,
@@ -205,22 +126,12 @@
       "app/settings/design-system/[section].tsx": 1
     },
     "oneAccent.test.ts:DEBT": {
-      "app/(tabs)/triage.tsx": 12,
-      "app/auth/invite.tsx": 2,
-      "app/auth/sign-in.tsx": 3,
       "app/client/import.tsx": 3,
-      "app/company/[section].tsx": 4,
-      "app/company/checklist/[id].tsx": 2,
+      "app/company/[section].tsx": 3,
       "features/estimate/EstimateBuilder.tsx": 2,
-      "app/p/[token].tsx": 3,
-      "app/purchase-order/[id].tsx": 2,
+      "app/p/[token].tsx": 2,
       "app/settings/profile.tsx": 2,
-      "app/team.tsx": 4,
-      "features/EstimateCard.tsx": 4,
-      "features/client/ClientSheets.tsx": 2,
-      "features/client/PropertySheets.tsx": 3,
-      "features/estimate/OptionsCard.tsx": 2,
-      "features/lead/LeadParts.tsx": 4
+      "features/EstimateCard.tsx": 4
     },
     "solutionNear.test.ts:NO_ACTION": {
       "app/(tabs)/plan.tsx": 1,
@@ -252,31 +163,8 @@
     "solutionNear.test.ts:HELP_NO_LINK": {
       "app/estimate/signature.tsx": 1
     },
-    "e2e/layoutWhitelist.json": {
-      "hit home-attention-all": 1,
-      "hit crew-plan": 1,
-      "hit lead-task-new": 1,
-      "hit lead-edit-request": 1,
-      "hit screen-head-big": 1,
-      "hit draw-help": 1,
-      "hit demo-badge": 1
-    },
     "chipsLabel.test.ts:LEGACY_MAX": {
       "max": 23
-    },
-    "choiceControls.test.ts:PLACES": {
-      "PctUsdField": 1,
-      "OptionTiles": 3
-    },
-    "brandGuard.test.ts:PLACES": {
-      "ui/brand.tsx": 1,
-      "features/boot.tsx": 1,
-      "ui/emptyStates.tsx": 1,
-      "app/auth/company.tsx": 1,
-      "app/settings/index.tsx": 1,
-      "nav/SideNav.tsx": 1,
-      "features/showcase/Brand.tsx": 1,
-      "features/showcase/registry.ts": 1
     }
   },
   "approved": [
@@ -335,6 +223,568 @@
       "count": 1,
       "reason": "Выбранная деталь чертежа вспыхивает красным: Основатель 30.12.2026 (#5521): «чтобы он таким… каким-нибудь красным морганием подсвечивался, то есть видно было, куда именно я нажал, то есть что именно выбралось».",
       "task": 5521
+    }
+  ],
+  "rules": [
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/dayStrip.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/actionBar.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/arcColorPicker.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/controls.tsx",
+      "count": 7,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/filterBar.tsx",
+      "count": 4,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/fracKeys.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/headerIcon.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/listCard.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/optionTile.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/pairs.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/pctUsdField.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/selectField.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/surfaces.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:UI_OWN_STYLED_PRESS",
+      "key": "ui/swipeRow.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: вид нажатия задаёт сам общий компонент src/ui. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_ALLOWED",
+      "key": "ui/doneCircle.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: это и есть общий компонент выбора. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_ALLOWED",
+      "key": "ui/toggleRow.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: это и есть общий компонент выбора. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_ALLOWED",
+      "key": "ui/modeToggle.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: это и есть общий компонент выбора. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:PLACES",
+      "key": "PctUsdField",
+      "count": 1,
+      "reason": "Правило, не долг: образец общего компонента в витрине. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "ui/brand.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "features/boot.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "ui/emptyStates.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "app/auth/company.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "app/settings/index.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "nav/SideNav.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "features/showcase/Brand.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "brandGuard.test.ts:PLACES",
+      "key": "features/showcase/registry.ts",
+      "count": 1,
+      "reason": "Правило, не долг: разрешённое место знака GoRix по таблице DS §18.2. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "templateOnly.test.ts:EXEMPT",
+      "key": "(tabs)/index.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переадресация или холст на весь экран, шаблону нечего держать. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "templateOnly.test.ts:EXEMPT",
+      "key": "(tabs)/inbox.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переадресация или холст на весь экран, шаблону нечего держать. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "templateOnly.test.ts:EXEMPT",
+      "key": "module/[key]/[screen].tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переадресация или холст на весь экран, шаблону нечего держать. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "templateOnly.test.ts:EXEMPT",
+      "key": "estimate/signature.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переадресация или холст на весь экран, шаблону нечего держать. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "templateOnly.test.ts:EXEMPT",
+      "key": "auth/callback.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переадресация или холст на весь экран, шаблону нечего держать. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "company/intake",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "client/imports",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "company/payments",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "company/checklists",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "estimate/templates",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "team",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "today",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "triage",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "notifications",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "messages",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "visits",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "figures/[metric]",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:NO_FILTER",
+      "key": "reports",
+      "count": 1,
+      "reason": "Правило, не долг: список короткий или сужать нечего, причина — в filterGuard.test.ts. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/surfaces.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/pickerSheet.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/figures.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/templates/parts.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/statTile.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/toolbar.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/mainStep.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/collapsible.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "ui/arcColorPicker.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "nav/SearchEntry.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "features/dnd.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "features/showcase/Tokens.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "features/showcase/Rows.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "nestedRadius.test.ts:ALLOWED",
+      "key": "features/estimate/EstimateBuilder.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: внешняя поверхность или малая вставка, причина — в nestedRadius.test.ts и DS §6.1а. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "radiusRoles.test.ts:BY_NAME",
+      "key": "features/showcase/Tokens.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: витрина показывает сами значения токенов. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:BUTTON_COLUMNS_LEFT",
+      "key": "features/showcase/Buttons.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: три ответа диалога столбиком (DS §7.5) или образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:BUTTON_COLUMNS_LEFT",
+      "key": "ui/confirmDialog.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: три ответа диалога столбиком (DS §7.5) или образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:BUTTON_COLUMNS_LEFT",
+      "key": "ui/unsavedAsk.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: три ответа диалога столбиком (DS §7.5) или образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "ownTop.test.ts:OWN_TOP_ALLOWED",
+      "key": "modules/gutters/draw/DrawScreen.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: своя шапка холста Gutters (DS §19а, основатель 12.11.2026, #1274). Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "filterGuard.test.ts:EXCEPTIONS",
+      "key": "app/(tabs)/plan.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: переключатель вида «Лента · День · Неделя · Месяц» — вид, а не фильтр. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_LEGACY",
+      "key": "ui/controls.tsx",
+      "count": 4,
+      "reason": "Правило, не долг: роль выбора внутри самого общего компонента. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_LEGACY",
+      "key": "ui/filterBar.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: роль выбора внутри самого общего компонента. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_LEGACY",
+      "key": "ui/listCard.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: роль выбора внутри самого общего компонента. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:CHECKED_LEGACY",
+      "key": "features/showcase/Rows.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:RULE29_STYLED_PRESS",
+      "key": "features/showcase/Rows.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "choiceControls.test.ts:TOGGLE_LEGACY",
+      "key": "features/showcase/Haptics.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: образец витрины. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit home-attention-all",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit crew-plan",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit lead-task-new",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit lead-edit-request",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit screen-head-big",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit draw-help",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "e2e/layoutWhitelist.json",
+      "key": "hit demo-badge",
+      "count": 1,
+      "reason": "Правило, не долг: маленькая ссылка или значок справки: видимый по тексту, зона нажатия 44. Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:SUBMIT_ROWS",
+      "key": "features/JobLinesBlock.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: кнопка отправляет введённое, а не помогает полю (DS §11 п.18). Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:SUBMIT_ROWS",
+      "key": "features/VisitChecklist.tsx",
+      "count": 2,
+      "reason": "Правило, не долг: кнопка отправляет введённое, а не помогает полю (DS §11 п.18). Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
+    },
+    {
+      "list": "designSystem.test.ts:SUBMIT_ROWS",
+      "key": "features/client/ClientSheets.tsx",
+      "count": 1,
+      "reason": "Правило, не долг: кнопка отправляет введённое, а не помогает полю (DS §11 п.18). Перенесено из долга по описи #5151 (принята 02.01.2027).",
+      "task": 5151
     }
   ]
 }

@@ -3,13 +3,15 @@
  * its main step. A `Button` with no `variant` (the default is `primary`) or `variant="primary"`, and a `MainStep` that is not
  * `outline`, count; an outlined / secondary one, the selected tab and day (a choice, not a button) do not. The templates keep it by
  * construction (`filledAccents`, screenTemplates.test.ts); this guard reads the screens and their parts (`src/app`, `src/features`).
- * The count is static — the branches of one file that are never on the screen together count too — so the files found over one on
- * 21.11 are listed with their count: it may only go DOWN (fix with the screen's wave); a new file over one is red. The showcase is a
- * gallery of samples, not a screen, and is not read.
+ * Counted is what can be seen AT ONCE (#5151, `filledVisible.ts`): the two sides of a ternary, the returns of `if` / `switch` and
+ * a window over the screen are apart; anything the code does not show as apart is added up. The number never goes above the plain
+ * count of the file's text (`filledCount`), so nothing that passed before is red now. The files still over one are listed with
+ * their count: it may only go DOWN; a new file over one is red. The showcase is a gallery of samples, not a screen, and is not read.
  */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { visibleFilled } from "./filledVisible";
 
 const SRC = join(__dirname, "..", "src");
 const files: string[] = [];
@@ -56,24 +58,17 @@ export function filledCount(src: string): number {
   return buttons + steps + yellow;
 }
 
-/** found on 21.11 (static count, branches included) — may only go down */
+/** what can be seen at once, never above the text's count */
+export const together = (src: string) => Math.min(filledCount(src), visibleFilled(src));
+
+/** found on 21.11 — may only go down */
 const DEBT: Record<string, number> = {
-  "app/(tabs)/triage.tsx": 12,
-  "app/auth/invite.tsx": 2,
-  "app/auth/sign-in.tsx": 3,
   "app/client/import.tsx": 3,
-  "app/company/[section].tsx": 4,
-  "app/company/checklist/[id].tsx": 2,
-  "features/estimate/EstimateBuilder.tsx": 2,
-  "app/p/[token].tsx": 3,
-  "app/purchase-order/[id].tsx": 2,
+  "app/company/[section].tsx": 3,
+  "app/p/[token].tsx": 2,
   "app/settings/profile.tsx": 2,
-  "app/team.tsx": 4,
-  "features/EstimateCard.tsx": 4, // the parts taken out (#5571) have one each at most
-  "features/client/ClientSheets.tsx": 2,
-  "features/client/PropertySheets.tsx": 3,
-  "features/estimate/OptionsCard.tsx": 2,
-  "features/lead/LeadParts.tsx": 4,
+  "features/EstimateCard.tsx": 4,
+  "features/estimate/EstimateBuilder.tsx": 2,
 };
 
 describe("one filled accent on a screen", () => {
@@ -84,15 +79,40 @@ describe("one filled accent on a screen", () => {
     expect(filledCount(`<MainStep placement="top" main={m} /><MainStep placement="top" outline main={m} />`)).toBe(1);
     expect(filledCount(`<StatTile label="a" value={1} accent /><StatTile label="b" value={2} /><Segmented accent items={x} />`)).toBe(2);
   });
+  const B = `<Button label="a" />`;
+  it("red: two main actions seen together are counted as two", () => {
+    for (const [what, code] of [
+      ["side by side", `export function A() { return <View>${B}${B}</View>; }`],
+      ["two conditions", `export function A() { return <View>{x && ${B}}{y && ${B}}</View>; }`],
+      ["a part of the file beside a button", `const P = () => ${B}; export function A() { return <View><P />${B}</View>; }`],
+      ["a kept element beside a button", `export function A() { const add = ${B}; return <View>{add}${B}</View>; }`],
+      ["in one window", `export function A() { return <Sheet footer={${B}}>${B}</Sheet>; }`],
+      ["an early return, two after it", `export function A() { if (x) return null; return <View>${B}${B}</View>; }`],
+      ["pushed one after another", `export function A() { const o = []; if (x) o.push(${B}); o.push(${B}); return o; }`],
+      ["a switch that only picks a part", `export function A() { let a; switch (k) { case 1: a = ${B}; break; default: a = null; } return <View>{a}${B}</View>; }`],
+      ["two exported parts of one file", `export function A() { return ${B}; } export function C() { return ${B}; }`],
+    ])
+      expect([what, together(code!)]).toEqual([what, 2]);
+  });
+  it("apart: the sides of a ternary, the returns of if / switch, a window over the screen", () => {
+    for (const code of [
+      `export function A() { return x ? ${B} : ${B}; }`,
+      `export function A() { if (x) return ${B}; return ${B}; }`,
+      `export function A() { switch (k) { case 1: return ${B}; default: return ${B}; } }`,
+      `export function A() { return <View>${B}<Sheet footer={${B}}><T /></Sheet></View>; }`,
+      `export function A() { return <Sheet>${B}</Sheet>; } export function C() { return <Sheet>${B}</Sheet>; }`,
+    ])
+      expect([code, together(code)]).toEqual([code, 1]);
+  });
+  const now = files
+    .map((f) => [relative(SRC, f).split("\\").join("/"), together(readFileSync(f, "utf8"))] as const)
+    .filter(([rel]) => !rel.startsWith("features/showcase/"));
   it("no screen file has more than one, except the debt of 21.11 — which may only go down", () => {
-    const over: string[] = [];
-    for (const f of files) {
-      const rel = relative(SRC, f).split("\\").join("/");
-      if (rel.startsWith("features/showcase/")) continue;
-      const n = filledCount(readFileSync(f, "utf8"));
-      const allowed = DEBT[rel] ?? 1;
-      if (n > allowed) over.push(`${rel}: ${n} filled (allowed ${allowed}) — one main step per screen; the rest secondary / outline`);
-    }
+    const over = now.filter(([rel, n]) => n > (DEBT[rel] ?? 1)).map(([rel, n]) => `${rel}: ${n} filled (allowed ${DEBT[rel] ?? 1}) — one main step per screen; the rest secondary / outline`);
     expect(over, over.join("\n")).toEqual([]);
+  });
+  it("a fixed place leaves the list (no stale line stays as room for a new button)", () => {
+    const stale = Object.entries(DEBT).map(([rel, n]) => [rel, n, now.find(([r]) => r === rel)?.[1] ?? 0] as const).filter(([, n, have]) => have < n);
+    expect(stale, "lower DEBT (a line of 1 goes away), then GEN=1 npx vitest run test/dsExceptions.test.ts").toEqual([]);
   });
 });
