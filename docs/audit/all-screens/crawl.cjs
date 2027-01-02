@@ -21,8 +21,12 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.split("=").slic
 const MINUTES = Number(opt("minutes", 9.5));
 const WORKERS = Number(opt("workers", 2));
 const OUT = path.join(__dirname, "crawl");
-const STATE = path.join(OUT, "state.json");
-const LIMIT = { depth: 9, states: 1500, bytes: 200e6, perRoute: 70, perGroup: 4 };
+// владелец — полный обход (state.json); мастер и офис (--role=tech|dispatcher) — только отличия от владельца
+const ROLE = opt("role", "director");
+const ROLE_RU = { director: "владелец", tech: "мастер", dispatcher: "офис" };
+const stateFile = (r) => path.join(OUT, r === "director" ? "state.json" : `state-${r}.json`);
+const STATE = stateFile(ROLE);
+const LIMIT = { depth: ROLE === "director" ? 9 : 6, states: ROLE === "director" ? 3000 : 900, bytes: 300e6, perRoute: 70, perGroup: 4 };
 const W = 390, H = 844;
 
 const ROOTS = [
@@ -138,9 +142,11 @@ function describe(snap, url) {
 // ---------- состояние обхода ----------
 fs.mkdirSync(OUT, { recursive: true });
 let S = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : null;
-if (!S) S = { queue: ROOTS.map(([section, url], i) => ({ section, si: i, root: url, path: [], from: null })), states: [], sigs: {}, claimed: {}, found: {}, rows: [], bytes: 0, seconds: 0, stopped: "" };
+if (!S) S = { queue: (ROLE === "director" ? ROOTS : ROOTS.filter(([n]) => ["glavnaya", "lidy", "klienty", "kalendar", "gutters", "smety", "raboty", "eshche"].includes(n))).map(([section, url], i) => ({ section, si: i, root: url, path: [], from: null })), states: [], sigs: {}, claimed: {}, found: {}, rows: [], bytes: 0, seconds: 0, stopped: "" };
 const save = (running) => { fs.writeFileSync(`${STATE}.tmp`, JSON.stringify({ ...S, queue: [...running, ...S.queue] })); fs.renameSync(`${STATE}.tmp`, STATE); writeMap(); };
-const CARDS = [/^\/client\/:id/, /^\/module\/gutters/, /^\/lead\/:id/, /^\/estimate\/:id/, /^\/job\/:id/];
+const CARDS = ROLE === "director"
+  ? [/^\/client\/:id/, /^\/module\/gutters/, /^\/lead\/:id/, /^\/estimate\/:id/, /^\/job\/:id/]
+  : [/^\/lead\/:id/, /^\/client\/:id/, /^\/property/, /^\/visit\/:id/, /^\/module\/gutters/, /^\/estimate\/:id/, /^\/job\/:id/];
 const rank = (t) => { if (!t.from) return -1; const i = CARDS.findIndex((re) => re.test(S.states[t.from - 1].route)); return i < 0 ? CARDS.length : i; };
 const rootUrls = new Set(ROOTS.map(([, u]) => u.split("?")[0]));
 
@@ -155,16 +161,16 @@ async function crawl() {
     if (w.ctx) await w.ctx.close().catch(() => {});
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, locale: "en-US", reducedMotion: "reduce" });
     await ctx.clock.install({ time: Date.parse(atMinute(dayKey(Date.now()), 12 * 60)) });
-    await ctx.addInitScript(() => {
+    await ctx.addInitScript((role) => {
       window.__ext = [];
       window.open = (u) => { window.__ext.push(`открыть ${u}`); return null; };
       window.print = () => window.__ext.push("печать");
       navigator.share = async () => { window.__ext.push("поделиться"); };
       localStorage.setItem("octo.e2e.moduleDemo.v1", "on");
       if (localStorage.getItem("octo.lang.v1")) return;
-      for (const [k, v] of [["lang", "ru"], ["role", "director"], ["theme", "dark"], ["devMode", true]]) localStorage.setItem(`octo.${k}.v1`, JSON.stringify(v));
+      for (const [k, v] of [["lang", "ru"], ["role", role], ["theme", "dark"], ["devMode", true]]) localStorage.setItem(`octo.${k}.v1`, JSON.stringify(v));
       localStorage.setItem("octo.hints.v1", JSON.stringify(["today", "company", "clients", "estimate-builder", "inbox", "triage", "money", "jobs", "team", "catalog", "plan", "visits"]));
-    });
+    }, ROLE);
     await ctx.route((u) => /^https?:/.test(u.href) && !u.href.startsWith(srv.base), (r) => r.abort());
     const page = await ctx.newPage();
     page.setDefaultTimeout(5000);
@@ -241,16 +247,20 @@ async function crawl() {
     const title = snap.titles.length ? snap.titles[snap.titles.length - 1] : snap.heading;
     const st = { id, sig: cur.sig, route: cur.route, title, window: snap.titles.join(" > "), file, depth: task.path.length, section: task.section, root: task.root, path: task.path.map((p) => p.name.slice(0, 60) || p.tid), els: snap.els.map((e) => [e.tid, e.name.slice(0, 120)]), testids: snap.testids, ph: snap.placeholders, text: snap.text, toast: snap.toast };
     S.states.push(st);
-    let buf = cur.early;
-    if (!buf) buf = await w.page.screenshot({ timeout: 15000 }).catch(() => null);
-    if (buf) { fs.writeFileSync(path.join(OUT, file), buf); S.bytes += buf.length; } else st.file = "";
+    if (OWNER) { st.diff = diffOf(st); st.file = st.diff ? `${ROLE}-${file}` : ""; }
+    if (st.file) {
+      let buf = cur.early;
+      if (!buf) buf = await w.page.screenshot({ timeout: 15000 }).catch(() => null);
+      if (buf) { fs.writeFileSync(path.join(OUT, st.file), buf); S.bytes += buf.length; } else st.file = "";
+    }
 
     // где не идём вглубь
     let why = "";
     const otherRoot = cur.route !== "/" && !task.root.startsWith(cur.route.split("?")[0]) && !snap.titles.length && rootUrls.has(cur.route.split("?")[0]) && task.path.length > 0;
     if (task.path.length >= LIMIT.depth) why = "предел глубины";
     else if (cur.route.startsWith("/settings/design-system")) why = "витрина дизайн-системы (не экран продукта)";
-    else if (snap.env !== '"ru" "director" "dark"') why = "сменён язык, роль или тема — другая съёмка";
+    else if (snap.env !== `"ru" "${ROLE}" "dark"`) why = "сменён язык, роль или тема — другая съёмка";
+    else if (OWNER && !st.diff && task.path.length >= 3 && !CARDS.some((re) => re.test(cur.route))) why = "как у владельца";
     else if (otherRoot) why = "экран другого раздела — обходится от своего корня";
     else if (S.states.filter((s) => s.route === cur.route).length > LIMIT.perRoute) why = "предел состояний на один адрес";
     st.stop = why;
@@ -387,11 +397,57 @@ function parseCsv(s) {
   return out.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
+const placeOf = (s) => (s.window ? `окно ${norm(s.window)}` : s.route);
+const labelOf = (tid, name) => `${tid ? idless(tid) : ""}|${norm(name).slice(0, 60)}`;
 function writeMap() {
-  const st = (id) => S.states[id - 1];
-  const name = (id) => (id ? `${st(id).route}${st(id).window ? ` · ${st(id).window}` : ""}` : "");
-  fs.writeFileSync(path.join(OUT, "map.csv"), csv([["откуда №", "откуда", "что нажато", "testID", "что открылось №", "что открылось", "итог", "снимок", "глубина", "раздел"],
-    ...S.rows.map((r) => [r.from || "", name(r.from), r.what, r.tid, r.to || "", r.to ? name(r.to) : "", r.result, r.to ? st(r.to).file : "", r.depth, r.section])]));
+  const out = [["роль", "откуда №", "откуда", "что нажато", "testID", "что открылось №", "что открылось", "итог", "снимок", "глубина", "раздел", "отличие от владельца"]];
+  const load = (r) => (r === ROLE ? S : fs.existsSync(stateFile(r)) ? JSON.parse(fs.readFileSync(stateFile(r), "utf8")) : null);
+  const owner = load("director");
+  const goes = new Map();
+  for (const role of ["director", "tech", "dispatcher"]) {
+    const R = load(role);
+    if (!R) continue;
+    const st = (id) => R.states[id - 1];
+    const name = (id) => (id ? `${st(id).route}${st(id).window ? ` · ${st(id).window}` : ""}` : "");
+    for (const r of R.rows) {
+      const k = r.from ? `${placeOf(st(r.from))}¦${labelOf(r.tid, r.what)}` : `корень¦${r.what}`;
+      let diff = "";
+      if (role === "director") { if (r.to) (goes.get(k) || goes.set(k, new Set()).get(k)).add(placeOf(st(r.to))); }
+      else {
+        const parts = [];
+        const to = r.to ? st(r.to) : null;
+        const own = goes.get(k);
+        if (to && own && !own.has(placeOf(to))) parts.push(`ведёт в другое место (у владельца: ${[...own].slice(0, 3).join(" / ")})`);
+        if (to && to.diff && r.result.startsWith("новое состояние")) parts.push(to.diff);
+        if (to && r.result === "корень раздела" && to.diff) parts.push(to.diff);
+        if (!parts.length) continue;
+        diff = parts.join("; ");
+      }
+      out.push([ROLE_RU[role], r.from || "", name(r.from), r.what, r.tid, r.to || "", name(r.to), r.result, r.to ? st(r.to).file : "", r.depth, r.section, diff]);
+    }
+  }
+  if (owner) fs.writeFileSync(path.join(OUT, "map.csv"), csv(out));
+}
+
+// для мастера и офиса: чего нет и что есть только у них на том же экране или в том же окне
+const OWNER = ROLE === "director" ? null : (() => {
+  const m = new Map();
+  for (const s of JSON.parse(fs.readFileSync(stateFile("director"), "utf8")).states) {
+    const keys = new Set(s.els.map(([t, n]) => labelOf(t, n)));
+    const p = m.get(placeOf(s));
+    if (!p) m.set(placeOf(s), { union: new Set(keys), inter: new Set(keys) });
+    else { for (const k of keys) p.union.add(k); for (const k of p.inter) if (!keys.has(k)) p.inter.delete(k); }
+  }
+  return m;
+})();
+function diffOf(st) {
+  const p = OWNER.get(placeOf(st));
+  if (!p) return "такого экрана или окна у владельца не снято";
+  const keys = new Set(st.els.map(([t, n]) => labelOf(t, n)));
+  const say = (k) => k.split("|")[1] || k.split("|")[0];
+  const miss = [...p.inter].filter((k) => !keys.has(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
+  const extra = [...keys].filter((k) => !p.union.has(k) && !/^(tab-|back-|hdr-parent)/.test(k)).map(say);
+  return [miss.length ? `нет: ${miss.slice(0, 12).join(", ")}` : "", extra.length ? `только у роли: ${extra.slice(0, 12).join(", ")}` : ""].filter(Boolean).join("; ");
 }
 
 function report() {

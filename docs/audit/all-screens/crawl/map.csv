@@ -2399,3 +2399,447 @@
 1178,/module/gutters/settings-hangers,"Hidden hanger w/ clip, через 24″",gset-hanger-hidden_clip,1238,/module/gutters/settings-hangers · Hidden hanger w/ clip,новое состояние,1238.png,4,gutters
 1178,/module/gutters/settings-hangers,"Hidden Hanger without Screw, через 24″",gset-hanger-hidden_noscrew,1239,/module/gutters/settings-hangers · Hidden Hanger without Screw,новое состояние,1239.png,4,gutters
 1178,/module/gutters/settings-hangers,"Boss, через 24″",gset-hanger-hidden_boss,1240,/module/gutters/settings-hangers · Boss,новое состояние,1240.png,4,gutters
+1178,/module/gutters/settings-hangers,"Heavy duty hanger w/ clip, через 24″",gset-hanger-hidden_hd,1241,/module/gutters/settings-hangers · Heavy duty hanger w/ clip,новое состояние,1241.png,4,gutters
+1178,/module/gutters/settings-hangers,"Speed screw hanger, через 24″",gset-hanger-hidden_speed,1242,/module/gutters/settings-hangers · Speed screw hanger,новое состояние,1242.png,4,gutters
+1178,/module/gutters/settings-hangers,"Speed screw hanger w/ clip, через 24″",gset-hanger-hidden_speed_clip,1243,/module/gutters/settings-hangers · Speed screw hanger w/ clip,новое состояние,1243.png,4,gutters
+1178,/module/gutters/settings-hangers,"Hangfast, через 24″",gset-hanger-hangfast,1244,/module/gutters/settings-hangers · Hangfast,новое состояние,1244.png,4,gutters
+1178,/module/gutters/settings-hangers,"Spike & ferrule, через 24″",gset-hanger-spike,1245,/module/gutters/settings-hangers · Spike & ferrule,новое состояние,1245.png,4,gutters
+1178,/module/gutters/settings-hangers,"Crossbar, через 24″",gset-hanger-fascia_crossbar,1246,/module/gutters/settings-hangers · Crossbar,новое состояние,1246.png,4,gutters
+1178,/module/gutters/settings-hangers,"Fascia hanger + strap, через 24″",gset-hanger-fascia_strap,1247,/module/gutters/settings-hangers · Fascia hanger + strap,новое состояние,1247.png,4,gutters
+1178,/module/gutters/settings-hangers,"Roof bar, через 24″",gset-hanger-roof_bar,1249,/module/gutters/settings-hangers · Roof bar,новое состояние,1249.png,4,gutters
+1178,/module/gutters/settings-hangers,"Rafter hanger, через 24″",gset-hanger-rafter,1248,/module/gutters/settings-hangers · Rafter hanger,новое состояние,1248.png,4,gutters
+1178,/module/gutters/settings-hangers,"Wrap around, через 24″",gset-hanger-wrap_around,1250,/module/gutters/settings-hangers · Wrap around,новое состояние,1250.png,4,gutters
+1178,/module/gutters/settings-hangers,"T-bar strap, через 24″",gset-hanger-tbar_strap,1251,/module/gutters/settings-hangers · T-bar strap,новое состояние,1251.png,4,gutters
+1178,/module/gutters/settings-hangers,"#10 Shank (fascia), через 24″ · обычное",gset-hanger-hr_shank_fascia,1252,/module/gutters/settings-hangers · #10 Shank (fascia),новое состояние,1252.png,4,gutters
+1178,/module/gutters/settings-hangers,"Какими работаем, 15 из 15",gset-hangers-k-which,1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1253.png,4,gutters
+1178,/module/gutters/settings-hangers,"#11 Shank (rafter), через 24″",gset-hanger-hr_shank_rafter,1254,/module/gutters/settings-hangers · #11 Shank (rafter),новое состояние,1254.png,4,gutters
+1178,/module/gutters/settings-hangers,"#12 Shank (sheathing), через 24″",gset-hanger-hr_shank_sheathing,1254,/module/gutters/settings-hangers · #11 Shank (rafter),уже снятое состояние,1254.png,4,gutters
+1178,/module/gutters/settings-hangers,"#6 Shank (crown), через 24″",gset-hanger-hr_shank_crown,1254,/module/gutters/settings-hangers · #11 Shank (rafter),уже снятое состояние,1254.png,4,gutters
+1178,/module/gutters/settings-hangers,"#30 Shank (angled), через 24″",gset-hanger-hr_shank_angled,1254,/module/gutters/settings-hangers · #11 Shank (rafter),уже снятое состояние,1254.png,4,gutters
+1178,/module/gutters/settings-hangers,"Rival strap, через 24″",gset-hanger-hr_rival_strap,1255,/module/gutters/settings-hangers · Rival strap,новое состояние,1255.png,4,gutters
+1178,/module/gutters/settings-hangers,"Regal bar, через 24″",gset-hanger-hr_regal_bar,1256,/module/gutters/settings-hangers · Regal bar,новое состояние,1256.png,4,gutters
+1178,/module/gutters/settings-hangers,"Face mount + clip, через 24″",gset-hanger-hr_face_clip,1257,/module/gutters/settings-hangers · Face mount + clip,новое состояние,1257.png,4,gutters
+1178,/module/gutters/settings-hangers,"Какими работаем, 8 из 8",gset-hangers-half_round-which,1258,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1258.png,4,gutters
+1178,/module/gutters/settings-hangers,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1179,/module/gutters/settings-measure,Справка: Замер,,1259,/module/gutters/settings-measure · Замер,новое состояние,1259.png,4,gutters
+1179,/module/gutters/settings-measure,Ставить downspout на каждую цепь gutter сам,,1260,/module/gutters/settings-measure,новое состояние,1260.png,4,gutters
+1179,/module/gutters/settings-measure,"Gutter на один downspout, не больше −1",,1261,/module/gutters/settings-measure,новое состояние,1261.png,4,gutters
+1179,/module/gutters/settings-measure,Автоматический downspout — отступ от края −6,,1262,/module/gutters/settings-measure,новое состояние,1262.png,4,gutters
+1179,/module/gutters/settings-measure,Автоматический downspout — отступ от края +6,,1262,/module/gutters/settings-measure,уже снятое состояние,1262.png,4,gutters
+1179,/module/gutters/settings-measure,Высота этажа −1,,1262,/module/gutters/settings-measure,уже снятое состояние,1262.png,4,gutters
+1179,/module/gutters/settings-measure,Высота этажа +1,,1262,/module/gutters/settings-measure,уже снятое состояние,1262.png,4,gutters
+1179,/module/gutters/settings-measure,Спрашивать вид gutter и downspout при новом чертеже,,1263,/module/gutters/settings-measure,новое состояние,1263.png,4,gutters
+1179,/module/gutters/settings-measure,"Показывать длины, Футы и дюймы",gset-len-format-button,1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,новое состояние,1264.png,4,gutters
+1179,/module/gutters/settings-measure,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1180,/module/gutters/settings-estimate,Справка: Смета и закупка,,1265,/module/gutters/settings-estimate · Смета и закупка,новое состояние,1265.png,4,gutters
+1180,/module/gutters/settings-estimate,Справка: Закупка,gset-buy-help,1266,/module/gutters/settings-estimate · Закупка,новое состояние,1266.png,4,gutters
+1180,/module/gutters/settings-estimate,Бесшовный из катушки,,1267,/module/gutters/settings-estimate,новое состояние,1267.png,4,gutters
+1180,/module/gutters/settings-estimate,Считать запас на отход,,1268,/module/gutters/settings-estimate,новое состояние,1268.png,4,gutters
+1180,/module/gutters/settings-estimate,Запас на отход −1,,1269,/module/gutters/settings-estimate,новое состояние,1269.png,4,gutters
+1180,/module/gutters/settings-estimate,Запас на отход +1,,1269,/module/gutters/settings-estimate,уже снятое состояние,1269.png,4,gutters
+1180,/module/gutters/settings-estimate,"Стыки downspout и gutter, Саморезы",gset-use-dsJoin-button,1270,/module/gutters/settings-estimate · Заклёпки > Заклёпки,новое состояние,1270.png,4,gutters
+1180,/module/gutters/settings-estimate,"Splash guard, Из катушки",gset-rule-splashCoil-button,1271,/module/gutters/settings-estimate · Из катушки > Из катушки,новое состояние,1271.png,4,gutters
+1180,/module/gutters/settings-estimate,Катушки на штуку −6,,1269,/module/gutters/settings-estimate,уже снятое состояние,1269.png,4,gutters
+1180,/module/gutters/settings-estimate,Катушки на штуку +6,,1269,/module/gutters/settings-estimate,уже снятое состояние,1269.png,4,gutters
+1180,/module/gutters/settings-estimate,Саморезы и заклёпки стыков — в смете,,1272,/module/gutters/settings-estimate,новое состояние,1272.png,4,gutters
+1180,/module/gutters/settings-estimate,Шурупы и дюбели крепежа downspout к стене — в смете,,1273,/module/gutters/settings-estimate,новое состояние,1273.png,4,gutters
+1180,/module/gutters/settings-estimate,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1181,/module/gutters/settings-more,Справка: Дополнительно,,1274,/module/gutters/settings-more · Дополнительно,новое состояние,1274.png,4,gutters
+1181,/module/gutters/settings-more,"Углы по умолчанию, Field cut",gset-rule-corner-button,1275,/module/gutters/settings-more · Field cut > Field cut,новое состояние,1275.png,4,gutters
+1181,/module/gutters/settings-more,Наружный угол берёт gutter −1,,1276,/module/gutters/settings-more,новое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,Наружный угол берёт gutter +1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,Внутренний угол (и эркер) берёт gutter −1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,Внутренний угол (и эркер) берёт gutter +1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,Компенсатор на алюминии — через −1,,1277,/module/gutters/settings-more,новое состояние,1277.png,4,gutters
+1181,/module/gutters/settings-more,Считать компенсатор деталью (иначе только совет),,1278,/module/gutters/settings-more,новое состояние,1278.png,4,gutters
+1181,/module/gutters/settings-more,Крепление и на концах,,1279,/module/gutters/settings-more,новое состояние,1279.png,4,gutters
+1181,/module/gutters/settings-more,Запас длины на каждый downspout +6,,1280,/module/gutters/settings-more,новое состояние,1280.png,4,gutters
+1181,/module/gutters/settings-more,"Краска для подкраски — 1 банка на цвет, где режем углы",,1281,/module/gutters/settings-more,новое состояние,1281.png,4,gutters
+1181,/module/gutters/settings-more,Обрезки downspout — на extension любого downspout,,1282,/module/gutters/settings-more,новое состояние,1282.png,4,gutters
+1181,/module/gutters/settings-more,"Расход на соединения, заклёпки и герметик на каждое соединение",gset-joints,1283,/module/gutters/settings-more · Расход на соединения,новое состояние,1283.png,4,gutters
+1181,/module/gutters/settings-more,Точек на одну тубу герметика −1,,1284,/module/gutters/settings-more,новое состояние,1284.png,4,gutters
+1181,/module/gutters/settings-more,Точек пайки на фунт припоя (медь) −1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,Точек пайки на фунт припоя (медь) +1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,4,gutters
+1181,/module/gutters/settings-more,"Винт по дереву в креплениях, #10 × 1 1/2″",gset-use-woodScrew-button,1285,/module/gutters/settings-more · #10 × 1″ > #10 × 1″,новое состояние,1285.png,4,gutters
+1181,/module/gutters/settings-more,"Анкер в бетон и штукатурку, Пластиковый дюбель",gset-use-anchor-button,1286,/module/gutters/settings-more · Любой > Любой,новое состояние,1286.png,4,gutters
+1181,/module/gutters/settings-more,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,4,gutters
+1182,/module/gutters/prices,"Elbow · 2×3 · 75° · Smooth · Aluminum, $3.45 / ea, в прайсе",gpr-found-elbow.A.rect.2x3.plain.aluminum.027.white,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,4,gutters
+1182,/module/gutters/prices,"Outlet · 2×3, $2.44 / ea, в прайсе",gpr-found-outlet.k.5.aluminum.027.white.rect.2x3,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,4,gutters
+1182,/module/gutters/prices,"Gutter Guard · 5″ · Micro-mesh, $4.19 / ft, в прайсе",gpr-found-guard.micromesh.k.5,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,4,gutters
+1182,/module/gutters/prices,"Zip Screw · #8 × 1/2″, $0.08 / ea, в прайсе",gpr-found-screw.8x05.white,1214,/module/gutters/prices · Цена,уже снятое состояние,1214.png,4,gutters
+1182,/module/gutters/prices,Sarah Mitchell,hdr-parent,236,/module/gutters/view,уже снятое состояние,0236.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Править чертёж,view-more-edit,717,/module/gutters/draw,уже снятое состояние,0717.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Открыть клиента,view-open-who,1287,/client/:id,новое состояние,1287.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Открыть EST-0005,view-open-other,1288,/estimate/:id,новое состояние,1288.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Привязать к другому,view-more-relink,1289,/module/gutters/view · Привязать замер,новое состояние,1289.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Отвязать (в черновики),view-more-unlink,1290,/module/gutters/view,новое состояние,1290.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Документы бригады,view-more-crew,1050,/module/gutters/view · Документы бригады,уже снятое состояние,1050.png,4,gutters
+1185,/module/gutters/view · Править чертёж > Править чертёж,Дублировать,,1291,/module/gutters/view,новое состояние,1291.png,4,gutters
+1186,/module/gutters/view,Открыть смету,view-action-open,1292,/estimate/new,новое состояние,1292.png,4,gutters
+1186,/module/gutters/view,"Сметы, 1",view-sections-estimates,1293,/module/gutters/view,новое состояние,1293.png,4,gutters
+1186,/module/gutters/view,Вернуть,toast-undo,236,/module/gutters/view,уже снятое состояние,0236.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Обвести по фото,draw-who-plan,717,/module/gutters/draw,уже снятое состояние (выбор файла),0717.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Фото объекта,draw-who-photos,1294,/module/gutters/draw · Фото объекта · 0,новое состояние,1294.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Показать в 3D,draw-who-3d,1295,/module/gutters/draw,новое состояние,1295.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Слои…,,1296,/module/gutters/draw · Что показывать на чертеже,новое состояние,1296.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Сменить клиента…,draw-who-client,1297,/module/gutters/draw · Привязать замер,новое состояние,1297.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Как рисовать,draw-who-help,1298,/module/gutters/draw · Как рисовать,новое состояние,1298.png,4,gutters
+1188,/module/gutters/draw · Обвести по фото > Обвести по фото,Удалить замер,,1299,/module/gutters/list,новое состояние,1299.png,4,gutters
+1190,/module/gutters/draw,Новая линия,draw-point,1300,/module/gutters/draw,новое состояние,1300.png,4,gutters
+1190,/module/gutters/draw,"Gutter точками · выбран. Нажмите ещё раз — виды, размер и цвет",,1301,/module/gutters/draw,новое состояние,1301.png,4,gutters
+1191,/module/gutters/draw,"Gutter · выбран. Нажмите ещё раз — виды, размер и цвет",,1302,/module/gutters/draw,новое состояние,1302.png,4,gutters
+1193,/module/gutters/draw,Этаж 2,fold-story-2,1303,/module/gutters/draw,новое состояние,1303.png,4,gutters
+1193,/module/gutters/draw,"Закрыть, ничего не меняя",fold-head,1193,/module/gutters/draw,ничего не изменилось,1193.png,4,gutters
+1193,/module/gutters/draw,"Закрыть, ничего не меняя",toolbar-scrim,717,/module/gutters/draw,уже снятое состояние,0717.png,4,gutters
+1195,/module/gutters/view · Gutter drawing Sarah Mitchell,Печать / PDF,doc-view-print,1195,/module/gutters/view · Gutter drawing Sarah Mitchell,ничего не изменилось,1195.png,4,gutters
+1195,/module/gutters/view · Gutter drawing Sarah Mitchell,Увеличить,doc-view-mode,1304,/module/gutters/view · Gutter drawing Sarah Mitchell,новое состояние,1304.png,4,gutters
+1196,/module/gutters/view · Material order Sarah Mitchell,Печать / PDF,doc-view-print,1196,/module/gutters/view · Material order Sarah Mitchell,ничего не изменилось,1196.png,4,gutters
+1196,/module/gutters/view · Material order Sarah Mitchell,Увеличить,doc-view-mode,1305,/module/gutters/view · Material order Sarah Mitchell,новое состояние,1305.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Справка: K-Style 5″,sheet-help,1306,/module/gutters/draw · Справка: K-Style 5″,новое состояние,1306.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Единица: фут + дюйм — сменить,attr-length-unit,1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,новое состояние,1307.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Поставить downspout,attr-ds-load,1308,/module/gutters/draw,новое состояние,1308.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Демонтаж, Нет",attr-tearoff-button,1309,/module/gutters/draw · K-Style 5″ > Нет > Нет,новое состояние,1309.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Guard, Нет",attr-guard-button,1310,/module/gutters/draw · K-Style 5″ > Нет > Нет,новое состояние,1310.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Этаж, 1 этаж",attr-story-button,1311,/module/gutters/draw · K-Style 5″ > 1 этаж > 1 этаж,новое состояние,1311.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Сторона дома, Не указана",attr-facade-button,1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,новое состояние,1312.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Цвет, White",attr-color-button,1313,/module/gutters/draw · K-Style 5″ > Цвет,новое состояние,1313.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Сменить вид,,1314,/module/gutters/draw · Вид gutter,новое состояние,1314.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Gutter end · L,,1315,/module/gutters/draw · Gutter end · L,новое состояние,1315.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Повернуть лицевую сторону,attr-face-flip,1316,/module/gutters/draw,новое состояние,1316.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Ещё,attr-more-toggle,1317,/module/gutters/draw · K-Style 5″,новое состояние,1317.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,"Новые — так же, По «Сохранить» следующие gutter возьмут эти свойства",attr-also-new,1318,/module/gutters/draw · K-Style 5″,новое состояние,1318.png,4,gutters
+1200,/module/gutters/draw · K-Style 5″,Добавить фото,photo-add,1200,/module/gutters/draw · K-Style 5″,ничего не изменилось (выбор файла),1200.png,4,gutters
+1201,/module/gutters/draw · Проверка чертежа,Оставлено так · 1,draw-checks-kept,1319,/module/gutters/draw · Проверка чертежа,новое состояние,1319.png,4,gutters
+1202,/module/gutters/draw · Новый чертёж,"Размер, обязательно, Решим позже",open-size-button,730,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,уже снятое состояние,0730.png,4,gutters
+1203,/module/gutters/draw · Новый чертёж,"Размер, обязательно, 4″",open-size-button,730,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,уже снятое состояние,0730.png,4,gutters
+1204,/module/gutters/draw · Новый чертёж,"Цвет, обязательно, Решим позже",open-color-button,1320,/module/gutters/draw · Новый чертёж > Цвет,новое состояние,1320.png,4,gutters
+1205,/module/gutters/draw · Новый чертёж,"Цвет, обязательно, Mill",open-color-button,1321,/module/gutters/draw · Новый чертёж > Цвет,новое состояние,1321.png,4,gutters
+1206,/module/gutters/draw · Новый чертёж,"Цвет, обязательно, Crème",open-color-button,1322,/module/gutters/draw · Новый чертёж > Цвет,новое состояние,1322.png,4,gutters
+1207,/module/gutters/draw · Новый чертёж,"Цвет, обязательно, 80 White",open-color-button,1323,/module/gutters/draw · Новый чертёж > Цвет,новое состояние,1323.png,4,gutters
+1208,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,Решим позже,open-ds-size-@later,1324,/module/gutters/draw · Новый чертёж,новое состояние,1324.png,4,gutters
+1208,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,2×2,open-ds-size-2x2,1325,/module/gutters/draw · Новый чертёж,новое состояние,1325.png,4,gutters
+1211,/module/gutters/prices · Цены и прайс,Открыть «Каталог»,,1326,/catalog,новое состояние,1326.png,4,gutters
+1210,/module/gutters/draw · Новый чертёж,"Цвет, обязательно, Как у gutter",open-ds-color-button,1327,/module/gutters/draw · Новый чертёж > Цвет,новое состояние,1327.png,4,gutters
+1212,/module/gutters/prices,"Wall Screw · #10 × 1 1/2″, $0.38 / ea, в прайсе",gpr-found-screw.ds.10x15,1328,/module/gutters/prices · Цена,новое состояние,1328.png,4,gutters
+1212,/module/gutters/prices,Вернуть,toast-undo,739,/module/gutters/prices,уже снятое состояние,0739.png,4,gutters
+1213,/module/gutters/prices · Цена,Справка: Цена,sheet-help,1329,/module/gutters/prices · Справка: Цена,новое состояние,1329.png,4,gutters
+1213,/module/gutters/prices · Цена,Сохранить,,1330,/module/gutters/prices,новое состояние,1330.png,4,gutters
+1213,/module/gutters/prices · Цена,Продолжить,,1331,/module/gutters/prices · Цена,новое состояние,1331.png,4,gutters
+1214,/module/gutters/prices · Цена,Открыть позицию,,1332,/catalog/:id,новое состояние,1332.png,4,gutters
+1214,/module/gutters/prices · Цена,Сохранить цену,,739,/module/gutters/prices,уже снятое состояние,0739.png,4,gutters
+1215,/module/gutters/new · Новый адрес,"Тип, Любой",prop-kind-button,1333,/module/gutters/new · Новый адрес > Любой > Любой,новое состояние,1333.png,5,glavnaya
+1216,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,Печать / PDF,doc-view-print,1216,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,ничего не изменилось,1216.png,5,raboty
+1216,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,Увеличить,doc-view-mode,1334,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,новое состояние,1334.png,5,raboty
+1217,/module/gutters/prices,Назад: Настройки Gutters,hdr-back,713,/module/gutters/settings,уже снятое состояние,0713.png,5,gutters
+1218,/module/gutters/settings-gutter · Gutter,Открыть «Цены и прайс»,,1335,/module/gutters/prices,новое состояние,1335.png,5,gutters
+1219,/module/gutters/settings-gutter · K-Style > K-Style,K-Style,gset-run-profile-k,1336,/module/gutters/settings-gutter,новое состояние,1336.png,5,gutters
+1219,/module/gutters/settings-gutter · K-Style > K-Style,Fascia,gset-run-profile-fascia,1337,/module/gutters/settings-gutter,новое состояние,1337.png,5,gutters
+1219,/module/gutters/settings-gutter · K-Style > K-Style,Half Round,gset-run-profile-half_round,1337,/module/gutters/settings-gutter,уже снятое состояние,1337.png,5,gutters
+1219,/module/gutters/settings-gutter · K-Style > K-Style,Traditional Box,gset-run-profile-box,1337,/module/gutters/settings-gutter,уже снятое состояние,1337.png,5,gutters
+1220,/module/gutters/settings-gutter · 4″ > 4″,4″,gset-run-size-4,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1221,/module/gutters/settings-gutter · Aluminum > Aluminum,Aluminum,gset-run-material-aluminum,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1221,/module/gutters/settings-gutter · Aluminum > Aluminum,Steel,gset-run-material-steel,1338,/module/gutters/settings-gutter,новое состояние,1338.png,5,gutters
+1221,/module/gutters/settings-gutter · Aluminum > Aluminum,Galvalume,gset-run-material-galvalume,1338,/module/gutters/settings-gutter,уже снятое состояние,1338.png,5,gutters
+1221,/module/gutters/settings-gutter · Aluminum > Aluminum,Copper,gset-run-material-copper,1339,/module/gutters/settings-gutter,новое состояние,1339.png,5,gutters
+1221,/module/gutters/settings-gutter · Aluminum > Aluminum,Zinc,gset-run-material-zinc,1340,/module/gutters/settings-gutter,новое состояние,1340.png,5,gutters
+1222,/module/gutters/settings-gutter · .027 > .027,.027,gset-run-gauge-.027,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1223,/module/gutters/settings-gutter · Окрашенный > Окрашенный,Окрашенный,gset-run-finish-painted,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1223,/module/gutters/settings-gutter · Окрашенный > Окрашенный,Mill,gset-run-finish-mill,1341,/module/gutters/settings-gutter,новое состояние,1341.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,White,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Almond,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Linen,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Clay,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Brown,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Musket,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Bronze,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Black,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Gray,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,High Gloss White,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Satin,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Low Gloss White,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Crème,,1342,/module/gutters/settings-gutter,новое состояние,1342.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Sandcastle,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Ivory,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Wicker,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Wood Beige,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Buckskin Brown,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Colonial Grey,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Dark Grey,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Terratone,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Tuxedo Grey,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Royal Brown,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Musket Brown,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Harvest Brown,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Blue,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Green,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Red,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Natural Clay,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Musket Brown A,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,AMP Dark Bronze,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Grecian Green,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,Dark Bronze,,1336,/module/gutters/settings-gutter,уже снятое состояние,1336.png,5,gutters
+1224,/module/gutters/settings-gutter · Цвет,80 White,,1343,/module/gutters/settings-gutter,новое состояние,1343.png,5,gutters
+1225,/module/gutters/settings-gutter · Формы и размеры > Виды gutter > Размеры: K-Style > Размеры: Fascia > Размеры: Half Round > Размеры: Traditional Box,4″,gset-sizes-box-4,1344,/module/gutters/settings-gutter · Формы и размеры > Виды gutter > Размеры: K-Style > Размеры: Fascia > Размеры: Half Round > Размеры: Traditional Box,новое состояние,1344.png,5,gutters
+1226,/module/gutters/settings-gutter · Металлы и толщины > Материалы > Толщина: Aluminum > Толщина: Steel > Толщина: Galvalume > Толщина: Copper,16oz,gset-gauges-copper-16oz,1345,/module/gutters/settings-gutter · Металлы и толщины > Материалы > Толщина: Aluminum > Толщина: Steel > Толщина: Galvalume > Толщина: Copper,новое состояние,1345.png,5,gutters
+1227,/module/gutters/settings-downspout · Downspout,Открыть «Цены и прайс»,,1346,/module/gutters/prices,новое состояние,1346.png,5,gutters
+1228,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,Прямоугольный,gset-ds-shape-rect,1347,/module/gutters/settings-downspout,новое состояние,1347.png,5,gutters
+1228,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,Круглый,gset-ds-shape-round,1348,/module/gutters/settings-downspout,новое состояние,1348.png,5,gutters
+1229,/module/gutters/settings-downspout · 2×2 > 2×2,2×2,gset-ds-size-2x2,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1230,/module/gutters/settings-downspout · Гладкий > Гладкий,Гладкий,gset-ds-style-plain,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1230,/module/gutters/settings-downspout · Гладкий > Гладкий,Гофрированный,gset-ds-style-corrugated,1349,/module/gutters/settings-downspout,новое состояние,1349.png,5,gutters
+1231,/module/gutters/settings-downspout · Aluminum > Aluminum,Aluminum,gset-ds-material-aluminum,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1231,/module/gutters/settings-downspout · Aluminum > Aluminum,Steel,gset-ds-material-steel,1350,/module/gutters/settings-downspout,новое состояние,1350.png,5,gutters
+1231,/module/gutters/settings-downspout · Aluminum > Aluminum,Galvalume,gset-ds-material-galvalume,1350,/module/gutters/settings-downspout,уже снятое состояние,1350.png,5,gutters
+1231,/module/gutters/settings-downspout · Aluminum > Aluminum,Copper,gset-ds-material-copper,1351,/module/gutters/settings-downspout,новое состояние,1351.png,5,gutters
+1231,/module/gutters/settings-downspout · Aluminum > Aluminum,Zinc,gset-ds-material-zinc,1352,/module/gutters/settings-downspout,новое состояние,1352.png,5,gutters
+1232,/module/gutters/settings-downspout · .027 > .027,.027,gset-ds-gauge-.027,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1233,/module/gutters/settings-downspout · Окрашенный > Окрашенный,Окрашенный,gset-ds-finish-painted,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1233,/module/gutters/settings-downspout · Окрашенный > Окрашенный,Mill,gset-ds-finish-mill,1353,/module/gutters/settings-downspout,новое состояние,1353.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,Extension,gset-ds-bottom-extension,1354,/module/gutters/settings-downspout,новое состояние,1354.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,Splash block,gset-ds-bottom-splash_block,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,Flex extension,gset-ds-bottom-flex,1354,/module/gutters/settings-downspout,уже снятое состояние,1354.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,Drain,gset-ds-bottom-drain,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,Onto lower roof,gset-ds-bottom-lower_roof,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1234,/module/gutters/settings-downspout · Extension > Extension,None,gset-ds-bottom-none,1347,/module/gutters/settings-downspout,уже снятое состояние,1347.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",Extension,gset-bottoms-extension,1355,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1355.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",Splash block,gset-bottoms-splash_block,1356,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1356.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",Flex extension,gset-bottoms-flex,1357,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1357.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",Drain,gset-bottoms-drain,1358,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1358.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",Onto lower roof,gset-bottoms-lower_roof,1359,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1359.png,5,gutters
+1235,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",None,gset-bottoms-none,1360,"/module/gutters/settings-downspout · Размеры, виды, что внизу > Downspout, Прямоугольный: размеры > Downspout, Круглый: размеры > Вид downspout > Низ downspout",новое состояние,1360.png,5,gutters
+1236,/module/gutters/settings-hangers · Крепления,Открыть «Цены и прайс»,,1361,/module/gutters/prices,новое состояние,1361.png,5,gutters
+1237,/module/gutters/settings-hangers · Hidden Hanger with Screw,Шаг −2,,1362,/module/gutters/settings-hangers · Hidden Hanger with Screw,новое состояние,1362.png,5,gutters
+1237,/module/gutters/settings-hangers · Hidden Hanger with Screw,Шаг +2,,1362,/module/gutters/settings-hangers · Hidden Hanger with Screw,уже снятое состояние,1362.png,5,gutters
+1238,/module/gutters/settings-hangers · Hidden hanger w/ clip,Шаг −2,,1363,/module/gutters/settings-hangers · Hidden hanger w/ clip,новое состояние,1363.png,5,gutters
+1238,/module/gutters/settings-hangers · Hidden hanger w/ clip,Шаг +2,,1363,/module/gutters/settings-hangers · Hidden hanger w/ clip,уже снятое состояние,1363.png,5,gutters
+1238,/module/gutters/settings-hangers · Hidden hanger w/ clip,Сделать обычным,gset-hanger-default,1364,/module/gutters/settings-hangers · Hidden hanger w/ clip,новое состояние,1364.png,5,gutters
+1239,/module/gutters/settings-hangers · Hidden Hanger without Screw,Шаг −2,,1365,/module/gutters/settings-hangers · Hidden Hanger without Screw,новое состояние,1365.png,5,gutters
+1239,/module/gutters/settings-hangers · Hidden Hanger without Screw,Шаг +2,,1365,/module/gutters/settings-hangers · Hidden Hanger without Screw,уже снятое состояние,1365.png,5,gutters
+1239,/module/gutters/settings-hangers · Hidden Hanger without Screw,Сделать обычным,gset-hanger-default,1366,/module/gutters/settings-hangers · Hidden Hanger without Screw,новое состояние,1366.png,5,gutters
+1240,/module/gutters/settings-hangers · Boss,Шаг −2,,1367,/module/gutters/settings-hangers · Boss,новое состояние,1367.png,5,gutters
+1240,/module/gutters/settings-hangers · Boss,Сделать обычным,gset-hanger-default,1368,/module/gutters/settings-hangers · Boss,новое состояние,1368.png,5,gutters
+1241,/module/gutters/settings-hangers · Heavy duty hanger w/ clip,Шаг −2,,1369,/module/gutters/settings-hangers · Heavy duty hanger w/ clip,новое состояние,1369.png,5,gutters
+1241,/module/gutters/settings-hangers · Heavy duty hanger w/ clip,Сделать обычным,gset-hanger-default,1370,/module/gutters/settings-hangers · Heavy duty hanger w/ clip,новое состояние,1370.png,5,gutters
+1242,/module/gutters/settings-hangers · Speed screw hanger,Шаг −2,,1371,/module/gutters/settings-hangers · Speed screw hanger,новое состояние,1371.png,5,gutters
+1242,/module/gutters/settings-hangers · Speed screw hanger,Сделать обычным,gset-hanger-default,1372,/module/gutters/settings-hangers · Speed screw hanger,новое состояние,1372.png,5,gutters
+1243,/module/gutters/settings-hangers · Speed screw hanger w/ clip,Шаг −2,,1373,/module/gutters/settings-hangers · Speed screw hanger w/ clip,новое состояние,1373.png,5,gutters
+1243,/module/gutters/settings-hangers · Speed screw hanger w/ clip,Сделать обычным,gset-hanger-default,1374,/module/gutters/settings-hangers · Speed screw hanger w/ clip,новое состояние,1374.png,5,gutters
+1244,/module/gutters/settings-hangers · Hangfast,Шаг −2,,1375,/module/gutters/settings-hangers · Hangfast,новое состояние,1375.png,5,gutters
+1244,/module/gutters/settings-hangers · Hangfast,Сделать обычным,gset-hanger-default,1376,/module/gutters/settings-hangers · Hangfast,новое состояние,1376.png,5,gutters
+1245,/module/gutters/settings-hangers · Spike & ferrule,"Длина spike по размеру gutter, Цены деталей с новым свойством (цвет, длина) поставьте зано",,1377,/module/gutters/settings-hangers · Spike & ferrule,новое состояние,1377.png,5,gutters
+1245,/module/gutters/settings-hangers · Spike & ferrule,Сделать обычным,gset-hanger-default,1378,/module/gutters/settings-hangers · Spike & ferrule,новое состояние,1378.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Hidden Hanger with Screw,gset-hangers-k-list-hidden,1379,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1379.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Hidden Hanger without Screw,gset-hangers-k-list-hidden_noscrew,1380,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1380.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Hidden hanger w/ clip,gset-hangers-k-list-hidden_clip,1381,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1381.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Boss,gset-hangers-k-list-hidden_boss,1382,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1382.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Heavy duty hanger w/ clip,gset-hangers-k-list-hidden_hd,1383,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1383.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Speed screw hanger,gset-hangers-k-list-hidden_speed,1384,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1384.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Speed screw hanger w/ clip,gset-hangers-k-list-hidden_speed_clip,1385,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1385.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Hangfast,gset-hangers-k-list-hangfast,1386,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1386.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Spike & ferrule,gset-hangers-k-list-spike,1387,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1387.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Fascia hanger + strap,gset-hangers-k-list-fascia_strap,1388,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1388.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Crossbar,gset-hangers-k-list-fascia_crossbar,1389,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1389.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Rafter hanger,gset-hangers-k-list-rafter,1390,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1390.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Roof bar,gset-hangers-k-list-roof_bar,1391,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1391.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",Wrap around,gset-hangers-k-list-wrap_around,1392,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1392.png,5,gutters
+1253,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",T-bar strap,gset-hangers-k-list-tbar_strap,1393,"/module/gutters/settings-hangers · Какими работаем > K-Style, Fascia, Traditional Box",новое состояние,1393.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,#10 Shank (fascia),gset-hangers-half_round-list-hr_shank_fascia,1394,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1394.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,#11 Shank (rafter),gset-hangers-half_round-list-hr_shank_rafter,1395,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1395.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,#12 Shank (sheathing),gset-hangers-half_round-list-hr_shank_sheathing,1396,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1396.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,#6 Shank (crown),gset-hangers-half_round-list-hr_shank_crown,1397,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1397.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,#30 Shank (angled),gset-hangers-half_round-list-hr_shank_angled,1398,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1398.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,Rival strap,gset-hangers-half_round-list-hr_rival_strap,1399,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1399.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,Regal bar,gset-hangers-half_round-list-hr_regal_bar,1400,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1400.png,5,gutters
+1258,/module/gutters/settings-hangers · Какими работаем > Half Round,Face mount + clip,gset-hangers-half_round-list-hr_face_clip,1401,/module/gutters/settings-hangers · Какими работаем > Half Round,новое состояние,1401.png,5,gutters
+1259,/module/gutters/settings-measure · Замер,Открыть «Цены и прайс»,,1402,/module/gutters/prices,новое состояние,1402.png,5,gutters
+1260,/module/gutters/settings-measure,Вернуть,toast-undo,1179,/module/gutters/settings-measure,уже снятое состояние,1179.png,5,gutters
+1261,/module/gutters/settings-measure,"Gutter на один downspout, не больше +1",,1262,/module/gutters/settings-measure,уже снятое состояние,1262.png,5,gutters
+1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,Футы и дюймы,gset-len-format-ftin,1262,/module/gutters/settings-measure,уже снятое состояние,1262.png,5,gutters
+1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,Дюймы,gset-len-format-in,1403,/module/gutters/settings-measure,новое состояние,1403.png,5,gutters
+1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,Метры,gset-len-format-m,1404,/module/gutters/settings-measure,новое состояние,1404.png,5,gutters
+1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,Сантиметры,gset-len-format-cm,1405,/module/gutters/settings-measure,новое состояние,1405.png,5,gutters
+1264,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,Миллиметры,gset-len-format-mm,1406,/module/gutters/settings-measure,новое состояние,1406.png,5,gutters
+1265,/module/gutters/settings-estimate · Смета и закупка,Открыть «Цены и прайс»,,1407,/module/gutters/prices,новое состояние,1407.png,5,gutters
+1267,/module/gutters/settings-estimate,Список материалов в смете клиента,,1408,/module/gutters/settings-estimate,новое состояние,1408.png,5,gutters
+1267,/module/gutters/settings-estimate,Список материалов в счёте клиента,,1409,/module/gutters/settings-estimate,новое состояние,1409.png,5,gutters
+1267,/module/gutters/settings-estimate,Вернуть,toast-undo,1180,/module/gutters/settings-estimate,уже снятое состояние,1180.png,5,gutters
+1270,/module/gutters/settings-estimate · Заклёпки > Заклёпки,Заклёпки,gset-use-dsJoin-rivet,1410,/module/gutters/settings-estimate,новое состояние,1410.png,5,gutters
+1270,/module/gutters/settings-estimate · Заклёпки > Заклёпки,Саморезы,gset-use-dsJoin-screw,1269,/module/gutters/settings-estimate,уже снятое состояние,1269.png,5,gutters
+1271,/module/gutters/settings-estimate · Из катушки > Из катушки,Из катушки,gset-rule-splashCoil-1,1269,/module/gutters/settings-estimate,уже снятое состояние,1269.png,5,gutters
+1271,/module/gutters/settings-estimate · Из катушки > Из катушки,Покупной,gset-rule-splashCoil-0,1411,/module/gutters/settings-estimate,новое состояние,1411.png,5,gutters
+1274,/module/gutters/settings-more · Дополнительно,Открыть «Цены и прайс»,,1412,/module/gutters/prices,новое состояние,1412.png,5,gutters
+1275,/module/gutters/settings-more · Field cut > Field cut,Field cut,gset-rule-corner-cut,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1275,/module/gutters/settings-more · Field cut > Field cut,Strip miter,gset-rule-corner-strip,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1275,/module/gutters/settings-more · Field cut > Field cut,Box miter,gset-rule-corner-prefab,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1276,/module/gutters/settings-more,Герметик в цвет соединения (туба на каждый цвет),,1413,/module/gutters/settings-more,новое состояние,1413.png,5,gutters
+1276,/module/gutters/settings-more,Винт с шайбой,,1414,/module/gutters/settings-more,новое состояние,1414.png,5,gutters
+1276,/module/gutters/settings-more,Вернуть,toast-undo,1181,/module/gutters/settings-more,уже снятое состояние,1181.png,5,gutters
+1277,/module/gutters/settings-more,Компенсатор на алюминии — через +1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1280,/module/gutters/settings-more,Запас длины на каждый downspout −6,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1283,/module/gutters/settings-more · Расход на соединения,Заклёпок +1,,1415,/module/gutters/settings-more · Расход на соединения,новое состояние,1415.png,5,gutters
+1283,/module/gutters/settings-more · Расход на соединения,Точек герметика −1,,1415,/module/gutters/settings-more · Расход на соединения,уже снятое состояние,1415.png,5,gutters
+1283,/module/gutters/settings-more · Расход на соединения,Точек герметика +1,,1415,/module/gutters/settings-more · Расход на соединения,уже снятое состояние,1415.png,5,gutters
+1283,/module/gutters/settings-more · Расход на соединения,Заклёпок −1,,1415,/module/gutters/settings-more · Расход на соединения,уже снятое состояние,1415.png,5,gutters
+1285,/module/gutters/settings-more · #10 × 1″ > #10 × 1″,#10 × 1″,gset-use-woodScrew-10x1,1416,/module/gutters/settings-more,новое состояние,1416.png,5,gutters
+1284,/module/gutters/settings-more,Точек на одну тубу герметика +1,,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1285,/module/gutters/settings-more · #10 × 1″ > #10 × 1″,#10 × 1 1/2″,gset-use-woodScrew-10x1.5,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1286,/module/gutters/settings-more · Любой > Любой,Любой,gset-use-anchor-masonry,1417,/module/gutters/settings-more,новое состояние,1417.png,5,gutters
+1286,/module/gutters/settings-more · Любой > Любой,Пластиковый дюбель,gset-use-anchor-plastic,1276,/module/gutters/settings-more,уже снятое состояние,1276.png,5,gutters
+1286,/module/gutters/settings-more · Любой > Любой,3/16 × 7/8″,gset-use-anchor-3/16x7/8,1418,/module/gutters/settings-more,новое состояние,1418.png,5,gutters
+1286,/module/gutters/settings-more · Любой > Любой,1/4 × 1″,gset-use-anchor-1/4x1,1419,/module/gutters/settings-more,новое состояние,1419.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Клиенты,,1420,/module/gutters/view · Привязать замер,новое состояние,1420.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Вставить номер,link-phone-paste,1289,/module/gutters/view · Привязать замер,ничего не изменилось,1289.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Kevin Brooks,,1421,/module/gutters/view,новое состояние,1421.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Angela Rossi,,1422,/module/gutters/view,новое состояние,1422.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Tom Becker,,1421,/module/gutters/view,уже снятое состояние,1421.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Nina Patel,,1421,/module/gutters/view,уже снятое состояние,1421.png,5,gutters
+1289,/module/gutters/view · Привязать замер,Linda Alvarez,,1423,/module/gutters/view,новое состояние,1423.png,5,gutters
+1290,/module/gutters/view,Справка: Черновик,,1424,/module/gutters/view · Черновик,новое состояние,1424.png,5,gutters
+1290,/module/gutters/view,Выбрать клиента,view-action-link,1425,/module/gutters/view · Выберите клиента,новое состояние,1425.png,5,gutters
+1290,/module/gutters/view,Вернуть,toast-undo,1426,/module/gutters/view,новое состояние,1426.png,5,gutters
+1293,/module/gutters/view,Фото,view-sections-photos,1426,/module/gutters/view,уже снятое состояние,1426.png,5,gutters
+1293,/module/gutters/view,Открыть смету,view-action-open,1292,/estimate/new,уже снятое состояние,1292.png,5,gutters
+1293,/module/gutters/view,История,view-sections-history,1427,/module/gutters/view,новое состояние,1427.png,5,gutters
+1293,/module/gutters/view,Смета,,1428,/estimate/:id,новое состояние,1428.png,5,gutters
+1293,/module/gutters/view,Чертёж,,1429,/module/gutters/view · Gutter drawing Sarah Mitchell,новое состояние,1429.png,5,gutters
+1293,/module/gutters/view,Заказ материалов,,1430,/module/gutters/view · Material order Sarah Mitchell,новое состояние,1430.png,5,gutters
+1293,/module/gutters/view,Чертёж,view-drawing-fold,1431,/module/gutters/view,новое состояние,1431.png,5,gutters
+1293,/module/gutters/view,Ещё действия,,1432,/module/gutters/view · Править чертёж > Править чертёж,новое состояние,1432.png,5,gutters
+1293,/module/gutters/view,Вернуть,toast-undo,718,/module/gutters/view,уже снятое состояние,0718.png,5,gutters
+1294,/module/gutters/draw · Фото объекта · 0,Добавить фото,photo-add,1294,/module/gutters/draw · Фото объекта · 0,ничего не изменилось (выбор файла),1294.png,5,gutters
+1295,/module/gutters/draw,Вернуться к чертежу,,717,/module/gutters/draw,уже снятое состояние,0717.png,5,gutters
+1296,/module/gutters/draw · Что показывать на чертеже,Сетка,,1433,/module/gutters/draw · Что показывать на чертеже,новое состояние,1433.png,5,gutters
+1296,/module/gutters/draw · Что показывать на чертеже,"Подписи (длины, углы), Колена и «90°» видны у выбранного",,1434,/module/gutters/draw · Что показывать на чертеже,новое состояние,1434.png,5,gutters
+1296,/module/gutters/draw · Что показывать на чертеже,"Downspout, Значки и подписи downspout",,1435,/module/gutters/draw · Что показывать на чертеже,новое состояние,1435.png,5,gutters
+1297,/module/gutters/draw · Привязать замер,Отвязать (в черновики),,1436,/module/gutters/draw,новое состояние,1436.png,5,gutters
+1299,/module/gutters/list,Вернуть,toast-undo,20,/module/gutters/list,уже снятое состояние,0020.png,5,gutters
+1300,/module/gutters/draw,Поставить точку,draw-point,1300,/module/gutters/draw,изменилось на месте,1300.png,5,gutters
+1301,/module/gutters/draw,Fascia,fold-fascia,1301,/module/gutters/draw,ничего не изменилось,1301.png,5,gutters
+1301,/module/gutters/draw,Traditional Box,fold-box,1190,/module/gutters/draw,уже снятое состояние,1190.png,5,gutters
+1301,/module/gutters/draw,Half Round,fold-half_round,1301,/module/gutters/draw,ничего не изменилось,1301.png,5,gutters
+1304,/module/gutters/view · Gutter drawing Sarah Mitchell,Весь лист,doc-view-mode,1195,/module/gutters/view · Gutter drawing Sarah Mitchell,уже снятое состояние,1195.png,5,gutters
+1305,/module/gutters/view · Material order Sarah Mitchell,Весь лист,doc-view-mode,1196,/module/gutters/view · Material order Sarah Mitchell,уже снятое состояние,1196.png,5,gutters
+1306,/module/gutters/draw · Справка: K-Style 5″,Где настроить: цены и прайс,sheet-help-to,1437,/module/gutters/prices,новое состояние,1437.png,5,gutters
+1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,фут + дюйм,,1200,/module/gutters/draw · K-Style 5″,уже снятое состояние,1200.png,5,gutters
+1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,м,,1438,/module/gutters/draw · K-Style 5″,новое состояние,1438.png,5,gutters
+1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,см,,1439,/module/gutters/draw · K-Style 5″,новое состояние,1439.png,5,gutters
+1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,мм,,1440,/module/gutters/draw · K-Style 5″,новое состояние,1440.png,5,gutters
+1308,/module/gutters/draw,Длина,draw-length,1441,/module/gutters/draw · Длина gutter,новое состояние,1441.png,5,gutters
+1308,/module/gutters/draw,Добавить угол,draw-add-corner,1442,/module/gutters/draw,новое состояние,1442.png,5,gutters
+1308,/module/gutters/draw,Удалить,,1443,/module/gutters/draw,новое состояние,1443.png,5,gutters
+1308,/module/gutters/draw,Этаж выбранного gutter: 1,,1444,/module/gutters/draw,новое состояние,1444.png,5,gutters
+1308,/module/gutters/draw,Весь рисунок,,1445,/module/gutters/draw,новое состояние,1445.png,5,gutters
+1308,/module/gutters/draw,Вернуть,toast-undo,1446,/module/gutters/draw,новое состояние,1446.png,5,gutters
+1309,/module/gutters/draw · K-Style 5″ > Нет > Нет,Нет,attr-tearoff-none,1200,/module/gutters/draw · K-Style 5″,уже снятое состояние,1200.png,5,gutters
+1309,/module/gutters/draw · K-Style 5″ > Нет > Нет,Этот gutter,attr-tearoff-run,1447,/module/gutters/draw · K-Style 5″,новое состояние,1447.png,5,gutters
+1309,/module/gutters/draw · K-Style 5″ > Нет > Нет,Весь дом,attr-tearoff-all,1448,/module/gutters/draw · K-Style 5″,новое состояние,1448.png,5,gutters
+1310,/module/gutters/draw · K-Style 5″ > Нет > Нет,Нет,attr-guard-none,1200,/module/gutters/draw · K-Style 5″,уже снятое состояние,1200.png,5,gutters
+1310,/module/gutters/draw · K-Style 5″ > Нет > Нет,Этот gutter,attr-guard-run,1449,/module/gutters/draw · K-Style 5″,новое состояние,1449.png,5,gutters
+1310,/module/gutters/draw · K-Style 5″ > Нет > Нет,Часть,attr-guard-part,1450,/module/gutters/draw · K-Style 5″,новое состояние,1450.png,5,gutters
+1310,/module/gutters/draw · K-Style 5″ > Нет > Нет,Весь дом,attr-guard-all,1451,/module/gutters/draw · K-Style 5″,новое состояние,1451.png,5,gutters
+1311,/module/gutters/draw · K-Style 5″ > 1 этаж > 1 этаж,1 этаж,attr-story-1,1200,/module/gutters/draw · K-Style 5″,уже снятое состояние,1200.png,5,gutters
+1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,Не указана,attr-facade-none,1200,/module/gutters/draw · K-Style 5″,уже снятое состояние,1200.png,5,gutters
+1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,Передняя,attr-facade-front,1452,/module/gutters/draw · K-Style 5″,новое состояние,1452.png,5,gutters
+1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,Задняя,attr-facade-back,1453,/module/gutters/draw · K-Style 5″,новое состояние,1453.png,5,gutters
+1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,Левая,attr-facade-left,1454,/module/gutters/draw · K-Style 5″,новое состояние,1454.png,5,gutters
+1312,/module/gutters/draw · K-Style 5″ > Не указана > Не указана,Правая,attr-facade-right,1455,/module/gutters/draw · K-Style 5″,новое состояние,1455.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Mill,,1456,/module/gutters/draw · K-Style 5″,новое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,White,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Almond,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Linen,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Clay,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Brown,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Musket,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Bronze,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Black,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Gray,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,High Gloss White,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Satin,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Low Gloss White,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Crème,,1457,/module/gutters/draw · K-Style 5″,новое состояние,1457.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Sandcastle,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Ivory,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Wicker,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Wood Beige,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Buckskin Brown,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Colonial Grey,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Dark Grey,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Terratone,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Tuxedo Grey,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Royal Brown,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Musket Brown,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Harvest Brown,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Blue,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Green,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Red,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Natural Clay,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Musket Brown A,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,AMP Dark Bronze,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Grecian Green,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,Dark Bronze,,1456,/module/gutters/draw · K-Style 5″,уже снятое состояние,1456.png,5,gutters
+1313,/module/gutters/draw · K-Style 5″ > Цвет,80 White,,1458,/module/gutters/draw · K-Style 5″,новое состояние,1458.png,5,gutters
+1314,/module/gutters/draw · Вид gutter,Fascia,attr-profile-fascia,1459,/module/gutters/draw · Вид gutter,новое состояние,1459.png,5,gutters
+1314,/module/gutters/draw · Вид gutter,Half Round,attr-profile-half_round,1460,/module/gutters/draw · Вид gutter,новое состояние,1460.png,5,gutters
+1314,/module/gutters/draw · Вид gutter,Traditional Box,attr-profile-box,1461,/module/gutters/draw · Вид gutter,новое состояние,1461.png,5,gutters
+1314,/module/gutters/draw · Вид gutter,"Размер, 5″",attr-size-button,1462,/module/gutters/draw · Вид gutter > 4″ > 4″,новое состояние,1462.png,5,gutters
+1315,/module/gutters/draw · Gutter end · L,Поставить downspout,end-ds-load,1308,/module/gutters/draw,уже снятое состояние,1308.png,5,gutters
+1315,/module/gutters/draw · Gutter end · L,"Повернуть лицевую сторону, End Cap станет R · вся линия",end-flip,1463,/module/gutters/draw,новое состояние,1463.png,5,gutters
+1315,/module/gutters/draw · Gutter end · L,"Удалить End Cap, Gutter упирается в стену, столб или другой gutter",end-cap-off,1464,/module/gutters/draw,новое состояние,1464.png,5,gutters
+1317,/module/gutters/draw · K-Style 5″,"Крепление, Hidden Hanger with Screw",attr-hanger-button,1465,/module/gutters/draw · K-Style 5″ > Крепление,новое состояние,1465.png,5,gutters
+1317,/module/gutters/draw · K-Style 5″,"Материал, Aluminum",attr-material-button,1466,/module/gutters/draw · K-Style 5″ > Aluminum > Aluminum,новое состояние,1466.png,5,gutters
+1317,/module/gutters/draw · K-Style 5″,"Толщина, .027",attr-gauge-button,1467,/module/gutters/draw · K-Style 5″ > .027 > .027,новое состояние,1467.png,5,gutters
+1317,/module/gutters/draw · K-Style 5″,"Край крыши, Доска (fascia)",attr-mount-button,1468,/module/gutters/draw · K-Style 5″ > Доска (fascia) > Доска (fascia),новое состояние,1468.png,5,gutters
+1319,/module/gutters/draw · Проверка чертежа,"Показать снова: Не хватает downspout: 1 из 2, возможен перелив",draw-check-back-ds_short:gr-demo-1:2,1469,/module/gutters/draw · Проверка чертежа,новое состояние,1469.png,5,gutters
+1318,/module/gutters/draw · K-Style 5″,Сохранить,,1446,/module/gutters/draw,уже снятое состояние,1446.png,5,gutters
+1325,/module/gutters/draw · Новый чертёж,"Размер, обязательно, 2×2",open-ds-size-button,1208,/module/gutters/draw · Новый чертёж > Решим позже > Решим позже,уже снятое состояние,1208.png,5,gutters
+1307,/module/gutters/draw · K-Style 5″ > Единица длины > Единица длины,дюймы,,1470,/module/gutters/draw · K-Style 5″,новое состояние,1470.png,5,gutters
+1333,/module/gutters/new · Новый адрес > Любой > Любой,Любой,prop-kind-any,1215,/module/gutters/new · Новый адрес,уже снятое состояние,1215.png,6,glavnaya
+1333,/module/gutters/new · Новый адрес > Любой > Любой,Частный дом,prop-kind-single_family,1471,/module/gutters/new · Новый адрес,новое состояние,1471.png,6,glavnaya
+1333,/module/gutters/new · Новый адрес > Любой > Любой,Многоквартирный,prop-kind-multi_family,1472,/module/gutters/new · Новый адрес,новое состояние,1472.png,6,glavnaya
+1333,/module/gutters/new · Новый адрес > Любой > Любой,Коммерческий,prop-kind-commercial,1473,/module/gutters/new · Новый адрес,новое состояние,1473.png,6,glavnaya
+1333,/module/gutters/new · Новый адрес > Любой > Любой,Территория HOA,prop-kind-hoa_common,1474,/module/gutters/new · Новый адрес,новое состояние,1474.png,6,glavnaya
+1334,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,Весь лист,doc-view-mode,1216,/module/gutters/view · Документы бригады > Раскрой для бригады Sarah Mitchell,уже снятое состояние,1216.png,6,raboty
+1335,/module/gutters/prices,Gutter,hdr-parent,1176,/module/gutters/settings-gutter,уже снятое состояние,1176.png,6,gutters
+1336,/module/gutters/settings-gutter,Вернуть,toast-undo,1176,/module/gutters/settings-gutter,уже снятое состояние,1176.png,6,gutters
+1337,/module/gutters/settings-gutter,"Вид, Fascia",gset-run-profile-button,1475,/module/gutters/settings-gutter · K-Style > K-Style,новое состояние,1475.png,6,gutters
+1338,/module/gutters/settings-gutter,"Толщина, 26ga",gset-run-gauge-button,1476,/module/gutters/settings-gutter · 26ga > 26ga,новое состояние,1476.png,6,gutters
+1341,/module/gutters/settings-gutter,"Покрытие, Mill",gset-run-finish-button,1477,/module/gutters/settings-gutter · Окрашенный > Окрашенный,новое состояние,1477.png,6,gutters
+1342,/module/gutters/settings-gutter,"Цвет, Crème",gset-run-color-button,1478,/module/gutters/settings-gutter · Цвет,новое состояние,1478.png,6,gutters
+1343,/module/gutters/settings-gutter,"Цвет, 80 White",gset-run-color-button,1479,/module/gutters/settings-gutter · Цвет,новое состояние,1479.png,6,gutters
+1346,/module/gutters/prices,Downspout,hdr-parent,1177,/module/gutters/settings-downspout,уже снятое состояние,1177.png,6,gutters
+1347,/module/gutters/settings-downspout,Вернуть,toast-undo,1177,/module/gutters/settings-downspout,уже снятое состояние,1177.png,6,gutters
+1348,/module/gutters/settings-downspout,"Форма, Круглый",gset-ds-shape-button,1480,/module/gutters/settings-downspout · Прямоугольный > Прямоугольный,новое состояние,1480.png,6,gutters
+1348,/module/gutters/settings-downspout,"Размер, 3″",gset-ds-size-button,1481,/module/gutters/settings-downspout · 3″ > 3″,новое состояние,1481.png,6,gutters
+1349,/module/gutters/settings-downspout,"Стиль, Гофрированный",gset-ds-style-button,1482,/module/gutters/settings-downspout · Гладкий > Гладкий,новое состояние,1482.png,6,gutters
+1350,/module/gutters/settings-downspout,"Толщина, 26ga",gset-ds-gauge-button,1483,/module/gutters/settings-downspout · 26ga > 26ga,новое состояние,1483.png,6,gutters
+1353,/module/gutters/settings-downspout,"Покрытие, Mill",gset-ds-finish-button,1484,/module/gutters/settings-downspout · Окрашенный > Окрашенный,новое состояние,1484.png,6,gutters
+1354,/module/gutters/settings-downspout,"Длина extension, flex, drain −1",,1354,/module/gutters/settings-downspout,ничего не изменилось,1354.png,6,gutters
+1354,/module/gutters/settings-downspout,"Длина extension, flex, drain +1",,1354,/module/gutters/settings-downspout,ничего не изменилось,1354.png,6,gutters
+1361,/module/gutters/prices,Назад: Крепления,hdr-back,1178,/module/gutters/settings-hangers,уже снятое состояние,1178.png,6,gutters
+1361,/module/gutters/prices,Крепления,hdr-parent,1178,/module/gutters/settings-hangers,уже снятое состояние,1178.png,6,gutters
+1377,/module/gutters/settings-hangers · Spike & ferrule,"Длина spike для gutter 5″, 7″",gset-use-spike-5-button,1485,/module/gutters/settings-hangers · Spike & ferrule > 6.5″ > 6.5″,новое состояние,1485.png,6,gutters
+1402,/module/gutters/prices,Назад: Замер,hdr-back,1179,/module/gutters/settings-measure,уже снятое состояние,1179.png,6,gutters
+1402,/module/gutters/prices,Замер,hdr-parent,1179,/module/gutters/settings-measure,уже снятое состояние,1179.png,6,gutters
+1403,/module/gutters/settings-measure,"Показывать длины, Дюймы",gset-len-format-button,1486,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,новое состояние,1486.png,6,gutters
+1404,/module/gutters/settings-measure,"Показывать длины, Метры",gset-len-format-button,1486,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,уже снятое состояние,1486.png,6,gutters
+1405,/module/gutters/settings-measure,"Показывать длины, Сантиметры",gset-len-format-button,1486,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,уже снятое состояние,1486.png,6,gutters
+1406,/module/gutters/settings-measure,"Показывать длины, Миллиметры",gset-len-format-button,1486,/module/gutters/settings-measure · Футы и дюймы > Футы и дюймы,уже снятое состояние,1486.png,6,gutters
+1407,/module/gutters/prices,Назад: Смета и закупка,hdr-back,1180,/module/gutters/settings-estimate,уже снятое состояние,1180.png,6,gutters
+1407,/module/gutters/prices,Смета и закупка,hdr-parent,1180,/module/gutters/settings-estimate,уже снятое состояние,1180.png,6,gutters
+1410,/module/gutters/settings-estimate,"Стыки downspout и gutter, Заклёпки",gset-use-dsJoin-button,1487,/module/gutters/settings-estimate · Заклёпки > Заклёпки,новое состояние,1487.png,6,gutters
+1411,/module/gutters/settings-estimate,"Splash guard, Покупной",gset-rule-splashCoil-button,1488,/module/gutters/settings-estimate · Из катушки > Из катушки,новое состояние,1488.png,6,gutters
+1412,/module/gutters/prices,Назад: Дополнительно,hdr-back,1181,/module/gutters/settings-more,уже снятое состояние,1181.png,6,gutters
+1412,/module/gutters/prices,Дополнительно,hdr-parent,1181,/module/gutters/settings-more,уже снятое состояние,1181.png,6,gutters
+1416,/module/gutters/settings-more,"Винт по дереву в креплениях, #10 × 1″",gset-use-woodScrew-button,1489,/module/gutters/settings-more · #10 × 1″ > #10 × 1″,новое состояние,1489.png,6,gutters
+1417,/module/gutters/settings-more,"Анкер в бетон и штукатурку, Любой",gset-use-anchor-button,1490,/module/gutters/settings-more · Любой > Любой,новое состояние,1490.png,6,gutters
+1418,/module/gutters/settings-more,"Анкер в бетон и штукатурку, 3/16 × 7/8″",gset-use-anchor-button,1490,/module/gutters/settings-more · Любой > Любой,уже снятое состояние,1490.png,6,gutters
+1419,/module/gutters/settings-more,"Анкер в бетон и штукатурку, 1/4 × 1″",gset-use-anchor-button,1490,/module/gutters/settings-more · Любой > Любой,уже снятое состояние,1490.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Заявки (лиды),,1289,/module/gutters/view · Привязать замер,уже снятое состояние,1289.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Новый клиент,,1491,/client/edit,новое состояние,1491.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Sarah Mitchell,,1492,/module/gutters/view · Адрес клиента Sarah Mitchell,новое состояние,1492.png,6,gutters
+1420,/module/gutters/view · Привязать замер,David Kim,,1493,/module/gutters/view · Адрес клиента David Kim,новое состояние,1493.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Linda Alvarez,,1493,/module/gutters/view · Адрес клиента David Kim,уже снятое состояние,1493.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Robert Chen,,1493,/module/gutters/view · Адрес клиента David Kim,уже снятое состояние,1493.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Maria Gonzalez,,1494,/module/gutters/view · Адрес клиента Maria Gonzalez,новое состояние,1494.png,6,gutters
+1420,/module/gutters/view · Привязать замер,James O'Connor,,1493,/module/gutters/view · Адрес клиента David Kim,уже снятое состояние,1493.png,6,gutters
+1420,/module/gutters/view · Привязать замер,Emily Park,,1493,/module/gutters/view · Адрес клиента David Kim,уже снятое состояние,1493.png,6,gutters
