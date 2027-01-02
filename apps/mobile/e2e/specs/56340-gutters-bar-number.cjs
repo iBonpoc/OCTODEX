@@ -59,13 +59,13 @@ exports.run = async (h) => {
   h.expect(Math.abs(got - want) / want < 0.05, `the wall by the bar: ${got} of ${want}`);
 
   // [feet and metres]
-  const both = [{ text: "20 ft", x: 165, y: 474 }, { text: "5 m", x: 172, y: 497 }];
+  const both = [{ text: "20 ft", x: 169, y: 474 }, { text: "5 m", x: 174, y: 497 }];
   await open(TWO, both);
   h.expect((await number().inputValue()) === "20" && (await unit()) === "ft", `the company's feet: ${await number().inputValue()} ${await unit()}`);
   await waitFor(() => leftAt(TWO[0], TWO[2]), "the point is on the feet's tick");
   await tid("bar-number-unit-m").click();
   await waitFor(async () => (await number().inputValue()) === "5" && (await leftAt(TWO[3], TWO[2])), "metres: their own number, their own tick");
-  await waitFor(async () => (await inSight(172, 506)) && (await inSight(185, 474)), "both numbers are seen whole, the metres under the line too");
+  await waitFor(async () => (await inSight(174, 506)) && (await inSight(185, 474)), "both numbers are seen whole, the metres under the line too");
   await h.shot("2-metres");
   await done().click();
   await tid("bar-number").waitFor({ state: "detached", timeout: 5000 });

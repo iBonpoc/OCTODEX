@@ -269,7 +269,8 @@ export function usePlanRuler({ measurementId, plan, seen, canSave, fmt, canvas, 
   const yes = () => { whole.current = line; if (line) setSide(besideBar(line)); setSure(true); };
   /** the bar with its numbers: the one before it; of two units one stands over the line and one under it */
   const besideBar = (l: { a: P; b: P }): { a: P; b: P } => {
-    const a = from0.current ?? l.a, h = from ? 0.2 : 0, [dx, dy] = [(l.b[0] - l.a[0]) * h, (l.b[1] - l.a[1]) * h];
+    // (an end put by hand farther out than the number is kept in sight too)
+    const n = from0.current, out = !!n && (n[0] - l.a[0]) * (l.b[0] - l.a[0]) + (n[1] - l.a[1]) * (l.b[1] - l.a[1]) < 0, a = out ? n : l.a, h = from ? 0.2 : 0, [dx, dy] = [(l.b[0] - l.a[0]) * h, (l.b[1] - l.a[1]) * h];
     return { a: [a[0] - dy, a[1] + dx], b: [l.b[0] + dy, l.b[1] - dx] };
   };
   /** one step back: an end stays where it was; the first point is taken off — told where it stood */

@@ -1,9 +1,12 @@
 /**
- * The number a map writes at its scale bar («20 ft», «5 m», «10 м», «20 фт.», «20 фут.», «20 pies») read from the same points the bar was found in (#5634, founder 01.01.2027: «если
- * приложение распознало… оно пишет… и я нажимаю чисто окей. Если не распознало, то поле пустое»). Pure, on the device, nothing is sent.
- * A wrong number makes a wrong house, an empty field only asks. So everything a map's number has is required at once: the bar's own colour; digits and a unit in
- * one row, of one height, close together; at the bar — before it, over it or under it; a number a map writes (`ROUND`); every letter sure of itself; on a bar of
- * feet and metres the two agree. Two readings that differ — none.
+ * The number a map writes at its scale bar («20 ft», «5 m», «10 м», «20 фут.», «20 pies») read from the same points the bar was found in (#5634, founder
+ * 01.01.2027: «если приложение распознало… оно пишет… и я нажимаю чисто окей. Если не распознало, то поле пустое»). Pure, on the device, nothing is sent.
+ * A wrong number makes a wrong house, an empty field only asks. So everything a map's number has is required at once:
+ *  - it stands where that map writes it: Google Earth's app — over the line, from its left end; Google Maps in a browser — in the line's row, right before it;
+ *    Google Maps' app — feet over the line and metres under it, both to the common end, and the two agree;
+ *  - the line's own colour, digits of one height on one base line, a space, a unit — and nothing else of that colour beside them: a point («0.5 m»), a stick
+ *    («1 mi»), another digit make it another number;
+ *  - a number that map writes; every letter sure of itself, a lone digit more so. Two readings that differ — none.
  */
 import { BAR_GLYPHS } from "./barGlyphs";
 import type { Bar, Strip } from "./scaleBar";
@@ -13,23 +16,33 @@ export interface BarRead { n: number; unit: "ft" | "m"; /** where it begins, px 
 /** a letter's shape is compared at this size */
 const W = 12, H = 16;
 /** how far from the line's own colour a letter's points may be: read at each, the best of every place is taken */
-const LEVELS = [35, 55, 75, 95, 120] as const;
-/** how alike a letter must be to its shape (1 — the same), and all of them on the average */
+const LEVELS = [10, 16, 24, 35, 55, 75, 95, 120] as const;
+/** how alike a letter must be to its shape (1 — the same), all of them on the average, and a digit that stands alone: half a nought is a «3» */
 const LIKE = 0.7;
 const LIKE_ALL = 0.8;
-/** how much more alike than the next digit */
+const LIKE_ONE = 0.9;
+/** …where its own place says that no other stood before it */
+const LIKE_FROM = 0.84;
+/** how much more alike than the next digit; where the number may be any — more */
 const SURER = 0.03;
-/** numbers of a map's bar: 1, 2, 3 and 5 with noughts — so a number whose first digit was not seen is none of them */
-const ROUND = /^[1235]0{0,3}$/;
+const SURER_ANY = 0.05;
+/** numbers of Google Maps' bar: 1, 2 and 5 with noughts — so a number whose first digit was not seen is none of them. Google Earth writes any («9 м») */
+const ROUND = /^[125]0{0,3}$/;
+const ANY = /^[1-9]\d{0,2}$/;
+const DIGIT = /^\d$/;
+/** the gaps of a number, of a digit's height: between two digits; before the unit — a space, but not a digit more; inside the unit; inside «pies», its «i» left out */
+const GAP = { digit: 0.5, space: 0.15, unit: 0.72, letter: 0.35, stick: 0.65 };
+/** where Google Earth's number begins, from the line's left end */
+const FROM = [0.05, 0.72] as const;
+
+/** more shapes than this round one bar — a ground of letters' colour and size: not read */
+const MOST = 700;
 /** rows between two pauses */
 const PAUSE = 8;
 
-const DIGIT = /^\d$/;
-/** the widest gaps of a number, of a digit's height: between two digits, before the unit (a digit not seen there would leave 1.2), inside it, inside it with a stick between */
-const GAP = { digit: 0.5, unit: 0.95, letter: 0.35, stick: 0.65 };
-
 interface Shape { c: string; a: number; v: Float32Array }
-interface Glyph { x0: number; x1: number; y0: number; y1: number; c: string; s: number; /** the next digit's likeness */ next: number }
+interface Box { x0: number; x1: number; y0: number; y1: number; /** the level it was seen at */ at: number }
+interface Glyph extends Box { c: string; s: number; /** the next digit's likeness */ next: number }
 
 /** taken off its mean and made of one length: then the sum of products is the likeness */
 function even(v: Float32Array): Float32Array {
@@ -72,7 +85,7 @@ function name(v: Float32Array, wide: number): { c: string; s: number; next: numb
 }
 
 /** the letters round the bar, each place once — at the level it is most like a letter */
-function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
+function* lettersOf(s: Strip, b: Bar): Generator<void, { letters: Glyph[]; /** everything of that colour, a letter or not */ marks: Box[] }> {
   const { a, b: e } = b, by = Math.round(a[1] - s.y0), ax = Math.round(a[0]), bx = Math.round(e[0]), d = s.data;
   const lum = (x: number, y: number) => { const j = (y * s.w + x) * 4; return (d[j]! * 77 + d[j + 1]! * 150 + d[j + 2]! * 29) >> 8; };
   const row = (dy: number) => { const q: number[] = []; if (by + dy >= 0 && by + dy < s.h) for (let x = ax + 4; x < bx - 4; x++) q.push(lum(x, by + dy)); q.sort((p, r) => p - r); return q[q.length >> 1] ?? NaN; };
@@ -88,9 +101,10 @@ function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
   // how far every point is from the letters' colour, on the picture's side
   const far = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) far[y * w + x] = Math.max(0, Math.min(255, (level - lum(X0 + x, Y0 + y)) * pol)); if (y % PAUSE === 0) yield; }
-  const out: Glyph[] = [];
+  const out: Glyph[] = [], marks: Box[] = [];
   const stack: number[] = [];
-  for (const max of LEVELS) {
+  let named = 0;
+  for (const [lv, max] of LEVELS.entries()) {
     const seen = new Uint8Array(w * h); // 1 — of the letter now looked at, 2 — done
     for (let i = 0; i < far.length; i++) {
       if (i % (w * PAUSE) === 0) yield;
@@ -102,6 +116,7 @@ function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
       while (stack.length) {
         const k = stack.pop()!, x = k % w, y = (k - x) / w;
         own.push(k);
+        if (own.length % 2048 === 0) yield; // a white roof is one such shape
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;
@@ -111,7 +126,8 @@ function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
           if (!seen[q] && far[q]! < max) { seen[q] = 1; stack.push(q); }
         }
       }
-      const gw = x1 - x0 + 1, gh = y1 - y0 + 1;
+      const gw = x1 - x0 + 1, gh = y1 - y0 + 1, box = { x0: x0 + X0, x1: x1 + X0, y0: y0 + Y0 + s.y0, y1: y1 + Y0 + s.y0, at: lv };
+      if (own.length >= 3 && gh <= 52) marks.push(box);
       if (gh >= 6 && gh <= 52 && gw >= 2 && gw <= gh * 1.9 && own.length >= 8) {
         // its own points and the half-toned ones beside them, 0..1; then 12 × 16
         const g = new Float32Array(gw * gh), soft = Math.min(215, max * 1.7);
@@ -126,7 +142,9 @@ function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
           v[y * W + x] = (g[iy * gw + ix]! * (1 - u) + g[iy * gw + jx]! * u) * (1 - t) + (g[jy * gw + ix]! * (1 - u) + g[jy * gw + jx]! * u) * t;
         }
         const r = name(v, Math.log(gw / gh));
-        if (r && r.s >= 0.5) out.push({ x0: x0 + X0, x1: x1 + X0, y0: y0 + Y0 + s.y0, y1: y1 + Y0 + s.y0, ...r });
+        if (r && r.s >= 0.5) out.push({ ...box, ...r });
+        if (++named % 4 === 0) yield;
+        if (named > MOST) return { letters: [], marks };
       }
       for (const k of own) seen[k] = 2;
     }
@@ -142,40 +160,59 @@ function* lettersOf(s: Strip, b: Bar): Generator<void, Glyph[]> {
     // the same place, another digit nearly as like: not sure which
     else if (same.c !== g.c && DIGIT.test(g.c) && DIGIT.test(same.c)) same.next = Math.max(same.next, g.s);
   }
-  return kept;
+  return { letters: kept, marks };
 }
 
 /** the numbers at the bar: on a bar of feet and metres — one for each. Empty — none, or not sure */
 export function* readBar(strips: readonly Strip[], b: Bar): Generator<void, BarRead[]> {
   const strip = strips.find((s) => b.a[1] >= s.y0 && b.a[1] < s.y0 + s.h);
   if (!strip || b.last) return []; // Apple's row of numbers is not read
-  const all = (yield* lettersOf(strip, b)).filter((g) => g.s >= LIKE).sort((p, q) => p.x0 - q.x0), tall = (g: Glyph) => g.y1 - g.y0 + 1;
-  const found: (BarRead & { side: string })[] = [];
+  const seen = yield* lettersOf(strip, b), all = seen.letters.filter((g) => g.s >= LIKE).sort((p, q) => p.x0 - q.x0), tall = (g: Box) => g.y1 - g.y0 + 1;
+  const found: (BarRead & { /** a lone digit not quite like itself: taken only when the other unit's number agrees */ weak: boolean })[] = [];
   for (const d of all) {
     if (!DIGIT.test(d.c)) continue;
-    const h = tall(d);
-    const row = all.filter((g) => g !== d && ("фуp".includes(g.c) ? g.y1 >= d.y1 && g.y1 - d.y1 <= h * 0.45 : Math.abs(g.y1 - d.y1) <= Math.max(1, h * 0.15)) && tall(g) >= h * 0.55 && tall(g) <= h * 1.6);
-    // another digit close before it: it is not the number's first. A letter there is other words («Map100 ft», as Google itself sets them); had it been a digit
-    // taken for a letter, the rest would be no number of `ROUND` that maps write — 150, 120, 25 are none
-    if (row.some((g) => DIGIT.test(g.c) && g.x0 < d.x0 && d.x0 - g.x1 < h * GAP.digit)) continue;
+    const h = tall(d), same = Math.max(1, h * 0.07);
+    // where this map writes it
+    const dy = (d.y0 + d.y1) / 2 - b.a[1], from = (d.x0 - b.a[0]) / h;
+    const earth = !b.from && dy < -h * 0.6 && dy > -h * 2.6 && from >= FROM[0] && from <= FROM[1];
+    const maps = !b.from && Math.abs(dy) < h * 1.3 && d.x0 < b.a[0];
+    const app = !!b.from && Math.abs(dy) > h * 0.6 && Math.abs(dy) < h * 2.6;
+    if (!earth && !maps && !app) continue;
+    const row = all.filter((g) => g.x0 > d.x0 && (DIGIT.test(g.c) ? Math.abs(g.y1 - d.y1) <= same && Math.abs(tall(g) - h) <= same + 1 : "фуp".includes(g.c) ? g.y1 >= d.y1 && g.y1 - d.y1 <= h * 0.45 && tall(g) <= h * 1.6 : Math.abs(g.y1 - d.y1) <= Math.max(1, h * 0.15) && tall(g) >= h * 0.55 && tall(g) <= h * 1.4));
     const word = [d];
     for (const g of row) {
-      const last = word[word.length - 1]!, gap = g.x0 - last.x1, n = DIGIT.test(g.c);
-      if (gap >= 0 && gap < h * (!DIGIT.test(last.c) ? (last.c === "p" ? GAP.stick : GAP.letter) : n ? GAP.digit : GAP.unit)) word.push(g);
+      const last = word[word.length - 1]!, gap = (g.x0 - last.x1) / h, digit = DIGIT.test(g.c);
+      if (gap < 0) continue;
+      if (digit && !DIGIT.test(last.c)) break; // past the unit — a house's number
+      if (!DIGIT.test(last.c)) { if (gap < (last.c === "p" ? GAP.stick : GAP.letter)) word.push(g); else break; }
+      // (a «1» is narrow in its place)
+      else if (digit ? gap < GAP.digit : gap > GAP.space && gap < GAP.unit + (last.c === "1" ? 0.12 : 0)) word.push(g);
+      else break;
     }
     // («pies»: an «i» is a plain stick, like nothing and everything — its place is left between its neighbours)
     const m = /^(\d{1,4})(ft|фт|фут|pes|m|м)$/.exec(word.map((g) => g.c).join(""));
-    if (!m || !ROUND.test(m[1]!)) continue;
-    const digits = word.slice(0, m[1]!.length), hs = digits.map(tall);
-    if (word.reduce((n, g) => n + g.s, 0) / word.length < LIKE_ALL || digits.some((g) => g.s - g.next < SURER) || Math.max(...hs) > Math.min(...hs) * 1.2 + 1) continue;
-    // at the bar: in its row before it, or over (under) it
-    const x1 = word[word.length - 1]!.x1, mid = (d.y0 + d.y1) / 2, dy = mid - b.a[1];
-    const side = x1 < b.a[0] && b.a[0] - x1 < h * 1.6 && Math.abs(dy) < h * 1.3 ? "left" : x1 > b.a[0] && d.x0 < b.b[0] + h && Math.abs(dy) < h * 2.6 ? (dy < 0 ? "over" : "under") : null;
-    if (side) found.push({ n: Number(m[1]), unit: m[2] === "m" || m[2] === "м" ? "m" : "ft", x: d.x0, side });
+    if (!m || !(earth ? ANY : ROUND).test(m[1]!)) continue;
+    const digits = word.slice(0, m[1]!.length), last = word[word.length - 1]!, any = !ROUND.test(m[1]!);
+    if (word.reduce((n, g) => n + g.s, 0) / word.length < LIKE_ALL || digits.some((g) => g.s - g.next < (any ? SURER_ANY : SURER))) continue;
+    if (maps && !(last.x1 < b.a[0] && b.a[0] - last.x1 < h * 1.6)) continue;
+    if (app && !(last.x1 < b.b[0] + h && b.b[0] - last.x1 < h * 1.3)) continue;
+    // nothing else of its colour: before it, between its digits and right after it
+    const beside = seen.marks.filter((k) => k.at === d.at && k.y1 >= d.y0 + h * 0.3 && k.y0 <= d.y1 && !word.some((g) => k.x0 <= g.x1 && k.x1 >= g.x0));
+    const point = (k: Box) => tall(k) >= h * 0.08 && tall(k) <= h * 0.35 && k.x1 - k.x0 >= h * 0.06 && k.x1 - k.x0 < h * 0.35 && k.y0 >= d.y1 - h * 0.3;
+    const unit = digits[digits.length - 1]!;
+    // (Earth's own place says where the number begins: what runs into it from the left is a house's)
+    if (!earth && beside.some((k) => k.x1 < d.x0 && (point(k) ? (d.x0 - k.x1) / h < 0.35 : tall(k) >= h * 0.85 && tall(k) <= h * 1.15 && Math.abs(k.y1 - d.y1) <= same && (d.x0 - k.x1) / h < 0.9 && all.some((g) => DIGIT.test(g.c) && g.x0 <= k.x1 && g.x1 >= k.x0)))) continue;
+    if (beside.some((k) => k.x0 > d.x1 && k.x1 < unit.x0 && point(k))) continue;
+    const after = seen.marks.some((k) => k.x0 > last.x1 && (k.x0 - last.x1) / h < 0.34 && k.y1 >= last.y1 - h * 0.15 && k.y0 <= last.y1 - h * 0.5 && tall(k) >= h * 0.5 && k.x1 - k.x0 < h * 0.3);
+    if (after) continue;
+    // a lone digit before the bar may be the end of another number: nothing may stand before it at all
+    if (maps && digits.length === 1 && seen.marks.some((k) => k.x1 < d.x0 && (d.x0 - k.x1) / h < 0.6 && tall(k) >= h * 0.4 && tall(k) <= h * 1.3 && k.y1 > d.y0 + h * 0.4 && k.y0 < d.y1 - h * 0.1)) continue;
+    found.push({ n: Number(m[1]), unit: m[2] === "m" || m[2] === "м" ? "m" : "ft", x: d.x0, weak: digits.length === 1 && d.s < (earth ? LIKE_FROM : LIKE_ONE) });
   }
   const ft = found.filter((r) => r.unit === "ft"), m = found.filter((r) => r.unit === "m");
   for (const of of [ft, m]) if (of.some((r) => r.n !== of[0]!.n)) return [];
   // one line of two units has both; any other — only one
   if (ft.length && m.length && !(b.from && Math.abs(m[0]!.n / ft[0]!.n / b.from.mPerFt - 1) < 0.06)) return [];
-  return [ft[0], m[0]].flatMap((r) => (r ? [{ n: r.n, unit: r.unit, x: r.x }] : []));
+  const two = !!ft.length && !!m.length;
+  return [ft[0], m[0]].flatMap((r) => (r && (two || !r.weak) ? [{ n: r.n, unit: r.unit, x: r.x }] : []));
 }
