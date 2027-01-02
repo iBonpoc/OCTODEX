@@ -19,7 +19,7 @@ import { withSuppliers } from "../src/modules/gutters/prices/makeMissing";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
-import { atTax } from "../src/modules/gutters/prices/groups";
+import { atTax, transitionGroups, transitionWrites } from "../src/modules/gutters/prices/groups";
 import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -195,6 +195,13 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
     expect(put([outlet({ vendorTaxBps: 1025, priceCents: 234 })], sup("s8", 800)).write[0]).toMatchObject({ costCents: 212, vendorTaxBps: 800, priceCents: 229 });
     // typed by hand, not the list's: what is paid in all stays, as before
     expect(put([outlet({ costCents: 220, priceCents: 220 })]).write[0]).toMatchObject({ costCents: 200, priceCents: 221 });
+  });
+  it("#5482: «Одна цена на все цвета» never cuts it either: white $1.68 + 10.25 %, brown $1.68 with no tax — both $1.68 + 10.25 % = $1.85 (brown's $1.68 made the cost $1.52; red before)", () => {
+    const a = { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027", finish: "painted" };
+    const cat = [one({ id: "w", costCents: 168, vendorTaxBps: 1025, priceCents: 185, supplierId: "taxed", attributes: { ...a, color: "white" } }), one({ id: "b", costCents: 168, priceCents: 168, attributes: { ...a, color: "brown" } })];
+    const [g] = transitionGroups(cat, (it) => (it.supplierId === "taxed" ? 1025 : undefined));
+    expect(g!.options.map((o) => [o.costCents, o.vendorTaxBps, o.priceCents])).toEqual([[168, 1025, 185]]);
+    expect(transitionWrites(g!, 0, true).every((x) => x.costCents === 168 && x.vendorTaxBps === 1025)).toBe(true);
   });
   it("#5182: a cost of $0.00 stays $0.00 with any tax", () => {
     expect(put([one({ costCents: 0, priceCents: 0 })]).write[0]).toMatchObject({ costCents: 0, vendorTaxBps: 1025 });

@@ -7,6 +7,7 @@
  * already cost the same in one tap, the others by a person's choice of the price (the one suggested says why: most colours have it,
  * or it was changed last — never silently «the lower one»). Pure: test/gutterPriceGroup.test.ts.
  */
+import { atListCost } from "../founderPrices";
 import type { CatalogItem } from "@/data/types";
 import { priceGroupOf } from "@/data/priceGroup";
 import { PART_WORDS } from "../prices";
@@ -60,6 +61,8 @@ export function atTax(it: CatalogItem, bps: number): CatalogItem {
   const put = { ...next, costCents: [net, net + 1, net - 1].filter((c) => c > 0).reduce((a, b) => (off(b) < off(a) ? b : a)) };
   return { ...put, priceCents: catalogUnitPrice(put) };
 }
+
+const withTax = (it: CatalogItem, vendorTaxBps: number): CatalogItem => ({ ...it, vendorTaxBps, priceCents: catalogUnitPrice({ ...it, vendorTaxBps }) });
 
 /** what one price of a group is (§4.2): the price and the placeholder, and the costs (of its source) */
 export interface PriceOption {
@@ -134,6 +137,9 @@ export function transitionGroups(catalog: readonly CatalogItem[], rateOf: RateOf
     }
     const rates = [...new Set(all.map(rateOf).filter((x): x is number => x !== undefined))];
     if (rates.length > 1) continue;
+    // #5482: a cost of the supplier's price list is without the tax: with the group's tax it stays and its price follows, never cut to keep a price
+    const rate = rates[0];
+    if (rate !== undefined) all = all.map((it) => (atListCost(it) && (it.vendorTaxBps ?? 0) !== rate ? withTax(it, rate) : it));
     const costed = all.some((it) => it.costCents != null);
     const sigs = new Map<string, CatalogItem[]>();
     for (const it of all) sigs.set(priceSig(it), [...(sigs.get(priceSig(it)) ?? []), it]);
