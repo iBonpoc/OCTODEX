@@ -33344,7 +33344,7 @@ select public.send_estimate(tst.co_id('841', '71')) is not null as t841_s \gset
 update public.leads set status = 'estimate_sent' where id = tst.co_id('841', '61');
 insert into public.notes (company_id, subject_type, subject_id, body, visibility, pinned) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'Gate on the left', 'team', true),
   (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'Wants oak', 'team', false), (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'My own words', 'private', false);
-insert into public.activities (company_id, subject_type, subject_id, kind, body) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'call', 'Talked 4 min');
+insert into public.activities (company_id, subject_type, subject_id, kind, body, meta) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'call', 'Talked 4 min', '{"outcome": "voicemail"}');
 reset role; reset request.jwt.claim.sub;
 update public.estimates set status = 'viewed', viewed_count = 1 where id = tst.co_id('841', '71');
 insert into public.files (company_id, lead_id, storage_key, mime, kind, upload_status) select tst.co_id('841', '01'), tst.co_id('841', '61'), 't841/' || i, 'image/jpeg', 'photo', 'uploaded' from generate_series(1, 3) i;
@@ -33354,6 +33354,7 @@ select tst.ok((select array_agg(x order by x) from unnest(string_to_array(tst.t8
               'T841 С8 the lead tells each fact once, the stage that followed the sending is not told: ' || tst.t841_e('lead', '61'));
 select tst.ok(tst.t841_f('lead', '61') #>> '{pinned,0,data,body}' = 'Gate on the left' and (tst.t841_f('lead', '61') ->> 'total')::int = 9, 'T841 a pinned note stands apart, the total counts it: ' || (tst.t841_f('lead', '61') ->> 'total'));
 select tst.ok((select i #>> '{data,photos}' = '3' and i ->> 'actor_type' = 'customer' from jsonb_array_elements(tst.t841_f('lead', '61') -> 'items') i where i ->> 'event' = 'files'), 'T841 three photos of the client: one row');
+select tst.ok((select i #>> '{data,outcome}' = 'voicemail' from jsonb_array_elements(tst.t841_f('lead', '61') -> 'items') i where i ->> 'event' = 'call'), 'T841 a call nobody answered says so');
 -- a stage moved by hand is told; lost — with the reason
 reset role;
 insert into public.status_events (company_id, entity_type, entity_id, from_status, to_status, actor_type, actor_id, at) values (tst.co_id('841', '01'), 'lead', tst.co_id('841', '61'), 'estimate_sent', 'qualified', 'user', tst.co_id('841', '12'), now() + interval '1 hour');
