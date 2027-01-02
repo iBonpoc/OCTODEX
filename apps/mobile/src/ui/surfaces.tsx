@@ -1054,6 +1054,8 @@ export function Screen({
             visibleHeight={component.button.sm}
             accessibilityRole="button"
             accessibilityLabel={t("common.gotIt")}
+            // #5705: the way out stands at the top of the hint, however many lines it takes — not at its middle
+            containerStyle={{ alignSelf: "flex-start" }}
             style={{ width: size.hitMin, height: component.button.sm, alignItems: "center", justifyContent: "center" }}
           >
             <Icon name="close" s={size.iconSm} color={c.mut} />
