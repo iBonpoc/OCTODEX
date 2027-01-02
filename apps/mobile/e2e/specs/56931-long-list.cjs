@@ -64,7 +64,8 @@ exports.run = async (h) => {
   await vis(wide ? "side-invoices" : "tab-finance").click();
   await p.waitForURL((u) => u.pathname === "/invoice", { timeout: 5000 });
   let at = await top();
-  for (let i = 0; i < 30 && Math.abs(at - place) > 40; i++) { await p.waitForTimeout(200); at = await top(); }
+  await p.waitForFunction(([q, y]) => eval(q).some((e) => Math.abs(e.scrollTop - y) <= 40), [scroller, place], { timeout: 6000 }).catch(() => {});
+  at = await top();
   h.expect(Math.abs(at - place) <= 40, `the place is kept past the first portion (${place} → ${at})`);
 
   // 1280: the record open beside the list is drawn and marked, however far down it is
