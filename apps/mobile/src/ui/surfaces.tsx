@@ -847,7 +847,8 @@ export function Screen({
         const cur = document.activeElement as HTMLElement | null;
         if (cur && cur !== document.body && cur.offsetParent !== null) return;
         const target = back && back.isConnected && back.offsetParent !== null ? back : (titleRef.current as unknown as HTMLElement | null);
-        target?.focus?.({ preventScroll: !!back });
+        // never a scroll of its own: a new screen stands at its top, or already on the line it was opened at (#5571) — the title would pull it back up
+        target?.focus?.({ preventScroll: true });
       });
       return () => {
         cancelAnimationFrame(frame);
