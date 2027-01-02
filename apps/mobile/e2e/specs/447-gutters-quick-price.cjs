@@ -2,7 +2,7 @@
  * e2e 447 — быстрая правка одной цены (docs/specs/53-price-update.md §6.3, волна 53-1; стык S0d-1). Every view.
  * - «Цены и прайс» модуля Gutters, тестовые позиции созданы: нажатие на карточку материала открывает шторку «Цена»;
  *   закупка и наценка → «Сохранить» — 2 нажатия (карточка, «Сохранить»): закупка и наценка в каталоге, цена клиенту
- *   посчитана (2.40 × 1.30 = $3.12), пометка в данных снята (надписи «тестовая цена» нет нигде, #1873);
+ *   посчитана (2.40 + налог 10.25 %, × 1.30 = $3.44, #5482), пометка в данных снята (надписи «тестовая цена» нет нигде, #1873);
  * - «Сохранить» без правки: пометка остаётся (правило 9);
  * - работа: цена клиенту → «Сохранить» → «Отменить» в тосте возвращает тестовую цену;
  * - закрыть шторку с изменённым вводом: вопрос «Сохранить изменения?» → «Не сохранять» — цена прежняя;
@@ -73,15 +73,15 @@ exports.run = async (h) => {
   await tid("qp-sheet").waitFor({ timeout: 5000 });
   await tid("qp-cost").locator("input").fill("2.40");
   await tid("qp-markup").locator("input").fill("30");
-  await p.getByTestId("qp-client").locator("visible=true").getByText(/\$3\.12/).waitFor({ timeout: 5000 })
-    .catch(async () => { throw new Error(`the client price is counted live (2.40 × 1.30): ${await tid("qp-client").innerText()} · cost «${await tid("qp-cost").locator("input").inputValue()}» markup «${await tid("qp-markup").locator("input").inputValue()}»`); });
+  await p.getByTestId("qp-client").locator("visible=true").getByText(/\$3\.44/).waitFor({ timeout: 5000 })
+    .catch(async () => { throw new Error(`the client price is counted live (2.40 × 1.1025 × 1.30): ${await tid("qp-client").innerText()} · cost «${await tid("qp-cost").locator("input").inputValue()}» markup «${await tid("qp-markup").locator("input").inputValue()}»`); });
   h.expect((await tid("qp-nomarkup").count()) === 0, "with a markup — no warning");
   await tap(tid("qp-save").getByRole("button"));
   await sheetGone(p);
   h.expect(taps === 2, `two taps (${taps})`);
   await tid(`gpr-found-${mat}`).waitFor({ timeout: 5000 });
-  h.expect(/\$3\.12/.test(await tid(`gpr-found-${mat}`).innerText()), "the card shows the new price");
-  await waitDb((db) => (db.catalog || []).some((x) => x.costCents === 240 && x.markupBps === 3000 && x.priceCents === 312 && !x.placeholder),
+  h.expect(/\$3\.44/.test(await tid(`gpr-found-${mat}`).innerText()), "the card shows the new price");
+  await waitDb((db) => (db.catalog || []).some((x) => x.costCents === 240 && x.markupBps === 3000 && x.priceCents === 344 && !x.placeholder),
     "the catalog keeps the cost, the markup and the price; the test mark is gone");
   await h.shot("saved");
 
@@ -94,7 +94,7 @@ exports.run = async (h) => {
   const bCost = await fieldCents("qp-cost");
   const bMarkup = await fieldCents("qp-markup");
   h.expect(!(bCost === 240 && bMarkup === 3000), `B opens with its own cost and markup, not A's 2.40 / 30 % (${bCost} / ${bMarkup})`);
-  h.expect(!/\$3\.12/.test(await tid("qp-client").innerText()), "B's «Клиенту» is not A's $3.12");
+  h.expect(!/\$3\.44/.test(await tid("qp-client").innerText()), "B's «Клиенту» is not A's $3.44");
   const before447 = JSON.stringify((await catalog()).map((x) => [x.id, x.priceCents, x.costCents, x.markupBps, !!x.placeholder]));
   await tid("qp-save").getByRole("button").click();
   await sheetGone(p);

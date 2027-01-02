@@ -105,10 +105,10 @@ describe("создать позиции сразу — тестовые цены
     // #4704: a wall anchor (the consumables' sample rate is $0, the founder's list has no row) — its own sample, never «нет цены»
     expect(testPriceCents({ section: "consumables", unit: "ea", attrs: { part: "anchor", anchor: "plastic" } })).toBe(25);
     expect(testPriceCents({ section: "consumables", unit: "ea", attrs: { part: "screw" } })).toBe(0);
-    // a material opens in the core's editor with the same price (cost × no tax × no markup)
-    // #4178: the default gutter (5″ K .027 aluminum) — the founder's coil cost, 435 ÷ 2.6 rounded up; no tax, no markup (#2437)
+    // a material opens in the core's editor with the same price (cost × tax × no markup)
+    // #4178: the default gutter (5″ K .027 aluminum) — the founder's coil cost, 435 ÷ 2.6 rounded up; the standard purchase tax 10.25 % on top (#5482), no markup (#2437)
     const gut = made.find((x) => x.attributes?.part === "gutter")!;
-    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: 168, costCents: 168, vendorTaxBps: 0, markupBps: 0, placeholder: false });
+    expect(gut).toMatchObject({ kind: "material", unit: "ft", priceCents: 185, costCents: 168, vendorTaxBps: 1025, markupBps: 0, placeholder: false });
   });
   it("второе нажатие: всё найдено — ничего; найдено частично — только недостающие", () => {
     const made = missingItems(C, rows, [], name);
@@ -156,7 +156,7 @@ describe("$ под рисунком из прайса компании", () => {
   });
   it("все детали в прайсе настоящими ценами — сумма из прайса", () => {
     const rows = [...materialRows({}), ...laborRows()];
-    const real = missingItems(C, rows, [], name).map((it) => ({ ...it, placeholder: false, priceCents: 1234, ...(it.kind === "material" ? { costCents: 1234 } : {}) }));
+    const real = missingItems(C, rows, [], name).map((it) => ({ ...it, placeholder: false, priceCents: 1234, ...(it.kind === "material" ? { costCents: 1234, vendorTaxBps: 0 } : {}) }));
     const r = measurementTotal(parts, real);
     // every line priced: Σ billed qty × $12.34 of the estimate's lines, half up (#4133: the card is the estimate's lines)
     expect(r.noPrice).toBe(0);

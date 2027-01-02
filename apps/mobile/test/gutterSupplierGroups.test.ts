@@ -19,7 +19,7 @@ import { withSuppliers } from "../src/modules/gutters/prices/makeMissing";
 import { draftsForJob } from "../src/features/purchaseOrders";
 import { linesFromParts, type ModuleLine } from "../src/modules/gutters/estimate";
 import { materialRows, missingItems } from "../src/modules/gutters/prices";
-import { atTax } from "../src/modules/gutters/prices/groups";
+import { atTax, transitionGroups, transitionWrites } from "../src/modules/gutters/prices/groups";
 import { groupItems, groupOf, groupSupplier, itemGroup, ownSupplier, readSuppliers, SUPPLIER_GROUPS, supplierWrites, withSupplier } from "../src/modules/gutters/prices/suppliers";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -77,9 +77,9 @@ describe("unit:gutterSupplierGroups — С1: a group's supplier goes into its it
     expect(own).toEqual([]);
     expect(write.length).toBe(group("gutter").length);
     for (const it of write) expect([it.supplierId, it.vendor]).toEqual(["coil", "COIL"]);
-    // #5157: the supplier's tax at once, as the server puts it (t94), the client's price as it was
+    // #5157: the supplier's tax at once, as the server puts it (t94); #5482: the list's cost is without the tax — it stays, the price follows
     expect(write.every((x) => x.vendorTaxBps === 825)).toBe(true);
-    write.forEach((x) => expect(Math.abs(catalogUnitPrice(x) - catalogUnitPrice(group("gutter").find((y) => y.id === x.id)!)), x.name).toBeLessThanOrEqual(1));
+    write.forEach((x) => expect([x.costCents, catalogUnitPrice(x)], x.name).toEqual([168, 182])); // $1.68 × 1.0825 = $1.8186
     // a supplier without a tax of his own leaves the item's as it was
     expect(supplierWrites(group("gutter"), FAST).write.map((x) => [x.vendorTaxBps, x.costCents])).toEqual(group("gutter").map((x) => [x.vendorTaxBps, x.costCents]));
   });
@@ -188,6 +188,20 @@ describe("unit:gutterSupplierGroups — #5157: a supplier chosen never moves the
     const was = one({ costCents: 144, markupBps: 10000, priceCents: 288 });
     const w = put([was]).write[0]!;
     expect([w.costCents, w.priceCents, catalogUnitPrice(w)]).toEqual([131, 289, 289]);
+  });
+  it("#5482: a cost from the supplier's price list is always without the tax — it stays, the supplier's tax goes on top, never into it (the outlet 2×3 went to $1.92; red before)", () => {
+    const outlet = (x: Partial<CatalogItem>) => one({ unit: "ea", attributes: { part: "outlet", shape: "rect", size: "2x3" }, costCents: 212, priceCents: 212, ...x });
+    expect(put([outlet({})]).write[0]).toMatchObject({ supplierId: "taxed", costCents: 212, vendorTaxBps: 1025, priceCents: 234 });
+    expect(put([outlet({ vendorTaxBps: 1025, priceCents: 234 })], sup("s8", 800)).write[0]).toMatchObject({ costCents: 212, vendorTaxBps: 800, priceCents: 229 });
+    // typed by hand, not the list's: what is paid in all stays, as before
+    expect(put([outlet({ costCents: 220, priceCents: 220 })]).write[0]).toMatchObject({ costCents: 200, priceCents: 221 });
+  });
+  it("#5482: «Одна цена на все цвета» never cuts it either: white $1.68 + 10.25 %, brown $1.68 with no tax — both $1.68 + 10.25 % = $1.85 (brown's $1.68 made the cost $1.52; red before)", () => {
+    const a = { part: "gutter", profile: "k", size: "5", material: "aluminum", gauge: ".027", finish: "painted" };
+    const cat = [one({ id: "w", costCents: 168, vendorTaxBps: 1025, priceCents: 185, supplierId: "taxed", attributes: { ...a, color: "white" } }), one({ id: "b", costCents: 168, priceCents: 168, attributes: { ...a, color: "brown" } })];
+    const [g] = transitionGroups(cat, (it) => (it.supplierId === "taxed" ? 1025 : undefined));
+    expect(g!.options.map((o) => [o.costCents, o.vendorTaxBps, o.priceCents])).toEqual([[168, 1025, 185]]);
+    expect(transitionWrites(g!, 0, true).every((x) => x.costCents === 168 && x.vendorTaxBps === 1025)).toBe(true);
   });
   it("#5182: a cost of $0.00 stays $0.00 with any tax", () => {
     expect(put([one({ costCents: 0, priceCents: 0 })]).write[0]).toMatchObject({ costCents: 0, vendorTaxBps: 1025 });

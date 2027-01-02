@@ -430,7 +430,7 @@ export default function CompanySection() {
         <RowView>
           {prev ? (
             <View testID="co-wizard-back">
-              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" onPress={toPrev} />
+              <Button label={t("co.back")} icon="chevronLeft" variant="secondary" size="bar" onPress={toPrev} />
             </View>
           ) : null}
           <View style={{ flex: 1 }} testID={listSection ? "co-next" : "co-save"}>

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { space } from "@octo/design-tokens";
 import { useStore } from "@/data/store";
 import { leadWords } from "@/features/lead/leadWords";
@@ -11,6 +12,7 @@ import { copyText, openEmail, openSms } from "@/features/sendEstimate";
 import { openThen } from "@/features/sendOrder";
 import type { ID } from "@/data/types";
 import { useI18n } from "@/i18n";
+import { runTick } from "@/features/tickRule";
 import { Button, TextField } from "@/ui/controls";
 import { ButtonPair } from "@/ui/pairs";
 import { OptionRows } from "@/ui/optionRow";
@@ -134,11 +136,10 @@ export function ReplySheet({ leadId, onClose, remind }: { leadId: ID | null; onC
   );
 }
 
-/** Re-render every 30 s so "waiting N min" timers stay live. */
+/** Re-render every 30 s so "waiting N min" timers stay live — the screen in front only (features/tickRule). */
 export function useTick(ms = 30_000) {
   const [, set] = useState(0);
-  useEffect(() => {
-    const h = setInterval(() => set((x) => x + 1), ms);
-    return () => clearInterval(h);
-  }, [ms]);
+  const last = useRef(Date.now());
+  // useFocusEffect, not useIsFocused: that one re-draws the screen at every blur and focus (+0.8 s on opening a lead over 300 rows)
+  useFocusEffect(useCallback(() => runTick(ms, last, () => set((x) => x + 1)), [ms]));
 }

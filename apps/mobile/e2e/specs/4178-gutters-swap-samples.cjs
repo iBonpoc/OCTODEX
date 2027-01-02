@@ -2,7 +2,7 @@
  * e2e 4178 — «Заменить образцы ценами прайса» (#4178, spec 33 П23.17). Every view.
  * - a company whose Gutters items are still samples (made before the founder's list): «Цены» says how many the list prices,
  *   with «Заменить образцы»;
- * - one press: the default gutter takes the list's cost ($1.68), tax 0, its own markup, no longer a sample; an item with the
+ * - one press: the default gutter takes the list's cost ($1.68), the tax 10.25 % on top (#5482), its own markup, no longer a sample; an item with the
  *   company's own price stays as it was; the banner is gone;
  * - «Вернуть» in the toast: the samples are back, the banner too; its «✕» hides it for this price list (remembered in the module's settings).
  * Finds things by testID and the store; waits on what it checks.
@@ -48,8 +48,8 @@ exports.run = async (h) => {
   await h.shot("swap-banner");
 
   await tid("gpr-swap-action").getByRole("button").click();
-  await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.size === "5" && c.attributes.gauge === ".027" && c.attributes.profile === "k" && c.attributes.material === "aluminum" && c.placeholder === false && c.costCents === 168 && c.vendorTaxBps === 0 && c.markupBps === 1500 && c.priceCents === 193),
-    "the default gutter: the list's cost $1.68, tax 0, its markup 15 % kept, price $1.93, not a sample");
+  await waitDb((db) => (db.catalog || []).some((c) => c.attributes && c.attributes.part === "gutter" && c.attributes.size === "5" && c.attributes.gauge === ".027" && c.attributes.profile === "k" && c.attributes.material === "aluminum" && c.placeholder === false && c.costCents === 168 && c.vendorTaxBps === 1025 && c.markupBps === 1500 && c.priceCents === 213),
+    "the default gutter: the list's cost $1.68, the tax 10.25 % (#5482), its markup 15 % kept, price $2.13, not a sample");
   const cat = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).db.catalog, KEY);
   h.expect(cat.filter((c) => c.attributes && c.attributes.part === "end_cap").every((c) => c.priceCents === 777 && !c.placeholder), "the company's own end cap prices untouched");
   await tid("gpr-samples").waitFor({ timeout: 5000 });
