@@ -123,6 +123,7 @@ export const UNUSED_TOKENS: Record<string, string> = {
 
 /** components that are plumbing, not something a person sees — each with the reason */
 export const UI_NOT_SHOWN: Record<string, string> = {
+  "SheetBackHold": "nothing is drawn: the hold of the browser's «назад» of a Sheet with typed input (#5674)",
   "FooterSlotCtx": "the sheet's slot for its content's buttons; nothing to see — `SheetFooter` is the sample (Окна)",
   "InSheetFooter": "a context: a main button in a window's bottom is 44 and full width; seen in every window sample",
   "FooterArea": "drawn by every Sheet at its bottom; seen in the window samples",
