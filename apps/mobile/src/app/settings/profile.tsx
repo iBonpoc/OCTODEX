@@ -11,6 +11,7 @@ import { roleHome } from "@/nav/roles";
 import { goTo } from "@/nav/go";
 import { ClosedCompanies } from "@/features/ClosedCompanyView";
 import { Button, StatusChip, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { useToast } from "@/ui/overlays";
 import { T } from "@/ui/primitives";
@@ -61,7 +62,7 @@ export default function Profile() {
           <T v="caption" tone="mut">
             {t("profile.name.hint")}
           </T>
-          {changed ? <Button testID="profile-name-save" label={t("profile.name.save")} icon="check" variant="primary" onPress={saveName} /> : null}
+          {changed ? <Button testID="profile-name-save" label={t("profile.name.save")} icon="check" variant={mode !== "cloud" && auth.session ? "secondary" : "primary"} onPress={saveName} /> : null}
         </FieldGroup>
       ) : null}
       <SectionTitle title={t("account.title")} />
@@ -80,10 +81,11 @@ export default function Profile() {
               label={syncError ? t(syncErrorKey(syncError)) : queue.length ? t("account.pending", { n: queue.length }) : t("account.synced")}
               soft
             />
-            <RowView style={{ flexWrap: "wrap" }}>
-              <Button label={t("account.refresh")} icon="sync" variant="secondary" disabled={loading} onPress={refresh} />
-              <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
-            </RowView>
+            <ButtonPair
+              main={{ label: t("account.refresh"), icon: "sync", variant: "secondary", disabled: loading, onPress: refresh }}
+              second={{ testID: "account-sign-out", label: t("account.signOut"), variant: "ghost", onPress: signOutAsk.ask }}
+              equal
+            />
             {/* #1673 (founder's check 18.11): a person with one company had no way to a second one — the switcher and its
                 «＋ Создать компанию» show only with two or more */}
             {auth.memberships.length >= 1 ? (
@@ -103,10 +105,10 @@ export default function Profile() {
             </T>
             {/* 7а-3 «в»: the company was closed by its owner, and what still waits for it (docs/specs/22 §3.6) */}
             <ClosedCompanies />
-            <RowView style={{ flexWrap: "wrap" }}>
-              <Button label={t("company.create")} icon="plus" onPress={() => router.push("/auth/company")} />
-              <Button testID="account-sign-out" label={t("account.signOut")} variant="ghost" onPress={signOutAsk.ask} />
-            </RowView>
+            <ButtonPair
+              main={{ label: t("company.create"), icon: "plus", onPress: () => router.push("/auth/company") }}
+              second={{ testID: "account-sign-out", label: t("account.signOut"), variant: "ghost", onPress: signOutAsk.ask }}
+            />
           </>
         ) : (
           <>

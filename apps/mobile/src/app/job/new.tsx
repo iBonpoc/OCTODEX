@@ -18,6 +18,7 @@ import { canCreateJob, canDateNewJob, servable } from "@/features/newJob";
 import { ServiceCategoryRow } from "@/features/ServiceCategoryPicker";
 import { NotifySheet, useVisitForm, VisitFormFields } from "@/features/VisitForm";
 import { Button, StatusChip, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { SelectField } from "@/ui/selectField";
 import { PickerSheet } from "@/ui/pickerSheet";
 import { ToggleRow } from "@/ui/toggleRow";
@@ -214,10 +215,10 @@ export default function NewJob() {
           <Button label={t("job3.new.pickInstead")} size="sm" variant="ghost" onPress={() => setPicker(true)} />
         </FieldGroup>
       ) : (
-        <RowView style={{ flexWrap: "wrap" }}>
-          <Button label={t("job3.new.pick")} icon="search" variant="secondary" onPress={() => setPicker(true)} />
-          <Button label={t("job3.new.newClient")} icon="plus" variant="ghost" onPress={() => setCustomerId(NEW)} />
-        </RowView>
+        <ButtonPair
+          second={{ label: t("job3.new.pick"), icon: "search", onPress: () => setPicker(true) }}
+          main={{ label: t("job3.new.newClient"), icon: "plus", variant: "ghost", onPress: () => setCustomerId(NEW) }}
+        />
       )}
 
       {customerId ? (

@@ -62,12 +62,10 @@ const DEBT: Record<string, number> = {
   "app/auth/invite.tsx": 2,
   "app/auth/sign-in.tsx": 3,
   "app/client/import.tsx": 3,
-  "app/company/[section].tsx": 4,
+  "app/company/[section].tsx": 3,
   "app/company/checklist/[id].tsx": 2,
   "features/estimate/EstimateBuilder.tsx": 2,
-  "app/p/[token].tsx": 3,
   "app/purchase-order/[id].tsx": 2,
-  "app/settings/profile.tsx": 2,
   "app/team.tsx": 4,
   "features/EstimateCard.tsx": 4, // the parts taken out (#5571) have one each at most
   "features/client/ClientSheets.tsx": 2,

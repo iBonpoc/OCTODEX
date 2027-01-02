@@ -15,6 +15,7 @@ import type { ChecklistItemKind, ChecklistTemplate, ChecklistVisitKind, Template
 import { canEditTemplates, cleanTemplate, LABEL_MAX, TEMPLATE_NAME_MAX } from "@/features/checklist";
 import { uid as newId } from "@/features/estimateDoc";
 import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, Stepper, TextField, Toggle } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { usableItems } from "@/features/catalogMatch";
 import { Sheet, useToast } from "@/ui/overlays";
@@ -185,14 +186,11 @@ function TemplateForm({ saved, isNew }: { saved?: ChecklistTemplate; isNew: bool
       {error ? <StatusChip status="bad" label={error} /> : null}
       {ro ? null : (
         <>
-          <View testID="chk-tpl-save">
-            <Button label={t("ue.save")} icon="check" full onPress={save} />
-          </View>
-          {isNew ? null : (
-            <View testID="chk-tpl-archive">
-              <Button label={tpl.archivedAt ? t("chk2.restore") : t("chk2.archive")} variant="ghost" full onPress={() => archive(!tpl.archivedAt)} />
-            </View>
-          )}
+          <ButtonPair
+            ids={{ main: "chk-tpl-save", second: "chk-tpl-archive" }}
+            main={{ label: t("ue.save"), icon: "check", onPress: save }}
+            second={isNew ? null : { label: tpl.archivedAt ? t("chk2.restore") : t("chk2.archive"), variant: "ghost", onPress: () => archive(!tpl.archivedAt) }}
+          />
         </>
       )}
 

@@ -21,6 +21,7 @@ import {
 import { tFor } from "@/i18n/translate";
 import { activeModules, moduleDef, type StarterEstimate } from "@/modules/registry";
 import { Button, TextField } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { Empty, Screen } from "@/ui/surfaces";
@@ -157,29 +158,25 @@ export default function EstimateTemplates() {
             ) : null}
             {edit ? (
               <>
+                {!open.archivedAt ? (
+                  <ButtonPair
+                    equal
+                    ids={{ main: "est-tpl-edit", second: "est-tpl-copy" }}
+                    main={{ label: t("est.tpl.editLines"), icon: "pencil", variant: "secondary", onPress: () => { setOpen(null); router.push(`/estimate/new?editTemplate=${open.id}`); } }}
+                    second={{ label: t("est.tpl.copy"), icon: "copy", variant: "secondary", onPress: () => copy(open) }}
+                  />
+                ) : null}
                 <View testID="est-tpl-name">
                   <TextField type="text" required label={t("est.tpl.name")} value={name} onChangeText={(v) => setName(v.slice(0, ESTIMATE_TEMPLATE_NAME_MAX))} />
                 </View>
-                {!open.archivedAt ? (
-                  <>
-                    <View testID="est-tpl-edit">
-                      <Button label={t("est.tpl.editLines")} icon="pencil" variant="secondary" full onPress={() => { setOpen(null); router.push(`/estimate/new?editTemplate=${open.id}`); }} />
-                    </View>
-                    <View testID="est-tpl-copy">
-                      <Button label={t("est.tpl.copy")} icon="copy" variant="secondary" full onPress={() => copy(open)} />
-                    </View>
-                  </>
-                ) : null}
-                <View testID="est-tpl-rename">
-                  <Button label={t("est.tpl.rename")} variant="secondary" full disabled={!name.trim() || name.trim() === open.name} onPress={() => save({ ...open, name }, t("est.tpl.saved", { name: name.trim() }))} />
-                </View>
-                <View testID="est-tpl-archive">
-                  {open.archivedAt ? (
-                    <Button label={t("est.tpl.restore")} icon="undo" variant="secondary" full onPress={() => save({ ...open, archivedAt: undefined }, t("est.tpl.restoredToast"))} />
-                  ) : (
-                    <Button label={t("est.tpl.archive")} icon="trash" variant="ghost" full onPress={() => save({ ...open, archivedAt: new Date().toISOString() }, t("est.tpl.archivedToast"))} />
-                  )}
-                </View>
+                <ButtonPair
+                  equal
+                  ids={{ main: "est-tpl-rename", second: "est-tpl-archive" }}
+                  main={{ label: t("est.tpl.rename"), variant: "secondary", disabled: !name.trim() || name.trim() === open.name, onPress: () => save({ ...open, name }, t("est.tpl.saved", { name: name.trim() })) }}
+                  second={open.archivedAt
+                    ? { label: t("est.tpl.restore"), icon: "undo", variant: "secondary", onPress: () => save({ ...open, archivedAt: undefined }, t("est.tpl.restoredToast")) }
+                    : { label: t("est.tpl.archive"), icon: "trash", variant: "ghost", onPress: () => save({ ...open, archivedAt: new Date().toISOString() }, t("est.tpl.archivedToast")) }}
+                />
               </>
             ) : null}
           </View>

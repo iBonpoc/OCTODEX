@@ -9,6 +9,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { tFor, useI18n, type DocLang } from "@/i18n";
 import { CheckMark } from "./checkMark";
 import { Button } from "./controls";
+import { ButtonPair } from "./pairs";
 import { colorItems, type ColorChoice } from "./colorField";
 import { haptics } from "./haptics";
 import { FullscreenOverlay, Glass } from "./overlays";
@@ -215,18 +216,16 @@ export function ArcColorPicker<K extends string>({
         </View>
       </GestureDetector>
       <View style={{ alignItems: "center", gap: space[1] }}>
-        {cur ? (
-          <Button
-            label={t("ui.arcPicker.choose", { name: cur.label })}
-            disabled={index === chosen}
-            onPress={() => {
-              haptics.selection();
-              onChange(cur.key);
-            }}
-            testID={`${testID}-choose`}
+        <View style={{ alignSelf: "stretch" }}>
+          <ButtonPair
+            main={
+              cur
+                ? { label: t("ui.arcPicker.choose", { name: cur.label }), disabled: index === chosen, onPress: () => { haptics.selection(); onChange(cur.key); }, testID: `${testID}-choose` }
+                : { variant: "ghost", icon: "list", label: t("ui.arcPicker.all"), onPress: () => setListOpen(true), testID: `${testID}-all` }
+            }
+            second={cur ? { variant: "ghost", icon: "list", label: t("ui.arcPicker.all"), onPress: () => setListOpen(true), testID: `${testID}-all` } : null}
           />
-        ) : null}
-        <Button variant="ghost" icon="list" label={t("ui.arcPicker.all")} onPress={() => setListOpen(true)} testID={`${testID}-all`} />
+        </View>
       </View>
       <ColorSample
         visible={full}

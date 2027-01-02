@@ -5,6 +5,7 @@ import { useI18n, type DictKey } from "@/i18n";
 import { startOnlinePay } from "@/cloud/portal";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Button, StatusChip } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 import { T } from "@/ui/primitives";
 import { Card, RowView } from "@/ui/surfaces";
 import { loadStripeJs, type StripeLike } from "./stripeJs";
@@ -168,14 +169,20 @@ export function StripeCheckout({
             <T v="caption" tone="mut">
               {t("pay.online.secure")}
             </T>
-            <View testID="stripe-pay">
-              <Button label={t("pay.payAmount", { amount: money(amount) })} icon="check" full disabled={phase !== "ready"} onPress={pay} />
-            </View>
           </>
         )}
-        <View testID="stripe-close">
-          <Button label={t("common.close")} variant="ghost" full disabled={phase === "paying"} onPress={onClose} />
-        </View>
+        {/* «Закрыть» and «Оплатить» side by side (#5151); the app has no card form — there «Закрыть» alone */}
+        {Platform.OS !== "web" ? (
+          <View testID="stripe-close">
+            <Button label={t("common.close")} variant="ghost" full disabled={phase === "paying"} onPress={onClose} />
+          </View>
+        ) : (
+          <ButtonPair
+            ids={{ main: "stripe-pay", second: "stripe-close" }}
+            main={{ label: t("pay.payAmount", { amount: money(amount) }), icon: "check", disabled: phase !== "ready", onPress: pay }}
+            second={{ label: t("common.close"), variant: "ghost", disabled: phase === "paying", onPress: onClose }}
+          />
+        )}
       </View>
     </Card>
   );

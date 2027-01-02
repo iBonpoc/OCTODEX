@@ -22,6 +22,7 @@ import { useOpenLayer } from "./openLayers";
 import { T } from "./primitives";
 
 import { keptPairLayout } from "./pairLayout";
+import { useFontScale } from "./fontScale";
 import { confirmLayout, type ConfirmAction, type ConfirmAsk } from "./confirmLayout";
 export type { ConfirmAction, ConfirmAsk, ConfirmTone } from "./confirmLayout";
 
@@ -37,7 +38,8 @@ export function ConfirmDialog({ ask, onPick }: { ask: ConfirmAsk | null; onPick:
   const fadeIn = useReducedFadeIn(!!ask);
   const w = Math.min(width - 2 * space[6], component.alertMaxW);
   const back = ask?.actions.find((a) => a.tone === "cancel");
-  const layout = ask ? confirmLayout(ask.actions) : null;
+  const scale = useFontScale();
+  const layout = ask ? confirmLayout(ask.actions, scale) : null;
   // a label wider than its half at 375 (#5597, as `ButtonPair keepRow`): the small side padding, then two lines — never a column, never cut
   const tight = layout?.how === "row" && keptPairLayout(layout.order, w - 2 * NEST_OUTERS.dialog.pad) === "wrap";
   // the web: react-native-web's Modal closes on an Escape KEYUP — the keyup of the very Esc that asked (Screen's «up» on keydown)

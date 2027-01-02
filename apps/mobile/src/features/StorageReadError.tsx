@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { layout, size, space } from "@octo/design-tokens";
+import { component, layout, size, space } from "@octo/design-tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useI18n } from "@/i18n";
 import { Icon, T } from "@/ui/primitives";
 import { Button } from "@/ui/controls";
+import { ButtonPair } from "@/ui/pairs";
 
 /**
  * The device did not give back what it keeps (A-01, #756): the store is not loaded and writes nothing, so the outbox on
@@ -40,25 +41,22 @@ export function StorageReadError({ onRetry, onSalvage, notSaved }: { onRetry: ()
                 </T>
               </View>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
-              <View testID="storage-salvage-cancel">
-                <Button variant="secondary" label={t("storage.corrupt.cancel")} onPress={() => setAsking(false)} />
-              </View>
-              <View testID="storage-salvage-yes">
-                <Button variant="danger" label={t("storage.corrupt.confirmYes")} onPress={onSalvage} />
-              </View>
+            <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
+              <ButtonPair
+                ids={{ main: "storage-salvage-yes", second: "storage-salvage-cancel" }}
+                main={{ label: t("storage.corrupt.confirmYes"), variant: "danger", onPress: onSalvage }}
+                second={{ label: t("storage.corrupt.cancel"), onPress: () => setAsking(false) }}
+              />
             </View>
           </View>
         ) : (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space[2] }}>
-            <View testID="storage-read-retry">
-              <Button variant={onSalvage ? "secondary" : "primary"} label={t("storage.readFailed.retry")} onPress={onRetry} />
-            </View>
-            {onSalvage ? (
-              <View testID="storage-salvage">
-                <Button label={t("storage.corrupt.salvage")} onPress={() => setAsking(true)} />
-              </View>
-            ) : null}
+          <View style={{ alignSelf: "center", width: "100%", maxWidth: component.alertMaxW }}>
+            <ButtonPair
+              ids={{ main: "storage-read-retry", second: "storage-salvage" }}
+              main={{ label: t("storage.readFailed.retry"), variant: onSalvage ? "secondary" : "primary", onPress: onRetry }}
+              second={onSalvage ? { label: t("storage.corrupt.salvage"), variant: "secondary", onPress: () => setAsking(true) } : null}
+              equal={!!onSalvage}
+            />
           </View>
         )}
       </View>
