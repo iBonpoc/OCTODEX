@@ -375,6 +375,9 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
               ))}
               <CardList>
                 {data.invoices.map((inv) => {
+                  // #5151: one filled «Оплатить» — the first invoice still owed, or the one whose card form is open
+                  const lead = online ?? data.invoices.find((i) => invoiceOwes(i) > i.pendingCents && !outcome[i.id])?.id;
+                  const payVariant = inv.id === lead ? "primary" : "secondary";
                   const bal = invoiceOwes(inv);
                   // ACH on its way is not money yet, but the client must not be asked for it again
                   const toPay = Math.max(0, bal - inv.pendingCents);
@@ -426,7 +429,7 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
                         ) : null}
                         {toPay > 0 && !sent && canOnline && online !== inv.id ? (
                           <View testID={`portal-pay-online-${inv.id}`}>
-                            <Button label={t("pay.online.button")} icon="wallet" full onPress={() => setOnline(inv.id)} />
+                            <Button label={t("pay.online.button")} icon="wallet" variant={payVariant} full onPress={() => setOnline(inv.id)} />
                           </View>
                         ) : toPay > 0 && !sent && data.onlinePay && Platform.OS !== "web" ? (
                           <T v="caption" tone="mut">
@@ -435,10 +438,10 @@ export function PortalBody({ at, data, doc, token, back, setRemote, refused, onR
                         ) : toPay > 0 && !sent && data.preview ? (
                           // the office's preview: the button is where the client will see it, but does not pay
                           <View testID={`portal-pay-preview-${inv.id}`}>
-                            <Button label={t("pay.payByCard")} icon="wallet" full disabled onPress={() => {}} />
+                            <Button label={t("pay.payByCard")} icon="wallet" variant={payVariant} full disabled onPress={() => {}} />
                           </View>
                         ) : toPay > 0 && !sent && !data.onlinePay && data.simulatedPay ? (
-                          <Button label={t("pay.payByCard")} icon="wallet" full onPress={() => setPaying(inv.id)} />
+                          <Button label={t("pay.payByCard")} icon="wallet" variant={payVariant} full onPress={() => setPaying(inv.id)} />
                         ) : null}
                         {!view && inv.money ? (
                           <View testID={`portal-invoice-pdf-${inv.id}`}>

@@ -87,6 +87,13 @@ exports.run = async (h) => {
   h.expect(!/Pay by card/.test(text), "no simulation when Stripe is on");
   h.expect(!/Оплатить онлайн/.test(text), "the client's language, not the app's");
   const big = p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000001");
+  const other = p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000002");
+  // #5151: two invoices owed — one filled button, the first one's; the other is outlined
+  // the button's own fill, compared button with button (no colour written here)
+  const fill = (box) => box.evaluate((el) => [...el.querySelectorAll("*")].map((x) => getComputedStyle(x).backgroundColor).find((c) => c !== "rgba(0, 0, 0, 0)") || "none");
+  const main = await fill(big);
+  const outlined = await fill(other);
+  h.expect(main !== outlined, `two invoices: one filled «Pay online», the first (${main} / ${outlined})`);
   await big.scrollIntoViewIfNeeded();
   await big.getByRole("button").click();
   await h.expectText(/Fake Payment Element: us_bank_account > card/, "from $1,000.00 ACH comes first");
@@ -107,6 +114,7 @@ exports.run = async (h) => {
   h.expect((await p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000001").count()) === 0, "no second «Pay online» for that invoice");
   await h.shot("processing");
 
+  h.expect((await fill(other)) === main, "the first is processing: the second is the main one now");
   // below $1,000 a card comes first
   const small = p.getByTestId("portal-pay-online-a1830000-0000-4000-8000-000000000002");
   await small.scrollIntoViewIfNeeded();

@@ -1,5 +1,5 @@
 import { useNestedRadius } from "@/ui/nestedRadius";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -65,6 +65,8 @@ export default function CompanySection() {
   const leaving = useRef(false);
   const step = SETUP_STEPS.includes(section) ? section : "profile";
   const isWizard = wizard === "1";
+  // #5151: an open contact / license editor has its own «Сохранить» — one filled button at a time
+  const [editing, setEditing] = useState(false);
   // the wizard's steps: «Направления» only when no direction was chosen at the first run (#2007)
   const steps = c ? wizardSteps(c, store.db.serviceCategories, step) : SETUP_STEPS;
   const idx = steps.indexOf(step);
@@ -272,8 +274,8 @@ export default function CompanySection() {
         </>
       ) : null}
 
-      {step === "contacts" ? <ContactsEditor /> : null}
-      {step === "licenses" ? <LicensesEditor /> : null}
+      {step === "contacts" ? <ContactsEditor onEditing={setEditing} /> : null}
+      {step === "licenses" ? <LicensesEditor onEditing={setEditing} /> : null}
 
       {step === "insurance" ? (
         <>
@@ -432,7 +434,7 @@ export default function CompanySection() {
           ) : null}
           <View style={{ flex: 1 }} testID={listSection ? "co-next" : "co-save"}>
             {listSection ? (
-              <Button label={steps[idx + 1] ? t("co.next") : t("co.finish")} icon="chevronRight" full onPress={goNext} />
+              <Button label={steps[idx + 1] ? t("co.next") : t("co.finish")} icon="chevronRight" variant={editing ? "secondary" : "primary"} full onPress={goNext} />
             ) : (
               <Button label={isWizard ? (steps[idx + 1] ? t("co.saveNext") : t("co.finish")) : t("ue.save")} icon="check" full disabled={!draft.name.trim()} onPress={() => form.submit(wrongNumbers(), save)} />
             )}
@@ -472,13 +474,18 @@ function AddressFields({ value, onChange }: { value: Address; onChange: (a: Addr
   );
 }
 
-function ContactsEditor() {
+function ContactsEditor({ onEditing }: { onEditing: (open: boolean) => void }) {
   const ro = useReadOnly();
   const store = useStore();
   const { t } = useI18n();
   const toast = useToast();
   const list = store.db.company?.contacts ?? [];
   const [edit, setEdit] = useState<CompanyContact | null>(null);
+  const saving = !!edit && !ro; // its «Сохранить» is on the screen
+  useEffect(() => {
+    onEditing(saving);
+    return () => onEditing(false);
+  }, [saving, onEditing]);
   const blank = (): CompanyContact => ({ id: uid(), name: "", isPrimary: list.length === 0, onDocuments: true });
   return (
     <>
@@ -562,13 +569,18 @@ const fromUs = (s: string): string | undefined => {
   return m ? `${m[3]}-${m[1]!.padStart(2, "0")}-${m[2]!.padStart(2, "0")}` : undefined;
 };
 
-function LicensesEditor() {
+function LicensesEditor({ onEditing }: { onEditing: (open: boolean) => void }) {
   const ro = useReadOnly();
   const store = useStore();
   const { t, day } = useI18n();
   const toast = useToast();
   const list = store.db.company?.licenses ?? [];
   const [edit, setEdit] = useState<(CompanyLicense & { exp: string; cls: string }) | null>(null);
+  const saving = !!edit && !ro; // its «Сохранить» is on the screen
+  useEffect(() => {
+    onEditing(saving);
+    return () => onEditing(false);
+  }, [saving, onEditing]);
   const open = (l: CompanyLicense) => setEdit({ ...l, exp: toUs(l.expiresOn), cls: l.classes.join(", ") });
   const expired = (l: CompanyLicense) => !!l.expiresOn && new Date(l.expiresOn).getTime() < Date.now() - 86_400_000;
   return (

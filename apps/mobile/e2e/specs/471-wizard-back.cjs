@@ -73,6 +73,19 @@ exports.run = async (h) => {
   h.expect(true, "licenses → «Назад» → contacts");
   await h.shot("list-step");
 
+  // #5151: an open editor on a list step has its own «Сохранить» — the step's «Дальше» is then outlined (one filled button)
+  await h.go("/company/contacts?wizard=1");
+  await tid("co-contact-add").waitFor({ timeout: 8000 });
+  // the button's own fill, compared before and after (no colour written here)
+  const fill = (id) => tid(id).evaluate((el) => [...el.querySelectorAll("*")].map((x) => getComputedStyle(x).backgroundColor).find((c) => c !== "rgba(0, 0, 0, 0)") || "none");
+  const main = await fill("co-next");
+  await tid("co-contact-add").click();
+  await tid("co-contact-edit").locator("input").first().fill("Ann 5151");
+  await tid("co-contact-save").waitFor({ timeout: 8000 });
+  h.expect((await fill("co-next")) !== main, "editor open: «Дальше» is outlined");
+  h.expect((await fill("co-contact-save")) === main, "…and «Сохранить» is the filled one");
+  await h.shot("editor-open");
+
   // outside the wizard: no «Назад»
   await h.go("/company/address");
   await tid("co-save").waitFor({ timeout: 8000 });
