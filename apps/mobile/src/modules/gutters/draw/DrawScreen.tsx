@@ -73,7 +73,7 @@ import { endRows } from "./endRows";
 import { flippedRuns } from "./endCapAction";
 import { autoDownspouts, commitAuto, fixHint, refillChain, shortChains } from "../canvas/autoDs";
 import { dsSeries, dsStep, takeBackAll, takeBackDs, type DsStep } from "../canvas/dsUndo";
-import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setLength, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
+import { type Lift, SNAP_PHOTO_DEG, type Tol, liftTarget, setStoryChain, dsHeightsChanged, restoreStories, addDownspout, cornerTick, drawSnap, drawTick, endByKey, strokeEnd, DRAW_SLOP_PX, pullTick, withoutDs, alongAxis, finishStroke, flipFace, dragDs, cornerMovable, grabbedCorner, grabbedEnd, HELD_ORIGINAL, moveCorner, moveJoint, moveRun, jointEnds, detachFromJoint, sameDirection, swingEnd, type Refusal, splitCorner, setCapOff, setCornerAngle, setCornerSplash, hitTest, onCornerPoint, lineRefused, moveEnd, pushHistory, redo, removeElement, restoreRemoved, setCornerMethod, setDsAttrs, outletPatch, setRunAttrs, strokeStart, undo, type History, type Stroke, type Hit } from "../canvas/edit";
 import { holdBegin, holdCancel, holdFire, holdMove, holdIsTap, type Hold } from "../canvas/holdLift";
 import { dsKindOf, dsKindPatch, dsKindsFor, OFFERED_PROFILES, dsOnGutter, dsStoryPatch, dsStoryShown, PROFILE_ICON, type DsAttrs, type RunAttrs } from "../canvas/attrs";
 import type { GutterProfile } from "@octo/estimating-engine";
@@ -117,8 +117,8 @@ import { PlanStart } from "./PlanStart";
 import type { FreshDrawing } from "./planBegin";
 import { placeShot } from "./placeShot";
 import { takePhotoOff } from "./planBegin";
-import { atStorey, storeyK, planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver } from "../canvas/planSide";
-import { drawingOf, drawnOf } from "../canvas/readDrawing";
+import { atStorey, runK, saidHints, storeyK, typeLength, planWaits, rulerUnit, anchor, nearLine, shownPlan, traced, tracedOver } from "../canvas/planSide";
+import { drawingKept, drawnOf } from "../canvas/readDrawing";
 import type { Underlay } from "../canvas/underlay";
 import { RulerLine } from "../canvas/RulerLine";
 import { useNestedRadius } from "@/ui/nestedRadius";
@@ -1368,7 +1368,7 @@ function DrawCanvas() {
       lost: () => { const h = histRef.current; if (!penRef.current?.from) carryPens([cur.current.drawing, ...h.past, ...h.future].map((x): [Drawing, Drawing] => [x, x]), penRef.current); },
       at: planAt,
       withDs: autoDs && canSave ? (d, prev) => followHouse(cur.current.drawing, commitAuto(d, prev, false, { ...autoDs, attrs: dsFor(ch, cur.current.newDef), ch, newId: () => Crypto.randomUUID() })) : null,
-      storedDs: () => (m ? drawingOf(gutterData(storeRef.current.db), m.id).downspouts : []),
+      storedDs: () => (m ? drawingKept(gutterData(storeRef.current.db), m.id).downspouts : []),
       view, setView, size, turn: turnRad, touched, clear, half: flat, busy: () => fingerDown.current,
     },
   });
@@ -1542,7 +1542,7 @@ function DrawCanvas() {
   const onCorner = (f: FoundCorner, method: CornerChoice["method"] | null) => winCommit(setCornerMethod(cur.current.drawing, f, method));
   const onLength = (lengthIn: number | null) => {
     const id = cur.current.selected;
-    if (id) winCommit(setLength(cur.current.drawing, id, lengthIn));
+    if (id) winCommit(typeLength(cur.current.drawing, planAt.current, id, lengthIn));
   };
   // the window closed or shows another element by other means (another one picked, the photo removed): its edits are kept
   const winKey = sel && !newSheet && (wide || sheet) ? sel.id : null;
@@ -1596,7 +1596,7 @@ function DrawCanvas() {
     // a length typed and good when the window went (a tap outside, crm-review №1): «Вернуть» brings the gutter back WITH it, nothing typed is lost
     const typed = quickTyped.current;
     quickTyped.current = null;
-    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => { penRef.current = ledThen; commit(typed !== null ? setLength(d0, id, typed) : d0, cur.current.drawing, true); keepPen(penNow(cur.current.drawing, ledThen)); }));
+    if (!quickGrew.current) toast.show(t("mod.gutters.attr.len.runRemoved"), localUndo(() => { penRef.current = ledThen; commit(typed !== null ? typeLength(d0, planAt.current, id, typed) : d0, cur.current.drawing, true); keepPen(penNow(cur.current.drawing, ledThen)); }));
   };
   const tape = m?.accuracy === "tape";
   const endRun = endSheet ? drawing.runs.find((r) => r.id === endSheet.id) : undefined;
@@ -2982,10 +2982,10 @@ function DrawCanvas() {
   // (the line led by the aim is not over: nothing is lacking on it yet)
   const short = useMemo(() => (canSave && autoDs ? shortChains(settled, autoDs.spacingIn).filter((x) => !x.runIds.some((id) => ledRuns.has(id))) : []), [canSave, autoDs, settled, ledRuns]);
   // #5149: a line short of downspouts is said once — by the banner over the canvas while the program puts them, else here (the same key)
-  const hints = useMemo(() => { const said = new Set(short.map((c) => c.key)); return shownHints(settled, runPerDsFt, rules.over).filter((h) => !said.has(h.key) && !h.runIds.some((id) => ledRuns.has(id))); }, [settled, runPerDsFt, short, rules, ledRuns]);
+  const settledTold = useMemo(() => atStorey(settled, planKept), [settled, planKept]);
+  const hints = useMemo(() => { const said = new Set(short.map((c) => c.key)); return saidHints(shownHints(settled, runPerDsFt, rules.over), settled, settledTold).filter((h) => !said.has(h.key) && !h.runIds.some((id) => ledRuns.has(id))); }, [settled, settledTold, runPerDsFt, short, rules, ledRuns]);
   const keptHints = useMemo(() => drawingChecks(settled, runPerDsFt, true), [settled, runPerDsFt]);
   // the settled drawing's parts: only the no-price banner's role rule (`variantNoPrice`) reads them — «Проверить» has no price item (#4790)
-  const settledTold = useMemo(() => atStorey(settled, planKept), [settled, planKept]);
   const settledParts = useMemo(() => (settledTold.runs.length ? computeGutterParts(toMeasurement(settledTold, { method: rules.corner }), rules.over).parts : []), [settledTold, rules]);
   const checksN = hints.length;
   // #4221 «Поставить downspout»: the picked gutter's chain has «Воды больше» (not kept) — the plate under it
@@ -3046,7 +3046,7 @@ function DrawCanvas() {
           ) : null}
           {"a" in sel ? <RunKindPage run={sel} onAttrs={onRunAttrs} ch={ch} /> : <DsKindPage ds={sel} onAttrs={onDsAttrs} ch={ch} />}
         </>
-      ) : "a" in sel ? <RunAttrsView key={sel.id} photoLen={"a" in sel ? Math.round(drawnLengthIn(sel) * storeyK(planKept, sel.attrs.story)) : undefined} runs={told.runs} began={(winDraft ? atStorey(winDraft.drawing, planKept) : told).runs.find((r) => r.id === sel.id)} onOld={onOld} onGuard={onGuard} help={wide ? winHelp : undefined} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} onOld={onDsOld} help={wide ? winHelp : undefined} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
+      ) : "a" in sel ? <RunAttrsView key={sel.id} photoLen={"a" in sel ? Math.round(drawnLengthIn(sel) * runK(sel, planKept)) : undefined} runs={told.runs} began={(winDraft ? atStorey(winDraft.drawing, planKept) : told).runs.find((r) => r.id === sel.id)} onOld={onOld} onGuard={onGuard} help={wide ? winHelp : undefined} scope={canSave ? t("mod.gutters.win.onlyRun") : undefined} ends={ends.map((r) => ({ end: r.end, label: t("mod.gutters.win.end", { s: r.side }), onPress: () => openEnd(sel.id, r.end) }))} onFlip={canSave ? () => flipNow(sel.id) : undefined} fix={fixRow} title={wide ? selTitle : undefined} no={nos.run.get(sel.id)} run={sel} onAttrs={onRunAttrs} onLength={onLength} ch={ch} lenUnit={lenUnit} onLenUnit={setLenUnit} onKind={() => setKindPage(true)} /> : <DsAttrsView key={sel.id} onOld={onDsOld} help={wide ? winHelp : undefined} scope={canSave && !sel.outletOnly && !sel.chain ? t("mod.gutters.win.onlyDs") : undefined} rulesOver={rules.over} title={wide ? selTitle : undefined} onRun={dsOnRun} onMore={dsBrief === sel.id ? () => setDsBrief(null) : undefined} ds={sel} onAttrs={onDsAttrs} ch={ch} run={drawing.runs.find((r) => r.id === sel.runId)?.attrs} onKind={() => setKindPage(true)} onOutlet={canSave && dsBrief !== sel.id ? () => outletNow(sel.id) : undefined} nowhere={outletNowhere(drawing, sel)} below={splashBelow(drawing, sel, nos.run)} />}
       {/* #4160: an outlet only is not a kind of downspout for the next ones («Новые — так же» does not carry `outletOnly`) */}
       {canSave && !kindPage && ("a" in sel || (!sel.outletOnly && !sel.chain)) ? (
         <ToggleRow
@@ -3813,12 +3813,12 @@ function DrawCanvas() {
       <DeleteMeasurementSheet visible={!!askDelete} on={askDelete ?? NO_ESTIMATES} onDelete={deleteNow} onClose={() => setAskDelete(null)} />
       <Menu visible={!!whoAt} anchor={whoAt} items={whoItems} onSelect={onWho} onClose={() => setWhoAt(null)} foot={canSave ? t("mod.gutters.draw.selfSaved") : undefined} whole />
       <InputWindow visible={canSave && !!editRun} onClose={() => setLenEdit(null)} scroll={false}>
-        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(setLength(cur.current.drawing, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
+        {editRun ? <QuickLength key={editRun.id} fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={editRun} start={runLengthIn(editRun)} onLength={(n) => commit(typeLength(cur.current.drawing, planKept, editRun.id, n))} onDone={() => setLenEdit(null)} onCancel={() => setLenEdit(null)} /> : null}
       </InputWindow>
       {planRuler.window}
       {/* «Ещё свойства ›» (spec 72 С3): the gutter's whole window opens once the length window has gone — never two at once (#743) */}
       <InputWindow visible={canSave && !!quick} onClose={cancelQuick} scroll={false} onExited={() => { const id = moreAfter.current; moreAfter.current = null; if (id) { setSelected(id); setSheet(true); } }}>
-        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => commit(setLength(cur.current.drawing, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
+        {quick ? <QuickLength fmt={lenUnit ?? ch.lenFormat} onUnit={setLenUnit} run={quick} onLength={(n) => commit(typeLength(cur.current.drawing, planKept, quick.id, n))} onDone={() => setQuickRun(null)} onCancel={cancelQuick} onTyped={(n) => { quickTyped.current = n; }} onMore={() => { moreAfter.current = quick.id; setQuickRun(null); }} /> : null}
       </InputWindow>
       {/* «Gutter end · L/R» (a double tap on a free end, #1273): the line's face on top, «Удалить End Cap» an action (#3443) */}
       {/* #3830 (design-reviewer + crm-reviewer 09.12): no fields, only actions — an action sheet: each row done at once with «Вернуть»,

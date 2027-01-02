@@ -88,8 +88,8 @@ const { color: _dc, ...DS_BASE } = { ...DEFAULT_DS_ATTRS, bottom: { kind: "exten
 
 /** a gutter's two ends on the plan's photo (#3557, canvas/planSide.ts); broken — none: it stands where it is drawn */
 const phField = (v: unknown): Pick<DrawnRun, "ph"> => {
-  const x = v as { p?: unknown; a?: unknown; b?: unknown; k?: unknown } | null | undefined;
-  return x && typeof x.p === "string" && isPt(x.a) && isPt(x.b) && typeof x.k === "number" && x.k > 0 ? { ph: { p: x.p, a: x.a, b: x.b, k: x.k } } : {};
+  const x = v as { p?: unknown; a?: unknown; b?: unknown; k?: unknown; h?: unknown } | null | undefined;
+  return x && typeof x.p === "string" && isPt(x.a) && isPt(x.b) && typeof x.k === "number" && x.k > 0 ? { ph: { p: x.p, a: x.a, b: x.b, k: x.k, ...(typeof x.h === "number" && x.h > 0 ? { h: x.h } : {}) } } : {};
 };
 
 const seqField = (v: unknown): { seq?: number } => {

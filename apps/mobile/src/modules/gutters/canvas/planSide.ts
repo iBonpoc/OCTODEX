@@ -94,31 +94,55 @@ export function wholeScreen(pic: { width: number; height: number }, crop: { h: n
 }
 /** its scale bar is Google Earth's (`Bar.earth`), looked at by the person */
 export const markEarth = (u: Underlay): Underlay => (typeof u.screen === "number" ? { ...u, earth: true } : u);
-/** what a length by the ruler is multiplied by on this storey; 1 — nothing is known of the height */
-export function storeyK(u: Underlay | null | undefined, story: unknown): number {
-  if (!u || u.earth !== true || typeof u.screen !== "number" || !u.scale) return 1;
-  const l = lie(u);
-  return l ? kOf(u, l, story) : 1;
+/** how high the camera was, inches of the house; undefined — not such a picture */
+function cameraOf(u: Underlay | null | undefined, l0?: Lie): number | undefined {
+  if (!u || u.earth !== true || typeof u.screen !== "number" || !traced(u) || !u.scale) return undefined;
+  const l = l0 ?? lie(u);
+  return l ? Math.round((planArea(u, l.size).h * l.per * u.screen) / LOOK) : undefined;
 }
-function kOf(u: Underlay, l: Lie, story: unknown): number {
-  const n = Math.min(4, Math.max(1, Math.round(Number(story)) || 1)), H = (planArea(u, l.size).h * l.per * Number(u.screen)) / LOOK;
-  const k = 1 - (EAVE_IN + STOREY_IN * (n - 1)) / H;
+function kAt(H: number | undefined, story: unknown): number {
+  const n = Math.min(4, Math.max(1, Math.round(Number(story)) || 1)), k = H ? 1 - (EAVE_IN + STOREY_IN * (n - 1)) / H : 1;
   return k > 0.5 && k < 1 ? k : 1;
 }
+/** what a length by the ruler is multiplied by on this storey over this plan; 1 — nothing is known of the height */
+export const storeyK = (u: Underlay | null | undefined, story: unknown): number => kAt(cameraOf(u), story);
+/** …of a gutter: by the plan it lies on, or — the picture taken off or replaced — by the camera it was traced under (`ph.h`): its length does not change with that */
+const kOf = (r: DrawnRun, u: Underlay | null | undefined, H: number | undefined): number => (r.ph ? kAt(u && onPhoto(r, u) ? H : r.ph.h, r.attrs.story) : 1);
+export const runK = (r: DrawnRun, u: Underlay | null | undefined): number => kOf(r, u, cameraOf(u));
+
 /** the drawing with every gutter of the photo as long as its storey says, its downspouts at the same part of it. NOT to be edited or kept: for words and sums only, and never twice */
 export function atStorey(d: Drawing, u: Underlay | null | undefined): Drawing {
-  if (!u || u.earth !== true || typeof u.screen !== "number" || !traced(u) || !u.scale) return d;
-  const l = lie(u);
-  if (!l) return d;
+  const H = cameraOf(u);
+  if (!H && !d.runs.some((r) => r.ph?.h)) return d;
   let any = false;
   const runs = d.runs.map((r) => {
-    if (!onPhoto(r, u) || typed(r)) return r;
-    const want = Math.round(runLengthIn(r) * kOf(u, l, r.attrs.story));
+    if (!r.ph || typed(r)) return r;
+    const want = Math.round(runLengthIn(r) * kOf(r, u, H));
     if (runLengthIn(r) === want) return r;
     any = true;
     return { ...r, lengthIn: want, byPhoto: true as const };
   });
   return any ? { ...d, runs, downspouts: ridden(d, runs) } : d;
+}
+
+/** the findings of «Проверка чертежа» — counted on the drawing as it is kept, the same as its automatic downspouts are, on the canvas and in the review — with the lengths as they are said */
+export function saidHints<T extends { runIds: readonly string[]; lengthIn?: number }>(hints: readonly T[], kept: Drawing, told: Drawing): T[] {
+  const sum = (d: Drawing, ids: readonly string[]) => d.runs.reduce((n, r) => n + (ids.includes(r.id) ? runLengthIn(r) : 0), 0);
+  return hints.map((h) => { const a = h.lengthIn === undefined ? 0 : sum(kept, h.runIds), b = a && sum(told, h.runIds); return a && a !== b ? { ...h, lengthIn: Math.round((h.lengthIn! * b) / a) } : h; });
+}
+
+/**
+ * A length by hand (`edit.setLength`) on a gutter of such a picture: the number is the real one, the LINE is as long as it looks on the picture — longer by the height of its storey. So «Длина
+ * верна» moves nothing, and the length taken off again is the photo's as before — not one shortened twice.
+ */
+export function typeLength(d: Drawing, u: Underlay | null | undefined, id: string, lengthIn: number | null): Drawing {
+  const r = d.runs.find((x) => x.id === id), k = r ? runK(r, u) : 1;
+  if (!r || k === 1) return setLength(d, id, lengthIn);
+  const as = (x: Drawing, f: (q: DrawnRun) => DrawnRun): Drawing => { const runs = x.runs.map((q) => (q.id === id ? f(q) : q)); return { ...x, runs, downspouts: ridden(x, runs) }; };
+  const raw = typed(r) ? as(d, bare) : d;
+  if (lengthIn === null) return typed(r) ? as(raw, (q) => ({ ...q, byPhoto: true })) : setLength(d, id, null);
+  const was = runLengthIn(raw.runs.find((x) => x.id === id)!), looks = Math.abs(lengthIn / k - was) <= 1 ? was : lengthIn / k;
+  return as(setLength(raw, id, looks), (q) => ({ ...q, lengthIn }));
 }
 
 /** the sheet's top-left corner, so that a picture under lines keeps its middle on theirs at any scale; none of its own — where it was */
@@ -249,12 +273,13 @@ function hold(d: Drawing, u: Underlay, l: Lie, also: ReadonlySet<string> = new S
     return q;
   };
   let any = false;
+  const H = cameraOf(u, l);
   const runs = d.runs.map((r) => {
     if (!onPhoto(r, u) && !also.has(r.id)) return r;
     const a = point(r.a), b = point(r.b);
     if (!a || !b || (onPhoto(r, u) && eq(a, r.ph.a) && eq(b, r.ph.b) && sameK(r.ph.k, l.per))) return r;
     any = true;
-    return { ...r, ph: { p: u.photoId, a, b, k: l.per } };
+    return { ...r, ph: { p: u.photoId, a, b, k: l.per, ...(H ? { h: H } : {}) } };
   });
   return any ? { ...d, runs } : d;
 }
@@ -265,8 +290,10 @@ export function follow(d: Drawing, u: Underlay | null | undefined): Drawing {
   if (!u || !l || !d.runs.some((r) => onPhoto(r, u))) return d;
   // an end joined to a line that stays (one from before the picture) stays with it
   const fixed = new Set(d.runs.filter((r) => !onPhoto(r, u)).flatMap((r) => [r.a.join(), r.b.join()]));
-  const put = d.runs.map((r): DrawnRun => {
-    if (!onPhoto(r, u)) return r;
+  const H = cameraOf(u, l);
+  const put = d.runs.map((r0): DrawnRun => {
+    if (!onPhoto(r0, u)) return r0;
+    const r = H && r0.ph.h !== H ? { ...r0, ph: { ...r0.ph, h: H } } : r0; // (the ruler corrected: the camera is higher or lower; kept with the gutter for the day the picture goes)
     const a = fixed.has(r.a.join()) ? r.a : toCanvas(l, r.ph.a), b = fixed.has(r.b.join()) ? r.b : toCanvas(l, r.ph.b);
     if (!a || !b || (eq(a, r.a) && eq(b, r.b))) return r;
     return typed(r) ? { ...r, a, b } : { ...bare(r), a, b, byPhoto: true };
@@ -276,10 +303,12 @@ export function follow(d: Drawing, u: Underlay | null | undefined): Drawing {
     // a length by hand, the scale not the one it was entered at: the same length on the drawing again, what is joined moves with it
     if (!onPhoto(r, u) || !typed(r) || sameK(r.ph.k, l.per)) continue;
     const now = x.runs.find((o) => o.id === r.id)!;
-    if (Math.abs(drawnLengthIn(now) - r.lengthIn) > 1) x = setLength({ ...x, runs: x.runs.map((o) => (o === now ? bare(o) : o)) }, r.id, r.lengthIn);
+    const looks = r.lengthIn / kOf(r, u, H);
+    if (Math.abs(drawnLengthIn(now) - looks) > 1) x = setLength({ ...x, runs: x.runs.map((o) => (o === now ? bare(o) : o)) }, r.id, looks);
+    if (looks !== r.lengthIn) x = { ...x, runs: x.runs.map((o) => (o.id === r.id ? { ...o, lengthIn: r.lengthIn } : o)) };
   }
   const was = new Map(d.runs.map((r) => [r.id, r]));
-  if (x.runs.every((r) => { const w = was.get(r.id)!; return eq(r.a, w.a) && eq(r.b, w.b); })) return d;
+  if (x.runs.every((r) => { const w = was.get(r.id)!; return eq(r.a, w.a) && eq(r.b, w.b) && r.ph?.h === w.ph?.h; })) return d;
   return { ...d, runs: x.runs, downspouts: ridden(d, x.runs) };
 }
 
@@ -323,7 +352,12 @@ export function anchor(next: Drawing, prev: Drawing, u: Underlay | null | undefi
     if (x !== r) any = true;
     return x;
   });
-  const d = any ? { ...next, runs } : next;
+  let d = any ? { ...next, runs } : next;
+  for (const r of runs) {
+    // (on a picture with a height the length by hand was shorter than its line: the downspouts were counted along the hand's)
+    const p = was.get(r.id), k = p && typed(p) && !typed(r) && r.ph ? runK(p, u) : 1;
+    if (k !== 1) d = { ...d, downspouts: d.downspouts.map((s) => (s.runId === r.id && prev.downspouts.some((x) => x.id === s.id && x.atIn === s.atIn) ? { ...s, atIn: Math.min(runLengthIn(r), Math.round((s.atIn * drawnLengthIn(p!)) / runLengthIn(p!))) } : s)) };
+  }
   return settle(fresh.size ? hold(d, u, l, fresh, raw) : d, u);
 }
 

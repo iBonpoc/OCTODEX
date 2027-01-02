@@ -15,13 +15,19 @@ export const drawnOf = (m: Pick<MeasurementRow, "underlay"> | null | undefined, 
 export function rowsNow(m: Pick<MeasurementRow, "underlay"> | null | undefined, rows: readonly ElementRow[]): readonly ElementRow[] {
   const was = fromElements(rows), now = atStorey(follow(was, m?.underlay), m?.underlay);
   if (now === was) return rows;
-  const geom = new Map(toElements(now, "").map((e) => [e.id, e.geom]));
+  // the length is said for good here: the height of the storey is not taken off it a second time
+  const flat = { ...now, runs: now.runs.map((r) => (r.ph?.h ? { ...r, ph: { p: r.ph.p, a: r.ph.a, b: r.ph.b, k: r.ph.k } } : r)) };
+  const geom = new Map(toElements(flat, "").map((e) => [e.id, e.geom]));
   return rows.map((e) => ({ ...e, geom: geom.get(e.id) ?? e.geom }));
 }
 
 /** the same by the measurement's id */
 export const drawingOf = (g: { measurements: readonly MeasurementRow[]; elements: readonly ElementRow[] }, id: string): Drawing =>
   drawnNow(g.measurements.find((m) => m.id === id), g.elements.filter((e) => e.measurementId === id));
+
+/** …as the canvas keeps it (`drawnOf`) */
+export const drawingKept = (g: { measurements: readonly MeasurementRow[]; elements: readonly ElementRow[] }, id: string): Drawing =>
+  drawnOf(g.measurements.find((m) => m.id === id), g.elements.filter((e) => e.measurementId === id));
 
 /** the drawing an estimate was made from (a revision, #5318), at the length it was counted at: what is signed is signed, a ruler corrected since is a change of
  *  the drawing NOW — read at the length of now it would hide that change, and the order would stay at the signed feet. The rows are kept whole for it (`rowsNow`, makeEstimate) */

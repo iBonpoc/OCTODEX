@@ -5,11 +5,11 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/cloud/client", () => ({ supabase: {} }));
 
-import { setLength, setRunAttrs, swingEnd } from "../src/modules/gutters/canvas/edit";
+import { setRunAttrs, swingEnd } from "../src/modules/gutters/canvas/edit";
 import { toElements } from "../src/modules/gutters/canvas/model";
 import { shotSheet } from "../src/modules/gutters/canvas/planCorners";
-import { anchor, atStorey, markEarth, moreTick, photoPoint, rescale, setRuler, wholeScreen, waitingPlan } from "../src/modules/gutters/canvas/planSide";
-import { drawingSigned, drawnNow, drawnOf, rowsNow } from "../src/modules/gutters/canvas/readDrawing";
+import { anchor, atStorey, saidHints, typeLength, markEarth, moreTick, photoPoint, rescale, setRuler, wholeScreen, waitingPlan } from "../src/modules/gutters/canvas/planSide";
+import { drawingKept, drawingSigned, drawnNow, drawnOf, rowsNow } from "../src/modules/gutters/canvas/readDrawing";
 import type { Underlay } from "../src/modules/gutters/canvas/underlay";
 import { runLengthIn, type Drawing, type DrawnRun, type P } from "../src/modules/gutters/geometry";
 
@@ -60,7 +60,7 @@ describe("the height of the storey", () => {
     expect(ft(two, u, 1)).toBeLessThan(30 * (ft(two, u, 0) / 60));
   });
   it("a length by hand is not touched; taken off — by the photo and the storey again", () => {
-    const [d, u] = wall(shot(32), 60, 1), hand = anchor(setLength(d, "w", 50 * 12), d, u);
+    const [d, u] = wall(shot(32), 60, 1), hand = anchor(typeLength(d, u, "w", 50 * 12), d, u);
     expect([ft(hand, u), ft(to(hand, u, 3), u)]).toEqual([50, 50]);
     expect(hand.runs[0]!.byPhoto).toBeUndefined();
   });
@@ -106,6 +106,47 @@ describe("the height of the storey", () => {
     for (const by of [12, -12, 12, -12]) { const b = x.runs[0]!.b; x = anchor(swingEnd(x, "w", 1, [b[0] + by, b[1]])!.drawing, x, u, true, [[b[0] + by, b[1]]]); }
     expect(Math.abs(x.downspouts[0]!.atIn - (L - 12))).toBeLessThanOrEqual(1);
     expect(Math.abs(ft(x, u) - ft(d0, u))).toBeLessThan(0.1);
+  });
+  it("«Длина верна», then the field emptied or the corner pulled: shortened once (review: 469 → 459, 405 → 342)", () => {
+    for (const [wM, story] of [[32, 1], [20, 4]] as const) {
+      const [d, u] = wall(shot(wM), 30, story), says = ft(d, u), L = runLengthIn(d.runs[0]!);
+      const s = { id: "s", runId: "w", atIn: L - 12, shape: "rect", size: "2x3", bottom: { kind: "none" } } as unknown as Drawing["downspouts"][number];
+      const d0: Drawing = { ...d, downspouts: [s] };
+      const sure = anchor(typeLength(d0, u, "w", says * 12), d0, u);
+      expect([ft(sure, u), sure.runs[0]!.byPhoto]).toEqual([says, undefined]);
+      expect([sure.runs[0]!.a, sure.runs[0]!.b]).toEqual([d.runs[0]!.a, d.runs[0]!.b]); // the line stays on the roof's edge
+      const off = anchor(typeLength(sure, u, "w", null), sure, u);
+      expect(ft(off, u)).toBe(says);
+      expect(Math.abs(off.downspouts[0]!.atIn - (L - 12))).toBeLessThanOrEqual(1);
+      const b = sure.runs[0]!.b, to1: P = [b[0] + 12, b[1]], pulled = anchor(swingEnd(sure, "w", 1, to1)!.drawing, sure, u, true, [to1]);
+      expect(Math.abs(ft(pulled, u) - (says + (says / 30)))).toBeLessThan(0.15);
+      expect(Math.abs(pulled.downspouts[0]!.atIn - (L - 12))).toBeLessThanOrEqual(1);
+    }
+  });
+  it("another number by hand: the line as long as it looks; the ruler corrected — the number stays, the line by the new height", () => {
+    const [d, u] = wall(shot(20), 30, 4), hand = anchor(typeLength(d, u, "w", 24 * 12), d, u), v = setRuler(u, 40 * M)!.underlay;
+    expect(ft(hand, u)).toBe(24);
+    expect(ft(anchor(typeLength(hand, u, "w", null), hand, u), u)).toBeCloseTo(24, 0);
+    const n = rescale(hand, u, v);
+    expect(ft(n, v)).toBe(24);
+    expect(ft(anchor(typeLength(n, v, "w", null), n, v), v)).toBeCloseTo(24, 0);
+  });
+  it("the picture taken off, put back, another one in its place: the lengths stay (review: 469 → 480)", () => {
+    const [d, u] = wall(shot(20), 30, 4), says = ft(d, u), rows = toElements(d, "m"), now = (x?: Underlay) => runLengthIn(drawnNow({ underlay: x }, rows).runs[0]!) / 12;
+    const other = { ...shot(60), photoId: "1b6f1c2e-5d1a-4f6e-9b1a-2c3d4e5f6a7b" } as Underlay;
+    expect([now(u), now(undefined), now(u), now(other)]).toEqual([says, says, says, says]);
+    // …and an estimate's rows or a copy of the measurement are not shortened again
+    const copy = rowsNow({ underlay: u }, rows);
+    expect(runLengthIn(drawnNow({ underlay: undefined }, copy).runs[0]!) / 12).toBe(says);
+  });
+  it("the downspouts another phone has put are read as they are kept (review: written shorter)", () => {
+    const [d, u] = wall(shot(20), 30, 4), s = { id: "s", runId: "w", atIn: 300, shape: "rect", size: "2x3", bottom: { kind: "none" } } as unknown as Drawing["downspouts"][number];
+    const g = { measurements: [{ id: "m", underlay: u }], elements: toElements({ ...d, downspouts: [s] }, "m") } as unknown as Parameters<typeof drawingKept>[0];
+    expect(drawingKept(g, "m").downspouts[0]!.atIn).toBe(300);
+  });
+  it("a finding is of the kept drawing, its length — as said", () => {
+    const [d, u] = wall(shot(20), 30, 4), t = atStorey(d, u);
+    expect(saidHints([{ runIds: ["w"], lengthIn: 360 }], d, t)).toEqual([{ runIds: ["w"], lengthIn: runLengthIn(t.runs[0]!) }]);
   });
   it("the ruler corrected: by the new scale and the same storey", () => {
     const [d, u] = wall(shot(32), 60, 2), v = setRuler(u, 64 * M)!.underlay;

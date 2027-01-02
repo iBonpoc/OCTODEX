@@ -33,7 +33,7 @@ import { DocSheet } from "@/features/DocPagesView";
 import { gutterDocLang } from "../docLang";
 import { docWho } from "../docWho";
 import { fmtLen } from "../canvas/format";
-import { drawnNow } from "../canvas/readDrawing";
+import { drawnNow, drawnOf } from "../canvas/readDrawing";
 import { anyOpen, countable, openOf } from "../canvas/undecided";
 import { openList, quietAutoUpdate, recountedText } from "../openText";
 import { gutterData, KEY, measurementOf, undoAll } from "../data";
@@ -68,6 +68,7 @@ import { useLeadMatch } from "@/features/lead/useLeadMatch";
 import type { LeadClientAnswer } from "@/features/leads";
 import { measureSpec } from "./spec";
 import { houseCards } from "./houseRows";
+import { saidHints } from "../canvas/planSide";
 import { FoldFact, FoldRow } from "@/ui/foldRow";
 import { drawingPdfHtml, drawingPdfName } from "./drawingPdf";
 import { shopFileName, shopHtml, shopJob, shopPagePt, shopSheets } from "./shop";
@@ -135,7 +136,7 @@ export function MeasurementView({ mid, estimate: autoEstimate, from, crew, onGon
     [settings, mid, allEstimates, ownCompany],
   );
   // spec 79 (#3449): the drawing's checks, as the canvas counts them
-  const hints = useMemo(() => shownHints(drawing, readRules(settings).runPerDsFt, rules.over), [drawing, settings, rules]);
+  const hints = useMemo(() => { const kept = drawnOf(m, elements ?? []); return saidHints(shownHints(kept, readRules(settings).runPerDsFt, rules.over), kept, drawing); }, [m, elements, drawing, settings, rules]);
   const measured = useMemo(() => (drawing.runs.length ? toMeasurement(drawing, { method: rules.corner }) : undefined), [drawing, rules]);
   const parts = useMemo<PartQty[]>(() => (measured ? countable(computeGutterParts(measured, rules.over).parts) : []), [measured, rules]);
   const spec = useMemo(() => measureSpec(drawing, parts, { rules: rules.over, ...(measured ? { m: measured } : {}) }), [drawing, parts, rules, measured]);

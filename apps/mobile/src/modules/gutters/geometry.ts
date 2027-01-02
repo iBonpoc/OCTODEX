@@ -21,7 +21,7 @@ export interface DrawnRun {
   byPhoto?: true;
   /** its two ends on the plan's photo `p` (the photo's box of 1000): where it stands is worked out from them (`planSide.follow`); `k` — the scale
    *  they were put down at. Rule 16: optional */
-  ph?: { p: string; a: [number, number]; b: [number, number]; k: number };
+  ph?: { p: string; a: [number, number]; b: [number, number]; k: number; /** how high the camera of a Google Earth picture was, inches (planSide.atStorey): kept with the gutter — the picture may go */ h?: number };
   /** auto: from the house centre; the user can flip it */
   houseSide?: "L" | "R";
   /** #4230 Б: the part's ordinal (attrs.seq on the server, canvas/seq.ts): its number and place in the drawing on every phone; none — an old drawing */
