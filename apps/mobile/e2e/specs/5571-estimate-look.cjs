@@ -16,13 +16,8 @@ exports.run = async (h) => {
   const tid = (x) => p.getByTestId(x).locator("visible=true").first();
   const text = async (x) => (await tid(x).innerText()).replace(/\s+/g, " ").trim();
   const saved = async () => (await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)).db.estimates.find((e) => e.id === ID);
-  const until = async (fn, what) => {
-    for (let i = 0; i < 80; i++) {
-      if (await fn()) return;
-      await p.waitForTimeout(100);
-    }
-    throw new Error(`not in time: ${what}`);
-  };
+  /** what is stored of this estimate comes to be so (`test` runs in the page) */
+  const until = (test, what) => p.waitForFunction(([k, id, f]) => new Function("e", `return ${f}`)(JSON.parse(localStorage.getItem(k)).db.estimates.find((e) => e.id === id)), [KEY, ID, test], { timeout: 8000 }).catch(() => { throw new Error(`not in time: ${what}`); });
   await h.go("/today");
   const s = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
   const base = s.db.estimates.find((e) => e.doc && e.customerId && e.propertyId);
@@ -63,13 +58,13 @@ exports.run = async (h) => {
   await tid("est-sec-act-rename-auto-1").click();
   await tid("est-sec-name-auto-1").fill("Roof parts");
   await tid("est-sec-name-auto-1").press("Enter");
-  await until(async () => ((await saved())?.doc.options[0].sections ?? []).some((x) => x.title === "Roof parts"), "the group's new name is saved");
+  await until(`(e.doc.options[0].sections || []).some((x) => x.title === "Roof parts")`, "the group's new name is saved");
   h.expect((await saved()).doc.options[0].lines.length === 4, "every line is there");
 
   // the title: in the estimate while its sheet is still open
   await tid("ue-title").click();
   await tid("ue-title-field").locator("input, textarea").first().fill("New roof and gutters");
-  await until(async () => (await saved())?.title === "New roof and gutters", "the title is saved while it is typed");
+  await until(`e.title === "New roof and gutters"`, "the title is saved while it is typed");
   await tid("est-nt-done").getByRole("button").click();
   h.expect((await text("ue-title")).includes("New roof and gutters"), "the row says it");
   h.expect(!(await saved()).doc.settings.discount, "the emptied discount is saved as none");
