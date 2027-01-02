@@ -4788,7 +4788,7 @@ export const es: Dict = {
   "mod.gutters.pr.samples.other": "{n} artículos con precio de muestra",
   // #4178: «Заменить образцы ценами прайса»
   "mod.gutters.prices.swapN": "Precios del proveedor disponibles para {n} artículos",
-  "mod.gutters.prices.swapHint": "Costo de la lista del {date}; su margen se mantiene.",
+  "mod.gutters.prices.swapHint": "Costo de la lista del {date}, más el impuesto del proveedor; su margen se mantiene.",
   "mod.gutters.prices.swapKept": "{n} sin cambios: su grupo ya tiene su precio.",
   "mod.gutters.prices.swapDo": "Usar precios del proveedor",
   "mod.gutters.prices.swapDone": "Precios del proveedor usados: {n}",
@@ -4848,6 +4848,7 @@ export const es: Dict = {
   "mod.gutters.sup.hint": "Cada grupo de piezas tiene su proveedor: «Pedir materiales» de un trabajo divide los materiales por ellos. Los artículos nuevos del grupo lo reciben enseguida.",
   "mod.gutters.sup.ownN": "con su proveedor: {n}",
   "mod.gutters.sup.set": "{group} → {name}. Artículos: {n}",
+  "mod.gutters.sup.setTaxed": "{group} → {name}. Artículos: {n}. Se sumó el impuesto {pct}% al costo de la lista",
   "mod.gutters.sup.setNew": "{group} → {name}: para los artículos nuevos del grupo",
   "mod.gutters.sup.cleared": "{group}: proveedor quitado. Artículos: {n}",
   "mod.gutters.sup.g.gutter": "Gutters",

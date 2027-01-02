@@ -4,13 +4,22 @@
  * $100 + 8 % = $108 at 30 % → $140.40 became $116.64 / $151.63. Now the picking asks once, only when it matters, and
  * «Да, с налогом» keeps the cost without the tax — the client's price stays.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/cloud/client", () => ({ supabase: {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, Linking: {}, Share: {} }));
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("expo-print", () => ({}));
+vi.mock("expo-sharing", () => ({}));
+vi.mock("@/config/backend", () => ({ WEB_APP_URL: "https://example.test" }));
 import { catalogCost } from "@octo/estimating-engine";
 import type { CatalogItem, Supplier } from "../src/data/types";
 import { catalogUnitPrice } from "../src/features/estimateDoc";
 import { catalogOffer } from "../src/features/estimateRows";
+import gutters from "../src/modules/gutters/module";
+import { costIsNet, moduleDef, registerModule } from "../src/modules/registry";
 import { pickSupplier, supplierTaxAsk } from "../src/features/suppliers";
 
+if (!moduleDef("gutters")) registerModule(gutters);
 const s8: Supplier = { id: "s8", name: "ABC Supply (test)", active: true, taxBps: 800 };
 /** the catalog item «Сохранить в каталог» makes from a line: our cost $108.00 (with the tax), the client's $140.40 */
 const fromLine = (): CatalogItem => {
@@ -29,7 +38,7 @@ describe("unit:supplierTaxAsk — #1835", () => {
   });
   it("asked: $108.00 with the tax (8 %) → $100.00; each answer says the client's price after it", () => {
     const ask = supplierTaxAsk(fromLine(), s8)!;
-    expect(ask).toEqual({ costCents: 10800, taxBps: 800, netCents: 10000, priceWithTax: 14040, priceWithoutTax: 15163, grossCents: 11664, priceNow: 14040 });
+    expect(ask).toEqual({ costCents: 10800, taxBps: 800, netCents: 10000, priceWithTax: 14040, priceWithoutTax: 15163, grossCents: 11664, netPaidCents: 10800, priceNow: 14040 });
   });
   it("«Да, с налогом»: the cost is kept without the tax — the client's price and our cost stay to the cent", () => {
     const it1 = pickSupplier(fromLine(), s8, "withTax");
@@ -59,6 +68,12 @@ describe("unit:supplierTaxAsk — #1835", () => {
     expect(supplierTaxAsk({ ...base, costCents: 0 }, s8)).toBeNull();
     expect(supplierTaxAsk({ ...base, vendorTaxBps: 950 }, s8)).toBeNull();
     expect(supplierTaxAsk({ ...base, kind: "labor" }, s8)).toBeNull();
+  });
+  it("#5482: a cost that is a supplier's list price (a module says so) is never asked about; the sums of the question are what is really paid", () => {
+    expect(supplierTaxAsk(fromLine(), s8, true)).toBeNull();
+    expect(costIsNet({ id: "o", kind: "material", name: "Outlet", unit: "ea", priceCents: 212, costCents: 212, attributes: { part: "outlet", shape: "rect", size: "2x3" } })).toBe(true);
+    expect(costIsNet({ id: "o", kind: "material", name: "Outlet", unit: "ea", priceCents: 220, costCents: 220, attributes: { part: "outlet", shape: "rect", size: "2x3" } })).toBe(false);
+    expect(supplierTaxAsk({ ...fromLine(), costCents: 10009 }, { ...s8, taxBps: 1025 })).toMatchObject({ netCents: 9078, netPaidCents: 10008 });
   });
   it("review #1904 №1: a supplier with no tax before, then one with 8 % — still asked (the tax would double silently)", () => {
     expect(supplierTaxAsk({ ...fromLine(), supplierId: "s0", vendorTaxBps: 0 }, s8)).not.toBeNull();

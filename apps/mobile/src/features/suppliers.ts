@@ -113,7 +113,9 @@ export interface SupplierTaxAsk {
   priceWithTax: number;
   /** «Нет, без налога»: the cost stays; the client's price after it (the tax is added on top) */
   priceWithoutTax: number;
-  /** #5482: what is paid in all by «Нет» — the cost and the tax on top (by «Да» it is the cost as typed) */
+  /** #5482: what is paid in all by «Да» — the cost as typed, give or take a cent of rounding */
+  netPaidCents: number;
+  /** … and by «Нет» — the cost and the tax on top */
   grossCents: number;
   /** the client's price now */
   priceNow: number;
@@ -122,20 +124,22 @@ export interface SupplierTaxAsk {
  * #1835 (the audit's variant Б, 16.11): a material's cost was typed with no supplier — it may already have the supplier's
  * tax in it («Сохранить в каталог» puts the line's cost, which is with the tax). Picking a supplier with a tax would add the
  * tax a second time (100 → 108 → 140.40 became 116.64 / 151.63). So it is asked ONCE, and only when it matters: a material
- * with a cost and no tax on it yet (with or without a supplier before), the supplier's tax above 0. No default: closing the question attaches nothing.
+ * with a cost and no tax on it yet (`net` — a module knows the cost for a supplier's price without the tax: nothing to ask, #5482) (with or without a supplier before), the supplier's tax above 0. No default: closing the question attaches nothing.
  */
-export function supplierTaxAsk(it: CatalogItem, s: Supplier): SupplierTaxAsk | null {
+export function supplierTaxAsk(it: CatalogItem, s: Supplier, net = false): SupplierTaxAsk | null {
+  if (net) return null;
   const tax = s.taxBps ?? 0;
   // a tax already on the item: its cost is clearly without it — nothing to ask. No tax on it — whether it had a supplier
   // (a supplier with no tax, then another with 8 %) or none — the cost may have the tax in it (review #1904 №1)
   if (it.kind !== "material" || !(it.costCents && it.costCents > 0) || tax <= 0 || (it.vendorTaxBps ?? 0) > 0) return null;
   const markup = it.markupBps ?? 0;
-  const net = costWithoutTax(it.costCents, tax);
+  const netCents = costWithoutTax(it.costCents, tax);
   return {
     costCents: it.costCents,
     taxBps: tax,
-    netCents: net,
-    priceWithTax: catalogPrice(net, tax, markup),
+    netCents,
+    netPaidCents: catalogPrice(netCents, tax, 0),
+    priceWithTax: catalogPrice(netCents, tax, markup),
     priceWithoutTax: catalogPrice(it.costCents, tax, markup),
     grossCents: catalogPrice(it.costCents, tax, 0),
     priceNow: catalogPrice(it.costCents, it.vendorTaxBps ?? 0, markup),

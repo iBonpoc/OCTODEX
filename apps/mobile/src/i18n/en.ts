@@ -4788,7 +4788,7 @@ export const en: Dict = {
   "mod.gutters.pr.samples.other": "{n} items have a sample price",
   // #4178: «Заменить образцы ценами прайса»
   "mod.gutters.prices.swapN": "Supplier prices available for {n} items",
-  "mod.gutters.prices.swapHint": "Cost from the price list of {date}; your markup stays.",
+  "mod.gutters.prices.swapHint": "Cost from the price list of {date}, supplier tax on top; your markup stays.",
   "mod.gutters.prices.swapKept": "{n} left as is — their group already has your price.",
   "mod.gutters.prices.swapDo": "Use supplier prices",
   "mod.gutters.prices.swapDone": "Supplier prices used: {n}",
@@ -4848,6 +4848,7 @@ export const en: Dict = {
   "mod.gutters.sup.hint": "Each group of parts has its own supplier: «Order materials» on a job splits the materials by them. New items of the group get it at once.",
   "mod.gutters.sup.ownN": "own supplier: {n}",
   "mod.gutters.sup.set": "{group} → {name}. Items: {n}",
+  "mod.gutters.sup.setTaxed": "{group} → {name}. Items: {n}. Tax {pct}% added to price list costs",
   "mod.gutters.sup.setNew": "{group} → {name}: for the group's new items",
   "mod.gutters.sup.cleared": "{group}: supplier removed. Items: {n}",
   "mod.gutters.sup.g.gutter": "Gutters",

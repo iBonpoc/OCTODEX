@@ -147,7 +147,7 @@ export interface FounderSwaps {
   groups: { itemId: string; price: GroupPriceInput }[];
   /** how many items get the list's cost (a group counts every item of it) */
   n: number;
-  /** samples skipped: their price group has a company price */
+  /** samples skipped: their price group has a company price, or suppliers with different taxes */
   kept: number;
 }
 
@@ -170,7 +170,8 @@ export function founderSwaps(catalog: readonly CatalogItem[], rateOf: (it: Catal
     if (seen.has(g)) continue;
     seen.add(g);
     const members = catalog.filter((c) => priceGroupOf(c) === g);
-    if (members.every((c) => c.placeholder)) {
+    // colours at suppliers with different taxes cannot have one price (as `transitionGroups`): each is priced on its card
+    if (members.every((c) => c.placeholder) && new Set(members.map((c) => rateOf(c) ?? STANDARD_TAX_BPS)).size === 1) {
       out.groups.push({ itemId: it.id, price });
       out.n += members.length;
     } else out.kept += members.filter((c) => c.placeholder).length;

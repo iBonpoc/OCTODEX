@@ -28,8 +28,8 @@ export function SupplierTaxAsk({ ask, supplier, unit, visible, onClose, onExited
               title={t("sup.taxAsk.with")}
               subtitle={
                 ask.priceWithTax === ask.priceNow
-                  ? t("sup.taxAsk.withHint", { net: money(ask.netCents), cost: money(ask.costCents), price: per(ask.priceWithTax) })
-                  : t("sup.taxAsk.withHintCent", { net: money(ask.netCents), cost: money(ask.costCents), price: per(ask.priceWithTax), from: per(ask.priceNow) })
+                  ? t("sup.taxAsk.withHint", { net: money(ask.netCents), cost: money(ask.netPaidCents), price: per(ask.priceWithTax) })
+                  : t("sup.taxAsk.withHintCent", { net: money(ask.netCents), cost: money(ask.netPaidCents), price: per(ask.priceWithTax), from: per(ask.priceNow) })
               }
               onPress={() => onAnswer("withTax")}
               lines={2}

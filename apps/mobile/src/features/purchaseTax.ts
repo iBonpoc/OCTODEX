@@ -10,7 +10,7 @@ export const STANDARD_TAX_BPS = bpsFromPpm(DEFAULT_TAX_PPM);
 
 /**
  * The tax a material takes with its FIRST cost; undefined — nothing to put: it has a tax or a cost already (typed by hand — not ours to change), or
- * its supplier is not on this phone (the server puts his rate itself and refuses another one).
+ * its supplier is not on this phone (sales with our costs): his rate is not known here, and the server refuses another one.
  */
 export function firstPurchaseTax(it: Pick<CatalogItem, "kind" | "costCents" | "vendorTaxBps" | "supplierId">, supplier: Pick<Supplier, "taxBps"> | undefined): number | undefined {
   if (it.kind !== "material" || it.costCents != null || it.vendorTaxBps != null || (it.supplierId && !supplier)) return undefined;

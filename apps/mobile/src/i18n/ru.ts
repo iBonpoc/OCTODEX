@@ -4788,7 +4788,7 @@ export const ru = {
   "mod.gutters.pr.samples.other": "У {n} позиции цена-образец",
   // #4178: «Заменить образцы ценами прайса»
   "mod.gutters.prices.swapN": "Можно взять цены из прайса поставщика: {n}",
-  "mod.gutters.prices.swapHint": "Себестоимость — из прайса от {date}, ваша наценка остаётся.",
+  "mod.gutters.prices.swapHint": "Закупка — из прайса от {date}, сверху налог поставщика; ваша наценка остаётся.",
   "mod.gutters.prices.swapKept": "Не меняем {n} — в их группе уже есть ваша цена.",
   "mod.gutters.prices.swapDo": "Взять цены из прайса",
   "mod.gutters.prices.swapDone": "Цены взяты из прайса: {n}",
@@ -4848,6 +4848,7 @@ export const ru = {
   "mod.gutters.sup.hint": "У каждой группы деталей — свой поставщик: «Заказ поставщику» из работы делит материалы по ним. Новые позиции группы получают его сразу.",
   "mod.gutters.sup.ownN": "со своим поставщиком: {n}",
   "mod.gutters.sup.set": "{group} → {name}. Позиций: {n}",
+  "mod.gutters.sup.setTaxed": "{group} → {name}. Позиций: {n}. К закупке из прайса добавлен налог {pct} %",
   "mod.gutters.sup.setNew": "{group} → {name}: новым позициям группы",
   "mod.gutters.sup.cleared": "{group}: поставщик снят. Позиций: {n}",
   "mod.gutters.sup.g.gutter": "Gutters",

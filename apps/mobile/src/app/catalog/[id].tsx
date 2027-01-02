@@ -27,6 +27,7 @@ import { Banner } from "@/ui/banner";
 import { Card, Divider, Empty, FieldGroup, RowView, Screen } from "@/ui/surfaces";
 import { canSeeSuppliers, historyOf, pickSupplier, supplierOf, supplierTaxAsk, type SupplierTaxAsk as SupplierTaxAskData } from "@/features/suppliers";
 import { firstPurchaseTax } from "@/features/purchaseTax";
+import { costIsNet } from "@/modules/registry";
 import { SupplierTaxAsk } from "@/features/SupplierTaxAsk";
 import { useHeldSheet } from "@/ui/heldSheet";
 import { CostHistory, SupplierPicker } from "@/features/SupplierParts";
@@ -113,8 +114,10 @@ export default function CatalogItemScreen() {
   const badUrl = it.productUrl?.trim() ? !normalizeProductUrl(it.productUrl).ok : false;
   const [more, setMore] = useState(false);
   const sup = supplierOf(store.db, it.supplierId);
-  /** #5482: a material with no cost saved yet has the supplier's tax, else the standard one, until another is typed */
-  const firstTax = isMat ? firstPurchaseTax({ ...it, costCents: found?.costCents }, sup) : undefined;
+  /** #5482: a material with no cost when the card opened has the supplier's tax, else the standard one, until another is typed. Remembered: after
+   *  «Сохранить» the stored item has a cost, and a second press must not take the tax off */
+  const [firstCost] = useState(() => found?.costCents == null);
+  const firstTax = isMat && firstCost ? firstPurchaseTax({ ...it, costCents: undefined }, sup) : undefined;
   const taxed: CatalogItem = firstTax === undefined ? it : { ...it, vendorTaxBps: firstTax };
   const taxBps = taxed.vendorTaxBps ?? 0;
   /** the item as the card counts it: «as the company» carries the company's number */
@@ -481,7 +484,7 @@ export default function CatalogItemScreen() {
         onPick={(s) => {
           setPickSup(false);
           // the question when the cost may already have the supplier's tax in it (#1835); else picked at once
-          const ask = s ? supplierTaxAsk(taxed, s) : null;
+          const ask = s ? supplierTaxAsk(taxed, s, costIsNet(taxed)) : null;
           // the question opens once the picker has left (review #1904 №4: never two sheets at once)
           if (s && ask) return void (afterSupPick.current = () => setTaxFor({ s, ask }));
           resetPrice();
@@ -489,7 +492,7 @@ export default function CatalogItemScreen() {
         }}
         onCreated={(s) => {
           beforeNew.current = it;
-          const ask = supplierTaxAsk(taxed, s);
+          const ask = supplierTaxAsk(taxed, s, costIsNet(taxed));
           if (ask) return void setTaxFor({ s, ask });
           resetPrice();
           setIt((x) => ({ ...pickSupplier(x, s), placeholder: false }));

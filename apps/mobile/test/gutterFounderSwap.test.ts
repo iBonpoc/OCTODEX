@@ -35,6 +35,10 @@ describe("#4178: founderSwaps", () => {
     const r = founderSwaps([item("a", { supplierId: "s8" })], (it) => (it.supplierId === "s8" ? 800 : undefined));
     expect(r.items[0]).toMatchObject({ costCents: 168, vendorTaxBps: 800, priceCents: 181 }); // $1.8144
   });
+  it("#5482 ДАНО цвета у поставщиков с разным налогом; КОГДА замена; ТОГДА группа пропущена: одной цены у неё быть не может", () => {
+    const r = founderSwaps([item("w", {}, { ...gutter, color: "white", priceGroup: "g1" }), item("b", { supplierId: "s8" }, { ...gutter, color: "brown", priceGroup: "g1" })], (it) => (it.supplierId ? 800 : undefined));
+    expect(r).toEqual({ items: [], groups: [], n: 0, kept: 2 });
+  });
   it("С4 ДАНО в группе есть позиция с ценой компании; КОГДА замена; ТОГДА группа пропущена, образцы её посчитаны в kept", () => {
     const r = founderSwaps([item("w", {}, { ...gutter, color: "white", priceGroup: "g1" }), item("b", { placeholder: false, priceCents: 500 }, { ...gutter, color: "brown", priceGroup: "g1" })]);
     expect(r).toEqual({ items: [], groups: [], n: 0, kept: 1 });
