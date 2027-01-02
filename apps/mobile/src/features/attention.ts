@@ -10,6 +10,7 @@ import { contractStatement, invoiceOwes } from "@octo/estimating-engine";
 import { daysOverdue, daysSince, isOverdue, minutesSince, visitContext } from "@/data/selectors";
 import type { CancelledVisit, DB, ID, Role, Task } from "@/data/types";
 import { canSeeLead, isBackFromSnooze, leadTurn } from "./leads";
+import { leadDocWhy, leadNow } from "./lead/leadNow";
 import { leadSettingsOf } from "./leadSettings";
 import { canCountersign } from "./estimateSign";
 import { canPlan, inspectionsNoEstimate, liveAssignees, dayDiffIn, isOpenVisit, lateToday, unassignedSoon, visitWho } from "./schedule";
@@ -210,6 +211,8 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
   const out: AttentionItem[] = [];
   /** leads whose estimate has its own «без ответа» card (#2802: one card for the pair lead + estimate) */
   const pairedLeads = new Set<string>();
+  /** #5632: leads whose step is not «remind» about what went out (a new estimate to send): the card of that step, never the old estimate's */
+  const insteadOfRemind = new Map<string, AttentionItem>();
   // a money change the server refused (the store's list — the signed-in person's own): first, the phone showed it as done
   for (const r of extra.rejected ?? []) {
     // #5505: who changed the estimate, as far as it is known
@@ -281,10 +284,22 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
       });
     } else if (turn.kind === "wait" && turn.action !== "none" && !clientSignedLead.has(l.id)) {
       const lost = turn.action === "lostOrWait";
-      out.push({
-        id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label: lost ? "att.leadLostOrWait" : "att.leadRemind", params: { d: turn.days, name: l.name },
-        chip: "att.noReplyDays", status: turn.status, score: (lost ? 640 : 620) + turn.days,
-      });
+      // #5632: the words of the card's own bar — the same step about the same estimate
+      const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
+      const why = leadDocWhy(x, turn);
+      const todo = !lost && x.step === "module" ? x.modStep?.reasonKey : undefined;
+      const item: AttentionItem = {
+        id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name,
+        label: lost ? "att.leadLostOrWait" : (todo ?? why?.att ?? "att.leadRemind"), params: { d: turn.days, name: l.name, ...(lost || todo ? {} : why?.params) },
+        chip: lost ? "att.noReplyDays" : todo ? "c5632.chip.estimate" : (why?.chip ?? "att.noReplyDays"), status: turn.status, score: (lost ? 640 : 620) + turn.days,
+      };
+      if (!lost && (x.step === "send" || todo)) insteadOfRemind.set(l.id, item);
+      out.push(item);
+    } else if (turn.kind === "wait" && !clientSignedLead.has(l.id)) {
+      // not due yet, but the old estimate may have its own card: it must not say «remind» over a new one
+      const x = leadNow(db, l, turn, { role, mode: extra.mode ?? "demo", me: db.me }, now);
+      const why = x.step === "send" ? leadDocWhy(x, turn) : undefined;
+      if (why) insteadOfRemind.set(l.id, { id: `idle-${l.id}`, kind: "leadIdle", refId: l.id, name: l.name, label: why.att, params: { d: turn.days, name: l.name, ...why.params }, chip: why.chip, status: "warn", score: 620 + turn.days });
     } else if (turn.kind === "noStep") {
       out.push({ id: `nostep-${l.id}`, kind: "leadNoStep", refId: l.id, name: l.name, label: "att.leadNoStep", params: { name: l.name }, chip: "lead.noNextStepShort", status: "warn", score: 610 });
     }
@@ -466,6 +481,11 @@ export function buildAttention(db: DB, role: Role = "director", now: number = Da
     // and the sign in the lists (listSigns.estimateSigns), counted from the last reminder of THIS estimate, else from the send
     const sign = estimateSigns({ ...e, sentAt }, now, estimateWaitOf(db, { id: e.id, sentAt }, st))[0];
     if (!sign) continue;
+    const instead = e.leadId ? insteadOfRemind.get(e.leadId) : undefined;
+    if (instead) {
+      if (!out.includes(instead)) out.push(instead);
+      continue;
+    }
     const d = sign.params?.d ?? 0;
     const c = db.customers.find((x) => x.id === e.customerId);
     // one card for the pair lead + estimate: the estimate's (it has the sum and «Напомнить»); the lead's «напомнить» goes

@@ -47,7 +47,7 @@ const KIND_WORD: Partial<Record<AttentionItem["kind"], DictKey>> = {
 
 export function useHomeQueue(items: AttentionItem[]) {
   const { db, role } = useStore();
-  const { t, moneyWhole } = useI18n();
+  const { t, day, moneyWhole } = useI18n();
   const { verb, sheets } = useAttentionVerbs();
   // my own late visit: «В пути», never «call the client» over my own step (#4894)
   const mineLate = items.find((x) => x.kind === "late" && db.visits.some((v) => v.id === x.refId && v.step === "scheduled" && isAssigned(v, db.me)));
@@ -56,9 +56,9 @@ export function useHomeQueue(items: AttentionItem[]) {
   const view = (it: AttentionItem) => {
     const s = subjectOf(db, it);
     const person = (s.customerId ? db.customers.find((c) => c.id === s.customerId)?.name : undefined) ?? (s.leadId ? db.leads.find((l) => l.id === s.leadId)?.name : undefined);
-    const reason = t(it.label, waitParams(it.params, t));
+    const reason = t(it.label, waitParams(it.params, t, day));
     const name = person ?? (it.name || reason);
-    const chip = it.kind === "unassigned" && it.label === "att.unassigned" ? t("proto.home.noTech") : t(it.chip, waitParams(it.params, t));
+    const chip = it.kind === "unassigned" && it.label === "att.unassigned" ? t("proto.home.noTech") : t(it.chip, waitParams(it.params, t, day));
     const visit = it.kind === "late" ? db.visits.find((v) => v.id === it.refId) : undefined;
     // «late»: the item's `name` is the tech — the card is the client's, the tech stands in the reason
     // a refused change has no person: its reason is the title, the line under it says what to do
@@ -105,6 +105,7 @@ export function useHomeQueue(items: AttentionItem[]) {
     status: { status: urgency(x.it) ?? x.it.status, label: x.chip },
     name: x.name,
     line: x.line,
+    ...(x.it.label.startsWith("c5632.") ? { lineLines: 2 as const } : {}),
     a11y: [x.kind, x.name, x.chip].join(", "),
     onPress: x.open,
     main: { label: x.step.label, onPress: x.step.onPress, a11y: `${x.step.label} ${x.name}`, testID: "home-main-verb" },

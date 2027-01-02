@@ -159,14 +159,14 @@ export default function Triage() {
             <T v="caption" tone="mut" tabular>
               {t("triage.of", { i: 1, n: all.length })}
             </T>
-            <StatusChip status={cur.status} label={t(cur.chip, waitParams(cur.params, t))} />
+            <StatusChip status={cur.status} label={t(cur.chip, waitParams(cur.params, t, day))} />
           </RowView>
           {/* a reason with no client or lead (a refused money change): its own words as the title */}
           <View testID={`triage-top-${cur.id}`}>
-            <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t))}</T>
+            <T v="title">{cur.name || t(cur.label, waitParams(cur.params, t, day))}</T>
           </View>
           <T v="body" tone="mut">
-            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
+            {cur.name ? withoutName(t(cur.label, waitParams(cur.params, t, day)), cur.name) : cur.kind === "rejected" ? `${t(resave.button ? "client.rej.changedMeanwhileWhyResave" : (cur.hint ?? "sync.rejected.hint"))}${cur.hintUntil != null ? ` ${t("est.rej.choice.keepUntil", { date: day(new Date(cur.hintUntil).toISOString()) })}` : ""}` : ""}
           </T>
           {cur.kind === "priceRecalc" ? (
             <T v="body" tone="mut">

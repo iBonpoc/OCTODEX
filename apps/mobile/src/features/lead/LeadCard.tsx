@@ -61,6 +61,8 @@ import { mapsUrl, type ContactAction, type OS } from "@/ui/listCardLayout";
 import { ObjectFold } from "@/features/objectFold/ObjectFold";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardBar } from "@/ui/actionBar";
+import { waitParams } from "@/features/shortTime";
+import { leadDocWhy, leadNow } from "./leadNow";
 import { useFooterShown } from "@/ui/surfaces";
 import { leadMainWithStep, routeAction } from "@/features/card/mainAction";
 import { mainLabel, visitTodayOf } from "@/features/card/barStep";
@@ -252,10 +254,9 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   };
   // #5142: the reminder goes through the same window as a reply — nothing is marked until the SMS / mail opened
   const remind = () => setSheet("remind");
-  // #4473: the estimate's own steps — the module's («Сделать / Обновить смету» from its thing) for whom may make one here, then the
-  // lead's newest draft to send («Отправить смету», its send sheet — as the client's card) for whom may send
-  const modStep = mayMakeEstimate ? moduleLeadStep(db, l.id) : null;
-  const { draft, other: draftOther } = canSeeClientLink(role) ? leadDraftOf(db, l, (e) => !e.moneyHidden && canSeeClientLinkOf(db, role, e)) : { draft: undefined, other: false };
+  // #5632: the facts of the step — one rule with «Требует действия» (features/lead/leadNow)
+  const ladder = leadNow(db, l, turn, who);
+  const { modStep, draft } = ladder;
   // #4810 part 2: ONE source of the bar's step — `leadMainWithStep` (features/card/mainAction): the turn's ladder of 16.12 + the template's table
   const todayVisit = visitTodayOf(visits, { me: db.me, members: db.members, now: Date.now(), tz: companyTz(db.company), lateAfterMin: lateAfterOf(db) });
   const wonJob = l.status === "won" ? db.jobs.find((j) => !!j.estimateId && estimates.some((e) => e.id === j.estimateId)) : undefined;
@@ -272,18 +273,15 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     canRemind: mayMakeEstimate,
     lead: l,
     turn,
-    servable,
-    ...(modStep ? { module: modStep.kind } : {}),
-    draft: !!draft,
-    draftEmpty: !!draft && draft.totalCents <= 0,
-    draftOther,
-    lostReason: !!l.lostReason,
+    ...ladder.facts,
   });
   const step = res.step;
   const main0 = res.action;
   // the reason a lead was lost, in words; a reason the dictionary does not know (an older / foreign value) is «Другое», never a raw key
   const lostWhy = (x: Lead): string => (x.lostReason === "other" && x.lostReasonText ? x.lostReasonText : (`lead.reason.${x.lostReason}` in ru ? t(`lead.reason.${x.lostReason}` as DictKey) : t("lead.reason.other")));
+  const docWhy = leadDocWhy(ladder, turn);
   const reasonOf = (s: LeadStep): string | undefined => {
+    if (docWhy && s === ladder.step) return t(docWhy.key, waitParams(docWhy.params, t, day));
     switch (s) {
       case "reply":
         // #4530: the client called and nobody took it — say how many times, the step is to call back
@@ -304,7 +302,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
         return modStep?.reasonKey ? t(modStep.reasonKey) : undefined;
       case "send":
         // #4493: the draft's sum beside its number — what goes to the client (rule 31: whole dollars on a step)
-        return draft ? t("lead.next.sendWhy", { n: (draftOther && draft.number && [draft.number, db.properties.find((p) => p.id === draft.propertyId)?.address].filter(Boolean).join(" · ")) || draft.number || draft.title || "", sum: moneyWhole(draft.totalCents) }) : undefined;
+        return draft ? t("lead.next.sendWhy", { n: ladder.draftName, sum: moneyWhole(draft.totalCents) }) : undefined;
       case "tasks":
         return turn.kind === "step" ? [turn.title, turn.dueAt ? `${day(turn.dueAt)} ${time(turn.dueAt)}` : undefined].filter(Boolean).join(" · ") || undefined : undefined;
       case "unsnooze":
@@ -512,6 +510,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
     <CardBar
       testID="lead-bar"
       hint={barHint}
+      hintLines={docWhy ? 2 : 1}
       side={[
         tel
           ? { icon: "phone", label: t("card.bar.call"), onPress: call, accessibilityLabel: t("card.bar.callWho", { name: l.name }), testID: "lead-call" }
@@ -529,7 +528,7 @@ export function LeadObject({ l, section, onSection, back, frame }: { l: Lead; se
   const sheets = (
     <>
       {enRoute.sheet}
-      <ReplySheet leadId={sheet === "reply" || sheet === "remind" ? l.id : null} remind={sheet === "remind" ? estimates.find((x) => x.status === "sent")?.title ?? "" : undefined} onClose={() => setSheet(null)} />
+      <ReplySheet leadId={sheet === "reply" || sheet === "remind" ? l.id : null} remind={sheet === "remind" ? ladder.sent?.title ?? "" : undefined} onClose={() => setSheet(null)} />
       <CallResultSheet key={`call-${openCall}`} l={l} visible={sheet === "call"} onClose={() => setSheet(null)} onAnswered={() => (isOpenLead(l) ? setSheet("next") : undefined)} />
       <NextStepSheet office={office} l={l} visible={sheet === "next"} onClose={() => setSheet(null)} onBook={() => void withClient("book")} onEstimate={makeEstimate} onCloseLead={() => setSheet("close")} />
       <BookSheet key={`book-${openBook}`} l={l} visible={sheet === "book"} onClose={() => setSheet(null)} answer={answer} unsure={unsure} hidden={match.pending} />
