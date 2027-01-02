@@ -16,6 +16,7 @@ import { dec, jobLineQty, lineTotal, wholeFt, type CustomLine, type LineSource a
 import type { CatalogItem, CostHistoryEntry } from "@/data/types";
 import { catalogUnitCost, catalogUnitPrice } from "@/features/estimateDoc";
 import { bandKeyOf, findPriced, madeUpCost, matchKey, partCost, pricedWork, priceFromOtherDegree, pricedByColour, VARIANT_ATTR } from "./prices";
+import { colourOf, underColours, type ColourRules, type Colours } from "./colourLines";
 import { uuidV5 } from "./uuid5";
 import { wholeFeet } from "./settings";
 import { countable, OPEN_COLOR, openInPart, openInSize } from "./canvas/undecided";
@@ -259,6 +260,8 @@ export interface DrawingCount {
   open: readonly string[];
   /** key → quantity of the drawing without these gutters (their downspouts go with them) and downspouts; [] — the whole drawing */
   without: (ids: readonly string[]) => ReadonlyMap<string, string>;
+  /** the chosen colour of each gutter and downspout (#5624) */
+  colours?: Colours;
 }
 /** a line of the estimate a person deleted (or wrote) while its choice was open: its key then and the drawing's lines it was of */
 export interface Pin { k: string; e: string[]; /** the line itself (its id, a line of these alone, the part's own line): an older build that rewrites the line's source keeps none of it */ i?: string; o?: true; w?: true }
@@ -266,7 +269,7 @@ export interface Pin { k: string; e: string[]; /** the line itself (its id, a li
 export interface HandQty { c: string; e: string[]; q: string; /** the plain part of this key is in the line too */ k?: string }
 /** what the estimate remembers besides its lines (the module's section, `deletedLines.ts`): the parts a person deleted (#536) and, of the lines
  *  that waited for a choice, the deleted ones and the hand quantities */
-export interface LotMemo { is: (key: string) => boolean; gone: readonly Pin[]; hq: readonly HandQty[] }
+export interface LotMemo { is: (key: string) => boolean; gone: readonly Pin[]; hq: readonly HandQty[]; /** the colours the gutters and downspouts were counted in (#5624); none — not known */ colours?: Colours }
 const NO_MEMO: LotMemo = { is: () => false, gone: [], hq: [] };
 
 /** what an answer changes in a key: the rest of it says which part of the job the line is */
@@ -282,13 +285,13 @@ export const kindOfKey = (key: string) => {
 };
 /** what a hand quantity is of: these lines of the drawing as this part of the job — with the rest of its key (`plain`), of that key alone */
 const compOf = (key: string, els: readonly string[], plain: boolean) => `${plain && !openKey(key) ? key : stableOf(key)}#${[...els].sort().join(",")}`;
-const elsOf = (l: { source: LineSource }): string[] => (Array.isArray(l.source.els) ? l.source.els.filter((x): x is string => typeof x === "string") : []);
+export const elsOf = (l: { source: LineSource }): string[] => (Array.isArray(l.source.els) ? l.source.els.filter((x): x is string => typeof x === "string") : []);
 
 /** the person's decisions a line carries — they go with its gutters wherever an answer takes them; two lines of one part with the same
  *  decisions are one line, with different ones they stay apart (never joined silently: an extra and an obligatory one, two hand prices) */
-interface Sig { o: boolean; /** hidden from the client at $0 (#5571): never joined with a line he sees — its price would bill the hidden part, or it would give the seen one for free */ h: boolean; p: number | null; n: string | null; d: string | null; /** the expense the person put here (#5590), whole: never joined with a line of the list, nor with another expense */ x: string | null }
-const PLAIN_SIG: Sig = { o: false, h: false, p: null, n: null, d: null, x: null };
-const sigText = (s: Sig) => JSON.stringify([s.o, s.h, s.p, s.n, s.d, s.x]);
+interface Sig { o: boolean; /** hidden from the client at $0 (#5571): never joined with a line he sees — its price would bill the hidden part, or it would give the seen one for free */ h: boolean; p: number | null; n: string | null; d: string | null; /** the expense the person put here (#5590), whole: never joined with a line of the list, nor with another expense */ x: string | null; /** an extra the client took (it is in the sum), and another unit than the module's (#5624) */ s: boolean; u: string | null }
+const PLAIN_SIG: Sig = { o: false, h: false, p: null, n: null, d: null, x: null, s: false, u: null };
+const sigText = (s: Sig) => JSON.stringify([s.o, s.h, s.p, s.n, s.d, s.x, s.s, s.u]);
 function sigOf(l: Ours): Sig {
   const ch = handChanges(l);
   const by = l.source.by;
@@ -300,6 +303,8 @@ function sigOf(l: Ours): Sig {
     n: ch.name || (typeof by?.n === "string" && by.n === l.name) ? l.name : null,
     d: ch.desc ? l.description ?? "" : null,
     x: isPut(l) ? JSON.stringify([l.catalogItemId, l.unitPriceCents, l.unitCostCents ?? null, l.name, l.description ?? ""]) : null,
+    s: !!l.optional && !!l.selected,
+    u: l.source.unit !== undefined && l.unit !== l.source.unit ? l.unit : null,
   };
 }
 
@@ -358,6 +363,33 @@ export function keptFree<L extends CustomLine | ModuleLine>(l: L): L {
 /** the namespace of the ids of the parts a line is divided into (two phones that answer the same make the same line) — fixed, never change it */
 const PART_NS = "6d0c1f5e-52a7-5b1c-9c55-0a4f2e8b7d31";
 
+/** #5624: how a line is put under the word of another colour (`underColours`): what a person wrote stays. `taken` — every id of the option */
+function colourRules(mine: ColourRules["mine"], catalog: readonly CatalogItem[], taken: ReadonlySet<string>): ColourRules {
+  const ids = new Set(taken);
+  return {
+    mine,
+    alike: (a, b) => sigText(sigOf(a)) === sigText(sigOf(b)),
+    partId: (l, key) => {
+      for (let i = 0; ; i++) {
+        const id = uuidV5(PART_NS, `${l.id}:${key}${i ? `:${i}` : ""}`);
+        if (!ids.has(id)) return ids.add(id), id;
+      }
+    },
+    under: (l, n) => {
+      const { keepName: _k, variant: _v, ...src } = l.source;
+      const key = n.source.key;
+      if (isPut(l)) return { ...l, source: { ...src, key } };
+      const was = catalog.find((c) => c.id === l.catalogItemId), it = was && (resolveMerged(catalog, was)?.item ?? was);
+      // a list of before has an item a colour: the item is the new colour's, and its price, if it is another, never takes the line's place — from now on
+      // that one stands as a typed price
+      const colour = was?.attributes?.[VARIANT_ATTR]?.trim().toLowerCase();
+      const item = colour && colour === colourOf(l.source.key)?.toLowerCase() && n.catalogItemId ? { catalogItemId: n.catalogItemId } : {};
+      const other = l.unitPriceCents > 0 && l.unitPriceCents === l.source.priceCents && n.unitPriceCents !== l.unitPriceCents && l.catalogItemId !== n.catalogItemId && !(it && (it.id === n.catalogItemId || catalogUnitPrice(it) === n.unitPriceCents));
+      return { ...l, ...item, name: l.name === l.source.name ? n.name : l.name, source: { ...src, key, name: n.source.name, ...(n.source.variant ? { variant: n.source.variant } : {}), ...(other ? { priceCents: n.unitPriceCents } : {}) } };
+    },
+  };
+}
+
 export interface Settled {
   /** an old line's id → what stands in its place (itself, its parts, or nothing); not there — not this count's */
   lines: Map<string, Ours[]>;
@@ -395,8 +427,10 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const now = new Map(next.map((l) => [l.source.key, l]));
   // a second line of one part is the person's own (a copy): never counted, never removed
   const first = new Set<string>();
-  const partOf = (l: Ours) => `${l.source.key}#${l.source.only ? 1 : 0}#${elsOf(l).sort().join(",")}`;
-  const live = old.filter((l) => !l.source.gone && !first.has(partOf(l)) && !!first.add(partOf(l)));
+  // (the part's own line is one, whatever gutters have joined it since; and a copy of a line of some gutters is one still when they have joined another, #5624)
+  const partOf = (l: Ours) => `${l.source.key}#${l.source.only ? `1#${elsOf(l).sort().join(",")}` : 0}`;
+  const joined = (l: Ours) => !!l.source.only && elsOf(l).length > 0 && old.some((x) => x !== l && !x.source.gone && x.source.key === l.source.key && (!x.source.only || elsOf(x).length > elsOf(l).length) && elsOf(l).every((e) => elsOf(x).includes(e)));
+  const live = old.filter((l) => !l.source.gone && !joined(l) && !first.has(partOf(l)) && !!first.add(partOf(l)));
   /** who holds the drawing's lines: the estimate's lines (`row`) and the ones a person deleted */
   interface Holder { id: string; key: string; els: Set<string>; row?: Ours }
   const holders: Holder[] = [];
@@ -780,8 +814,11 @@ export function resyncLines(old: readonly ModuleLine[], next: readonly ModuleLin
  *  `d` — the drawing (#5314): without it the lines that waited are not counted (as any line of a part gone from the measurement) */
 export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[], other: (l: ModuleLine) => boolean = () => false, catalog: readonly CatalogItem[] = [], del?: LotMemo, d?: DrawingCount, history: readonly CostHistoryEntry[] = []): { lines: ModuleLine[]; recounted: Recounted[]; dropped: Set<string>; gone: Pin[]; hq: HandQty[]; cut: { key: string; qty: string }[] } {
   // #5314: the lines that waited for a choice first — counted anew from the drawing (`settleLots`); the rest of the update leaves their parts alone
-  const settled = settleLots(was.filter((l): l is Ours => isOurs(l) && !other(l)), all.filter(isOurs), d, catalog, del, was.map((l) => l.id), false, history);
-  const old = was;
+  // …and before them, the lines whose gutters are of another colour now: under that word, as they are (#5624)
+  const ofMine = (l: ModuleLine): l is Ours => isOurs(l) && !other(l);
+  const now = underColours(was, all.filter(isOurs), d, del ?? NO_MEMO, colourRules(ofMine, catalog, new Set([...was, ...all].map((l) => l.id))));
+  const old = now?.lines ?? was;
+  const settled = settleLots(old.filter(ofMine), all.filter(isOurs), d, catalog, now ? { ...(del ?? NO_MEMO), ...now } : del, old.map((l) => l.id), false, history);
   const dropped = new Set(settled.dropped);
   const cut = [...settled.cut];
   const extra = new Map(settled.extra.map((l) => [l.source.key, l]));

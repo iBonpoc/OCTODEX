@@ -12,7 +12,7 @@ import { memberName } from "@/features/team";
 import { ActionRow } from "@/ui/multiValueField";
 
 /** Notes on a lead / client / property / job: "team" (everyone) or "only me" (author). Pinned first. */
-export function NotesBlock({ subjectType, subjectId, extraSubjects = [], composerOnly }: { subjectType: NoteSubject; subjectId: string; extraSubjects?: { type: NoteSubject; id: string }[]; /** #5381 (the lead «История»): the field alone — the notes stand in the feed under it by days */ composerOnly?: boolean }) {
+export function NotesBlock({ subjectType, subjectId, extraSubjects = [], composerOnly, autoFocus }: { subjectType: NoteSubject; subjectId: string; extraSubjects?: { type: NoteSubject; id: string }[]; /** #5381 (the lead «История»): the field alone — the notes stand in the feed under it by days */ composerOnly?: boolean; /** «＋ → Заметка»: ready to type in */ autoFocus?: boolean }) {
   const store = useStore();
   const { db } = store;
   const { t, day, time } = useI18n();
@@ -37,20 +37,20 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [], compose
     setBody("");
     toast.show(store.online ? t("notes.added") : t("offline.queued"), undo);
   };
+  const hint = subjectType === "property" || subjectType === "job" || subjectType === "customer" ? <T v="caption" tone="mut">{t("notes.accessHint")}</T> : null;
   return (
     <View style={{ gap: space[2] }}>
       {composerOnly ? null : <SectionTitle title={t("notes.title")} right={notes.length ? <T v="caption" tone="mut">{notes.length}</T> : undefined} />}
       {/* #3072 (crm review): the composer over the notes, as Jobber / HCP «Add note» — not under the whole feed */}
       {/* a composer, as a message (founder 21.11, #2350: «две кнопки рядом — не нравится… более компактное»): one field; inside it
           on the right «Кто видит» (eye — the team, lock — only me; a menu) and «Добавить» (send); the default stays «team» */}
-      {subjectType === "property" || subjectType === "job" || subjectType === "customer" ? (
-        <T v="caption" tone="mut">{t("notes.accessHint")}</T>
-      ) : null}
+      {composerOnly ? null : hint}
       <View ref={composer} collapsable={false}>
         <TextField
           testID="note-composer"
           type="note"
           rows={1}
+          autoFocus={autoFocus}
           value={body}
           onChangeText={setBody}
           placeholder={composerOnly ? t("s5381.notePh") : t("notes.placeholder")}
@@ -67,6 +67,8 @@ export function NotesBlock({ subjectType, subjectId, extraSubjects = [], compose
           ]}
         />
       </View>
+      {/* #5639: over a feed the field is the first thing, its hint under it */}
+      {composerOnly ? hint : null}
       {(composerOnly ? [] : all ? notes : notes.filter((n, i) => n.pinned || i < notes.filter((x) => x.pinned).length + 3)).map((n) => {
         const author = memberName(db, n.authorId, t);
         return (
