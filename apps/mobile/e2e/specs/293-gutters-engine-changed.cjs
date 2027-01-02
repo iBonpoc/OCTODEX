@@ -99,10 +99,10 @@ exports.run = async (h) => {
   // «Обновить из замера»: the same estimate, the current version, no words
   await h.go(`/estimate/${eid}`);
   await tid("module-gutters-engine-update").getByRole("button").click();
-  // the review asks first: an estimate is changed only by a press (opening a link never writes)
-  await tid("view-estimate-ask").waitFor({ timeout: 8000 });
-  await tid("view-estimate-ask-action").getByRole("button").click();
-  await p.waitForURL((u) => u.pathname === `/estimate/${eid}`, { timeout: 8000 }); // the same estimate, its one screen
+  // the press saves the edits that waited (#5571): nothing keeps the draft from being counted again by itself (#5461), or the measurement's question is
+  // answered first — one of the two, and the estimate is of the current version
+  await p.waitForURL((u) => u.pathname === "/module/gutters/view", { timeout: 8000 });
+  await tid("view-estimate-ask-action").getByRole("button").click({ timeout: 3000 }).catch(() => {});
   await p.waitForFunction(([k, id, v]) => { const e = ((JSON.parse(localStorage.getItem(k) || "null") || {}).db?.estimates || []).find((x) => x.id === id); const vs = (e?.doc?.options || []).flatMap((o) => o.lines).filter((l) => l.source && l.source.module === "gutters").map((l) => l.source.engineVersion); return vs.length > 0 && vs.every((x) => x === v); }, [DB_KEY, eid, now], { timeout: 8000 });
   await h.go(`/estimate/${eid}`);
   await estMore(p);
