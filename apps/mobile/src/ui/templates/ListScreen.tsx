@@ -8,7 +8,9 @@
  * keeps its own scroll and the panel stands on the right; on 390/820 the record opens as its own screen and `aside` is not drawn.
  * `preview` — the showcase frame instead of the Screen.
  */
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, useCallback } from "react";
+import { ListMore, PORTIONS } from "./listMore";
+import { drawnBefore, keepDrawn, PORTION, portion, upTo } from "./listPortion";
 import { View } from "react-native";
 import { component, space } from "@octo/design-tokens";
 import { useI18n } from "@/i18n";
@@ -92,6 +94,20 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
   const [held, setHeld] = useState(() => p.search.value !== "");
   const searchOpen = always || opened || held || p.search.value !== "";
   const groups = shownGroups(p.groups);
+  // #5693: drawn in portions; another chip or search starts from the first again
+  const view = `${p.chips?.value ?? ""}|${p.search.value}`;
+  const [asked, setAsked] = useState<{ view: string; limit: number }>();
+  // the list opens at a kept place (#5172): what was drawn when it was left is drawn again
+  const back = (p.place?.y ?? 0) > 0;
+  const sofar = asked?.view === view ? asked.limit : back ? drawnBefore(p.testID, view) : PORTION;
+  // the record open beside the list (1280) is drawn however far down it is: it is marked and scrolled to
+  const selectedAt = PORTIONS && aside ? groups.flatMap((g) => g.rows).findIndex((r) => p.row(r).selected) : -1;
+  const limit = PORTIONS ? Math.max(sofar, upTo(selectedAt)) : Infinity;
+  const drawn = portion<T, (typeof groups)[number]>(groups, limit);
+  const more = useCallback(() => {
+    setAsked({ view, limit: limit + PORTION });
+    keepDrawn(p.testID, view, limit + PORTION);
+  }, [view, limit, p.testID]);
   const layout = templateLayout("list", { back: !!p.back, icons: !!p.headerIcons?.length, create: !!p.create, more: !!p.more?.length, chips: !!p.chips, filters: !!p.filters, searchOpen, empty: groups.length === 0 });
   // a filter chip (not a view segment): its first item is «Все» — a search under another chip may miss what is in «Все»
   const emptyKind = listEmptyKind(p.search.value, {
@@ -139,7 +155,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
     </View>
   ) : (
     <GroupedList testID={`${p.testID}-groups`}>
-      {groups.map((g) => (
+      {drawn.groups.map((g) => (
         <ListGroup key={g.key} title={g.title} count={g.count} help={g.help} all={g.all} separate={p.separate} testID={`${p.testID}-group-${g.key}`}>
           {g.rows.map((r) => {
             const { key, ...row } = p.row(r);
@@ -147,6 +163,7 @@ export function ListScreen<T>(p: ListScreenProps<T>) {
           })}
         </ListGroup>
       ))}
+      {drawn.more ? <ListMore key={limit} onMore={more} /> : null}
     </GroupedList>
   );
   const body = (
