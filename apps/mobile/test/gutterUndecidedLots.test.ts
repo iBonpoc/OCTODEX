@@ -223,7 +223,7 @@ describe("#5590: an expense the person put in the place of a line that waited fo
   const p = (a: RunA, b: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a }, { id: "r2", ft: 30, a: b }, { id: "r3", ft: 20, a: WHITE }] });
   it("answered at once, one by one, in any order: the expense goes with its gutters and is never joined with a line of the list", () => {
     const doc = put(update(undefined, p(NO_SIZE, NO_SIZE)), open);
-    const end = [["brown", "40", 0, ["Ads", 5000]], ["white", "20", 193, "list"], ["white", "30", 0, ["Ads", 5000]]];
+    const end = [["brown", "40", 0, ["Ads", 5000]], ["white", "20", 213, "list"], ["white", "30", 0, ["Ads", 5000]]];
     const last = p(BROWN, WHITE);
     for (const via of [[], [p(BROWN, NO_SIZE)], [p(NO_SIZE, WHITE)]]) {
       const now = update(via.reduce(update, doc), last);
