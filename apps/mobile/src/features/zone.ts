@@ -142,6 +142,8 @@ export const formatDayKey = (k: DayKey, opts: Intl.DateTimeFormatOptions, locale
 
 const TIME_OPTS: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 const DAY_OPTS: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" };
+/** «27 дек.» / «Dec 27» — the company's day of a moment without the weekday, for a short line (useI18n().monthDay) */
+export const monthDayLabel = (iso: string, locale = "en-US", tz: string = getZone()): string => zonedFormat(tz, { month: "short", day: "numeric" }, locale).format(new Date(iso));
 /** «10:30 AM» — a moment on the company's clock (useI18n().time), en-US in every app language */
 export const timeLabel = (iso: string, tz: string = getZone()): string => zonedFormat(tz, TIME_OPTS).format(new Date(iso));
 /** «Fri, Nov 6» — a calendar day of «План» and the form's chips (useI18n().dayOf) */

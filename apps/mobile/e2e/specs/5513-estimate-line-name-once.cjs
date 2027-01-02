@@ -1,8 +1,8 @@
 /**
  * e2e 5513 — #5481, the founder's words of 26.12 («название позиции дублируется 2 раза и занимает очень много места»), every view:
- * - the open line says its name ONCE, in the field; its head is one low row — the mark, the sum, the trash and «≡»;
+ * - the open line says its name ONCE, in the field; its head is one low row — «Свернуть», the eye, the trash and «≡» (#5571);
  * - the head still names the line to the screen reader, folds it by a press, and the row's top does not move;
- * - the description's hint is «Описание», the field grows with the text;
+ * - the description's hint is «Описание для клиента», the field grows with the text;
  * - the quantity «83.3333» is seen whole; the words about the measurement are one line;
  * - the trash of the head deletes, «Вернуть» brings the line back.
  */
@@ -36,16 +36,16 @@ exports.run = async (h) => {
   h.expect(Math.abs((await box("est-line-g")).y - top) <= 1.5, "the row's top does not move when it opens");
 
   // the name once: in the field, not over it
-  h.expect((await vis('[data-testid="est-title-g"], [data-testid="est-times-g"]').count()) === 0, "no name and no «кол-во × цена» over the fields");
+  h.expect((await vis('[data-testid="est-title-g"]').count()) === 0, "no name over the fields");
   h.expect((await tid("est-name-g").locator("textarea").inputValue()) === NAME, "the name stands in its field");
   const head = await tid("est-head-g").innerText();
-  h.expect(!head.includes("Fascia") && !head.includes("×") && head.includes("$191.67") && head.includes("Из замера"), `the head: the mark and the sum (${head})`);
+  h.expect(head.trim() === "Свернуть" && (await tid("est-sum-g").innerText()) === "$191.67", `the head: «Свернуть»; the sum under the fields (${head})`);
   h.expect((await box("est-head-g")).height <= 64, `the head is one low row (${(await box("est-head-g")).height})`);
   const label = await tid("est-collapse-g").getByRole("button").getAttribute("aria-label");
-  h.expect(label === `${NAME}, $191.67`, `the screen reader hears the line (${label})`);
+  h.expect(label === `Свернуть, ${NAME}, $191.67`, `the screen reader hears the line (${label})`);
   const [hd, trash, grip] = [await box("est-head-g"), await box("est-trash-g"), await box("sort-handle-l:g")];
   const mid = (b) => b.y + b.height / 2;
-  h.expect(Math.abs(mid(hd) - mid(trash)) <= 2 && Math.abs(mid(hd) - mid(grip)) <= 2 && trash.x + trash.width <= grip.x + 1, "the sum, the trash and «≡» in one row");
+  h.expect(Math.abs(mid(hd) - mid(trash)) <= 2 && Math.abs(mid(hd) - mid(grip)) <= 2 && trash.x + trash.width <= grip.x + 1, "«Свернуть», the trash and «≡» in one row");
   h.expect(!/Сумма/.test(await tid("est-figures-g").innerText()), "the sum is not said twice");
 
   // the long name is seen whole: it wraps by words, the field as high as its text; Enter adds no line break
@@ -74,7 +74,7 @@ exports.run = async (h) => {
   h.expect(qty.value === "83.3333" && qty.need <= qty.have, `«83.3333» is seen whole (${qty.need} in ${qty.have})`);
 
   const note = tid("est-note-g").locator("textarea");
-  h.expect((await note.getAttribute("placeholder")) === "Описание", `the description's hint (${await note.getAttribute("placeholder")})`);
+  h.expect((await note.getAttribute("placeholder")) === "Описание для клиента", `the description's hint (${await note.getAttribute("placeholder")})`);
   const low = (await box("est-note-g")).height;
   await note.fill("Seamless gutter along the front and the back of the house, hidden hangers every 24 inches, two downspouts to the drive. ".repeat(2));
   await p.waitForFunction((h0) => document.querySelector('[data-testid="est-note-g"]').getBoundingClientRect().height > h0 + 20, low, { timeout: 3000 });

@@ -55,3 +55,8 @@ describe("the web's autoFocus lost to the backdrop (#3928)", () => {
     expect(autoFocusLost(seen({}))).toBe(false);
   });
 });
+
+it("#5571: typed in and left — the focus is not taken back", () => {
+  expect(autoFocusLost(null)).toBe(true);
+  expect(autoFocusLost(null, true)).toBe(false);
+});

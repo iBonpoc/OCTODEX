@@ -2,7 +2,7 @@ import { GroupRowBody } from "@/ui/groupedList";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Platform, View, type GestureResponderEvent } from "react-native";
 import Animated, { Easing, useReducedMotion, useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
-import { component, motion, size, space, spaceHalf } from "@octo/design-tokens";
+import { component, font, motion, radius, size, space, spaceHalf } from "@octo/design-tokens";
 import type { CustomLine, LineGroup } from "@octo/estimating-engine";
 import type { CatalogItem } from "@/data/types";
 import { useI18n, type DictKey } from "@/i18n";
@@ -25,7 +25,7 @@ import { canHide, fullSwipeRuns, hiddenAtZero, hiddenSpend, isHidden, rowActions
 import type { RowView as RowLook } from "./rowView";
 import { LineMarks } from "@/features/LineMarks";
 import { SwipeRow, type SwipeBtn } from "./SwipeRow";
-import { DashedFrame, HiddenMark } from "@/ui/dashedFrame";
+import { DashedFrame, HiddenMark, OpenFrame } from "@/ui/dashedFrame";
 import { useRowHandle, useRowHead } from "@/features/SortableList";
 import { swipes } from "./swipeState";
 import { docMoney, rowQtyLine, rowSum } from "./rowLine";
@@ -33,13 +33,13 @@ import { dragEnd, holdStill } from "./rowGesture";
 import { finePointer } from "@/ui/pointer";
 import { spendRelease } from "@/ui/dragTouch";
 import { useFontScale } from "@/ui/fontScale";
-import { kindWidth, openClip } from "./rowOpen";
+import { openClip } from "./rowOpen";
 
 /**
- * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Кратко» (the name, the
- * sum, the trash) or «Подробно» (the name, the description, «$12.00 × 86 LF» and the sum, the marks); a tap opens it where
- * it stands (one open); open — «˄ Свернуть», the name and description, one row «Кол-во · Ед. · Цена», the kind and the cost,
- * the sum and the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
+ * A line of the estimate, in place (DS §8.3, spec 2026-11-12-estimate-editor §11.2.2): folded — «Подробно» (the name, the
+ * description, «$12.00 × 86 LF» and the sum, the marks; the default, #5571) or «Кратко» (the name, the quantity, the sum); a tap opens it where
+ * it stands (one open); open, by the founder's prototype — «⌃ Свернуть», the eye, the trash, «≡»; the name and the description, «Цена · Единица · Кол-во»,
+ * the sum, «Ваш расход · Группа», the profit. At the bottom of EVERY line, folded and open, «Прибыль $30.00 (23%)» (`LineProfit`; #5146, founder
  * 23.12: «внизу каждой позиции хочу видеть, какая маржинальность») — only for who sees costs, never on «Экран для клиента», the PDF
  * or /p/. The screen decides who is open and when a row closes; the row only draws and edits.
  */
@@ -66,7 +66,7 @@ export interface RowApi {
   openInCatalog: (id: string) => void;
   /** «›» in «Кол-во» of a line from a template: the next line from it opens, the cursor in its «Кол-во» (DS §8.13) */
   nextQty?: (id: string) => void;
-  /** #4590 (DS §8.2а): «Ввод» in the price (iOS: «Новая строка» on the number bar) — a new line right after this one, in its group */
+  /** #4590 (DS §8.2а): «Ввод» in the quantity (iOS: «Новая позиция» on the number bar; #5571: it stands after the price, and the price leads to it) — a new line right after this one, in its group */
   nextLine?: (id: string) => void;
   /** #5146: the line was opened by «Нет цены · Нет себестоимости» — «Далее» in its last field to fill goes to the next such line */
   nextProblem?: (id: string) => void;
@@ -139,7 +139,10 @@ function LineRowView(p: LineRowProps) {
   const [menu, setMenu] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   // the list draws «≡» of this open line over the right end of its header (DS §8.3): the header keeps the place
   const handleInHeader = useRowHandle();
+  // …and how high the row is that «≡» is centred on: the name's first line, folded and open alike, so «≡» stays put when the line opens (#5571)
   const setHeadH = useRowHead();
+  const headH = Math.max(size.hitMin, 2 * space[3] + font.size.body * font.lineHeight.body * useFontScale());
+  useEffect(() => setHeadH?.(headH), [setHeadH, headH]);
   const rowRef = useRef<ComponentRef<typeof View>>(null);
   // #4403: the banner opened this row — to it on the page (autoFocus alone does not scroll a native page for sure, rule 27)
   const screenScroll = useScreenScroll();
@@ -255,34 +258,19 @@ function LineRowView(p: LineRowProps) {
   const onward = walked && p.moreProblems && p.api.nextProblem ? () => p.api.nextProblem?.(l.id) : undefined;
   const fromPrice = walked && noCostNow ? () => p.form.focus(rowFieldId(l.id, "cost")) : onward;
   // #5146: what stands at the bottom of the line — folded and open: the profit, or what it waits for
-  const bottom = <LineProfit line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
+  const bottom = <LineProfit mine line={l} costsVisible={p.costsVisible && !p.minus} clientScreen={p.clientScreen} catalog={p.priceList} open={open} spent={!!spend && (!l.optional || !!l.selected)} />;
+  // (folded: nothing to say there — no empty row of it)
+  const hasBottom = !!bottomFacts(l, { costsVisible: p.costsVisible && !p.minus, clientScreen: p.clientScreen, catalog: p.priceList }, t);
   // #4415: one «Нет цены» per row — the module's mark steps aside where the row's chip says it
   const rowMarks = marksBeside(marks, probs);
+  // open, the words with both prices stand in place of the «Проверьте цену» mark
+  const openMarks = rowMarks.filter((m) => m !== "priceKept");
   // the right side of a folded row: the line's sum — a hidden one with a price too, it is in the total (#5571); $0 for one hidden at $0: its
   // «расход» goes under the name, by its mark, for who sees costs — the name keeps its width
   const right = hiddenAtZero(l) ? rowSum(0) : rowSum(p.total, noPriceNow);
-  const chipsOf = (withOptional: boolean) => (
+  // what the estimate tells of the line: shown again, a price to check
+  const toldChips = (
     <>
-      {hidden ? (
-        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} wrap={open} />
-      ) : null}
-      {spend !== null ? (
-        <View testID={`est-spend-${l.id}`}>
-          <T v="caption" tone="mut" tabular>
-            {t("est2.row.spend", { spend: docMoney(spend) })}
-          </T>
-        </View>
-      ) : null}
-      {withOptional && l.optional ? (
-        <View testID={`est-optional-${l.id}`}>
-          <RowView gap={space[1]}>
-            <Icon name="plus" s={size.iconSm} color={c.mut} />
-            <T v="caption" tone="mut">
-              {t("ue.addon")}
-            </T>
-          </RowView>
-        </View>
-      ) : null}
       {p.unhiddenMark ? (
         <View testID={`est-unhidden-${l.id}`}>
           <StatusChip status="info" label={t("est.row.unhiddenMark")} />
@@ -295,6 +283,32 @@ function LineRowView(p: LineRowProps) {
       ) : null}
     </>
   );
+  const spendWords = spend !== null ? (
+    <View testID={`est-spend-${l.id}`}>
+      <T v="caption" tone="mut" tabular>
+        {t("est2.row.spend", { spend: docMoney(spend) })}
+      </T>
+    </View>
+  ) : null;
+  const chipsOf = (withOptional: boolean) => (
+    <>
+      {hidden ? (
+        <HiddenMark testID={`est-hidden-${l.id}`} label={t("est.row.hidden")} />
+      ) : null}
+      {spendWords}
+      {withOptional && l.optional ? (
+        <View testID={`est-optional-${l.id}`}>
+          <RowView gap={space[1]}>
+            <Icon name="plus" s={size.iconSm} color={c.mut} />
+            <T v="caption" tone="mut">
+              {t("ue.addon")}
+            </T>
+          </RowView>
+        </View>
+      ) : null}
+      {toldChips}
+    </>
+  );
   const chips = chipsOf(true);
   // «Кратко»: the optional word is in the second line, not a chip under it
   const briefChips = chipsOf(false);
@@ -305,10 +319,13 @@ function LineRowView(p: LineRowProps) {
       </T>
     </View>
   );
+  const told = hidden || spend !== null || !!p.unhiddenMark || !!p.checkPrice;
+  const markLines = <LineMarks marks={rowMarks} lineId={l.id} />;
   // the folded row's face (the open line has its own short head: the name stands once, in its field, #5481)
   const face = full ? (
-          <View style={{ minHeight: size.rowMin, paddingVertical: space[2], paddingLeft: space[4], gap: space[1], justifyContent: "center" }}>
-            <View testID={`est-title-${l.id}`}>
+          <View style={{ minHeight: size.rowMin, paddingVertical: space[3], paddingHorizontal: space[4], gap: space[1] }}>
+            {/* «≡» of the list stands at the end of the name's row (#5571, the prototype): what is under the name takes the whole width */}
+            <View testID={`est-title-${l.id}`} style={handleInHeader ? { paddingRight: space[6] } : undefined}>
               <T v="body" w="semibold" tone={hidden ? "mut" : "ink"}>
                 {l.name || t("est.row.unnamed")}
               </T>
@@ -328,27 +345,37 @@ function LineRowView(p: LineRowProps) {
               </View>
               {sum}
             </RowView>
-            <RowView style={{ flexWrap: "wrap" }}>{chips}</RowView>
+            {/* under the sum: the profit on the right, in one row with the marks when both fit */}
+            {hidden || spend !== null || l.optional || p.unhiddenMark || p.checkPrice || hasBottom ? (
+              <RowView style={{ flexWrap: "wrap" }}>
+                {chips}
+                {hasBottom ? <View style={{ marginLeft: "auto" }}>{bottom}</View> : null}
+              </RowView>
+            ) : null}
             <LineMarks marks={rowMarks} lineId={l.id} />
           </View>
         ) : (
           // #2387: the folded line is a GroupRow's inside (one look with every list of the app): the name 15/600 over
           // «кол-во × цена» 13, the sum 15 on the right; a hidden or optional line reads `mut`; its marks under the line
-          <GroupRowBody
-            title={l.name || t("est.row.unnamed")}
-            subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
-            value={right}
-            quiet={hidden || !!l.optional}
-            whole
-            padRight={0}
-            ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
-            below={
-              <>
-                {hidden || spend !== null || p.unhiddenMark || p.checkPrice ? <RowView style={{ flexWrap: "wrap", marginTop: space[1] }}>{briefChips}</RowView> : null}
-                <LineMarks marks={rowMarks} lineId={l.id} />
-              </>
-            }
-          />
+          <>
+            <GroupRowBody
+              title={l.name || t("est.row.unnamed")}
+              subtitle={[l.optional ? t("px3.est.optional") : null, rowQtyLine(l, noPriceNow)].filter(Boolean).join(" · ") || undefined}
+              value={right}
+              quiet={hidden || !!l.optional}
+              whole
+              padRight={0}
+              ids={{ title: `est-title-${l.id}`, subtitle: `est-times-${l.id}`, subtitleInner: l.optional ? `est-optional-${l.id}` : undefined, value: `est-sum-${l.id}` }}
+              below={told ? undefined : markLines}
+            />
+            {/* #5571: what is said of the line takes the whole width — «Скрыто от клиента» and «расход» in one line, as in «Подробно» */}
+            {told ? (
+              <View style={{ paddingLeft: space[4], paddingBottom: space[2], gap: space[1] }}>
+                <RowView style={{ flexWrap: "wrap" }}>{briefChips}</RowView>
+                {markLines}
+              </View>
+            ) : null}
+          </>
         );
   if (!open) {
     // #5146: the whole line in one breath — the name, the sum, what is missing or the profit (`bottomFacts`: only for who sees it)
@@ -356,16 +383,18 @@ function LineRowView(p: LineRowProps) {
     const body = (
       <Press onPress={p.locked ? undefined : () => (swipes.justSwiped(motion.durSlow) || dragEnd.justDragged(motion.durSlow) || swipes.closeOpen() ? undefined : p.api.open(l.id))} onLongPress={items.length ? () => (finePointer() ? openMenuAt(rowRef) : undefined) : undefined} accessibilityHint={items.length ? t("px3.est.lineActions") : undefined} disabled={p.locked} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={said} accessibilityState={{ expanded: false }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} testID={`est-line-${l.id}`}>
         {/* #5146 (founder 23.12, variant «Б»): no trash on a folded line — it is on the open line and in the swipe */}
-        <View onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
-          <RowView gap={0}>
-            <View style={{ flex: 1 }}>{face}</View>
-            {/* the trash's column stays empty: the sum and the name do not move when the line opens (#2421) */}
-            {p.locked ? null : <View style={{ marginLeft: space[6], width: size.hitMin }} />}
-            {/* «≡» of the list stands over this place, as on the open line */}
-            {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
-          </RowView>
-        </View>
-        {bottom}
+        {full ? (
+          face
+        ) : (
+          <>
+            <RowView gap={0} style={{ paddingRight: handleInHeader ? 0 : space[4] }}>
+              <View style={{ flex: 1 }}>{face}</View>
+              {/* «≡» of the list stands over this place */}
+              {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
+            </RowView>
+            {!hasBottom ? null : <View style={{ paddingHorizontal: space[4], paddingBottom: space[2], alignItems: "flex-end" }}>{bottom}</View>}
+          </>
+        )}
       </Press>
     );
     // the row's other actions are in «⋯» (and, under a finger, the swipe): no trash or buttons standing on every row (direction 20.11,
@@ -389,47 +418,52 @@ function LineRowView(p: LineRowProps) {
   const unitItems = [...UNITS, ...(l.unit && !(UNITS as readonly string[]).includes(l.unit) ? [l.unit] : [])].map((u): { key: string; label: string; own?: boolean } => ({ key: u as string, label: u }));
   unitItems.push({ key: OWN, label: t("est.row.unitOwn"), own: true });
   return (
-    // #5481 (founder 26.12: «название позиции дублируется 2 раза»): the head of the open line has no name and no «кол-во × цена» — the
-    // marks, the sum, the trash and «≡» in one row, the columns of the folded row (#2421/#2426: the row's top does not move, no
-    // «˄ Свернуть» row). A tap on the head folds the line; its actions (the folded row's «⋯») are a long press of the head (a finger
-    // too: an open line is dragged by its «≡», not by a hold) and the screen reader's actions, which still name the line. The fields
-    // come out under it by height (`openClip`)
-    <View testID={`est-line-${l.id}`} accessibilityState={{ expanded: true }} onTouchStart={p.onTouchOpen}>
-      <View ref={rowRef} collapsable={false} onLayout={(e) => setHeadH?.(e.nativeEvent.layout.height)}>
-        {isHidden(l) && p.frame !== false ? <DashedFrame testID={`est-hidden-frame-${l.id}`} /> : null}
-        <RowView gap={0}>
-          {/* #5571 (founder 31.12): the eye — hide or show in one press; on the left, so the sum and the trash stay where they stood folded */}
-          {acts.swipeRight.map((k) => (
-            <View key={k} testID={`est-eye-${l.id}`} style={{ marginLeft: space[2], width: size.hitMin, alignItems: "center" }}>
-              <IconButton bare icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} dim={k === "hide" && !canHide(l) ? t("est.row.hideNeedZero") : undefined} onPress={() => p.api.action(l.id, k)} />
-            </View>
-          ))}
+    // #5571 (the founder's approved prototype): the head is one row — «⌃ Свернуть», the eye, the trash, «≡»; «≡» stands where it stood folded. A tap on
+    // «Свернуть» folds the line; its actions (the folded row's menu) are a long press of it (a finger too: an open line is dragged by its «≡») and the
+    // screen reader's actions, which still name the line. The name stands once, in its field (#5481). The fields come out under the head by height (`openClip`)
+    <View testID={`est-line-${l.id}`} accessibilityState={{ expanded: true }} onTouchStart={p.onTouchOpen} style={p.frame !== false ? { backgroundColor: c.surf2, borderRadius: radius.inner } : undefined}>
+      {p.frame !== false ? <OpenFrame testID={`est-open-frame-${l.id}`} /> : null}
+      <View ref={rowRef} collapsable={false}>
+        <RowView gap={0} style={{ height: headH }}>
+          {/* #5571 (the founder's prototype): «⌃ Свернуть» on the left; the eye, the trash and «≡» on the right. The name, the sum and the profit stand in
+              the fields under it; the eye alone says that the line is hidden (founder 01.01: no mark beside it) */}
           <View testID={`est-collapse-${l.id}`} style={{ flex: 1 }}>
-            <Press onPress={p.api.close} onLongPress={items.length ? () => openMenuAt(rowRef) : undefined} visibleHeight={size.rowMin} accessibilityRole="button" accessibilityLabel={[l.name || t("est.row.unnamed"), right === "—" ? null : right].filter(Boolean).join(", ")} accessibilityHint={t("est.row.collapse")} accessibilityState={{ expanded: true }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} containerStyle={{ flex: 1 }}>
-              <View testID={`est-head-${l.id}`} style={{ minHeight: size.rowMin, paddingVertical: space[2], paddingLeft: acts.swipeRight.length ? space[1] : space[4] }}>
-                <RowView style={{ flex: 1, justifyContent: "space-between" }}>
-                  <RowView style={{ flex: 1, flexWrap: "wrap" }}>
-                    {chips}
-                    <LineMarks marks={rowMarks.filter((m) => m !== "priceKept")} lineId={l.id} />
-                  </RowView>
-                  {sum}
+            <Press onPress={p.api.close} onLongPress={items.length ? () => openMenuAt(rowRef) : undefined} visibleHeight={size.hitMin} accessibilityRole="button" accessibilityLabel={[t("est.row.collapse"), l.name || t("est.row.unnamed"), right === "—" ? null : right, hidden ? t("est.row.hidden") : null].filter(Boolean).join(", ")} accessibilityState={{ expanded: true }} accessibilityActions={a11yActs} onAccessibilityAction={onA11yAct} containerStyle={{ flex: 1 }}>
+              <View testID={`est-head-${l.id}`} style={{ minHeight: size.hitMin, paddingLeft: space[4], justifyContent: "center" }}>
+                <RowView gap={space[2]}>
+                  <Icon name="chevronUp" s={size.iconSm} color={c.accText} />
+                  <T v="button" style={{ color: c.accText }} numberOfLines={1}>
+                    {t("est.row.collapse")}
+                  </T>
                 </RowView>
               </View>
             </Press>
           </View>
-          {p.locked ? null : (
-            <View testID={`est-trash-${l.id}`} style={{ marginLeft: space[6], width: size.hitMin, alignItems: "center" }}>
-              <IconButton bare icon="trash" label={t("est2.row.trash")} onPress={() => p.api.action(l.id, "delete")} />
-            </View>
-          )}
-          {/* the list draws «≡» over this place */}
-          {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
+          <RowView gap={space[3]} style={handleInHeader ? undefined : { paddingRight: space[4] }}>
+            {acts.swipeRight.map((k) => (
+              <View key={k} testID={`est-eye-${l.id}`}>
+                <IconButton raised size="card" icon={k === "show" ? "eyeOff" : "eye"} label={META[k].label} dim={k === "hide" && !canHide(l) ? t("est.row.hideNeedZero") : undefined} onPress={() => p.api.action(l.id, k)} />
+              </View>
+            ))}
+            {p.locked ? null : (
+              <View testID={`est-trash-${l.id}`}>
+                <IconButton raised size="card" icon="trash" label={t("est2.row.trash")} onPress={() => p.api.action(l.id, "delete")} />
+              </View>
+            )}
+            {/* the list draws «≡» over this place */}
+            {handleInHeader ? <View style={{ width: size.hitMin }} /> : null}
+          </RowView>
         </RowView>
       </View>
       <Animated.View style={clip}>
         <View onLayout={(e) => { fieldsH.value = e.nativeEvent.layout.height; }} style={{ paddingTop: space[1], paddingBottom: space[3], paddingHorizontal: space[4], gap: space[3] }}>
+      {openMarks.length || p.unhiddenMark || p.checkPrice ? (
+        <RowView style={{ flexWrap: "wrap" }}>
+          {toldChips}
+          <LineMarks marks={openMarks} lineId={l.id} />
+        </RowView>
+      ) : null}
       {marks.length ? (
-        // the marks themselves stand in the head (#5481) — here only the words under them
         <View testID="ue-line-source-hint">
           <T v="caption" tone="mut">
             {t("ue.src.hint")}
@@ -459,10 +493,10 @@ function LineRowView(p: LineRowProps) {
       <TextField type="title" wrap value={l.name} onChangeText={(v) => p.api.change(l.id, { name: v })} placeholder={t("ue.lineName")} label={t("ue.lineName")} float field={f("name")} autoFocus={p.autoFocus === "name"} testID={`est-name-${l.id}`} />
       <TextField type="note" rows={1} value={l.description ?? ""} onChangeText={(v) => p.api.change(l.id, { description: v || undefined })} placeholder={t("est2.row.descHint")} label={t("est2.row.descHint")} float a11yLabel={t("ue.lineDesc")} testID={`est-note-${l.id}`} />
       <FieldError text={p.stopNote} testID={`est-stop-${l.id}`} />
-      {/* one row «Кол-во · Ед. · Цена за ед.» (the founder: «в одной строке», narrow fields) */}
+      {/* #5571 (the prototype): «Цена · Единица · Кол-во», what comes of them and the sum, «Ваш расход · Группа», the profit */}
       <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
-        <View style={{ width: component.estRow.qty }}>
-          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} onLeft={() => p.api.qtyLeft?.(l.id)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : undefined} testID={`est-qty-${l.id}`} />
+        <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
+          <NumberField kind="money" bare label={t("est.row.price")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (() => p.form.focus(rowFieldId(l.id, "qty")))} nextLabel={fromPrice ? t("ue.next") : undefined} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
         </View>
         <View style={{ width: component.estRow.unit }}>
           <SelectField<string>
@@ -474,26 +508,33 @@ function LineRowView(p: LineRowProps) {
             testID={`est-unit-${l.id}`}
           />
         </View>
-        <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-          <NumberField kind="money" label={t("est.row.price")} unitWord={t("est.row.dollars")} cents={l.unitPriceCents} onChange={(cents) => p.api.change(l.id, { unitPriceCents: cents })} field={f("price")} onBad={(b) => p.api.bad(l.id, "price", b)} autoFocus={p.autoFocus === "price"} selectOnFocus onNext={p.locked ? undefined : fromPrice ?? (p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined)} nextLabel={fromPrice ? t("ue.next") : t("e4590.nextLine")} zeroEmpty={!hidden || waits} attention={noPriceNow ? t("est5146.askPrice") : undefined} testID={`est-price-${l.id}`} />
+        <View style={{ width: component.estRow.qty }}>
+          <NumberField kind="qty" label={t("ue.qty")} qty={String(l.quantity)} onChange={(q) => p.api.change(l.id, { quantity: q })} field={f("qty")} onBad={(b) => p.api.bad(l.id, "qty", b)} onLeft={() => p.api.qtyLeft?.(l.id)} autoFocus={p.autoFocus === "qty"} selectOnFocus onNext={p.locked ? undefined : p.qtyNext ? () => p.api.nextQty?.(p.qtyNext!) : p.api.nextLine ? () => p.api.nextLine?.(l.id) : undefined} nextLabel={!p.qtyNext && p.api.nextLine ? t("e4590.nextLine") : undefined} testID={`est-qty-${l.id}`} />
         </View>
       </RowView>
       {ownUnit ? <TextField type="unit" value={l.unit} onChangeText={(v) => p.api.change(l.id, { unit: v })} placeholder="ea" label={t("est.row.unitOwn")} float testID={`est-unit-own-${l.id}`} /> : null}
-      {/* «Вид» — a list, not segments (the founder: «это тоже должен быть селектор»); the cost — only for who sees costs */}
-      {/* #2426: one grid with the row above — «Вид» under «Кол-во · Ед.», the cost under «Цена» (`kindWidth`) */}
-      <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
-        <View style={{ width: ownLine ? "100%" : kindWidth() }}>
-          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
+      <RowView style={{ justifyContent: "space-between", marginTop: -space[2] }}>
+        <View testID={`est-times-${l.id}`} style={{ flexShrink: 1 }}>
+          <T v="caption" tone="mut" tabular>
+            {noPriceNow ? rowQtyLine(l, true) : rowPriceTimes(l, docMoney)}
+          </T>
         </View>
+        {sum}
+      </RowView>
+      {/* the cost — only for who sees costs */}
+      <RowView style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
         {p.costsVisible && !p.clientScreen ? (
           <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
-            <NumberField kind="money" spent label={t("est.row.cost")} unitWord={t("est.row.dollars")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
+            <NumberField kind="money" bare spent label={t("est.row.cost")} cents={l.unitCostCents} onChange={(cents) => p.api.change(l.id, { unitCostCents: cents })} onClear={() => p.api.change(l.id, { unitCostCents: undefined })} field={f("cost")} onBad={(b) => p.api.bad(l.id, "cost", b)} autoFocus={p.autoFocus === "cost"} placeholder="" selectOnFocus onNext={onward} nextLabel={onward ? t("ue.next") : undefined} attention={noCostNow ? t("est5146.askCost") : undefined} testID={`est-cost-${l.id}`} />
           </View>
         ) : null}
+        <View style={ownLine ? { width: "100%" } : { flex: 1 }}>
+          <SelectField<LineGroup> labelOnBorder label={t("est2.row.kind")} value={l.group} items={GROUPS.map((g) => ({ key: g, label: t(`ue.group.${g}` as DictKey) }))} onChange={(g) => p.api.change(l.id, { group: g })} testID={`est-kind-${l.id}`} />
+        </View>
       </RowView>
-      {/* the sum stands in the head (#5481) — here only what it does not say, and the profit */}
-      {l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (
-        <View testID={`est-figures-${l.id}`} style={{ gap: space[1] }}>
+      {spendWords || l.optional || (p.costsVisible && !p.clientScreen && !p.minus) ? (
+        <View testID={`est-figures-${l.id}`} style={{ gap: space[1], marginTop: -space[2] }}>
+          {spendWords}
           {l.optional ? (
             <T v="caption" tone="mut">
               {t("est2.row.optionalNote")}
@@ -503,9 +544,8 @@ function LineRowView(p: LineRowProps) {
         </View>
       ) : null}
       {/* #5146 п.6: two rows of one look — the switch and the way to the catalog; no «Ещё» */}
-      <Divider />
       <View testID={`est-optional-toggle-${l.id}`}>
-        <ToggleRow variant="row" label={t("ue.addon")} value={!!l.optional} onChange={(on) => p.api.change(l.id, { optional: on })} />
+        <ToggleRow variant="row" label={t("ue.addon")} caption={t("est.row.optionalHint")} value={!!l.optional} onChange={(on) => p.api.change(l.id, { optional: on })} />
       </View>
       {/* founder 23.11 (MAP §12 п.7): no switch «Скрыть от клиента» here — a line is hidden by the eye, the swipe and «⋯» (a priced one is not: they are pale, a press says why) */}
       {p.catalog?.linked ? (

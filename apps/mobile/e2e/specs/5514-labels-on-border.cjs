@@ -51,9 +51,9 @@ exports.run = async (h) => {
     const cut = await l.evaluate((el) => ({ need: el.scrollWidth, have: el.clientWidth, text: el.textContent }));
     h.expect(cut.need <= cut.have + 1, `«${cut.text}» is whole (${cut.need} in ${cut.have})`);
   }
-  h.expect((await label(`est-cost-${id}`).innerText()) === "Себестоимость", "the cost's label");
+  h.expect((await label(`est-cost-${id}`).innerText()) === "Ваш расход, $", "the cost's label");
   const aria = await tid(`est-cost-${id}`).locator("input").getAttribute("aria-label");
-  h.expect(/Себестоимость/.test(aria), `the screen reader hears the field's name (${aria})`);
+  h.expect(/Ваш расход/.test(aria), `the screen reader hears the field's name (${aria})`);
 
   // the frames of a row on one line
   const y = async (sel) => (await tid(sel).boundingBox()).y;

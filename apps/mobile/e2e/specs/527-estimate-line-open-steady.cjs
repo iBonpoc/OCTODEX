@@ -1,10 +1,9 @@
 /**
  * #2421 / #2426 (founder 23.11, TestFlight: «я раздвигал позицию… слова и шрифты оставались на тех же местах… ничего мне не
  * дёргается»; «сдвинуто там, где себестоимость за единицу, потом единица»), every view:
- * - a line opens in place: its top and the column of its sum stay where they stood (#5481: the head of the open line has no name
- *   and no «кол-во × цена»), no «˄ Свернуть» row; a tap on the head folds it back to the same place;
- * - the open line's two rows are one grid: «Вид» starts under «Кол-во» and ends under «Ед.», the cost stands exactly under the
- *   price; the frames of a row stand on one line (one label size over every field).
+ * - a line opens in place: its top stays, «≡» stays where it stood (#5571, the founder's prototype: the head is «⌃ Свернуть», the eye, the trash and
+ *   «≡»; the name and the sum stand in the fields); a tap on «Свернуть» folds it back to the same place;
+ * - the open line's fields: «Цена · Единица · Кол-во» in one row on one line, under them the sum at the right edge, then «Ваш расход · Группа» in halves.
  */
 const line = require("../estimateLine.cjs");
 
@@ -20,30 +19,25 @@ exports.run = async (h) => {
   await line.addCustom(h, "Railing bracket (тестовые)", 12, 3);
   const id = (await vis('[data-testid^="est-title-"]').getAttribute("data-testid")).replace("est-title-", "");
 
-  // folded: where the name, the line «кол-во × цена» and the sum stand
-  const [t0, s0, v0] = [await box(`est-title-${id}`), await box(`est-times-${id}`), await box(`est-sum-${id}`)];
-  const r0 = await box(`est-line-${id}`);
+  // folded: where the name and «≡» stand
+  const t0 = await box(`est-title-${id}`), g0 = await box(`sort-handle-l:${id}`), r0 = await box(`est-line-${id}`);
+  const mid = (b) => b.y + b.height / 2;
+  h.expect(g0.height > 0 && mid(g0) > t0.y && mid(g0) < t0.y + t0.height, `«≡» stands on the name's row (${Math.round(mid(g0))}, the name ${Math.round(t0.y)}…${Math.round(t0.y + t0.height)})`);
   await tid(`est-line-${id}`).click();
   await tid(`est-collapse-${id}`).waitFor({ timeout: 3000 });
   await tid(`est-cost-${id}`).waitFor({ timeout: 3000 });
-  const v1 = await box(`est-sum-${id}`);
-  // #5481: the head of the open line has no name and no «кол-во × цена» (the name stands once, in its field); the sum keeps its column
-  h.expect((await p.locator(`[data-testid="est-title-${id}"], [data-testid="est-times-${id}"]`).locator("visible=true").count()) === 0, "no name over the fields");
-  h.expect(near(v0.x + v0.width, v1.x + v1.width), "the sum stays in its column");
+  h.expect((await p.locator(`[data-testid="est-title-${id}"]`).locator("visible=true").count()) === 0, "no name over the fields");
   h.expect(Math.abs((await box(`est-line-${id}`)).y - r0.y) <= 1.5, "the row's top does not move");
-  h.expect((await p.locator(`[data-testid="est-collapse-${id}"] button, [data-testid="est-collapse-${id}"] [role="button"]`).count()) === 1, "the head is one button — no «˄ Свернуть» row of its own");
-  const name = await box(`est-name-${id}`);
-  h.expect(name.y >= v1.y + v1.height, "the name field comes under the head");
+  const g1 = await box(`sort-handle-l:${id}`);
+  h.expect(near(g0.x, g1.x) && near(g0.y, g1.y), `«≡» does not move (${Math.round(g0.y)} → ${Math.round(g1.y)})`);
+  // the head: «Свернуть» · the eye · the trash · «≡», one row; the yellow frame around the whole card
+  const head = [await box(`est-collapse-${id}`), await box(`est-eye-${id}`), await box(`est-trash-${id}`), g1];
+  h.expect(/Свернуть/.test(await tid(`est-collapse-${id}`).innerText()), "the head says «Свернуть»");
+  for (const [i, b] of head.entries()) h.expect(near(mid(b), mid(head[0]), 2) && (i === 0 || b.x >= head[i - 1].x + head[i - 1].width - 1), `the head's part ${i} in its place`);
+  const [card, frame] = [await box(`est-line-${id}`), await box(`sort-open-l:${id}`)];
+  h.expect(near(frame.x, card.x) && near(frame.y, card.y) && near(frame.width, card.width, 2) && near(frame.height, card.height, 2), "the yellow frame goes around the card");
 
-  // one grid: «Вид» = «Кол-во» … «Ед.»; the cost = the price
-  // the labels stand on the frames (#5481): the two boxes are measured a layout after the fields appear — on a slow
-  // machine that is after the fields appear. Wait for the two frames to meet, then assert them as strictly as before.
-  const frameTop = async (sel) => vis(sel).evaluate((el) => {
-    let n = el;
-    while (n && n.parentElement && n.getBoundingClientRect().height < 40) n = n.parentElement;
-    return n.getBoundingClientRect().top;
-  });
-  // the sign of readiness: the two frames on one line (never met — the checks below say by how much)
+  // the labels stand on the frames (#5481): on a slow machine they are measured a layout after the fields appear — wait for the two frames to meet
   const met = await waited(p.waitForFunction((line) => {
     const shown = (sel) => [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
     const kind = shown(`[data-testid="est-kind-${line}-button"]`);
@@ -52,14 +46,18 @@ exports.run = async (h) => {
     while (cost.parentElement && cost.getBoundingClientRect().height < 40) cost = cost.parentElement;
     return Math.abs(kind.getBoundingClientRect().top - cost.getBoundingClientRect().top) <= 1.5;
   }, id, { timeout: 8000 }));
-  h.expect(met, "the frames of «Вид» and «Себестоимость» met on one line");
-  const [q, u, pr, k, c] = [await box(`est-qty-${id}`), await box(`est-unit-${id}-button`), await box(`est-price-${id}`), await box(`est-kind-${id}-button`), await box(`est-cost-${id}`)];
-  h.expect(near(k.x, q.x) && near(k.x + k.width, u.x + u.width), `«Вид» under «Кол-во · Ед.» (${Math.round(k.x)}…${Math.round(k.x + k.width)} vs ${Math.round(q.x)}…${Math.round(u.x + u.width)})`);
-  h.expect(near(c.x, pr.x) && near(c.x + c.width, pr.x + pr.width), `the cost under the price (${Math.round(c.x)}…${Math.round(c.x + c.width)} vs ${Math.round(pr.x)}…${Math.round(pr.x + pr.width)})`);
-  // the frames of a row on one line: the unit's frame with the quantity's input, the kind's with the cost's
-  const [qi, ci] = [await vis(`[data-testid="est-qty-${id}"] input`).boundingBox(), await vis(`[data-testid="est-cost-${id}"] input`).boundingBox()];
-  const [qTop, cTop] = [await frameTop(`[data-testid="est-qty-${id}"] input`), await frameTop(`[data-testid="est-cost-${id}"] input`)];
-  h.expect(qi && ci && near(u.y, qTop) && near(k.y, cTop), `the frames of a row on one line (Ед. ${Math.round(u.y)} / Кол-во ${Math.round(qTop)}; Вид ${Math.round(k.y)} / Себест. ${Math.round(cTop)})`);
+  h.expect(met, "the frames of «Ваш расход» and «Группа» met on one line");
+  const frameTop = async (sel) => vis(sel).evaluate((el) => {
+    let n = el;
+    while (n && n.parentElement && n.getBoundingClientRect().height < 40) n = n.parentElement;
+    return n.getBoundingClientRect().top;
+  });
+  const [q, u, pr, k, c, sum, nm] = [await box(`est-qty-${id}`), await box(`est-unit-${id}-button`), await box(`est-price-${id}`), await box(`est-kind-${id}-button`), await box(`est-cost-${id}`), await box(`est-sum-${id}`), await box(`est-name-${id}`)];
+  h.expect(pr.x < u.x && u.x < q.x && near(pr.x, c.x) && near(q.x + q.width, k.x + k.width), "«Цена · Единица · Кол-во», both rows from edge to edge");
+  h.expect(near(c.width, k.width, 2), `«Ваш расход» and «Группа» in halves (${Math.round(c.width)}, ${Math.round(k.width)})`);
+  h.expect(near(sum.x + sum.width, nm.x + nm.width) && sum.y > pr.y + 40 && sum.y + sum.height <= c.y + 1, "the sum at the right edge, between the two rows");
+  const [qTop, pTop] = [await frameTop(`[data-testid="est-qty-${id}"] input`), await frameTop(`[data-testid="est-price-${id}"] input`)];
+  h.expect(near(u.y, qTop) && near(pTop, qTop), `the frames of a row on one line (${Math.round(pTop)}, ${Math.round(u.y)}, ${Math.round(qTop)})`);
   await h.shot("open");
 
   // a tap on the head folds the line back to the same place

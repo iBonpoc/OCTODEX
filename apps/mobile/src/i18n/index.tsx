@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { getLocales } from "expo-localization";
 import { usePersistentState } from "@/data/persist";
-import { dayKeyLabel, dayLabel, formatDayKey, getZone, timeLabel, zonedFormat, type DayKey } from "@/features/zone";
+import { dayKeyLabel, dayLabel, monthDayLabel, formatDayKey, getZone, timeLabel, zonedFormat, type DayKey } from "@/features/zone";
 import type { DictKey } from "./ru";
 import { durationText, moneyText, moneyWholeText, plural, setAppLang, translate, type DocLang, type Lang, type Params, type PluralBase } from "./translate";
 
@@ -33,6 +33,8 @@ export interface I18nCtx {
   time: (iso: string) => string;
   /** the day of a moment on the company's calendar */
   day: (iso: string) => string;
+  /** the day without the weekday, for a short line */
+  monthDay: (iso: string) => string;
   /** the label of a calendar day (a day key of «План», the form's chips): no zone of its own */
   dayOf: (k: DayKey) => string;
 }
@@ -64,6 +66,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       moneyWhole: moneyWholeText,
       time: (iso) => timeLabel(iso),
       day: (iso) => dayLabel(iso, locale),
+      monthDay: (iso) => monthDayLabel(iso, locale),
       dayOf: (k) => dayKeyLabel(k, locale),
     };
   }, [lang, t]);

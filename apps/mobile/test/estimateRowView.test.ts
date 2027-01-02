@@ -24,10 +24,12 @@ describe("unit:estimateRowView — the folded row (DS §8.3, #1307 а)", () => {
     expect(hiddenSpend(line({ unitPriceCents: 0, clientVisible: false }), { costsVisible: true, clientScreen: false })).toBeNull();
     expect(hiddenSpend(line({ unitCostCents: 500 }), { costsVisible: true, clientScreen: false })).toBeNull();
   });
-  it("«Кратко» by default; the device remembers «Подробно»", () => {
-    expect(DEFAULT_ROW_VIEW).toBe("brief");
-    expect(parseRowView(null)).toBe("brief");
+  it("«Подробно» by default (#5571); the device remembers «Кратко»", () => {
+    expect(DEFAULT_ROW_VIEW).toBe("full");
+    expect(parseRowView(null)).toBe("full");
     expect(parseRowView('"full"')).toBe("full");
-    expect(parseRowView("garbage")).toBe("brief");
+    expect(parseRowView("garbage")).toBe("full");
+    // chosen by the person before the default changed: kept
+    expect(parseRowView('"brief"')).toBe("brief");
   });
 });
