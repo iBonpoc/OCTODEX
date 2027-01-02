@@ -825,7 +825,7 @@ export default function JobScreen() {
   /* ---------- the strip: what the role sees; the counts as before (job.jpg «Выезды 2», «Счета 1» — now on «Деньги») ---------- */
   // without the sums «Деньги» is what there is to take, the invoices and the orders: none of them — no tab
   const keys = jobSectionKeys({ sums: showMoney, invoices: !foreign && (invoices.length > 0 || payCents > 0), orders: ordersShown });
-  const counts: Partial<Record<JobSectionKey, number>> = { visits: visits.length };
+  const counts: Partial<Record<JobSectionKey, number>> = { visits: visits.length, files: photos.length, history: jobHistory(db, j.id, store.role).length };
   const asked = jobSectionOf(tab);
   const current: JobSectionKey = keys.includes(asked) ? asked : "overview";
   const body = current === "visits" ? visitsSection : current === "money" ? moneySection : current === "files" ? photosSection : current === "history" ? historySection : overview;
@@ -906,7 +906,6 @@ export default function JobScreen() {
         section={current}
         onSection={open}
         sectionsLabel={t("proto.job.sections")}
-        sectionsLook="fit"
         more={more}
         onMore={onMore}
         create={create}

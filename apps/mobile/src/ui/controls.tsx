@@ -1313,6 +1313,9 @@ export function Stepper({
 /* ---------- ChoiceChips: wrapping single choice (when a segmented control would overflow) ---------- */
 export { fitsSegment } from "./segmentFit";
 import { fitsSegment } from "./segmentFit";
+import { CountCircle } from "./countCircle";
+import { filterLabel } from "./filterBarRules";
+import { ScrollFadeRow } from "./scrollFade";
 
 export function ChoiceChips<K extends string>({
   items,
@@ -1323,7 +1326,7 @@ export function ChoiceChips<K extends string>({
   testID,
   layout = "wrap",
 }: {
-  items: { key: K; label: string }[];
+  items: { key: K; label: string; count?: number }[];
   value: K;
   onChange: (k: K) => void;
   /** one line (put inside a horizontal ScrollView) */
@@ -1358,17 +1361,18 @@ export function ChoiceChips<K extends string>({
   return <SelectField label={label} testID={testID} value={value} items={items} onChange={onChange} />;
 }
 
-/** one row of chips that scrolls sideways (`layout="strip"`): no scroll bar, the row keeps its height */
+/** one row of chips that scrolls sideways (`layout="strip"`): no scroll bar, fades at an edge with more past it (#5644) */
 function ChipStrip({ children, testID }: { children: ReactNode; testID?: string }) {
+  const { c } = useTheme();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" testID={testID} style={{ flexGrow: 0 }} contentContainerStyle={{ alignItems: "center" }}>
+    <ScrollFadeRow ground={c.bg} testID={testID}>
       {children}
-    </ScrollView>
+    </ScrollFadeRow>
   );
 }
 
 /** the chips of one line, inside a horizontal scroll (filters) */
-function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items: { key: K; label: string }[]; value: K; onChange: (k: K) => void; nowrap?: boolean }) {
+function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; nowrap?: boolean }) {
   const ro = useReadOnly();
   const { c } = useTheme();
   const h = component.button.sm;
@@ -1386,12 +1390,15 @@ function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items:
             // web: a radio is read by aria-checked, not aria-selected (BOARD debt «Работы» №3)
             accessibilityState={{ selected: sel, checked: sel }}
             {...({ "aria-checked": sel } as object)}
-            accessibilityLabel={it.label}
+            accessibilityLabel={filterLabel(it)}
             style={{
               minHeight: h,
               paddingHorizontal: space[3],
               borderRadius: radius.filter,
+              flexDirection: "row",
+              alignItems: "center",
               justifyContent: "center",
+              gap: space[1],
               // chosen: «Заливка» (DS «Выделение выбранного»); the unchosen keeps a hairline, no fill; yellow is the main action's alone (rule 2)
               ...(sel ? fillStyle(c) : { backgroundColor: "transparent" }),
               ...(sel ? null : { borderWidth: component.hairline, borderColor: c.bd }),
@@ -1400,6 +1407,7 @@ function ChipsRow<K extends string>({ items, value, onChange, nowrap }: { items:
             <T v="button" w={sel ? "semibold" : undefined} style={{ color: sel ? c.ink : c.mut }}>
               {it.label}
             </T>
+            <CountCircle n={it.count} />
           </Press>
         );
       })}

@@ -100,7 +100,6 @@ export function MeasurementObject<S extends string>({ m, drawn, back, onGone, on
         section={section}
         onSection={onSection}
         sectionsLabel={t("mod.gutters.view.title")}
-        sectionsLook="fit"
         more={more}
         onMore={onMore}
       >

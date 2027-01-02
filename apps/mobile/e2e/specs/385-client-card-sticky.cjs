@@ -1,7 +1,7 @@
 /**
  * e2e 385 — the client's card in the DS Object template (#2350; was PR-3 #1416, #1343), Sarah Mitchell (c1) as the director,
  * every view, by testID:
- * - the sections strip (#5105, `look="fit"`): the five words seen whole, only the selected one framed;
+ * - the sections strip (#5105, #5644): five words with their numbers, the row scrolls to the last one, only the selected one framed;
  * - scrolled down, the strip sticks to the top under the one header's row, and the header folds: «＋» leaves the row and its items
  *   go to the top of «⋯» (ObjectScreen `ObjectRight`); another section keeps the strip stuck (no jump back to the page's top);
  * - «Журнал»: no filter strip under the sections (#2350 «не больше одного ряда чипов»);
@@ -25,13 +25,12 @@ exports.run = async (h) => {
     return tabs.map((t) => ({ sel: t.getAttribute("aria-selected") === "true", bg: bg(t), frame: frame(t) }));
   }, S);
   h.expect(plates.length === 5, `five sections (${plates.length})`);
-  // every word whole without scrolling the strip (#5105: «на 390 все видны»)
-  const outside = await p.evaluate((S) => {
-    const row = [...document.querySelectorAll(`[data-testid="${S}-sections"]`)].find((e) => e.offsetParent !== null);
-    const box = row.getBoundingClientRect();
-    return [...row.querySelectorAll('[role="tab"]')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < box.left - 0.5 || b.right > box.right + 0.5; }).map((t) => t.textContent);
-  }, S);
-  h.expect(outside.length === 0, `all five tabs are seen whole (${outside.join()})`);
+  // #5644: the words carry their numbers, so the row scrolls sideways where it does not fit — the last tab is reached by it
+  await tid(`${S}-sections-log`).scrollIntoViewIfNeeded();
+  await p.waitForFunction((S) => {
+    const el = [...document.querySelectorAll(`[data-testid="${S}-sections-log"]`)].find((e) => e.offsetParent !== null);
+    return el && el.getBoundingClientRect().right <= innerWidth + 0.5;
+  }, S, { timeout: 3000 });
   h.expect(plates.find((x) => x.sel)?.frame === "rgb(226, 193, 94)" && plates.filter((x) => !x.sel).every((x) => !x.frame), `the selected pill has the accent frame, the others none (${JSON.stringify(plates)})`);
 
   // «Обзор»: the visits ahead, each its own row
