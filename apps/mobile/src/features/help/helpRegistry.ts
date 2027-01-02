@@ -72,7 +72,8 @@ export const HELP = {
   plan: { body: "helpscr.plan", to: { href: "/company/schedule", label: "helpscr.to.schedule" } },
   // #5280 PR 1: forms and windows of the order path
   leadNew: { body: "c5280.leadNew", to: { href: "/company/intake", label: "helpscr.to.intake" } },
-  clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit", to: { href: "/jobs", label: "helpscr.to.jobs" } },
+  // #5718: a client is written down here — the way on leads to the clients, not to the works
+  clientEdit: { body: "c5280.clientEdit", tech: "c5280.tech.clientEdit", to: { href: "/clients", label: "helpscr.to.clients" } },
   jobNew: { body: "c5280.jobNew", to: { href: "/jobs", label: "helpscr.to.jobs" } },
   // #5318: a job's materials and its supplier order
   jobMaterials: { body: "stock90.help", to: { href: "/purchase-orders", label: "stock90.toOrders" } },

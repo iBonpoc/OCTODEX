@@ -41,6 +41,7 @@ import type { GuardedUndo } from "@/data/undo";
 import { useOpenLayer } from "./openLayers";
 import { chosenRow } from "./fill";
 import { FooterArea, FooterSlotCtx, useFooterSlot } from "./sheetFooter";
+import { FieldColumnCtx } from "./inRow";
 import { SheetHead } from "./templates/screenHeader";
 
 /**
@@ -1082,7 +1083,7 @@ export function Sheet({
                 >
                   {/* the content stays mounted under the help page (its fields, its choices are kept) */}
                   <Animated.View style={[{ gap: space[3], display: helpPage.on ? "none" : "flex" }, pageSlide]} testID="sheet-content">
-                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}><FooterSlotCtx.Provider value={footerSlot}>{children}</FooterSlotCtx.Provider></SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
+                    <SheetHold.Provider value={held}><SheetBodyCtx.Provider value={bodyApi}><SheetCloseCtx.Provider value={closeByOwnButton}><FooterSlotCtx.Provider value={footerSlot}><FieldColumnCtx.Provider value>{children}</FieldColumnCtx.Provider></FooterSlotCtx.Provider></SheetCloseCtx.Provider></SheetBodyCtx.Provider></SheetHold.Provider>
                   </Animated.View>
                   {helpPage.on && help ? (
                     <Animated.View testID="sheet-help-page" style={[{ gap: space[3] }, pageSlide]}>
