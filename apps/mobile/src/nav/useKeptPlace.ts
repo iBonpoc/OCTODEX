@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { useStore } from "@/data/store";
-import { keepPlace, placeFor, shownPlace, usedPress } from "./keptPlace";
+import { isPlace, keepPlace, placeFor, shownPlace, usedPress } from "./keptPlace";
 
 export function useKeptPlace(path: string) {
   const { db } = useStore();
@@ -17,7 +17,14 @@ export function useKeptPlace(path: string) {
     shownPlace(owner, path);
   }, [owner, path]);
   // a tab that only went back down to this list (no new screen) has used its press
-  useFocusEffect(useCallback(() => usedPress(path), [path]));
+  const front = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      front.current = true;
+      usedPress(path);
+      return () => void (front.current = false);
+    }, [path]),
+  );
   const setQ = useCallback(
     (v: string) => {
       setText(v);
@@ -25,6 +32,6 @@ export function useKeptPlace(path: string) {
     },
     [owner, path],
   );
-  const onY = useCallback((y: number) => keepPlace(owner, path, { y }), [owner, path]);
+  const onY = useCallback((y: number) => void (isPlace(y, front.current) && keepPlace(owner, path, { y })), [owner, path]);
   return { q, setQ, place: { y: start.y, onY } };
 }
