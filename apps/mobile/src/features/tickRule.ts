@@ -8,7 +8,19 @@ export function runTick(ms: number, last: { current: number }, fire: () => void)
     last.current = Date.now();
     fire();
   };
-  if (Date.now() - last.current >= ms) tick();
-  const h = setInterval(tick, ms);
-  return () => clearInterval(h);
+  const left = ms - (Date.now() - last.current);
+  if (left <= 0) tick();
+  let every: ReturnType<typeof setInterval> | undefined;
+  // the first one keeps the beat of the last tick — a screen left and come back to is never later than `ms`
+  const first = setTimeout(
+    () => {
+      tick();
+      every = setInterval(tick, ms);
+    },
+    left <= 0 ? ms : left,
+  );
+  return () => {
+    clearTimeout(first);
+    clearInterval(every);
+  };
 }

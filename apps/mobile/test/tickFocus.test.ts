@@ -29,6 +29,20 @@ describe("the tick of a screen", () => {
     runTick(30_000, last, fire)();
     expect(fire).toHaveBeenCalledTimes(3);
   });
+  it("come back before the tick's time: the next one is on time, not 30 s from the return", () => {
+    const fire = vi.fn();
+    const last = { current: Date.now() };
+    runTick(30_000, last, fire)();
+    vi.advanceTimersByTime(29_000);
+    const stop = runTick(30_000, last, fire);
+    vi.advanceTimersByTime(1_000);
+    expect(fire).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30_000);
+    expect(fire).toHaveBeenCalledTimes(2);
+    stop();
+    vi.advanceTimersByTime(60_000);
+    expect(fire).toHaveBeenCalledTimes(2);
+  });
   it("useTick follows the screen's focus without re-drawing it at blur, no other interval of its own", () => {
     const src = fs.readFileSync(path.join(__dirname, "../src/features/sheets.tsx"), "utf8");
     const hook = src.slice(src.indexOf("export function useTick"));
