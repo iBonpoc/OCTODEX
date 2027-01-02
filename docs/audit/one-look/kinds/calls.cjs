@@ -61,17 +61,4 @@ module.exports = (ctx) => {
   ctx.check("вопрос-подтверждение ask(…)", rows.filter((x) => x.вид === "подтверждение").map((x) => x.файл + ":" + x.строка), /(?<![\w$.])(ask|askWin|confirmRefused)\(/g,
     { explain: (k, d) => { if (d > 0) return null; const [r, l] = [k.slice(0, k.lastIndexOf(":")), Number(k.slice(k.lastIndexOf(":") + 1))]; const line = L.clean.get(files.find((f) => rel(f) === r)).split("\n")[l - 1]; return /function ask\w*\(|\bask\w*\([\w$]+\??:|^\s*ask\w*\(\w+\)\s*\{/.test(line) ? "объявление, не вызов: " + line.trim().slice(0, 80) : null; } });
   ctx.check("анимация withTiming/withSpring", keys(/^with(Timing|Spring)$/), /(?<![\w$.])with(Timing|Spring)\(/g);
-
-  ctx.diff.push({
-    file: "РАСХОЖДЕНИЯ-вызовы.md",
-    text: () => {
-      const app = rows.filter((x) => x.зона !== "витрина");
-      const by = (g) => app.filter((x) => x.вид === g);
-      return "# Расхождения: тосты, подтверждения, анимации, вибрация\n" +
-        ctx.variants("Тосты: с «Вернуть», тон", by("тост"), () => "toast.show", (x) => x.вариант_размер.replace(/act:[^,]+/, "act").replace(/grow:[^,]+/, "grow")) +
-        ctx.variants("Подтверждения: набор кнопок", by("подтверждение"), () => "ask", (x) => x.вариант_размер) +
-        ctx.variants("Анимации: откуда настройка", by("анимация"), (x) => x.компонент, (x) => x.вариант_размер) +
-        ctx.variants("Наружу и системные окна", by("наружу и системные окна"), () => "вызовы", (x) => x.компонент);
-    },
-  });
 };

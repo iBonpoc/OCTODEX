@@ -16,15 +16,17 @@ const zone = (r) =>
   : r.startsWith("modules/") ? "модуль Gutters"
   : "экраны";
 const SEEN = "разбор кода";
-const NOSHOT = "нет: по экранам снимков в репозитории нет";
+const NOSHOT = "";
 
 /** строка описи */
 const row = (kind, node, extra) => {
   const f = L.fileOf(node), r = rel(f);
-  return { вид: kind, файл: r, строка: L.lineOf(node), зона: zone(r), экран_или_окно: L.whereOf(node), осмотрено: SEEN, снимок: NOSHOT, ...extra };
+  return { вид: kind, файл: r, строка: L.lineOf(node), зона: zone(r), экран_или_окно: L.whereOf(node), _win: L.windowsAt(node), осмотрено: SEEN, снимок: NOSHOT, ...extra };
 };
 const csvCell = (v) => { v = v === undefined || v === null ? "" : String(v).replace(/\s+/g, " "); return /[",;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const shotOf = require("./shots.cjs");
 const write = (name, rows, extraCols = []) => {
+  for (const x of rows) x.снимок = shotOf(x);
   const cols = [...BASE, ...extraCols];
   fs.writeFileSync(path.join(OUT, name), [cols.join(","), ...rows.map((x) => cols.map((c) => csvCell(x[c])).join(","))].join("\n") + "\n");
 };
@@ -51,7 +53,7 @@ ctx.check = (name, astKeys, re, { explain, only } = {}) => {
 };
 
 // порядок видов: кнопки, отступы, вкладки — первыми
-for (const m of ["buttons", "spacing", "tabs", "elements", "calls", "arrows", "styles", "old"]) {
+for (const m of ["buttons", "spacing", "tabs", "elements", "calls", "arrows", "styles", "letters", "split", "old"]) {
   if (fs.existsSync(path.join(OUT, "kinds", m + ".cjs"))) require("./kinds/" + m + ".cjs")(ctx);
 }
 
@@ -70,6 +72,7 @@ ctx.variants = (title, rows, groupBy, variantOf) => {
     const esc = (s) => String(s).replace(/\|/g, "\\|");
     out.push(`| ${esc(g)} | ${list.length} | ${sorted.length} | ${esc(top)} | ${topList.length} | ${list.length - topList.length} |`);
     if (sorted.length > 1) {
+      for (const [v, l] of sorted.slice(1)) ctx.found.push({ title, group: g, top, topCount: topList.length, total: list.length, variant: v, rows: l });
       detail.push(`\n### ${title}: ${g}\n`);
       detail.push(`Частый: **${top}** (${topList.length} из ${list.length}). Выбиваются:`);
       for (const [v, l] of sorted.slice(1)) detail.push(`- ${v} — ${l.length}: ${l.map((x) => x.файл + ":" + x.строка).join(", ")}`);
@@ -77,7 +80,12 @@ ctx.variants = (title, rows, groupBy, variantOf) => {
   }
   return out.concat(detail).join("\n") + "\n";
 };
-for (const d of ctx.diff) fs.writeFileSync(path.join(OUT, d.file), d.text(ctx));
+const topTen = require("./top.cjs");
+for (const d of ctx.diff) {
+  ctx.found = [];
+  const body = d.text(ctx), nl = body.indexOf("\n"), top = topTen(ctx.found);
+  fs.writeFileSync(path.join(OUT, d.file), body.slice(0, nl + 1) + (top ? "\n" + top : "") + body.slice(nl + 1));
+}
 
 // ---------- полнота ----------
 const MANAGER = {

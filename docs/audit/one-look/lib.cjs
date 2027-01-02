@@ -127,6 +127,14 @@ for (const el of jsx) {
 
 // ---------- экран ----------
 const routeOf = (r) => "/" + r.replace(/^app\//, "").replace(/\.tsx?$/, "").replace(/\(tabs\)\//, "").replace(/(^|\/)index$/, "");
+// экраны модулей объявлены в module.ts: `draw: () => require("./draw/DrawScreen").default` → /module/<модуль>/draw
+const moduleRoutes = new Map();
+for (const f of files.filter((f) => /\/modules\/[^/]+\/module\.ts$/.test(f)))
+  walk(sf.get(f), (n) => {
+    if (!ts.isPropertyAssignment(n) || !ts.isArrowFunction(n.initializer)) return;
+    const m = n.initializer.getText().match(/require\(["']([^"']+)["']\)/), to = m && resolveSpec(f, m[1]);
+    if (to) moduleRoutes.set(to, "/module/" + path.basename(path.dirname(f)) + "/" + n.name.getText().replace(/["']/g, ""));
+  });
 const screenMemo = new Map();
 function screens(f) {
   if (screenMemo.has(f)) return screenMemo.get(f);
@@ -134,7 +142,8 @@ function screens(f) {
   while (q.length) {
     const x = q.shift(), r = rel(x);
     if (r.startsWith("app/")) { out.add(routeOf(r)); continue; }
-    if (r.startsWith("ui/")) continue;
+    if (moduleRoutes.has(x)) { out.add(moduleRoutes.get(x)); continue; }
+    if (r.startsWith("ui/") || /^modules\/(registry|[^/]+\/module)\.ts$/.test(r)) continue;
     for (const p of importers.get(x) || []) if (!seen.has(p)) { seen.add(p); q.push(p); }
   }
   const list = [...out].sort();
@@ -145,7 +154,8 @@ function screenText(f) {
   const r = rel(f);
   if (r.startsWith("supabase/")) return "сервер: " + r.split("/")[2];
   if (r.startsWith("ui/")) return "общий компонент (везде, где вызван)";
-  const s = screens(f).filter((x) => r.startsWith("app/") || !x.startsWith("/settings/design-system"));
+  const all = screens(f), real = all.filter((x) => r.startsWith("app/") || !x.startsWith("/settings/design-system"));
+  const s = real.length ? real : all;
   if (!s.length) return r.startsWith("nav/") ? "оболочка (навигация)" : "без адреса: " + r;
   return s.slice(0, 3).join(" ") + (s.length > 3 ? ` (+${s.length - 3})` : "");
 }
@@ -197,18 +207,23 @@ function climb(node, test, depth = 0, seen = new Set()) {
 
 const WINDOW = /^(Sheet|ConfirmDialog|InputDialog|Modal|FullscreenOverlay|PickerSheet|UnsavedAskSheet|WhyNotSheet|Menu|StatusMenu)$/;
 const winMemo = new Map();
+const winNodes = new Map(); // узел → ["файл:строка"] окон вокруг него
 /** окно, в котором стоит узел (сам элемент-окно считается своим окном) */
 function windowOf(node) {
   if (winMemo.has(node)) return winMemo.get(node);
   const of = (el, name) => `${name} ${words(attrExpr(el, "title") || attrExpr(el, "label")) || "(без заголовка)"}`;
   let res;
-  if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && WINDOW.test(tagName(node))) res = [of(node, tagName(node))];
-  else res = climb(node, (fr) => (fr.el !== "{}" && fr.el !== "call" && WINDOW.test(fr.el) ? of(fr.node, fr.el) : null));
+  const at = [];
+  const hit = (el, name) => { at.push(rel(fileOf(el)) + ":" + lineOf(el)); return of(el, name); };
+  if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && WINDOW.test(tagName(node))) res = [hit(node, tagName(node))];
+  else res = climb(node, (fr) => (fr.el !== "{}" && fr.el !== "call" && WINDOW.test(fr.el) ? hit(fr.node, fr.el) : null));
+  winNodes.set(node, [...new Set(at)]);
   res = [...new Set(res)];
   const txt = res.length ? "окно: " + res.slice(0, 2).join("; ") + (res.length > 2 ? ` (+${res.length - 2})` : "") : "";
   winMemo.set(node, txt);
   return txt;
 }
+const windowsAt = (n) => { windowOf(n); return winNodes.get(n) || []; };
 const whereOf = (n) => { const w = windowOf(n); return screenText(fileOf(n)) + (w ? " · " + w : ""); };
 
 /** общий (src/ui), модуль, свой (объявлен в экранах), системный (React Native и библиотеки) */
@@ -245,4 +260,4 @@ function stripComments(s) {
 }
 const clean = new Map(files.map((f) => [f, stripComments(src.get(f))]));
 
-module.exports = { ts, fs, path, REPO, SRC, files, src, sf, clean, rel, isShowcase, lineOf, fileOf, walk, tokens, ru, words, jsx, tagName, attr, attrExpr, attrText, owner, usages, imports, importers, reexports, resolveSpec, defFile, chain, climb, windowOf, whereOf, screenText, screens, originOf, WINDOW };
+module.exports = { ts, fs, path, REPO, SRC, files, src, sf, clean, rel, isShowcase, lineOf, fileOf, walk, tokens, ru, words, jsx, tagName, attr, attrExpr, attrText, owner, usages, imports, importers, reexports, resolveSpec, defFile, chain, climb, windowOf, windowsAt, whereOf, screenText, screens, originOf, WINDOW };

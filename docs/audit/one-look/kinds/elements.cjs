@@ -122,16 +122,4 @@ module.exports = (ctx) => {
   // виды: свой CSV и расхождения
   const FILES = { шапки: "headers", поля: "fields", селекторы: "selectors", окна: "windows", "меню и «?»": "menus", "плашки, статусы, уведомления": "banners", "пусто, загрузка, ошибка": "states", "выключатели, отметки, выбор": "choices", "карточки, строки, группы": "cards" };
   for (const [kind, name] of Object.entries(FILES)) ctx.write(name + ".csv", rows.filter((x) => x.вид === kind));
-  ctx.diff.push({
-    file: "РАСХОЖДЕНИЯ-виды.md",
-    text: () => "# Расхождения: шапки, поля, селекторы, окна, меню, плашки, пустые, выбор, карточки, текст\n\nВитрина не считается. Группа — вид или экран/окно, вариант — компонент и его пропы.\n" +
-      Object.keys(FILES).map((kind) => {
-        const list = rows.filter((x) => x.вид === kind && x.зона !== "src/ui");
-        return ctx.variants(kind, list, (x) => (/^(Field|Sheet)/.test(x.компонент) ? x.компонент : kind), (x) => x.компонент + " " + x.вариант_размер) +
-          ctx.variants(kind + ": общий или свой", list, () => kind, (x) => x.общий_свой.replace(/ \(.*\)/, "")) +
-          `\n### ${kind}: свои составные (не из общего набора)\n\n` + [...new Set(list.filter((x) => x.общий_свой.startsWith("свой")).map((x) => x.компонент))].sort().map((c) => `- ${c}: ${list.filter((x) => x.компонент === c).map((x) => x.файл + ":" + x.строка).join(", ")}`).join("\n") + "\n";
-      }).join("") +
-      ctx.variants("Окна: как устроен низ и заголовок", rows.filter((x) => x.компонент === "Sheet" && x.зона !== "src/ui"), () => "Sheet", (x) => { const el = jsx.find((e) => rel(fileOf(e)) === x.файл && L.lineOf(e) === x.строка && tagName(e) === "Sheet"); return [...el.attributes.properties].map((p) => (p.name ? p.name.getText() : "...")).filter((n) => !/^(testID|visible|open|key|onClose|title|children)$/.test(n)).sort().join(" ") || "только заголовок"; }) +
-      ctx.variants("Текст: вариант T", rows.filter((x) => x.компонент === "T"), () => "T", (x) => x.вариант_размер),
-  });
 };
