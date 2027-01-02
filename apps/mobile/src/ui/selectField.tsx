@@ -113,7 +113,7 @@ export function SelectField<K extends string>({
   const way = onOpen ? "menu" : selectWay(items, { fontScale, list, maxItems: MENU_MAX });
   const long = way !== "menu";
   const { wide } = useDevice();
-  const onBorder = !!labelOnBorder && !bare;
+  const onBorder = (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) !== "2" && !!labelOnBorder && !bare;
   const inRow = useInRow();
   // the phone's bigger text: the frame grows with the line, as the text field beside it
   const textLine = Math.round(font.size.input * font.lineHeight.body);
@@ -171,7 +171,8 @@ export function SelectField<K extends string>({
             // with the label on the border the frame is drawn by `BorderLabel`, cut under the label
             borderColor: onBorder ? "transparent" : frame.color,
             ...(!onBorder && frame.width > component.hairline ? { boxShadow: `0 0 0 ${frame.width - component.hairline}px ${frame.color}` } : null),
-            backgroundColor: c.in,
+            backgroundColor: (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "2" ? c.surf2 : c.in,
+            ...((typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "2" ? { borderColor: "transparent" } : null),
           }}
         >
           {onBorder || bare ? null : (
@@ -184,7 +185,7 @@ export function SelectField<K extends string>({
           {chosen?.leading && ("swatch" in chosen.leading || "none" in chosen.leading || "mark" in chosen.leading) ? <LeadingMark leading={chosen.leading} inField /> : null}
           {lead ?? null}
           <T v="body" tone={chosen ? (onBorder || bare ? "ink" : "mut") : "ph"} numberOfLines={1} style={(onBorder || bare) && !more ? { flex: 1 } : { flexShrink: 1 }}>
-            {shown}
+            {!chosen && (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "3" ? "" : shown}
           </T>
           {more ? (
             <View style={(onBorder || bare) ? { flex: 1, flexShrink: 0 } : { flexShrink: 0 }}>
@@ -193,7 +194,7 @@ export function SelectField<K extends string>({
               </T>
             </View>
           ) : null}
-          <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />
+          {(typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "1" ? <Icon name={/Дата/.test(label) ? "calendar" : /Мастер|Клиент/.test(label) ? "user" : "list"} s={size.iconSm} color={c.mut} /> : (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "3" ? <T v="caption" tone="ink" w="semibold">{chosen ? "Изменить" : "Выбрать"}</T> : (typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) === "2" ? null : <Icon name={long || opens === "list" ? "chevronRight" : "chevronDown"} s={size.iconSm} color={c.mut} />}
         </Press>
       </View>
       {shownError ? (

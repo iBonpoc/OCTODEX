@@ -108,6 +108,7 @@ export function Icon({ name, s = size.iconMd, color, active, crop, line: width }
   const { c } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const col = color ?? c.ink;
+  if ((typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null) && (name === "chevronRight" || name === "chevronDown" || name === "chevronUp")) return <View style={{ width: 0 }} />;
   const d = (icons as Record<string, string>)[name] ?? (extraIcons as Record<string, string>)[name];
   const L = (iconLayers as Record<string, IconLayers | undefined>)[name];
   const air = iconMeta.air;

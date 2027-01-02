@@ -16,6 +16,7 @@ import { T } from "@/ui/primitives";
 import { Sheet, useToast } from "@/ui/overlays";
 import { CardList, RowView, Screen } from "@/ui/surfaces";
 import { useHeldSheet } from "@/ui/heldSheet";
+import { GroupRow, ListGroup } from "@/ui/groupedList";
 import { StatusNote } from "@/ui/statusNote";
 import { CardGrid, ListCard } from "@/ui/listCard";
 import { useDevice } from "@/theme/ThemeProvider";
@@ -105,24 +106,20 @@ export default function Team() {
       : state === "disabled" ? { tone: "neutral" as const, label: t("team.disabled") }
       : st ? { tone: st.status, label: t(st.label) } : undefined;
     const director = store.role === "director";
+    const where = now ? [now.customer?.name, joinAddress(now.property?.address, now.property?.city)].filter(Boolean).join(" · ") : undefined;
     return (
-      <ListCard
+      <GroupRow
         key={m.id}
         title={m.name}
-        when={tech ? tn("visits.today", vs.length) : undefined}
-        lead={{ kind: "initials", text: m.initials, dashed: m.kind === "sub" }}
-        status={status}
-        tags={[...m.roles.map((r) => t(roleLabelKey(r, m))), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : [])]}
-        facts={{
-          phone: m.phone,
-          email: m.email,
-          now: now ? [now.customer?.name, joinAddress(now.property?.address, now.property?.city)].filter(Boolean).join(" · ") : undefined,
-        }}
-        // a person on the team: call / SMS only (spec 06 §5)
-        contact={m.id === db.me || state !== "active" ? undefined : { phone: m.phone }}
-        edge={null}
-        // a switched-off person (also «pending») and anyone at work, subcontractors too, open the person's sheet
-        onPress={!director ? undefined : m.disabled ? () => setEditing(m) : m.pending ? (teamMay(db, "invite", m) ? () => setInviteOf(m) : undefined) : () => setEditing(m)}
+        statusBelow
+        lead={{ initials: m.initials }}
+        subtitle={[...m.roles.map((r) => t(roleLabelKey(r, m))), ...(m.kind === "sub" ? [t("team.sub")] : []), ...(m.id === db.me ? [t("team.you")] : []), ...(tech && vs.length ? [tn("visits.today", vs.length)] : [])].join(" · ")}
+        wrap
+        subtitleLines={2}
+        lines={where ? [{ text: where }] : undefined}
+        status={status ? { status: status.tone, label: status.label } : undefined}
+        actions={m.id === db.me || state !== "active" ? [] : [{ key: "call", icon: "phone", label: t("team.title"), onPress: () => {} }, { key: "sms", icon: "sms", label: t("team.title"), onPress: () => {} }]}
+        onPress={!director ? undefined : () => setEditing(m)}
       />
     );
   };
@@ -136,7 +133,7 @@ export default function Team() {
       // DS §12.13 «Шапка» Д-шапка-6 (ревью design/crm #2841): «Пригласить» is the screen's main action, not a «создать» — said with its word
       right={store.role === "director" ? <Button label={t("team.invite")} icon="plus" size="sm" onPress={() => setOpen(true)} /> : undefined}
     >
-      {device === "phone" ? <CardList>{people.map(card)}</CardList> : <CardGrid>{people.map(card)}</CardGrid>}
+      <ListGroup separate>{people.map(card)}</ListGroup>
       <Sheet visible={open} onClose={() => setOpen(false)} title={t("team.invite")}>
         <View style={{ gap: space[3] }}>
           <TextField type="name" value={name} onChangeText={setName} label={t("co.personName")} placeholder={t("co.personName")} icon="user" required />

@@ -20,6 +20,8 @@ import {
 } from "@/features/scheduleSettings";
 import { Button, ChoiceChips, IconButton, ReadOnly, StatusChip, Stepper, Toggle, useReadOnly } from "@/ui/controls";
 import { T } from "@/ui/primitives";
+import { SelectField } from "@/ui/selectField";
+import { ToggleRow } from "@/ui/toggleRow";
 import { useToast } from "@/ui/overlays";
 import { Card, Empty, RowView, Screen } from "@/ui/surfaces";
 import { useLeaveGuard } from "@/ui/templates";
@@ -84,7 +86,7 @@ export default function CompanySchedule() {
             <T v="caption" tone="mut">{t("fr7.tzUnknown", { tz: c.timezone })}</T>
           </View>
         ) : null}
-        <ChoiceChips value={tz} onChange={setTz} items={zoneChoices(c.timezone, validZone).map((z) => ({ key: z, label: tzLabel(z) }))} />
+        <SelectField bare label="Часовой пояс" value={tz} onChange={setTz} items={zoneChoices(c.timezone, validZone).map((z) => ({ key: z, label: tzLabel(z) }))} />
       </Card>
 
       <Card>
@@ -94,10 +96,7 @@ export default function CompanySchedule() {
           const h = hours[d];
           return (
             <View key={d} style={{ gap: space[1] }}>
-              <RowView style={{ justifyContent: "space-between" }}>
-                <T v="body" w="semibold">{t(`schs.day.${d}` as DictKey)}</T>
-                <Toggle label={`${t(`schs.day.${d}` as DictKey)} · ${t("schs.workday")}`} on={!!h} onChange={(on) => setDay(d, on ? [480, 1080] : null)} />
-              </RowView>
+              <ToggleRow variant="row" label={t(`schs.day.${d}` as DictKey)} value={!!h} onChange={(on) => setDay(d, on ? [480, 1080] : null)} />
               {h ? (
                 <>
                   <HourRow day={t(`schs.day.${d}` as DictKey)} label={t("schs.from")} value={clock(h[0])}
@@ -125,13 +124,13 @@ export default function CompanySchedule() {
 
       <Card>
         <T v="heading">{t("schs.step")}</T>
-        <ChoiceChips value={String(s.stepMin)} onChange={(k) => set({ stepMin: Number(k) })} items={STEP_CHOICES.map((m) => ({ key: String(m), label: `${m} ${t("sch.min")}` }))} />
+        <SelectField label={t("schs.step")} value={String(s.stepMin)} onChange={(k) => set({ stepMin: Number(k) })} items={STEP_CHOICES.map((m) => ({ key: String(m), label: `${m} ${t("sch.min")}` }))} />
       </Card>
 
       <Card>
         <T v="heading">{t("schs.window")}</T>
-        <ChoiceChips
-          value={String(s.arrivalWindowMin)}
+        <SelectField
+          label={t("schs.window")} value={String(s.arrivalWindowMin)}
           onChange={(k) => set({ arrivalWindowMin: Number(k) })}
           items={WINDOW_CHOICES.map((m) => ({ key: String(m), label: m ? t("schs.windowH", { n: m / 60 }) : t("schs.exact") }))}
         />

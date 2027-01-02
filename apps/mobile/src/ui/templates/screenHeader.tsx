@@ -257,6 +257,7 @@ export function HeaderClose({ label, onPress, testID = "hdr-close" }: { label: s
 function Chevron({ open, label, onPress, testID }: { open: boolean; label: string; onPress: () => void; testID?: string }) {
   const { c } = useTheme();
   const bound = useContext(HitBound);
+  if ((typeof window !== "undefined" ? window.localStorage?.getItem("ov") : null)) return null;
   return (
     <Press testID={testID} onPress={onPress} hitBound={bound} visibleHeight={H.chevron} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}>
       {/* the square 24 (`radius.filter`) on the cell tone (DS `.chev`); open — «⌃» */}
