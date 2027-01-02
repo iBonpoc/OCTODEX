@@ -87,6 +87,9 @@ export interface LineSource extends CoreLineSource {
   /** #5461: the line's cost is the price list's, written by the module — never the sum: `source` goes to people who do not see costs (`storedDoc`).
    *  Typing a cost takes the mark off (`applyPatch`): that one is the person's */
   listed?: true;
+  /** #5407: the number of pieces a person typed into the line — theirs still when the drawing comes to the same number. Another number in the line is a new word:
+   *  typed, or the drawing's own given back (then the line follows the drawing again) */
+  typed?: string;
 }
 export type ModuleLine = Omit<CustomLine, "source"> & { source?: LineSource };
 
@@ -186,9 +189,16 @@ const handQty = (own: unknown, now: unknown): boolean => {
     return true;
   }
 };
+/** counted by pieces, not by feet */
+const byPiece = (key: string) => !key.startsWith("ft|");
+const stillTyped = (l: ModuleLine & { source: LineSource }) => l.source.typed !== undefined && !handQty(l.source.typed, l.quantity);
+/** #5407: a number of pieces typed into the line of a chosen part is the line's: whatever gutters come into it or leave, in any order, it stays */
+export const typedPieces = (l: ModuleLine & { source: LineSource }): string | undefined => (byPiece(l.source.key) && !openKey(l.source.key) && handChanges(l).qty && !byWindow(l) ? String(l.quantity) : undefined);
+/** …but one the window «Изменить» wrote (#5517) is the module's: it follows the drawing once that says the same */
+const byWindow = (l: ModuleLine & { source: LineSource }) => l.source.linked !== undefined && !handQty(l.source.linked.qty, l.quantity);
 export function handChanges(l: ModuleLine & { source: LineSource }) {
   return {
-    qty: handQty(l.source.qty, l.quantity),
+    qty: handQty(l.source.qty, l.quantity) || stillTyped(l),
     price: l.unitPriceCents !== l.source.priceCents,
     name: l.name !== l.source.name,
     // #4495: the description is the module's when it is the one the module wrote (none written — none there)
@@ -331,6 +341,12 @@ export function markCosted(l: ModuleLine, on: boolean) {
  *  is the person's (`isPut`), on another one the mark says nothing */
 export const putExpense = (l: Pick<ModuleLine, "source">) => (l.source?.expense ? { expense: l.source.expense } : {});
 
+/** (`waits` — the drawing has something to choose yet: by another order of the answers it would not have come to this number now. Where nothing waits the mark is
+ *  only carried: a number the drawing has come to is the drawing's there, as ever) */
+const typedMark = (l: Ours, waits: boolean) => {
+  const q = waits ? typedPieces(l) : l.source.typed !== undefined && stillTyped(l) ? l.source.typed : undefined;
+  return q === undefined ? {} : { typed: q };
+};
 /** the source of a line the person put here (#5590): the count of now, the price and the cost not the list's; it waits for no choice */
 function asPut(now: LineSource, l: Ours): LineSource {
   const { noPrice: _n, testPrice: _t, variant: _v, listed: _c, free: _f, open: _o, ...src } = now;
@@ -594,9 +610,15 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const back = [...out.keys].flatMap((key) => (keyRow(key) ? [] : goneRow(key) ?? []));
   const ownerOf = (key: string) => keyRow(key) ?? back.find((l) => l.source.key === key);
   const counted = [...live.filter((l) => out.keys.has(l.source.key) || heldBy.has(l.id)), ...back];
+  const saidByLine = (key: string, els: readonly string[]) => { for (const [k, x] of hq) if (x.k === key || (kindOfKey(k.slice(0, k.lastIndexOf("#"))) === kindOfKey(key) && x.e.length > 0 && x.e.every((e) => els.includes(e)))) hq.delete(k); };
   for (const l of counted) {
     const els = rowEls(l);
     const c = compOf(l.source.key, els, rowMixed(l));
+    // (the line says it itself, #5407: an older word about these gutters says nothing any more)
+    if (byPiece(l.source.key) && !openKey(l.source.key)) {
+      saidByLine(l.source.key, els);
+      continue;
+    }
     if (!handChanges(l).qty) hq.delete(c);
     else if (hq.get(c)?.q !== String(l.quantity)) {
       // a new word about these gutters: an older one about them gives way
@@ -693,6 +715,12 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     const it = l.catalogItemId ? catalog.find((c) => c.id === l.catalogItemId) : undefined;
     return !!it && !!mergedInto(it);
   };
+  /** of a line sold beside it, the pieces that are in this part now; a number typed into it — what is over the drawing's goes with the most of it */
+  const soldHere = (l: Ours, g: Group): Dec => {
+    const its = all2.filter((x) => x.from.has(l.id)), here = g.from.get(l.id) ?? dec(0), over = (num(l.quantity) ?? dec(0)).sub(sumOf(its.map((x) => x.from.get(l.id))) ?? dec(0));
+    const q = handChanges(l).qty && wants.get(l.id) === g ? here.add(over) : here;
+    return q.gt(0) ? q : dec(0);
+  };
   const made = (g: Group, base: Ours | undefined, id: string | undefined): Ours => {
     const n = now.get(g.key)!;
     const qty = billQty(g.qty.toString(), n.unit, n.source.engineVersion);
@@ -702,7 +730,11 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     const by = els.length && (g.sig.p !== null || g.sig.n !== null) ? { by: { ...(g.sig.p !== null ? { p: g.sig.p } : {}), ...(g.sig.n !== null ? { n: g.sig.n } : {}) } } : {};
     const keep = !!base && g.sig.n === null && !els.length && (onMerged(base) || !!base.source.keepName);
     const source: LineSource = { ...src, qty, ...(keep ? { name: base!.name, keepName: true as const } : {}), ...(els.length ? { els, ...(mixed ? {} : { only: true as const }), ...(g.owner && rowOwn(g.owner) ? { own: true as const } : {}) } : {}), ...by, ...(base ? putExpense(base) : {}) };
-    const quantity = hq.get(compOf(g.key, els, mixed || !els.length))?.q ?? qty;
+    // #5407: a part of the line that leaves it (`id`) is the drawing's. The order of what was sold: with what was sold beside it
+    const kept = base && (id ?? base.id) === base.id && byPiece(base.source.key) && !openKey(base.source.key) && handChanges(base).qty ? String(base.quantity) : undefined;
+    const sold = kept !== undefined && asSigned ? sumOf([num(kept), ...counted.filter((l) => l !== base && g.from.has(l.id)).map((l) => soldHere(l, g))])?.toString() : undefined;
+    const quantity = sold ?? kept ?? hq.get(compOf(g.key, els, mixed || !els.length))?.q ?? qty;
+    if (byPiece(g.key) && !openKey(g.key) && (kept !== undefined || handQty(qty, quantity)) && !(base && byWindow(base))) source.typed = String(quantity);
     if (!base) return { ...n, quantity, source };
     if (isPut(base)) return { ...base, id: id ?? base.id, quantity, source: asPut(source, base) };
     const line: Ours = { ...base, id: id ?? base.id, quantity, name: g.sig.n ?? (keep ? base.name : n.name), unitPriceCents: g.sig.p ?? n.unitPriceCents, source };
@@ -736,6 +768,8 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     if (base) out.lines.get(base.id)!.push((g.line = made(g, base, partId(base, g.key))));
     else out.extra.push((g.line = made(g, undefined, undefined)));
   }
+  for (const g of sorted) if (g.line?.source.typed !== undefined) saidByLine(g.key, [...g.els]);
+  out.hq = [...hq.values()];
   // a line none of the drawing is of any more (and that joined no other): as any part gone from the measurement — kept «gone» when a person
   // changed it; one whose key the drawing has no more is the update's other rule's
   for (const l of counted) {
@@ -749,7 +783,7 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
   const root = new Map<string, string>();
   const find = (x: string): string => (root.get(x) && root.get(x) !== x ? find(root.get(x)!) : x);
   for (const g of sorted) for (const l of counted) if (g.owner === l || g.from.has(l.id)) root.set(find(`o:${l.id}`), find(`g:${g.key}\u0001${sigText(g.sig)}`));
-  const sets = new Map<string, { hand: boolean; was: (Dec | undefined)[]; now: (Dec | undefined)[]; unit: string }>();
+  const sets = new Map<string, { hand: boolean; kept?: true; was: (Dec | undefined)[]; now: (Dec | undefined)[]; unit: string }>();
   const setOf = (k: string, unit: string) => {
     const s = sets.get(find(k)) ?? { hand: false, was: [], now: [], unit };
     sets.set(find(k), s);
@@ -760,10 +794,12 @@ export function settleLots(old: readonly Ours[], next: readonly Ours[], d: Drawi
     s.hand ||= handChanges(l).qty;
     s.was.push(num(l.quantity));
   }
+  // (a typed number of pieces that stays gave way to nothing, #5407)
+  for (const g of sorted) if (g.line?.source.typed !== undefined) setOf(`g:${g.key}\u0001${sigText(g.sig)}`, g.line.unit).kept = true;
   for (const g of sorted) if (g.line && (g.owner || g.from.size)) setOf(`g:${g.key}\u0001${sigText(g.sig)}`, g.line.unit).now.push(num(g.line.quantity));
   for (const s of sets.values()) {
     const was = sumOf(s.was), is = sumOf(s.now);
-    if (s.hand && is && s.now.length && !(was && was.eq(is))) out.recounted.push({ was: was?.toString() ?? "", now: is.toString(), unit: s.unit });
+    if (s.hand && !s.kept && is && s.now.length && !(was && was.eq(is))) out.recounted.push({ was: was?.toString() ?? "", now: is.toString(), unit: s.unit });
   }
   return out;
 }
@@ -914,7 +950,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
     // #5590: an expense the person put here — the quantity alone is the drawing's
     if (isPut(l)) {
       const { gone: _p, keepName: _q, ...at } = n.source!;
-      out.push({ ...l, quantity: handChanges(l).qty ? l.quantity : n.quantity, source: asPut(at, l) });
+      out.push({ ...l, quantity: handChanges(l).qty ? l.quantity : n.quantity, source: { ...asPut(at, l), ...typedMark(l, !!d?.open.length) } });
       continue;
     }
     const held = isHeld(l), hand = handChanges(l);
@@ -932,7 +968,7 @@ export function resyncAll(was: readonly ModuleLine[], all: readonly ModuleLine[]
       name: ch.name || keep ? l.name : n.name,
       unitPriceCents: ch.price ? l.unitPriceCents : n.unitPriceCents,
       // what the module computed now: the base for the next update
-      source: { ...src, ...(keep ? { name: l.name, keepName: true } : {}), ...putExpense(l) } as LineSource,
+      source: { ...src, ...(keep ? { name: l.name, keepName: true } : {}), ...putExpense(l), ...typedMark(l, !!d?.open.length) } as LineSource,
     };
     // #4495: the module's description follows the measurement; one a person wrote stays. A description that is what the module
     // counts now is the module's, whatever the source says (crm review #4495 №2: an older app updated the line and left its source

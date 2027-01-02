@@ -172,6 +172,52 @@ describe("#5314 the third review's finds — each red before the count was made 
     expect(g(update(noOpen, p(15, OPEN, OPEN)))).toEqual([["white", "15", 213, false]]);
     expect(g(update(update(noOpen, p(15, WHITE, OPEN)), p(15, WHITE, WHITE)))).toEqual([["white", "15", 213, false]]);
   });
+  it("#5407: a number of end caps typed into the part's own line stays, in any order of the answers; longer, back, typed anew and taken off", () => {
+    const p = (b: RunA, c?: RunA): Plan => ({ runs: [{ id: "r1", ft: 40, a: BROWN }, { id: "r2", ft: 30, a: b }, ...(c ? [{ id: "r3", ft: 20, a: c }] : [])] });
+    const caps = (doc: EstimateDoc) => linesOf(doc).filter(isCap).map((l) => [prop(l, "color"), String(l.quantity), String(l.source!.qty)]).sort();
+    const typed = edit(update(undefined, p(OPEN)), isCap, { quantity: "9" });
+    for (const via of [[], [p(NO_COLOR)], [p(NO_SIZE)], [p(NO_SIZE), p(NO_COLOR)]]) {
+      const said: unknown[] = [];
+      const d = drawingOf(p(BROWN)), before = via.reduce(update, typed);
+      const now = docWithLines(before, fresh(d), M, () => newDoc(undefined), catalog, "Gutters", (r) => void said.push(...r), countOf(d));
+      expect(caps(now)).toEqual([["brown", "9", "4"]]);
+      expect(said.filter((x) => (x as { unit: string }).unit === "ea")).toEqual([]);
+      expect(update(now, p(BROWN))).toEqual(now);
+      // one of them another way since: still theirs; a new number, and the drawing's own
+      expect(caps(update(now, { runs: [p(BROWN).runs[0]!] }))).toEqual([["brown", "9", "2"]]);
+      expect(caps(update(edit(now, isCap, { quantity: "12" }), p(BROWN)))).toEqual([["brown", "12", "4"]]);
+      expect(caps(update(update(edit(now, isCap, { quantity: "4" }), p(BROWN)), { runs: [p(BROWN).runs[0]!] }))).toEqual([["brown", "2", "2"]]);
+    }
+    // the line's first gutter leaves it — another size, erased: the number stays; a new one, or the drawing's own given back, is the last word
+    for (const via of [p(NO_COLOR), p(NO_SIZE)]) for (const r1 of [[{ id: "r1", ft: 40, a: { ...BROWN, size: "6" } }], []]) {
+      const q = (...more: Plan["runs"]): Plan => ({ runs: [...r1, { id: "r2", ft: 30, a: BROWN }, ...more] });
+      const five = (d: EstimateDoc) => linesOf(d).filter((l) => isCap(l) && prop(l, "size") === "5" && !l.source!.gone).map((l) => String(l.quantity));
+      const left = update(update(update(typed, via), p(BROWN)), q()), r3 = { id: "r3", ft: 20, a: BROWN };
+      expect(five(left)).toEqual(["9"]);
+      const caps5 = (l: Line) => isCap(l) && prop(l, "size") === "5";
+      expect(five(update(edit(left, caps5, { quantity: "3" }), q(r3)))).toEqual(["3"]);
+      expect(five(update(edit(left, caps5, { quantity: "2" }), q(r3)))).toEqual(["4"]);
+    }
+    // the drawing comes to the very number on the way: it is the person's still
+    const four = edit(update(undefined, p(NO_COLOR, NO_COLOR)), (l) => isCap(l) && prop(l, "color") === "brown", { quantity: "4" });
+    for (const via of [[], [p(BROWN, NO_COLOR)], [p(NO_COLOR, BROWN)]]) expect(caps(update(via.reduce(update, four), p(BROWN, BROWN)))).toEqual([["brown", "4", "6"]]);
+    const open4 = edit(update(undefined, p(OPEN, OPEN)), isCap, { quantity: "4" });
+    for (const via of [[], [p(BROWN, OPEN)], [p(OPEN, BROWN)]]) expect(caps(update(via.reduce(update, open4), p(BROWN, BROWN)))).toEqual([["brown", "4", "6"]]);
+    // a number the window «Изменить» wrote (#5517) stays too, and is the module's: no mark of a person's
+    const win = edit(update(update(undefined, p(NO_COLOR)), p(BROWN)), isCap, { quantity: "9" });
+    const linked = { ...win, options: win.options.map((o) => ({ ...o, lines: o.lines.map((l) => (isCap(l) ? { ...l, source: { ...l.source!, linked: { qty: "9" } } as never } : l)) })) } as EstimateDoc;
+    const again = update(linked, p(BROWN));
+    expect(caps(again)).toEqual([["brown", "9", "4"]]);
+    expect((linesOf(again).find(isCap)!.source as { typed?: string }).typed).toBeUndefined();
+    // the supplier's order of what was sold: the 9 and the 2 that waited
+    const sold = edit(update(undefined, p(NO_COLOR)), (l) => isCap(l) && prop(l, "color") === "brown", { quantity: "9" });
+    expect(linesOf(orderOf(sold, p(BROWN))).filter(isCap).reduce((a, l) => a + Number(l.quantity), 0)).toBe(11);
+    const sold3 = edit(update(undefined, p(NO_COLOR, NO_COLOR)), (l) => isCap(l) && prop(l, "color") === "brown", { quantity: "9" });
+    for (const c of [BROWN, WHITE]) expect(linesOf(orderOf(sold3, p(BROWN, c))).filter(isCap).reduce((a, l) => a + Number(l.quantity), 0)).toBe(13);
+    // three gutters, both orders
+    const three = edit(update(undefined, p(NO_COLOR, OPEN)), (l) => isCap(l) && prop(l, "color") === "brown", { quantity: "9" });
+    for (const via of [[], [p(BROWN, OPEN)], [p(NO_COLOR, BROWN)], [p(NO_COLOR, NO_COLOR)]]) expect(caps(update(via.reduce(update, three), p(BROWN, BROWN)))).toEqual([["brown", "9", "6"]]);
+  });
   it("№4: a copy of a line that waits never goes to the client at $0", () => {
     const p = (a: RunA): Plan => ({ runs: [{ id: "r1", ft: 56, a }] });
     let doc = update(undefined, p(NO_SIZE));
@@ -378,10 +424,13 @@ function chainOf(seed: number, anyOpen: boolean): Chain {
   // the person's hand in the first estimate: of each gutter and downspout line — «на выбор», a price, a name, a quantity, deleted, copied
   const decide = (doc: EstimateDoc, rr: () => number): EstimateDoc => {
     let out = doc;
-    // (the end caps and the other pieces are typed into between the updates, below: a piece of a gutter whose profile is open has no line
-    // until only its colour is — see the PR's «не взято»)
-    for (const l of linesOf(doc).filter((x) => isGutter(x) || isPipe(x))) {
+    for (const l of linesOf(doc).filter((x) => isGutter(x) || isPipe(x) || isCap(x))) {
       const on = (x: Line) => x.id === l.id;
+      // #5407: a number of pieces typed into the part's own line (one of a gutter whose profile is open has no line yet)
+      if (isCap(l)) {
+        if (!waitedForChoice(l) && rr() < 0.5) out = edit(out, on, { quantity: String(Math.floor(rr() * 10)) });
+        continue;
+      }
       if (rr() < 0.2) { out = edit(out, on, null); continue; }
       if (rr() < 0.3) out = edit(out, on, extra);
       if (rr() < 0.3) out = edit(out, on, { unitPriceCents: 1100 + 100 * Math.floor(rr() * 3) });
