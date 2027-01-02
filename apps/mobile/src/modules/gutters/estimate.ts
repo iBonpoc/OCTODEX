@@ -326,9 +326,9 @@ export function markCosted(l: ModuleLine, on: boolean) {
  *  is the person's (`isPut`), on another one the mark says nothing */
 export const putExpense = (l: Pick<ModuleLine, "source">) => (l.source?.expense ? { expense: l.source.expense } : {});
 
-/** the source of a line the person put here (#5590): the count of now, the price and the cost not the list's */
+/** the source of a line the person put here (#5590): the count of now, the price and the cost not the list's; it waits for no choice */
 function asPut(now: LineSource, l: Ours): LineSource {
-  const { noPrice: _n, testPrice: _t, variant: _v, listed: _c, free: _f, ...src } = now;
+  const { noPrice: _n, testPrice: _t, variant: _v, listed: _c, free: _f, open: _o, ...src } = now;
   return { ...src, priceCents: l.source.priceCents, ...(l.source.listed ? { listed: true as const } : {}), ...putExpense(l) };
 }
 

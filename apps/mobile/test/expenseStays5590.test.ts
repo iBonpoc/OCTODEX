@@ -73,4 +73,19 @@ describe("unit:#5590 an expense in the place of a line of the drawing", () => {
       expect(after[0]!.source!.key, key).toBe("ea|work=system_removal");
     }
   });
+  it("the service was the person's own line once, and the drawing needs it no more: it is their line again with that expense, its cost too", () => {
+    for (const catalogItemId of ["paid", undefined]) {
+      const src = { ...old("1").source!, key: "ea|work=system_removal", name: "Removal", was: { name: "Removal", quantity: "1", unit: "ea", group: "service" as const, unitPriceCents: 0, ...(catalogItemId ? { catalogItemId } : {}) } };
+      const l = put(ADS, { ...old("1"), source: src });
+      const o = { id: "o", name: "", lines: [l as CustomLine] };
+      const plan = planServices(o as never, "m1", [part("3", true)], catalog);
+      const [line] = (plan.option as unknown as typeof o).lines as ModuleLine[];
+      expect(says(line!), catalogItemId).toEqual(says(l));
+      expect(line!.source, catalogItemId).toBeUndefined();
+    }
+  });
+  it("the line waited for a choice: the expense waits for nothing", () => {
+    const l = put(ADS, { ...old(), source: { ...old().source!, open: ["color"] } });
+    expect(count(l, part("3", false, { open: ["color"] }))[0]!.source!.open).toBeUndefined();
+  });
 });

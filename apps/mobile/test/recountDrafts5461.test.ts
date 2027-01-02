@@ -566,6 +566,10 @@ describe("#5590: an expense the person put in the place of a line of the drawing
       const n = h.saves.length;
       expect(recountDraft(h.store, none), how).toEqual([]);
       expect(h.saves, how).toHaveLength(n);
+      // put in the place of a line that waited for a choice: the next arrival takes the word off, nothing else
+      h.edit((e) => ({ ...e, doc: { ...e.doc!, options: e.doc!.options.map((o) => ({ ...o, lines: o.lines.map((x) => (x.id === a.id ? ({ ...x, source: { ...(x as ModuleLine).source!, open: ["color"] } } as CustomLine) : x)) })) } }));
+      recountDraft(h.store, none);
+      expect(h.lines().find((x) => x.id === a.id), how).toEqual(l);
     }
   });
 });

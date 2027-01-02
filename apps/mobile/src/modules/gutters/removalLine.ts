@@ -201,17 +201,22 @@ function asOurs(v: Service, own: Own, measurementId: string | undefined, engineV
 function asPlain(l: Ours, catalog: readonly CatalogItem[], sections: Option["sections"]): Line {
   const { source, ...rest } = l;
   const { sectionId, mark, ...was } = source.was!;
+  const home = sectionId && (sections ?? []).some((s) => s?.id === sectionId) ? sectionId : (sections ?? []).some((s) => s?.id === rest.sectionId && (s as ModuleSection).module !== KEY) ? rest.sectionId : undefined;
+  // #5590: they put an expense in its place: that one is theirs, as it is
+  if (isPut(l)) {
+    const { sectionId: _s, ...line } = rest;
+    return { ...line, ...(home ? { sectionId: home } : {}) } as Line;
+  }
   const ch = handChanges(l);
   const it = was.catalogItemId ? catalog.find((c) => c.id === was.catalogItemId) : undefined;
-  const { catalogItemId: _i, unitCostCents, description, sectionId: at, ...line } = rest;
+  const { catalogItemId: _i, unitCostCents, description, sectionId: _at, ...line } = rest;
   const cost = was.catalogItemId === l.catalogItemId ? unitCostCents : it && unitCostCents !== undefined ? catalogUnitCost(it) : undefined;
   const desc = ch.desc ? description : was.description;
-  const back = sectionId && (sections ?? []).some((s) => s?.id === sectionId) ? sectionId : (sections ?? []).some((s) => s?.id === at && (s as ModuleSection).module !== KEY) ? at : undefined;
   const price = ch.price ? l.unitPriceCents : was.unitPriceCents;
   return {
     ...line, group: was.group, unit: ch.other && l.unit !== source.unit ? l.unit : was.unit,
     name: ch.name ? l.name : was.name, quantity: ch.qty ? l.quantity : was.quantity, unitPriceCents: price,
-    ...(desc ? { description: desc } : {}), ...(was.catalogItemId ? { catalogItemId: was.catalogItemId } : {}), ...(cost !== undefined ? { unitCostCents: cost } : {}), ...(back ? { sectionId: back } : {}),
+    ...(desc ? { description: desc } : {}), ...(was.catalogItemId ? { catalogItemId: was.catalogItemId } : {}), ...(cost !== undefined ? { unitCostCents: cost } : {}), ...(home ? { sectionId: home } : {}),
     ...(mark && price === 0 ? { source: noPriceMark() } : {}),
   } as Line;
 }
