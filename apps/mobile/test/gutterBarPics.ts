@@ -3,7 +3,7 @@
  * repository. `pngOf` — the same picture as a phone saves it: every way a PNG writes a row, 8 or 16 bits, with or without the transparent part.
  */
 import { deflateSync } from "node:zlib";
-import { findScaleBar, STRIP_PART, type Bar, type Strip } from "../src/modules/gutters/canvas/scaleBar";
+import { findScaleBar, stripsOfHeight, type Bar, type Strip } from "../src/modules/gutters/canvas/scaleBar";
 
 export type C = readonly [number, number, number];
 export const WHITE: C = [235, 235, 235], DARK: C = [28, 28, 28];
@@ -34,8 +34,7 @@ export class Pic {
     return this;
   }
   strips(): Strip[] {
-    const part = Math.floor(this.h * STRIP_PART);
-    return [0, this.h - part].map((y0) => ({ y0, w: this.w, h: part, data: this.data.subarray(y0 * this.w * 4, (y0 + part) * this.w * 4) }));
+    return stripsOfHeight(this.h).map((p) => ({ ...p, w: this.w, data: this.data.subarray(p.y0 * this.w * 4, (p.y0 + p.h) * this.w * 4) }));
   }
 }
 export const find = (p: Pic): Bar | null => {
@@ -55,6 +54,12 @@ export const strip = (x0: number, step: number, n: number, y: number, p = new Pi
     const cx = Math.min(Math.max(x + 0.5, x0 + r), x1 + 1 - r), d = Math.hypot(x + 0.5 - cx, yy + 0.5 - y);
     if (d <= r + g) p.box(x, yy, x, yy, d > r ? rim : Math.floor((x - x0) / step) % 2 ? dark : light);
   }
+  return p;
+};
+
+/** Google Earth's app on a phone: white, 3 px, a dark edge `rim` px thick all round, its left end at the picture's side */
+export const edged = (p: Pic, x0: number, x1: number, y: number, { up = 20, rim = 2, right = up }: { up?: number; rim?: number; right?: number } = {}) => {
+  for (const [g, c] of [[rim, [45, 45, 45]], [0, [250, 250, 250]]] as const) p.box(x0 - 1 - g, y - 1 - g, x1 + 1 + g, y + 1 + g, c).box(x0 - 1 - g, y - up - g, x0 + 1 + g, y, c).box(x1 - 1 - g, y - right - g, x1 + 1 + g, y, c);
   return p;
 };
 

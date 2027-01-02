@@ -4,7 +4,7 @@
  * (draw/phoneStrips.ts, #5634); the search is the same. A picture that cannot be read: the answer is null and the two points are put by hand.
  */
 import { PHOTO_LONG_SIDE } from "@/data/photoShrink";
-import { findScaleBar, STRIP_PART, type Strip } from "../canvas/scaleBar";
+import { findScaleBar, stripsOfHeight, type Strip } from "../canvas/scaleBar";
 import type { Pt } from "../canvas/underlay";
 import { inSlices, rest } from "./inSlices";
 
@@ -17,17 +17,17 @@ async function stripsOf(uri: string, on: () => boolean): Promise<{ w: number; h:
   try {
     if (!on()) return null; // decoded in vain: another photo, or the person began first
     const k = Math.min(1, PHOTO_LONG_SIDE / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), part = Math.floor(h * STRIP_PART);
-    if (w < 1 || part < 1) return null;
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    if (w < 1 || h < 4) return null;
     cv = document.createElement("canvas");
     cv.width = w;
-    cv.height = part;
     const g = cv.getContext("2d", { willReadFrequently: true });
     if (!g) return null;
     const strips: Strip[] = [];
-    for (const y0 of [0, h - part]) {
-      g.drawImage(bmp, 0, -y0, w, h);
-      strips.push({ y0, w, h: part, data: g.getImageData(0, 0, w, part).data });
+    for (const part of stripsOfHeight(h)) {
+      cv.height = part.h;
+      g.drawImage(bmp, 0, -part.y0, w, h);
+      strips.push({ ...part, w, data: g.getImageData(0, 0, w, part.h).data });
       await rest();
       if (!on()) return null;
     }

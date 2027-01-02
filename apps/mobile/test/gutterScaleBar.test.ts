@@ -8,7 +8,7 @@ import { findScaleBar } from "../src/modules/gutters/canvas/scaleBar";
 import { toScreen } from "../src/modules/gutters/canvas/scene";
 import { peekView } from "../src/modules/gutters/canvas/sidePeek";
 import type { P } from "../src/modules/gutters/geometry";
-import { DARK, find, Pic, strip, two, WHITE } from "./gutterBarPics";
+import { type C, DARK, edged, find, Pic, strip, two, WHITE } from "./gutterBarPics";
 
 const at = (p: Pic, x0: number, x1: number, y: number) => {
   const b = find(p);
@@ -54,6 +54,26 @@ describe("equal light and dark pieces in a rim", () => {
   it("three, as Apple Maps draws them: the ends, and the last number is asked", () => { const p = strip(330, 80, 3, 128); at(p, 330, 570, 128); expect(find(p)!.last).toBe(true); });
   it("four; over a light map", () => { at(strip(200, 90, 4, 128), 200, 560, 128); at(strip(330, 80, 3, 128, new Pic(900, 1600, [236, 234, 228], 2)), 330, 570, 128); });
   it("a bar with ticks asks for no last number", () => expect(find(new Pic().bar(60, 460, 1540))!.last).toBeUndefined());
+});
+
+/** #5634: the founder's two pictures of Google Earth on an iPhone — the bar at 68 % of the height, one of them with a white wall behind */
+describe("white with a dark edge, over the panel of a place (Google Earth on a phone)", () => {
+  const Y = 1398, photo = (ground: C = [110, 104, 92]) => new Pic(945, 2048, ground).box(0, 1440, 944, 2047, [250, 250, 252]);
+  it("over a dark ground", () => at(edged(photo(), 38, 345, Y), 38, 345, Y));
+  it("a white wall behind it, a white wall with a dark band close under it, one at the ticks' tops", () => {
+    at(edged(photo([240, 240, 238]), 37, 372, Y), 37, 372, Y);
+    at(edged(photo().box(0, Y + 5, 600, Y + 16, [245, 245, 245]).box(0, Y + 17, 600, Y + 22, [40, 40, 40]), 37, 372, Y), 37, 372, Y);
+    at(edged(photo().box(0, Y - 30, 944, Y - 17, [245, 245, 245]), 37, 372, Y), 37, 372, Y);
+  });
+  it("another light line on its row, a few points from its end", () => at(edged(photo().box(378, Y - 1, 520, Y + 1, [245, 245, 245]), 37, 372, Y), 37, 372, Y));
+  it("a thin edge", () => at(edged(photo([240, 240, 238]), 37, 372, Y, { rim: 1 }), 37, 372, Y));
+  it("surer than what only looks like a bar", () => at(edged(photo().bar(500, 800, 200, { c: [185, 185, 185], rim: null }), 37, 372, Y), 37, 372, Y));
+  it("nothing dark round it, higher than 40 %, or not a bar — none", () => {
+    for (const p of [
+      photo([205, 205, 205]).bar(60, 460, Y, { rim: null }), edged(photo(), 37, 372, 1100), edged(photo(), 37, 372, Y, { right: 0 }), edged(photo(), 37, 372, Y, { up: 120 }),
+      edged(photo(), 37, 372, Y).box(37, Y - 21, 372, Y - 19, [250, 250, 250]).box(41, Y - 18, 368, Y - 17, [45, 45, 45]), // a button's frame
+    ]) expect(find(p)).toBeNull();
+  });
 });
 
 describe("where there is none — none", () => {

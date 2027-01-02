@@ -2,7 +2,8 @@
  * The scale bar of a map's screenshot found by the program itself (#3557, founder 25.12: «чтобы хотя бы он распознавал… что туда нужно поставить точки»).
  * Pure: pixels in, the two ends out — no AI, no network, nothing leaves the device. The number beside the bar is NOT read: a person enters it.
  * Three shapes are known, each from a real screenshot:
- *  - a line with a tick at each end — Google Earth;
+ *  - a line with a tick at each end — Google Earth. Its phone app draws it white with a thin dark edge all round, over the map's lower panel, so higher than the
+ *    others: with that edge it is known over anything, a white wall as well (`outlined`, #5634).
  *  - feet and metres on one line — Google Maps on a phone: one end is shared and has no tick, each of the two has its own tick at its other end, on its own
  *    side of the line. Both numbers are round (1, 2 or 5 and noughts), so the shorter can be only one of four parts of the longer (`PAIRS`) — that both proves
  *    the bar and tells which tick is which.
@@ -14,12 +15,19 @@
  */
 
 /** a level strip of the picture, `y0` rows down from its top; RGBA */
-export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray }
+export interface Strip { y0: number; w: number; h: number; data: Uint8ClampedArray; /** above this row of it only an outlined bar is looked for */ from?: number }
 /** the bar's ends, px of the picture */
-export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true }
+export interface Bar { a: [number, number]; b: [number, number]; /** feet and metres on one line: where each of them begins; `b` is the end of both, `a` — the longer's */ from?: { ft: [number, number]; m: [number, number]; /** metres' number ÷ feet's number */ mPerFt: number }; /** numbers go from 0 along it: the last one is the whole length */ last?: true; /** drawn with a dark edge all round: surer than any without */ edged?: true }
 
 /** the bar is looked for in this part of the picture from its top and from its bottom */
 export const STRIP_PART = 0.25;
+/** an outlined one — in this part from the bottom: Google Earth's stands over the panel of a place */
+const OUTLINED_PART = 0.4;
+/** the rows of a picture `h` tall the search needs: its top and its bottom */
+export const stripsOfHeight = (h: number): { y0: number; h: number; from?: number }[] => {
+  const top = Math.floor(h * STRIP_PART), low = Math.floor(h * OUTLINED_PART);
+  return [{ y0: 0, h: top }, { y0: h - low, h: low, from: low - top }];
+};
 /** how much lighter (darker) than the picture on both sides of it the line is, of 255 */
 const CONTRAST = 50;
 /** how many rows from the line's own the picture must be another colour: the line is thinner than this */
@@ -154,6 +162,60 @@ function pair(l: Lum, y: number, x0: number, x1: number, pol: number, level: num
   return null;
 }
 
+/** the line's own white, and how far from a point of it its dark edge begins and may still be */
+const WHITE = 200;
+const RIM = [2, 3, 4] as const;
+/** the white lines of row `y` with a dark edge over, under, at both ends and along both ticks: what is behind them does not matter */
+function outlined(l: Lum, y: number): Bar[] {
+  const out: Bar[] = [], o = y * l.w;
+  const rim = (i: number, step: number) => { const c = l.v[i]! - CONTRAST; return l.v[i + step * RIM[0]]! < c || l.v[i + step * RIM[1]]! < c || l.v[i + step * RIM[2]]! < c; };
+  const white = (i: number) => l.v[i]! >= WHITE && l.hue[i]! <= HUE;
+  if (y < TICK_MAX + 6 || y + 5 >= l.h) return out;
+  for (let x = 5, x0 = -1, last = -1; x < l.w - 4; x++) {
+    const i = o + x;
+    if (white(i) && rim(i, l.w) && rim(i, -l.w)) { if (x0 < 0) x0 = x; last = x; continue; }
+    if (x0 < 0 || (x - last <= 2 && x < l.w - 5)) continue;
+    const from = x0, to = last;
+    x0 = -1;
+    if (to - from + 1 < MIN_LEN - 6 || to - from + 1 > l.w * MAX_PART) continue;
+    const at: number[] = [];
+    for (let q = from + 3; q <= to - 3; q++) at.push(l.v[o + q]!);
+    if (spread(at) > EVEN) continue;
+    const level = [...at].sort((p, q) => p - q)[at.length >> 1]!;
+    // a tick: white, dark at once on both its sides, up to its dark end
+    const tick = (end: number) => {
+      const cols: number[] = [];
+      let len = 0;
+      for (let c = Math.max(4, end - 5); c <= Math.min(l.w - 5, end + 5); c++) {
+        let k = 0;
+        for (let d = 1; d <= TICK_MAX + 2; d++) {
+          const j = o - d * l.w + c;
+          if (!white(j) || Math.abs(l.v[j]! - level) > EVEN || (d >= 4 && !(rim(j, 1) && rim(j, -1)))) break;
+          k = d;
+        }
+        if (k < TICK_MIN * 2) continue;
+        if (k > len + 2) cols.length = 0;
+        if (k >= len - 2) cols.push(c);
+        len = Math.max(len, k);
+      }
+      return cols.length && len <= TICK_MAX ? { x: (cols[0]! + cols[cols.length - 1]!) / 2, len } : null;
+    };
+    const a = tick(from), b = a && tick(to);
+    if (!a || !b || Math.abs(a.len - b.len) > Math.max(2, 0.25 * Math.max(a.len, b.len)) || Math.max(a.len, b.len) > (b.x - a.x) / 3) continue;
+    // past its ends — its edge, not the line going on
+    if (!rim(o + Math.round(a.x), -1) || !rim(o + Math.round(b.x), 1)) continue;
+    // a frame: its other side is such a line too
+    let closed = false;
+    for (let d = Math.min(a.len, b.len) - 3; d <= Math.max(a.len, b.len) + 3 && !closed; d++) {
+      let on = 0;
+      for (let q = from + 6; q <= to - 6; q++) { const j = o - d * l.w + q; if (white(j) && rim(j, l.w) && rim(j, -l.w)) on++; }
+      closed = on > (to - from - 11) * 0.6;
+    }
+    if (!closed) out.push({ a: [a.x, y], b: [b.x, y], edged: true });
+  }
+  return out;
+}
+
 /** the row `y` as the middle of a strip of equal light and dark pieces, a thin rim of one colour all round it */
 function pieces(l: Lum, y: number): Bar | null {
   const o = y * l.w, v = (x: number, yy: number) => l.v[yy * l.w + x]!;
@@ -203,6 +265,8 @@ function* barsOf(s: Strip): Generator<void, Bar[]> {
   const most = l.w * MAX_PART;
   for (let y = 2; y < l.h - 2; y++) {
     if (y % PAUSE === 0) yield;
+    out.push(...outlined(l, y));
+    if (y < (s.from ?? 0)) continue;
     const strip = pieces(l, y);
     if (strip) out.push(strip);
     for (const pol of [1, -1]) {
@@ -248,13 +312,16 @@ export const onTicks = (line: { a: readonly [number, number]; b: readonly [numbe
 
 /** the picture's scale bar; null — none, or not sure. Every `next()` is a few milliseconds of work */
 export function* findScaleBar(strips: readonly Strip[]): Generator<void, Bar | null> {
-  const all: Bar[] = [];
+  let all: Bar[] = [];
   for (const s of strips) all.push(...(yield* barsOf(s)));
   if (!all.length) return null;
+  const edged = all.filter((b) => b.edged);
+  if (edged.length) all = edged; // a roof's edge that looks like a bar does not argue with a real one
   const len = (b: Bar) => b.b[0] - b.a[0];
   const top = all.reduce((p, q) => (len(q) > len(p) ? q : p));
   // one bar says it many times: each of its rows, the light line and its dark rim, a shorter one of the two units
   if (!all.every((b) => b.a[0] >= top.a[0] - 12 && b.b[0] <= top.b[0] + 12 && Math.abs(b.a[1] - top.a[1]) <= 14)) return null;
   const same = all.filter((b) => !!b.from === !!top.from && b.last === top.last && b.a[0] - top.a[0] <= 12 && top.b[0] - b.b[0] <= 12).sort((p, q) => len(p) - len(q));
-  return same[same.length >> 1]!;
+  const { edged: _, ...bar } = same[same.length >> 1]!;
+  return bar;
 }
