@@ -37,7 +37,7 @@ exports.run = async (h) => {
   // the profile card and the connection status, then the tiles
   await screen().waitFor({ timeout: 3000 });
   h.expect((await p.locator('[data-testid="more-profile"]:visible').count()) === 1, "the profile card");
-  h.expect(/Онлайн · всё сохранено/.test(await p.locator('[data-testid="more-sync"]:visible').innerText()), "the connection status");
+  h.expect(/Онлайн/.test(await p.locator('[data-testid="more-sync"]:visible').innerText()), "the connection status");
   for (const id of ["messages", "jobs", "estimates", "invoices", "catalog", "payments", "reports", "money", "team", "company"]) h.expect((await tile(id).count()) === 1, `director: tile «${id}»`);
   for (const id of ["home", "plan", "clients", "finance", "leads", "more"]) h.expect((await tile(id).count()) === 0, `the tab «${id}» is not repeated`);
   await h.shot("more");

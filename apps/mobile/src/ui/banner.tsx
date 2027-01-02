@@ -97,12 +97,11 @@ export function Banner({
   const place = bannerLayout({ compact, big, action: !!action, dismiss: !!dismiss });
   const acts: Record<BannerSlot, Act | undefined> = { action, dismiss };
   const slotId = (k: BannerSlot) => (testID ? `${testID}-${k}` : undefined);
-  // under the words (#5562): both on a plate — the action with the accent's words, the decision with plain ones; the order in a
-  // pair is `ButtonPair`'s (the main one right)
+  // under the words (#5562): both on a plate (`secondary`); the order in a pair is `ButtonPair`'s (the main one right)
   const bottom = (k: BannerSlot) => ({
     label: acts[k]!.label,
     onPress: acts[k]!.onPress,
-    ...(k === "action" ? { variant: "secondary" as const } : { variant: "ghost" as const, style: { backgroundColor: c.surf2 } }),
+    variant: "secondary" as const,
   });
   const [lead, other] = place.under;
   const under = lead ? (
